@@ -26,6 +26,9 @@ int main(){
         check(p.live_births==8&&p.fatal_births==1&&p.lost_gestations==3&&p.pregnancies==1,"distinct birth outcomes");
         check(death_pages(7)==2&&death_at(*w,0,0)->citizen.id==11&&death_at(*w,1,1)->citizen.id==5,"newest first");
         check(!death_at(*w,1,2)&&!death_at(*w,2,0)&&!death_at(*w,0,5),"bounded archive page");
+        check(death_by_id(*w,5)==&w->archive[0]&&!death_by_id(*w,2)&&!death_by_id(*w,12),"stable death lookup");
+        w->archive[7].citizen.id=12;++w->archive_count;
+        check(death_by_id(*w,5)==&w->archive[0]&&death_at(*w,0,0)->citizen.id==12,"new death does not change selected identity");
         w->archive[0].cause=static_cast<DeathCause>(255);
         check(population_stats(*w).unknown==1&&cause_label(w->archive[0].cause)[0]=='U',"unknown cause explicit");
         std::cout<<"PASS founder demographics, birth accounting and death history projection\n";return 0;
