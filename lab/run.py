@@ -81,6 +81,7 @@ def main():
     LOG.info("Experiment %s: %s seeds, %s ticks each", folder, args.seeds, ticks)
     failures = 0
     capacity = 0
+    unavailable = 0
     with (folder / "outcomes.jsonl").open("x") as summary, \
             concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
         futures = [pool.submit(run_seed, folder, args.profile, seed, ticks, args.cadence, site)
@@ -94,8 +95,9 @@ def main():
             LOG.info("%s", result)
             failures += result["status"] == "failed"
             capacity += result["status"] == "capacity_stop"
-    LOG.info("Finished: failed=%s capacity_stops=%s", failures, capacity)
-    return 1 if failures else 3 if capacity else 0
+            unavailable += result["status"] == "site_unavailable"
+    LOG.info("Finished: failed=%s capacity_stops=%s unavailable=%s", failures, capacity, unavailable)
+    return 1 if failures else 3 if capacity else 4 if unavailable else 0
 
 
 if __name__ == "__main__":
