@@ -83,6 +83,11 @@ public:
 #ifdef PG_PERSISTENT_OBSERVER
         if(settings_.overview){
             settings_.sync_deaths(unsigned(death_pages(s.world.archive_count)));
+            settings_.visible_deaths.fill(0);
+            if(settings_.page==StatsPage::deaths&&!settings_.selected_death)
+                for(unsigned i=0;i<deaths_per_page;++i)
+                    if(const auto* d=death_at(s.world,settings_.death_page,i))
+                        settings_.visible_deaths[i]=d->citizen.id;
             summary_painter_.draw(lcd,summarize(s),settings_,saved_,s);return;
         }
         draw_world_button(lcd);
