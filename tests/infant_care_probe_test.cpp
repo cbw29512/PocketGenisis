@@ -1,5 +1,5 @@
 #define PG_INFANT_CARE_PROBE
-#include "care.hpp"
+#include "survival.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -30,6 +30,28 @@ int main(){
         w->founders[0].health=100;helper.health=100;
         requests=prepare_care(*w);
         check(requests[0]==2&&!requests[2],"available parent priority");
-        std::cout<<"PASS temporary local infant care, parent priority and resource conservation\n";return 0;
+        // Two siblings compete for two healthy parents. The sickest child
+        // must be first, with the other parent assigned to the other child.
+        w->descendant_count=3;
+        auto& sibling=w->descendants[2];sibling=infant;sibling.id=5;
+        infant.health=80;sibling.health=10;
+        infant.thirst=80;sibling.thirst=90;
+        w->founders[1].health=100;
+        requests=prepare_care(*w);
+        check(requests[0]==3&&requests[1]==2,"critical infant first and distinct caregiver allocation");
+        // Supply trip on depleted tile: exactly one movement step with child.
+        for(auto& stock:w->tiles)stock=Tile{};
+        auto& parent=w->founders[0];
+        parent.x=5;parent.y=6;parent.hunger=0;parent.thirst=0;
+        sibling.x=5;sibling.y=6;sibling.action=Action::idle;
+        w->tiles[6*width+6].water=2;
+        act_survival(*w,parent,&sibling);
+        check(parent.x==6&&sibling.x==6&&parent.action==Action::move&&
+              sibling.action==Action::move&&w->tiles[6*width+6].water==2,"one-step dependent supply trip without free water");
+        sibling.action=Action::idle;
+        const auto need=sibling.thirst;
+        act_survival(*w,parent,&sibling);
+        check(sibling.thirst==need-12&&w->tiles[6*width+6].water==1,"actual supply consumed on arrival");
+        std::cout<<"PASS temporary local infant care, critical priority, supply trips and conservation\n";return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }
