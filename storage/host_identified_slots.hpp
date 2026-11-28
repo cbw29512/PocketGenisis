@@ -1,6 +1,6 @@
 #pragma once
 #include "identified_slots.hpp"
-#include "host_checkpoint.hpp"
+#include "posix_io.hpp"
 namespace genesis::storage::identified_checkpoint {
 // POSIX reference adapter. Keep separate from the Arduino/FAT32 driver.
 // Reuse the established checked file descriptor and error helpers.
