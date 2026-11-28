@@ -39,3 +39,4 @@ inline bool romance_allowed(const World& w,const Citizen& a,const Citizen& b) no
     for(auto y:bb)if(y==a.id)return false;
     return true;
 }
+}
