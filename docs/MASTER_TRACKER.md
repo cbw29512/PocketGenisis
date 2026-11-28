@@ -6,7 +6,7 @@
 | G2 core | In progress | Initial RNG, seeded resource grid, founder traits and clock host-tested; full transition loop and state fixtures pending |
 | G3 citizens | In progress | Reproduction, genealogy, care, guardianship, newborn and two fictional disease slices host-tested; parental complications, accidents, incapacitation, full recovery, balance and durable history remain |
 | G4 environment | In progress | Seasonal renewable stock slice CI passed; weather, terrain suitability and balance remain |
-| G5 technology | Pending | Prerequisites, failure, teaching and loss tests |
+| G5 technology | In progress; full qualification open | PX-15/39/40/41: executable agreed technology catalog through eventual space exploration, local knowledge, costs, failure, deployment, loss, reachability, pacing and integrated evidence |
 | G6 saves | In progress | Host versioned checkpoint, roundtrip, alternate-slot recovery tested; UUID, segmented journal, migration, automatic scheduling and hardware power-cut testing pending |
 | G7 target | Pending | Board-specific CI, display/touch/storage |
 | G8 integration | Pending | Render and inspect citizens, measured capacity |
@@ -15,7 +15,7 @@
 | G10 release | Pending | All gates passed; owner confirms hardware and foundational ruleset |
 | G11 official founding | Pending | Explicit owner approval; initialize new official world, record ID and creation date; verify backup |
 | OBS Observatory and broadcast | In progress | OBS-01–06 in MVP.md; read-only telemetry, durable relay, public website and broadcast qualification; public launch after G11 and owner approval |
-No unverified merges or destructive flashes. Later eras and migration are roadmap.
+No unverified merges or destructive flashes. Later-era technology paths are required for official founding under PX-40/41; hardware migration is optional/deferred under HW-ALT-01.
 
 Development saves are disposable and may be explicitly reset; official saves must be isolated and preserved. Private test-world observatory implementation and qualification are approved; no public official-world broadcast before release and owner approval.
 
@@ -285,3 +285,58 @@ Current telemetry development branch is feature/observatory-telemetry. Wi-Fi/OTA
 - [ ] PX-41 — Owner requests realistic but practical real-time technological progression; use prior approved pacing targets, accelerated seed ensembles, actual branch execution and deadlock audits. Fix software-imposed blocks, not naturally emergent failures. No scripted unlocks. Calibration, hardware benchmarks and official launch qualification pending.
 
 - HW-ALT-01 — Secondary hardware option, deferred by owner. Existing Pi 4 8 GB could host the single authoritative engine with Elecrow as local display. Keep standalone Elecrow primary; no deployment/migration or additional owner setup without explicit approval. Preserve portability and benchmark standalone capacity. Not a release dependency; no implementation or physical validation claimed.
+
+## Complete requirement coverage index — 2026-11-28
+Cross-reference to MVP.md, not a replacement for the existing detailed chronological evidence or gate tables. All 41 PX and six OBS requirements are open at full acceptance scope; individual prototypes and passed tests remain credited in the evidence ledger. Index inclusion does not imply implementation. For each future increment record ID, dependency/blocker, exact commit, test/CI and device scope, observed result and next unresolved acceptance condition. See MVP.md requirements governance and realism extension candidates; proposed details are not extra launch gates until approved. HW-ALT-01 is deferred and excluded from mandatory closure.
+
+| Requirement | Scope reference | Full acceptance |
+|---|---|---|
+| OBS-01 | MVP.md OBS-01 | Open |
+| OBS-02 | MVP.md OBS-02 | Open |
+| OBS-03 | MVP.md OBS-03 | Open |
+| OBS-04 | MVP.md OBS-04 | Open |
+| OBS-05 | MVP.md OBS-05 | Open |
+| OBS-06 | MVP.md OBS-06 | Open |
+| PX-01 | MVP.md PX-01 | Open |
+| PX-02 | MVP.md PX-02 | Open |
+| PX-03 | MVP.md PX-03 | Open |
+| PX-04 | MVP.md PX-04 | Open |
+| PX-05 | MVP.md PX-05 | Open |
+| PX-06 | MVP.md PX-06 | Open |
+| PX-07 | MVP.md PX-07 | Open |
+| PX-08 | MVP.md PX-08 | Open |
+| PX-09 | MVP.md PX-09 | Open |
+| PX-10 | MVP.md PX-10 | Open |
+| PX-11 | MVP.md PX-11 | Open |
+| PX-12 | MVP.md PX-12 | Open |
+| PX-13 | MVP.md PX-13 | Open |
+| PX-14 | MVP.md PX-14 | Open |
+| PX-15 | MVP.md PX-15 | Open |
+| PX-16 | MVP.md PX-16 | Open |
+| PX-17 | MVP.md PX-17 | Open |
+| PX-18 | MVP.md PX-18 | Open |
+| PX-19 | MVP.md PX-19 | Open |
+| PX-20 | MVP.md PX-20 | Open |
+| PX-21 | MVP.md PX-21 | Open |
+| PX-22 | MVP.md PX-22 | Open |
+| PX-23 | MVP.md PX-23 | Open |
+| PX-24 | MVP.md PX-24 | Open |
+| PX-25 | MVP.md PX-25 | Open |
+| PX-26 | MVP.md PX-26 | Open |
+| PX-27 | MVP.md PX-27 | Open |
+| PX-28 | MVP.md PX-28 | Open |
+| PX-29 | MVP.md PX-29 | Open |
+| PX-30 | MVP.md PX-30 | Open |
+| PX-31 | MVP.md PX-31 | Open |
+| PX-32 | MVP.md PX-32 | Open |
+| PX-33 | MVP.md PX-33 | Open |
+| PX-34 | MVP.md PX-34 | Open |
+| PX-35 | MVP.md PX-35 | Open |
+| PX-36 | MVP.md PX-36 | Open |
+| PX-37 | MVP.md PX-37 | Open |
+| PX-38 | MVP.md PX-38 | Open |
+| PX-39 | MVP.md PX-39 | Open |
+| PX-40 | MVP.md PX-40 | Open |
+| PX-41 | MVP.md PX-41 | Open |
+
+Next dependency-ordered work: reconcile existing primitive survival/agriculture implementations and discovery-state contracts; audit catalog reachability and persistence limits before adding later technologies; continue on standalone Elecrow. No new firmware or launch certification from this documentation reconciliation.
