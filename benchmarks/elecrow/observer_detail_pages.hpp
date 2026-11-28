@@ -1,5 +1,6 @@
 #pragma once
 #include "observer_population.hpp"
+#include "../../core/admission_headroom.hpp"
 #include "../../core/integrated_world.hpp"
 namespace genesis::observer {
 // Text projections are kept apart from LCD painting and simulation logic.
@@ -7,7 +8,14 @@ namespace genesis::observer {
 template<class Line>
 void people_page(const integrated::State& state,const Line& line){
     const auto p=population_stats(state.world);
-    line(0,48,90,58,"Population and family");
+    const auto headroom=admission_headroom(state.world);
+    if(headroom.valid){
+        line(0,48,90,30,"Active slots left: %u",unsigned(headroom.active_remaining));
+        line(15,420,90,27,"History slots left: %u",unsigned(headroom.history_remaining));
+    }else{
+        line(0,48,90,30,"Capacity state invalid");
+        line(15,420,90,27,"History: unavailable");
+    }
     line(1,48,126,30,"Living: %u",unsigned(p.founders+p.descendants));
     line(2,48,150,30,"Immortal founders: %u",unsigned(p.founders));
     line(3,48,174,30,"Living descendants: %u",unsigned(p.descendants));
