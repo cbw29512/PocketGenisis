@@ -287,7 +287,7 @@ Current telemetry development branch is feature/observatory-telemetry. Wi-Fi/OTA
 - HW-ALT-01 — Secondary hardware option, deferred by owner. Existing Pi 4 8 GB could host the single authoritative engine with Elecrow as local display. Keep standalone Elecrow primary; no deployment/migration or additional owner setup without explicit approval. Preserve portability and benchmark standalone capacity. Not a release dependency; no implementation or physical validation claimed.
 
 ## Complete requirement coverage index — 2026-11-28
-Cross-reference to MVP.md, not a replacement for the existing detailed chronological evidence or gate tables. All 41 PX and six OBS requirements are open at full acceptance scope; individual prototypes and passed tests remain credited in the evidence ledger. Index inclusion does not imply implementation. For each future increment record ID, dependency/blocker, exact commit, test/CI and device scope, observed result and next unresolved acceptance condition. See MVP.md requirements governance and realism extension candidates; proposed details are not extra launch gates until approved. HW-ALT-01 is deferred and excluded from mandatory closure.
+Cross-reference to MVP.md, not a replacement for the existing detailed chronological evidence or gate tables. All 42 PX and six OBS requirements are open at full acceptance scope; individual prototypes and passed tests remain credited in the evidence ledger. Index inclusion does not imply implementation. For each future increment record ID, dependency/blocker, exact commit, test/CI and device scope, observed result and next unresolved acceptance condition. See MVP.md requirements governance and realism extension candidates; proposed details are not extra launch gates until approved. HW-ALT-01 is deferred and excluded from mandatory closure.
 
 | Requirement | Scope reference | Full acceptance |
 |---|---|---|
@@ -338,5 +338,8 @@ Cross-reference to MVP.md, not a replacement for the existing detailed chronolog
 | PX-39 | MVP.md PX-39 | Open |
 | PX-40 | MVP.md PX-40 | Open |
 | PX-41 | MVP.md PX-41 | Open |
+| PX-42 | MVP.md PX-42 | Open |
 
 Next dependency-ordered work: reconcile existing primitive survival/agriculture implementations and discovery-state contracts; audit catalog reachability and persistence limits before adding later technologies; continue on standalone Elecrow. No new firmware or launch certification from this documentation reconciliation.
+
+- [ ] PX-42 — Accelerated population qualification: owner proposes one simulated year per ten real minutes in disposable test worlds, then review near 4000 living Pixels. Implement schedule-only 72x target with same-tick replay and no fertility/odds changes; instrument growth and capacity at staged checkpoints, run natural seeded cohorts and separate controlled load fixtures. Target throughput and ~4000 population unverified; report failure, achieved rate, device resource limits and actual sustainable population. Owner review before tuning or optional Pi migration. Official 12-hour/year clock unchanged. Implementation, tests and hardware qualification pending.
