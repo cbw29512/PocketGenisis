@@ -28,6 +28,20 @@ a::Clock clock_state;
 #ifdef PG_PERSISTENT_OBSERVER
 genesis::observer::PersistentView display;
 genesis::observer::TickPacer pacer;
+genesis::observer::Diagnostics diagnostics;
+genesis::observer::PerformanceWindow performance;
+void sample_storage(){
+    const auto total=SD.totalBytes(),used=SD.usedBytes();
+    genesis::observer::storage_sample(diagnostics,total,used);
+}
+void refresh_diagnostics(){
+    diagnostics.free_heap=ESP.getFreeHeap();
+    diagnostics.free_psram=ESP.getFreePsram();
+    diagnostics.minimum_heap=ESP.getMinFreeHeap();
+    diagnostics.stack_watermark=uxTaskGetStackHighWaterMark(nullptr);
+    diagnostics.uptime_us=static_cast<std::uint64_t>(esp_timer_get_time());
+    display.diagnostics(diagnostics);
+}
 namespace maintenance=genesis::maintenance;
 std::string identity_text(const w::Identity& id){
     const char hex[]="0123456789abcdef";std::string result;
@@ -57,6 +71,7 @@ void report(const char* label,std::uint64_t generation,int slot){
     const auto& state=sim->state();
 #ifdef PG_PERSISTENT_OBSERVER
     display.save_status({generation,state.world.tick,SD.cardSize(),slot});
+    sample_storage();
 #endif
     Serial.printf("%s generation=%llu slot=%d tick=%llu population=%u psram_free=%u internal_free=%u\n",
         label,static_cast<unsigned long long>(generation),slot,
@@ -83,6 +98,9 @@ void arm(){
     if(!clock_state.arm(now,sim->state().world.tick))throw std::runtime_error("arm failed");
     next_tick_ms=now+1000;ready=true;awaiting_creation=false;
 #ifdef PG_PERSISTENT_OBSERVER
+    performance.arm(esp_timer_get_time(),sim->state().world.tick);
+    diagnostics.rate_valid=false;
+    refresh_diagnostics();
     pacer.arm(esp_timer_get_time(),display.ticks_per_second());
     display.update(sim->state(),true);
 #endif
@@ -104,6 +122,7 @@ void create_test(){
 #ifdef PG_PERSISTENT_OBSERVER
 void empty_world(){
     sim.reset();clock_state=a::Clock{};identity={};
+    diagnostics={};performance={};
     ready=false;awaiting_creation=true;reset_pending=false;
     display.status("World erased. USB N creates a new test world.");
     Serial.println("WORLD_RESET_COMPLETE; type N for explicit new test world");
@@ -194,7 +213,9 @@ void loop(){
 #ifdef PG_PERSISTENT_OBSERVER
             // Bounded batches keep touch and real-time autosave responsive.
             for(unsigned n=0;n<4&&pacer.due(esp_timer_get_time(),display.ticks_per_second());++n){
+                const auto step_begin=esp_timer_get_time();
                 if(!sim->step(cadence))throw std::runtime_error("simulation step failed");
+                performance.step(esp_timer_get_time()-step_begin);
             }
 #else
             auto now=now_ms();
@@ -214,10 +235,15 @@ void loop(){
                 if(result.generation)require_identity();
                 if(!clock_state.complete(now_ms(),tick,result.generation!=0))
                     throw std::runtime_error(result.error.empty()?"autosave completion fault":result.error);
+#ifdef PG_PERSISTENT_OBSERVER
+                diagnostics.save_us=esp_timer_get_time()-begin;
+                diagnostics.save_valid=true;
+#endif
                 report("WORLD_AUTOSAVED",result.generation,result.slot);
                 Serial.printf("WORLD_SAVE_US %llu\n",static_cast<unsigned long long>(esp_timer_get_time()-begin));
             }
 #ifdef PG_PERSISTENT_OBSERVER
+            if(performance.sample(esp_timer_get_time(),sim->state().world.tick,diagnostics))refresh_diagnostics();
             display.update(sim->state());
             if(display.take_reset())reset_current();
 #endif
