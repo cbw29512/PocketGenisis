@@ -178,6 +178,10 @@ void boot(){
     identity=id.identity;
     auto recovery=c::load(slots,identity);
     if(!recovery.checkpoint.state.simulation)throw std::runtime_error(recovery.checkpoint.state.error);
+    Serial.printf("WORLD_RULES restored=%u active=%u tick=%llu\n",
+        unsigned(recovery.checkpoint.state.source_rules),
+        unsigned(genesis::storage::integrated_checkpoint::rules),
+        static_cast<unsigned long long>(recovery.checkpoint.state.simulation->state().world.tick));
     sim=std::move(recovery.checkpoint.state.simulation);
     report("WORLD_RESTORED",recovery.checkpoint.state.generation,recovery.checkpoint.slot);
     if(recovery.checkpoint.degraded)Serial.println("WORLD_STORAGE_DEGRADED one valid slot");
