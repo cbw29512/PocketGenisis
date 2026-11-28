@@ -278,3 +278,5 @@ Cleanup 2 bb1ef06 CI 46096947105 PASSED all69 host programs; integrated32/32 dis
 Current telemetry development branch is feature/observatory-telemetry. Wi-Fi/OTA deferred at owner's request. NucBox relay proposed, not deployed. Do not fabricate events, silently change rules, publish a test world or expose administrative controls.
 
 - [ ] PX-38 — Owner-confirmed same-tile direct interaction and local knowledge boundary. Reconcile proximity-based prototypes, enforce actual co-location, bound local perception, prevent global observer information leakage, and test physical information transmission and later technology-mediated communication. Runtime implementation and qualification pending.
+
+- [ ] PX-39 — Owner-directed discoverable communication progression: local oral transfer, writing/records and physical couriers are initial MVP targets; signaling, post, telegraph, telephone, radio and digital networks are staged technologies. Require real research, infrastructure, causal message delivery, information provenance, failure and knowledge loss. No global unlock or remote physical interaction. Runtime implementation and qualification pending.
