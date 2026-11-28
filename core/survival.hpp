@@ -60,6 +60,29 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
         return;
     }
     if(give_care(w,f,dependent,reserve_food)) return;
+#ifdef PG_INFANT_CARE_PROBE
+    // A willing caregiver with an unmet infant request searches nearby
+    // instead of abandoning care for discretionary work or wandering.
+    if(dependent&&dependent->action==Action::idle&&urgent_need(*dependent)&&
+       f.health>=50&&travel&&distance_between(f,*dependent)<=1) {
+        // Bring the dependent to the caregiver before a supply trip.
+        if(distance_between(f,*dependent)!=0){
+            move_toward(f,dependent->x,dependent->y);return;
+        }
+        const bool water_needed=dependent->thirst>=dependent->hunger;
+        auto target=water_needed?find_resource(w,f.x,f.y,true):seek_food(w,f,reserve_food);
+        if(!target.found&&(water_needed?dependent->hunger:dependent->thirst)>=12)
+            target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f.x,f.y,true);
+        if(target.found){
+            move_toward(f,target.x,target.y);
+            // One adjacent transport step, no teleport or extra consumption.
+            dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
+            return;
+        }
+        // No accessible supply: remain available rather than leave the infant.
+        return;
+    }
+#endif
 #ifdef PG_FATIGUE_PROBE
     // A weakened partner's emergency assistance still precedes rest.
     // Rest has its own action, preventing idle-only research, construction
