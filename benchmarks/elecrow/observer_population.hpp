@@ -37,6 +37,14 @@ inline PopulationStats population_stats(const World& w) noexcept {
     p.live_births=p.descendants+p.deaths-p.fatal_births;
     return p;
 }
+// Stable lookup: a new death must not change which citizen is inspected.
+inline const DeathRecord* death_by_id(const World& w,std::uint64_t id) noexcept {
+    if(id<3)return nullptr;
+    const auto count=std::min(w.archive_count,w.archive.size());
+    for(std::size_t i=0;i<count;++i)
+        if(w.archive[i].citizen.id==id)return &w.archive[i];
+    return nullptr;
+}
 inline constexpr unsigned deaths_per_page=5;
 inline std::size_t death_pages(std::size_t count) noexcept {
     return count?1+(count-1)/deaths_per_page:1;
