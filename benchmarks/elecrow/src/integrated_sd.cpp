@@ -8,6 +8,7 @@
 #include "../../../storage/autosave_clock.hpp"
 #ifdef PG_PERSISTENT_OBSERVER
 #include "../persistent_view.hpp"
+#include "../observer_telemetry.hpp"
 #include "../../../maintenance/reset_transaction.hpp"
 #include "../../../maintenance/reset_files.hpp"
 #endif
@@ -72,6 +73,12 @@ void report(const char* label,std::uint64_t generation,int slot){
 #ifdef PG_PERSISTENT_OBSERVER
     display.save_status({generation,state.world.tick,SD.cardSize(),slot});
     sample_storage();
+    // Only publish a verified saved state. Telemetry failure is nonfatal.
+    char snapshot[genesis::observer::telemetry_capacity]{};
+    if(genesis::observer::telemetry_json(snapshot,sizeof(snapshot),state.world,identity,generation,
+        genesis::storage::integrated_checkpoint::rules)){
+        Serial.print("PG_METRICS_V1 ");Serial.println(snapshot);
+    }else Serial.println("PG_METRICS_ERROR snapshot unavailable");
 #endif
     Serial.printf("%s generation=%llu slot=%d tick=%llu population=%u psram_free=%u internal_free=%u\n",
         label,static_cast<unsigned long long>(generation),slot,
