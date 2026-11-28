@@ -19,6 +19,9 @@ struct PopulationStats {
     std::size_t pregnancies{};
     std::array<unsigned,5> stages{};
     std::array<unsigned,death_cause_count> causes{};
+    // Recorded live-born deaths only; age evaluated at death, not now.
+    std::array<unsigned,5> death_stages{};
+    unsigned infant_starvation{},infant_dehydration{};
 };
 inline PopulationStats population_stats(const World& w) noexcept {
     PopulationStats p{};
@@ -32,6 +35,15 @@ inline PopulationStats population_stats(const World& w) noexcept {
         const auto cause=unsigned(w.archive[i].cause);
         if(cause>=1&&cause<=death_cause_count)++p.causes[cause-1];
         else ++p.unknown;
+        const auto& record=w.archive[i];
+        if(record.cause!=DeathCause::childbirth){
+            const auto stage=unsigned(life_stage(record.citizen,record.death_tick));
+            ++p.death_stages[stage];
+            if(stage==unsigned(LifeStage::infant)){
+                p.infant_starvation+=record.cause==DeathCause::starvation;
+                p.infant_dehydration+=record.cause==DeathCause::dehydration;
+            }
+        }
     }
     p.fatal_births=p.causes[unsigned(DeathCause::childbirth)-1];
     p.live_births=p.descendants+p.deaths-p.fatal_births;
