@@ -4,6 +4,7 @@ on:
     paths:
       - 'lab/**'
       - 'tools/lab_world.cpp'
+      - 'tools/lab_evidence.hpp'
       - 'core/**'
       - 'third_party/**'
       - '.github/workflows/nucbox-lab.yml'
@@ -23,6 +24,12 @@ jobs:
           mkdir results
           docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results:/results" pocket-genesis-lab --smoke --seeds 2 --jobs 2
           python3 -c 'import json,pathlib; p=next(pathlib.Path("results").iterdir()); rows=[json.loads(x) for x in (p/"outcomes.jsonl").read_text().splitlines()]; assert len(rows)==2 and all(r["status"]=="complete" for r in rows)'
+      - name: Matched-map geography evidence
+        run: |
+          mkdir -p results/paired
+          docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/paired:/results" --entrypoint /usr/local/bin/lab-world pocket-genesis-lab 42 120 60 natural /results/natural
+          docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/paired:/results" --entrypoint /usr/local/bin/lab-world pocket-genesis-lab 42 120 60 grassland /results/grassland
+          python3 lab/check_geography.py results/paired
       - uses: actions/upload-artifact@v4
         if: always()
         with:
