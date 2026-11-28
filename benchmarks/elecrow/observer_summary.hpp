@@ -59,12 +59,14 @@ class SummaryPainter {
     bool initialized_{};
     StatsPage previous_page_{StatsPage::world};
     unsigned previous_death_page_{};
+    std::uint64_t previous_selected_death_{};
 public:
     void invalidate() noexcept {initialized_=false;}
     void draw(GenesisPanel& lcd,const WorldSummary& s,
               const DisplaySettings& settings,const SaveStatus& saved,const integrated::State& state) {
         const auto bg=rgb(12,22,30),fg=rgb(245,245,235),muted=rgb(151,181,190);
-        const bool first=!initialized_||previous_reset_!=settings.reset_stage||previous_page_!=settings.page||previous_death_page_!=settings.death_page;
+        const bool first=!initialized_||previous_reset_!=settings.reset_stage||previous_page_!=settings.page||previous_death_page_!=settings.death_page||previous_selected_death_!=settings.selected_death;
+        previous_selected_death_=settings.selected_death;
         previous_page_=settings.page;previous_death_page_=settings.death_page;
         previous_reset_=settings.reset_stage;
         lcd.startWrite();
@@ -121,12 +123,15 @@ public:
             line(14,48,270,30,"Pregnancies: %u",unsigned(s.pregnancies));
         }else if(settings.page==StatsPage::people)people_page(state,line);
         else if(settings.page==StatsPage::deaths){
-            deaths_page(state,settings.death_page,line);
+            if(settings.selected_death)death_detail(state.world,settings.selected_death,line);
+            else deaths_page(state,settings.death_page,line);
             if(first){
-                lcd.fillRoundRect(420,264,140,32,5,rgb(36,53,62));
+                if(!settings.selected_death){
+                    lcd.fillRoundRect(420,264,140,32,5,rgb(36,53,62));
+                    lcd.setCursor(432,272);lcd.print("Newer");
+                }
                 lcd.fillRoundRect(600,264,152,32,5,rgb(36,53,62));
-                lcd.setCursor(432,272);lcd.print("Newer");
-                lcd.setCursor(612,272);lcd.print("Older");
+                lcd.setCursor(612,272);lcd.print(settings.selected_death?"Back":"Older");
             }
         }else if(settings.page==StatsPage::progress)progress_page(state,line);
         else {
