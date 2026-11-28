@@ -287,7 +287,7 @@ Current telemetry development branch is feature/observatory-telemetry. Wi-Fi/OTA
 - HW-ALT-01 — Secondary hardware option, deferred by owner. Existing Pi 4 8 GB could host the single authoritative engine with Elecrow as local display. Keep standalone Elecrow primary; no deployment/migration or additional owner setup without explicit approval. Preserve portability and benchmark standalone capacity. Not a release dependency; no implementation or physical validation claimed.
 
 ## Complete requirement coverage index — 2026-11-28
-Cross-reference to MVP.md, not a replacement for the existing detailed chronological evidence or gate tables. All 42 PX and six OBS requirements are open at full acceptance scope; individual prototypes and passed tests remain credited in the evidence ledger. Index inclusion does not imply implementation. For each future increment record ID, dependency/blocker, exact commit, test/CI and device scope, observed result and next unresolved acceptance condition. See MVP.md requirements governance and realism extension candidates; proposed details are not extra launch gates until approved. HW-ALT-01 is deferred and excluded from mandatory closure.
+Cross-reference to MVP.md, not a replacement for the existing detailed chronological evidence or gate tables. All 43 PX and six OBS requirements are open at full acceptance scope; individual prototypes and passed tests remain credited in the evidence ledger. Index inclusion does not imply implementation. For each future increment record ID, dependency/blocker, exact commit, test/CI and device scope, observed result and next unresolved acceptance condition. See MVP.md requirements governance and realism extension candidates; proposed details are not extra launch gates until approved. HW-ALT-01 is deferred and excluded from mandatory closure.
 
 | Requirement | Scope reference | Full acceptance |
 |---|---|---|
@@ -339,6 +339,7 @@ Cross-reference to MVP.md, not a replacement for the existing detailed chronolog
 | PX-40 | MVP.md PX-40 | Open |
 | PX-41 | MVP.md PX-41 | Open |
 | PX-42 | MVP.md PX-42 | Open |
+| PX-43 | MVP.md PX-43 | Open |
 
 Next dependency-ordered work: reconcile existing primitive survival/agriculture implementations and discovery-state contracts; audit catalog reachability and persistence limits before adding later technologies; continue on standalone Elecrow. No new firmware or launch certification from this documentation reconciliation.
 
@@ -346,3 +347,5 @@ Next dependency-ordered work: reconcile existing primitive survival/agriculture 
 
 - LONG-01 — Long-term strategic roadmap: Elecrow natural-growth beta (~4000 target), optional Pi 4 8 GB after beta review, eventual dedicated multicore desktop with 64 GB RAM and aspirational one million individually simulated living Pixels. Not an Elecrow acceptance gate or certified capacity. Portability, deterministic regional execution, map/identity/history preservation and benchmark evidence required before each approved transition. No hardware purchase or migration authorized.
 - LONG-02 — Owner requests review of real-time pacing so primitive-to-space development is observable within a practical timeframe. PX-42 beta measures actual achieved time scale and multi-seed progression; propose official clock and calibration options for owner decision before founding. No forced discoveries, live-world manipulation or official clock change yet. Implementation and validation pending.
+
+- [ ] PX-43 — Owner-approved experimental evidence and entropy/chaos: preserve complete versioned experiment manifests and evidence across seeded accelerated cohorts including failed/collapsed/stalled worlds; compare distributions and causal feedback, use empirical calibration and held-out validation, distinguish software limits from natural outcomes, and preserve deterministic same-tick replay. Track actual data availability and archival capacity. No arbitrary catastrophe injection, scripted progression or live-world manipulation. Implementation and validation pending; depends on PX-16/17/32/36/41/42 and OBS evidence/export as applicable.
