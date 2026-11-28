@@ -46,6 +46,35 @@ void deaths_page(const integrated::State& state,unsigned page,const Line& line){
         }
     }
 }
+// Show only fields actually preserved at death, not reconstructed guesses
+// about historical weather, food stocks, or nearby animals.
+template<class Line>
+void death_detail(const World& world,std::uint64_t id,const Line& line){
+    const auto* d=death_by_id(world,id);
+    if(!d){line(0,48,90,58,"Death record not available");return;}
+    const auto& c=d->citizen;
+    const auto age=d->death_tick>=c.birth_tick?d->death_tick-c.birth_tick:0;
+    line(0,48,90,30,"Pixel %llu",(unsigned long long)c.id);
+    line(1,48,112,30,"%s",cause_label(d->cause));
+    line(2,48,136,30,"Age: %lluy %llum",(unsigned long long)(age/ticks_per_year),
+        (unsigned long long)(age%ticks_per_year/(ticks_per_year/12)));
+    line(3,48,160,30,"Death year: %llu",(unsigned long long)(d->death_tick/ticks_per_year+1));
+    line(4,48,184,30,"Tick: %llu",(unsigned long long)d->death_tick);
+    line(5,48,208,30,"Position: %u,%u",unsigned(c.x),unsigned(c.y));
+    line(6,48,232,30,"Parent 1: %llu",(unsigned long long)c.parent1);
+    line(7,48,256,30,"Parent 2: %llu",(unsigned long long)c.parent2);
+    line(8,420,90,27,"Final recorded condition");
+    line(9,420,114,27,"Health: %u",unsigned(c.health));
+    line(10,420,138,27,"Hunger: %u",unsigned(c.hunger));
+    line(11,420,162,27,"Thirst: %u",unsigned(c.thirst));
+#ifdef PG_FATIGUE_PROBE
+    line(12,420,186,27,"Fatigue: %u",unsigned(c.fatigue));
+#endif
+    unsigned active=0;
+    for(const auto& disease:c.diseases)active+=disease.illness!=0;
+    line(13,420,210,27,"Active illnesses: %u",active);
+    line(14,420,234,27,"Snapshot, not full history");
+}
 template<class Line>
 void progress_page(const integrated::State& state,const Line& line){
     line(0,48,90,30,"Actual discoveries");
