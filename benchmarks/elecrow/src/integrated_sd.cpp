@@ -68,7 +68,7 @@ void halt(const char* reason){
     display.status(reason);
 #endif
 }
-void report(const char* label,std::uint64_t generation,int slot){
+void report(const char* label,std::uint64_t generation,int slot, unsigned saved_rules=genesis::storage::integrated_checkpoint::rules){
     const auto& state=sim->state();
 #ifdef PG_PERSISTENT_OBSERVER
     display.save_status({generation,state.world.tick,SD.cardSize(),slot});
@@ -76,7 +76,7 @@ void report(const char* label,std::uint64_t generation,int slot){
     // Only publish a verified saved state. Telemetry failure is nonfatal.
     char snapshot[genesis::observer::telemetry_capacity]{};
     if(genesis::observer::telemetry_json(snapshot,sizeof(snapshot),state.world,identity,generation,
-        genesis::storage::integrated_checkpoint::rules)){
+        saved_rules)){
         Serial.print("PG_METRICS_V1 ");Serial.println(snapshot);
     }else Serial.println("PG_METRICS_ERROR snapshot unavailable");
 #endif
@@ -183,7 +183,7 @@ void boot(){
         unsigned(genesis::storage::integrated_checkpoint::rules),
         static_cast<unsigned long long>(recovery.checkpoint.state.simulation->state().world.tick));
     sim=std::move(recovery.checkpoint.state.simulation);
-    report("WORLD_RESTORED",recovery.checkpoint.state.generation,recovery.checkpoint.slot);
+    report("WORLD_RESTORED",recovery.checkpoint.state.generation,recovery.checkpoint.slot,recovery.checkpoint.state.source_rules);
     if(recovery.checkpoint.degraded)Serial.println("WORLD_STORAGE_DEGRADED one valid slot");
     arm();
 }
