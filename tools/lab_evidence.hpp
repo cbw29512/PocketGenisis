@@ -1,0 +1,105 @@
+#pragma once
+#include "../core/integrated_world.hpp"
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <string>
+
+namespace genesis::lab {
+// Lab-only starting-location intervention. All map fields and live RNG
+// remain untouched; this is not a new production admission policy.
+inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::string& site){
+    if(site=="natural")return true;
+    using B=terrain_probe::Biome;
+    B biome{};
+    if(site=="lowland")biome=B::lowland;
+    else if(site=="grassland")biome=B::grassland;
+    else if(site=="forest")biome=B::forest;
+    else throw std::runtime_error("unknown geography treatment");
+    const auto& original=sim->state();
+    auto s=std::make_unique<integrated::State>(original);
+    if(s->world.tick)throw std::runtime_error("location intervention after founding");
+    Rng rng{s->world.seed^0x4c4142535041574eULL};
+    std::uint32_t count=0;
+    std::size_t picked=world_admission::no_tile;
+    for(std::size_t i=0;i<s->world.tiles.size();++i){
+        if(i%width+1>=width||s->terrain.cells[i].biome!=biome||
+           s->terrain.cells[i+1].biome!=biome||
+           !world_admission::suitable(s->world.tiles[i],biome)||
+           !world_admission::suitable(s->world.tiles[i+1],biome))continue;
+        std::uint32_t roll{};rng.bounded(++count,roll);
+        if(!roll)picked=i;
+    }
+    if(!count)return false; // no suitable treatment; never reroll a map.
+    s->founding.report.spawn_a=picked;s->founding.report.spawn_b=picked+1;
+    for(unsigned i=0;i<2;++i){
+        auto& c=s->world.founders[i];
+        c.x=static_cast<std::uint16_t>((picked+i)%width);
+        c.y=static_cast<std::uint16_t>((picked+i)/width);
+    }
+    auto replacement=std::make_unique<integrated::Simulation>();
+    if(!replacement->restore(*s,sim->observation()))
+        throw std::runtime_error("geography treatment rejected");
+    sim=std::move(replacement);
+    return true;
+}
+
+class Evidence {
+    std::ofstream people_,events_,land_;
+    std::size_t deaths_{};
+    std::uint64_t next_id_{3};
+    static void person(std::ostream& out,const integrated::State& s,const Citizen& c,
+                       const char* kind,unsigned cause=0){
+        const auto i=std::size_t(c.y)*width+c.x;
+        const auto& cell=s.terrain.cells[i];
+        out<<s.world.tick<<','<<kind<<','<<c.id<<','<<c.parent1<<','<<c.parent2<<','
+           <<c.guardian_id<<','<<c.birth_tick<<','<<c.x<<','<<c.y<<','<<unsigned(cell.biome)
+           <<','<<unsigned(c.health)<<','<<unsigned(c.hunger)<<','<<unsigned(c.thirst)
+           <<','<<unsigned(c.fatigue)<<','<<unsigned(c.reproductive_drive)
+           <<','<<unsigned(c.action)<<','<<unsigned(c.purpose)<<','<<cause;
+        for(auto trait:c.personality)out<<','<<unsigned(trait);
+        out<<'\n';
+    }
+public:
+    Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
+        people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"){
+        for(auto* f:{&people_,&events_,&land_})f->exceptions(std::ios::badbit|std::ios::failbit);
+        people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance\n";
+        events_<<"tick,event_kind,technology,pixel_id\n";
+        land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
+        for(std::size_t i=0;i<s.world.tiles.size();++i){
+            const auto& c=s.terrain.cells[i];const auto& t=s.world.tiles[i];
+            const auto& d=s.minerals.deposits[i];
+            land_<<i%width<<','<<i/width<<','<<unsigned(c.elevation)<<','<<unsigned(c.moisture)
+                 <<','<<unsigned(c.biome)<<','<<t.food<<','<<t.water<<','<<t.wood<<','<<t.stone
+                 <<','<<unsigned(d.kind)<<','<<d.remaining<<','
+                 <<(i==s.founding.report.spawn_a?1:i==s.founding.report.spawn_b?2:0)<<'\n';
+        }
+        land_.flush();
+        std::cerr<<"LAB_GEOGRAPHY site="<<site<<" map_hash="<<terrain_probe::fingerprint(s.terrain)
+                 <<" spawn_a="<<s.founding.report.spawn_a<<" spawn_b="<<s.founding.report.spawn_b<<'\n';
+        snapshot(s);
+    }
+    void step(const integrated::Simulation& sim){
+        const auto& s=sim.state();const auto& w=s.world;
+        // Every new identity receives a birth record or a fatal-birth death
+        // record even if no periodic sample occurs during its lifetime.
+        for(auto id=next_id_;id<w.next_citizen_id;++id)
+            if(const auto* c=live_citizen(w,id))person(people_,s,*c,"birth");
+        for(std::size_t i=deaths_;i<w.archive_count;++i){
+            const auto& d=w.archive[i];
+            person(people_,s,d.citizen,"death",unsigned(d.cause));
+        }
+        next_id_=w.next_citizen_id;deaths_=w.archive_count;
+        const auto& e=sim.observation().discovery_event;
+        if(e.kind!=discovery::EventKind::none)
+            events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<'\n';
+    }
+    void snapshot(const integrated::State& s){
+        for(const auto& c:s.world.founders)person(people_,s,c,"sample");
+        for(std::size_t i=0;i<s.world.descendant_count;++i)
+            person(people_,s,s.world.descendants[i],"sample");
+        people_.flush();events_.flush();
+    }
+};
+}
