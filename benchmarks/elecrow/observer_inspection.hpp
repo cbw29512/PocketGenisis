@@ -17,12 +17,14 @@ class Inspection {
 #ifdef PG_PERSISTENT_OBSERVER
     DisplaySettings settings_{};
     SaveStatus saved_{};
+    Diagnostics diagnostics_{};
     SummaryPainter summary_painter_{};
 #endif
     std::uint32_t last_poll_{};
 public:
 #ifdef PG_PERSISTENT_OBSERVER
     void save_status(const SaveStatus& saved) noexcept {saved_=saved;}
+    void diagnostics(const Diagnostics& d) noexcept {diagnostics_=d;}
     std::uint8_t brightness() const noexcept {return settings_.brightness;}
     unsigned ticks_per_second() const noexcept {return settings_.ticks_per_second();}
     bool take_reset() noexcept {return settings_.take_reset();}
@@ -88,7 +90,7 @@ public:
                 for(unsigned i=0;i<deaths_per_page;++i)
                     if(const auto* d=death_at(s.world,settings_.death_page,i))
                         settings_.visible_deaths[i]=d->citizen.id;
-            summary_painter_.draw(lcd,summarize(s),settings_,saved_,s);return;
+            summary_painter_.draw(lcd,summarize(s),settings_,saved_,s,diagnostics_);return;
         }
         draw_world_button(lcd);
 #endif
