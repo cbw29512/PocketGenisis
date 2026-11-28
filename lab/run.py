@@ -16,24 +16,25 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "infant-care": "/usr/local/bin/lab-world-care"}
 
 
-def run_seed(directory, profile, seed, ticks, cadence):
+def run_seed(directory, profile, seed, ticks, cadence, site):
     """Exclusive per-seed output; preserve errors and capacity stops."""
-    stem = directory / f"seed-{seed}"
+    stem = directory / f"seed-{seed}-{site}"
     start = time.monotonic()
     try:
         with stem.with_suffix(".csv").open("x") as output, \
                 stem.with_suffix(".log").open("x") as errors:
             result = subprocess.run(
-                [BINARIES[profile], str(seed), str(ticks), str(cadence)],
+                [BINARIES[profile], str(seed), str(ticks), str(cadence),
+                 site, str(stem)],
                 stdout=output, stderr=errors, check=False,
             )
         code = result.returncode
-        status = {0: "complete", 3: "capacity_stop"}.get(code, "failed")
-        return {"seed": seed, "status": status, "exit_code": code,
+        status = {0: "complete", 3: "capacity_stop", 4: "site_unavailable"}.get(code, "failed")
+        return {"seed": seed, "site": site, "status": status, "exit_code": code,
                 "elapsed_seconds": round(time.monotonic() - start, 3)}
     except (OSError, ValueError):
         LOG.exception("Seed %s failed", seed)
-        return {"seed": seed, "status": "failed", "exit_code": 1,
+        return {"seed": seed, "site": site, "status": "failed", "exit_code": 1,
                 "elapsed_seconds": round(time.monotonic() - start, 3)}
 
 
@@ -50,6 +51,7 @@ def main():
     # 43200 is the existing normal research cadence; neither changes clock speed.
     parser.add_argument("--cadence", type=int, default=60)
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--sites", nargs="+", choices=["natural", "lowland", "grassland", "forest"], default=["natural"])
     parser.add_argument("--output", type=Path, default=Path("/results"))
     args = parser.parse_args()
     if not (1 <= args.years <= 10000 and 1 <= args.seeds <= 1000
@@ -65,7 +67,8 @@ def main():
     folder = args.output / run_id
     folder.mkdir(parents=True, exist_ok=False)
     manifest = {
-        "schema": 1, "run_id": run_id, "source_revision": revision,
+        "schema": 2, "sites": list(dict.fromkeys(args.sites)),
+        "pixel_sample_ticks": 3600, "run_id": run_id, "source_revision": revision,
         "started_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "profile": args.profile, "target_ticks": ticks,
         "ticks_per_year": TICKS_PER_YEAR, "research_cadence": args.cadence,
@@ -80,8 +83,9 @@ def main():
     capacity = 0
     with (folder / "outcomes.jsonl").open("x") as summary, \
             concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        futures = [pool.submit(run_seed, folder, args.profile, seed, ticks, args.cadence)
-                   for seed in range(args.first_seed, args.first_seed + args.seeds)]
+        futures = [pool.submit(run_seed, folder, args.profile, seed, ticks, args.cadence, site)
+                   for seed in range(args.first_seed, args.first_seed + args.seeds)
+                   for site in manifest["sites"]]
         for future in concurrent.futures.as_completed(futures):
             result = future.result()
             summary.write(json.dumps(result) + "\n")
