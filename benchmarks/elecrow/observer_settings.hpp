@@ -3,8 +3,9 @@
 #include <array>
 namespace genesis::observer {
 // Presentation and pacing are separate from the deterministic world.
-inline constexpr unsigned rates[]={1,3,12,24,48};
-inline constexpr const char* rate_labels[]={"12h/year","4h/year","1h/year","30m/year","15m/year"};
+inline constexpr unsigned rates[]={1,3,12,24,48,72};
+inline constexpr unsigned max_speed_index=sizeof(rates)/sizeof(rates[0])-1;
+inline constexpr const char* rate_labels[]={"12h/year","4h/year","1h/year","30m/year","15m/year","10m/year"};
 enum class StatsPage : std::uint8_t { world, people, deaths, progress, settings };
 struct DisplaySettings {
     StatsPage page{StatsPage::world};
@@ -31,7 +32,7 @@ struct DisplaySettings {
             return false;
         }
         if(y>=44&&y<88&&x>=400&&x<456){if(speed>0)--speed;return true;}
-        if(y>=44&&y<88&&x>=696&&x<752){if(speed<4)++speed;return true;}
+        if(y>=44&&y<88&&x>=696&&x<752){if(speed<max_speed_index)++speed;return true;}
         // Six large navigation targets. Reset is available on Settings only.
         if(y>=376&&y<420&&x>=48&&x<752){
             const unsigned col=unsigned(x-48)/118;
