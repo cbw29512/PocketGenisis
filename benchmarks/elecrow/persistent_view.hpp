@@ -15,6 +15,7 @@ public:
     unsigned ticks_per_second() const noexcept {return inspection_.ticks_per_second();}
     bool take_reset() noexcept {return inspection_.take_reset();}
     void save_status(const SaveStatus& saved) noexcept {inspection_.save_status(saved);}
+    void diagnostics(const Diagnostics& d) noexcept {inspection_.diagnostics(d);}
     void begin(){
         if(!lcd_.init())throw std::runtime_error("LCD initialization failed");
         lcd_.setBrightness(128);
