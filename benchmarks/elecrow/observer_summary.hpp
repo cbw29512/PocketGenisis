@@ -1,6 +1,7 @@
 #pragma once
 #include "observer_render.hpp"
 #include "observer_settings.hpp"
+#include "observer_diagnostics.hpp"
 #include "observer_detail_pages.hpp"
 #include <cstdio>
 #include <cstring>
@@ -63,7 +64,7 @@ class SummaryPainter {
 public:
     void invalidate() noexcept {initialized_=false;}
     void draw(GenesisPanel& lcd,const WorldSummary& s,
-              const DisplaySettings& settings,const SaveStatus& saved,const integrated::State& state) {
+              const DisplaySettings& settings,const SaveStatus& saved,const integrated::State& state,const Diagnostics& d) {
         const auto bg=rgb(12,22,30),fg=rgb(245,245,235),muted=rgb(151,181,190);
         const bool first=!initialized_||previous_reset_!=settings.reset_stage||previous_page_!=settings.page||previous_death_page_!=settings.death_page||previous_selected_death_!=settings.selected_death;
         previous_selected_death_=settings.selected_death;
@@ -135,8 +136,26 @@ public:
             }
         }else if(settings.page==StatsPage::progress)progress_page(state,line);
         else {
-            line(0,48,90,58,"Display and maintenance");
-            line(1,48,150,58,"Brightness");
+            line(0,48,90,30,"Performance / Settings");
+            if(d.rate_valid){
+                line(1,48,112,30,"Actual ticks/s: %.1f",d.ticks_per_second);
+                line(2,48,134,30,"Step busy: %.1f%%",d.step_busy_percent);
+                line(3,48,156,30,"Peak step: %.1f ms",double(d.peak_step_us)/1000);
+            }else{
+                line(1,48,112,30,"Measuring tick rate...");
+                line(2,48,134,30,"Step busy: --");
+                line(3,48,156,30,"Peak step: --");
+            }
+            line(4,420,90,27,"Free heap: %llu KiB",(unsigned long long)(d.free_heap/1024));
+            line(5,420,112,27,"Free PSRAM: %llu KiB",(unsigned long long)(d.free_psram/1024));
+            line(6,420,134,27,"Min heap: %llu KiB",(unsigned long long)(d.minimum_heap/1024));
+            line(7,420,156,27,"Stack HWM: %llu",(unsigned long long)d.stack_watermark);
+            line(8,48,178,30,"Brightness");
+            if(d.save_valid)line(9,420,246,27,"Save: %.2f s",double(d.save_us)/1000000);
+            else line(9,420,246,27,"Save time: --");
+            if(d.storage_valid)line(10,420,270,27,"SD free: %.2f GB",double(d.sd_free)/1000000000);
+            else line(10,420,270,27,"SD free: unavailable");
+            line(11,48,246,30,"Uptime: %.2f h",double(d.uptime_us)/3600000000.0);
             if(first){
                 lcd.fillRoundRect(48,264,312,32,5,rgb(115,40,37));
                 lcd.setCursor(60,272);lcd.print("Nuclear option");
