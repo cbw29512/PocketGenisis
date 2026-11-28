@@ -95,7 +95,12 @@ inline CareRequests prepare_care(World& w) noexcept {
         for(auto id:{c.parent1,c.parent2}) {
             const auto* p=live_citizen(w,id);
             const auto slot=live_slot(w,id);
-            if(p&&distance_between(*p,c)<=1&&!requests[slot])
+            if(p&&distance_between(*p,c)<=1&&!requests[slot]
+#ifdef PG_INFANT_CARE_PROBE
+               // A parent who cannot act this tick must not block other care.
+               &&p->health>=50&&p->hunger<11&&p->thirst<11
+#endif
+              )
                 requests[slot]=static_cast<std::uint16_t>(i+1);
         }
     }
@@ -103,8 +108,15 @@ inline CareRequests prepare_care(World& w) noexcept {
     // for remaining local adult actions, in ascending infant ID order.
     for(std::size_t i=0;i<w.descendant_count;++i) {
         const auto& c=w.descendants[i];
-        if(life_stage(c,w.tick)!=LifeStage::infant||!urgent_need(c)||
-           live_citizen(w,c.parent1)||live_citizen(w,c.parent2)) continue;
+        if(life_stage(c,w.tick)!=LifeStage::infant||!urgent_need(c)) continue;
+#ifdef PG_INFANT_CARE_PROBE
+        // Community help is temporary, not adoption. If neither parent is
+        // assigned, admit a willing available nearby adult, even if parents live.
+        const auto a=live_slot(w,c.parent1),b=live_slot(w,c.parent2);
+        if((a<live_capacity&&requests[a]==i+1)||(b<live_capacity&&requests[b]==i+1))continue;
+#else
+        if(live_citizen(w,c.parent1)||live_citizen(w,c.parent2))continue;
+#endif
         if(const auto* carer=local_orphan_carer(w,c,1,&requests))
             requests[live_slot(w,carer->id)]=static_cast<std::uint16_t>(i+1);
     }
@@ -114,7 +126,16 @@ template<class Food=NoReserveFood>
 inline bool give_care(World& w,Citizen& parent,Citizen* child,const Food& reserve={}) noexcept {
     if(!child||child->action!=Action::idle||!urgent_need(*child)||
        urgent_need(parent)||parent.health<50||distance_between(parent,*child)>1) return false;
-    if(!consume_with_reserve(w,*child,parent,child->thirst>=child->hunger,reserve)) return false;
+    const bool water=child->thirst>=child->hunger;
+    if(!consume_with_reserve(w,*child,parent,water,reserve)) {
+#ifdef PG_INFANT_CARE_PROBE
+        // If the primary resource is absent, meet the other urgent need.
+        if((water?child->hunger:child->thirst)<12||
+           !consume_with_reserve(w,*child,parent,!water,reserve))return false;
+#else
+        return false;
+#endif
+    }
     parent.action=Action::care;
     // Only an actual successful care transaction establishes guardianship.
     if(life_stage(*child,w.tick)==LifeStage::infant&&
