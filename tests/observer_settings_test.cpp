@@ -35,7 +35,9 @@ int main(){
         check(s.touch(400,44)&&s.ticks_per_second()==1,"minimum");
         check(s.touch(400,44)&&s.ticks_per_second()==1,"minimum clamp");
         for(int i=0;i<6;++i)s.touch(700,44);
-        check(s.ticks_per_second()==48,"maximum clamp");
+        check(s.ticks_per_second()==72,"maximum clamp");
+        check(s.touch(400,44)&&s.ticks_per_second()==48,"15 minute rate retained");
+        check(s.touch(700,44)&&s.ticks_per_second()==72,"10 minute rate selectable");
         check(s.touch(48,264)&&s.reset_stage==1&&!s.take_reset(),"reset request");
         check(s.touch(450,376)&&s.reset_stage==2&&!s.take_reset(),"first confirmation");
         check(s.touch(450,376)&&s.reset_stage==0&&!s.take_reset(),"repeat tap cancels");
@@ -46,6 +48,13 @@ int main(){
         check(!p.due(83332,12)&&p.due(83333,12),"pace boundary");
         check(!p.due(100000,3)&&!p.due(433332,3)&&p.due(433333,3),"rate change");
         check(p.due(9000000,3)&&!p.due(9000000,3),"stall bounded");
+        // Every due event represents one full simulation tick, never a time jump.
+        p.arm(0,72);
+        unsigned count=0;
+        for(std::uint64_t i=1;i<=600000000;i+=1000){
+            if(p.due(i,72))++count;
+        }
+        check(count==43202||count==43200||count==43201,"ten minute clock within two ticks");
         std::cout<<"PASS stats navigation, reset intent and pace boundaries\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
