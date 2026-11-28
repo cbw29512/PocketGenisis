@@ -44,12 +44,15 @@ int main(){
         w->tick=20*ticks_per_year;w->descendant_count=2;
         auto& c=w->descendants[0];auto& d=w->descendants[1];
         c.id=3;d.id=4;c.birth_tick=d.birth_tick=1;c.parent1=d.parent1=1;c.parent2=d.parent2=2;
-        check(romance_allowed(*w,a,b)&&!romance_allowed(*w,c,d)&&!romance_allowed(*w,a,c),"founder and sibling rules");
-        d.parent2=99;check(!romance_allowed(*w,c,d),"missing ancestry fail closed");
+        check(romance_allowed(*w,a,b)&&romance_allowed(*w,c,d)&&!romance_allowed(*w,a,c),"founder pair and adult descendants");
+        check(!romance_allowed(*w,c,c),"distinct identity required");
+        d.birth_tick=w->tick-17*ticks_per_year;
+        check(!romance_allowed(*w,c,d),"underage romance rejected");
+        d.birth_tick=1;
         Bond siblings{3,4};auto platonic=good;platonic.romance_allowed=false;
         tick=w->tick;
         for(unsigned n=0;n<25;++n){tick+=pulse;advance(siblings,c,d,tick,platonic);}
-        check(siblings.stage==Stage::friends&&!siblings.first_love,"family friendship not romance");
-        std::cout<<"PASS mutual affection, friendship, partnership, separation, reunion, milestones and kinship\n";return 0;
+        check(siblings.stage==Stage::friends&&!siblings.first_love,"platonic friendship remains independent of romance");
+        std::cout<<"PASS mutual affection, friendship, partnership, separation, reunion, milestones and adult eligibility\n";return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }
