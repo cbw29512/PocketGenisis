@@ -1,28 +1,10 @@
 #pragma once
 #include "checkpoint.hpp"
-#include <cerrno>
-#include <cstring>
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include "posix_io.hpp"
 
 namespace genesis::storage {
 // Host POSIX adapter only. Caller serializes access in an isolated world directory.
 struct FileRead {Bytes bytes;bool missing{};};
-inline std::runtime_error io_error(const char* operation) {
-    return std::runtime_error(std::string(operation)+": "+std::strerror(errno));
-}
-struct Fd {
-    int value{-1};
-    explicit Fd(int fd):value(fd) {}
-    Fd(const Fd&)=delete;
-    Fd& operator=(const Fd&)=delete;
-    ~Fd(){if(value>=0) ::close(value);}
-    void close_checked() {
-        const int fd=value;value=-1;
-        if(::close(fd)!=0) throw io_error("close");
-    }
-};
 inline FileRead read_file(const std::string& path) {
     Fd fd(::open(path.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK));
     if(fd.value<0) {
