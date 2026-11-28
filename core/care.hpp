@@ -87,6 +87,41 @@ inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
 }
 inline CareRequests prepare_care(World& w) noexcept {
     CareRequests requests{};
+#ifdef PG_INFANT_CARE_PROBE
+    // Accrue exactly once, then rank dependents by low health and severe need.
+    // Fixed scratch, no random draw or heap allocation; ID breaks ties.
+    std::array<std::uint16_t,descendant_capacity> order{};
+    std::size_t count=0;
+    for(std::size_t i=0;i<w.descendant_count;++i) {
+        auto& c=w.descendants[i];
+        if(life_stage(c,w.tick)!=LifeStage::infant)continue;
+        accrue_needs(c);
+        if(urgent_need(c))order[count++]=static_cast<std::uint16_t>(i);
+    }
+    std::sort(order.begin(),order.begin()+count,[&](auto i,auto j){
+        const auto& a=w.descendants[i];const auto& b=w.descendants[j];
+        if(a.health!=b.health)return a.health<b.health;
+        const auto na=std::max(a.hunger,a.thirst),nb=std::max(b.hunger,b.thirst);
+        if(na!=nb)return na>nb;
+        return a.id<b.id;
+    });
+    // One primary caregiver per urgent child before assigning redundant help.
+    for(std::size_t n=0;n<count;++n){
+        const auto i=order[n];const auto& c=w.descendants[i];
+        bool assigned=false;
+        for(auto id:{c.parent1,c.parent2}){
+            const auto* p=live_citizen(w,id);const auto slot=live_slot(w,id);
+            if(p&&distance_between(*p,c)<=1&&!requests[slot]&&
+               p->health>=50&&p->hunger<11&&p->thirst<11){
+                requests[slot]=static_cast<std::uint16_t>(i+1);
+                assigned=true;break;
+            }
+        }
+        if(!assigned)
+            if(const auto* carer=local_orphan_carer(w,c,1,&requests))
+                requests[live_slot(w,carer->id)]=static_cast<std::uint16_t>(i+1);
+    }
+#else
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
         if(life_stage(c,w.tick)!=LifeStage::infant) continue;
@@ -120,6 +155,7 @@ inline CareRequests prepare_care(World& w) noexcept {
         if(const auto* carer=local_orphan_carer(w,c,1,&requests))
             requests[live_slot(w,carer->id)]=static_cast<std::uint16_t>(i+1);
     }
+#endif
     return requests;
 }
 template<class Food=NoReserveFood>
