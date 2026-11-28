@@ -16,6 +16,9 @@ struct Decoded {
 };
 inline Bytes encode(const world_identity::Identity& id,const integrated::Simulation& sim,
                     std::uint64_t generation) {
+    #ifdef PG_INFANT_CARE_PROBE
+    if(id.official)throw std::runtime_error("infant-care trial cannot write official world");
+#endif
     if(!world_identity::valid(id)) throw std::runtime_error("invalid world identity");
     const auto payload=integrated_checkpoint::encode(sim,generation);
     Writer out;out.bytes.reserve(payload.size()+overhead);
@@ -61,6 +64,9 @@ struct Recovery {
 inline Recovery recover(const Bytes& a,const Bytes& b,const world_identity::Identity& expected) {
     Recovery out{};
     try {
+        #ifdef PG_INFANT_CARE_PROBE
+        if(expected.official)throw std::runtime_error("infant-care trial cannot open official world");
+#endif
         if(!world_identity::valid(expected)) throw std::runtime_error("expected world identity invalid");
         auto x=decode(a),y=decode(b);
         if(x.unsupported||y.unsupported){

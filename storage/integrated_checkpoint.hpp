@@ -6,7 +6,16 @@
 #include <utility>
 namespace genesis::storage::integrated_checkpoint {
 inline constexpr std::uint32_t magic=0x49434750; // PGCI, distinct from legacy PGCP
-inline constexpr std::uint16_t version=1,rules=1;
+inline constexpr std::uint16_t version=1;
+// Explicit test-world rules upgrade: unchanged serialized fields, new care policy.
+#ifdef PG_INFANT_CARE_PROBE
+inline constexpr std::uint16_t rules=2;
+#else
+inline constexpr std::uint16_t rules=1;
+#endif
+inline constexpr bool supported_rules(std::uint16_t r) noexcept {
+    return r==rules||(rules==2&&r==1);
+}
 inline constexpr std::size_t limit=512*1024;
 static_assert(sizeof(unsigned)==4,"checkpoint unsigned fields require 32-bit width");
 template<class IO,class S,class O> void fields(IO& io,S& s,O& o) {
@@ -51,6 +60,7 @@ struct Decoded {
     std::unique_ptr<integrated::Simulation> simulation;
     std::uint64_t generation{};
     std::string error;
+    std::uint16_t source_rules{};
 };
 inline Decoded decode(const Bytes& bytes) {
     try {
@@ -61,7 +71,7 @@ inline Decoded decode(const Bytes& bytes) {
         Reader in{bytes,0,end};
         std::uint32_t m{};std::uint16_t v{},r{};std::uint64_t generation{};
         in.field(m);in.field(v);in.field(r);in.field(generation);
-        if(m!=magic||v!=version||r!=rules||!generation)
+        if(m!=magic||v!=version||!supported_rules(r)||!generation)
             throw std::runtime_error("unsupported integrated checkpoint format, rules or generation");
         auto state=std::make_unique<integrated::State>();
         integrated::Observation observation{};
@@ -69,7 +79,7 @@ inline Decoded decode(const Bytes& bytes) {
         if(in.pos!=end||!valid_observation(observation)) throw std::runtime_error("invalid integrated payload");
         auto sim=std::make_unique<integrated::Simulation>();
         if(!sim->restore(*state,observation)) throw std::runtime_error("invalid integrated world state");
-        return {std::move(sim),generation,{}};
+        return {std::move(sim),generation,{},r};
     }catch(const std::exception& e) {return {nullptr,0,e.what()};}
 }
 }

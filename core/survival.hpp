@@ -1,6 +1,9 @@
 #pragma once
 #include "founder_recovery.hpp"
 #include "resource_search.hpp"
+#ifdef PG_UTILITY_AI_PROBE
+#include "utility_ai.hpp"
+#endif
 #ifdef PG_FATIGUE_PROBE
 #include "fatigue.hpp"
 #endif
@@ -24,7 +27,11 @@ inline ResourceTarget seek_food(const World& w,const Citizen& c,const Food&) noe
     return find_resource(w,c.x,c.y,false);
 }
 template<class Work,class Food=NoReserveFood>
-inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const Work& work,const Food& reserve_food={}) noexcept {
+inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const Work& work,const Food& reserve_food={}
+#ifdef PG_UTILITY_AI_PROBE
+                                  ,const utility_ai::Context& motivation={}
+#endif
+                                  ) noexcept {
     accrue_needs(f);
 #ifdef PG_FATIGUE_PROBE
     fatigue::accrue(f,w.tick);
@@ -60,6 +67,29 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
         return;
     }
     if(give_care(w,f,dependent,reserve_food)) return;
+#ifdef PG_INFANT_CARE_PROBE
+    // A willing caregiver with an unmet infant request searches nearby
+    // instead of abandoning care for discretionary work or wandering.
+    if(dependent&&dependent->action==Action::idle&&urgent_need(*dependent)&&
+       f.health>=50&&travel&&distance_between(f,*dependent)<=1) {
+        // Bring the dependent to the caregiver before a supply trip.
+        if(distance_between(f,*dependent)!=0){
+            move_toward(f,dependent->x,dependent->y);return;
+        }
+        const bool water_needed=dependent->thirst>=dependent->hunger;
+        auto target=water_needed?find_resource(w,f.x,f.y,true):seek_food(w,f,reserve_food);
+        if(!target.found&&(water_needed?dependent->hunger:dependent->thirst)>=12)
+            target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f.x,f.y,true);
+        if(target.found){
+            move_toward(f,target.x,target.y);
+            // One adjacent transport step, no teleport or extra consumption.
+            dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
+            return;
+        }
+        // No accessible supply: remain available rather than leave the infant.
+        return;
+    }
+#endif
 #ifdef PG_FATIGUE_PROBE
     // A weakened partner's emergency assistance still precedes rest.
     // Rest has its own action, preventing idle-only research, construction
@@ -90,8 +120,18 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     }
     if(count) {
         std::uint32_t roll{};
+#ifdef PG_UTILITY_AI_PROBE
+        // Pilot only: arbitrate idle vs exploration after existing safety
+        // and work policies. The scorer does not perform any world action.
+        utility_ai::Choice chosen_action{};
+        const auto options=utility_ai::bit(utility_ai::idle)|utility_ai::bit(utility_ai::wander);
+        const auto weights=utility_ai::weights(utility_ai::evaluate(f,motivation),options);
+        if(utility_ai::select(weights,w.streams[decisions],chosen_action)&&
+           chosen_action==utility_ai::wander) {
+#else
         w.streams[decisions].bounded(100,roll);
         if(roll<f.personality[0]) {
+#endif
             w.streams[decisions].bounded(static_cast<std::uint32_t>(count),roll);
             const auto chosen=candidates[roll];
             move_toward(f,int(f.x)+dx[chosen],int(f.y)+dy[chosen]);
@@ -107,9 +147,17 @@ template<class Validate,class Work=NoDiscretionaryWork,class Food=NoReserveFood>
 inline bool step_survival_checked(World& w,const Validate& validate,const Work& work={},const Food& reserve_food={}) noexcept {
     if(w.tick==std::numeric_limits<std::uint64_t>::max()||!validate(w)) return false;
     const auto requests=prepare_care(w);
+#ifdef PG_UTILITY_AI_PROBE
+    // One bounded pass before actions; stable slots until mortality.
+    const auto motivations=utility_ai::local_contexts(w);
+#endif
     auto act=[&](Citizen& c,std::size_t live_index) {
         const auto slot=requests[live_index];
-        act_survival_with_work(w,c,slot?&w.descendants[slot-1]:nullptr,work,reserve_food);
+        act_survival_with_work(w,c,slot?&w.descendants[slot-1]:nullptr,work,reserve_food
+#ifdef PG_UTILITY_AI_PROBE
+                              ,motivations[live_index]
+#endif
+                              );
     };
     for(std::size_t i=0;i<w.founders.size();++i) act(w.founders[i],i);
     assist_founder(w,w.founders[0],w.founders[1],reserve_food);

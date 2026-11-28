@@ -1,5 +1,6 @@
 #pragma once
 #include "observer_population.hpp"
+#include "../../core/admission_headroom.hpp"
 #include "../../core/integrated_world.hpp"
 namespace genesis::observer {
 // Text projections are kept apart from LCD painting and simulation logic.
@@ -7,7 +8,14 @@ namespace genesis::observer {
 template<class Line>
 void people_page(const integrated::State& state,const Line& line){
     const auto p=population_stats(state.world);
-    line(0,48,90,58,"Population and family");
+    const auto headroom=admission_headroom(state.world);
+    if(headroom.valid){
+        line(0,48,90,30,"Active slots left: %u",unsigned(headroom.active_remaining));
+        line(15,420,90,27,"History slots left: %u",unsigned(headroom.history_remaining));
+    }else{
+        line(0,48,90,30,"Capacity state invalid");
+        line(15,420,90,27,"History: unavailable");
+    }
     line(1,48,126,30,"Living: %u",unsigned(p.founders+p.descendants));
     line(2,48,150,30,"Immortal founders: %u",unsigned(p.founders));
     line(3,48,174,30,"Living descendants: %u",unsigned(p.descendants));
@@ -30,6 +38,12 @@ void deaths_page(const integrated::State& state,unsigned page,const Line& line){
     for(unsigned i=0;i<death_cause_count;++i)
         line(i+1,48,126+int(i)*23,30,"%s: %u",death_labels[i],p.causes[i]);
     line(7,48,264,30,"Unknown: %u",unsigned(p.unknown));
+    line(19,48,288,30,"Infant deaths (0-1y): %u",p.death_stages[0]);
+    line(20,48,310,30,"Infant hunger: %u",p.infant_starvation);
+    line(21,48,332,30,"Infant thirst: %u",p.infant_dehydration);
+    line(22,420,310,27,"Child/teen: %u/%u",p.death_stages[1],p.death_stages[2]);
+    line(23,420,332,27,"Adult/elder: %u/%u",p.death_stages[3],p.death_stages[4]);
+
     line(8,420,90,27,"Newest first %u/%u",page+1,unsigned(death_pages(p.deaths)));
     for(unsigned i=0;i<deaths_per_page;++i){
         const auto* d=death_at(state.world,page,i);

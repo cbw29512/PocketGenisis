@@ -6,7 +6,7 @@
 | G2 core | In progress | Initial RNG, seeded resource grid, founder traits and clock host-tested; full transition loop and state fixtures pending |
 | G3 citizens | In progress | Reproduction, genealogy, care, guardianship, newborn and two fictional disease slices host-tested; parental complications, accidents, incapacitation, full recovery, balance and durable history remain |
 | G4 environment | In progress | Seasonal renewable stock slice CI passed; weather, terrain suitability and balance remain |
-| G5 technology | Pending | Prerequisites, failure, teaching and loss tests |
+| G5 technology | In progress; full qualification open | PX-15/39/40/41: executable agreed technology catalog through eventual space exploration, local knowledge, costs, failure, deployment, loss, reachability, pacing and integrated evidence |
 | G6 saves | In progress | Host versioned checkpoint, roundtrip, alternate-slot recovery tested; UUID, segmented journal, migration, automatic scheduling and hardware power-cut testing pending |
 | G7 target | Pending | Board-specific CI, display/touch/storage |
 | G8 integration | Pending | Render and inspect citizens, measured capacity |
@@ -14,13 +14,13 @@
 | G9 reliability | Pending | Five-year equivalent accelerated test and 72-hour hardware soak |
 | G10 release | Pending | All gates passed; owner confirms hardware and foundational ruleset |
 | G11 official founding | Pending | Explicit owner approval; initialize new official world, record ID and creation date; verify backup |
-| S1 optional streaming | Deferred | After G11 and owner approval; read-only feed, disconnect isolation, broadcast test |
-No unverified merges or destructive flashes. Later eras and migration are roadmap.
+| OBS Observatory and broadcast | In progress | OBS-01–06 in MVP.md; read-only telemetry, durable relay, public website and broadcast qualification; public launch after G11 and owner approval |
+No unverified merges or destructive flashes. Later-era technology paths are required for official founding under PX-40/41; hardware migration is optional/deferred under HW-ALT-01.
 
-Development saves are disposable and may be explicitly reset; official saves must be isolated and preserved. No streaming implementation before civilization release.
+Development saves are disposable and may be explicitly reset; official saves must be isolated and preserved. Private test-world observatory implementation and qualification are approved; no public official-world broadcast before release and owner approval.
 
 ## Development guardrail
-Work strictly from MVP and this tracker. Each increment closes a named acceptance condition or records the precise blocker; no new feature work or livestream work. Use development branches, regression tests, verified CI before merge. Hardware gate blocks drivers/flashing but not portable host work. Next: formalize citizen needs and local resource transactions, implement bounded action loop with conservation tests; then lifecycle and environmental mechanics. Initial core remote CI passed. Increment 2 adds founder needs, local movement and consumption; both remote CI runs passed. Full emergence gate not certified.
+Work strictly from MVP and this tracker. Each increment closes a named acceptance condition or records the precise blocker; no unapproved scope expansion; approved OBS-01–06 may proceed independently without delaying the qualified core update. Use development branches, regression tests, verified CI before merge. Hardware gate blocks drivers/flashing but not portable host work. Next: formalize citizen needs and local resource transactions, implement bounded action loop with conservation tests; then lifecycle and environmental mechanics. Initial core remote CI passed. Increment 2 adds founder needs, local movement and consumption; both remote CI runs passed. Full emergence gate not certified.
 
 Pinned upstream references: see UPSTREAM_TRACKER.md. Next after survival CI: renewable resource recovery and bounded search; then common citizen lifecycle, construction and inventions. Do not claim G2 complete from this slice.
 
@@ -267,3 +267,91 @@ PX-33 CI 46095940535 PASSED all 67 host programs: 32/32 distinct accepted starti
 Cleanup 1: 8dd2b41 CI 46096428872 PASSED all 68 host programs. Connected annual seed0/42 fish initial2922/2949 final3553/3677, migrations248/337, caught182/102, crops11/13, managed6/4. PB-04 cleanup: centralize current combined flags and state owner; one-shot qualified creation, read-only views, single tick delegation and boundary cross-system conservation. Refactor annual hydrology regression to use owner; add 32-seed connected admission, refusal and partial replay test. New CI pending. No extra feature IDs or balance change. Remaining canonical versioned persistence, external-history-aware stepping, full replay and device qualification open; all 8 PB gates open.
 
 Cleanup 2 bb1ef06 CI 46096947105 PASSED all69 host programs; integrated32/32 distinct connected maps,45 attempts max3, host integrated State320888 bytes. PB-05 next candidate: separate versioned integrated host checkpoint with explicit current subsystem fields, reused legacy scalar/CRC/resident field machinery, legacy layout guard preserved, cadence bound/persisted, fresh-owner restore, stronger boundary validation, full encoded replay across half-year reload, CRC/truncation/version rejection. CI pending; UUID, durable alternating storage, external history, migration, physical testing still open. No scope additions or release closure.
+
+## Observatory MVP — 2026-11-28 owner decision
+- [ ] OBS-01 — In progress. Versioned projection and serial reporting candidate c8b84386e5cc05e86d7b0205e38708ae749637c6; exact contract and regression added. CI and physical qualification pending. Prior integrated baseline 8ab6c06fe24a00dc46590db52a1ebeff4786aa2e remains unchanged; 85 host programs and target compilation passed on that baseline only.
+- [ ] OBS-02 — Persistent authenticated relay, rollback/idempotence and outage handling.
+- [ ] OBS-03 — Read-only website and honest metric provenance.
+- [ ] OBS-04 — Durable event history and automatically derived chronicle.
+- [ ] OBS-05 — Read-only broadcast view and private streaming test; explicit approval before public official launch.
+- [ ] OBS-06 — Replay, resource budget, disconnect and command isolation.
+Current telemetry development branch is feature/observatory-telemetry. Wi-Fi/OTA deferred at owner's request. NucBox relay proposed, not deployed. Do not fabricate events, silently change rules, publish a test world or expose administrative controls.
+
+- [ ] PX-38 — Owner-confirmed same-tile direct interaction and local knowledge boundary. Reconcile proximity-based prototypes, enforce actual co-location, bound local perception, prevent global observer information leakage, and test physical information transmission and later technology-mediated communication. Runtime implementation and qualification pending.
+
+- [ ] PX-39 — Owner-directed discoverable communication progression: local oral transfer, writing/records and physical couriers are initial MVP targets; signaling, post, telegraph, telephone, radio and digital networks are staged technologies. Require real research, infrastructure, causal message delivery, information provenance, failure and knowledge loss. No global unlock or remote physical interaction. Runtime implementation and qualification pending.
+
+- [ ] PX-40 — Owner requests executable technology paths across all twelve domains through eventual space exploration before official founding; supersedes earlier later-era official-launch deferral (private incremental tests still allowed). Catalog, dependency/reachability audit, implementations and qualification pending. Exact scope/granularity and hardware budget require review.
+- [ ] PX-41 — Owner requests realistic but practical real-time technological progression; use prior approved pacing targets, accelerated seed ensembles, actual branch execution and deadlock audits. Fix software-imposed blocks, not naturally emergent failures. No scripted unlocks. Calibration, hardware benchmarks and official launch qualification pending.
+
+- HW-ALT-01 — Secondary hardware option, deferred by owner. Existing Pi 4 8 GB could host the single authoritative engine with Elecrow as local display. Keep standalone Elecrow primary; no deployment/migration or additional owner setup without explicit approval. Preserve portability and benchmark standalone capacity. Not a release dependency; no implementation or physical validation claimed.
+
+## Complete requirement coverage index — 2026-11-28
+Cross-reference to MVP.md, not a replacement for the existing detailed chronological evidence or gate tables. All 43 PX and six OBS requirements are open at full acceptance scope; individual prototypes and passed tests remain credited in the evidence ledger. Index inclusion does not imply implementation. For each future increment record ID, dependency/blocker, exact commit, test/CI and device scope, observed result and next unresolved acceptance condition. See MVP.md requirements governance and realism extension candidates; proposed details are not extra launch gates until approved. HW-ALT-01 is deferred and excluded from mandatory closure.
+
+| Requirement | Scope reference | Full acceptance |
+|---|---|---|
+| OBS-01 | MVP.md OBS-01 | Open |
+| OBS-02 | MVP.md OBS-02 | Open |
+| OBS-03 | MVP.md OBS-03 | Open |
+| OBS-04 | MVP.md OBS-04 | Open |
+| OBS-05 | MVP.md OBS-05 | Open |
+| OBS-06 | MVP.md OBS-06 | Open |
+| PX-01 | MVP.md PX-01 | Open |
+| PX-02 | MVP.md PX-02 | Open |
+| PX-03 | MVP.md PX-03 | Open |
+| PX-04 | MVP.md PX-04 | Open |
+| PX-05 | MVP.md PX-05 | Open |
+| PX-06 | MVP.md PX-06 | Open |
+| PX-07 | MVP.md PX-07 | Open |
+| PX-08 | MVP.md PX-08 | Open |
+| PX-09 | MVP.md PX-09 | Open |
+| PX-10 | MVP.md PX-10 | Open |
+| PX-11 | MVP.md PX-11 | Open |
+| PX-12 | MVP.md PX-12 | Open |
+| PX-13 | MVP.md PX-13 | Open |
+| PX-14 | MVP.md PX-14 | Open |
+| PX-15 | MVP.md PX-15 | Open |
+| PX-16 | MVP.md PX-16 | Open |
+| PX-17 | MVP.md PX-17 | Open |
+| PX-18 | MVP.md PX-18 | Open |
+| PX-19 | MVP.md PX-19 | Open |
+| PX-20 | MVP.md PX-20 | Open |
+| PX-21 | MVP.md PX-21 | Open |
+| PX-22 | MVP.md PX-22 | Open |
+| PX-23 | MVP.md PX-23 | Open |
+| PX-24 | MVP.md PX-24 | Open |
+| PX-25 | MVP.md PX-25 | Open |
+| PX-26 | MVP.md PX-26 | Open |
+| PX-27 | MVP.md PX-27 | Open |
+| PX-28 | MVP.md PX-28 | Open |
+| PX-29 | MVP.md PX-29 | Open |
+| PX-30 | MVP.md PX-30 | Open |
+| PX-31 | MVP.md PX-31 | Open |
+| PX-32 | MVP.md PX-32 | Open |
+| PX-33 | MVP.md PX-33 | Open |
+| PX-34 | MVP.md PX-34 | Open |
+| PX-35 | MVP.md PX-35 | Open |
+| PX-36 | MVP.md PX-36 | Open |
+| PX-37 | MVP.md PX-37 | Open |
+| PX-38 | MVP.md PX-38 | Open |
+| PX-39 | MVP.md PX-39 | Open |
+| PX-40 | MVP.md PX-40 | Open |
+| PX-41 | MVP.md PX-41 | Open |
+| PX-42 | MVP.md PX-42 | Open |
+| PX-43 | MVP.md PX-43 | Open |
+
+Next dependency-ordered work: reconcile existing primitive survival/agriculture implementations and discovery-state contracts; audit catalog reachability and persistence limits before adding later technologies; continue on standalone Elecrow. No new firmware or launch certification from this documentation reconciliation.
+
+- [ ] PX-42 — Accelerated population qualification: owner proposes one simulated year per ten real minutes in disposable test worlds, then review near 4000 living Pixels. Implement schedule-only 72x target with same-tick replay and no fertility/odds changes; instrument growth and capacity at staged checkpoints, run natural seeded cohorts and separate controlled load fixtures. Target throughput and ~4000 population unverified; report failure, achieved rate, device resource limits and actual sustainable population. Owner review before tuning or optional Pi migration. Official 12-hour/year clock unchanged. Implementation, tests and hardware qualification pending.
+
+- LONG-01 — Long-term strategic roadmap: Elecrow natural-growth beta (~4000 target), optional Pi 4 8 GB after beta review, eventual dedicated multicore desktop with 64 GB RAM and aspirational one million individually simulated living Pixels. Not an Elecrow acceptance gate or certified capacity. Portability, deterministic regional execution, map/identity/history preservation and benchmark evidence required before each approved transition. No hardware purchase or migration authorized.
+- LONG-02 — Owner requests review of real-time pacing so primitive-to-space development is observable within a practical timeframe. PX-42 beta measures actual achieved time scale and multi-seed progression; propose official clock and calibration options for owner decision before founding. No forced discoveries, live-world manipulation or official clock change yet. Implementation and validation pending.
+
+- [ ] PX-43 — Owner-approved experimental evidence and entropy/chaos: preserve complete versioned experiment manifests and evidence across seeded accelerated cohorts including failed/collapsed/stalled worlds; compare distributions and causal feedback, use empirical calibration and held-out validation, distinguish software limits from natural outcomes, and preserve deterministic same-tick replay. Track actual data availability and archival capacity. No arbitrary catastrophe injection, scripted progression or live-world manipulation. Implementation and validation pending; depends on PX-16/17/32/36/41/42 and OBS evidence/export as applicable.
+
+### Utility AI owner-approved increment (2026-11-28)
+- [ ] PX-34–36: core/utility_ai.hpp provides bounded integer drives, local family context and explicit eligible-action weighted selection. core/survival.hpp has opt-in PG_UTILITY_AI_PROBE actual idle/exploration arbitration after existing survival/care/work; tests/utility_ai_test.cpp covers infant dependency, independence, stress, unchanged innate traits, locality, seeded sampling, and actual runtime replay. Current v2 infant-care candidate 6f7eff8d682d1d7a8a32543a3944b26c227658a4 passed host and firmware CI; this utility probe is deliberately not enabled in it. New CI, broader decision arbitration, genuine learned feedback and memory, observer drive inspection, long-run cohort experiments, physical benchmarking and future versioned rule activation remain open. No production or official-world upload. Keep the tested v2 firmware available for the current test world.
+
+### LONG-03 — Elecrow-first longevity
+Baseline c5c44bf: Host core 46198880143 and Elecrow observer 46198880127 passed. Owner prioritizes standalone Elecrow multi-year longevity. Current resident 254-descendant/512-identity limits reserve future gestations; added read-only core/admission_headroom.hpp, People page headroom and boundary regression. No change to actual admission, serialized layout, RNG or clock. New CI pending. Next: integrate existing host archive handoff with portable bounded history and FAT alternating checkpoint transaction, exercise actual births beyond resident identity cap; then measure logical SD writes, save lag and integrated performance, physical fault/soak tests, independent export/restore. Preserve current test world. Utility AI continues as opt-in candidate; no NucBox migration. Hardware capacity must be measured, not promised.

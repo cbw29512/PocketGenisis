@@ -21,7 +21,7 @@ inline bool unsupported(const Bytes& bytes) {
     if(crc!=crc32(bytes,end)) return false;
     Reader in{bytes,0,end};std::uint32_t m{};std::uint16_t v{},r{};
     in.field(m);in.field(v);in.field(r);
-    return m==magic&&(v!=version||r!=rules);
+    return m==magic&&(v!=version||!supported_rules(r));
 }
 struct Recovery {
     Decoded state{};
@@ -41,8 +41,8 @@ inline Recovery recover(const Bytes& a,const Bytes& b) {
             const auto& xs=x.simulation->state();const auto& ys=y.simulation->state();
             if(!same_founding(xs,ys)||(xs.cadence&&ys.cadence&&xs.cadence!=ys.cadence)||
                (x.generation==y.generation&&a!=b)||
-               (x.generation>y.generation&&xs.world.tick<ys.world.tick)||
-               (y.generation>x.generation&&ys.world.tick<xs.world.tick)||
+               (x.generation>y.generation&&(xs.world.tick<ys.world.tick||x.source_rules<y.source_rules))||
+               (y.generation>x.generation&&(ys.world.tick<xs.world.tick||y.source_rules<x.source_rules))||
                (xs.world.tick==ys.world.tick&&encode(*x.simulation,1)!=encode(*y.simulation,1)))
                 throw std::runtime_error("conflicting integrated checkpoints");
         } else result.degraded=true;
