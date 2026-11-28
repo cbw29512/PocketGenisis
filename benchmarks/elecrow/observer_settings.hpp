@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <array>
 namespace genesis::observer {
 // Presentation and pacing are separate from the deterministic world.
 inline constexpr unsigned rates[]={1,3,12,24,48};
@@ -8,6 +9,8 @@ enum class StatsPage : std::uint8_t { world, people, deaths, progress, settings 
 struct DisplaySettings {
     StatsPage page{StatsPage::world};
     unsigned death_page{},death_page_count{1};
+    std::uint64_t selected_death{};
+    std::array<std::uint64_t,5> visible_deaths{};
     void sync_deaths(unsigned pages) noexcept {
         death_page_count=pages?pages:1;
         if(death_page>=death_page_count)death_page=death_page_count-1;
@@ -33,9 +36,19 @@ struct DisplaySettings {
         if(y>=376&&y<420&&x>=48&&x<752){
             const unsigned col=unsigned(x-48)/118;
             if(col>=6||unsigned(x-48)%118>=114)return false;
+            selected_death=0;visible_deaths.fill(0);
             if(col==5){overview=false;page=StatsPage::world;death_page=0;}
             else {page=static_cast<StatsPage>(col);}
             return true;
+        }
+        if(page==StatsPage::deaths&&selected_death){
+            if(x>=600&&x<752&&y>=264&&y<300){selected_death=0;return true;}
+            return false;
+        }
+        if(page==StatsPage::deaths&&x>=420&&x<744&&y>=104&&y<264){
+            const auto id=visible_deaths[unsigned(y-104)/32];
+            if(!id)return false;
+            selected_death=id;return true;
         }
         if(page==StatsPage::deaths&&y>=264&&y<300){
             if(x>=420&&x<560){if(death_page)--death_page;return true;}
