@@ -12,6 +12,13 @@ int main(){
         check(!s.touch(48,264)&&!s.take_reset(),"world tab cannot erase");
         check(s.touch(166,376)&&s.page==StatsPage::people,"people tab");
         check(s.touch(284,376)&&s.page==StatsPage::deaths,"deaths tab");
+        s.visible_deaths[0]=11;s.visible_deaths[1]=10;
+        check(s.touch(420,136)&&s.selected_death==10,"select stable displayed ID");
+        s.visible_deaths[1]=12;
+        check(s.selected_death==10,"new archive arrivals cannot change selected ID");
+        check(!s.touch(420,264)&&!s.take_reset(),"detail cannot trigger reset or paging");
+        check(s.touch(600,264)&&!s.selected_death,"return to death list");
+        check(!s.touch(420,232),"empty death row ignored");
         s.sync_deaths(3);
         check(s.touch(600,264)&&s.death_page==1,"older records");
         check(s.touch(600,264)&&s.death_page==2,"last page");
