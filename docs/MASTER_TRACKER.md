@@ -14,13 +14,13 @@
 | G9 reliability | Pending | Five-year equivalent accelerated test and 72-hour hardware soak |
 | G10 release | Pending | All gates passed; owner confirms hardware and foundational ruleset |
 | G11 official founding | Pending | Explicit owner approval; initialize new official world, record ID and creation date; verify backup |
-| S1 optional streaming | Deferred | After G11 and owner approval; read-only feed, disconnect isolation, broadcast test |
+| OBS Observatory and broadcast | In progress | OBS-01–06 in MVP.md; read-only telemetry, durable relay, public website and broadcast qualification; public launch after G11 and owner approval |
 No unverified merges or destructive flashes. Later eras and migration are roadmap.
 
-Development saves are disposable and may be explicitly reset; official saves must be isolated and preserved. No streaming implementation before civilization release.
+Development saves are disposable and may be explicitly reset; official saves must be isolated and preserved. Private test-world observatory implementation and qualification are approved; no public official-world broadcast before release and owner approval.
 
 ## Development guardrail
-Work strictly from MVP and this tracker. Each increment closes a named acceptance condition or records the precise blocker; no new feature work or livestream work. Use development branches, regression tests, verified CI before merge. Hardware gate blocks drivers/flashing but not portable host work. Next: formalize citizen needs and local resource transactions, implement bounded action loop with conservation tests; then lifecycle and environmental mechanics. Initial core remote CI passed. Increment 2 adds founder needs, local movement and consumption; both remote CI runs passed. Full emergence gate not certified.
+Work strictly from MVP and this tracker. Each increment closes a named acceptance condition or records the precise blocker; no unapproved scope expansion; approved OBS-01–06 may proceed independently without delaying the qualified core update. Use development branches, regression tests, verified CI before merge. Hardware gate blocks drivers/flashing but not portable host work. Next: formalize citizen needs and local resource transactions, implement bounded action loop with conservation tests; then lifecycle and environmental mechanics. Initial core remote CI passed. Increment 2 adds founder needs, local movement and consumption; both remote CI runs passed. Full emergence gate not certified.
 
 Pinned upstream references: see UPSTREAM_TRACKER.md. Next after survival CI: renewable resource recovery and bounded search; then common citizen lifecycle, construction and inventions. Do not claim G2 complete from this slice.
 
@@ -267,3 +267,12 @@ PX-33 CI 46095940535 PASSED all 67 host programs: 32/32 distinct accepted starti
 Cleanup 1: 8dd2b41 CI 46096428872 PASSED all 68 host programs. Connected annual seed0/42 fish initial2922/2949 final3553/3677, migrations248/337, caught182/102, crops11/13, managed6/4. PB-04 cleanup: centralize current combined flags and state owner; one-shot qualified creation, read-only views, single tick delegation and boundary cross-system conservation. Refactor annual hydrology regression to use owner; add 32-seed connected admission, refusal and partial replay test. New CI pending. No extra feature IDs or balance change. Remaining canonical versioned persistence, external-history-aware stepping, full replay and device qualification open; all 8 PB gates open.
 
 Cleanup 2 bb1ef06 CI 46096947105 PASSED all69 host programs; integrated32/32 distinct connected maps,45 attempts max3, host integrated State320888 bytes. PB-05 next candidate: separate versioned integrated host checkpoint with explicit current subsystem fields, reused legacy scalar/CRC/resident field machinery, legacy layout guard preserved, cadence bound/persisted, fresh-owner restore, stronger boundary validation, full encoded replay across half-year reload, CRC/truncation/version rejection. CI pending; UUID, durable alternating storage, external history, migration, physical testing still open. No scope additions or release closure.
+
+## Observatory MVP — 2026-11-28 owner decision
+- [ ] OBS-01 — In progress. Versioned projection and serial reporting candidate c8b84386e5cc05e86d7b0205e38708ae749637c6; exact contract and regression added. CI and physical qualification pending. Prior integrated baseline 8ab6c06fe24a00dc46590db52a1ebeff4786aa2e remains unchanged; 85 host programs and target compilation passed on that baseline only.
+- [ ] OBS-02 — Persistent authenticated relay, rollback/idempotence and outage handling.
+- [ ] OBS-03 — Read-only website and honest metric provenance.
+- [ ] OBS-04 — Durable event history and automatically derived chronicle.
+- [ ] OBS-05 — Read-only broadcast view and private streaming test; explicit approval before public official launch.
+- [ ] OBS-06 — Replay, resource budget, disconnect and command isolation.
+Current telemetry development branch is feature/observatory-telemetry. Wi-Fi/OTA deferred at owner's request. NucBox relay proposed, not deployed. Do not fabricate events, silently change rules, publish a test world or expose administrative controls.
