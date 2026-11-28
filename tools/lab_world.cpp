@@ -1,4 +1,5 @@
 #include "../core/integrated_world.hpp"
+#include "lab_evidence.hpp"
 #include "../core/admission_headroom.hpp"
 #include <algorithm>
 #include <iostream>
@@ -41,12 +42,19 @@ static void row(const integrated::State& s,std::uint64_t requested,std::size_t p
 }
 int main(int argc,char** argv){
     try{
-        if(argc!=4)throw std::runtime_error("usage: lab-world SEED TICKS RESEARCH_CADENCE");
+        if(argc!=4&&argc!=6)throw std::runtime_error("usage: lab-world SEED TICKS RESEARCH_CADENCE [SITE EVIDENCE_PREFIX]");
         const auto seed=number(argv[1]),end=number(argv[2]),cadence=number(argv[3]);
         if(!end||end>10000*ticks_per_year||!cadence)
             throw std::runtime_error("invalid tick or cadence limit");
         auto sim=std::make_unique<integrated::Simulation>();
         if(!sim->create(seed))throw std::runtime_error("founding rejected");
+        std::unique_ptr<lab::Evidence> evidence;
+        if(argc==6){
+            if(!lab::start_in(sim,argv[4])){
+                std::cerr<<"LAB site unavailable: "<<argv[4]<<'\n';return 4;
+            }
+            evidence=std::make_unique<lab::Evidence>(argv[5],sim->state(),argv[4]);
+        }
         std::cerr<<"LAB profile active="<<descendant_capacity+2
                  <<" history="<<history_capacity<<" map="<<width<<'x'<<height
                  <<" cadence="<<cadence<<'\n';
@@ -59,6 +67,7 @@ int main(int argc,char** argv){
         while(sim->state().world.tick<end){
             if(!sim->step(cadence))throw std::runtime_error("step failed at "+std::to_string(sim->state().world.tick));
             const auto& s=sim->state();
+            if(evidence)evidence->step(*sim);
             peak=std::max(peak,s.world.descendant_count+2);
             const auto h=admission_headroom(s.world);
             if(!h.valid)throw std::runtime_error("invalid capacity accounting");
@@ -68,6 +77,7 @@ int main(int argc,char** argv){
             if(capped||finished||s.world.tick%3600==0){
                 if(!integrated::valid(s))throw std::runtime_error("boundary invariant failed");
                 row(s,seed,peak,capped?"capacity_stop":finished?"complete":"sample");
+                if(evidence)evidence->snapshot(s);
             }
             if(capped)return 3;
         }
