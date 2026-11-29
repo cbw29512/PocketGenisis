@@ -1,6 +1,9 @@
 #pragma once
 // Included after wildlife_movement.hpp; uses its existing resource score.
 namespace genesis::wildlife {
+#ifdef PG_WILDLIFE_ESCAPE_PROBE
+#include "wildlife_escape.hpp"
+#endif
 template<class Habitat>
 inline void migrate_habitat(const World& w,Wildlife& state,Totals& out,
                             const Habitat& habitat,bool avoid) noexcept {
@@ -39,6 +42,12 @@ inline void migrate_habitat(const World& w,Wildlife& state,Totals& out,
                 if(x+1<width)consider(i+1);
                 if(y)consider(i-width);
                 if(y+1<height)consider(i+width);
+#ifdef PG_WILDLIFE_ESCAPE_PROBE
+                if(best==i&&stressed&&!unsuitable){
+                    best=escape_step(w,state,i,k,habitat,avoid);
+                    if(best!=i)best_room=group_limit-state.tiles[best].count[k];
+                }
+#endif
                 if(best==i)continue;
                 const unsigned requested=unsuitable?n:stressed?n-local:n==1?1:2;
                 const unsigned moved=std::min(requested,best_room);
