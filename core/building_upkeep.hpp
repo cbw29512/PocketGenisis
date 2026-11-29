@@ -1,5 +1,5 @@
 #pragma once
-#include "shelter_condition.hpp"
+#include "building_responsibility.hpp"
 
 namespace genesis::infrastructure {
 // Bounded first management pilot: actual local qualified founders maintain
@@ -8,6 +8,7 @@ namespace genesis::infrastructure {
 inline constexpr unsigned maintenance_threshold=90;
 struct Upkeep {
     std::array<std::uint64_t,construction::site_count> last_worker{};
+    Responsibilities roles{};
 };
 inline bool valid_upkeep(const World& w,const Upkeep& u,const Shelters& conditions) noexcept {
     for(unsigned k=0;k<u.last_worker.size();++k){
@@ -81,6 +82,7 @@ inline bool maintain(World& w,const discovery::State& knowledge,
     if(!repair(w,knowledge,sites,slot,worker,conditions[slot]))return false;
     upkeep.last_worker[slot]=worker.id;
     worker.action=Action::maintain;
+    accept_responsibility(w,knowledge,sites,conditions,upkeep.roles,slot,worker);
     return true;
 }
 }
