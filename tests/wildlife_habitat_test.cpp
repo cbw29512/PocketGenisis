@@ -1,5 +1,5 @@
 #define PG_HABITAT_ECOLOGY_PROBE
-#include "wildlife.hpp"
+#include "freshwater.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -45,6 +45,29 @@ int main(){
         check(!wild->tiles[blocked].count[deer]&&wild->tiles[origin].count[deer]==2,
               "incompatible origin evacuates into real habitat");
         check(valid(*wild),"valid aggregate wildlife");
+        auto fish=std::make_unique<freshwater::State>();
+        auto river=std::make_unique<hydrology::State>();
+        river->cells[origin].runoff=12;
+        river->cells[origin].downstream=dest;
+        river->cells[dest].runoff=12;
+        fish->cells[origin]={1,1,16};fish->cells[dest]={1,1,16};
+        fish->initial=2;fish->forage_initial=32;
+        w->tick=1200;
+        freshwater::migrate(*w,*fish,false,river.get());
+        check(!fish->cells[origin].fish&&fish->cells[dest].fish==2&&
+              freshwater::valid(*fish),"connected fish singleton reunion");
+        fish->cells[dest].fish=4;fish->initial=4;
+        w->tick=4200; // odd parity, previously no recolonization opportunity
+        freshwater::migrate(*w,*fish,false,river.get());
+        check(fish->cells[origin].fish==2&&fish->cells[dest].fish==2&&
+              freshwater::valid(*fish),"odd-parity freshwater recolonization");
+        river->cells[origin].downstream=hydrology::none;
+        fish->cells[origin].fish=4;fish->cells[dest].fish=0;
+        w->tick=7200;
+        freshwater::migrate(*w,*fish,false,river.get());
+        check(!fish->cells[dest].fish&&freshwater::valid(*fish),
+              "no fish transfer across disconnected water");
+
         std::cout<<"PASS: habitat eligibility, local recolonization, reunion, conservation, extinction\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}
