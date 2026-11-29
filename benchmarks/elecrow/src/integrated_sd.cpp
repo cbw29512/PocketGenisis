@@ -20,7 +20,9 @@ namespace c=genesis::storage::identified_checkpoint;
 namespace w=genesis::storage::world_identity;
 namespace m=genesis::storage::identity_manifest;
 namespace a=genesis::storage::autosave;
-#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+#if defined(PG_BUILDING_UPKEEP_PROBE)
+constexpr char directory[]="/sd/pg-world-upkeep-v1";
+#elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
 constexpr char directory[]="/sd/pg-world-stone-tools-v1";
 #else
 constexpr char directory[]="/sd/pg-world-test-v1";
@@ -95,6 +97,15 @@ void report(const char* label,std::uint64_t generation,int slot, unsigned saved_
         Serial.printf("PG_TOOL_V1 founder=%u remaining=%u crafted=%llu assisted_work=%llu\n",
             i+1,unsigned(tool.remaining),static_cast<unsigned long long>(tool.crafted),
             static_cast<unsigned long long>(tool.assisted));
+    }
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    for(unsigned i=0;i<state.shelter_conditions.size();++i){
+        const auto& condition=state.shelter_conditions[i];
+        if(!condition.completion)continue;
+        Serial.printf("PG_UPKEEP_V1 slot=%u condition=%u last_worker=%llu repair_tick=%llu repairs=%llu\n",
+            i,condition.remaining,static_cast<unsigned long long>(state.upkeep.last_worker[i]),
+            static_cast<unsigned long long>(condition.last_repair),static_cast<unsigned long long>(condition.wood));
     }
 #endif
     Serial.print("WORLD_UUID ");
