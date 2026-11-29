@@ -1,5 +1,8 @@
 #pragma once
 #include "rng.hpp"
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+#include "inherited_capability.hpp"
+#endif
 #include <array>
 #include <limits>
 
@@ -50,6 +53,9 @@ struct Citizen {
     std::uint64_t id{};
     std::uint16_t x{}, y{};
     std::array<std::uint8_t, 6> personality{};
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+    std::uint8_t endurance{50};
+#endif
     std::uint8_t hunger{}, thirst{};
 #ifdef PG_RESOURCE_MEMORY_PROBE
     ResourceMemory remembered{};
@@ -181,6 +187,9 @@ inline void initialize(World& w, std::uint64_t seed) noexcept {
         auto& f = w.founders[i];
         f = Founder{}; // Clear transient state on explicit disposable initialization.
         f.id = i + 1;
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+        f.endurance=capability::founding_endurance(seed,f.id);
+#endif
         f.x = static_cast<std::uint16_t>(width / 2 + i);
         f.y = height / 2;
         for (auto& trait : f.personality) {
