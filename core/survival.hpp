@@ -1,6 +1,9 @@
 #pragma once
 #include "founder_recovery.hpp"
 #include "resource_search.hpp"
+#ifdef PG_SCARCITY_EXPLORATION_PROBE
+#include "scarcity_exploration.hpp"
+#endif
 #ifdef PG_UTILITY_AI_PROBE
 #include "utility_ai.hpp"
 #endif
@@ -57,6 +60,12 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
                 target=find_distant_resource(w,f.x,f.y,!water);
             if(target.found) move_toward(f,target.x,target.y);
         }
+#ifdef PG_SCARCITY_EXPLORATION_PROBE
+        else if(!founder&&travel) {
+            const auto step=scarcity::explore(w,f);
+            if(step.found)move_toward(f,step.x,step.y);
+        }
+#endif
         return;
     }
     // A critically weakened founder rests unless survival requires crawling.
@@ -86,7 +95,15 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
             dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
             return;
         }
-        // No accessible supply: remain available rather than leave the infant.
+#ifdef PG_SCARCITY_EXPLORATION_PROBE
+        // No perceived supply: search unfamiliar terrain together.
+        const auto step=scarcity::explore(w,f);
+        if(step.found){
+            move_toward(f,step.x,step.y);
+            dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
+        }
+#endif
+        // Without the experimental policy, remain available beside the infant.
         return;
     }
 #endif
