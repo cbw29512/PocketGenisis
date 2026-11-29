@@ -24,8 +24,10 @@
 #include <utility>
 namespace genesis::storage::integrated_checkpoint {
 inline constexpr std::uint32_t magic=0x49434750; // PGCI, distinct from legacy PGCP
-#if defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
-#error "Combined tool and upkeep layout requires separate qualification"
+#if defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
+inline constexpr std::uint16_t version=8;
+#elif defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
+#error "Use the explicitly versioned combined housing profile"
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE)
 inline constexpr std::uint16_t version=7;
 #elif defined(PG_BUILDING_UPKEEP_PROBE)
@@ -40,7 +42,11 @@ inline constexpr std::uint16_t version=2;
 inline constexpr std::uint16_t version=1;
 #endif
 // Explicit test-world rules upgrade: unchanged serialized fields, new care policy.
-#if defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_INFANT_CARE_PROBE)
+#if defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
+inline constexpr std::uint16_t rules=14;
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
+inline constexpr std::uint16_t rules=13;
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_INFANT_CARE_PROBE)
 inline constexpr std::uint16_t rules=12;
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE)
 inline constexpr std::uint16_t rules=11;
