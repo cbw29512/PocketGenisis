@@ -181,6 +181,9 @@ public:
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         services_<<",portable_food,portable_water,portable_gathered_food,portable_gathered_water,portable_consumed_food,portable_consumed_water,portable_shared_food,portable_shared_water,portable_spoiled_food,portable_dead_food,portable_dead_water";
 #endif
+#ifdef PG_RESERVE_GOAL_PROBE
+        services_<<",reserve_target,reserve_refilling";
+#endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
         for(std::size_t i=0;i<s.world.tiles.size();++i){
@@ -254,6 +257,9 @@ public:
         services_<<','<<h.food<<','<<h.water<<','<<p.gathered_food<<','<<p.gathered_water
                  <<','<<p.consumed_food<<','<<p.consumed_water<<','<<p.shared_food<<','<<p.shared_water
                  <<','<<p.spoiled_food<<','<<h.dead_food<<','<<h.dead_water;
+#endif
+#ifdef PG_RESERVE_GOAL_PROBE
+        services_<<','<<s.reserve.target<<','<<s.reserve.refilling;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();buildings_.flush();services_.flush();
