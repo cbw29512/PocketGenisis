@@ -10,6 +10,7 @@ on:
       - 'tools/lab_regional_statistics.hpp'
       - 'tools/lab_disease_evidence.hpp'
       - 'tools/lab_ecology_evidence.hpp'
+      - 'tools/lab_nature_control.hpp'
       - 'core/**'
       - 'third_party/**'
       - '.github/workflows/nucbox-lab.yml'
@@ -55,6 +56,12 @@ jobs:
           docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/paired:/results" --entrypoint /usr/local/bin/lab-world pocket-genesis-lab 42 120 60 natural /results/natural
           docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/paired:/results" --entrypoint /usr/local/bin/lab-world pocket-genesis-lab 42 120 60 grassland /results/grassland
           python3 lab/check_geography.py results/paired
+      - name: Compare matched nature-only and civilization founding state
+        run: |
+          mkdir -p results/ecology-control
+          docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/ecology-control:/results" --entrypoint /usr/local/bin/lab-world-equilibrium pocket-genesis-lab 43 43200 60 natural /results/nature nature-only > results/ecology-control/nature.csv
+          docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/ecology-control:/results" --entrypoint /usr/local/bin/lab-world-equilibrium pocket-genesis-lab 43 43200 60 natural /results/civilization > results/ecology-control/civilization.csv
+          python3 -c 'import csv,pathlib; p=pathlib.Path("results/ecology-control"); a=list(csv.DictReader((p/"nature.csv").open())); b=list(csv.DictReader((p/"civilization.csv").open())); assert all(a[0][k]==b[0][k] for k in ("accepted_seed","tick","food","water","wildlife","fish")); assert a[-1]["status"]==b[-1]["status"]=="complete"; assert a[-1]["tick"]==b[-1]["tick"]=="43200"; assert (p/"nature.ecology.csv").exists()'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
