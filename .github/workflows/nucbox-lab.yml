@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Historical cohort audit unit tests
+        run: python3 -m unittest discover -s lab -p test_historical_audit.py
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
@@ -24,6 +26,8 @@ jobs:
           mkdir results
           docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results:/results" pocket-genesis-lab --smoke --seeds 2 --jobs 2
           python3 -c 'import json,pathlib; p=next(pathlib.Path("results").iterdir()); rows=[json.loads(x) for x in (p/"outcomes.jsonl").read_text().splitlines()]; assert len(rows)==2 and all(r["status"]=="complete" for r in rows)'
+      - name: Reconcile generated demographic evidence
+        run: python3 lab/historical_audit.py results/*/
       - name: Matched-map geography evidence
         run: |
           mkdir -p results/paired
