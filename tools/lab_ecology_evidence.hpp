@@ -50,6 +50,9 @@ public:
 #ifdef PG_WILDLIFE_ACCESS_PROBE
                ",wild_water_excursion"
 #endif
+#ifdef PG_WILDLIFE_ENCOUNTER_PROBE
+               ",hunt_attempts,hunt_successes,hunt_energy,hunt_unused"
+#endif
                "\n";
     }
     void sample(const integrated::State& s){
@@ -127,6 +130,11 @@ public:
             <<births<<','<<deaths<<','<<harvests;
 #ifdef PG_WILDLIFE_ACCESS_PROBE
         out_<<','<<e.water_excursion;
+#endif
+#ifdef PG_WILDLIFE_ENCOUNTER_PROBE
+        if(e.hunt_successes>e.hunt_attempts||e.hunt_successes!=e.predation||
+           e.hunt_unused>e.hunt_energy)throw std::runtime_error("hunt accounting mismatch");
+        out_<<','<<e.hunt_attempts<<','<<e.hunt_successes<<','<<e.hunt_energy<<','<<e.hunt_unused;
 #endif
         out_<<'\n';
         out_.flush();
