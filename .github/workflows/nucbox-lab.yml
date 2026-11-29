@@ -57,6 +57,10 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_rooted_forage_test.cpp -o /tmp/wildlife-forage-test && /tmp/wildlife-forage-test
       - name: Verify integrated rooted forage and species accounting
         run: python3 lab/run_species_audit.py /tmp/forage-evidence --years 1 --seeds 43 --profiles forage --arms nature civilization --workers 2
+      - name: Verify cohort reserves and migration
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_condition_test.cpp -o /tmp/wildlife-condition-test && /tmp/wildlife-condition-test
+      - name: Verify lush founding and cohort accounting
+        run: python3 lab/run_species_audit.py /tmp/lush-evidence --years 1 --seeds 43 --profiles condition lush --arms nature civilization --workers 4
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
