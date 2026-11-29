@@ -1,3 +1,4 @@
+#define PG_LAB_DISEASE_EVIDENCE
 #include "../core/integrated_world.hpp"
 #include "lab_evidence.hpp"
 #include "../core/admission_headroom.hpp"
