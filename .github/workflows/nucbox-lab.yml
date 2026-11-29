@@ -9,6 +9,7 @@ on:
       - 'tools/lab_evidence.hpp'
       - 'tools/lab_regional_statistics.hpp'
       - 'tools/lab_disease_evidence.hpp'
+      - 'tools/lab_ecology_evidence.hpp'
       - 'core/**'
       - 'third_party/**'
       - '.github/workflows/nucbox-lab.yml'
