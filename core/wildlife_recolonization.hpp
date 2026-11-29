@@ -42,7 +42,12 @@ inline void migrate_habitat(const World& w,Wildlife& state,Totals& out,
                 if(best==i)continue;
                 const unsigned requested=unsuitable?n:stressed?n-local:n==1?1:2;
                 const unsigned moved=std::min(requested,best_room);
-                from.count[k]-=moved;state.tiles[best].count[k]+=moved;out.migrated+=moved;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+                condition::move(from,state.tiles[best],k,moved);
+#else
+                from.count[k]-=moved;state.tiles[best].count[k]+=moved;
+#endif
+                out.migrated+=moved;
             }
         }
     }
