@@ -1,5 +1,8 @@
 #pragma once
 #include "disease.hpp"
+#ifdef PG_DEPRIVATION_CLOCK_PROBE
+#include "deprivation.hpp"
+#endif
 
 namespace genesis {
 inline void update_health(Citizen& c,bool immortal) noexcept {
@@ -21,8 +24,14 @@ inline void update_mortality(World& w,const Recovery& recovery={}) noexcept {
     // Apply an optional local recovery benefit only after real natural healing.
     auto heal=[&](Citizen& c,bool immortal) {
         const auto prior=c.health;
+        #ifdef PG_DEPRIVATION_CLOCK_PROBE
+        const auto injury=deprivation::update(c,immortal,w.tick,is_ill(c));
+        #else
         update_health(c,immortal);
+        const auto injury=c.thirst==100?DeathCause::dehydration:DeathCause::starvation;
+        #endif
         if(c.health>prior) recovery(c);
+        return injury;
     };
     for(auto& f:w.founders) heal(f,true);
     std::size_t write=0;
@@ -30,12 +39,11 @@ inline void update_mortality(World& w,const Recovery& recovery={}) noexcept {
     for(std::size_t i=0;i<old_count;++i) {
         auto& c=w.descendants[i];
         const bool disease_death=c.health==0;
-        if(!disease_death) heal(c,false);
+        const auto injury=disease_death?DeathCause::disease:heal(c,false);
         const bool expired=(w.tick-c.birth_tick)/ticks_per_year>=c.lifespan_years;
         if(c.health==0||expired) {
             const auto cause=c.health!=0?DeathCause::old_age:
-                disease_death?DeathCause::disease:
-                c.thirst==100?DeathCause::dehydration:DeathCause::starvation;
+                injury;
             archive_death(w,c,cause);
         } else {
             if(write!=i) w.descendants[write]=c;
