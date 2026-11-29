@@ -20,7 +20,11 @@ namespace c=genesis::storage::identified_checkpoint;
 namespace w=genesis::storage::world_identity;
 namespace m=genesis::storage::identity_manifest;
 namespace a=genesis::storage::autosave;
-#if defined(PG_BUILDING_UPKEEP_PROBE)
+#if defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
+constexpr char directory[]="/sd/pg-world-civilization-beta-v1";
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE)
+constexpr char directory[]="/sd/pg-world-housing-v1";
+#elif defined(PG_BUILDING_UPKEEP_PROBE)
 constexpr char directory[]="/sd/pg-world-upkeep-v2";
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
 constexpr char directory[]="/sd/pg-world-stone-tools-v1";
@@ -110,6 +114,20 @@ void report(const char* label,std::uint64_t generation,int slot, unsigned saved_
         Serial.printf("PG_MANAGER_V1 slot=%u manager=%llu since=%llu assignments=%llu vacancies=%llu\n",
             i,static_cast<unsigned long long>(role.manager),static_cast<unsigned long long>(role.since),
             static_cast<unsigned long long>(role.assignments),static_cast<unsigned long long>(role.vacancies));
+    }
+#endif
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+    Serial.printf("PG_HOUSING_V1 unhoused=%u admitted=%llu departed=%llu\n",
+        genesis::housing::unhoused(state.world,state.residences),
+        static_cast<unsigned long long>(state.residences.admitted),
+        static_cast<unsigned long long>(state.residences.departed));
+    for(unsigned i=0;i<state.residences.beds.size();++i){
+        if(!genesis::housing::usable(state.sites,state.shelter_conditions,i))continue;
+        Serial.printf("PG_RESIDENCE_V1 slot=%u occupied=%u capacity=%u\n",i,
+            genesis::housing::occupied(state.residences,i),genesis::housing::beds_per_hut);
+        for(const auto& bed:state.residences.beds[i])if(bed.id)
+            Serial.printf("PG_RESIDENT_V1 slot=%u pixel=%llu since=%llu\n",i,
+                static_cast<unsigned long long>(bed.id),static_cast<unsigned long long>(bed.since));
     }
 #endif
     Serial.print("WORLD_UUID ");
