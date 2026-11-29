@@ -1,6 +1,9 @@
 #pragma once
 #include "terrain_resources.hpp"
 #include "freshwater.hpp"
+#ifdef PG_LUSH_FOUNDING_PROBE
+#include "land_water.hpp"
+#endif
 
 namespace genesis::world_admission {
 // Creation-only candidate. These minima qualify starting diversity,
@@ -119,6 +122,18 @@ inline Selection generate_candidate(World& w,terrain_probe::State& terrain,
 #endif
         if(network) {
             hydrology::generate(*network,terrain);
+#ifdef PG_LUSH_FOUNDING_PROBE
+            // Mature, unharvested founding landscape. Populate finite
+            // storage from existing capacities, never repeat on reload.
+            for(std::size_t i=0;i<w.tiles.size();++i){
+                const auto& cell=terrain.cells[i];
+                const auto& p=terrain_resources::profiles[unsigned(cell.biome)];
+                auto& t=w.tiles[i];
+                t.food=p.food;t.wood=p.wood;
+                t.water=land_water::supply(cell.moisture,network->cells[i].runoff).capacity;
+                wild.tiles[i].forage_stock=p.food;
+            }
+#endif
             freshwater::initialize(fish,w,*network);
         } else freshwater::initialize(fish,terrain);
         result.attempts=n+1;
