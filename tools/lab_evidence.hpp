@@ -45,7 +45,7 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 }
 
 class Evidence {
-    std::ofstream people_,events_,land_,buildings_;
+    std::ofstream people_,events_,land_,buildings_,services_;
     std::size_t deaths_{};
     std::uint64_t next_id_{3};
     static void person(std::ostream& out,const integrated::State& s,const Citizen& c,
@@ -63,11 +63,12 @@ class Evidence {
 public:
     Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
-        buildings_(prefix+".buildings.csv"){
-        for(auto* f:{&people_,&events_,&land_,&buildings_})f->exceptions(std::ios::badbit|std::ios::failbit);
+        buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"){
+        for(auto* f:{&people_,&events_,&land_,&buildings_,&services_})f->exceptions(std::ios::badbit|std::ios::failbit);
         people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance\n";
         events_<<"tick,event_kind,technology,pixel_id\n";
         buildings_<<"tick,event_kind,building_kind,tile,x,y,builder_id\n";
+        services_<<"tick,completed_sites,huts,fields,cooked_meals,cooking_fuel,cooking_relief,shelter_extra_health,stored_food,food_deposited,food_withdrawn,food_spoiled,care_withdrawals,crop_harvests,crop_food,crop_water,crop_distributed,irrigation_water,managed_animals,livestock_meat,fodder_balance,manure_applied\n";
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
         for(std::size_t i=0;i<s.world.tiles.size();++i){
             const auto& c=s.terrain.cells[i];const auto& t=s.world.tiles[i];
@@ -105,7 +106,19 @@ public:
         for(const auto& c:s.world.founders)person(people_,s,c,"sample");
         for(std::size_t i=0;i<s.world.descendant_count;++i)
             person(people_,s,s.world.descendants[i],"sample");
-        people_.flush();events_.flush();buildings_.flush();
+        std::uint64_t crop_food=0,crop_water=0,crop_distributed=0;
+        for(const auto& crop:s.farms.crops){
+            crop_food+=crop.food;crop_water+=crop.water;crop_distributed+=crop.distributed;
+        }
+        services_<<s.world.tick<<','<<construction::completed(s.sites)<<','
+                 <<construction::completed_huts(s.sites)<<','<<multi_field::completed(s.sites)<<','
+                 <<s.cooked.meals<<','<<s.cooked.wood<<','<<s.cooked.relief<<','
+                 <<s.sheltered.extra_recovery<<','<<s.reserve.balance<<','<<s.reserve.deposited
+                 <<','<<s.reserve.withdrawn<<','<<s.reserve.spoiled<<','<<s.reserve.assisted
+                 <<','<<multi_field::harvests(s.farms)<<','<<crop_food<<','<<crop_water<<','<<crop_distributed
+                 <<','<<s.water.water<<','<<livestock::population(s.animals)<<','<<s.animals.meat_produced
+                 <<','<<s.animals.fodder.balance<<','<<s.animals.organic.applied<<'\n';
+        people_.flush();events_.flush();buildings_.flush();services_.flush();
     }
 };
 }
