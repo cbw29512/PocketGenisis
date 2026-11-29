@@ -35,7 +35,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
                                   ,const utility_ai::Context& motivation={}
 #endif
                                   ) noexcept {
-    accrue_needs(f);
+    accrue_needs(f,w.tick);
 #ifdef PG_FATIGUE_PROBE
     fatigue::accrue(f,w.tick);
 #endif
