@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_RESOURCE_MEMORY_PROBE
+#error "Resource memory requires a versioned persistent citizen and history schema"
+#endif
 #include "checkpoint_format.hpp"
 #include "world_codec_fields.hpp"
 #include "../core/population.hpp"
