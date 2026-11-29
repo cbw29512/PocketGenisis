@@ -27,6 +27,9 @@ inline Shares allocate(const Shares& need,unsigned available,unsigned phase) noe
     }
     return share;
 }
+#ifdef PG_WILDLIFE_ACCESS_PROBE
+#include "wildlife_condition_allocation.hpp"
+#endif
 inline unsigned prey_food(WildlifeTile& t,unsigned wanted,Totals& out,unsigned phase) noexcept {
     unsigned obtained=0;
 #ifdef PG_WILDLIFE_PREY_SWITCH_PROBE
@@ -110,9 +113,18 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
     };
 #endif
     Shares plants{},water{},fully{};
+#ifdef PG_WILDLIFE_ACCESS_PROBE
+    Shares maintenance{},food_urgent{},water_urgent{};
+#endif
     for(std::size_t k=0;k<species_count;++k){
 #ifdef PG_WILDLIFE_CONDITION_PROBE
         const auto need=t.count[k]*weights[k];
+#ifdef PG_WILDLIFE_ACCESS_PROBE
+        maintenance[k]=(need+3)/4;
+        const auto food_gap=need>t.food_reserve[k]?need-t.food_reserve[k]:0u;
+        const auto water_gap=need>t.water_reserve[k]?need-t.water_reserve[k]:0u;
+        food_urgent[k]=(food_gap+3)/4;water_urgent[k]=(water_gap+3)/4;
+#endif
         water[k]=condition::request(need,t.water_reserve[k],condition::water_pulses);
         if(k<wolf)plants[k]=condition::request(need,t.food_reserve[k],condition::food_pulses);
 #else
@@ -126,13 +138,22 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
     for(std::size_t k=0;k<wolf;++k)if(forage::uses_forage(k)){
         rooted[k]=plants[k];edible[k]=0;
     }
+#ifdef PG_WILDLIFE_ACCESS_PROBE
+    auto plant_share=allocate_condition(edible,maintenance,food_urgent,r.food,phase);
+    const auto rooted_share=allocate_condition(rooted,maintenance,food_urgent,t.forage_stock,phase);
+#else
     auto plant_share=allocate(edible,r.food,phase);
     const auto rooted_share=allocate(rooted,t.forage_stock,phase);
+#endif
     for(std::size_t k=0;k<wolf;++k)plant_share[k]+=rooted_share[k];
 #else
     const auto plant_share=allocate(plants,r.food,phase);
 #endif
+#ifdef PG_WILDLIFE_ACCESS_PROBE
+    const auto water_share=allocate_condition(water,maintenance,water_urgent,r.water,phase);
+#else
     const auto water_share=allocate(water,r.water,phase);
+#endif
     // All existing herbivores feed before births. Neither species order nor
     // an early birth can consume another group's allocated share.
     for(std::size_t k=0;k<wolf;++k){
