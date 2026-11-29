@@ -58,12 +58,27 @@ inline bool consume_with_reserve(World& w,Citizen& recipient,const Citizen& prov
     return true;
 }
 using CareRequests=std::array<std::uint16_t,live_capacity>;
+#ifdef PG_CARE_TRIAGE_PROBE
+// A healthy caregiver can defer a mildly urgent personal need for one
+// actual care action when the infant is in severe distress. These are
+// provisional simulator thresholds, not human physiological measurements.
+inline bool care_window(const Citizen& adult,const Citizen& child,unsigned upcoming=0) noexcept {
+    const unsigned own=std::max(adult.hunger,adult.thirst)+upcoming;
+    return adult.health>=50&&(own<12||
+           (own<24&&std::max(child.hunger,child.thirst)>=72));
+}
+#endif
 // Temporary local care, never a change to biological genealogy.
 inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
                                         int radius,const CareRequests* requests=nullptr) noexcept {
     auto eligible=[&](const Citizen& c) {
         return life_stage(c,w.tick)>=LifeStage::adult&&c.health>=50&&c.personality[2]>=50&&
-               c.hunger<11&&c.thirst<11&&(!requests||!(*requests)[live_slot(w,c.id)]);
+               #ifdef PG_CARE_TRIAGE_PROBE
+               care_window(c,child,1)&&
+#else
+               c.hunger<11&&c.thirst<11&&
+#endif
+               (!requests||!(*requests)[live_slot(w,c.id)]);
     };
     if(const auto* guardian=live_citizen(w,child.guardian_id)) {
         if(eligible(*guardian)&&distance_between(*guardian,child)<=radius) return guardian;
@@ -112,7 +127,11 @@ inline CareRequests prepare_care(World& w) noexcept {
         for(auto id:{c.parent1,c.parent2}){
             const auto* p=live_citizen(w,id);const auto slot=live_slot(w,id);
             if(p&&distance_between(*p,c)<=1&&!requests[slot]&&
+               #ifdef PG_CARE_TRIAGE_PROBE
+               care_window(*p,c,1)){
+#else
                p->health>=50&&p->hunger<11&&p->thirst<11){
+#endif
                 requests[slot]=static_cast<std::uint16_t>(i+1);
                 assigned=true;break;
             }
@@ -161,7 +180,12 @@ inline CareRequests prepare_care(World& w) noexcept {
 template<class Food=NoReserveFood>
 inline bool give_care(World& w,Citizen& parent,Citizen* child,const Food& reserve={}) noexcept {
     if(!child||child->action!=Action::idle||!urgent_need(*child)||
-       urgent_need(parent)||parent.health<50||distance_between(parent,*child)>1) return false;
+#ifdef PG_CARE_TRIAGE_PROBE
+       !care_window(parent,*child)||
+#else
+       urgent_need(parent)||parent.health<50||
+#endif
+       distance_between(parent,*child)>1) return false;
     const bool water=child->thirst>=child->hunger;
     if(!consume_with_reserve(w,*child,parent,water,reserve)) {
 #ifdef PG_INFANT_CARE_PROBE
