@@ -1,4 +1,7 @@
 #pragma once
+#if defined(PG_DEPRIVATION_CLOCK_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE)
+#error "Deprivation and constitution require versioned persistence and qualification"
+#endif
 #ifdef PG_INHERITED_PERCEPTION_PROBE
 #error "Inherited perception requires qualified persistent citizen and archive rules"
 #endif
