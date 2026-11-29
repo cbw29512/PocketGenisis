@@ -1,5 +1,6 @@
 #pragma once
 #include "lab_ecology_evidence.hpp"
+#include "lab_horizon.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -8,8 +9,9 @@ namespace genesis::lab {
 // Scratch-only control. No human tick or lifecycle is executed. The
 // generated founder records are inert and are never exported as people.
 inline int nature_only(const integrated::State& initial,std::uint64_t requested,
-                       std::uint64_t end,const std::string& prefix){
-    if(initial.world.tick||!end||end%60)
+                       std::uint64_t end,const std::string& prefix,
+                       std::uint64_t sample_ticks=default_sample_ticks){
+    if(initial.world.tick||!horizon_valid(end,true)||!sample_valid(sample_ticks))
         throw std::runtime_error("nature-only horizon must be a positive multiple of 60");
     auto s=std::make_unique<integrated::State>(initial);
     auto& w=s->world;
@@ -50,7 +52,7 @@ inline int nature_only(const integrated::State& initial,std::uint64_t requested,
         wildlife::advance(w,s->wild,s->ecology,wildlife::predator_candidate,false);
 #endif
         freshwater::pulse(w,s->fish,true,&s->drainage);
-        if(w.tick%3600==0||w.tick==end)sample();
+        if(w.tick%sample_ticks==0||w.tick==end)sample();
     }
     return 0;
 }
