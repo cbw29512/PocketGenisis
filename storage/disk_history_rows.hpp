@@ -5,7 +5,7 @@
 namespace genesis::storage {
 // Derive canonical row width from the existing codec, not native padding.
 inline Bytes disk_row(const DeathRecord& d) {
-    Writer out;citizen_fields(out,d.citizen);out.field(d.death_tick);out.field(d.cause);
+    Writer out;citizen_fields<history_drives>(out,d.citizen);out.field(d.death_tick);out.field(d.cause);
     out.field(crc32(out.bytes,out.bytes.size()));return std::move(out.bytes);
 }
 inline std::size_t disk_row_size() {
@@ -45,7 +45,7 @@ inline bool read_disk_row(int fd,std::uint64_t id,DeathRecord& result) {
     Reader tail{bytes,end,bytes.size()};std::uint32_t crc{};tail.field(crc);
     if(crc!=crc32(bytes,end)) throw std::runtime_error("history scratch CRC mismatch");
     Reader in{bytes,0,end};DeathRecord d{};
-    citizen_fields(in,d.citizen);in.field(d.death_tick);in.field(d.cause);
+    citizen_fields<history_drives>(in,d.citizen);in.field(d.death_tick);in.field(d.cause);
     if(in.pos!=end||d.citizen.id!=id) throw std::runtime_error("history scratch identity mismatch");
     result=d;return true;
 }
