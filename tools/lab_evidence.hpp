@@ -1,6 +1,9 @@
 #pragma once
 #include "../core/integrated_world.hpp"
 #include "lab_regional_statistics.hpp"
+#ifdef PG_LAB_DISEASE_EVIDENCE
+#include "lab_disease_evidence.hpp"
+#endif
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -51,6 +54,9 @@ class Evidence {
     std::ofstream falls_;
 #endif
     RegionalStatistics regional_;
+#ifdef PG_LAB_DISEASE_EVIDENCE
+    DiseaseEvidence disease_;
+#endif
     std::size_t deaths_{};
     std::uint64_t next_id_{3};
     static void person(std::ostream& out,const integrated::State& s,const Citizen& c,
@@ -112,7 +118,11 @@ class Evidence {
 public:
     Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
-        buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"),regional_(prefix){
+        buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"),regional_(prefix)
+#ifdef PG_LAB_DISEASE_EVIDENCE
+        ,disease_(prefix)
+#endif
+        {
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
         falls_.open(prefix+".falls.csv");
         falls_.exceptions(std::ios::badbit|std::ios::failbit);
@@ -185,6 +195,9 @@ public:
         snapshot(s);
     }
     void step(const integrated::Simulation& sim){
+#ifdef PG_LAB_DISEASE_EVIDENCE
+        disease_.drain();
+#endif
         const auto& s=sim.state();const auto& w=s.world;
         // Every new identity receives a birth record or a fatal-birth death
         // record even if no periodic sample occurs during its lifetime.
@@ -241,6 +254,9 @@ public:
 #endif
         services_<<'\n';
         people_.flush();events_.flush();buildings_.flush();services_.flush();
+#ifdef PG_LAB_DISEASE_EVIDENCE
+        disease_.flush();
+#endif
     }
 };
 }
