@@ -1,7 +1,7 @@
 #pragma once
 // Reject experimental ecology state/rules before serialization can
 // silently omit fields or restore a world under incompatible rules.
-#if defined(PG_ROOTED_FORAGE_PROBE) || defined(PG_WILDLIFE_CONDITION_PROBE) || defined(PG_WILDLIFE_AGE_PROBE) || defined(PG_WILDLIFE_ACCESS_PROBE) || defined(PG_LAND_WATER_BUDGET_PROBE) || defined(PG_WILDLIFE_CAUSE_EVIDENCE) || defined(PG_WILDLIFE_ESCAPE_PROBE)
+#if defined(PG_WILDLIFE_ENCOUNTER_PROBE) || defined(PG_ROOTED_FORAGE_PROBE) || defined(PG_WILDLIFE_CONDITION_PROBE) || defined(PG_WILDLIFE_AGE_PROBE) || defined(PG_WILDLIFE_ACCESS_PROBE) || defined(PG_LAND_WATER_BUDGET_PROBE) || defined(PG_WILDLIFE_CAUSE_EVIDENCE) || defined(PG_WILDLIFE_ESCAPE_PROBE)
 #error "Experimental ecology requires explicit versioned checkpoint fields and replay qualification"
 #endif
 #ifdef PG_SKILLS_PROBE
