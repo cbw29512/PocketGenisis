@@ -1,5 +1,8 @@
 #pragma once
 #include "integrated_profile.hpp"
+#ifdef PG_SHELTER_CONDITION_PROBE
+#include "shelter_condition.hpp"
+#endif
 namespace genesis::integrated {
 // Own each existing subsystem exactly once; no new simulation rules.
 // This is the disposable integration candidate, not a save format.
@@ -15,6 +18,9 @@ struct State {
     storage::State reserve{};
     cooking::State cooked{};
     shelter::State sheltered{};
+#ifdef PG_SHELTER_CONDITION_PROBE
+    infrastructure::Shelters shelter_conditions{};
+#endif
     settlement::State home{};
     multi_field::State farms{};
     irrigation::State water{};
@@ -44,6 +50,9 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(!storage::valid(s.reserve)||!cooking::valid(s.cooked)||
        !settlement::valid(s.home)||!irrigation::valid(s.water)) return false;
     const auto tick=s.world.tick;
+#ifdef PG_SHELTER_CONDITION_PROBE
+    if(!infrastructure::valid_shelters(s.shelter_conditions,s.sites,tick))return false;
+#endif
     const auto& k=s.knowledge;
     constexpr unsigned mask=(1u<<discovery::tech_count)-1u;
     if((k.known[0]&~mask)||(k.known[1]&~mask)||
@@ -131,14 +140,28 @@ public:
         auto& s=state_;
         if(s.cadence&&s.cadence!=cadence) return false;
         s.cadence=cadence;
+        const shelter::ServiceSlots* shelter_budget=nullptr;
+#ifdef PG_SHELTER_CONDITION_PROBE
+        if(s.world.tick==std::numeric_limits<std::uint64_t>::max()||
+           !infrastructure::sync_shelters(s.shelter_conditions,s.sites,s.world.tick+1)){
+            ready_=false;return false;
+        }
+        const auto slots=infrastructure::shelter_slots(s.shelter_conditions,s.world.tick+1);
+        shelter_budget=&slots;
+#endif
         const terrain_renewal::Policy policy{s.terrain,{s.sites},s.wild,&climate_};
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
              observation_.production,observation_.discovery_event,observation_.construction_event,
-             cadence,policy,&s.fish,true,&s.drainage)) {
+             cadence,policy,&s.fish,true,&s.drainage,shelter_budget)) {
             ready_=false;
             return false;
         }
+        #ifdef PG_SHELTER_CONDITION_PROBE
+        if(!infrastructure::sync_shelters(s.shelter_conditions,s.sites,s.world.tick)){
+            ready_=false;return false;
+        }
+        #endif
         return true;
     }
 };
