@@ -24,11 +24,19 @@ struct DiseaseState {
     std::uint16_t illness{}, immunity{};
     std::uint8_t resistance{50};
 };
+#ifdef PG_RESOURCE_MEMORY_PROBE
+// One remembered observed natural source per resource, zero = unknown.
+// Tile index + 1 avoids a sentinel collision with tile zero.
+struct ResourceMemory {std::uint16_t food{},water{};};
+#endif
 struct Citizen {
     std::uint64_t id{};
     std::uint16_t x{}, y{};
     std::array<std::uint8_t, 6> personality{};
     std::uint8_t hunger{}, thirst{};
+#ifdef PG_RESOURCE_MEMORY_PROBE
+    ResourceMemory remembered{};
+#endif
 #ifdef PG_FATIGUE_PROBE
     std::uint8_t fatigue{}, rest_intent{};
 #endif
