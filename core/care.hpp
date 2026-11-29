@@ -75,6 +75,13 @@ inline bool consume_with_reserve(World& w,Citizen& recipient,
         satisfy_need(recipient,water);return true;
     }
 #endif
+#ifdef PG_RESERVE_GOAL_PROBE
+    // Draw down usable local reserves before collecting fresh food when
+    // the store is in its consumption phase. The policy enforces locality.
+    if(!water&&reserve(w,recipient,provider)){
+        reserve.after_food(w,recipient,provider);return true;
+    }
+#endif
     if(!water&&preferred_food(w,recipient,provider,reserve)) {
         reserve.after_food(w,recipient,provider);return true;
     }
