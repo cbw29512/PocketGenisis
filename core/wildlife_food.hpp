@@ -54,6 +54,6 @@ inline ResourceTarget seek_food(const World& w,const Citizen& c,const MealPolicy
         return t.food>0||policy.wild.tiles[i].meat>0||
                (hunter(c,w.tick)&&((policy.fish&&freshwater::available(*policy.fish,i))||
                                    (!policy.wild.developed[i]&&prey_available(policy.wild.tiles[i]))));
-    });
+    },awareness_radius(c));
 }
 }
