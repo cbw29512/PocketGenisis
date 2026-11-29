@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+#error "Portable supplies require a versioned citizen, world and archive schema"
+#endif
 #ifdef PG_RESOURCE_MEMORY_PROBE
 #error "Resource memory requires a versioned persistent citizen and history schema"
 #endif
