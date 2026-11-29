@@ -90,12 +90,20 @@ inline unsigned feed(WildlifeTile& tile,Tile& resources,std::size_t k,unsigned r
 inline unsigned offspring_request(unsigned surviving,unsigned capacity) noexcept {
     return surviving<2||surviving>=capacity?0:std::min(capacity-surviving,std::max(1u,surviving/4));
 }
+#ifdef PG_WILDLIFE_BUDGET_PROBE
+} // namespace genesis::wildlife
+#include "wildlife_budget.hpp"
+namespace genesis::wildlife {
+#endif
 // One feeding transaction per group. Newborns require actual additional
 // resources; predators may have a separate, slower reproduction interval.
 inline void pulse_species(WildlifeTile& tile,Tile& resources,bool breeding,
                           bool predator_breeding,Totals& out,
                           std::uint64_t candidate_tick=0,std::size_t tile_index=0) noexcept {
     if(tile.meat) {--tile.meat;++out.spoiled;}
+#ifdef PG_WILDLIFE_BUDGET_PROBE
+    if(candidate_tick){budget::pulse(tile,resources,out,candidate_tick,tile_index);return;}
+#endif
     for(std::size_t k=0;k<species_count;++k) {
         const auto before=unsigned(tile.count[k]);
         if(!before) continue;
