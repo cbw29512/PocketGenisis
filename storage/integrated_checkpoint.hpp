@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_MORTAL_FARMING_PROBE
+#error "Mortal farming requires a qualified persistent rules and schema version"
+#endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
 #error "Mortal aptitude experiment has no admitted persistent checkpoint rules version"
 #endif
