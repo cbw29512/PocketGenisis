@@ -1,5 +1,5 @@
 #include "../core/integrated_world.hpp"
-#include "../storage/replay_lineage.hpp"
+#include "../storage/integrated_archive_replay.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -60,7 +60,13 @@ int main(){
         check(!integrated::valid_with_population(*state,validate),"foreign history rejected");
         --index.world_seed;
         check(integrated::valid_with_population(*state,validate),"valid fixture restored");
-        std::cout<<"PASS integrated external history validation seam above 512 identities\n";
+        auto advanced=storage::replay_integrated(*state,{},index,120,60);
+        check(advanced->state().world.tick==w.tick+120,"integrated external replay advances");
+        check(advanced->state().world.next_citizen_id>=580,"lifetime identities preserved");
+        check(integrated::valid_with_population(advanced->state(),validate),"replayed world and ancestry valid");
+        check(!advanced->step(60),"external owner cannot use legacy tick path");
+        check(w.tick==25*ticks_per_year,"origin unchanged");
+        std::cout<<"PASS integrated external history replay above 512 identities\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }
