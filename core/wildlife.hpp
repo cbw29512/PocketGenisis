@@ -55,6 +55,9 @@ struct Totals {
 #ifdef PG_ROOTED_FORAGE_PROBE
     std::uint64_t forage_eaten{};
 #endif
+#ifdef PG_WILDLIFE_ACCESS_PROBE
+    std::uint64_t water_excursion{};
+#endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
     // Laboratory-only aggregate counters; no per-tile allocation.
     struct Causes {std::uint64_t births{},predation{},hunted{},displaced{},food{},water{},both{},unclassified{};};
@@ -222,6 +225,12 @@ inline void hunt(Citizen& c,WildlifeTile& tile,std::uint64_t tick,Totals& out,bo
 }
 } // namespace genesis::wildlife
 #include "wildlife_movement.hpp"
+#ifdef PG_WILDLIFE_ACCESS_PROBE
+#if !defined(PG_WILDLIFE_CONDITION_PROBE) || !defined(PG_ROOTED_FORAGE_PROBE) || !defined(PG_WILDLIFE_BUDGET_PROBE)
+#error "Water access requires condition, rooted forage and budget profiles"
+#endif
+#include "wildlife_water_access.hpp"
+#endif
 #ifdef PG_HABITAT_ECOLOGY_PROBE
 #include "wildlife_recolonization.hpp"
 #endif
@@ -249,6 +258,9 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
     migrate_habitat(w,state,out,habitat,cadence.prey_avoidance);
 #else
     migrate(w,state,out,cadence.prey_avoidance);
+#endif
+#ifdef PG_WILDLIFE_ACCESS_PROBE
+    if(w.tick%cadence.feeding==0)access::drinking_excursions(w,state,out);
 #endif
     for(std::size_t i=0;i<state.tiles.size();++i) {
         auto& tile=state.tiles[i];
