@@ -56,7 +56,8 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "rooted-forage": "/usr/local/bin/lab-world-forage",
             "cohort-condition": "/usr/local/bin/lab-world-condition",
             "lush-founding": "/usr/local/bin/lab-world-lush",
-            "local-water-access": "/usr/local/bin/lab-world-access"}
+            "local-water-access": "/usr/local/bin/lab-world-access",
+            "wildlife-resource-search": "/usr/local/bin/lab-world-escape"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
