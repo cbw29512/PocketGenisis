@@ -5,6 +5,9 @@
 #include "regional_weather.hpp"
 #ifdef PG_DIFFUSE_LAND_WATER_PROBE
 #include "land_water.hpp"
+#ifdef PG_LAND_WATER_BUDGET_PROBE
+#include "water_budget.hpp"
+#endif
 #endif
 #include "livestock_integration.hpp"
 
@@ -55,7 +58,17 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
 #ifdef PG_DIFFUSE_LAND_WATER_PROBE
     const auto supply=land_water::supply(policy.terrain.cells[i].moisture,
         policy.drainage?policy.drainage->cells[i].runoff:0);
+#ifdef PG_LAND_WATER_BUDGET_PROBE
+    // Existing weather index is a provisional proxy for dry-air losses,
+    // not measured evapotranspiration. The transaction conserves units.
+    const auto incoming=growth(water,regional_weather::modify(supply.recharge_percent,conditions.water),tick,i);
+    const auto evaporate=growth(1,100u-std::min(100u,conditions.water),tick,i);
+    const auto flux=water_budget::advance(t.water,supply.capacity,incoming,evaporate);
+    p.water+=flux.stored;p.water_incoming+=flux.incoming;
+    p.water_evaporated+=flux.evaporated;p.water_overflow+=flux.overflow;
+#else
     p.water+=renew_stock(t.water,growth(water,regional_weather::modify(supply.recharge_percent,conditions.water),tick,i),supply.capacity);
+#endif
 #else
     p.water+=renew_stock(t.water,growth(water,regional_weather::modify(profile.water,conditions.water),tick,i),profile.water);
 #endif
