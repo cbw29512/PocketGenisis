@@ -75,6 +75,8 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_age_test.cpp -o /tmp/wildlife-age-test && /tmp/wildlife-age-test
       - name: Verify integrated juvenile cohorts
         run: python3 lab/run_species_audit.py /tmp/age-evidence --years 1 --seeds 43 --profiles age --arms nature civilization --workers 2
+      - name: Verify sparse nature endurance sampling
+        run: python3 lab/run_species_audit.py /tmp/sparse-evidence --years 1 --seeds 43 --profiles age --arms nature --sample-years 1 --workers 1
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
