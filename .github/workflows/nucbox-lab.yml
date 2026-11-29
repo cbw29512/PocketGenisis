@@ -39,6 +39,8 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/freshwater_habitat_test.cpp -o /tmp/freshwater-habitat-test && /tmp/freshwater-habitat-test
       - name: Verify consistent wildlife movement units
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_budget_movement_test.cpp -o /tmp/wildlife-budget-movement-test && /tmp/wildlife-budget-movement-test
+      - name: Verify mobile species breeding clock
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_species_clock_test.cpp -o /tmp/wildlife-clock-test && /tmp/wildlife-clock-test
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
