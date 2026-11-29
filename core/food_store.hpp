@@ -1,27 +1,51 @@
 #pragma once
 #include "construction_work.hpp"
+#ifdef PG_RESERVE_GOAL_PROBE
+#include "food_reserve_goal.hpp"
+#endif
 
 namespace genesis::storage {
 inline constexpr unsigned capacity=64,local_surplus=24;
 struct State {
     unsigned balance{};
+#ifdef PG_RESERVE_GOAL_PROBE
+    unsigned target{};
+    bool refilling{};
+#endif
     std::uint64_t deposited{},withdrawn{},spoiled{},assisted{};
 };
 inline bool valid(const State& s) noexcept {
-    return s.balance<=capacity&&s.assisted<=s.withdrawn&&s.deposited==s.withdrawn+s.spoiled+s.balance;
+    return
+#ifdef PG_RESERVE_GOAL_PROBE
+        s.target<=capacity&&(!s.refilling||s.balance<s.target)&&
+#endif
+        s.balance<=capacity&&s.assisted<=s.withdrawn&&s.deposited==s.withdrawn+s.spoiled+s.balance;
 }
 inline bool nearby(const construction::State& sites,const Citizen& c) noexcept {
     const auto& b=sites.sites[construction::store];
     return b.stage==construction::Stage::complete&&
         std::abs(int(c.x)-int(b.tile%width))+std::abs(int(c.y)-int(b.tile/width))<=1;
 }
+#ifdef PG_RESERVE_GOAL_PROBE
+inline void refresh_goal(const World& w,const construction::State& sites,State& s) noexcept {
+    if(w.tick%goal::survey_interval==0)s.target=goal::target(w,sites,capacity);
+    s.refilling=goal::refill(s.refilling,s.balance,s.target);
+}
+#endif
 inline bool can_deposit(const World& w,const construction::State& sites,const State& s,const Citizen& c) noexcept {
-    return c.id>=1&&c.id<=2&&discovery::available(c)&&nearby(sites,c)&&s.balance<capacity&&
+    return
+#ifdef PG_RESERVE_GOAL_PROBE
+        s.refilling&&s.balance<s.target&&
+#endif
+        c.id>=1&&c.id<=2&&discovery::available(c)&&nearby(sites,c)&&s.balance<capacity&&
         w.tiles[construction::location(c)].food>local_surplus;
 }
 inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& c) noexcept {
     if(!can_deposit(w,sites,s,c)) return false;
     --w.tiles[construction::location(c)].food;++s.balance;++s.deposited;
+#ifdef PG_RESERVE_GOAL_PROBE
+    s.refilling=goal::refill(s.refilling,s.balance,s.target);
+#endif
     return true;
 }
 struct ReserveFood {
@@ -32,7 +56,12 @@ struct ReserveFood {
         // Caregiver must be local to store and recipient; no remote transfers.
         if(!reserve.balance||recipient.hunger<12||recipient.action!=Action::idle||
            !nearby(sites,provider)||distance_between(recipient,provider)>1||
+#ifdef PG_RESERVE_GOAL_PROBE
+           (w.tiles[construction::location(provider)].food&&
+            (reserve.refilling||reserve.balance<=reserve.target/2))) return false;
+#else
            w.tiles[construction::location(provider)].food) return false;
+#endif
         --reserve.balance;++reserve.withdrawn;
         if(recipient.id!=provider.id) ++reserve.assisted;
         satisfy_need(recipient,false);return true;
@@ -59,6 +88,9 @@ struct ReserveWork {
 template<class Food,class Recovery,class Work,class Renewal=NaturalFoodRenewal,class Validate=decltype(&valid_population)>
 inline bool step_with_policies(World& w,discovery::State& research,construction::State& sites,State& reserve,
                  Production& p,discovery::Event& re,construction::Event& ce,std::uint64_t cadence,const Food& food,const Recovery& recovery,const Work& work,const Renewal& renewal={},const Validate& validate=valid_population) noexcept {
+    #ifdef PG_RESERVE_GOAL_PROBE
+    refresh_goal(w,sites,reserve);
+#endif
     const bool busy=research.job.active||construction::active(sites)>=0;
     if(!construction::step_with_policy(w,research,sites,p,re,ce,cadence,
             work,food,recovery,renewal,validate)) return false;
@@ -67,7 +99,11 @@ inline bool step_with_policies(World& w,discovery::State& research,construction:
         // One discretionary deposit per world tick; no overlapping research/build work.
         for(auto& c:w.founders) if(deposit(w,sites,reserve,c)) break;
     }
-    spoil(w.tick,reserve);return true;
+    spoil(w.tick,reserve);
+#ifdef PG_RESERVE_GOAL_PROBE
+    refresh_goal(w,sites,reserve);
+#endif
+    return true;
 }
 template<class Food,class Recovery=NoRecoveryBonus>
 inline bool step_with_food(World& w,discovery::State& research,construction::State& sites,State& reserve,
