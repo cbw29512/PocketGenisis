@@ -21,6 +21,8 @@ RUN lab-world 42 120 60 > /tmp/a.csv && lab-world 42 120 60 > /tmp/b.csv && cmp 
 # Match the device's default resident limits; do not use the 4096-person disposable ABI.
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -Icore tools/persistent_world.cpp -o /usr/local/bin/persistent-world
 RUN mkdir /tmp/persistent-smoke && persistent-world create /tmp/persistent-smoke 123456781234423482341234567890ab 42 && persistent-world run /tmp/persistent-smoke 123456781234423482341234567890ab 120 60 && persistent-world run /tmp/persistent-smoke 123456781234423482341234567890ab 240 60 && persistent-world status /tmp/persistent-smoke 123456781234423482341234567890ab && rm -r /tmp/persistent-smoke
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -DPG_SCARCITY_EXPLORATION_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-scarcity
+RUN lab-world-scarcity 42 43200 60 >/tmp/scarcity.csv && rm /tmp/scarcity.csv
 ARG SOURCE_REV=unknown
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py
