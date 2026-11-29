@@ -1,6 +1,6 @@
 # World simulator execution tracker
 
-Authoritative requirements: [MVP](MVP.md), PX-01–53 and PB/OBS gates. This is a rolling implementation ledger; do not remove unresolved requirements. "Candidate" is not production-qualified. Current work on draft PR #8, feature/nucbox-simulation-lab. Existing Elecrow world untouched.
+Authoritative requirements: [MVP](MVP.md), PX-01–54 and PB/OBS gates. This is a rolling implementation ledger; do not remove unresolved requirements. "Candidate" is not production-qualified. Current work on draft PR #8, feature/nucbox-simulation-lab. Existing Elecrow world untouched.
 
 | Workstream | Requirement | Evidence / state | Next acceptance work |
 |---|---|---|---|
@@ -42,3 +42,5 @@ Authoritative requirements: [MVP](MVP.md), PX-01–53 and PB/OBS gates. This is 
 - This host reference rebuilds its disk-backed index and replays the preceding transaction on recovery; repeated full history scans and checkpoint writes need measured scaling and bounded device-side indexing before Elecrow use. The PGIA format currently retains implemented integrated state and death-record archives only. Full event/statistics and future civilization schema obligations remain PX-49/53 gates. Next: verify CI, exercise natural births/retirement and repeated host restart on NucBox, then implement/test FAT transaction adapter with power interruption and complete portable backup.
 
 - Persistent experiment CLI (2963aeb) and image smoke (ee489f4) committed: explicit UUID-bound genesis, exclusive directory lock, status and absolute-target resume, bounded checkpoint/retirement cycle with device resident limits. Image restart smoke pending; not deployed on NucBox. Natural retirement run and checkpoint traffic/latency measurements remain required. Do not touch the running Elecrow or other NucBox services.
+
+- PX-54 flora/foraging: generic tile food/wood and biome renewal currently implemented; food identification is design-only. Species/part-specific edibility, toxicity, nutritional and medicinal effects, personal uncertainty and learning, ecological plant populations and persistent provenance remain open. Prioritize with prehistoric subsistence before advanced agriculture; no duplicate food stocks or silent production save changes.
