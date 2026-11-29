@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_BUILDING_UPKEEP_PROBE
+#error "Maintenance provenance must support external historical worker lookup before archive activation"
+#endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
 #error "Portable supplies require a versioned citizen, world and archive schema"
 #endif
