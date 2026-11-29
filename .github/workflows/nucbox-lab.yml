@@ -47,6 +47,8 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/winter_forage_test.cpp -o /tmp/winter-forage-test && /tmp/winter-forage-test
       - name: Verify per-species population accounting in both experimental arms
         run: python3 lab/run_species_audit.py /tmp/species-evidence --years 1 --seeds 43 --profiles clock --arms nature civilization --workers 2
+      - name: Verify diffuse land water supply
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/land_water_test.cpp -o /tmp/land-water-test && /tmp/land-water-test
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
