@@ -26,7 +26,8 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "calibrated-civilization": "/usr/local/bin/lab-world-calibrated",
             "proactive-survival": "/usr/local/bin/lab-world-proactive",
             "settled-founders": "/usr/local/bin/lab-world-settled",
-            "daily-subsistence": "/usr/local/bin/lab-world-daily"}
+            "daily-subsistence": "/usr/local/bin/lab-world-daily",
+            "family-provisioning": "/usr/local/bin/lab-world-family"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
