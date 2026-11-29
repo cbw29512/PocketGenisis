@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_RESOURCE_MEMORY_PROBE
+#error "Resource memory requires a versioned persistent citizen and history schema"
+#endif
 #if defined(PG_AGE_NUTRITION_PROBE) || defined(PG_SCARCITY_EXPLORATION_PROBE) || defined(PG_CARE_TRIAGE_PROBE)
 #error "Experimental survival policies require a separately qualified persistent rules version"
 #endif
