@@ -23,7 +23,7 @@ inline std::uint64_t fingerprint(const Index& history) {
     const bool ok=history.visit([&](const DeathRecord& d){
         if(d.citizen.id<=prior)return false;
         prior=d.citizen.id;++count;
-        Writer row;citizen_fields(row,d.citizen);row.field(d.death_tick);row.field(d.cause);
+        Writer row;citizen_fields<true>(row,d.citizen);row.field(d.death_tick);row.field(d.cause);
         for(auto byte:row.bytes){hash^=byte;hash*=UINT64_C(1099511628211);}
         return true;
     });
