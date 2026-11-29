@@ -2,6 +2,9 @@
 #include "population.hpp"
 #include "parental_health.hpp"
 #include "parent_tiles.hpp"
+#ifdef PG_MORTAL_APTITUDE_PROBE
+#include "pixel_aptitude.hpp"
+#endif
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
 #include "reproductive_drive.hpp"
 #endif
@@ -77,6 +80,29 @@ inline void deliver(World& w,Citizen& a,Citizen& b) noexcept {
     child=Citizen{};
     child.id=w.next_citizen_id++;
     child.parent1=a.id;child.parent2=b.id;child.birth_tick=w.tick;
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+    child.endurance=capability::inherited_endurance(w.seed,child.id,a.endurance,b.endurance);
+#endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+    child.perception=capability::inherited_score(w.seed,child.id,a.perception,b.perception,capability::perception_domain);
+#endif
+#ifdef PG_INHERITED_CONSTITUTION_PROBE
+    child.constitution=capability::inherited_score(w.seed,child.id,a.constitution,b.constitution,capability::constitution_domain);
+#endif
+#ifdef PG_INHERITED_STRENGTH_PROBE
+    child.strength=capability::inherited_score(w.seed,child.id,a.strength,b.strength,capability::strength_domain);
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+    child.intelligence=capability::inherited_score(w.seed,child.id,a.intelligence,b.intelligence,capability::intelligence_domain);
+#endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+    child.parental_aptitude={{
+        capability::parental_aptitude(a.endurance,b.endurance),
+        capability::parental_aptitude(a.perception,b.perception),
+        capability::parental_aptitude(a.constitution,b.constitution),
+        capability::parental_aptitude(a.strength,b.strength),
+        capability::parental_aptitude(a.intelligence,b.intelligence)}};
+#endif
     child.x=a.x;child.y=a.y;
     for(std::size_t i=0;i<child.personality.size();++i) {
         std::uint32_t roll{};
@@ -97,11 +123,34 @@ inline void deliver(World& w,Citizen& a,Citizen& b) noexcept {
         --w.descendant_count;
     }
 }
+#ifdef PG_MORTAL_APTITUDE_PROBE
+// Initial adult inclination only, not a profession restriction or an
+// executed job. Keep the existing purpose vocabulary until real jobs exist.
+inline Purpose adult_inclination(const Citizen& c,std::uint64_t seed) noexcept {
+    if(c.id<3)return choose_purpose(c);
+    aptitude::Weights choices{};
+    choices[aptitude::gather]=1u+c.personality[2];
+    choices[aptitude::build]=1u+c.personality[1];
+    choices[aptitude::research]=1u+c.personality[0];
+    const auto scores=aptitude::bias(aptitude::mortal_roll(seed,c.id),choices);
+    // Independent deterministic draw avoids perturbing survival RNG.
+    Rng rng{seed^c.id^UINT64_C(0x505552504f534531)};
+    std::uint32_t n{};
+    rng.bounded(unsigned(scores[aptitude::gather])+scores[aptitude::build]+scores[aptitude::research],n);
+    if(n<scores[aptitude::gather])return Purpose::gatherer;
+    n-=scores[aptitude::gather];
+    return n<scores[aptitude::build]?Purpose::builder:Purpose::inventor;
+}
+#endif
 inline void update_lifecycle(World& w) noexcept {
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
         if(c.purpose==Purpose::none&&life_stage(c,w.tick)>=LifeStage::adult)
+#ifdef PG_MORTAL_APTITUDE_PROBE
+            c.purpose=adult_inclination(c,w.seed);
+#else
             c.purpose=choose_purpose(c);
+#endif
     }
     // Preserve due-tick order while resolving births/losses after mortality.
     std::size_t write=0;

@@ -1,12 +1,41 @@
 #pragma once
 #include "death_validation.hpp"
 #include "genealogy.hpp"
+#ifdef PG_DEPRIVATION_CLOCK_PROBE
+#include "deprivation.hpp"
+#endif
+#if defined(PG_INHERITED_CONSTITUTION_PROBE) && !defined(PG_DEPRIVATION_CLOCK_PROBE)
+#error "Constitution requires independent deprivation clock"
+#endif
+#if defined(PG_INHERITED_STRENGTH_PROBE) && !defined(PG_PORTABLE_SUPPLIES_PROBE)
+#error "Strength experiment requires portable supplies"
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+#include "portable_supplies.hpp"
+#endif
 
+#if defined(PG_PARENTAL_DEVELOPMENT_PROBE) && !(defined(PG_RPG_BIRTH_ROLL_PROBE) && defined(PG_RPG_MATURATION_PROBE) && defined(PG_INHERITED_ENDURANCE_PROBE) && defined(PG_INHERITED_PERCEPTION_PROBE) && defined(PG_INHERITED_CONSTITUTION_PROBE) && defined(PG_INHERITED_STRENGTH_PROBE) && defined(PG_INHERITED_INTELLIGENCE_PROBE))
+#error "Parental development requires all five implemented RPG capabilities and maturity"
+#endif
+#if defined(PG_RPG_AGING_PROBE) && !defined(PG_PARENTAL_DEVELOPMENT_PROBE)
+#error "Aging treatment requires the matched parental development profile"
+#endif
+#if defined(PG_SKILLS_PROBE) && !defined(PG_RPG_AGING_PROBE)
+#error "Skill pilot requires RPG aging baseline"
+#endif
 namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
     if(c.x>=width || c.y>=height || c.hunger>100 || c.thirst>100 || c.health>100 ||
 #ifdef PG_FATIGUE_PROBE
        c.fatigue>100||c.rest_intent>1||
+#endif
+#ifdef PG_SKILLS_PROBE
+       static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::learn_skill)||
+#elif defined(PG_BUILDING_UPKEEP_PROBE)
+       static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::learn_maintenance)||
+#elif defined(PG_PORTABLE_SUPPLIES_PROBE)
+       static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::gather)||
+#elif defined(PG_FATIGUE_PROBE)
        static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::rest)||
 #else
        static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::care)||
@@ -15,6 +44,43 @@ inline bool valid_agent(const Citizen& c) noexcept {
        c.reproductive_drive>100||
 #endif
        static_cast<unsigned>(c.birth_outcome)>static_cast<unsigned>(BirthOutcome::fatal)) return false;
+#ifdef PG_MORTAL_FARMING_PROBE
+    if(c.farming_lessons>7||(c.id<3&&c.farming_lessons))return false;
+#endif
+#ifdef PG_RESOURCE_MEMORY_PROBE
+    if(c.remembered.food>std::size_t(width)*height||c.remembered.water>std::size_t(width)*height)return false;
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    if(!portable::valid(c))return false;
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    if(c.maintenance_learned>1||(c.id<=2&&c.maintenance_learned))return false;
+#endif
+    #ifdef PG_INHERITED_ENDURANCE_PROBE
+    if(c.endurance>100)return false;
+    #endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+    if(c.perception>100)return false;
+#endif
+    #ifdef PG_DEPRIVATION_CLOCK_PROBE
+    if(!deprivation::valid(c))return false;
+    #endif
+    #ifdef PG_INHERITED_CONSTITUTION_PROBE
+    if(c.constitution>100)return false;
+    #endif
+#ifdef PG_INHERITED_STRENGTH_PROBE
+    if(c.strength>100)return false;
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+    if(c.intelligence>100)return false;
+#endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+    if(c.childhood_meals>4096||(c.id<=2&&c.childhood_meals))return false;
+    for(auto n:c.parental_aptitude)if(n<-5||n>5||(c.id<=2&&n))return false;
+#endif
+#ifdef PG_SKILLS_PROBE
+    if(!skills::valid(c.skills))return false;
+#endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;
     return static_cast<unsigned>(c.purpose)<=static_cast<unsigned>(Purpose::inventor);
@@ -60,6 +126,10 @@ inline bool valid_gestations(const World& w) noexcept {
     std::uint64_t previous_due=0;
     for(std::size_t i=0;i<w.pregnancy_count;++i) {
         const auto& p=w.pregnancies[i];
+#ifdef PG_REALISTIC_GESTATION_PROBE
+        // A calibrated pregnancy has a real, reconstructible conception tick.
+        if(p.due_tick<gestation_ticks||(p.due_tick-gestation_ticks)%600)return false;
+#endif
         if(!valid_pair(p.parent1,p.parent2)||p.due_tick<=w.tick||
            p.due_tick-w.tick>gestation_ticks||p.due_tick<previous_due) return false;
         const auto* a=live_citizen(w,p.parent1);

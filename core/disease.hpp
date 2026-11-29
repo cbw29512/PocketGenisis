@@ -6,6 +6,26 @@
 #include <cstdlib>
 
 namespace genesis {
+#ifdef PG_LAB_DISEASE_EVIDENCE
+// Lab-only observer: no saved state, new RNG, or decisions. The consumer
+// must not throw, allocate or modify the world inside the disease phase.
+enum class DiseaseEventKind { introduction, transmission, recovery, fatal, immunity_expired };
+struct DiseaseEvent {
+    std::uint64_t tick,id;
+    std::size_t strain;
+    DiseaseEventKind kind;
+    std::uint16_t x,y,immunity;
+    unsigned contacts,health;
+};
+using DiseaseSink=void(*)(void*,const DiseaseEvent&) noexcept;
+inline DiseaseSink disease_sink=nullptr;
+inline void* disease_sink_context=nullptr;
+inline void observe_disease(const World& w,const Citizen& c,std::size_t strain,
+                            DiseaseEventKind kind,unsigned contacts=0) noexcept {
+    if(disease_sink)disease_sink(disease_sink_context,{w.tick,c.id,strain,kind,
+        c.x,c.y,c.diseases[strain].immunity,contacts,c.health});
+}
+#endif
 // Fictional, simulation-only catalog. Durations are 60-tick pulses.
 struct DiseaseRule { unsigned duration, immunity, damage; };
 inline constexpr std::array<DiseaseRule,disease_count> disease_rules{{{6,720,8},{10,2160,12}}};
@@ -68,10 +88,23 @@ inline void advance_diseases(World& w) noexcept {
                 const int floor=i<2?1:0;
                 c.health=static_cast<std::uint8_t>(std::max(floor,int(c.health)-int(stressed_disease_damage(rule.damage,c.hunger,c.thirst))));
                 // Preserve infection provenance at a fatal pulse.
-                if(!c.health) continue;
-                if(--d.illness==0&&disease_roll(w,7500)) d.immunity=static_cast<std::uint16_t>(rule.immunity);
+                if(!c.health) {
+#ifdef PG_LAB_DISEASE_EVIDENCE
+                    observe_disease(w,c,k,DiseaseEventKind::fatal);
+#endif
+                    continue;
+                }
+                if(--d.illness==0) {
+                    if(disease_roll(w,7500)) d.immunity=static_cast<std::uint16_t>(rule.immunity);
+#ifdef PG_LAB_DISEASE_EVIDENCE
+                    observe_disease(w,c,k,DiseaseEventKind::recovery);
+#endif
+                }
             } else if(d.immunity) {
                 --d.immunity;
+#ifdef PG_LAB_DISEASE_EVIDENCE
+                if(!d.immunity)observe_disease(w,c,k,DiseaseEventKind::immunity_expired);
+#endif
             } else if(has_source) {
                 // Susceptible citizen was alive at snapshot and is not a
                 // source for this strain. Exclude only itself from neighbors.
@@ -80,8 +113,12 @@ inline void advance_diseases(World& w) noexcept {
                 // result and the original branch consumes no RNG draw.
                 if(contacts) {
                     const auto neighbors=alive.nearby(c,1)-1;
-                    if(disease_roll(w,crowded_exposure(exposure_risk(contacts,d.resistance),neighbors)))
+                    if(disease_roll(w,crowded_exposure(exposure_risk(contacts,d.resistance),neighbors))) {
                         d.illness=static_cast<std::uint16_t>(rule.duration);
+#ifdef PG_LAB_DISEASE_EVIDENCE
+                        observe_disease(w,c,k,DiseaseEventKind::transmission,contacts);
+#endif
+                    }
                 }
             }
             any=any||d.illness!=0;
@@ -90,8 +127,12 @@ inline void advance_diseases(World& w) noexcept {
         if(!any&&w.tick%3600==0&&disease_roll(w,5)) {
             std::uint32_t selected{};w.streams[disease_events].bounded(static_cast<std::uint32_t>(n),selected);
             auto& c=disease_citizen(w,selected);auto& d=c.diseases[k];
-            if(c.health&&!d.immunity&&!d.illness&&disease_roll(w,exposure_risk(1,d.resistance)))
+            if(c.health&&!d.immunity&&!d.illness&&disease_roll(w,exposure_risk(1,d.resistance))) {
                 d.illness=static_cast<std::uint16_t>(rule.duration);
+#ifdef PG_LAB_DISEASE_EVIDENCE
+                observe_disease(w,c,k,DiseaseEventKind::introduction);
+#endif
+            }
         }
     }
 }

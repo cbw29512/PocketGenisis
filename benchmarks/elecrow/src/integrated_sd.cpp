@@ -20,7 +20,19 @@ namespace c=genesis::storage::identified_checkpoint;
 namespace w=genesis::storage::world_identity;
 namespace m=genesis::storage::identity_manifest;
 namespace a=genesis::storage::autosave;
+#if defined(PG_REALISTIC_GESTATION_PROBE)
+constexpr char directory[]="/sd/pg-world-civilization-beta-v2";
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
+constexpr char directory[]="/sd/pg-world-civilization-beta-v1";
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE)
+constexpr char directory[]="/sd/pg-world-housing-v1";
+#elif defined(PG_BUILDING_UPKEEP_PROBE)
+constexpr char directory[]="/sd/pg-world-upkeep-v2";
+#elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
+constexpr char directory[]="/sd/pg-world-stone-tools-v1";
+#else
 constexpr char directory[]="/sd/pg-world-test-v1";
+#endif
 constexpr std::uint64_t cadence=60;
 std::unique_ptr<genesis::integrated::Simulation> sim;
 w::Identity identity{};
@@ -85,6 +97,50 @@ void report(const char* label,std::uint64_t generation,int slot, unsigned saved_
         static_cast<unsigned long long>(state.world.tick),
         static_cast<unsigned>(state.world.descendant_count+2),
         static_cast<unsigned>(ESP.getFreePsram()),static_cast<unsigned>(ESP.getFreeHeap()));
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+    for(unsigned i=0;i<state.sites.implements.size();++i){
+        const auto& tool=state.sites.implements[i];
+        Serial.printf("PG_TOOL_V1 founder=%u remaining=%u crafted=%llu assisted_work=%llu\n",
+            i+1,unsigned(tool.remaining),static_cast<unsigned long long>(tool.crafted),
+            static_cast<unsigned long long>(tool.assisted));
+    }
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    for(unsigned i=0;i<state.shelter_conditions.size();++i){
+        const auto& condition=state.shelter_conditions[i];
+        if(!condition.completion)continue;
+        Serial.printf("PG_UPKEEP_V1 slot=%u condition=%u last_worker=%llu repair_tick=%llu repairs=%llu\n",
+            i,condition.remaining,static_cast<unsigned long long>(state.upkeep.last_worker[i]),
+            static_cast<unsigned long long>(condition.last_repair),static_cast<unsigned long long>(condition.wood));
+        const auto& role=state.upkeep.roles[i];
+        Serial.printf("PG_MANAGER_V1 slot=%u manager=%llu since=%llu assignments=%llu vacancies=%llu\n",
+            i,static_cast<unsigned long long>(role.manager),static_cast<unsigned long long>(role.since),
+            static_cast<unsigned long long>(role.assignments),static_cast<unsigned long long>(role.vacancies));
+    }
+#endif
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+    Serial.printf("PG_HOUSING_V1 unhoused=%u admitted=%llu departed=%llu\n",
+        genesis::housing::unhoused(state.world,state.residences),
+        static_cast<unsigned long long>(state.residences.admitted),
+        static_cast<unsigned long long>(state.residences.departed));
+    for(unsigned i=0;i<state.residences.beds.size();++i){
+        if(!genesis::housing::usable(state.sites,state.shelter_conditions,i))continue;
+        Serial.printf("PG_RESIDENCE_V1 slot=%u occupied=%u capacity=%u\n",i,
+            genesis::housing::occupied(state.residences,i),genesis::housing::beds_per_hut);
+        for(const auto& bed:state.residences.beds[i])if(bed.id)
+            Serial.printf("PG_RESIDENT_V1 slot=%u pixel=%llu since=%llu\n",i,
+                static_cast<unsigned long long>(bed.id),static_cast<unsigned long long>(bed.since));
+    }
+#endif
+#ifdef PG_REALISTIC_GESTATION_PROBE
+    for(std::size_t i=0;i<state.world.pregnancy_count;++i){
+        const auto& p=state.world.pregnancies[i];
+        Serial.printf("PG_GESTATION_V1 parent1=%llu parent2=%llu conceived=%llu due=%llu\n",
+            static_cast<unsigned long long>(p.parent1),static_cast<unsigned long long>(p.parent2),
+            static_cast<unsigned long long>(p.due_tick-genesis::gestation_ticks),
+            static_cast<unsigned long long>(p.due_tick));
+    }
+#endif
     Serial.print("WORLD_UUID ");
     for(auto byte:identity.uuid)Serial.printf("%02x",static_cast<unsigned>(byte));
     Serial.println();

@@ -42,7 +42,7 @@ struct Work {
 #ifdef PG_IRRIGATION_PROBE
         if(farm_planning::seek(w,research,sites,c)) return true;
 #endif
-        if(!chosen&&agriculture::farmer(research,c)) {
+        if(!chosen&&agriculture::eligible_worker(w,research,c)) {
 #ifdef PG_LIVESTOCK_PROBE
             // A known completed workplace is a bounded catalog lookup,
             // not a local exploration search. Walk back even from far away.
@@ -70,7 +70,7 @@ struct Work {
     // Separate work from idle locality so other actual economic tasks
     // can precede optional wandering/return-home without copying crop logic.
     bool locality(const World& w,Citizen& c) const noexcept {
-        if(agriculture::farmer(research,c)&&c.hunger<=8&&c.thirst<=8) {
+        if(agriculture::eligible_worker(w,research,c)&&c.hunger<=8&&c.thirst<=8) {
 #ifdef PG_LIVESTOCK_PROBE
             int best=width+height,near=-1;
 #else
@@ -97,23 +97,29 @@ struct Work {
     }
 };
 // Extended work policies retain the existing selected crop transaction.
-template<class Policy,class Food,class Renewal>
+template<class Policy,class Food,class Renewal,class Validate=decltype(&valid_population)>
 inline bool step_with_renewal(World& w,discovery::State& research,construction::State& sites,
                  storage::State& reserve,shelter::State& sheltered,
                  State& farms,irrigation::State& water,
                  Production& p,discovery::Event& re,construction::Event& ce,std::uint64_t cadence,
-                 const Policy& policy,const Food& food,const Renewal& renewal) noexcept {
+                 const Policy& policy,const Food& food,const Renewal& renewal,
+                 const shelter::ServiceSlots* shelter_slots=nullptr,const Validate& validate=valid_population) noexcept {
     const bool busy=research.job.active||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
     if(!storage::step_with_policies(w,research,sites,reserve,p,re,ce,cadence,
-        food,shelter::Recovery{sites,sheltered},
-        policy,renewal)) return false;
+        food,shelter::Recovery{sites,sheltered,{},shelter_slots},
+        policy,renewal,validate)) return false;
     if(policy.chosen&&!busy&&!research.job.active&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited) {
         const auto i=policy.selected;
         const auto before=farms.crops[i].food;
-        if(agriculture::work(w,research,sites,farms.crops[i],w.founders[policy.chosen-1],
-           construction::field_slot(i))==agriculture::Task::harvest) p.food+=farms.crops[i].food-before;
+        // Resolve stable identity again after mortality and birth compaction.
+        const auto slot=live_slot(w,policy.chosen);
+        if(slot<live_capacity){
+            auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
+            if(agriculture::work(w,research,sites,farms.crops[i],worker,
+               construction::field_slot(i))==agriculture::Task::harvest) p.food+=farms.crops[i].food-before;
+        }
     }
     irrigation::transfer(w,sites,water);
     for(unsigned i=0;i<construction::field_count;++i)

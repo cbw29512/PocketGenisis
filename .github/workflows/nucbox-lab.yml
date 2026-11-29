@@ -1,0 +1,54 @@
+name: NucBox simulation lab
+on:
+  pull_request:
+    paths:
+      - 'lab/**'
+      - 'tools/lab_world.cpp'
+      - 'tools/persistent_world.cpp'
+      - 'storage/**'
+      - 'tools/lab_evidence.hpp'
+      - 'tools/lab_regional_statistics.hpp'
+      - 'core/**'
+      - 'third_party/**'
+      - '.github/workflows/nucbox-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate planned technology graph
+        run: python3 lab/validate_technology_catalog.py
+      - name: Technology loss and reconstruction fixtures
+        run: python3 -m unittest discover -s lab -p test_capability_regression.py
+      - name: Pixel biography unit tests
+        run: python3 -m unittest discover -s lab -p test_pixel_biography.py
+      - name: Historical cohort audit unit tests
+        run: python3 -m unittest discover -s lab -p test_historical_audit.py
+      - name: Build and run deterministic C++ smoke
+        run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
+      - name: Exercise isolated runner and verify outcomes
+        run: |
+          mkdir results
+          docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results:/results" pocket-genesis-lab --smoke --seeds 2 --jobs 2
+          python3 -c 'import json,pathlib; p=next(pathlib.Path("results").iterdir()); rows=[json.loads(x) for x in (p/"outcomes.jsonl").read_text().splitlines()]; assert len(rows)==2 and all(r["status"]=="complete" for r in rows)'
+      - name: Reconcile generated demographic evidence
+        run: python3 lab/historical_audit.py results/*/
+      - name: Inspect founder from real generated evidence
+        run: python3 lab/pixel_biography.py $(find results -name 'seed-*-natural.csv' | head -n 1) 1
+      - name: Reconcile regional statistics
+        run: python3 lab/check_regional_statistics.py results/*/
+      - name: Matched-map geography evidence
+        run: |
+          mkdir -p results/paired
+          docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/paired:/results" --entrypoint /usr/local/bin/lab-world pocket-genesis-lab 42 120 60 natural /results/natural
+          docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/paired:/results" --entrypoint /usr/local/bin/lab-world pocket-genesis-lab 42 120 60 grassland /results/grassland
+          python3 lab/check_geography.py results/paired
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulation-lab-smoke-results
+          path: results/

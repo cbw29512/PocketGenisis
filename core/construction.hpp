@@ -1,5 +1,8 @@
 #pragma once
 #include "discovery.hpp"
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+#include "construction_tools.hpp"
+#endif
 
 namespace genesis::construction {
 enum Kind : std::uint8_t { campfire,hut,store,
@@ -61,6 +64,9 @@ inline constexpr unsigned field_slot(unsigned i) noexcept {
 #endif
 struct State {
     std::array<Site,site_count> sites{};
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+    std::array<tools::Tool,2> implements{};
+#endif
 };
 inline unsigned completed_huts(const State& s) noexcept {
     unsigned n=0;for(unsigned k=0;k<site_count;++k)
@@ -187,7 +193,15 @@ inline Event advance(World& w,const discovery::State& research,State& s) noexcep
         auto& site=s.sites[k];const auto& c=w.founders[site.owner];
         if(discovery::available(c)&&location(c)==site.tile) {
             site.last_work=w.tick;
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+            const auto required=blueprints[kind_at(unsigned(k))].work;
+            const auto units=tools::work(s.implements[site.owner],w.tiles[site.tile].stone,
+                site.work,required,(research.known[site.owner]&discovery::tech_bit(discovery::stone_tools))!=0);
+            site.work=static_cast<std::uint8_t>(site.work+units);
+            if(site.work==required) {
+#else
             if(++site.work==blueprints[kind_at(unsigned(k))].work) {
+#endif
                 site.stage=Stage::complete;site.finished=w.tick;
                 return {EventKind::completed,static_cast<std::uint8_t>(kind_at(unsigned(k))),site.tile,c.id};
             }

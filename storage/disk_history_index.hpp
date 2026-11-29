@@ -1,4 +1,5 @@
 #pragma once
+#include <memory>
 #include "host_storage_budget.hpp"
 #include "history_index.hpp"
 

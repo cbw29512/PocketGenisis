@@ -1,6 +1,12 @@
 #pragma once
 #include "founder_recovery.hpp"
 #include "resource_search.hpp"
+#ifdef PG_RESOURCE_MEMORY_PROBE
+#include "resource_memory.hpp"
+#endif
+#ifdef PG_SCARCITY_EXPLORATION_PROBE
+#include "scarcity_exploration.hpp"
+#endif
 #ifdef PG_UTILITY_AI_PROBE
 #include "utility_ai.hpp"
 #endif
@@ -24,39 +30,74 @@ struct NoDiscretionaryWork {
 // sources can participate in the same bounded nearest-tile query.
 template<class Food>
 inline ResourceTarget seek_food(const World& w,const Citizen& c,const Food&) noexcept {
-    return find_resource(w,c.x,c.y,false);
+    return find_resource(w,c,false);
 }
 template<class Work,class Food=NoReserveFood>
 inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const Work& work,const Food& reserve_food={}
 #ifdef PG_UTILITY_AI_PROBE
                                   ,const utility_ai::Context& motivation={}
 #endif
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+                                  ,bool needs_prepared=false
+#endif
                                   ) noexcept {
-    accrue_needs(f);
+#ifdef PG_RESOURCE_MEMORY_PROBE
+    resource_memory::observe(w,f);
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    portable::expire(w,f);
+#endif
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+    if(!needs_prepared)accrue_needs(f,w.tick);
+#else
+    accrue_needs(f,w.tick);
+#endif
 #ifdef PG_FATIGUE_PROBE
     fatigue::accrue(f,w.tick);
+#endif
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+    // A child already fed or accompanied by an adult has spent this action.
+    if(needs_prepared&&f.action!=Action::idle)return;
 #endif
     const bool urgent=urgent_need(f);
     const bool water=f.thirst>=f.hunger;
     const bool founder=is_founder(f);
     const bool travel=founder_can_travel(f,w.tick);
     if(urgent) {
+#ifdef PG_CARE_TRIAGE_PROBE
+        // A successful actual care debit spends this action; if no supply
+        // is available or the caregiver is stressed, ordinary survival wins.
+        if(dependent&&give_care(w,f,dependent,reserve_food))return;
+#endif
         if(consume_with_reserve(w,f,f,water,reserve_food)) return;
-        auto target=water?find_resource(w,f.x,f.y,true):seek_food(w,f,reserve_food);
+        auto target=water?find_resource(w,f,true):seek_food(w,f,reserve_food);
         if(target.found&&travel) { move_toward(f,target.x,target.y);return; }
         // A missing primary resource must not prevent meeting another urgent need.
         const bool secondary_urgent=(water?f.hunger:f.thirst)>=12;
         if(secondary_urgent) {
             if(consume_with_reserve(w,f,f,!water,reserve_food)) return;
-            target=!water?find_resource(w,f.x,f.y,true):seek_food(w,f,reserve_food);
+            target=!water?find_resource(w,f,true):seek_food(w,f,reserve_food);
             if(target.found&&travel) { move_toward(f,target.x,target.y);return; }
         }
+#ifdef PG_RESOURCE_MEMORY_PROBE
+        if(travel){
+            target=resource_memory::recall(f,water);
+            if(!target.found&&secondary_urgent)target=resource_memory::recall(f,!water);
+            if(target.found){move_toward(f,target.x,target.y);return;}
+        }
+#endif
         if(founder&&travel) {
             target=find_distant_resource(w,f.x,f.y,water);
             if(!target.found&&secondary_urgent)
                 target=find_distant_resource(w,f.x,f.y,!water);
             if(target.found) move_toward(f,target.x,target.y);
         }
+#ifdef PG_SCARCITY_EXPLORATION_PROBE
+        else if(!founder&&travel) {
+            const auto step=scarcity::explore(w,f);
+            if(step.found)move_toward(f,step.x,step.y);
+        }
+#endif
         return;
     }
     // A critically weakened founder rests unless survival requires crawling.
@@ -77,16 +118,24 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
             move_toward(f,dependent->x,dependent->y);return;
         }
         const bool water_needed=dependent->thirst>=dependent->hunger;
-        auto target=water_needed?find_resource(w,f.x,f.y,true):seek_food(w,f,reserve_food);
+        auto target=water_needed?find_resource(w,f,true):seek_food(w,f,reserve_food);
         if(!target.found&&(water_needed?dependent->hunger:dependent->thirst)>=12)
-            target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f.x,f.y,true);
+            target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f,true);
         if(target.found){
             move_toward(f,target.x,target.y);
             // One adjacent transport step, no teleport or extra consumption.
             dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
             return;
         }
-        // No accessible supply: remain available rather than leave the infant.
+#ifdef PG_SCARCITY_EXPLORATION_PROBE
+        // No perceived supply: search unfamiliar terrain together.
+        const auto step=scarcity::explore(w,f);
+        if(step.found){
+            move_toward(f,step.x,step.y);
+            dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
+        }
+#endif
+        // Without the experimental policy, remain available beside the infant.
         return;
     }
 #endif
@@ -111,6 +160,15 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     // Reserve a free action for productive work instead of random wandering.
     // Survival, care and founder reunion have already had priority.
     if(work(w,f)) return;
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    if(portable::gather(w,f))return;
+#endif
+#ifdef PG_RESOURCE_MEMORY_PROBE
+    if(travel){
+        const auto target=resource_memory::prepare(w,f);
+        if(target.found){move_toward(f,target.x,target.y);return;}
+    }
+#endif
     constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
     std::array<int,4> candidates{};
     std::size_t count=0;
@@ -156,6 +214,9 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
         act_survival_with_work(w,c,slot?&w.descendants[slot-1]:nullptr,work,reserve_food
 #ifdef PG_UTILITY_AI_PROBE
                               ,motivations[live_index]
+#endif
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+                              ,life_stage(c,w.tick)==LifeStage::child
 #endif
                               );
     };

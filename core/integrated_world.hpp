@@ -1,10 +1,28 @@
 #pragma once
 #include "integrated_profile.hpp"
+#if defined(PG_HOUSING_OCCUPANCY_PROBE) && !defined(PG_BUILDING_UPKEEP_PROBE)
+#error "Housing occupancy requires qualified building upkeep state"
+#endif
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+#include "housing_occupancy.hpp"
+#endif
+#if defined(PG_BUILDING_UPKEEP_PROBE) && !defined(PG_SHELTER_CONDITION_PROBE)
+#error "Building upkeep requires shelter condition"
+#endif
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+#include "exceptional_fall.hpp"
+#endif
+#ifdef PG_SHELTER_CONDITION_PROBE
+#include "shelter_condition.hpp"
+#endif
 namespace genesis::integrated {
 // Own each existing subsystem exactly once; no new simulation rules.
 // This is the disposable integration candidate, not a save format.
 struct State {
     World world{};
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+    exceptional::State falls{};
+#endif
     terrain_probe::State terrain{};
     terrain_resources::State minerals{};
     hydrology::State drainage{};
@@ -15,7 +33,16 @@ struct State {
     storage::State reserve{};
     cooking::State cooked{};
     shelter::State sheltered{};
+#ifdef PG_SHELTER_CONDITION_PROBE
+    infrastructure::Shelters shelter_conditions{};
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    infrastructure::Upkeep upkeep{};
+#endif
+#endif
     settlement::State home{};
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+    housing::State residences{};
+#endif
     multi_field::State farms{};
     irrigation::State water{};
     livestock::State animals{};
@@ -25,6 +52,9 @@ struct State {
 };
 struct Observation {
     Production production{};
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+    exceptional::Event fall{};
+#endif
     discovery::Event discovery_event{};
     construction::Event construction_event{};
 };
@@ -41,9 +71,28 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        !terrain_resources::valid(s.minerals)||!wildlife::valid(s.wild)||
        !freshwater::valid(s.fish)||!multi_field::valid(s.farms)||
        !livestock::valid(s.animals)) return false;
+    #ifdef PG_PORTABLE_SUPPLIES_PROBE
+    if(!portable::valid_ledger(s.world))return false;
+    #endif
     if(!storage::valid(s.reserve)||!cooking::valid(s.cooked)||
        !settlement::valid(s.home)||!irrigation::valid(s.water)) return false;
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+    for(const auto& tool:s.sites.implements)if(!construction::tools::valid(tool))return false;
+#endif
     const auto tick=s.world.tick;
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+    if(!exceptional::valid(s.falls,tick))return false;
+#endif
+#ifdef PG_SHELTER_CONDITION_PROBE
+    if(!infrastructure::valid_shelters(s.shelter_conditions,s.sites,tick))return false;
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    if(!infrastructure::valid_upkeep(s.world,s.upkeep,s.shelter_conditions)||
+       !infrastructure::valid_responsibilities(s.world,s.knowledge,s.sites,s.shelter_conditions,s.upkeep.roles))return false;
+#endif
+#endif
+    #ifdef PG_HOUSING_OCCUPANCY_PROBE
+    if(!housing::valid(s.world,s.sites,s.shelter_conditions,s.residences))return false;
+    #endif
     const auto& k=s.knowledge;
     constexpr unsigned mask=(1u<<discovery::tech_count)-1u;
     if((k.known[0]&~mask)||(k.known[1]&~mask)||
@@ -91,7 +140,7 @@ class Simulation {
     State state_{};
     regional_weather::Cache climate_{0};
     Observation observation_{};
-    bool attempted_{},ready_{};
+    bool attempted_{},ready_{},external_history_{};
 public:
     Simulation()=default;
     Simulation(const Simulation&)=delete;
@@ -120,6 +169,17 @@ public:
         climate_=regional_weather::Cache{s.world.seed};
         ready_=true;return true;
     }
+    // Trusted storage adapter only. External lineage must be validated
+    // before admitting an alternate history view; ordinary restore is strict.
+    template<class Validate>
+    bool restore_with_population(const State& s,const Observation& o,const Validate& validate) {
+        if(attempted_)return false;
+        attempted_=true;
+        if(!valid_with_population(s,validate))return false;
+        state_=s;observation_=o;
+        climate_=regional_weather::Cache{s.world.seed};
+        external_history_=true;ready_=true;return true;
+    }
     bool ready() const noexcept {return ready_;}
     const State& state() const noexcept {return state_;}
     const Observation& observation() const noexcept {return observation_;}
@@ -127,18 +187,59 @@ public:
     // silently change rules at the next call.
     // No repeated generation, observer input or duplicate ecology tick.
     bool step(std::uint64_t cadence) noexcept {
+        return !external_history_&&step_impl(cadence,valid_population);
+    }
+    template<class Validate>
+    bool step_with_population(std::uint64_t cadence,const Validate& validate) noexcept {
+        return external_history_&&step_impl(cadence,validate);
+    }
+private:
+    template<class Validate>
+    bool step_impl(std::uint64_t cadence,const Validate& validate) noexcept {
         if(!ready_||!cadence) return false;
         auto& s=state_;
         if(s.cadence&&s.cadence!=cadence) return false;
         s.cadence=cadence;
+        const shelter::ServiceSlots* shelter_budget=nullptr;
+#ifdef PG_SHELTER_CONDITION_PROBE
+        if(s.world.tick==std::numeric_limits<std::uint64_t>::max()||
+           !infrastructure::sync_shelters(s.shelter_conditions,s.sites,s.world.tick+1)){
+            ready_=false;return false;
+        }
+        const auto slots=infrastructure::shelter_slots(s.shelter_conditions,s.world.tick+1);
+        shelter_budget=&slots;
+#endif
         const terrain_renewal::Policy policy{s.terrain,{s.sites},s.wild,&climate_};
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
              observation_.production,observation_.discovery_event,observation_.construction_event,
-             cadence,policy,&s.fish,true,&s.drainage)) {
+             cadence,policy,&s.fish,true,&s.drainage,shelter_budget,validate
+#ifdef PG_BUILDING_UPKEEP_PROBE
+             ,&s.shelter_conditions,&s.upkeep
+#endif
+#ifdef PG_SETTLED_FOUNDER_PROBE
+             ,&s.residences
+#endif
+             )) {
             ready_=false;
             return false;
         }
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+        if(!exceptional::advance(s.world,s.falls,observation_.fall)){
+            ready_=false;return false;
+        }
+#endif
+        #ifdef PG_SHELTER_CONDITION_PROBE
+        if(!infrastructure::sync_shelters(s.shelter_conditions,s.sites,s.world.tick)){
+            ready_=false;return false;
+        }
+#ifdef PG_BUILDING_UPKEEP_PROBE
+        infrastructure::reconcile_roles(s.world,s.knowledge,s.sites,s.shelter_conditions,s.upkeep.roles);
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+        housing::reconcile(s.world,s.sites,s.shelter_conditions,s.residences);
+#endif
+#endif
+        #endif
         return true;
     }
 };

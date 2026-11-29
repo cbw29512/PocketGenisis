@@ -1,4 +1,5 @@
 #pragma once
+#include <memory>
 #include "disk_history_index.hpp"
 
 namespace genesis::storage {

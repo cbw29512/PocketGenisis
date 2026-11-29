@@ -6,12 +6,14 @@ namespace genesis::storage::identified_checkpoint {
 // Reuse the established checked file descriptor and error helpers.
 class HostSlots {
     std::string directory_;
+    bool archive_{};
     std::string path(int slot) const {
         if(slot!=0&&slot!=1) throw std::runtime_error("invalid checkpoint slot");
-        return directory_+(slot==0?"/world-a.pgid":"/world-b.pgid");
+        return directory_+(archive_?(slot==0?"/world-a.pgia":"/world-b.pgia"):
+                                      (slot==0?"/world-a.pgid":"/world-b.pgid"));
     }
 public:
-    explicit HostSlots(std::string directory):directory_(std::move(directory)) {}
+    explicit HostSlots(std::string directory,bool archive=false):directory_(std::move(directory)),archive_(archive) {}
     SlotRead read(int slot) const {
         const auto name=path(slot);
         Fd dir(::open(directory_.c_str(),O_RDONLY|O_DIRECTORY|O_CLOEXEC));

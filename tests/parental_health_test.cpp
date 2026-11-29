@@ -1,3 +1,5 @@
+#include "../storage/checkpoint.hpp"
+#include <memory>
 #include "ecology.hpp"
 #include "../storage/history_segment.hpp"
 #include <iostream>

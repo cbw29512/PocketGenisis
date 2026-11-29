@@ -3,19 +3,31 @@
 #include <cstdlib>
 
 namespace genesis {
-// Maximum Manhattan radius. At most 144 candidate tiles, no heap allocation.
+// Reference Manhattan radius. 144 candidates; optional perception cap 220.
 inline constexpr int search_radius=8;
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+inline constexpr int maximum_search_radius=10;
+#else
+inline constexpr int maximum_search_radius=search_radius;
+#endif
+inline int awareness_radius(const Citizen& c,std::uint64_t tick=0) noexcept {
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+    return capability::perception_radius(effective_score(c,c.perception,tick,Capability::perception));
+#else
+    (void)c;(void)tick;return search_radius;
+#endif
+}
 struct ResourceTarget {
     int x{}, y{};
     bool found{};
 };
 // Open terrain only: impassable tiles will require a pathfinding contract.
 template<class Available>
-inline ResourceTarget find_local_resource(const World& w,int x,int y,const Available& available) noexcept {
+inline ResourceTarget find_local_resource(const World& w,int x,int y,const Available& available,int radius=search_radius) noexcept {
     if(x<0 || x>=width || y<0 || y>=height) return {};
     // Nearest nonempty tile wins; stable row-major order breaks ties.
     // Searching successive rings also allows crossing a depleted local tile.
-    for(int distance=1;distance<=search_radius;++distance) {
+    for(int distance=1;distance<=radius&&distance<=maximum_search_radius;++distance) {
         for(int dy=-distance;dy<=distance;++dy) {
             const int dx=distance-std::abs(dy);
             const int yy=y+dy;
@@ -30,10 +42,13 @@ inline ResourceTarget find_local_resource(const World& w,int x,int y,const Avail
     }
     return {};
 }
-inline ResourceTarget find_resource(const World& w,int x,int y,bool water) noexcept {
+inline ResourceTarget find_resource(const World& w,int x,int y,bool water,int radius=search_radius) noexcept {
     return find_local_resource(w,x,y,[water](std::size_t,const Tile& t) noexcept {
         return (water?t.water:t.food)>0;
-    });
+    },radius);
+}
+inline ResourceTarget find_resource(const World& w,const Citizen& c,bool water) noexcept {
+    return find_resource(w,c.x,c.y,water,awareness_radius(c,w.tick));
 }
 // Only desperate founders use this bounded fallback after local search fails.
 inline ResourceTarget find_distant_resource(const World& w,int x,int y,bool water) noexcept {

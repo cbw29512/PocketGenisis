@@ -1,5 +1,11 @@
 #pragma once
 #include "rng.hpp"
+#if defined(PG_INHERITED_ENDURANCE_PROBE) || defined(PG_INHERITED_PERCEPTION_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE) || defined(PG_INHERITED_STRENGTH_PROBE) || defined(PG_INHERITED_INTELLIGENCE_PROBE)
+#include "inherited_capability.hpp"
+#endif
+#ifdef PG_SKILLS_PROBE
+#include "skill_book.hpp"
+#endif
 #include <array>
 #include <limits>
 
@@ -15,6 +21,15 @@ enum class Action : std::uint8_t { idle, move, eat, drink, care
 #ifdef PG_FATIGUE_PROBE
     ,rest
 #endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    ,gather
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    ,maintain,learn_maintenance
+#endif
+#ifdef PG_SKILLS_PROBE
+    ,teach_skill,learn_skill
+#endif
 };
 enum class Purpose : std::uint8_t { none, gatherer, builder, inventor };
 enum class LifeStage : std::uint8_t { infant, child, adolescent, adult, elder };
@@ -24,16 +39,73 @@ struct DiseaseState {
     std::uint16_t illness{}, immunity{};
     std::uint8_t resistance{50};
 };
+#ifdef PG_RESOURCE_MEMORY_PROBE
+// One remembered observed natural source per resource, zero = unknown.
+// Tile index + 1 avoids a sentinel collision with tile zero.
+struct ResourceMemory {std::uint16_t food{},water{};};
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+inline constexpr unsigned carried_food_capacity=2,carried_water_capacity=1;
+struct PortableSupplies {
+    std::uint64_t food_until{};
+    std::uint8_t food{},water{};
+};
+struct SupplyLedger {
+    std::uint64_t gathered_food{},gathered_water{},consumed_food{},consumed_water{};
+    std::uint64_t shared_food{},shared_water{},spoiled_food{};
+};
+#endif
+enum class Capability : std::uint8_t { endurance,perception,constitution,strength,intelligence,count };
 struct Citizen {
     std::uint64_t id{};
     std::uint16_t x{}, y{};
     std::array<std::uint8_t, 6> personality{};
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+    std::uint8_t endurance{50};
+#endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+    std::uint8_t perception{50};
+#endif
+#ifdef PG_INHERITED_CONSTITUTION_PROBE
+    std::uint8_t constitution{50};
+#endif
+#ifdef PG_INHERITED_STRENGTH_PROBE
+    std::uint8_t strength{50};
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+    std::uint8_t intelligence{50};
+#endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+    // Permanent natural aptitude adjustment, separate from the 3d6 roll.
+    std::array<std::int8_t,static_cast<unsigned>(Capability::count)> parental_aptitude{};
+    std::uint16_t childhood_meals{};
+#endif
+#ifdef PG_DEPRIVATION_CLOCK_PROBE
+    std::uint16_t food_exposure{},water_exposure{};
+    std::uint8_t recovery_ticks{};
+#endif
+#ifdef PG_SKILLS_PROBE
+    skills::Book skills{};
+#endif
     std::uint8_t hunger{}, thirst{};
+#ifdef PG_RESOURCE_MEMORY_PROBE
+    ResourceMemory remembered{};
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    PortableSupplies carried{};
+#endif
 #ifdef PG_FATIGUE_PROBE
     std::uint8_t fatigue{}, rest_intent{};
 #endif
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     std::uint8_t reproductive_drive{};
+#endif
+#ifdef PG_MORTAL_FARMING_PROBE
+    // Observed plant/tend/harvest lessons; no inherited or global knowledge.
+    std::uint8_t farming_lessons{};
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    std::uint8_t maintenance_learned{};
 #endif
     Action action{Action::idle};
     std::uint64_t parent1{}, parent2{}, birth_tick{};
@@ -66,7 +138,13 @@ struct DeathRecord {
     std::uint64_t death_tick{};
     DeathCause cause{DeathCause::old_age};
 };
+#ifdef PG_REALISTIC_GESTATION_PROBE
+// 38 weeks (~266 days) from conception on a 43,200-tick biological year.
+// Rounded to 31,500 ticks; no change to fertility, risk or random draws.
+inline constexpr std::uint64_t gestation_ticks=31500;
+#else
 inline constexpr std::uint64_t gestation_ticks=16200;
+#endif
 inline Purpose choose_purpose(const Citizen& c) noexcept {
     // Fixed tie ordering makes assignment reproducible.
     if(c.personality[0]>=c.personality[1] && c.personality[0]>=c.personality[2])
@@ -80,6 +158,53 @@ inline LifeStage life_stage(const Citizen& c,std::uint64_t tick) noexcept {
     if(age<12) return LifeStage::child;
     if(age<18) return LifeStage::adolescent;
     return age<55?LifeStage::adult:LifeStage::elder;
+}
+// Derive maturity from the authoritative birth tick; do not mutate potential.
+inline unsigned maturity_quarters(const Citizen& c,std::uint64_t tick) noexcept {
+    const auto stage=life_stage(c,tick);
+    return stage==LifeStage::infant?1u:stage==LifeStage::child?2u:
+           stage==LifeStage::adolescent?3u:4u;
+}
+inline unsigned developed_score(const Citizen& c,unsigned potential,std::uint64_t tick) noexcept {
+#ifdef PG_RPG_MATURATION_PROBE
+    return potential*maturity_quarters(c,tick)/4;
+#else
+    (void)c;(void)tick;return potential;
+#endif
+}
+// Core birth potential is never changed by parenting or development.
+inline unsigned adjusted_potential(const Citizen& c,unsigned raw,Capability kind) noexcept {
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+    int adjustment=c.parental_aptitude[static_cast<unsigned>(kind)];
+    if(kind==Capability::endurance||kind==Capability::constitution)
+        adjustment+=int(std::min(4u,unsigned(c.childhood_meals)/1024));
+    return static_cast<unsigned>(std::clamp(int(raw)+adjustment,0,100));
+#else
+    (void)c;(void)kind;return raw;
+#endif
+}
+// Age is derived, so no mutable age or loss of original stats is required.
+inline unsigned capability_percent(const Citizen& c,std::uint64_t tick,Capability kind) noexcept {
+#ifdef PG_RPG_AGING_PROBE
+    if(c.id==1||c.id==2)return 100; // Immortal founders never age.
+    const auto years=(tick>=c.birth_tick?tick-c.birth_tick:0)/ticks_per_year;
+    if(years>=55){
+        const bool ancient=years>=70;
+        if(kind==Capability::intelligence)return ancient?90:100;
+        if(kind==Capability::perception)return ancient?65:85;
+        return ancient?50:75;
+    }
+#else
+    (void)kind;
+#endif
+#ifdef PG_RPG_MATURATION_PROBE
+    return maturity_quarters(c,tick)*25;
+#else
+    (void)c;(void)tick;return 100;
+#endif
+}
+inline unsigned effective_score(const Citizen& c,unsigned raw,std::uint64_t tick,Capability kind) noexcept {
+    return adjusted_potential(c,raw,kind)*capability_percent(c,tick,kind)/100;
 }
 struct Pregnancy {
     std::uint64_t parent1{}, parent2{}, due_tick{};
@@ -107,10 +232,16 @@ struct World {
     std::uint64_t next_citizen_id{3}, lost_gestations{};
     std::array<Pregnancy,pregnancy_capacity> pregnancies{};
     std::size_t pregnancy_count{};
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    SupplyLedger supplies{};
+#endif
 };
 // Call only for explicit creation of a disposable world. Never on load failure.
 inline void initialize(World& w, std::uint64_t seed) noexcept {
     w.seed = seed;
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    w.supplies={};
+#endif
     w.tick = 0;
     w.descendant_count=0;
     w.archive_count=0;
@@ -134,6 +265,21 @@ inline void initialize(World& w, std::uint64_t seed) noexcept {
         auto& f = w.founders[i];
         f = Founder{}; // Clear transient state on explicit disposable initialization.
         f.id = i + 1;
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+        f.endurance=capability::founding_endurance(seed,f.id);
+#endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+        f.perception=capability::founding_score(seed,f.id,capability::perception_domain);
+#endif
+#ifdef PG_INHERITED_CONSTITUTION_PROBE
+        f.constitution=capability::founding_score(seed,f.id,capability::constitution_domain);
+#endif
+#ifdef PG_INHERITED_STRENGTH_PROBE
+        f.strength=capability::founding_score(seed,f.id,capability::strength_domain);
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+        f.intelligence=capability::founding_score(seed,f.id,capability::intelligence_domain);
+#endif
         f.x = static_cast<std::uint16_t>(width / 2 + i);
         f.y = height / 2;
         for (auto& trait : f.personality) {

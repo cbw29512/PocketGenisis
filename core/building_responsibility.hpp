@@ -1,0 +1,71 @@
+#pragma once
+#include "shelter_condition.hpp"
+
+namespace genesis::infrastructure {
+// Responsibility is not ownership or a full-time labor reservation.
+// A successful local repair may establish responsibility for one hut.
+// Separate last repairer provenance lives in Upkeep.
+struct Responsibility {
+    std::uint64_t manager{},since{},last_near{},assignments{},vacancies{};
+};
+using Responsibilities=std::array<Responsibility,construction::site_count>;
+inline bool manager_eligible(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const Shelters& conditions,unsigned k,
+        std::uint64_t id) noexcept {
+    if(k>=sites.sites.size()||construction::kind_at(k)!=construction::hut||
+       !conditions[k].remaining||!matches(conditions[k],sites.sites[k]))return false;
+    const auto* worker=live_citizen(w,id);
+    return worker&&worker->health&&qualified_repairer(w,knowledge,*worker,k);
+}
+inline bool valid_responsibilities(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const Shelters& conditions,
+        const Responsibilities& roles) noexcept {
+    for(unsigned k=0;k<roles.size();++k){
+        const auto& role=roles[k];
+        if(role.vacancies>role.assignments||role.assignments-role.vacancies!=unsigned(role.manager!=0)||
+           bool(role.manager)!=bool(role.since)||bool(role.manager)!=bool(role.last_near)||
+           role.since>role.last_near||role.last_near>w.tick)return false;
+        if(!conditions[k].completion&&(role.manager||role.assignments))return false;
+        if(role.manager){
+            if(role.since<conditions[k].completion||
+               !manager_eligible(w,knowledge,sites,conditions,k,role.manager))return false;
+            for(unsigned j=0;j<k;++j)if(roles[j].manager==role.manager)return false;
+        }
+    }
+    return true;
+}
+// Death, loss of qualification, ruin or sustained departure releases the
+// position. Temporary illness/urgent survival does not erase responsibility.
+inline void reconcile_roles(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const Shelters& conditions,
+        Responsibilities& roles) noexcept {
+    constexpr std::uint64_t absence_grace=ticks_per_year/12;
+    for(unsigned k=0;k<roles.size();++k){
+        auto& role=roles[k];if(!role.manager)continue;
+        bool release=!manager_eligible(w,knowledge,sites,conditions,k,role.manager);
+        if(!release){
+            const auto* c=live_citizen(w,role.manager);
+            const auto tile=sites.sites[k].tile;
+            const auto d=std::abs(int(c->x)-int(tile%width))+std::abs(int(c->y)-int(tile/width));
+            if(d<=8)role.last_near=w.tick;
+            release=d>8&&w.tick>=role.last_near&&w.tick-role.last_near>=absence_grace;
+        }
+        if(release){role.manager=0;role.since=0;role.last_near=0;++role.vacancies;}
+    }
+}
+// Only called after actual successful repair. A helper does not displace
+// an existing manager; a vacant role may be filled by an unassigned worker.
+inline bool accept_responsibility(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const Shelters& conditions,
+        Responsibilities& roles,unsigned k,const Citizen& worker) noexcept {
+    if(k>=roles.size()||!w.tick||roles[k].manager||
+       roles[k].assignments==std::numeric_limits<std::uint64_t>::max()||
+       conditions[k].last_repair!=w.tick||worker.action!=Action::maintain||
+       live_citizen(w,worker.id)!=&worker||
+       construction::location(worker)!=sites.sites[k].tile||
+       !manager_eligible(w,knowledge,sites,conditions,k,worker.id))return false;
+    for(const auto& role:roles)if(role.manager==worker.id)return false;
+    auto& role=roles[k];role.manager=worker.id;role.since=w.tick;role.last_near=w.tick;++role.assignments;
+    return true;
+}
+}

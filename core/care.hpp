@@ -1,13 +1,28 @@
 #pragma once
 #include "population.hpp"
+#ifdef PG_AGE_NUTRITION_PROBE
+#include "age_nutrition.hpp"
+#endif
 #include <algorithm>
 #include <cstdlib>
+#if defined(PG_FAMILY_PROVISIONING_PROBE) && !(defined(PG_INFANT_CARE_PROBE) && defined(PG_CARE_TRIAGE_PROBE))
+#error "Family provisioning requires existing ranked infant care and triage"
+#endif
 
 namespace genesis {
 inline void accrue_needs(Citizen& c) noexcept {
     c.action=Action::idle;
     c.hunger=static_cast<std::uint8_t>(std::min(100,c.hunger+1));
     c.thirst=static_cast<std::uint8_t>(std::min(100,c.thirst+1));
+}
+// Keep the existing one-argument primitive for legacy callers and tests.
+inline void accrue_needs(Citizen& c,std::uint64_t tick) noexcept {
+#ifdef PG_AGE_NUTRITION_PROBE
+    nutrition::accrue(c,tick);
+#else
+    (void)tick;
+    accrue_needs(c);
+#endif
 }
 inline bool urgent_need(const Citizen& c) noexcept {
     return c.hunger>=12||c.thirst>=12;
@@ -46,24 +61,50 @@ struct NoReserveFood {
 template<class Food>
 inline bool preferred_food(World&,Citizen&,const Citizen&,const Food&) noexcept {return false;}
 template<class Food>
-inline bool consume_with_reserve(World& w,Citizen& recipient,const Citizen& provider,
+inline bool consume_with_reserve(World& w,Citizen& recipient,
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+                                 Citizen& provider,
+#else
+                                 const Citizen& provider,
+#endif
                                  bool water,const Food& reserve) noexcept {
     if(!water&&preferred_food(w,recipient,provider,reserve)) {
         reserve.after_food(w,recipient,provider);return true;
     }
-    if(!consume_resource(w,recipient,provider.x,provider.y,water)&&
-       (water||!reserve(w,recipient,provider))) return false;
+    if(!consume_resource(w,recipient,provider.x,provider.y,water)){
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+        if(portable::take(w,recipient,provider,water)){
+            satisfy_need(recipient,water);return true;
+        }
+#endif
+        if(water||!reserve(w,recipient,provider))return false;
+    }
     // Exactly one successful food debit precedes any optional cooking benefit.
     if(!water) reserve.after_food(w,recipient,provider);
     return true;
 }
 using CareRequests=std::array<std::uint16_t,live_capacity>;
+#ifdef PG_CARE_TRIAGE_PROBE
+// A healthy caregiver can defer a mildly urgent personal need for one
+// actual care action when the infant is in severe distress. These are
+// provisional simulator thresholds, not human physiological measurements.
+inline bool care_window(const Citizen& adult,const Citizen& child,unsigned upcoming=0) noexcept {
+    const unsigned own=std::max(adult.hunger,adult.thirst)+upcoming;
+    return adult.health>=50&&(own<12||
+           (own<24&&std::max(child.hunger,child.thirst)>=72));
+}
+#endif
 // Temporary local care, never a change to biological genealogy.
 inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
                                         int radius,const CareRequests* requests=nullptr) noexcept {
     auto eligible=[&](const Citizen& c) {
         return life_stage(c,w.tick)>=LifeStage::adult&&c.health>=50&&c.personality[2]>=50&&
-               c.hunger<11&&c.thirst<11&&(!requests||!(*requests)[live_slot(w,c.id)]);
+#ifdef PG_CARE_TRIAGE_PROBE
+               care_window(c,child,1)&&
+#else
+               c.hunger<11&&c.thirst<11&&
+#endif
+               (!requests||!(*requests)[live_slot(w,c.id)]);
     };
     if(const auto* guardian=live_citizen(w,child.guardian_id)) {
         if(eligible(*guardian)&&distance_between(*guardian,child)<=radius) return guardian;
@@ -94,8 +135,17 @@ inline CareRequests prepare_care(World& w) noexcept {
     std::size_t count=0;
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(life_stage(c,w.tick)!=LifeStage::infant)continue;
-        accrue_needs(c);
+        const auto stage=life_stage(c,w.tick);
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+        if(stage!=LifeStage::infant&&stage!=LifeStage::child)continue;
+#else
+        if(stage!=LifeStage::infant)continue;
+#endif
+        accrue_needs(c,w.tick);
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+        // Mobile children can forage independently unless severely deprived.
+        if(stage==LifeStage::child&&std::max(c.hunger,c.thirst)<72)continue;
+#endif
         if(urgent_need(c))order[count++]=static_cast<std::uint16_t>(i);
     }
     std::sort(order.begin(),order.begin()+count,[&](auto i,auto j){
@@ -112,7 +162,11 @@ inline CareRequests prepare_care(World& w) noexcept {
         for(auto id:{c.parent1,c.parent2}){
             const auto* p=live_citizen(w,id);const auto slot=live_slot(w,id);
             if(p&&distance_between(*p,c)<=1&&!requests[slot]&&
+               #ifdef PG_CARE_TRIAGE_PROBE
+               care_window(*p,c,1)){
+#else
                p->health>=50&&p->hunger<11&&p->thirst<11){
+#endif
                 requests[slot]=static_cast<std::uint16_t>(i+1);
                 assigned=true;break;
             }
@@ -125,7 +179,7 @@ inline CareRequests prepare_care(World& w) noexcept {
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
         if(life_stage(c,w.tick)!=LifeStage::infant) continue;
-        accrue_needs(c);
+        accrue_needs(c,w.tick);
         if(!urgent_need(c)) continue;
         for(auto id:{c.parent1,c.parent2}) {
             const auto* p=live_citizen(w,id);
@@ -161,7 +215,12 @@ inline CareRequests prepare_care(World& w) noexcept {
 template<class Food=NoReserveFood>
 inline bool give_care(World& w,Citizen& parent,Citizen* child,const Food& reserve={}) noexcept {
     if(!child||child->action!=Action::idle||!urgent_need(*child)||
-       urgent_need(parent)||parent.health<50||distance_between(parent,*child)>1) return false;
+#ifdef PG_CARE_TRIAGE_PROBE
+       !care_window(parent,*child)||
+#else
+       urgent_need(parent)||parent.health<50||
+#endif
+       distance_between(parent,*child)>1) return false;
     const bool water=child->thirst>=child->hunger;
     if(!consume_with_reserve(w,*child,parent,water,reserve)) {
 #ifdef PG_INFANT_CARE_PROBE
@@ -173,6 +232,12 @@ inline bool give_care(World& w,Citizen& parent,Citizen* child,const Food& reserv
 #endif
     }
     parent.action=Action::care;
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+    // Credit only a paid food transaction for a developing dependent.
+    // Adoptive/community caregivers can provide the same real support.
+    if(child->action==Action::eat&&life_stage(*child,w.tick)<LifeStage::adult&&
+       child->childhood_meals<4096)++child->childhood_meals;
+#endif
     // Only an actual successful care transaction establishes guardianship.
     if(life_stage(*child,w.tick)==LifeStage::infant&&
        !live_citizen(w,child->parent1)&&!live_citizen(w,child->parent2)&&

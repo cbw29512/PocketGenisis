@@ -1,0 +1,79 @@
+#pragma once
+#include "construction.hpp"
+#ifdef PG_BUILDING_UPKEEP_PROBE
+#include "population.hpp"
+#endif
+
+namespace genesis::infrastructure {
+// Shared candidate for physical condition. No new simulation tick or RNG.
+// Parameters are provisional; no change to the existing save schema.
+inline constexpr unsigned maximum_condition=100,repair_points=10;
+inline constexpr std::uint64_t wear_interval=ticks_per_year/12;
+struct Condition {
+    unsigned remaining{};
+    std::uint64_t completion{},last_wear{},last_repair{},wear{},restored{},wood{},stone{};
+};
+inline bool valid(const Condition& c) noexcept {
+    if(!c.completion)return !c.remaining&&!c.last_wear&&!c.last_repair&&!c.wear&&!c.restored&&!c.wood&&!c.stone;
+    if(c.remaining>maximum_condition||c.last_wear<c.completion||
+       (c.last_repair&&c.last_repair<c.completion)||c.wood!=c.stone||
+       c.wood>c.restored||c.restored/repair_points+unsigned(c.restored%repair_points!=0)>c.wood||
+       c.wear<c.restored)return false;
+    return c.wear-c.restored==maximum_condition-c.remaining;
+}
+inline bool initialize(Condition& c,const construction::Site& site) noexcept {
+    if(!valid(c)||c.completion||site.stage!=construction::Stage::complete||!site.finished)return false;
+    c.remaining=maximum_condition;c.completion=site.finished;c.last_wear=site.finished;
+    return true;
+}
+inline bool matches(const Condition& c,const construction::Site& site) noexcept {
+    return valid(c)&&c.completion&&site.stage==construction::Stage::complete&&site.finished==c.completion;
+}
+inline unsigned capacity(const Condition& c,unsigned nominal) noexcept {
+    if(!valid(c)||!c.completion)return 0;
+    return static_cast<unsigned>(std::uint64_t(nominal)*c.remaining/maximum_condition);
+}
+// Age-based deterioration; a delayed call applies elapsed periods, capped
+// by remaining fabric. No loss is invented after the structure is ruined.
+inline bool age(Condition& c,const construction::Site& site,std::uint64_t now) noexcept {
+    if(!matches(c,site)||now<c.last_wear)return false;
+    const auto periods=(now-c.last_wear)/wear_interval;
+    const auto lost=std::min<std::uint64_t>(periods,c.remaining);
+    if(lost>std::numeric_limits<std::uint64_t>::max()-c.wear)return false;
+    c.remaining-=static_cast<unsigned>(lost);c.wear+=lost;
+    c.last_wear+=periods*wear_interval;
+    return true;
+}
+inline bool qualified_repairer(const World& w,const discovery::State& knowledge,
+                                const Citizen& worker,unsigned slot) noexcept {
+    if(slot>=construction::site_count||!worker.id)return false;
+    if(worker.id<=2)return &worker==&w.founders[worker.id-1]&&
+        (knowledge.known[worker.id-1]&discovery::tech_bit(construction::blueprints[construction::kind_at(slot)].knowledge));
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    return construction::kind_at(slot)==construction::hut&&worker.maintenance_learned&&
+           life_stage(worker,w.tick)>=LifeStage::adult&&live_citizen(w,worker.id)==&worker;
+#else
+    return false;
+#endif
+}
+// Caller must reserve a discretionary work action before invoking repair.
+// Same-tile worker, learned blueprint, genuine materials and no duplicate
+// repair of this building on the same tick. No automatic reconstruction.
+inline bool repair(World& w,const discovery::State& knowledge,const construction::State& sites,
+                   unsigned slot,Citizen& worker,Condition& c) noexcept {
+    if(!qualified_repairer(w,knowledge,worker,slot))return false;
+    const auto& site=sites.sites[slot];
+    if(!matches(c,site)||!c.remaining||c.remaining==maximum_condition||
+       w.tick<=c.last_repair||w.tick<c.last_wear||w.tick-c.last_wear>=wear_interval||
+       worker.x>=width||worker.y>=height||construction::location(worker)!=site.tile||
+       !discovery::available(worker))return false;
+    auto& stock=w.tiles[site.tile];
+    if(!stock.wood||!stock.stone)return false;
+    const auto amount=std::min(repair_points,maximum_condition-c.remaining);
+    if(c.restored>std::numeric_limits<std::uint64_t>::max()-amount||
+       c.wood==std::numeric_limits<std::uint64_t>::max())return false;
+    --stock.wood;--stock.stone;++c.wood;++c.stone;
+    c.remaining+=amount;c.restored+=amount;c.last_repair=w.tick;
+    return true;
+}
+}

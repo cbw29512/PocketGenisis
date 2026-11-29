@@ -15,6 +15,9 @@ template<bool Drives=false,class IO,class Person> void citizen_fields(IO& io,Per
         io.field(c.reproductive_drive);
 #endif
     }
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    io.field(c.maintenance_learned);
+#endif
     io.field(c.action);
     io.field(c.parent1);io.field(c.parent2);io.field(c.birth_tick);
     io.field(c.guardian_id);io.field(c.guardian_since_tick);

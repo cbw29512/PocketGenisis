@@ -1,0 +1,262 @@
+#pragma once
+#include "../core/integrated_world.hpp"
+#include "lab_regional_statistics.hpp"
+#ifdef PG_LAB_DISEASE_EVIDENCE
+#include "lab_disease_evidence.hpp"
+#endif
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <string>
+
+namespace genesis::lab {
+// Lab-only starting-location intervention. All map fields and live RNG
+// remain untouched; this is not a new production admission policy.
+inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::string& site){
+    if(site=="natural")return true;
+    using B=terrain_probe::Biome;
+    B biome{};
+    if(site=="lowland")biome=B::lowland;
+    else if(site=="grassland")biome=B::grassland;
+    else if(site=="forest")biome=B::forest;
+    else throw std::runtime_error("unknown geography treatment");
+    const auto& original=sim->state();
+    auto s=std::make_unique<integrated::State>(original);
+    if(s->world.tick)throw std::runtime_error("location intervention after founding");
+    Rng rng{s->world.seed^0x4c4142535041574eULL};
+    std::uint32_t count=0;
+    std::size_t picked=world_admission::no_tile;
+    for(std::size_t i=0;i<s->world.tiles.size();++i){
+        if(i%width+1>=width||s->terrain.cells[i].biome!=biome||
+           s->terrain.cells[i+1].biome!=biome||
+           !world_admission::suitable(s->world.tiles[i],biome)||
+           !world_admission::suitable(s->world.tiles[i+1],biome))continue;
+        std::uint32_t roll{};rng.bounded(++count,roll);
+        if(!roll)picked=i;
+    }
+    if(!count)return false; // no suitable treatment; never reroll a map.
+    s->founding.report.spawn_a=picked;s->founding.report.spawn_b=picked+1;
+    for(unsigned i=0;i<2;++i){
+        auto& c=s->world.founders[i];
+        c.x=static_cast<std::uint16_t>((picked+i)%width);
+        c.y=static_cast<std::uint16_t>((picked+i)/width);
+    }
+    auto replacement=std::make_unique<integrated::Simulation>();
+    if(!replacement->restore(*s,sim->observation()))
+        throw std::runtime_error("geography treatment rejected");
+    sim=std::move(replacement);
+    return true;
+}
+
+class Evidence {
+    std::ofstream people_,events_,land_,buildings_,services_;
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+    std::ofstream falls_;
+#endif
+    RegionalStatistics regional_;
+#ifdef PG_LAB_DISEASE_EVIDENCE
+    DiseaseEvidence disease_;
+#endif
+    std::size_t deaths_{};
+    std::uint64_t next_id_{3};
+    static void person(std::ostream& out,const integrated::State& s,const Citizen& c,
+                       const char* kind,unsigned cause=0){
+        const auto i=std::size_t(c.y)*width+c.x;
+        const auto& cell=s.terrain.cells[i];
+        out<<s.world.tick<<','<<kind<<','<<c.id<<','<<c.parent1<<','<<c.parent2<<','
+           <<c.guardian_id<<','<<c.birth_tick<<','<<c.x<<','<<c.y<<','<<unsigned(cell.biome)
+           <<','<<unsigned(c.health)<<','<<unsigned(c.hunger)<<','<<unsigned(c.thirst)
+           <<','<<unsigned(c.fatigue)<<','<<unsigned(c.reproductive_drive)
+           <<','<<unsigned(c.action)<<','<<unsigned(c.purpose)<<','<<cause;
+        for(auto trait:c.personality)out<<','<<unsigned(trait);
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+        out<<','<<unsigned(c.endurance);
+#endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+        out<<','<<unsigned(c.perception);
+#endif
+#ifdef PG_DEPRIVATION_CLOCK_PROBE
+        out<<','<<c.food_exposure<<','<<c.water_exposure<<','<<unsigned(c.recovery_ticks);
+#endif
+#ifdef PG_INHERITED_CONSTITUTION_PROBE
+        out<<','<<unsigned(c.constitution);
+#endif
+#ifdef PG_INHERITED_STRENGTH_PROBE
+        out<<','<<unsigned(c.strength);
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+        out<<','<<unsigned(c.intelligence);
+#endif
+#ifdef PG_RPG_MATURATION_PROBE
+        out<<','<<maturity_quarters(c,s.world.tick)*25;
+#endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+        for(auto n:c.parental_aptitude)out<<','<<int(n);
+        out<<','<<c.childhood_meals;
+#endif
+#ifdef PG_RPG_AGING_PROBE
+        out<<','<<capability_percent(c,s.world.tick,Capability::strength)
+           <<','<<capability_percent(c,s.world.tick,Capability::perception)
+           <<','<<capability_percent(c,s.world.tick,Capability::intelligence);
+#endif
+#ifdef PG_MORTAL_APTITUDE_PROBE
+        const auto stats=aptitude::mortal_roll(s.world.seed,c.id);
+        for(auto stat:stats){out<<',';if(c.id>=3)out<<unsigned(stat);}
+#endif
+#ifdef PG_MORTAL_FARMING_PROBE
+        out<<','<<unsigned(c.farming_lessons);
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+        out<<','<<unsigned(c.carried.food)<<','<<unsigned(c.carried.water)<<','<<c.carried.food_until;
+#endif
+        #ifdef PG_SKILLS_PROBE
+        const auto xp=skills::experience(c.skills,skills::Id::gathering);
+        out<<','<<xp<<','<<skills::level(xp);
+        #endif
+        out<<'\n';
+    }
+public:
+    Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
+        people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
+        buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"),regional_(prefix)
+#ifdef PG_LAB_DISEASE_EVIDENCE
+        ,disease_(prefix)
+#endif
+        {
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+        falls_.open(prefix+".falls.csv");
+        falls_.exceptions(std::ios::badbit|std::ios::failbit);
+        falls_<<"tick,kind,x,y,meteoritic_iron_delivered,food_lost,wood_lost\n";
+#endif
+        for(auto* f:{&people_,&events_,&land_,&buildings_,&services_})f->exceptions(std::ios::badbit|std::ios::failbit);
+        people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance";
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+        people_<<",endurance";
+#endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+        people_<<",perception";
+#endif
+#ifdef PG_DEPRIVATION_CLOCK_PROBE
+        people_<<",food_exposure,water_exposure,recovery_ticks";
+#endif
+#ifdef PG_INHERITED_CONSTITUTION_PROBE
+        people_<<",constitution";
+#endif
+#ifdef PG_INHERITED_STRENGTH_PROBE
+        people_<<",strength";
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+        people_<<",intelligence";
+#endif
+#ifdef PG_RPG_MATURATION_PROBE
+        people_<<",maturity_percent";
+#endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+        people_<<",parent_endurance,parent_perception,parent_constitution,parent_strength,parent_intelligence,childhood_meals";
+#endif
+#ifdef PG_RPG_AGING_PROBE
+        people_<<",physical_age_percent,perception_age_percent,intelligence_age_percent";
+#endif
+#ifdef PG_MORTAL_APTITUDE_PROBE
+        people_<<",STR,DEX,CON,INT,WIS,CHA";
+#endif
+#ifdef PG_MORTAL_FARMING_PROBE
+        people_<<",farming_lessons_mask";
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+        people_<<",carried_food,carried_water,carried_food_expiry";
+#endif
+#ifdef PG_SKILLS_PROBE
+        people_<<",gathering_xp,gathering_level";
+#endif
+        people_<<'\n';
+        events_<<"tick,event_kind,technology,pixel_id\n";
+        buildings_<<"tick,event_kind,building_kind,tile,x,y,builder_id\n";
+        services_<<"tick,completed_sites,huts,fields,cooked_meals,cooking_fuel,cooking_relief,shelter_extra_health,stored_food,food_deposited,food_withdrawn,food_spoiled,care_withdrawals,crop_harvests,crop_food,crop_water,crop_distributed,irrigation_water,managed_animals,livestock_meat,fodder_balance,manure_applied";
+#ifdef PG_MORTAL_FARMING_PROBE
+        services_<<",mortal_farm_tasks,observed_farm_lessons";
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+        services_<<",portable_food,portable_water,portable_gathered_food,portable_gathered_water,portable_consumed_food,portable_consumed_water,portable_shared_food,portable_shared_water,portable_spoiled_food,portable_dead_food,portable_dead_water";
+#endif
+        services_<<'\n';
+        land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
+        for(std::size_t i=0;i<s.world.tiles.size();++i){
+            const auto& c=s.terrain.cells[i];const auto& t=s.world.tiles[i];
+            const auto& d=s.minerals.deposits[i];
+            land_<<i%width<<','<<i/width<<','<<unsigned(c.elevation)<<','<<unsigned(c.moisture)
+                 <<','<<unsigned(c.biome)<<','<<t.food<<','<<t.water<<','<<t.wood<<','<<t.stone
+                 <<','<<unsigned(d.kind)<<','<<d.remaining<<','
+                 <<(i==s.founding.report.spawn_a?1:i==s.founding.report.spawn_b?2:0)<<'\n';
+        }
+        land_.flush();
+        std::cerr<<"LAB_GEOGRAPHY site="<<site<<" map_hash="<<terrain_probe::fingerprint(s.terrain)
+                 <<" spawn_a="<<s.founding.report.spawn_a<<" spawn_b="<<s.founding.report.spawn_b<<'\n';
+        snapshot(s);
+    }
+    void step(const integrated::Simulation& sim){
+#ifdef PG_LAB_DISEASE_EVIDENCE
+        disease_.drain();
+#endif
+        const auto& s=sim.state();const auto& w=s.world;
+        // Every new identity receives a birth record or a fatal-birth death
+        // record even if no periodic sample occurs during its lifetime.
+        for(auto id=next_id_;id<w.next_citizen_id;++id)
+            if(const auto* c=live_citizen(w,id))person(people_,s,*c,"birth");
+        for(std::size_t i=deaths_;i<w.archive_count;++i){
+            const auto& d=w.archive[i];
+            person(people_,s,d.citizen,"death",unsigned(d.cause));
+        }
+        next_id_=w.next_citizen_id;deaths_=w.archive_count;
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+        const auto& fall=sim.observation().fall;
+        if(fall.kind!=exceptional::Kind::none){
+            falls_<<fall.tick<<','<<unsigned(fall.kind)<<','<<fall.tile%width<<','<<fall.tile/width
+                  <<','<<fall.delivered<<','<<fall.food_lost<<','<<fall.wood_lost<<'\n';
+            falls_.flush();
+        }
+#endif
+        const auto& e=sim.observation().discovery_event;
+        if(e.kind!=discovery::EventKind::none)
+            events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<'\n';
+        const auto& b=sim.observation().construction_event;
+        if(b.kind!=construction::EventKind::none)
+            buildings_<<w.tick<<','<<unsigned(b.kind)<<','<<unsigned(b.type)<<','<<b.tile
+                      <<','<<b.tile%width<<','<<b.tile/width<<','<<b.builder<<'\n';
+    }
+    void snapshot(const integrated::State& s){
+        regional_.sample(s);
+        for(const auto& c:s.world.founders)person(people_,s,c,"sample");
+        for(std::size_t i=0;i<s.world.descendant_count;++i)
+            person(people_,s,s.world.descendants[i],"sample");
+        std::uint64_t crop_food=0,crop_water=0,crop_distributed=0;
+        for(const auto& crop:s.farms.crops){
+            crop_food+=crop.food;crop_water+=crop.water;crop_distributed+=crop.distributed;
+        }
+        services_<<s.world.tick<<','<<construction::completed(s.sites)<<','
+                 <<construction::completed_huts(s.sites)<<','<<multi_field::completed(s.sites)<<','
+                 <<s.cooked.meals<<','<<s.cooked.wood<<','<<s.cooked.relief<<','
+                 <<s.sheltered.extra_recovery<<','<<s.reserve.balance<<','<<s.reserve.deposited
+                 <<','<<s.reserve.withdrawn<<','<<s.reserve.spoiled<<','<<s.reserve.assisted
+                 <<','<<multi_field::harvests(s.farms)<<','<<crop_food<<','<<crop_water<<','<<crop_distributed
+                 <<','<<s.water.water<<','<<livestock::population(s.animals)<<','<<s.animals.meat_produced
+                 <<','<<s.animals.fodder.balance<<','<<s.animals.organic.applied;
+#ifdef PG_MORTAL_FARMING_PROBE
+        std::uint64_t mortal_tasks=0,lessons=0;
+        for(const auto& crop:s.farms.crops){mortal_tasks+=crop.mortal_tasks;lessons+=crop.observed_lessons;}
+        services_<<','<<mortal_tasks<<','<<lessons;
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+        const auto h=portable::holdings(s.world);const auto& p=s.world.supplies;
+        services_<<','<<h.food<<','<<h.water<<','<<p.gathered_food<<','<<p.gathered_water
+                 <<','<<p.consumed_food<<','<<p.consumed_water<<','<<p.shared_food<<','<<p.shared_water
+                 <<','<<p.spoiled_food<<','<<h.dead_food<<','<<h.dead_water;
+#endif
+        services_<<'\n';
+        people_.flush();events_.flush();buildings_.flush();services_.flush();
+#ifdef PG_LAB_DISEASE_EVIDENCE
+        disease_.flush();
+#endif
+    }
+};
+}

@@ -1,4 +1,55 @@
 #pragma once
+#ifdef PG_SKILLS_PROBE
+#error "Skills require versioned active and archive codec, migration and qualification"
+#endif
+#ifdef PG_RPG_AGING_PROBE
+#error "Aging rules require qualified persistent replay and inventory semantics"
+#endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+#error "Parental development requires versioned citizen and archive persistence"
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+#error "Inherited intelligence requires versioned citizen and archive persistence"
+#endif
+#ifdef PG_INHERITED_STRENGTH_PROBE
+#error "Inherited strength requires qualified persistent inventory and citizen rules"
+#endif
+#if defined(PG_DEPRIVATION_CLOCK_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE)
+#error "Deprivation and constitution require versioned persistence and qualification"
+#endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+#error "Inherited perception requires qualified persistent citizen and archive rules"
+#endif
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+#error "Inherited endurance requires versioned citizen and archive persistence"
+#endif
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+#error "Family provisioning requires qualified persistent rules"
+#endif
+#ifdef PG_DAILY_SUBSISTENCE_PROBE
+#error "Daily subsistence requires qualified physical stock and deprivation rules"
+#endif
+#ifdef PG_SETTLED_FOUNDER_PROBE
+#error "Settled founder experiment requires separately qualified persistent rules"
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+#error "Portable supplies require a versioned citizen, world and archive schema"
+#endif
+#ifdef PG_RESOURCE_MEMORY_PROBE
+#error "Resource memory requires a versioned persistent citizen and history schema"
+#endif
+#if defined(PG_AGE_NUTRITION_PROBE) || defined(PG_SCARCITY_EXPLORATION_PROBE) || defined(PG_CARE_TRIAGE_PROBE)
+#error "Experimental survival policies require a separately qualified persistent rules version"
+#endif
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+#error "Exceptional falls require versioned checkpoint and material archive support"
+#endif
+#ifdef PG_MORTAL_FARMING_PROBE
+#error "Mortal farming requires a qualified persistent rules and schema version"
+#endif
+#ifdef PG_MORTAL_APTITUDE_PROBE
+#error "Mortal aptitude experiment has no admitted persistent checkpoint rules version"
+#endif
 #include "../core/integrated_world.hpp"
 #include "integrated_ecology_fields.hpp"
 #include <memory>
@@ -6,9 +57,46 @@
 #include <utility>
 namespace genesis::storage::integrated_checkpoint {
 inline constexpr std::uint32_t magic=0x49434750; // PGCI, distinct from legacy PGCP
+#if defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
+inline constexpr std::uint16_t version=8;
+#elif defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
+#error "Use the explicitly versioned combined housing profile"
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE)
+inline constexpr std::uint16_t version=7;
+#elif defined(PG_BUILDING_UPKEEP_PROBE)
+inline constexpr std::uint16_t version=6;
+#elif defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_SHELTER_CONDITION_PROBE)
+#error "Combined experimental checkpoint layout is not qualified"
+#elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
+inline constexpr std::uint16_t version=3;
+#elif defined(PG_SHELTER_CONDITION_PROBE)
+inline constexpr std::uint16_t version=2;
+#else
 inline constexpr std::uint16_t version=1;
-// Explicit test-world rules upgrade: unchanged serialized fields, new care policy.
-#ifdef PG_INFANT_CARE_PROBE
+#endif
+// Explicit test-world rules upgrades; no reinterpretation of in-flight pregnancies.
+#if defined(PG_REALISTIC_GESTATION_PROBE) && !(defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE))
+#error "Gestation calibration requires the combined civilization beta"
+#endif
+#if defined(PG_REALISTIC_GESTATION_PROBE)
+inline constexpr std::uint16_t rules=15;
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
+inline constexpr std::uint16_t rules=14;
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
+inline constexpr std::uint16_t rules=13;
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_INFANT_CARE_PROBE)
+inline constexpr std::uint16_t rules=12;
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE)
+inline constexpr std::uint16_t rules=11;
+#elif defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_INFANT_CARE_PROBE)
+inline constexpr std::uint16_t rules=10;
+#elif defined(PG_BUILDING_UPKEEP_PROBE)
+inline constexpr std::uint16_t rules=9;
+#elif defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
+inline constexpr std::uint16_t rules=4;
+#elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
+inline constexpr std::uint16_t rules=3;
+#elif defined(PG_INFANT_CARE_PROBE)
 inline constexpr std::uint16_t rules=2;
 #else
 inline constexpr std::uint16_t rules=1;
@@ -22,6 +110,23 @@ template<class IO,class S,class O> void fields(IO& io,S& s,O& o) {
     world_fields<true>(io,s.world);
     integrated_ecology_fields(io,s);
     integrated_economy_fields(io,s);
+#ifdef PG_SHELTER_CONDITION_PROBE
+    for(auto& c:s.shelter_conditions){
+        io.field(c.remaining);io.field(c.completion);io.field(c.last_wear);io.field(c.last_repair);
+        io.field(c.wear);io.field(c.restored);io.field(c.wood);io.field(c.stone);
+    }
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    for(auto& worker:s.upkeep.last_worker)io.field(worker);
+    for(auto& role:s.upkeep.roles){
+        io.field(role.manager);io.field(role.since);io.field(role.last_near);
+        io.field(role.assignments);io.field(role.vacancies);
+    }
+#endif
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+    for(auto& hut:s.residences.beds)for(auto& bed:hut){io.field(bed.id);io.field(bed.since);io.field(bed.last_near);}
+    io.field(s.residences.admitted);io.field(s.residences.departed);
+#endif
     io.field(s.cadence);
     auto& f=s.founding;
     io.field(f.requested_seed);io.field(f.accepted_seed);io.field(f.attempts);

@@ -19,6 +19,9 @@ inline constexpr std::uint64_t work_interval=120;
 inline constexpr int tending_radius=3;
 struct State {
     std::uint8_t stage{};
+#ifdef PG_MORTAL_FARMING_PROBE
+    std::uint64_t mortal_tasks{}, observed_lessons{};
+#endif
     std::uint64_t last_work{},plants{},tended{},water{},harvests{},food{};
 #ifdef PG_SOIL_FERTILITY_PROBE
     soil::State nutrients{};
@@ -52,6 +55,10 @@ inline bool valid(const State& s) noexcept {
        (s.dry_since&&(!s.stage||s.stage>=4))) return false;
 #else
     constexpr std::uint64_t losses=0,lost=0;
+#endif
+#ifdef PG_MORTAL_FARMING_PROBE
+    if(s.mortal_tasks>s.plants+s.tended+s.harvests+s.distributed||
+       s.observed_lessons>s.plants+s.tended+s.harvests)return false;
 #endif
     return s.stage<=4&&s.plants==s.harvests+(s.stage!=0)+losses&&
         s.water==s.harvests*4+s.stage+lost&&s.tended==s.harvests*3+(s.stage?s.stage-1:0)+lost-losses&&
@@ -96,10 +103,36 @@ inline bool farmer(const discovery::State& knowledge,const Citizen& c) noexcept 
     return is_founder(c)&&discovery::available(c)&&
            (knowledge.known[c.id-1]&discovery::tech_bit(discovery::farming));
 }
+#ifdef PG_MORTAL_FARMING_PROBE
+inline bool trained_mortal(const World& w,const Citizen& c) noexcept {
+    return c.id>=3&&life_stage(c,w.tick)>=LifeStage::adult&&
+        c.farming_lessons==7&&discovery::available(c);
+}
+inline bool eligible_worker(const World& w,const discovery::State& knowledge,const Citizen& c) noexcept {
+    return farmer(knowledge,c)||trained_mortal(w,c);
+}
+// One nearby available adult observes one completed operation. Learning is
+// tied to actual local work; neither a global tech unlock nor inherited skill.
+inline void observe_lesson(World& w,State& crop,const Citizen& teacher,Task task) noexcept {
+    if(task<Task::plant||task>Task::harvest)return;
+    const auto bit=std::uint8_t(1u<<(unsigned(task)-1));
+    for(std::size_t i=0;i<w.descendant_count;++i){
+        auto& learner=w.descendants[i];
+        if(learner.id==teacher.id||life_stage(learner,w.tick)<LifeStage::adult||
+           !discovery::available(learner)||distance_between(teacher,learner)>1||
+           (learner.farming_lessons&bit))continue;
+        learner.farming_lessons|=bit;++crop.observed_lessons;break;
+    }
+}
+#else
+inline bool eligible_worker(const World&,const discovery::State& knowledge,const Citizen& c) noexcept {
+    return farmer(knowledge,c);
+}
+#endif
 inline Task work(World& w,const discovery::State& knowledge,const construction::State& sites,
                  State& s,Citizen& c,unsigned slot=construction::field) noexcept {
     if(slot>=construction::site_count||construction::kind_at(slot)!=construction::field||
-       !farmer(knowledge,c)||construction::location(c)!=sites.sites[slot].tile)
+       !eligible_worker(w,knowledge,c)||construction::location(c)!=sites.sites[slot].tile)
         return Task::none;
     const auto action=task(w,sites,s,w.tick,slot);
     if(action==Task::none) return action;
@@ -109,6 +142,9 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
         const auto moved=farm_distribution::deliver(w,sites,sites.sites[slot].tile);
         if(!moved) return Task::none;
         s.distributed+=moved;
+#ifdef PG_MORTAL_FARMING_PROBE
+        if(c.id>=3)++s.mortal_tasks;
+#endif
         // Distribution does not water, grow, reset drought or advance the crop timer.
         return action;
     }
@@ -129,7 +165,12 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
     // tracking must not leak from a previous growth stage into a new crop.
     s.dry_since=0;
 #endif
-    s.last_work=w.tick;return action;
+    s.last_work=w.tick;
+#ifdef PG_MORTAL_FARMING_PROBE
+    if(c.id>=3)++s.mortal_tasks;
+    observe_lesson(w,s,c,action);
+#endif
+    return action;
 }
 inline void recover_soil(const World& w,const construction::State& sites,State& crop,unsigned slot) noexcept {
 #ifdef PG_SOIL_FERTILITY_PROBE
