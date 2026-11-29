@@ -15,6 +15,9 @@ enum class Action : std::uint8_t { idle, move, eat, drink, care
 #ifdef PG_FATIGUE_PROBE
     ,rest
 #endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    ,gather
+#endif
 };
 enum class Purpose : std::uint8_t { none, gatherer, builder, inventor };
 enum class LifeStage : std::uint8_t { infant, child, adolescent, adult, elder };
@@ -29,6 +32,17 @@ struct DiseaseState {
 // Tile index + 1 avoids a sentinel collision with tile zero.
 struct ResourceMemory {std::uint16_t food{},water{};};
 #endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+inline constexpr unsigned carried_food_capacity=2,carried_water_capacity=1;
+struct PortableSupplies {
+    std::uint64_t food_until{};
+    std::uint8_t food{},water{};
+};
+struct SupplyLedger {
+    std::uint64_t gathered_food{},gathered_water{},consumed_food{},consumed_water{};
+    std::uint64_t shared_food{},shared_water{},spoiled_food{};
+};
+#endif
 struct Citizen {
     std::uint64_t id{};
     std::uint16_t x{}, y{};
@@ -36,6 +50,9 @@ struct Citizen {
     std::uint8_t hunger{}, thirst{};
 #ifdef PG_RESOURCE_MEMORY_PROBE
     ResourceMemory remembered{};
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    PortableSupplies carried{};
 #endif
 #ifdef PG_FATIGUE_PROBE
     std::uint8_t fatigue{}, rest_intent{};
@@ -119,10 +136,16 @@ struct World {
     std::uint64_t next_citizen_id{3}, lost_gestations{};
     std::array<Pregnancy,pregnancy_capacity> pregnancies{};
     std::size_t pregnancy_count{};
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    SupplyLedger supplies{};
+#endif
 };
 // Call only for explicit creation of a disposable world. Never on load failure.
 inline void initialize(World& w, std::uint64_t seed) noexcept {
     w.seed = seed;
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    w.supplies={};
+#endif
     w.tick = 0;
     w.descendant_count=0;
     w.archive_count=0;
