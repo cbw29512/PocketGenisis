@@ -63,6 +63,12 @@ inline unsigned prey_food(WildlifeTile& t,unsigned wanted,Totals& out,unsigned p
     }
     return std::min(obtained,wanted); // unused yield is not granted to another consumer
 }
+#ifdef PG_WILDLIFE_ENCOUNTER_PROBE
+#if !defined(PG_WILDLIFE_CONDITION_PROBE) || !defined(PG_WILDLIFE_AGE_PROBE)
+#error "Encounter model requires cohort condition and maturation"
+#endif
+#include "wildlife_encounter.hpp"
+#endif
 inline unsigned loss(unsigned n,unsigned fed,std::uint64_t tick,std::size_t i,std::size_t k) noexcept {
     const unsigned unfed=n-fed;
     return unfed/8+unsigned((tick/600+i+k)%8<unfed%8);
@@ -191,11 +197,22 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
 #endif
 #endif
     }
+#ifdef PG_WILDLIFE_ENCOUNTER_PROBE
+    // Derived, local RNG: no extra persistent state or Pixel RNG draws.
+    // Both feeding and recruitment share a single per-pulse time budget.
+    std::array<unsigned,2> attempts{{t.count[wolf],t.count[bear]}};
+    const auto key=tick^((i+1)*0x9e3779b97f4a7c15ULL);
+    std::array<Rng,2> hunters{{Rng{key^0x574f4c465f48554eULL},Rng{key^0x424541525f48554eULL}}};
+#endif
     for(std::size_t j=0;j<2;++j){
         const auto k=wolf+(j+phase)%2;
 #ifdef PG_WILDLIFE_CONDITION_PROBE
         const auto wanted=condition::request(t.count[k]*weights[k],t.food_reserve[k],condition::food_pulses);
+#ifdef PG_WILDLIFE_ENCOUNTER_PROBE
+        const auto hunted=encounter::hunt(t,wanted,out,attempts[k-wolf],hunters[k-wolf]);
+#else
         const auto hunted=prey_food(t,wanted,out,phase);
+#endif
         const auto plants_eaten=k==bear?std::min(wanted-hunted,unsigned(r.food)):0;
         debit(r,out,plants_eaten,water_share[k]);
         fully[k]=settle(k,hunted+plants_eaten,water_share[k]);
@@ -247,7 +264,7 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
             wanted=std::min(wanted,supported(energy,k));
         }
         if(!wanted)continue;
-        const auto cost=demand(wanted,k);
+        auto cost=demand(wanted,k);
         if(k<wolf){
 #ifdef PG_ROOTED_FORAGE_PROBE
             debit_plant(t,r,out,k,cost,cost);
@@ -255,7 +272,18 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
             debit(r,out,cost,cost);
 #endif
         }
-        else {prey_food(t,cost,out,phase);debit(r,out,0,cost);}
+        else {
+#ifdef PG_WILDLIFE_ENCOUNTER_PROBE
+            const auto hunted=encounter::hunt(t,cost,out,attempts[k-wolf],hunters[k-wolf]);
+            wanted=std::min(wanted,supported(hunted,k));
+            cost=demand(wanted,k);
+            out.hunt_unused+=hunted-cost;
+            if(!wanted)continue;
+#else
+            prey_food(t,cost,out,phase);
+#endif
+            debit(r,out,0,cost);
+        }
         t.count[k]+=wanted;out.births+=wanted;
 #ifdef PG_WILDLIFE_AGE_PROBE
         t.young[k]+=wanted;
