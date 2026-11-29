@@ -1,3 +1,4 @@
+#include "../storage/host_checkpoint.hpp"
 #include "../storage/host_archive_checkpoint.hpp"
 #include <filesystem>
 #include <fstream>
