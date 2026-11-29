@@ -20,6 +20,7 @@ inline constexpr std::array<BreedingRule,species_count> breeding_candidate{{
     {43200,2}, // wolf: slower, pack recruitment
     {86400,1}, // bear: low recruitment, multi-year interval
 }};
+inline constexpr std::array<unsigned,species_count> ration_weights{{4,1,3,6,1,4,4}};
 inline constexpr unsigned candidate_feeding_ticks=600;
 inline bool breeding_due(std::size_t species,std::uint64_t tick,std::size_t tile) noexcept {
     if(species>=species_count||!tick||tick%candidate_feeding_ticks)return false;
