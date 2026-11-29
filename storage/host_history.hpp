@@ -1,6 +1,6 @@
 #pragma once
 #include "history_segment.hpp"
-#include "host_checkpoint.hpp"
+#include "host_checkpoint_io.hpp"
 
 namespace genesis::storage {
 // Caller owns an isolated, single-writer disposable world directory.
