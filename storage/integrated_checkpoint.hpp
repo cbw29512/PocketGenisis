@@ -37,7 +37,7 @@
 #ifdef PG_SETTLED_FOUNDER_PROBE
 #error "Settled founder experiment requires separately qualified persistent rules"
 #endif
-#if defined(PG_PORTABLE_SUPPLIES_PROBE) || defined(PG_PORTABLE_USE_FIRST_PROBE) || defined(PG_RESERVE_GOAL_PROBE)
+#if defined(PG_PORTABLE_SUPPLIES_PROBE) || defined(PG_PORTABLE_USE_FIRST_PROBE) || defined(PG_RESERVE_GOAL_PROBE) || defined(PG_SURVIVAL_PRIORITY_PROBE)
 #error "Portable supplies require a versioned citizen, world and archive schema"
 #endif
 #ifdef PG_RESOURCE_MEMORY_PROBE
