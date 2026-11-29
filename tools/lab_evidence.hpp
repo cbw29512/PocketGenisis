@@ -62,6 +62,9 @@ class Evidence {
         const auto stats=aptitude::mortal_roll(s.world.seed,c.id);
         for(auto stat:stats){out<<',';if(c.id>=3)out<<unsigned(stat);}
 #endif
+#ifdef PG_MORTAL_FARMING_PROBE
+        out<<','<<unsigned(c.farming_lessons);
+#endif
         out<<'\n';
     }
 public:
@@ -73,10 +76,17 @@ public:
 #ifdef PG_MORTAL_APTITUDE_PROBE
         people_<<",STR,DEX,CON,INT,WIS,CHA";
 #endif
+#ifdef PG_MORTAL_FARMING_PROBE
+        people_<<",farming_lessons_mask";
+#endif
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id\n";
         buildings_<<"tick,event_kind,building_kind,tile,x,y,builder_id\n";
-        services_<<"tick,completed_sites,huts,fields,cooked_meals,cooking_fuel,cooking_relief,shelter_extra_health,stored_food,food_deposited,food_withdrawn,food_spoiled,care_withdrawals,crop_harvests,crop_food,crop_water,crop_distributed,irrigation_water,managed_animals,livestock_meat,fodder_balance,manure_applied\n";
+        services_<<"tick,completed_sites,huts,fields,cooked_meals,cooking_fuel,cooking_relief,shelter_extra_health,stored_food,food_deposited,food_withdrawn,food_spoiled,care_withdrawals,crop_harvests,crop_food,crop_water,crop_distributed,irrigation_water,managed_animals,livestock_meat,fodder_balance,manure_applied";
+#ifdef PG_MORTAL_FARMING_PROBE
+        services_<<",mortal_farm_tasks,observed_farm_lessons";
+#endif
+        services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
         for(std::size_t i=0;i<s.world.tiles.size();++i){
             const auto& c=s.terrain.cells[i];const auto& t=s.world.tiles[i];
@@ -125,7 +135,13 @@ public:
                  <<','<<s.reserve.withdrawn<<','<<s.reserve.spoiled<<','<<s.reserve.assisted
                  <<','<<multi_field::harvests(s.farms)<<','<<crop_food<<','<<crop_water<<','<<crop_distributed
                  <<','<<s.water.water<<','<<livestock::population(s.animals)<<','<<s.animals.meat_produced
-                 <<','<<s.animals.fodder.balance<<','<<s.animals.organic.applied<<'\n';
+                 <<','<<s.animals.fodder.balance<<','<<s.animals.organic.applied;
+#ifdef PG_MORTAL_FARMING_PROBE
+        std::uint64_t mortal_tasks=0,lessons=0;
+        for(const auto& crop:s.farms.crops){mortal_tasks+=crop.mortal_tasks;lessons+=crop.observed_lessons;}
+        services_<<','<<mortal_tasks<<','<<lessons;
+#endif
+        services_<<'\n';
         people_.flush();events_.flush();buildings_.flush();services_.flush();
     }
 };
