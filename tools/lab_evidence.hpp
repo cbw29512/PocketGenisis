@@ -66,6 +66,9 @@ class Evidence {
 #ifdef PG_INHERITED_ENDURANCE_PROBE
         out<<','<<unsigned(c.endurance);
 #endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+        out<<','<<unsigned(c.perception);
+#endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
         const auto stats=aptitude::mortal_roll(s.world.seed,c.id);
         for(auto stat:stats){out<<',';if(c.id>=3)out<<unsigned(stat);}
@@ -91,6 +94,9 @@ public:
         people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance";
 #ifdef PG_INHERITED_ENDURANCE_PROBE
         people_<<",endurance";
+#endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+        people_<<",perception";
 #endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
         people_<<",STR,DEX,CON,INT,WIS,CHA";
