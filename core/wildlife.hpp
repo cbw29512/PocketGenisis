@@ -37,6 +37,11 @@ struct Wildlife {
 };
 struct Totals {
     std::uint64_t births{}, deaths{}, hunted{}, meals{}, food{}, water{}, predation{}, spoiled{}, migrated{}, displaced_deaths{},meat_created{};
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+    // Laboratory-only aggregate counters; no per-tile allocation.
+    struct Causes {std::uint64_t births{},predation{},hunted{},displaced{},food{},water{},both{},unclassified{};};
+    std::array<Causes,species_count> by_species{};
+#endif
 };
 inline void initialize(Wildlife& state,std::uint64_t seed) noexcept {
     Rng rng{seed^0x57494c444c494645ULL};
@@ -77,6 +82,9 @@ inline unsigned prey(WildlifeTile& tile,Tile& resources,unsigned requested,Total
     for(std::size_t k=0;k<wolf&&fed<limit;++k) {
         const auto eaten=std::min(limit-fed,unsigned(tile.count[k]));
         tile.count[k]-=eaten;fed+=eaten;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        out.by_species[k].predation+=eaten;
+#endif
     }
     resources.water-=fed;out.water+=fed;out.predation+=fed;out.deaths+=fed;
     return fed;
@@ -121,6 +129,9 @@ inline void pulse_species(WildlifeTile& tile,Tile& resources,bool breeding,
 #endif
         tile.count[k]=static_cast<std::uint16_t>(surviving);
         out.deaths+=before-surviving;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        out.by_species[k].unclassified+=before-surviving;
+#endif
         const bool due=candidate_tick?breeding_due(k,candidate_tick,tile_index):
                        (k<wolf?breeding:predator_breeding);
         if(due&&surviving>=2
@@ -132,6 +143,9 @@ inline void pulse_species(WildlifeTile& tile,Tile& resources,bool breeding,
                                  offspring_request(surviving,group_limit);
             const auto born=feed(tile,resources,k,requested,out);
             tile.count[k]+=born;out.births+=born;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+            out.by_species[k].births+=born;
+#endif
         }
     }
 }
@@ -145,6 +159,9 @@ inline bool take_meat(WildlifeTile& tile,Totals& out,bool allow_hunt) noexcept {
         for(std::size_t k=0;k<wolf;++k) {
             if(!tile.count[k]||unsigned(tile.meat)+yield[k]>meat_limit) continue;
             --tile.count[k];tile.meat+=yield[k];out.meat_created+=yield[k];++out.hunted;++out.deaths;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+            ++out.by_species[k].hunted;
+#endif
             break;
         }
     }
@@ -192,13 +209,24 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
         auto& tile=state.tiles[i];
 #ifdef PG_HABITAT_ECOLOGY_PROBE
         if(!state.developed[i])for(std::size_t k=0;k<species_count;++k){
-            if(!habitat(i,k)){out.deaths+=tile.count[k];out.displaced_deaths+=tile.count[k];tile.count[k]=0;}
+            if(!habitat(i,k)){
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+                out.by_species[k].displaced+=tile.count[k];
+#endif
+                out.deaths+=tile.count[k];out.displaced_deaths+=tile.count[k];tile.count[k]=0;
+            }
         }
 #endif
         if(state.developed[i]) {
             // Habitat loss is accounted for explicitly; animals that cannot
             // escape this local pulse cannot feed or breed on developed land.
-            for(auto& n:tile.count) {out.deaths+=n;out.displaced_deaths+=n;n=0;}
+            for(std::size_t k=0;k<species_count;++k) {
+                auto& n=tile.count[k];
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+                out.by_species[k].displaced+=n;
+#endif
+                out.deaths+=n;out.displaced_deaths+=n;n=0;
+            }
             if(tile.meat) {--tile.meat;++out.spoiled;}
         } else if(w.tick%cadence.feeding==0) {
             const auto predator_interval=cadence.predator_breeding?cadence.predator_breeding:cadence.breeding;
