@@ -29,7 +29,9 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "daily-subsistence": "/usr/local/bin/lab-world-daily",
             "family-provisioning": "/usr/local/bin/lab-world-family",
             "inherited-endurance": "/usr/local/bin/lab-world-endurance",
-            "inherited-perception": "/usr/local/bin/lab-world-perception"}
+            "inherited-perception": "/usr/local/bin/lab-world-perception",
+            "deprivation-clock": "/usr/local/bin/lab-world-deprivation",
+            "inherited-constitution": "/usr/local/bin/lab-world-constitution"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
