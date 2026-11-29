@@ -5,6 +5,9 @@
 #endif
 #include <algorithm>
 #include <cstdlib>
+#if defined(PG_FAMILY_PROVISIONING_PROBE) && !(defined(PG_INFANT_CARE_PROBE) && defined(PG_CARE_TRIAGE_PROBE))
+#error "Family provisioning requires existing ranked infant care and triage"
+#endif
 
 namespace genesis {
 inline void accrue_needs(Citizen& c) noexcept {
@@ -132,8 +135,17 @@ inline CareRequests prepare_care(World& w) noexcept {
     std::size_t count=0;
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(life_stage(c,w.tick)!=LifeStage::infant)continue;
+        const auto stage=life_stage(c,w.tick);
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+        if(stage!=LifeStage::infant&&stage!=LifeStage::child)continue;
+#else
+        if(stage!=LifeStage::infant)continue;
+#endif
         accrue_needs(c,w.tick);
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+        // Mobile children can forage independently unless severely deprived.
+        if(stage==LifeStage::child&&std::max(c.hunger,c.thirst)<72)continue;
+#endif
         if(urgent_need(c))order[count++]=static_cast<std::uint16_t>(i);
     }
     std::sort(order.begin(),order.begin()+count,[&](auto i,auto j){
