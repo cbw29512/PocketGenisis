@@ -24,13 +24,21 @@
 #include <utility>
 namespace genesis::storage::integrated_checkpoint {
 inline constexpr std::uint32_t magic=0x49434750; // PGCI, distinct from legacy PGCP
-#ifdef PG_SHELTER_CONDITION_PROBE
+#if defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_SHELTER_CONDITION_PROBE)
+#error "Combined experimental checkpoint layout is not qualified"
+#elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
+inline constexpr std::uint16_t version=3;
+#elif defined(PG_SHELTER_CONDITION_PROBE)
 inline constexpr std::uint16_t version=2;
 #else
 inline constexpr std::uint16_t version=1;
 #endif
 // Explicit test-world rules upgrade: unchanged serialized fields, new care policy.
-#ifdef PG_INFANT_CARE_PROBE
+#if defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
+inline constexpr std::uint16_t rules=4;
+#elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
+inline constexpr std::uint16_t rules=3;
+#elif defined(PG_INFANT_CARE_PROBE)
 inline constexpr std::uint16_t rules=2;
 #else
 inline constexpr std::uint16_t rules=1;
