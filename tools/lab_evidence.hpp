@@ -46,6 +46,9 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 
 class Evidence {
     std::ofstream people_,events_,land_,buildings_,services_;
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+    std::ofstream falls_;
+#endif
     std::size_t deaths_{};
     std::uint64_t next_id_{3};
     static void person(std::ostream& out,const integrated::State& s,const Citizen& c,
@@ -71,6 +74,11 @@ public:
     Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
         buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"){
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+        falls_.open(prefix+".falls.csv");
+        falls_.exceptions(std::ios::badbit|std::ios::failbit);
+        falls_<<"tick,kind,x,y,meteoritic_iron_delivered,food_lost,wood_lost\n";
+#endif
         for(auto* f:{&people_,&events_,&land_,&buildings_,&services_})f->exceptions(std::ios::badbit|std::ios::failbit);
         people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance";
 #ifdef PG_MORTAL_APTITUDE_PROBE
@@ -112,6 +120,14 @@ public:
             person(people_,s,d.citizen,"death",unsigned(d.cause));
         }
         next_id_=w.next_citizen_id;deaths_=w.archive_count;
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+        const auto& fall=sim.observation().fall;
+        if(fall.kind!=exceptional::Kind::none){
+            falls_<<fall.tick<<','<<unsigned(fall.kind)<<','<<fall.tile%width<<','<<fall.tile/width
+                  <<','<<fall.delivered<<','<<fall.food_lost<<','<<fall.wood_lost<<'\n';
+            falls_.flush();
+        }
+#endif
         const auto& e=sim.observation().discovery_event;
         if(e.kind!=discovery::EventKind::none)
             events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<'\n';
