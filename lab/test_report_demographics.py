@@ -79,9 +79,9 @@ class DemographicTests(unittest.TestCase):
              "cause": "3", "live_birth": True, "parents": ("1", "2")},
             {"id": 4, "birth": 0, "last": 205, "dead": True,
              "cause": "3", "live_birth": True, "parents": ("1", "2")},
-            {"id": 5, "birth": 201, "last": 205, "dead": True,
+            {"id": 5, "birth": 199, "last": 205, "dead": True,
              "cause": "2", "live_birth": True, "parents": ("3", "4")},
-            {"id": 6, "birth": 201, "last": 206, "dead": True,
+            {"id": 6, "birth": 199, "last": 206, "dead": True,
              "cause": "2", "live_birth": True, "parents": ("3", "4")},
         ]
         result = cohort_evidence(people, 210, 10)
