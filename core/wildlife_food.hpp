@@ -19,6 +19,11 @@ struct MealPolicy {
         cooked.after_food(w,recipient,provider);
     }
 };
+#ifdef PG_STORE_USE_PROBE
+inline bool allow_portable_food(const World& w,const Citizen& c,const MealPolicy& policy) noexcept {
+    return cooking::allow_portable_food(w,c,policy.cooked);
+}
+#endif
 inline bool hunter(const Citizen& c,std::uint64_t tick) noexcept {
     return c.health>=50&&c.action==Action::idle&&life_stage(c,tick)==LifeStage::adult;
 }
