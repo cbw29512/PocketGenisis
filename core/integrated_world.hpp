@@ -209,7 +209,11 @@ private:
         const auto slots=infrastructure::shelter_slots(s.shelter_conditions,s.world.tick+1);
         shelter_budget=&slots;
 #endif
-        const terrain_renewal::Policy policy{s.terrain,{s.sites},s.wild,&climate_};
+        const terrain_renewal::Policy policy{s.terrain,{s.sites},s.wild,&climate_
+#ifdef PG_DIFFUSE_LAND_WATER_PROBE
+            ,&s.drainage
+#endif
+        };
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
              observation_.production,observation_.discovery_event,observation_.construction_event,
