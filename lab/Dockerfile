@@ -2,6 +2,8 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends g++ python3 && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY core/ core/
+COPY storage/ storage/
+COPY tools/persistent_world.cpp tools/
 COPY third_party/ third_party/
 COPY tools/lab_world.cpp tools/lab_evidence.hpp tools/lab_regional_statistics.hpp tools/
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world && \
@@ -16,6 +18,9 @@ RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off
 RUN lab-world-falls 42 43200 60 > /tmp/falls.csv && rm /tmp/falls.csv
 # Exercise both baseline and care binaries and verify repeatable baseline metrics before deployment.
 RUN lab-world 42 120 60 > /tmp/a.csv && lab-world 42 120 60 > /tmp/b.csv && cmp /tmp/a.csv /tmp/b.csv && lab-world-care 42 120 60 > /tmp/c.csv && rm /tmp/a.csv /tmp/b.csv /tmp/c.csv
+# Match the device's default resident limits; do not use the 4096-person disposable ABI.
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -Icore tools/persistent_world.cpp -o /usr/local/bin/persistent-world
+RUN mkdir /tmp/persistent-smoke && persistent-world create /tmp/persistent-smoke 123456781234423482341234567890ab 42 && persistent-world run /tmp/persistent-smoke 123456781234423482341234567890ab 120 60 && persistent-world run /tmp/persistent-smoke 123456781234423482341234567890ab 240 60 && persistent-world status /tmp/persistent-smoke 123456781234423482341234567890ab && rm -r /tmp/persistent-smoke
 ARG SOURCE_REV=unknown
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py
