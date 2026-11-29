@@ -19,7 +19,7 @@ enum class Action : std::uint8_t { idle, move, eat, drink, care
     ,gather
 #endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
-    ,maintain
+    ,maintain,learn_maintenance
 #endif
 };
 enum class Purpose : std::uint8_t { none, gatherer, builder, inventor };
@@ -66,6 +66,9 @@ struct Citizen {
 #ifdef PG_MORTAL_FARMING_PROBE
     // Observed plant/tend/harvest lessons; no inherited or global knowledge.
     std::uint8_t farming_lessons{};
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    std::uint8_t maintenance_learned{};
 #endif
     Action action{Action::idle};
     std::uint64_t parent1{}, parent2{}, birth_tick{};
