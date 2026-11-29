@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_MORTAL_APTITUDE_PROBE
+#error "Mortal aptitude experiment has no admitted persistent checkpoint rules version"
+#endif
 #include "../core/integrated_world.hpp"
 #include "integrated_ecology_fields.hpp"
 #include <memory>
