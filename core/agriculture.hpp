@@ -8,6 +8,9 @@
 #endif
 #ifdef PG_LIVESTOCK_PROBE
 #include "farm_distribution.hpp"
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+#include "farm_seed_supply.hpp"
+#endif
 #endif
 #ifdef PG_IRRIGATION_PROBE
 #include "farm_planning.hpp"
@@ -23,6 +26,9 @@ struct State {
     std::uint64_t mortal_tasks{}, observed_lessons{};
 #endif
     std::uint64_t last_work{},plants{},tended{},water{},harvests{},food{};
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+    std::uint64_t seed_delivered{};
+#endif
 #ifdef PG_SOIL_FERTILITY_PROBE
     soil::State nutrients{};
 #endif
@@ -73,6 +79,9 @@ enum class Task : std::uint8_t { none,plant,tend,harvest
 #ifdef PG_LIVESTOCK_PROBE
     ,distribute
 #endif
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+    ,supply_seed
+#endif
 };
 inline Task task(const World& w,const construction::State& sites,const State& s,
                  std::uint64_t tick,unsigned slot=construction::field) noexcept {
@@ -81,6 +90,10 @@ inline Task task(const World& w,const construction::State& sites,const State& s,
     if(plot.stage!=construction::Stage::complete||plot.tile>=w.tiles.size()||s.stage>4) return Task::none;
     const auto& stock=w.tiles[plot.tile];
     const bool winter=(tick%ticks_per_year)/(ticks_per_year/4)==3;
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+    if(!s.stage&&!winter&&can_plant_soil(s)&&stock.water&&stock.food<12+seed_cost&&
+       farm_seed_supply::source(w,sites,plot.tile)>=0)return Task::supply_seed;
+#endif
 #ifdef PG_LIVESTOCK_PROBE
     // A seed debit creates space rather than consuming storage capacity.
     // Planting at high stock is legitimate. Prefer distribution if a
@@ -137,6 +150,14 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
     const auto action=task(w,sites,s,w.tick,slot);
     if(action==Task::none) return action;
     auto& stock=w.tiles[sites.sites[slot].tile];
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+    if(action==Task::supply_seed){
+        const auto moved=farm_seed_supply::deliver(w,sites,sites.sites[slot].tile,12+seed_cost);
+        if(!moved)return Task::none;
+        s.seed_delivered+=moved;
+        return action; // Transport is not new production or a crop lesson.
+    }
+#endif
 #ifdef PG_LIVESTOCK_PROBE
     if(action==Task::distribute) {
         const auto moved=farm_distribution::deliver(w,sites,sites.sites[slot].tile);
