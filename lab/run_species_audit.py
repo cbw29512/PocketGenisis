@@ -84,7 +84,7 @@ def simulate(root, binary, seed, years, arm, sample_years=0):
         if not services or int(services["tick"]) != ticks:
             raise RuntimeError(f"Incomplete services evidence: {folder}")
         keys = ("fields", "crop_harvests", "crop_food", "crop_distributed",
-                "stored_food", "managed_animals", "livestock_meat",
+                "stored_food", "reserve_target", "reserve_refilling", "managed_animals", "livestock_meat",
                 "mortal_farm_tasks", "observed_farm_lessons",
                 "portable_gathered_food", "portable_consumed_food", "portable_spoiled_food",
                 "portable_gathered_water", "portable_consumed_water")
@@ -111,7 +111,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--years", type=int, default=3)
     parser.add_argument("--seeds", nargs="+", type=int, default=[43, 46])
-    parser.add_argument("--profiles", nargs="+", choices=("clock", "prey", "winter", "ration", "landwater", "waterbudget", "forage", "condition", "lush", "access", "escape", "dailyaccess", "age", "encounter", "farmers", "usefirst"), default=["clock", "prey", "winter"])
+    parser.add_argument("--profiles", nargs="+", choices=("clock", "prey", "winter", "ration", "landwater", "waterbudget", "forage", "condition", "lush", "access", "escape", "dailyaccess", "age", "encounter", "farmers", "usefirst", "reservegoal"), default=["clock", "prey", "winter"])
     parser.add_argument("--arms", nargs="+", choices=("nature", "civilization"), default=["nature"])
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--sample-years", type=int, default=0,
