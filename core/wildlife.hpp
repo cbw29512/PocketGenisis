@@ -1,6 +1,9 @@
 #pragma once
 #include "world.hpp"
 #include "wildlife_breeding.hpp"
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+#include "wildlife_condition.hpp"
+#endif
 #ifdef PG_ROOTED_FORAGE_PROBE
 #include "wildlife_forage.hpp"
 #endif
@@ -32,6 +35,9 @@ inline constexpr std::array<unsigned,5> yield{{6,2,5,8,2}};
 struct WildlifeTile {
     std::array<std::uint16_t,species_count> count{};
     std::uint16_t meat{};
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+    std::array<std::uint16_t,species_count> food_reserve{},water_reserve{};
+#endif
 #ifdef PG_ROOTED_FORAGE_PROBE
     std::uint16_t forage_stock{};
 #endif
@@ -99,7 +105,12 @@ inline unsigned prey(WildlifeTile& tile,Tile& resources,unsigned requested,Total
     unsigned fed=0;
     for(std::size_t k=0;k<wolf&&fed<limit;++k) {
         const auto eaten=std::min(limit-fed,unsigned(tile.count[k]));
-        tile.count[k]-=eaten;fed+=eaten;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        condition::remove(tile,k,eaten);
+#else
+        tile.count[k]-=eaten;
+#endif
+        fed+=eaten;
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
         out.by_species[k].predation+=eaten;
 #endif
@@ -145,7 +156,11 @@ inline void pulse_species(WildlifeTile& tile,Tile& resources,bool breeding,
             surviving=before-lost;
         }
 #endif
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        condition::remove(tile,k,before-surviving);
+#else
         tile.count[k]=static_cast<std::uint16_t>(surviving);
+#endif
         out.deaths+=before-surviving;
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
         out.by_species[k].unclassified+=before-surviving;
@@ -176,7 +191,12 @@ inline bool take_meat(WildlifeTile& tile,Totals& out,bool allow_hunt) noexcept {
     if(!tile.meat&&allow_hunt) {
         for(std::size_t k=0;k<wolf;++k) {
             if(!tile.count[k]||unsigned(tile.meat)+yield[k]>meat_limit) continue;
-            --tile.count[k];tile.meat+=yield[k];out.meat_created+=yield[k];++out.hunted;++out.deaths;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+            condition::remove(tile,k,1);
+#else
+            --tile.count[k];
+#endif
+            tile.meat+=yield[k];out.meat_created+=yield[k];++out.hunted;++out.deaths;
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
             ++out.by_species[k].hunted;
 #endif
@@ -231,7 +251,12 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
                 out.by_species[k].displaced+=tile.count[k];
 #endif
-                out.deaths+=tile.count[k];out.displaced_deaths+=tile.count[k];tile.count[k]=0;
+                out.deaths+=tile.count[k];out.displaced_deaths+=tile.count[k];
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+                condition::remove(tile,k,tile.count[k]);
+#else
+                tile.count[k]=0;
+#endif
             }
         }
 #endif
@@ -246,7 +271,12 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
                 out.by_species[k].displaced+=n;
 #endif
-                out.deaths+=n;out.displaced_deaths+=n;n=0;
+                out.deaths+=n;out.displaced_deaths+=n;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+                condition::remove(tile,k,n);
+#else
+                n=0;
+#endif
             }
             if(tile.meat) {--tile.meat;++out.spoiled;}
         } else if(w.tick%cadence.feeding==0) {
