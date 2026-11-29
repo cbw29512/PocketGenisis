@@ -60,7 +60,8 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "wildlife-resource-search": "/usr/local/bin/lab-world-escape",
             "daily-resource-access": "/usr/local/bin/lab-world-dailyaccess",
             "wildlife-age": "/usr/local/bin/lab-world-age",
-            "wildlife-encounters": "/usr/local/bin/lab-world-encounter"}
+            "wildlife-encounters": "/usr/local/bin/lab-world-encounter",
+            "integrated-mortal-farming": "/usr/local/bin/lab-world-farmers"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
