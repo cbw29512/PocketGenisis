@@ -39,7 +39,17 @@ def simulate(root, binary, seed, years, arm):
             last[row["species"]] = row
     if set(last) != set(SPECIES) or any(int(r["tick"]) != ticks for r in last.values()):
         raise RuntimeError(f"Incomplete species evidence: {folder}")
-    lines = [f"seed={seed} {binary.name} {arm} years={years}"]
+    # Report accepted map separately: founding criteria may select an
+    # alternative seed, so equal requested seeds need not be matched maps.
+    with (folder / "world.csv").open() as source:
+        final = None
+        for row in csv.DictReader(source):
+            final = row
+    if not final or final["status"] != "complete" or int(final["tick"]) != ticks:
+        raise RuntimeError(f"Incomplete world run: {folder}")
+    lines = [f"seed={seed} accepted_seed={final['accepted_seed']} {binary.name} "
+             f"{arm} years={years} fish={final['fish']} "
+             f"food={final['food']} water={final['water']}"]
     for k in SPECIES:
         row = last[k]
         lines.append(k + " " + " ".join(f"{key}={row[key]}" for key in
