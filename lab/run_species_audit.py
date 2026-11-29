@@ -50,6 +50,18 @@ def simulate(root, binary, seed, years, arm):
     lines = [f"seed={seed} accepted_seed={final['accepted_seed']} {binary.name} "
              f"{arm} years={years} fish={final['fish']} "
              f"food={final['food']} water={final['water']}"]
+    if arm == "civilization":
+        lines.append("Pixels " + " ".join(f"{key}={final[key]}" for key in
+                     ("living", "births", "deaths", "under2_deaths", "starvation",
+                      "dehydration", "infants", "children", "adolescents")))
+    with (folder / "world.ecology.csv").open() as source:
+        ecology = None
+        for row in csv.DictReader(source):
+            ecology = row
+    if not ecology or int(ecology["tick"]) != ticks:
+        raise RuntimeError(f"Incomplete ecology sample: {folder}")
+    if "wild_water_excursion" in ecology:
+        lines.append(f"Neighbor water transferred={ecology['wild_water_excursion']}")
     for k in SPECIES:
         row = last[k]
         lines.append(k + " " + " ".join(f"{key}={row[key]}" for key in
