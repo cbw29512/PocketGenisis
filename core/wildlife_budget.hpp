@@ -40,11 +40,6 @@ inline unsigned loss(unsigned n,unsigned fed,std::uint64_t tick,std::size_t i,st
 inline void debit(Tile& r,Totals& out,unsigned food,unsigned water) noexcept {
     r.food-=food;r.water-=water;out.food+=food;out.water+=water;
 }
-inline bool due(std::size_t k,std::uint64_t tick,std::size_t i) noexcept {
-    if((tick%ticks_per_year)/(ticks_per_year/4)==3)return false;
-    if(k==rabbit||k==chicken)return (tick/600+i)%18==0;
-    return breeding_due(k,tick,i);
-}
 inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::size_t i) noexcept {
     Shares plants{},water{},fully{};
     for(std::size_t k=0;k<species_count;++k){
@@ -74,31 +69,20 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         fully[k]=fed==n;
         const auto lost=loss(n,fed,tick,i,k);t.count[k]-=lost;out.deaths+=lost;
     }
-    // Recruitment must leave a local resource budget for existing animals.
-    // Four pulses ordinarily; autumn reserves the eighteen winter pulses.
-    const auto season_index=(tick%ticks_per_year)/(ticks_per_year/4);
-    const unsigned reserve=season_index==2?18:4;
+    // Preserve existing breeding opportunities. Populations may boom or
+    // crash: recruitment is limited by current actual food/water only,
+    // not predicted future reserves or a desired population.
     for(std::size_t j=0;j<species_count;++j){
         const auto k=(j+phase)%species_count;
         const unsigned n=t.count[k];
-        if(!fully[k]||n<2||!due(k,tick,i))continue;
-        unsigned wanted=candidate_offspring(n,group_limit,k);
-        if(k==rabbit||k==chicken)wanted=std::min(wanted,std::max(1u,n/4));
-        unsigned plant_need=0,water_need=0,prey_energy=0,predator_need=0;
-        for(std::size_t m=0;m<species_count;++m){
-            water_need+=demand(t.count[m],m);
-            if(m<wolf){plant_need+=demand(t.count[m],m);prey_energy+=t.count[m]*yield[m];}
-            else predator_need+=demand(t.count[m],m);
-        }
-        while(wanted){
-            const auto cost=demand(wanted,k);
-            const auto increase=demand(n+wanted,k)-demand(n,k);
-            const bool water_ok=cost+reserve*(water_need+increase)<=r.water;
-            const bool food_ok=k<wolf?
-                cost+reserve*(plant_need+increase)<=r.food:
-                cost+reserve*(predator_need+increase)<=prey_energy;
-            if(water_ok&&food_ok)break;
-            --wanted;
+        if(!fully[k]||n<2||!breeding_due(k,tick,i))continue;
+        unsigned wanted=std::min(candidate_offspring(n,group_limit,k),
+                                 supported(r.water,k));
+        if(k<wolf)wanted=std::min(wanted,supported(r.food,k));
+        else {
+            unsigned energy=0;
+            for(std::size_t m=0;m<wolf;++m)energy+=t.count[m]*yield[m];
+            wanted=std::min(wanted,supported(energy,k));
         }
         if(!wanted)continue;
         const auto cost=demand(wanted,k);
