@@ -184,6 +184,9 @@ public:
 #ifdef PG_RESERVE_GOAL_PROBE
         services_<<",reserve_target,reserve_refilling";
 #endif
+#ifdef PG_FOOD_DRYING_PROBE
+        services_<<",drying_pending,dried_food,drying_fuel,drying_failed";
+#endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
         for(std::size_t i=0;i<s.world.tiles.size();++i){
@@ -260,6 +263,9 @@ public:
 #endif
 #ifdef PG_RESERVE_GOAL_PROBE
         services_<<','<<s.reserve.target<<','<<s.reserve.refilling;
+#endif
+#ifdef PG_FOOD_DRYING_PROBE
+        services_<<','<<storage::pending(s.reserve)<<','<<s.reserve.dried<<','<<s.reserve.drying_fuel<<','<<s.reserve.drying_failed;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();buildings_.flush();services_.flush();
