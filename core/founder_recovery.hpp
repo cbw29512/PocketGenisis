@@ -20,7 +20,7 @@ inline bool assist_founder(World& w,Citizen& helper,Citizen& patient,const Food&
        helper.health<50||urgent_need(helper)||helper.action!=Action::idle||
        patient.action!=Action::idle||!urgent_need(patient)||distance_between(helper,patient)>1)
         return false;
-    const bool water=patient.thirst>=patient.hunger;
+    const bool water=priority::water_first(patient);
     if(!consume_with_reserve(w,patient,helper,water,reserve)) {
         if((water?patient.hunger:patient.thirst)<12||
            !consume_with_reserve(w,patient,helper,!water,reserve)) return false;
