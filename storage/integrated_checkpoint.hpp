@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+#error "Family provisioning requires qualified persistent rules"
+#endif
 #ifdef PG_DAILY_SUBSISTENCE_PROBE
 #error "Daily subsistence requires qualified physical stock and deprivation rules"
 #endif
