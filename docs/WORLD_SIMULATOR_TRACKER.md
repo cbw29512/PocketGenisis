@@ -128,3 +128,17 @@ Authoritative requirements: [MVP](MVP.md), PX-01–54 and PB/OBS gates. This is 
 
 ### RPG core rolls with separate parental development
 - Owner clarified independent 3d6 core rolls remain permanent but parenting affects abilities. New rpg-parental-development profile retains identical roll domain/age stages, adds bounded per-attribute parental aptitude (-5..+5 from raw parental means, no compounding) and actual paid childhood food-care credit (+0..4 to adjusted endurance/constitution, no penalty for independent feeding). These are provisional separate adjustments; effective score applies maturity after clamping, raw roll unchanged. Telemetry records both components; prior exact 799a871 Host Core and NucBox lab CI passed. New tests pending; no persistence/firmware deployment. Education, developmental nutrition and other attributes remain incomplete.
+
+### NucBox RPG comparison — owner evidence, 2026-11-29
+- Revision e6680718585a4fa8a3edb798082a0a871baa19ad, natural sites, matched seeds 42–49, 50 years each, research cadence 60, 2 jobs. Docker build 64/64 success; 40/40 completed; no failed/unavailable/capacity stops. 2,000 world-years, 86,400,000 ticks. Actual host/lab CI passed; Elecrow build still running at audit.
+- Aggregates across 8 independent worlds per treatment (16 founders included in living, excluded from descendant stages/cohorts):
+
+| Treatment | Births | Deaths | Living | Under-2 deaths | Starvation | Dehydration | Adult descendants alive | Reached 2 / eligible | Reached 18 / eligible |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| proactive-survival | 1211 | 242 | 985 | 101 | 226 | 12 | 233 | 983/1081 | 276/393 |
+| combined-capabilities | 1718 | 133 | 1601 | 117 | 55 | 74 | 402 | 1362/1474 | 402/444 |
+| rpg-rolls | 1812 | 61 | 1767 | 61 | 20 | 36 | 422 | 1490/1547 | 422/442 |
+| rpg-development | 1778 | 99 | 1695 | 66 | 65 | 30 | 393 | 1480/1543 | 393/441 |
+| rpg-parental-development | 1845 | 43 | 1818 | 41 | 23 | 15 | 438 | 1547/1586 | 438/465 |
+
+- RPG parental vs maturity death counts by seeds 42–49: 11/11, 3/3, 3/7, 8/14, 12/52, 2/8, 2/2, 2/2. Four improvements, four ties, no worsening in absolute death counts in this small trial. Seed 46 accounts for 40 of the 56 death reduction; don't generalize from aggregate alone. All profiles discovered 9 technologies in each world (72 total), no differentiation by discovery count. Cohorts exclude births too recent to reach age milestone, not mortality as deaths/births. These are owner-supplied aggregates, not independently audited raw CSVs. No claim attributes individually cause mortality differences; paired profiles also shift trajectories. Parental model promising, not qualified. Next: stratify actual individual outcomes by permanent raw attribute bands, realized parental and care adjustments, stage and seed; retain failures, examine selection/censoring. Longer and wider tests and persistent/device qualification still necessary; 5/7 attribute mechanics implemented, no changes to running Elecrow world. Combined vs proactive includes multiple behavioral changes beyond attributes.
