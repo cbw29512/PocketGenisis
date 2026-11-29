@@ -1,10 +1,10 @@
 #pragma once
 #include "world.hpp"
+#include "wildlife_breeding.hpp"
 #include <algorithm>
 
 namespace genesis::wildlife {
 // Disposable sidecar: explicit ecology state, no changes to existing World saves.
-enum Species : std::size_t { deer,rabbit,boar,cattle,chicken,wolf,bear,species_count };
 inline constexpr unsigned group_limit=64, meat_limit=100;
 // Local ecology cadence is independent of the human simulation clock.
 // Preserve the original benchmark rules; the combined civilization uses
@@ -90,7 +90,8 @@ inline unsigned offspring_request(unsigned surviving,unsigned capacity) noexcept
 // One feeding transaction per group. Newborns require actual additional
 // resources; predators may have a separate, slower reproduction interval.
 inline void pulse_species(WildlifeTile& tile,Tile& resources,bool breeding,
-                          bool predator_breeding,Totals& out) noexcept {
+                          bool predator_breeding,Totals& out,
+                          std::uint64_t candidate_tick=0,std::size_t tile_index=0) noexcept {
     if(tile.meat) {--tile.meat;++out.spoiled;}
     for(std::size_t k=0;k<species_count;++k) {
         const auto before=unsigned(tile.count[k]);
@@ -98,8 +99,11 @@ inline void pulse_species(WildlifeTile& tile,Tile& resources,bool breeding,
         const auto surviving=feed(tile,resources,k,before,out);
         tile.count[k]=static_cast<std::uint16_t>(surviving);
         out.deaths+=before-surviving;
-        if((k<wolf?breeding:predator_breeding)&&surviving>=2) {
-            const auto requested=offspring_request(surviving,group_limit);
+        const bool due=candidate_tick?breeding_due(k,candidate_tick,tile_index):
+                       (k<wolf?breeding:predator_breeding);
+        if(due&&surviving>=2) {
+            const auto requested=candidate_tick?candidate_offspring(surviving,group_limit,k):
+                                 offspring_request(surviving,group_limit);
             const auto born=feed(tile,resources,k,requested,out);
             tile.count[k]+=born;out.births+=born;
         }
@@ -154,7 +158,11 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
         } else if(w.tick%cadence.feeding==0) {
             const auto predator_interval=cadence.predator_breeding?cadence.predator_breeding:cadence.breeding;
             pulse_species(tile,w.tiles[i],w.tick%cadence.breeding==0,
-                          w.tick%predator_interval==0,out);
+                          w.tick%predator_interval==0,out
+#ifdef PG_WILDLIFE_BREEDING_PROBE
+                          ,cadence.feeding==candidate_feeding_ticks?w.tick:0,i
+#endif
+                          );
         } else if(tile.meat) {
             // Preserve the existing minute-by-minute meat spoilage schedule.
             --tile.meat;++out.spoiled;
