@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+#error "Inherited endurance requires versioned citizen and archive persistence"
+#endif
 #ifdef PG_FAMILY_PROVISIONING_PROBE
 #error "Family provisioning requires qualified persistent rules"
 #endif
