@@ -40,7 +40,7 @@ struct Work : multi_field::Work {
         return locality(w,c);
     }
 };
-template<class Renewal>
+template<class Renewal,class Validate=decltype(&valid_population)>
 inline bool step_with_renewal(World& w,discovery::State& research,construction::State& sites,
                  storage::State& reserve,cooking::State& cooked,shelter::State& sheltered,
                  settlement::State& home,multi_field::State& farms,irrigation::State& water,
@@ -48,12 +48,12 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                  Production& p,discovery::Event& re,construction::Event& ce,std::uint64_t cadence,
                  const Renewal& renewal,freshwater::State* fish=nullptr,bool fish_balance=false,
                  const hydrology::State* network=nullptr,
-                 const shelter::ServiceSlots* shelter_slots=nullptr) noexcept {
+                 const shelter::ServiceSlots* shelter_slots=nullptr,const Validate& validate=valid_population) noexcept {
     const bool busy=research.job.active||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
     const Work policy{{research,sites,reserve,farms,home,cadence},wild,animals};
     const wildlife::MealPolicy food{{research,sites,reserve,cooked},wild,ecology,fish};
-    if(!multi_field::step_with_renewal(w,research,sites,reserve,sheltered,farms,water,p,re,ce,cadence,policy,food,renewal,shelter_slots)) return false;
+    if(!multi_field::step_with_renewal(w,research,sites,reserve,sheltered,farms,water,p,re,ce,cadence,policy,food,renewal,shelter_slots,validate)) return false;
     mark_development(w,sites,wild);
     if(policy.handler&&!policy.chosen&&!busy&&!research.job.active&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)
