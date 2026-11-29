@@ -1,6 +1,9 @@
 #pragma once
 #include "world.hpp"
 #include <algorithm>
+#ifdef PG_DAILY_SUBSISTENCE_PROBE
+#include "daily_subsistence.hpp"
+#endif
 
 namespace genesis::nutrition {
 // Provisional dimensionless stock-demand experiment, NOT a human medical
@@ -18,8 +21,12 @@ inline Demand demand(const Citizen& c,std::uint64_t tick) noexcept {
     return {4,4};
 }
 inline unsigned increment(unsigned quarters,std::uint64_t tick,std::uint64_t id) noexcept {
+    #ifdef PG_DAILY_SUBSISTENCE_PROBE
+    return daily_subsistence::increment(quarters,tick,id);
+    #else
     const unsigned phase=unsigned((tick%4+id%4)%4);
     return ((phase+1)*quarters)/4-(phase*quarters)/4;
+    #endif
 }
 inline void accrue(Citizen& c,std::uint64_t tick) noexcept {
     c.action=Action::idle;
