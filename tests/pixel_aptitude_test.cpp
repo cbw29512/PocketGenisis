@@ -28,7 +28,8 @@ int main(){
         check(a::bias(smart,options)==options,"urgent survival gate remains closed");
         auto invalid=average;invalid[0]=19;
         check(a::bias(invalid,options)==options,"invalid attribute rejected");
-        check(a::founder_roll(42,1)==a::founder_roll(42,1),"seeded repeat");
+        check(a::mortal_roll(42,1)==a::Stats{}&&a::mortal_roll(42,2)==a::Stats{},"statless founders");
+        check(a::valid(a::mortal_roll(42,3))&&a::mortal_roll(42,3)==a::mortal_roll(42,3),"seeded mortal repeat");
         Rng rng{42};std::array<unsigned,19> histogram{};
         for(unsigned n=0;n<21600;++n){
             const auto stats=a::roll(rng);
