@@ -29,7 +29,11 @@ public:
     {
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
         causes_.exceptions(std::ios::badbit|std::ios::failbit);
-        causes_<<"tick,species,initial,living,births,predation,hunted,displaced,food_only,water_only,both,unclassified,captured\n";
+        causes_<<"tick,species,initial,living,births,predation,hunted,displaced,food_only,water_only,both,unclassified,captured"
+#ifdef PG_WILDLIFE_AGE_PROBE
+                 ",juveniles,adults"
+#endif
+                 "\n";
 #endif
 #ifdef PG_ROOTED_FORAGE_PROBE
         rooted_.exceptions(std::ios::badbit|std::ios::failbit);
@@ -50,10 +54,16 @@ public:
     }
     void sample(const integrated::State& s){
         std::array<std::uint64_t,wildlife::species_count> species{};
+#ifdef PG_WILDLIFE_AGE_PROBE
+        std::array<std::uint64_t,wildlife::species_count> juveniles{};
+#endif
         std::uint64_t singles=0,pairs=0,occupied=0,fish_single=0,fish_pairs=0,forage=0;
         for(const auto& t:s.wild.tiles){
             for(std::size_t k=0;k<species.size();++k){
                 species[k]+=t.count[k];
+#ifdef PG_WILDLIFE_AGE_PROBE
+                juveniles[k]+=unsigned(t.young[k])+t.older_young[k];
+#endif
                 singles+=t.count[k]==1;pairs+=t.count[k]>=2;
             }
         }
@@ -86,7 +96,12 @@ public:
             total_births+=a.births;total_deaths+=deaths;
             causes_<<s.world.tick<<','<<names[k]<<','<<initial_[k]<<','<<species[k]<<','<<a.births<<','
                 <<a.predation<<','<<a.hunted<<','<<a.displaced<<','<<a.food<<','<<a.water<<','
-                <<a.both<<','<<a.unclassified<<','<<captured<<'\n';
+                <<a.both<<','<<a.unclassified<<','<<captured;
+#ifdef PG_WILDLIFE_AGE_PROBE
+            if(juveniles[k]>species[k])throw std::runtime_error("juvenile count exceeds population");
+            causes_<<','<<juveniles[k]<<','<<species[k]-juveniles[k];
+#endif
+            causes_<<'\n';
         }
         if(total_births!=e.births||total_deaths!=e.deaths)
             throw std::runtime_error("species aggregate ledger mismatch");
