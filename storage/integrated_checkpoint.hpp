@@ -27,7 +27,7 @@ inline constexpr std::uint32_t magic=0x49434750; // PGCI, distinct from legacy P
 #if defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
 #error "Combined tool and upkeep layout requires separate qualification"
 #elif defined(PG_BUILDING_UPKEEP_PROBE)
-inline constexpr std::uint16_t version=4;
+inline constexpr std::uint16_t version=5;
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_SHELTER_CONDITION_PROBE)
 #error "Combined experimental checkpoint layout is not qualified"
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
@@ -39,9 +39,9 @@ inline constexpr std::uint16_t version=1;
 #endif
 // Explicit test-world rules upgrade: unchanged serialized fields, new care policy.
 #if defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=6;
+inline constexpr std::uint16_t rules=8;
 #elif defined(PG_BUILDING_UPKEEP_PROBE)
-inline constexpr std::uint16_t rules=5;
+inline constexpr std::uint16_t rules=7;
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
 inline constexpr std::uint16_t rules=4;
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
