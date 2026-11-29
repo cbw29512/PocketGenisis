@@ -4,6 +4,9 @@
 #ifdef PG_BUILDING_UPKEEP_PROBE
 #include "building_upkeep.hpp"
 #endif
+#ifdef PG_SETTLED_FOUNDER_PROBE
+#include "settled_founder.hpp"
+#endif
 #ifdef PG_MANURE_PROBE
 #include "manure_work.hpp"
 #endif
@@ -20,6 +23,9 @@ struct Work : multi_field::Work {
 #ifdef PG_BUILDING_UPKEEP_PROBE
     infrastructure::Shelters* conditions{};
     infrastructure::Upkeep* upkeep{};
+#endif
+#ifdef PG_SETTLED_FOUNDER_PROBE
+    const housing::State* residences{};
 #endif
     bool operator()(World& w,Citizen& c) const noexcept {
 #ifdef PG_BUILDING_UPKEEP_PROBE
@@ -49,6 +55,10 @@ struct Work : multi_field::Work {
             }
             if(seek_work(w,research,sites,wild,animals,c,true)) return true;
         }
+#ifdef PG_SETTLED_FOUNDER_PROBE
+        if(conditions&&residences&&settled_founder::prefer_home(w,sites,*conditions,*residences,c,home))
+            return true;
+#endif
         return locality(w,c);
     }
 };
@@ -64,12 +74,18 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_BUILDING_UPKEEP_PROBE
                  ,infrastructure::Shelters* conditions=nullptr,infrastructure::Upkeep* upkeep=nullptr
 #endif
+#ifdef PG_SETTLED_FOUNDER_PROBE
+                 ,const housing::State* residences=nullptr
+#endif
                  ) noexcept {
     const bool busy=research.job.active||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
     Work policy{{research,sites,reserve,farms,home,cadence},wild,animals};
 #ifdef PG_BUILDING_UPKEEP_PROBE
     policy.conditions=conditions;policy.upkeep=upkeep;
+#endif
+#ifdef PG_SETTLED_FOUNDER_PROBE
+    policy.residences=residences;
 #endif
     const wildlife::MealPolicy food{{research,sites,reserve,cooked},wild,ecology,fish};
     if(!multi_field::step_with_renewal(w,research,sites,reserve,sheltered,farms,water,p,re,ce,cadence,policy,food,renewal,shelter_slots,validate)) return false;
