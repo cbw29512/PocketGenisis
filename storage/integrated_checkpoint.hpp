@@ -6,7 +6,11 @@
 #include <utility>
 namespace genesis::storage::integrated_checkpoint {
 inline constexpr std::uint32_t magic=0x49434750; // PGCI, distinct from legacy PGCP
+#ifdef PG_SHELTER_CONDITION_PROBE
+inline constexpr std::uint16_t version=2;
+#else
 inline constexpr std::uint16_t version=1;
+#endif
 // Explicit test-world rules upgrade: unchanged serialized fields, new care policy.
 #ifdef PG_INFANT_CARE_PROBE
 inline constexpr std::uint16_t rules=2;
@@ -22,6 +26,12 @@ template<class IO,class S,class O> void fields(IO& io,S& s,O& o) {
     world_fields<true>(io,s.world);
     integrated_ecology_fields(io,s);
     integrated_economy_fields(io,s);
+#ifdef PG_SHELTER_CONDITION_PROBE
+    for(auto& c:s.shelter_conditions){
+        io.field(c.remaining);io.field(c.completion);io.field(c.last_wear);io.field(c.last_repair);
+        io.field(c.wear);io.field(c.restored);io.field(c.wood);io.field(c.stone);
+    }
+#endif
     io.field(s.cadence);
     auto& f=s.founding;
     io.field(f.requested_seed);io.field(f.accepted_seed);io.field(f.attempts);
