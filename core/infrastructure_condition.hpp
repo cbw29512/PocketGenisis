@@ -1,5 +1,8 @@
 #pragma once
 #include "construction.hpp"
+#ifdef PG_BUILDING_UPKEEP_PROBE
+#include "population.hpp"
+#endif
 
 namespace genesis::infrastructure {
 // Shared candidate for physical condition. No new simulation tick or RNG.
