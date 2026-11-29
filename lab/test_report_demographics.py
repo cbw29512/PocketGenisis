@@ -1,10 +1,10 @@
 """Synthetic cases for the live demographic reader; no simulation required."""
-import csv
 import tempfile
 import unittest
 from pathlib import Path
 
 from lab.report_demographics import population_history, report, survival
+from lab.demographic_cohorts import cohort_evidence
 
 
 class DemographicTests(unittest.TestCase):
@@ -40,6 +40,8 @@ class DemographicTests(unittest.TestCase):
             self.assertEqual(result["mean_observed_death_age"], 0.5)
             self.assertEqual(result["oldest_living_mortal_age"], 2)
             self.assertEqual(result["last_interval"]["births"], 2)
+            self.assertEqual(result["live_birth_evidence"]["recorded_live_births"], 2)
+            self.assertEqual(result["live_birth_evidence"]["fixed_cohort_max_age"], 2)
             # A concurrent reader may see aggregate evidence before individual
             # samples have been flushed. No inferred mortality statistics.
             ledger.write_text("pixel_id,tick,birth_tick,event\n"
@@ -47,6 +49,50 @@ class DemographicTests(unittest.TestCase):
             pending = report(path, config)
             self.assertEqual(pending["individual_status"], "not_aligned_at_snapshot")
             self.assertIsNone(pending["cohort_survival"])
+
+    def test_fixed_cohort_excludes_fatal_deliveries_and_recent_births(self):
+        people = [
+            {"id": 3, "birth": 0, "last": 5, "dead": True,
+             "cause": "2", "live_birth": True, "parents": ("1", "2")},
+            {"id": 4, "birth": 0, "last": 100, "dead": False,
+             "cause": "0", "live_birth": True, "parents": ("1", "2")},
+            {"id": 5, "birth": 1, "last": 1, "dead": True,
+             "cause": "4", "live_birth": False, "parents": ("1", "2")},
+            {"id": 6, "birth": 95, "last": 100, "dead": False,
+             "cause": "0", "live_birth": True, "parents": ("1", "2")},
+        ]
+        result = cohort_evidence(people, 100, 10)
+        self.assertEqual(result["recorded_live_births"], 3)
+        self.assertEqual(result["ambiguous_fatal_deliveries"], 1)
+        self.assertEqual(result["fixed_cohort_max_age"], 5)
+        self.assertEqual(result["fixed_cohort_survival"]["1"]["eligible_births"], 2)
+        self.assertEqual(result["fixed_cohort_survival"]["5"]["eligible_births"], 2)
+        self.assertEqual(result["fixed_cohort_survival"]["1"]["survival_percent"], 50)
+        self.assertEqual(result["fixed_cohort_survival"]["5"]["survival_percent"], 50)
+        self.assertEqual(result["infant_deaths_by_cause"], {"dehydration": 1})
+        self.assertEqual(result["infant_deaths_by_parent_status"], {"both_alive": 1})
+        self.assertEqual(result["person_years"], 11.0)
+
+    def test_parent_death_same_tick_is_not_confirmed_orphaning(self):
+        people = [
+            {"id": 3, "birth": 0, "last": 200, "dead": True,
+             "cause": "3", "live_birth": True, "parents": ("1", "2")},
+            {"id": 4, "birth": 0, "last": 205, "dead": True,
+             "cause": "3", "live_birth": True, "parents": ("1", "2")},
+            {"id": 5, "birth": 199, "last": 205, "dead": True,
+             "cause": "2", "live_birth": True, "parents": ("3", "4")},
+            {"id": 6, "birth": 199, "last": 206, "dead": True,
+             "cause": "2", "live_birth": True, "parents": ("3", "4")},
+        ]
+        result = cohort_evidence(people, 210, 10)
+        self.assertEqual(result["infant_deaths_by_parent_status"],
+                         {"both_previously_dead": 1, "uncertain": 1})
+
+    def test_missing_birth_is_not_silently_counted_as_fatal_delivery(self):
+        people = [{"id": 3, "birth": 1, "last": 5, "dead": True,
+                   "cause": "2", "live_birth": False, "parents": ("1", "2")}]
+        with self.assertRaises(ValueError):
+            cohort_evidence(people, 10, 10)
 
     def test_bad_population_ledger_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

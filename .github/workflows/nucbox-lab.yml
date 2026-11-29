@@ -8,6 +8,8 @@ on:
       - 'storage/**'
       - 'tools/lab_evidence.hpp'
       - 'tools/lab_regional_statistics.hpp'
+      - 'tools/lab_disease_evidence.hpp'
+      - 'tools/lab_ecology_evidence.hpp'
       - 'core/**'
       - 'third_party/**'
       - '.github/workflows/nucbox-lab.yml'
@@ -28,6 +30,8 @@ jobs:
         run: python3 -m unittest discover -s lab -p test_pixel_biography.py
       - name: Historical cohort audit unit tests
         run: python3 -m unittest discover -s lab -p test_historical_audit.py
+      - name: Live demographic and disease evidence regression tests
+        run: python3 -m unittest lab.test_report_demographics lab.test_audit_disease
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
@@ -37,6 +41,10 @@ jobs:
           python3 -c 'import json,pathlib; p=next(pathlib.Path("results").iterdir()); rows=[json.loads(x) for x in (p/"outcomes.jsonl").read_text().splitlines()]; assert len(rows)==2 and all(r["status"]=="complete" for r in rows)'
       - name: Reconcile generated demographic evidence
         run: python3 lab/historical_audit.py results/*/
+      - name: Reconcile generated disease evidence
+        run: python3 lab/audit_disease.py results/*/
+      - name: Exercise live demographics on generated evidence
+        run: python3 lab/report_demographics.py results
       - name: Inspect founder from real generated evidence
         run: python3 lab/pixel_biography.py $(find results -name 'seed-*-natural.csv' | head -n 1) 1
       - name: Reconcile regional statistics

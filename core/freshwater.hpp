@@ -77,13 +77,23 @@ inline void migrate(const World& w,State& s,bool cold,
         // Threatened groups seek real refuge. Connected viable groups
         // may also recolonize an empty reach at breeding opportunities,
         // leaving a breeding-size source. No introduction from zero fish.
-        const bool recolonize=network&&!cold&&w.tick%3600==0&&
+        const bool recolonize=network&&!cold&&
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+                              (w.tick%3600==0||w.tick%3600==600)&&
+#else
+                              w.tick%3600==0&&
+#endif
                               from.fish>=4&&from.fish<=supported;
-        if(from.fish<=supported&&!recolonize) continue;
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+        const bool join=network&&from.fish==1&&from.fish<=supported;
+#else
+        constexpr bool join=false;
+#endif
+        if(from.fish<=supported&&!recolonize&&!join) continue;
         std::size_t best=i;unsigned room=0;
         const auto consider=[&](std::size_t j) noexcept {
             if(network&&!hydrology::connected(*network,i,j)) return;
-            if(recolonize&&s.cells[j].fish) return;
+            if((recolonize&&s.cells[j].fish)||(join&&!s.cells[j].fish)) return;
             const auto limit=support(w,s,j,cold);
             const auto occupied=unsigned(s.cells[j].fish);
             const auto free=limit>occupied?limit-occupied:0;
@@ -94,7 +104,7 @@ inline void migrate(const World& w,State& s,bool cold,
         if(y) consider(i-width);
         if(y+1<height) consider(i+width);
         if(best==i||(recolonize&&room<2)) continue;
-        const auto moved=recolonize?2u:std::min(room,unsigned(from.fish)-supported);
+        const auto moved=recolonize?2u:join?1u:std::min(room,unsigned(from.fish)-supported);
         from.fish-=moved;s.cells[best].fish+=moved;s.migrated+=moved;
     }
 }

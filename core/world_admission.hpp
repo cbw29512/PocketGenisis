@@ -98,6 +98,12 @@ inline Selection generate_candidate(World& w,terrain_probe::State& terrain,
         terrain_resources::generate(minerals,terrain,candidate);
         terrain_resources::initialize_stocks(w,terrain);
         wildlife::initialize(wild,candidate);
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+        const wildlife::TerrainHabitat habitat{terrain};
+        for(std::size_t i=0;i<wild.tiles.size();++i)
+            for(std::size_t k=0;k<wildlife::species_count;++k)
+                if(!habitat(i,k))wild.tiles[i].count[k]=0;
+#endif
         if(network) {
             hydrology::generate(*network,terrain);
             freshwater::initialize(fish,w,*network);

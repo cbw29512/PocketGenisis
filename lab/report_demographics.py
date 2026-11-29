@@ -10,6 +10,11 @@ import json
 import logging
 from pathlib import Path
 
+if __package__:
+    from .demographic_cohorts import cohort_evidence
+else:
+    from demographic_cohorts import cohort_evidence
+
 LOG = logging.getLogger(__name__)
 AGES = (1, 2, 5, 15, 18, 45, 70)
 
@@ -83,7 +88,9 @@ def individual_history(path, end, births, deaths):
                          or previous["dead"]):
             raise ValueError(f"Invalid lifetime ordering: {ident}")
         people[ident] = {"birth": birth, "last": tick, "dead": event == "death",
-                         "cause": row.get("death_cause") or "unavailable"}
+                         "cause": row.get("death_cause") or "unavailable", "id": ident,
+                         "live_birth": event == "birth" or bool(previous and previous["live_birth"]),
+                         "parents": (row.get("parent1"), row.get("parent2"))}
     dead = [p for p in people.values() if p["dead"]]
     live = [p for p in people.values() if not p["dead"]]
     # Require both files to agree at the same observation tick. If the
@@ -107,7 +114,7 @@ def report(path, config):
               "sampled_peak": peak, "last_interval": interval,
               "world_food": int(row["food"]), "world_water": int(row["water"]),
               "under2_deaths": int(row["under2_deaths"]) if "under2_deaths" in row else None,
-              "cohort_survival": None, "mean_observed_death_age": None,
+              "cohort_survival": None, "live_birth_evidence": None, "mean_observed_death_age": None,
               "oldest_living_mortal_age": None, "individual_status": "unavailable"}
     ledger = path.with_suffix(".pixels.csv")
     if not ledger.exists():
@@ -119,6 +126,7 @@ def report(path, config):
     dead = [(p["last"] - p["birth"]) / year for p in people if p["dead"]]
     live = [(p["last"] - p["birth"]) / year for p in people if not p["dead"]]
     result.update(individual_status="aligned", cohort_survival=survival(people, end, year),
+                  live_birth_evidence=cohort_evidence(people, end, year),
                   mean_observed_death_age=round(sum(dead) / len(dead), 4) if dead else None,
                   oldest_living_mortal_age=round(max(live), 4) if live else None,
                   deaths_by_age={"under1": sum(a < 1 for a in dead),
