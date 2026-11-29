@@ -146,3 +146,23 @@ adds five signed bytes and a bounded uint16 counter before alignment.
 Exact coefficients provisional, all seven attributes not yet implemented;
 no device admission. Test parent neutrality, extreme bias, actual paid
 care, no free credit, unchanged birth rolls and effective maturity.
+
+## Owner-approved aging and immortal founders
+Derived age scaling only; no new stored age, no changes to raw rolls,
+parental aptitude, nurture history, lifespan or knowledge. Founders IDs
+1 and 2 ALWAYS retain 100% of every attribute, regardless of world age;
+existing hunger, thirst, injury and fatigue rules remain, and immortality
+floor is unchanged. Mortals ages 55–69 old, 70+ ancient: physical
+strength/endurance/constitution 75/50%, perception 85/65%, intelligence
+100/90%. Dexterity/adaptability not implemented yet. Existing elder life
+stage still covers both old and ancient, so no lifecycle enum/schema
+change. Existing elder deprivation vulnerability retained and constitution
+compared to its age-matched reference. Current gathering uses current
+capacity; grandfathered holdings remain valid against lifetime capacity,
+no silent resource deletion or extra gathering above current capacity.
+Knowledge retention is unchanged, not a new teaching system. Existing
+60–80-year mortal lifespan remains. Record age scaling in Pixel evidence.
+Compare rpg-aging against rpg-parental-development, no production save
+admission. A 1,000-year target is a stress test: current lab stops at 4098
+active/8192 total history reservations, not biological extinction. Do not
+raise limits blindly, drop archives or continue from a reset world.

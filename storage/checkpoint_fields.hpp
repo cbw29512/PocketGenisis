@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_RPG_AGING_PROBE
+#error "Aging rules require qualified persistent replay and inventory semantics"
+#endif
 #ifdef PG_PARENTAL_DEVELOPMENT_PROBE
 #error "Parental development requires versioned citizen and archive persistence"
 #endif

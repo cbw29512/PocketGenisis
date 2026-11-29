@@ -17,6 +17,9 @@
 #if defined(PG_PARENTAL_DEVELOPMENT_PROBE) && !(defined(PG_RPG_BIRTH_ROLL_PROBE) && defined(PG_RPG_MATURATION_PROBE) && defined(PG_INHERITED_ENDURANCE_PROBE) && defined(PG_INHERITED_PERCEPTION_PROBE) && defined(PG_INHERITED_CONSTITUTION_PROBE) && defined(PG_INHERITED_STRENGTH_PROBE) && defined(PG_INHERITED_INTELLIGENCE_PROBE))
 #error "Parental development requires all five implemented RPG capabilities and maturity"
 #endif
+#if defined(PG_RPG_AGING_PROBE) && !defined(PG_PARENTAL_DEVELOPMENT_PROBE)
+#error "Aging treatment requires the matched parental development profile"
+#endif
 namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
     if(c.x>=width || c.y>=height || c.hunger>100 || c.thirst>100 || c.health>100 ||

@@ -25,6 +25,8 @@ inline unsigned food_capacity(const Citizen& c,std::uint64_t tick) noexcept {
     (void)tick;return food_capacity(c);
 #endif
 }
+// Validate against lifetime maximum. A declining elder can finish using
+// existing stock but cannot collect above their current capacity.
 inline bool valid(const Citizen& c) noexcept {
     return c.carried.food<=food_capacity(c)&&c.carried.water<=carried_water_capacity&&
            bool(c.carried.food)==bool(c.carried.food_until);

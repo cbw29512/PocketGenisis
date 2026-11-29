@@ -174,8 +174,28 @@ inline unsigned adjusted_potential(const Citizen& c,unsigned raw,Capability kind
     (void)c;(void)kind;return raw;
 #endif
 }
+// Age is derived, so no mutable age or loss of original stats is required.
+inline unsigned capability_percent(const Citizen& c,std::uint64_t tick,Capability kind) noexcept {
+#ifdef PG_RPG_AGING_PROBE
+    if(c.id==1||c.id==2)return 100; // Immortal founders never age.
+    const auto years=(tick>=c.birth_tick?tick-c.birth_tick:0)/ticks_per_year;
+    if(years>=55){
+        const bool ancient=years>=70;
+        if(kind==Capability::intelligence)return ancient?90:100;
+        if(kind==Capability::perception)return ancient?65:85;
+        return ancient?50:75;
+    }
+#else
+    (void)kind;
+#endif
+#ifdef PG_RPG_MATURATION_PROBE
+    return maturity_quarters(c,tick)*25;
+#else
+    (void)c;(void)tick;return 100;
+#endif
+}
 inline unsigned effective_score(const Citizen& c,unsigned raw,std::uint64_t tick,Capability kind) noexcept {
-    return developed_score(c,adjusted_potential(c,raw,kind),tick);
+    return adjusted_potential(c,raw,kind)*capability_percent(c,tick,kind)/100;
 }
 struct Pregnancy {
     std::uint64_t parent1{}, parent2{}, due_tick{};
