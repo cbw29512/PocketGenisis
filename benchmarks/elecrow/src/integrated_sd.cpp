@@ -89,6 +89,14 @@ void report(const char* label,std::uint64_t generation,int slot, unsigned saved_
         static_cast<unsigned long long>(state.world.tick),
         static_cast<unsigned>(state.world.descendant_count+2),
         static_cast<unsigned>(ESP.getFreePsram()),static_cast<unsigned>(ESP.getFreeHeap()));
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+    for(unsigned i=0;i<state.sites.implements.size();++i){
+        const auto& tool=state.sites.implements[i];
+        Serial.printf("PG_TOOL_V1 founder=%u remaining=%u crafted=%llu assisted_work=%llu\n",
+            i+1,unsigned(tool.remaining),static_cast<unsigned long long>(tool.crafted),
+            static_cast<unsigned long long>(tool.assisted));
+    }
+#endif
     Serial.print("WORLD_UUID ");
     for(auto byte:identity.uuid)Serial.printf("%02x",static_cast<unsigned>(byte));
     Serial.println();
