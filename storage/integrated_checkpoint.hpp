@@ -49,6 +49,9 @@
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
 #error "Exceptional falls require versioned checkpoint and material archive support"
 #endif
+#if defined(PG_FOOD_BATCH_PROBE) || defined(PG_FOOD_DRYING_PROBE)
+#error "Age-aware food stores and drying require versioned persistence"
+#endif
 #ifdef PG_MORTAL_FARMING_PROBE
 #error "Mortal farming requires a qualified persistent rules and schema version"
 #endif
