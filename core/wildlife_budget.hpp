@@ -8,6 +8,9 @@ inline unsigned demand(unsigned n,std::size_t k) noexcept {
 inline unsigned supported(unsigned stock,std::size_t k) noexcept {
     return stock*4/weights[k];
 }
+#ifdef PG_WILDLIFE_PARTIAL_RATION_PROBE
+#include "wildlife_ration.hpp"
+#endif
 using Shares=std::array<unsigned,species_count>;
 // Proportional stock allocation with a rotating tie order. Integer shares
 // sum to at most available stock and never exceed each group's demand.
@@ -87,10 +90,19 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
     // an early birth can consume another group's allocated share.
     for(std::size_t k=0;k<wolf;++k){
         const unsigned n=t.count[k];
+#ifdef PG_WILDLIFE_PARTIAL_RATION_PROBE
+        // Both actual allocations are consumed independently. Inadequate
+        // water does not make already available food disappear (or vice versa).
+        debit(r,out,plant_share[k],water_share[k]);
+        fully[k]=plant_share[k]>=plants[k]&&water_share[k]>=water[k];
+        const auto lost=ration_loss(n,k,plant_share[k],water_share[k],tick,i);
+        t.count[k]-=lost;out.deaths+=lost;
+#else
         const unsigned fed=std::min({n,supported(plant_share[k],k),supported(water_share[k],k)});
         debit(r,out,demand(fed,k),demand(fed,k));
         fully[k]=fed==n;
         const auto lost=loss(n,fed,tick,i,k);t.count[k]-=lost;out.deaths+=lost;
+#endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
         record_shortage(out,k,n,supported(plant_share[k],k),supported(water_share[k],k),lost);
 #endif
