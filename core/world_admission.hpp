@@ -98,6 +98,11 @@ inline Selection generate_candidate(World& w,terrain_probe::State& terrain,
         terrain_resources::generate(minerals,terrain,candidate);
         terrain_resources::initialize_stocks(w,terrain);
         wildlife::initialize(wild,candidate);
+#ifdef PG_ROOTED_FORAGE_PROBE
+        // Separate initial rooted biomass, seeded by the existing biome stock.
+        for(std::size_t i=0;i<wild.tiles.size();++i)
+            wild.tiles[i].forage_stock=std::min(wildlife::forage::limit,unsigned(w.tiles[i].food));
+#endif
 #ifdef PG_HABITAT_ECOLOGY_PROBE
         const wildlife::TerrainHabitat habitat{terrain};
         for(std::size_t i=0;i<wild.tiles.size();++i)
