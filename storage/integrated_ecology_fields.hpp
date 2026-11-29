@@ -39,6 +39,9 @@ template<class IO,class S> void integrated_economy_fields(IO& io,S& s) {
     io.field(s.knowledge.job.last_work_tick);
     io.field(s.knowledge.attempts);io.field(s.knowledge.successes);io.field(s.knowledge.failures);io.field(s.knowledge.abandoned);io.field(s.knowledge.last_opportunity);io.field(s.knowledge.last_teaching);
     for(auto& b:s.sites.sites) {io.field(b.stage);io.field(b.tile);io.field(b.owner);io.field(b.work);io.field(b.started);io.field(b.finished);io.field(b.last_work);}
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+    for(auto& tool:s.sites.implements){io.field(tool.remaining);io.field(tool.crafted);io.field(tool.assisted);}
+#endif
     io.field(s.reserve.balance);io.field(s.reserve.deposited);io.field(s.reserve.withdrawn);io.field(s.reserve.spoiled);io.field(s.reserve.assisted);
     io.field(s.cooked.meals);io.field(s.cooked.wood);io.field(s.cooked.relief);
     io.field(s.sheltered.extra_recovery);
