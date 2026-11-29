@@ -41,6 +41,9 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
 #ifdef PG_RESOURCE_MEMORY_PROBE
     resource_memory::observe(w,f);
 #endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    portable::expire(w,f);
+#endif
     accrue_needs(f,w.tick);
 #ifdef PG_FATIGUE_PROBE
     fatigue::accrue(f,w.tick);
@@ -146,6 +149,9 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     // Reserve a free action for productive work instead of random wandering.
     // Survival, care and founder reunion have already had priority.
     if(work(w,f)) return;
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    if(portable::gather(w,f))return;
+#endif
 #ifdef PG_RESOURCE_MEMORY_PROBE
     if(travel){
         const auto target=resource_memory::prepare(w,f);
