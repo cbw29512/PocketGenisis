@@ -1,5 +1,8 @@
 #pragma once
 #include "integrated_profile.hpp"
+#if defined(PG_BUILDING_UPKEEP_PROBE) && !defined(PG_SHELTER_CONDITION_PROBE)
+#error "Building upkeep requires shelter condition"
+#endif
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
 #include "exceptional_fall.hpp"
 #endif
@@ -26,6 +29,9 @@ struct State {
     shelter::State sheltered{};
 #ifdef PG_SHELTER_CONDITION_PROBE
     infrastructure::Shelters shelter_conditions{};
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    infrastructure::Upkeep upkeep{};
+#endif
 #endif
     settlement::State home{};
     multi_field::State farms{};
@@ -67,6 +73,9 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
 #endif
 #ifdef PG_SHELTER_CONDITION_PROBE
     if(!infrastructure::valid_shelters(s.shelter_conditions,s.sites,tick))return false;
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    if(!infrastructure::valid_upkeep(s.upkeep,s.shelter_conditions))return false;
+#endif
 #endif
     const auto& k=s.knowledge;
     constexpr unsigned mask=(1u<<discovery::tech_count)-1u;
@@ -188,7 +197,11 @@ private:
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
              observation_.production,observation_.discovery_event,observation_.construction_event,
-             cadence,policy,&s.fish,true,&s.drainage,shelter_budget,validate)) {
+             cadence,policy,&s.fish,true,&s.drainage,shelter_budget,validate
+#ifdef PG_BUILDING_UPKEEP_PROBE
+             ,&s.shelter_conditions,&s.upkeep
+#endif
+             )) {
             ready_=false;
             return false;
         }
