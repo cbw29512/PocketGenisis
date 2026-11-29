@@ -1,5 +1,8 @@
 #pragma once
 #include "population.hpp"
+#ifdef PG_AGE_NUTRITION_PROBE
+#include "age_nutrition.hpp"
+#endif
 #include <algorithm>
 #include <cstdlib>
 
@@ -8,6 +11,15 @@ inline void accrue_needs(Citizen& c) noexcept {
     c.action=Action::idle;
     c.hunger=static_cast<std::uint8_t>(std::min(100,c.hunger+1));
     c.thirst=static_cast<std::uint8_t>(std::min(100,c.thirst+1));
+}
+// Keep the existing one-argument primitive for legacy callers and tests.
+inline void accrue_needs(Citizen& c,std::uint64_t tick) noexcept {
+#ifdef PG_AGE_NUTRITION_PROBE
+    nutrition::accrue(c,tick);
+#else
+    (void)tick;
+    accrue_needs(c);
+#endif
 }
 inline bool urgent_need(const Citizen& c) noexcept {
     return c.hunger>=12||c.thirst>=12;
@@ -73,7 +85,7 @@ inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
                                         int radius,const CareRequests* requests=nullptr) noexcept {
     auto eligible=[&](const Citizen& c) {
         return life_stage(c,w.tick)>=LifeStage::adult&&c.health>=50&&c.personality[2]>=50&&
-               #ifdef PG_CARE_TRIAGE_PROBE
+#ifdef PG_CARE_TRIAGE_PROBE
                care_window(c,child,1)&&
 #else
                c.hunger<11&&c.thirst<11&&
@@ -110,7 +122,7 @@ inline CareRequests prepare_care(World& w) noexcept {
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
         if(life_stage(c,w.tick)!=LifeStage::infant)continue;
-        accrue_needs(c);
+        accrue_needs(c,w.tick);
         if(urgent_need(c))order[count++]=static_cast<std::uint16_t>(i);
     }
     std::sort(order.begin(),order.begin()+count,[&](auto i,auto j){
@@ -144,7 +156,7 @@ inline CareRequests prepare_care(World& w) noexcept {
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
         if(life_stage(c,w.tick)!=LifeStage::infant) continue;
-        accrue_needs(c);
+        accrue_needs(c,w.tick);
         if(!urgent_need(c)) continue;
         for(auto id:{c.parent1,c.parent2}) {
             const auto* p=live_citizen(w,id);
