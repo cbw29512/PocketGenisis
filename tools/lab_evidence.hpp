@@ -187,6 +187,11 @@ public:
 #ifdef PG_FOOD_DRYING_PROBE
         services_<<",drying_pending,dried_food,drying_fuel,drying_failed";
 #endif
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+        std::uint64_t seed_delivered=0;
+        for(const auto& crop:s.farms.crops)seed_delivered+=crop.seed_delivered;
+        services_<<','<<seed_delivered;
+#endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
         for(std::size_t i=0;i<s.world.tiles.size();++i){
