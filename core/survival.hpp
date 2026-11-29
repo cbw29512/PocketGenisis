@@ -32,6 +32,9 @@ template<class Food>
 inline ResourceTarget seek_food(const World& w,const Citizen& c,const Food&) noexcept {
     return find_resource(w,c,false);
 }
+// Optional local food policy can suppress redundant portable gathering.
+template<class Food>
+inline bool allow_portable_food(const World&,const Citizen&,const Food&) noexcept {return true;}
 template<class Work,class Food=NoReserveFood>
 inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const Work& work,const Food& reserve_food={}
 #ifdef PG_UTILITY_AI_PROBE
@@ -161,7 +164,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     // Survival, care and founder reunion have already had priority.
     if(work(w,f)) return;
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
-    if(portable::gather(w,f))return;
+    if(portable::gather(w,f,allow_portable_food(w,f,reserve_food)))return;
 #endif
 #ifdef PG_RESOURCE_MEMORY_PROBE
     if(travel){
