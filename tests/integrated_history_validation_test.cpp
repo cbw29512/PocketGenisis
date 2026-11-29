@@ -1,5 +1,5 @@
 #include "../core/integrated_world.hpp"
-#include "../storage/integrated_archive_replay.hpp"
+#include "../storage/integrated_archive_checkpoint.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -66,7 +66,24 @@ int main(){
         check(integrated::valid_with_population(advanced->state(),validate),"replayed world and ancestry valid");
         check(!advanced->step(60),"external owner cannot use legacy tick path");
         check(w.tick==25*ticks_per_year,"origin unchanged");
-        std::cout<<"PASS integrated external history replay above 512 identities\n";
+        namespace codec=storage::integrated_archive;
+        storage::world_identity::Uuid entropy{};entropy[0]=42;
+        const auto id=storage::world_identity::make(entropy,123,false);
+        const auto bytes=codec::encode(id,advanced->state(),advanced->observation(),index,7);
+        auto recovered=codec::decode(bytes,id,index);
+        check(recovered.simulation&&recovered.generation==7&&recovered.prefix==576,"archive envelope decoded");
+        check(codec::encode(id,recovered.simulation->state(),recovered.simulation->observation(),index,7)==bytes,
+              "archive roundtrip exact bytes");
+        auto foreign=id;foreign.uuid[0]^=1;
+        check(!codec::decode(bytes,foreign,index).simulation,"same seed foreign UUID rejected");
+        ++index.records[100].citizen.personality[0];
+        check(!codec::decode(bytes,id,index).simulation,"same seed/count altered history rejected");
+        --index.records[100].citizen.personality[0];
+        auto corrupt=bytes;corrupt.back()^=1;
+        check(!codec::decode(corrupt,id,index).simulation,"torn checkpoint rejected");
+        index.records.pop_back();
+        check(!codec::decode(bytes,id,index).simulation,"missing archive prefix rejected");
+        std::cout<<"PASS integrated external history replay and checkpoint binding above 512 identities\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }
