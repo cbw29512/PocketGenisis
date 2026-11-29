@@ -48,7 +48,12 @@ inline unsigned prey_food(WildlifeTile& t,unsigned wanted,Totals& out,unsigned p
         const auto k=(j+phase)%wolf;
 #endif
         const auto kills=std::min(unsigned(t.count[k]),(wanted-obtained+yield[k]-1)/yield[k]);
-        t.count[k]-=kills;obtained+=kills*yield[k];out.predation+=kills;out.deaths+=kills;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        condition::remove(t,k,kills);
+#else
+        t.count[k]-=kills;
+#endif
+        obtained+=kills*yield[k];out.predation+=kills;out.deaths+=kills;
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
         out.by_species[k].predation+=kills;
 #endif
@@ -85,10 +90,35 @@ inline void debit_plant(WildlifeTile& t,Tile& r,Totals& out,std::size_t k,unsign
 }
 #endif
 inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::size_t i) noexcept {
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+    // A ration is first spent on maintenance; real excess can rebuild
+    // bounded body reserves. Both food and water are independently finite.
+    const auto settle=[&](std::size_t k,unsigned food,unsigned drink) noexcept {
+        const unsigned n=t.count[k],need=n*weights[k];
+        const auto f=condition::balance(t.food_reserve[k],food,need,condition::food_pulses);
+        const auto h=condition::balance(t.water_reserve[k],drink,need,condition::water_pulses);
+        const auto lost=condition::mortality(std::max(f,h),weights[k],tick,i,k);
+        condition::remove(t,k,lost);out.deaths+=lost;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        auto& e=out.by_species[k];
+        if(f&&h)e.both+=lost;
+        else if(f)e.food+=lost;
+        else if(h)e.water+=lost;
+        else e.unclassified+=lost;
+#endif
+        return !f&&!h;
+    };
+#endif
     Shares plants{},water{},fully{};
     for(std::size_t k=0;k<species_count;++k){
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        const auto need=t.count[k]*weights[k];
+        water[k]=condition::request(need,t.water_reserve[k],condition::water_pulses);
+        if(k<wolf)plants[k]=condition::request(need,t.food_reserve[k],condition::food_pulses);
+#else
         water[k]=demand(t.count[k],k);
         if(k<wolf)plants[k]=water[k];
+#endif
     }
     const auto phase=unsigned((tick/600+i)%species_count);
 #ifdef PG_ROOTED_FORAGE_PROBE
@@ -106,6 +136,10 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
     // All existing herbivores feed before births. Neither species order nor
     // an early birth can consume another group's allocated share.
     for(std::size_t k=0;k<wolf;++k){
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        debit_plant(t,r,out,k,plant_share[k],water_share[k]);
+        fully[k]=settle(k,plant_share[k],water_share[k]);
+#else
         const unsigned n=t.count[k];
 #ifdef PG_WILDLIFE_PARTIAL_RATION_PROBE
         // Both actual allocations are consumed independently. Inadequate
@@ -131,9 +165,17 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
         record_shortage(out,k,n,supported(plant_share[k],k),supported(water_share[k],k),lost);
 #endif
+#endif
     }
     for(std::size_t j=0;j<2;++j){
         const auto k=wolf+(j+phase)%2;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        const auto wanted=condition::request(t.count[k]*weights[k],t.food_reserve[k],condition::food_pulses);
+        const auto hunted=prey_food(t,wanted,out,phase);
+        const auto plants_eaten=k==bear?std::min(wanted-hunted,unsigned(r.food)):0;
+        debit(r,out,plants_eaten,water_share[k]);
+        fully[k]=settle(k,hunted+plants_eaten,water_share[k]);
+#else
         const unsigned n=t.count[k],can_water=std::min(n,supported(water_share[k],k));
         const auto wanted=demand(can_water,k);
         const auto hunted=prey_food(t,wanted,out,phase);
@@ -147,6 +189,7 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         // shortage below that demand is observable; beyond it is unknown.
         record_shortage(out,k,n,hunted+plants_eaten<wanted?fed:n,can_water,lost);
 #endif
+#endif
     }
     // Preserve existing breeding opportunities. Populations may boom or
     // crash: recruitment is limited by current actual food/water only,
@@ -155,6 +198,11 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         const auto k=(j+phase)%species_count;
         const unsigned n=t.count[k];
         if(!fully[k]||n<2||!breeding_due(k,tick,i))continue;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        // Reproduction requires current energetic condition, not merely
+        // the absence of an uncovered deficit on this feeding pulse.
+        if(t.food_reserve[k]<n*weights[k]||t.water_reserve[k]<n*weights[k])continue;
+#endif
         unsigned wanted=std::min(candidate_offspring(n,group_limit,k),
                                  supported(r.water,k));
         if(k<wolf)wanted=std::min(wanted,supported(
