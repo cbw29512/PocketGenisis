@@ -20,7 +20,11 @@ namespace c=genesis::storage::identified_checkpoint;
 namespace w=genesis::storage::world_identity;
 namespace m=genesis::storage::identity_manifest;
 namespace a=genesis::storage::autosave;
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+constexpr char directory[]="/sd/pg-world-stone-tools-v1";
+#else
 constexpr char directory[]="/sd/pg-world-test-v1";
+#endif
 constexpr std::uint64_t cadence=60;
 std::unique_ptr<genesis::integrated::Simulation> sim;
 w::Identity identity{};
