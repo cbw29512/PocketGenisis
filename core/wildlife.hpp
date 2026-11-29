@@ -89,6 +89,13 @@ inline bool valid(const Wildlife& state) noexcept {
         if(tile.forage_stock>forage::limit)return false;
 #endif
         for(auto count:tile.count) if(count>group_limit) return false;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        for(std::size_t k=0;k<species_count;++k){
+            const auto need=tile.count[k]*ration_weights[k];
+            if(tile.food_reserve[k]>need*condition::food_pulses||
+               tile.water_reserve[k]>need*condition::water_pulses)return false;
+        }
+#endif
     }
     return true;
 }
