@@ -28,6 +28,9 @@ int main(){
         auto& t=w->tiles[30*width+50];t.food=30;t.water=0;
         check(portable::gather(*w,a)&&t.food==29&&skills::experience(a.skills,id)==100,"real practice");
         check(!portable::gather(*w,a)&&skills::experience(a.skills,id)==100,"no duplicate XP");
+        skills::find(a.skills,id)->remainder=1;
+        check(!skills::valid(a.skills),"untrained skill cannot bank a bonus");
+        skills::find(a.skills,id)->remainder=0;
         check(skills::award(a.skills,id,60000)&&skills::level(skills::experience(a.skills,id))==5,"master cap");
         auto* entry=skills::find(a.skills,id);entry->remainder=15;
         a.action=Action::idle;

@@ -20,7 +20,7 @@ inline bool valid(const Book& b) noexcept {
     for(unsigned i=0;i<b.size();++i){
         const auto& e=b[i];
         if(e.id==Id::none){if(e.xp||e.remainder)return false;empty=true;continue;}
-        if(empty||!enabled(e.id)||!e.xp||e.xp>max_xp||e.remainder>=20)return false;
+        if(empty||!enabled(e.id)||!e.xp||e.xp>max_xp||e.remainder>=20||(!level(e.xp)&&e.remainder))return false;
         for(unsigned j=0;j<i;++j)if(b[j].id==e.id)return false;
     }
     return true;

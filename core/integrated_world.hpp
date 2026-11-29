@@ -71,6 +71,9 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        !terrain_resources::valid(s.minerals)||!wildlife::valid(s.wild)||
        !freshwater::valid(s.fish)||!multi_field::valid(s.farms)||
        !livestock::valid(s.animals)) return false;
+    #ifdef PG_PORTABLE_SUPPLIES_PROBE
+    if(!portable::valid_ledger(s.world))return false;
+    #endif
     if(!storage::valid(s.reserve)||!cooking::valid(s.cooked)||
        !settlement::valid(s.home)||!irrigation::valid(s.water)) return false;
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE

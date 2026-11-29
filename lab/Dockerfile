@@ -66,6 +66,8 @@ RUN lab-world-skills 42 43200 60 >/tmp/skills.csv && rm /tmp/skills.csv
 ARG SOURCE_REV=unknown
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py
+COPY lab/audit_millennium.py lab/test_audit_millennium.py /opt/lab-audit/
+RUN cd /opt/lab-audit && python3 -B -m unittest -v test_audit_millennium
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER 65534:65534
 ENTRYPOINT ["python3","/opt/lab-run.py"]
