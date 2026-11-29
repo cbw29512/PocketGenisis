@@ -1,0 +1,79 @@
+#pragma once
+#include "world.hpp"
+#include <algorithm>
+#include <cstdlib>
+
+namespace genesis::exceptional {
+// Isolated first candidate: local fall and stock damage, not an impact
+// physics or extinction model. Annual world-wide opportunities, not per Pixel.
+enum class Kind : std::uint8_t { none, fragment, damaging_fall };
+struct Event {
+    Kind kind{};
+    std::uint64_t tick{};
+    std::uint16_t tile{}, delivered{};
+    std::uint64_t food_lost{},wood_lost{};
+};
+struct State {
+    // Separate finite surface material: never overwrite an existing ore seam.
+    std::array<std::uint32_t,std::size_t(width)*height> meteoritic_iron{};
+    std::uint64_t evaluated_year{},events{},delivered{},food_lost{},wood_lost{};
+};
+// Provisional fictional frequency: exactly 1/1000 combined per annual
+// opportunity, one twentieth of those damaging. Not Earth-calibrated.
+inline Event propose(std::uint64_t seed,std::uint64_t year) noexcept {
+    if(!year||year>std::numeric_limits<std::uint64_t>::max()/ticks_per_year)return {};
+    Rng rng{seed^UINT64_C(0x4d4554454f523031)};
+    Rng opportunity{rng.next()^year};
+    std::uint32_t roll{},tile{},units{};
+    opportunity.bounded(20000,roll);
+    if(roll>=20)return {};
+    opportunity.bounded(width*height,tile);
+    opportunity.bounded(8,units);
+    return {roll==0?Kind::damaging_fall:Kind::fragment,year*ticks_per_year,
+            static_cast<std::uint16_t>(tile),static_cast<std::uint16_t>(units+1),0,0};
+}
+inline bool valid(const State& state,std::uint64_t tick) noexcept {
+    if(state.evaluated_year!=tick/ticks_per_year||state.events>state.evaluated_year||
+       state.delivered<state.events||(state.delivered/8>state.events||
+        (state.delivered/8==state.events&&state.delivered%8)))return false;
+    std::uint64_t total=0;
+    for(auto amount:state.meteoritic_iron)total+=amount;
+    // No extraction yet. Require complete conservation of externally delivered stock.
+    return total==state.delivered;
+}
+inline bool advance(World& world,State& state,Event& event) noexcept {
+    event={};
+    const auto year=world.tick/ticks_per_year;
+    if(year==state.evaluated_year)return true;
+    if(year!=state.evaluated_year+1||world.tick%ticks_per_year)return false;
+    auto candidate=propose(world.seed,year);
+    if(candidate.kind==Kind::none){state.evaluated_year=year;return true;}
+    auto& material=state.meteoritic_iron[candidate.tile];
+    if(material>std::numeric_limits<std::uint32_t>::max()-candidate.delivered||
+       state.delivered>std::numeric_limits<std::uint64_t>::max()-candidate.delivered)return false;
+    // The current candidate damages only standing food and wood stocks.
+    // No implicit casualty, crater, climate, wildlife or building simulation.
+    if(candidate.kind==Kind::damaging_fall){
+        const int cx=candidate.tile%width,cy=candidate.tile/width;
+        for(int y=std::max(0,cy-2);y<=std::min(int(height)-1,cy+2);++y)
+            for(int x=std::max(0,cx-2);x<=std::min(int(width)-1,cx+2);++x){
+                if(std::abs(x-cx)+std::abs(y-cy)>2)continue;
+                const auto& stock=world.tiles[y*width+x];
+                candidate.food_lost+=stock.food/2;
+                candidate.wood_lost+=stock.wood/2;
+            }
+        if(state.food_lost>std::numeric_limits<std::uint64_t>::max()-candidate.food_lost||
+           state.wood_lost>std::numeric_limits<std::uint64_t>::max()-candidate.wood_lost)return false;
+        for(int y=std::max(0,cy-2);y<=std::min(int(height)-1,cy+2);++y)
+            for(int x=std::max(0,cx-2);x<=std::min(int(width)-1,cx+2);++x){
+                if(std::abs(x-cx)+std::abs(y-cy)>2)continue;
+                auto& stock=world.tiles[y*width+x];
+                stock.food-=stock.food/2;stock.wood-=stock.wood/2;
+            }
+    }
+    material+=candidate.delivered;state.delivered+=candidate.delivered;
+    ++state.events;state.evaluated_year=year;
+    state.food_lost+=candidate.food_lost;state.wood_lost+=candidate.wood_lost;
+    event=candidate;return true;
+}
+}
