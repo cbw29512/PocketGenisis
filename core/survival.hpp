@@ -44,6 +44,11 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     const bool founder=is_founder(f);
     const bool travel=founder_can_travel(f,w.tick);
     if(urgent) {
+#ifdef PG_CARE_TRIAGE_PROBE
+        // A successful actual care debit spends this action; if no supply
+        // is available or the caregiver is stressed, ordinary survival wins.
+        if(dependent&&give_care(w,f,dependent,reserve_food))return;
+#endif
         if(consume_with_reserve(w,f,f,water,reserve_food)) return;
         auto target=water?find_resource(w,f.x,f.y,true):seek_food(w,f,reserve_food);
         if(target.found&&travel) { move_toward(f,target.x,target.y);return; }
