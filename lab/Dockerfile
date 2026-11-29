@@ -6,7 +6,9 @@ COPY third_party/ third_party/
 COPY tools/lab_world.cpp tools/lab_evidence.hpp tools/
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world && \
     g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-care
-# Exercise both binaries and verify repeatable baseline metrics before deployment.
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_SHELTER_CONDITION_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-shelter
+RUN lab-world-shelter 42 120 60 > /tmp/shelter.csv && rm /tmp/shelter.csv
+# Exercise both baseline and care binaries and verify repeatable baseline metrics before deployment.
 RUN lab-world 42 120 60 > /tmp/a.csv && lab-world 42 120 60 > /tmp/b.csv && cmp /tmp/a.csv /tmp/b.csv && lab-world-care 42 120 60 > /tmp/c.csv && rm /tmp/a.csv /tmp/b.csv /tmp/c.csv
 ARG SOURCE_REV=unknown
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
