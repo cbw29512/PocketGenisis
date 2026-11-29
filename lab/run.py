@@ -49,7 +49,8 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "wildlife-movement": "/usr/local/bin/lab-world-movement",
             "wildlife-clock": "/usr/local/bin/lab-world-clock",
             "wildlife-prey": "/usr/local/bin/lab-world-prey",
-            "winter-forage": "/usr/local/bin/lab-world-winter"}
+            "winter-forage": "/usr/local/bin/lab-world-winter",
+            "wildlife-ration": "/usr/local/bin/lab-world-ration"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
