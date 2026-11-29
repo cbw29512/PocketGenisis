@@ -2,6 +2,7 @@
 #include "../core/integrated_world.hpp"
 #include "lab_evidence.hpp"
 #include "lab_nature_control.hpp"
+#include "lab_horizon.hpp"
 #include "../core/admission_headroom.hpp"
 #include <algorithm>
 #include <iostream>
@@ -47,10 +48,12 @@ static void row(const integrated::State& s,std::uint64_t requested,std::size_t p
 }
 int main(int argc,char** argv){
     try{
-        if(argc!=4&&argc!=6&&argc!=7)throw std::runtime_error("usage: lab-world SEED TICKS RESEARCH_CADENCE [SITE EVIDENCE_PREFIX [nature-only]]");
-        if(argc==7&&std::string(argv[6])!="nature-only")throw std::runtime_error("unknown control mode");
+        if(argc!=4&&argc!=6&&argc!=7&&argc!=8)throw std::runtime_error("usage: lab-world SEED TICKS RESEARCH_CADENCE [SITE EVIDENCE_PREFIX [nature-only [SAMPLE_TICKS]]]");
+        if(argc>=7&&std::string(argv[6])!="nature-only")throw std::runtime_error("unknown control mode");
         const auto seed=number(argv[1]),end=number(argv[2]),cadence=number(argv[3]);
-        if(!end||end>10000*ticks_per_year||!cadence)
+        const bool nature=argc>=7;
+        const auto sample_ticks=argc==8?number(argv[7]):lab::default_sample_ticks;
+        if(!lab::horizon_valid(end,nature)||!cadence||!lab::sample_valid(sample_ticks))
             throw std::runtime_error("invalid tick or cadence limit");
         auto sim=std::make_unique<integrated::Simulation>();
         if(!sim->create(seed))throw std::runtime_error("founding rejected");
@@ -59,7 +62,7 @@ int main(int argc,char** argv){
             if(!lab::start_in(sim,argv[4])){
                 std::cerr<<"LAB site unavailable: "<<argv[4]<<'\n';return 4;
             }
-            if(argc==7)return lab::nature_only(sim->state(),seed,end,argv[5]);
+            if(nature)return lab::nature_only(sim->state(),seed,end,argv[5],sample_ticks);
             evidence=std::make_unique<lab::Evidence>(argv[5],sim->state(),argv[4]);
         }
         std::cerr<<"LAB profile active="<<descendant_capacity+2
