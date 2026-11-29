@@ -30,7 +30,7 @@ struct NoDiscretionaryWork {
 // sources can participate in the same bounded nearest-tile query.
 template<class Food>
 inline ResourceTarget seek_food(const World& w,const Citizen& c,const Food&) noexcept {
-    return find_resource(w,c.x,c.y,false);
+    return find_resource(w,c,false);
 }
 template<class Work,class Food=NoReserveFood>
 inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const Work& work,const Food& reserve_food={}
@@ -70,13 +70,13 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
         if(dependent&&give_care(w,f,dependent,reserve_food))return;
 #endif
         if(consume_with_reserve(w,f,f,water,reserve_food)) return;
-        auto target=water?find_resource(w,f.x,f.y,true):seek_food(w,f,reserve_food);
+        auto target=water?find_resource(w,f,true):seek_food(w,f,reserve_food);
         if(target.found&&travel) { move_toward(f,target.x,target.y);return; }
         // A missing primary resource must not prevent meeting another urgent need.
         const bool secondary_urgent=(water?f.hunger:f.thirst)>=12;
         if(secondary_urgent) {
             if(consume_with_reserve(w,f,f,!water,reserve_food)) return;
-            target=!water?find_resource(w,f.x,f.y,true):seek_food(w,f,reserve_food);
+            target=!water?find_resource(w,f,true):seek_food(w,f,reserve_food);
             if(target.found&&travel) { move_toward(f,target.x,target.y);return; }
         }
 #ifdef PG_RESOURCE_MEMORY_PROBE
@@ -118,9 +118,9 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
             move_toward(f,dependent->x,dependent->y);return;
         }
         const bool water_needed=dependent->thirst>=dependent->hunger;
-        auto target=water_needed?find_resource(w,f.x,f.y,true):seek_food(w,f,reserve_food);
+        auto target=water_needed?find_resource(w,f,true):seek_food(w,f,reserve_food);
         if(!target.found&&(water_needed?dependent->hunger:dependent->thirst)>=12)
-            target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f.x,f.y,true);
+            target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f,true);
         if(target.found){
             move_toward(f,target.x,target.y);
             // One adjacent transport step, no teleport or extra consumption.
