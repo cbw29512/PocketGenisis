@@ -6,7 +6,7 @@ namespace genesis::infrastructure {
 // A successful local repair may establish responsibility for one hut.
 // Separate last repairer provenance lives in Upkeep.
 struct Responsibility {
-    std::uint64_t manager{},since{},assignments{},vacancies{};
+    std::uint64_t manager{},since{},last_near{},assignments{},vacancies{};
 };
 using Responsibilities=std::array<Responsibility,construction::site_count>;
 inline bool manager_eligible(const World& w,const discovery::State& knowledge,
@@ -23,7 +23,8 @@ inline bool valid_responsibilities(const World& w,const discovery::State& knowle
     for(unsigned k=0;k<roles.size();++k){
         const auto& role=roles[k];
         if(role.vacancies>role.assignments||role.assignments-role.vacancies!=unsigned(role.manager!=0)||
-           bool(role.manager)!=bool(role.since)||role.since>w.tick)return false;
+           bool(role.manager)!=bool(role.since)||bool(role.manager)!=bool(role.last_near)||
+           role.since>role.last_near||role.last_near>w.tick)return false;
         if(!conditions[k].completion&&(role.manager||role.assignments))return false;
         if(role.manager){
             if(role.since<conditions[k].completion||
@@ -46,10 +47,10 @@ inline void reconcile_roles(const World& w,const discovery::State& knowledge,
             const auto* c=live_citizen(w,role.manager);
             const auto tile=sites.sites[k].tile;
             const auto d=std::abs(int(c->x)-int(tile%width))+std::abs(int(c->y)-int(tile/width));
-            const auto last=std::max(role.since,conditions[k].last_repair);
-            release=d>8&&w.tick>=last&&w.tick-last>=absence_grace;
+            if(d<=8)role.last_near=w.tick;
+            release=d>8&&w.tick>=role.last_near&&w.tick-role.last_near>=absence_grace;
         }
-        if(release){role.manager=0;role.since=0;++role.vacancies;}
+        if(release){role.manager=0;role.since=0;role.last_near=0;++role.vacancies;}
     }
 }
 // Only called after actual successful repair. A helper does not displace
@@ -64,7 +65,7 @@ inline bool accept_responsibility(const World& w,const discovery::State& knowled
        construction::location(worker)!=sites.sites[k].tile||
        !manager_eligible(w,knowledge,sites,conditions,k,worker.id))return false;
     for(const auto& role:roles)if(role.manager==worker.id)return false;
-    auto& role=roles[k];role.manager=worker.id;role.since=w.tick;++role.assignments;
+    auto& role=roles[k];role.manager=worker.id;role.since=w.tick;role.last_near=w.tick;++role.assignments;
     return true;
 }
 }
