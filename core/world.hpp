@@ -35,6 +35,10 @@ struct Citizen {
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     std::uint8_t reproductive_drive{};
 #endif
+#ifdef PG_MORTAL_FARMING_PROBE
+    // Observed plant/tend/harvest lessons; no inherited or global knowledge.
+    std::uint8_t farming_lessons{};
+#endif
     Action action{Action::idle};
     std::uint64_t parent1{}, parent2{}, birth_tick{};
     std::uint64_t guardian_id{}, guardian_since_tick{};
