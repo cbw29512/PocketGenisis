@@ -6,6 +6,10 @@
 namespace genesis {
 struct Production {
     std::uint64_t food{}, water{}, wood{};
+#ifdef PG_LAND_WATER_BUDGET_PROBE
+    // Transient per-renewal fluxes; not new per-tile or persistent state.
+    std::uint64_t water_incoming{},water_evaporated{},water_overflow{};
+#endif
 };
 // Natural cap only limits new production; it does not destroy existing stock.
 inline unsigned renew_stock(std::uint16_t& stock,unsigned amount,unsigned cap=100) noexcept {
