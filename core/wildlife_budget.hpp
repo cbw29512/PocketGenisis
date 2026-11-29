@@ -112,6 +112,9 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         return !f&&!h;
     };
 #endif
+#ifdef PG_WILDLIFE_AGE_PROBE
+    for(std::size_t k=0;k<species_count;++k)age::mature(t,k,tick);
+#endif
     Shares plants{},water{},fully{};
 #ifdef PG_WILDLIFE_ACCESS_PROBE
     Shares maintenance{},food_urgent{},water_urgent{};
@@ -224,7 +227,12 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         // the absence of an uncovered deficit on this feeding pulse.
         if(t.food_reserve[k]<n*weights[k]||t.water_reserve[k]<n*weights[k])continue;
 #endif
-        unsigned wanted=std::min(candidate_offspring(n,group_limit,k),
+        unsigned wanted=std::min(
+#ifdef PG_WILDLIFE_AGE_PROBE
+                                 age::recruits(age::adults(t,k),group_limit-n,k,tick,i),
+#else
+                                 candidate_offspring(n,group_limit,k),
+#endif
                                  supported(r.water,k));
         if(k<wolf)wanted=std::min(wanted,supported(
 #ifdef PG_ROOTED_FORAGE_PROBE
@@ -249,6 +257,9 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         }
         else {prey_food(t,cost,out,phase);debit(r,out,0,cost);}
         t.count[k]+=wanted;out.births+=wanted;
+#ifdef PG_WILDLIFE_AGE_PROBE
+        t.young[k]+=wanted;
+#endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
         out.by_species[k].births+=wanted;
 #endif
