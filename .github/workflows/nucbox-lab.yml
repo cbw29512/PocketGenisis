@@ -53,6 +53,10 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/water_budget_test.cpp -o /tmp/water-budget-test && /tmp/water-budget-test
       - name: Verify integrated water budget and species accounting
         run: python3 lab/run_species_audit.py /tmp/water-budget-evidence --years 1 --seeds 43 --profiles waterbudget --arms nature civilization --workers 2
+      - name: Verify separate rooted forage and movement
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_rooted_forage_test.cpp -o /tmp/wildlife-forage-test && /tmp/wildlife-forage-test
+      - name: Verify integrated rooted forage and species accounting
+        run: python3 lab/run_species_audit.py /tmp/forage-evidence --years 1 --seeds 43 --profiles forage --arms nature civilization --workers 2
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
