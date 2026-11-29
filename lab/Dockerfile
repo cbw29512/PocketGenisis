@@ -3,7 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends g++ python3 && 
 WORKDIR /src
 COPY core/ core/
 COPY third_party/ third_party/
-COPY tools/lab_world.cpp tools/lab_evidence.hpp tools/
+COPY tools/lab_world.cpp tools/lab_evidence.hpp tools/lab_regional_statistics.hpp tools/
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world && \
     g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-care
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_SHELTER_CONDITION_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-shelter
