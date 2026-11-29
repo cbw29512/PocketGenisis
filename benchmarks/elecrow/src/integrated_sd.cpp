@@ -21,7 +21,7 @@ namespace w=genesis::storage::world_identity;
 namespace m=genesis::storage::identity_manifest;
 namespace a=genesis::storage::autosave;
 #if defined(PG_BUILDING_UPKEEP_PROBE)
-constexpr char directory[]="/sd/pg-world-upkeep-v1";
+constexpr char directory[]="/sd/pg-world-upkeep-v2";
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
 constexpr char directory[]="/sd/pg-world-stone-tools-v1";
 #else
@@ -106,6 +106,10 @@ void report(const char* label,std::uint64_t generation,int slot, unsigned saved_
         Serial.printf("PG_UPKEEP_V1 slot=%u condition=%u last_worker=%llu repair_tick=%llu repairs=%llu\n",
             i,condition.remaining,static_cast<unsigned long long>(state.upkeep.last_worker[i]),
             static_cast<unsigned long long>(condition.last_repair),static_cast<unsigned long long>(condition.wood));
+        const auto& role=state.upkeep.roles[i];
+        Serial.printf("PG_MANAGER_V1 slot=%u manager=%llu since=%llu assignments=%llu vacancies=%llu\n",
+            i,static_cast<unsigned long long>(role.manager),static_cast<unsigned long long>(role.since),
+            static_cast<unsigned long long>(role.assignments),static_cast<unsigned long long>(role.vacancies));
     }
 #endif
     Serial.print("WORLD_UUID ");
