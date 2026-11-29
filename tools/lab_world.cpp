@@ -16,6 +16,9 @@ static std::uint64_t number(const char* value) {
 }
 static void row(const integrated::State& s,std::uint64_t requested,std::size_t peak,const char* status) {
     const auto& w=s.world;
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    if(!portable::valid_ledger(w))throw std::runtime_error("portable supply conservation failed");
+#endif
     const auto headroom=admission_headroom(w);
     std::array<std::uint64_t,7> causes{};
     std::array<std::uint64_t,5> stages{};
