@@ -58,13 +58,19 @@ struct NoReserveFood {
 template<class Food>
 inline bool preferred_food(World&,Citizen&,const Citizen&,const Food&) noexcept {return false;}
 template<class Food>
-inline bool consume_with_reserve(World& w,Citizen& recipient,const Citizen& provider,
+inline bool consume_with_reserve(World& w,Citizen& recipient,Citizen& provider,
                                  bool water,const Food& reserve) noexcept {
     if(!water&&preferred_food(w,recipient,provider,reserve)) {
         reserve.after_food(w,recipient,provider);return true;
     }
-    if(!consume_resource(w,recipient,provider.x,provider.y,water)&&
-       (water||!reserve(w,recipient,provider))) return false;
+    if(!consume_resource(w,recipient,provider.x,provider.y,water)){
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+        if(portable::take(w,recipient,provider,water)){
+            satisfy_need(recipient,water);return true;
+        }
+#endif
+        if(water||!reserve(w,recipient,provider))return false;
+    }
     // Exactly one successful food debit precedes any optional cooking benefit.
     if(!water) reserve.after_food(w,recipient,provider);
     return true;
