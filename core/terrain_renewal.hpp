@@ -48,8 +48,18 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
     if(policy.forage_state&&policy.crops(i)&&!policy.wild.developed[i]){
         auto& stock=policy.forage_state->tiles[i].forage_stock;
         // Reuse current seasonal and weather-adjusted vegetation production.
-        policy.forage_state->forage_grown+=wildlife::forage::renew(stock,profile.food,
-            growth(food,regional_weather::modify(profile.food,conditions.food),tick,i));
+        auto amount=growth(food,regional_weather::modify(profile.food,conditions.food),tick,i);
+#ifdef PG_LUSH_FOUNDING_PROBE
+        // Existing winter browse candidate, now applied to rooted plants
+        // instead of creating human-edible food. Stock remains exhaustible.
+        if(!food){
+            using B=terrain_probe::Biome;
+            const auto b=policy.terrain.cells[i].biome;
+            const unsigned winter=b==B::forest?35:b==B::lowland?20:b==B::grassland?10:0;
+            amount=growth(1,regional_weather::modify(winter,conditions.food),tick,i);
+        }
+#endif
+        policy.forage_state->forage_grown+=wildlife::forage::renew(stock,profile.food,amount);
     }
 #endif
     if(policy.crops(i)) {
