@@ -1,0 +1,1476 @@
+{
+  "schema": 1,
+  "kind": "design_only",
+  "notes": "Candidate causal dependencies, not universal history, runtime unlocks or calibrated durations. Each prerequisite requires actual locally retained know-how or capability as specified by a future mechanic contract. Legacy discoveries remain separate.",
+  "nodes": [
+    {
+      "id": "food_identification",
+      "name": "Edible food identification",
+      "family": "primitive",
+      "domain": "survival",
+      "requires": [],
+      "evidence": "Repeated safe consumption and observed outcomes",
+      "status": "planned"
+    },
+    {
+      "id": "water_sources",
+      "name": "Water source recognition",
+      "family": "primitive",
+      "domain": "survival",
+      "requires": [],
+      "evidence": "Actual successful local water collection across conditions",
+      "status": "planned"
+    },
+    {
+      "id": "stone_tools",
+      "name": "Stone tools",
+      "family": "primitive",
+      "domain": "materials",
+      "requires": [],
+      "evidence": "Manufacture and use cutting flakes from available stone",
+      "status": "planned"
+    },
+    {
+      "id": "fire",
+      "name": "Controlled fire",
+      "family": "primitive",
+      "domain": "energy",
+      "requires": [],
+      "evidence": "Sustain a hearth using real fuel and ignition",
+      "status": "planned"
+    },
+    {
+      "id": "oral_teaching",
+      "name": "Oral instruction",
+      "family": "primitive",
+      "domain": "knowledge",
+      "requires": [],
+      "evidence": "One learner reproduces an observed task",
+      "status": "planned"
+    },
+    {
+      "id": "shelter",
+      "name": "Basic shelter",
+      "family": "primitive",
+      "domain": "survival",
+      "requires": [
+        "stone_tools"
+      ],
+      "evidence": "Construct a local shelter with measured protection",
+      "status": "planned"
+    },
+    {
+      "id": "cooking",
+      "name": "Cooking",
+      "family": "primitive",
+      "domain": "food",
+      "requires": [
+        "fire"
+      ],
+      "evidence": "Consume fuel and cook actual food",
+      "status": "planned"
+    },
+    {
+      "id": "wound_care",
+      "name": "Basic wound care",
+      "family": "primitive",
+      "domain": "health",
+      "requires": [
+        "food_identification"
+      ],
+      "evidence": "Apply observed treatment and track recovery",
+      "status": "planned"
+    },
+    {
+      "id": "pigments",
+      "name": "Pigment preparation",
+      "family": "primitive",
+      "domain": "culture",
+      "requires": [
+        "stone_tools"
+      ],
+      "evidence": "Collect and process actual colored material",
+      "status": "planned"
+    },
+    {
+      "id": "animal_tracking",
+      "name": "Animal tracking",
+      "family": "primitive",
+      "domain": "food",
+      "requires": [],
+      "evidence": "Observe and follow actual animal signs",
+      "status": "planned"
+    },
+    {
+      "id": "cordage",
+      "name": "Cordage",
+      "family": "forager",
+      "domain": "materials",
+      "requires": [
+        "stone_tools"
+      ],
+      "evidence": "Process fibers into durable binding",
+      "status": "planned"
+    },
+    {
+      "id": "hafting",
+      "name": "Hafted tools",
+      "family": "forager",
+      "domain": "materials",
+      "requires": [
+        "stone_tools",
+        "cordage"
+      ],
+      "evidence": "Attach a worked head to a handle",
+      "status": "planned"
+    },
+    {
+      "id": "cooperative_hunting",
+      "name": "Cooperative hunting",
+      "family": "forager",
+      "domain": "food",
+      "requires": [
+        "animal_tracking",
+        "oral_teaching"
+      ],
+      "evidence": "Coordinate actual hunters against prey",
+      "status": "planned"
+    },
+    {
+      "id": "fishing_hooks",
+      "name": "Fishing hooks",
+      "family": "forager",
+      "domain": "food",
+      "requires": [
+        "stone_tools",
+        "cordage"
+      ],
+      "evidence": "Manufacture hook and catch available fish",
+      "status": "planned"
+    },
+    {
+      "id": "nets",
+      "name": "Net making",
+      "family": "forager",
+      "domain": "food",
+      "requires": [
+        "cordage"
+      ],
+      "evidence": "Use woven equipment in an existing fish habitat",
+      "status": "planned"
+    },
+    {
+      "id": "traps",
+      "name": "Trapping",
+      "family": "forager",
+      "domain": "food",
+      "requires": [
+        "cordage",
+        "animal_tracking"
+      ],
+      "evidence": "Set and service a trap with local prey",
+      "status": "planned"
+    },
+    {
+      "id": "hide_processing",
+      "name": "Hide processing",
+      "family": "forager",
+      "domain": "materials",
+      "requires": [
+        "stone_tools"
+      ],
+      "evidence": "Process actual animal hides",
+      "status": "planned"
+    },
+    {
+      "id": "sewing",
+      "name": "Sewing",
+      "family": "forager",
+      "domain": "materials",
+      "requires": [
+        "hide_processing",
+        "cordage"
+      ],
+      "evidence": "Join materials with a manufactured needle",
+      "status": "planned"
+    },
+    {
+      "id": "clothing",
+      "name": "Clothing",
+      "family": "forager",
+      "domain": "survival",
+      "requires": [
+        "sewing"
+      ],
+      "evidence": "Wear garments that alter actual thermal exposure",
+      "status": "planned"
+    },
+    {
+      "id": "drying",
+      "name": "Food drying",
+      "family": "forager",
+      "domain": "food",
+      "requires": [
+        "food_identification"
+      ],
+      "evidence": "Preserve food subject to humidity and spoilage",
+      "status": "planned"
+    },
+    {
+      "id": "smoking",
+      "name": "Food smoking",
+      "family": "forager",
+      "domain": "food",
+      "requires": [
+        "fire",
+        "drying"
+      ],
+      "evidence": "Use fuel and time to preserve food",
+      "status": "planned"
+    },
+    {
+      "id": "food_storage",
+      "name": "Food storage",
+      "family": "forager",
+      "domain": "food",
+      "requires": [
+        "cordage"
+      ],
+      "evidence": "Deposit and retrieve real food with storage losses",
+      "status": "planned"
+    },
+    {
+      "id": "carrying",
+      "name": "Carrying baskets and slings",
+      "family": "forager",
+      "domain": "transport",
+      "requires": [
+        "cordage"
+      ],
+      "evidence": "Move limited inventory through real travel",
+      "status": "planned"
+    },
+    {
+      "id": "seasonal_observation",
+      "name": "Seasonal observation",
+      "family": "forager",
+      "domain": "knowledge",
+      "requires": [],
+      "evidence": "Retain observations spanning actual seasons",
+      "status": "planned"
+    },
+    {
+      "id": "migration_routes",
+      "name": "Seasonal migration",
+      "family": "forager",
+      "domain": "transport",
+      "requires": [
+        "seasonal_observation",
+        "water_sources"
+      ],
+      "evidence": "Complete viable resource-following routes",
+      "status": "planned"
+    },
+    {
+      "id": "storytelling",
+      "name": "Storytelling",
+      "family": "forager",
+      "domain": "culture",
+      "requires": [
+        "oral_teaching"
+      ],
+      "evidence": "Transmit remembered narratives locally",
+      "status": "planned"
+    },
+    {
+      "id": "art",
+      "name": "Art",
+      "family": "forager",
+      "domain": "culture",
+      "requires": [
+        "pigments"
+      ],
+      "evidence": "Create durable cultural artifacts",
+      "status": "planned"
+    },
+    {
+      "id": "music",
+      "name": "Music",
+      "family": "forager",
+      "domain": "culture",
+      "requires": [
+        "oral_teaching"
+      ],
+      "evidence": "Produce and transmit musical practices",
+      "status": "planned"
+    },
+    {
+      "id": "exchange",
+      "name": "Reciprocal exchange",
+      "family": "forager",
+      "domain": "society",
+      "requires": [
+        "carrying"
+      ],
+      "evidence": "Transfer real goods between consenting holders",
+      "status": "planned"
+    },
+    {
+      "id": "rafts",
+      "name": "Rafts",
+      "family": "forager",
+      "domain": "transport",
+      "requires": [
+        "cordage"
+      ],
+      "evidence": "Traverse suitable water with a crafted flotation device",
+      "status": "planned"
+    },
+    {
+      "id": "boats",
+      "name": "Boats",
+      "family": "forager",
+      "domain": "transport",
+      "requires": [
+        "rafts",
+        "hafting"
+      ],
+      "evidence": "Transport actual passengers and cargo",
+      "status": "planned"
+    },
+    {
+      "id": "projectile_tools",
+      "name": "Projectile hunting tools",
+      "family": "forager",
+      "domain": "food",
+      "requires": [
+        "hafting",
+        "animal_tracking"
+      ],
+      "evidence": "Use a manufactured tool and track actual hunting outcomes",
+      "status": "planned"
+    },
+    {
+      "id": "water_boiling",
+      "name": "Water boiling",
+      "family": "forager",
+      "domain": "health",
+      "requires": [
+        "fire"
+      ],
+      "evidence": "Treat collected water in a suitable heat-safe vessel",
+      "status": "planned"
+    },
+    {
+      "id": "pottery",
+      "name": "Pottery",
+      "family": "forager",
+      "domain": "materials",
+      "requires": [
+        "fire"
+      ],
+      "evidence": "Form and fire suitable clay into a container",
+      "status": "planned"
+    },
+    {
+      "id": "waste_separation",
+      "name": "Waste separation",
+      "family": "forager",
+      "domain": "health",
+      "requires": [
+        "water_sources"
+      ],
+      "evidence": "Reduce measured contact with waste",
+      "status": "planned"
+    },
+    {
+      "id": "landmark_maps",
+      "name": "Landmark maps",
+      "family": "forager",
+      "domain": "knowledge",
+      "requires": [
+        "migration_routes"
+      ],
+      "evidence": "Record and communicate observed routes",
+      "status": "planned"
+    },
+    {
+      "id": "seed_recognition",
+      "name": "Seed recognition",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "seasonal_observation",
+        "food_identification"
+      ],
+      "evidence": "Observe viable seed and plant reproduction",
+      "status": "planned"
+    },
+    {
+      "id": "experimental_plots",
+      "name": "Experimental cultivation",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "seed_recognition",
+        "stone_tools"
+      ],
+      "evidence": "Plant actual seeds and observe growth through a season",
+      "status": "planned"
+    },
+    {
+      "id": "seed_selection",
+      "name": "Seed selection",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "experimental_plots",
+        "food_storage"
+      ],
+      "evidence": "Retain viable harvested seed across growing cycles",
+      "status": "planned"
+    },
+    {
+      "id": "domesticated_crops",
+      "name": "Crop domestication",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "seed_selection"
+      ],
+      "evidence": "Measure inherited crop changes across generations",
+      "status": "planned"
+    },
+    {
+      "id": "farming",
+      "name": "Reliable farming",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "domesticated_crops"
+      ],
+      "evidence": "Demonstrate recurring net edible harvest and retained seed",
+      "status": "planned"
+    },
+    {
+      "id": "animal_taming",
+      "name": "Animal taming",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "animal_tracking"
+      ],
+      "evidence": "Manage actual living animals with food and shelter",
+      "status": "planned"
+    },
+    {
+      "id": "husbandry",
+      "name": "Animal husbandry",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "animal_taming"
+      ],
+      "evidence": "Maintain viable breeding population under care",
+      "status": "planned"
+    },
+    {
+      "id": "soil_observation",
+      "name": "Soil observation",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "experimental_plots"
+      ],
+      "evidence": "Observe yield differences in actual soil",
+      "status": "planned"
+    },
+    {
+      "id": "soil_amendment",
+      "name": "Soil amendment",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "soil_observation"
+      ],
+      "evidence": "Apply real organic matter and measure fertility",
+      "status": "planned"
+    },
+    {
+      "id": "irrigation",
+      "name": "Irrigation",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "experimental_plots",
+        "water_sources"
+      ],
+      "evidence": "Move real water into fields under flow constraints",
+      "status": "planned"
+    },
+    {
+      "id": "crop_rotation",
+      "name": "Crop rotation",
+      "family": "cultivation",
+      "domain": "food",
+      "requires": [
+        "farming",
+        "soil_observation"
+      ],
+      "evidence": "Compare actual crop cycles and fertility",
+      "status": "planned"
+    },
+    {
+      "id": "granaries",
+      "name": "Granaries",
+      "family": "settlement",
+      "domain": "construction",
+      "requires": [
+        "food_storage",
+        "shelter"
+      ],
+      "evidence": "Build capacity-limited stores and measure spoilage",
+      "status": "planned"
+    },
+    {
+      "id": "wells",
+      "name": "Wells",
+      "family": "settlement",
+      "domain": "construction",
+      "requires": [
+        "water_sources",
+        "hafting"
+      ],
+      "evidence": "Extract available groundwater without creating water",
+      "status": "planned"
+    },
+    {
+      "id": "masonry",
+      "name": "Masonry",
+      "family": "settlement",
+      "domain": "construction",
+      "requires": [
+        "stone_tools",
+        "shelter"
+      ],
+      "evidence": "Assemble load-bearing stone structures",
+      "status": "planned"
+    },
+    {
+      "id": "drainage",
+      "name": "Drainage",
+      "family": "settlement",
+      "domain": "health",
+      "requires": [
+        "waste_separation",
+        "water_sources"
+      ],
+      "evidence": "Route actual runoff and waste",
+      "status": "planned"
+    },
+    {
+      "id": "weaving",
+      "name": "Weaving",
+      "family": "settlement",
+      "domain": "materials",
+      "requires": [
+        "cordage"
+      ],
+      "evidence": "Convert fibers into fabric with labor",
+      "status": "planned"
+    },
+    {
+      "id": "roads",
+      "name": "Roads",
+      "family": "settlement",
+      "domain": "transport",
+      "requires": [
+        "hafting"
+      ],
+      "evidence": "Maintain actual connected travel segments",
+      "status": "planned"
+    },
+    {
+      "id": "counting",
+      "name": "Counting",
+      "family": "settlement",
+      "domain": "knowledge",
+      "requires": [
+        "oral_teaching"
+      ],
+      "evidence": "Record and reconcile real inventories",
+      "status": "planned"
+    },
+    {
+      "id": "accounting",
+      "name": "Accounting",
+      "family": "settlement",
+      "domain": "knowledge",
+      "requires": [
+        "counting"
+      ],
+      "evidence": "Track exchange and obligations",
+      "status": "planned"
+    },
+    {
+      "id": "writing",
+      "name": "Writing",
+      "family": "settlement",
+      "domain": "knowledge",
+      "requires": [
+        "accounting",
+        "pigments"
+      ],
+      "evidence": "Encode and retrieve durable information",
+      "status": "planned"
+    },
+    {
+      "id": "schools",
+      "name": "Schools",
+      "family": "settlement",
+      "domain": "knowledge",
+      "requires": [
+        "oral_teaching"
+      ],
+      "evidence": "Provide actual instruction to limited learners",
+      "status": "planned"
+    },
+    {
+      "id": "libraries",
+      "name": "Libraries",
+      "family": "settlement",
+      "domain": "knowledge",
+      "requires": [
+        "writing"
+      ],
+      "evidence": "Store and retrieve physical records",
+      "status": "planned"
+    },
+    {
+      "id": "markets",
+      "name": "Markets",
+      "family": "settlement",
+      "domain": "society",
+      "requires": [
+        "exchange",
+        "accounting"
+      ],
+      "evidence": "Match real supply and demand with delivery",
+      "status": "planned"
+    },
+    {
+      "id": "collective_projects",
+      "name": "Collective works",
+      "family": "settlement",
+      "domain": "society",
+      "requires": [
+        "cooperative_hunting",
+        "accounting"
+      ],
+      "evidence": "Coordinate paid labor and resources",
+      "status": "planned"
+    },
+    {
+      "id": "bridges",
+      "name": "Bridges",
+      "family": "settlement",
+      "domain": "construction",
+      "requires": [
+        "masonry",
+        "roads"
+      ],
+      "evidence": "Connect separated routes with maintained structures",
+      "status": "planned"
+    },
+    {
+      "id": "sailing",
+      "name": "Sailing",
+      "family": "settlement",
+      "domain": "transport",
+      "requires": [
+        "boats",
+        "weaving"
+      ],
+      "evidence": "Use wind to move actual cargo",
+      "status": "planned"
+    },
+    {
+      "id": "harbors",
+      "name": "Harbors",
+      "family": "settlement",
+      "domain": "construction",
+      "requires": [
+        "boats",
+        "masonry"
+      ],
+      "evidence": "Provide capacity-limited vessel services",
+      "status": "planned"
+    },
+    {
+      "id": "lighthouses",
+      "name": "Lighthouses",
+      "family": "settlement",
+      "domain": "construction",
+      "requires": [
+        "harbors",
+        "fire",
+        "masonry"
+      ],
+      "evidence": "Maintain visible local navigation signals",
+      "status": "planned"
+    },
+    {
+      "id": "ore_recognition",
+      "name": "Ore recognition",
+      "family": "metals",
+      "domain": "materials",
+      "requires": [
+        "stone_tools"
+      ],
+      "evidence": "Identify finite mineral deposits through sampling",
+      "status": "planned"
+    },
+    {
+      "id": "mining",
+      "name": "Mining",
+      "family": "metals",
+      "domain": "materials",
+      "requires": [
+        "ore_recognition",
+        "hafting"
+      ],
+      "evidence": "Extract actual finite deposits using labor and tools",
+      "status": "planned"
+    },
+    {
+      "id": "charcoal",
+      "name": "Charcoal",
+      "family": "metals",
+      "domain": "materials",
+      "requires": [
+        "fire"
+      ],
+      "evidence": "Convert wood and heat into fuel",
+      "status": "planned"
+    },
+    {
+      "id": "kilns",
+      "name": "Kilns",
+      "family": "metals",
+      "domain": "materials",
+      "requires": [
+        "pottery",
+        "fire"
+      ],
+      "evidence": "Maintain controlled heat and process material",
+      "status": "planned"
+    },
+    {
+      "id": "copper_working",
+      "name": "Copper working",
+      "family": "metals",
+      "domain": "materials",
+      "requires": [
+        "ore_recognition",
+        "stone_tools"
+      ],
+      "evidence": "Shape available native copper",
+      "status": "planned"
+    },
+    {
+      "id": "smelting",
+      "name": "Ore smelting",
+      "family": "metals",
+      "domain": "materials",
+      "requires": [
+        "mining",
+        "charcoal",
+        "kilns"
+      ],
+      "evidence": "Reduce compatible ores into usable metal with waste",
+      "status": "planned"
+    },
+    {
+      "id": "bronze",
+      "name": "Bronze alloys",
+      "family": "metals",
+      "domain": "materials",
+      "requires": [
+        "smelting"
+      ],
+      "evidence": "Produce actual compatible copper alloy inputs",
+      "status": "planned"
+    },
+    {
+      "id": "iron",
+      "name": "Iron production",
+      "family": "metals",
+      "domain": "materials",
+      "requires": [
+        "smelting"
+      ],
+      "evidence": "Produce workable iron with suitable ore and heat",
+      "status": "planned"
+    },
+    {
+      "id": "steel",
+      "name": "Steel production",
+      "family": "metals",
+      "domain": "materials",
+      "requires": [
+        "iron",
+        "charcoal"
+      ],
+      "evidence": "Control carbon and material properties",
+      "status": "planned"
+    },
+    {
+      "id": "forging",
+      "name": "Forging",
+      "family": "metals",
+      "domain": "materials",
+      "requires": [
+        "smelting",
+        "hafting"
+      ],
+      "evidence": "Shape metal into usable tools",
+      "status": "planned"
+    },
+    {
+      "id": "metal_workshops",
+      "name": "Metal workshops",
+      "family": "metals",
+      "domain": "construction",
+      "requires": [
+        "forging",
+        "masonry"
+      ],
+      "evidence": "Maintain staffed processing capacity",
+      "status": "planned"
+    },
+    {
+      "id": "wheels",
+      "name": "Wheels and axles",
+      "family": "metals",
+      "domain": "transport",
+      "requires": [
+        "hafting"
+      ],
+      "evidence": "Build working rolling components",
+      "status": "planned"
+    },
+    {
+      "id": "carts",
+      "name": "Carts",
+      "family": "metals",
+      "domain": "transport",
+      "requires": [
+        "wheels",
+        "roads"
+      ],
+      "evidence": "Move physical cargo with load and travel costs",
+      "status": "planned"
+    },
+    {
+      "id": "watchtowers",
+      "name": "Watchtowers",
+      "family": "metals",
+      "domain": "construction",
+      "requires": [
+        "masonry"
+      ],
+      "evidence": "Staff a structure providing actual line-of-sight",
+      "status": "planned"
+    },
+    {
+      "id": "geometry",
+      "name": "Geometry",
+      "family": "organized",
+      "domain": "knowledge",
+      "requires": [
+        "counting"
+      ],
+      "evidence": "Measure land and manufactured objects",
+      "status": "planned"
+    },
+    {
+      "id": "astronomy",
+      "name": "Observational astronomy",
+      "family": "organized",
+      "domain": "knowledge",
+      "requires": [
+        "seasonal_observation",
+        "counting"
+      ],
+      "evidence": "Record repeated celestial observations",
+      "status": "planned"
+    },
+    {
+      "id": "navigation",
+      "name": "Navigation",
+      "family": "organized",
+      "domain": "knowledge",
+      "requires": [
+        "astronomy",
+        "landmark_maps"
+      ],
+      "evidence": "Use observations to navigate actual journeys",
+      "status": "planned"
+    },
+    {
+      "id": "medical_observation",
+      "name": "Medical observation",
+      "family": "organized",
+      "domain": "health",
+      "requires": [
+        "wound_care",
+        "writing"
+      ],
+      "evidence": "Record treatment and illness outcomes",
+      "status": "planned"
+    },
+    {
+      "id": "water_distribution",
+      "name": "Water distribution",
+      "family": "organized",
+      "domain": "health",
+      "requires": [
+        "wells",
+        "drainage",
+        "masonry"
+      ],
+      "evidence": "Deliver finite clean water across connected infrastructure",
+      "status": "planned"
+    },
+    {
+      "id": "watermills",
+      "name": "Watermills",
+      "family": "organized",
+      "domain": "energy",
+      "requires": [
+        "wheels",
+        "geometry"
+      ],
+      "evidence": "Convert flowing water into mechanical work",
+      "status": "planned"
+    },
+    {
+      "id": "windmills",
+      "name": "Windmills",
+      "family": "organized",
+      "domain": "energy",
+      "requires": [
+        "wheels",
+        "weaving",
+        "geometry"
+      ],
+      "evidence": "Convert available wind into mechanical work",
+      "status": "planned"
+    },
+    {
+      "id": "printing",
+      "name": "Printing",
+      "family": "organized",
+      "domain": "knowledge",
+      "requires": [
+        "writing",
+        "forging"
+      ],
+      "evidence": "Reproduce physical records with consumable materials",
+      "status": "planned"
+    },
+    {
+      "id": "experimental_method",
+      "name": "Experimental method",
+      "family": "organized",
+      "domain": "knowledge",
+      "requires": [
+        "writing",
+        "counting"
+      ],
+      "evidence": "Repeat measured comparisons and preserve failures",
+      "status": "planned"
+    },
+    {
+      "id": "optics",
+      "name": "Optics",
+      "family": "organized",
+      "domain": "knowledge",
+      "requires": [
+        "geometry",
+        "kilns"
+      ],
+      "evidence": "Manufacture and test optical components",
+      "status": "planned"
+    },
+    {
+      "id": "mechanics",
+      "name": "Mechanics",
+      "family": "organized",
+      "domain": "knowledge",
+      "requires": [
+        "geometry",
+        "experimental_method"
+      ],
+      "evidence": "Measure forces and motion in working devices",
+      "status": "planned"
+    },
+    {
+      "id": "precision_tools",
+      "name": "Precision tools",
+      "family": "industrial",
+      "domain": "materials",
+      "requires": [
+        "steel",
+        "mechanics",
+        "metal_workshops"
+      ],
+      "evidence": "Manufacture parts meeting measured tolerances",
+      "status": "planned"
+    },
+    {
+      "id": "steam_power",
+      "name": "Steam power",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "precision_tools",
+        "mechanics"
+      ],
+      "evidence": "Convert heat and water into mechanical work",
+      "status": "planned"
+    },
+    {
+      "id": "fuel_processing",
+      "name": "Fuel processing",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "kilns",
+        "experimental_method"
+      ],
+      "evidence": "Refine actual available fuel with losses",
+      "status": "planned"
+    },
+    {
+      "id": "industrial_chemistry",
+      "name": "Industrial chemistry",
+      "family": "industrial",
+      "domain": "materials",
+      "requires": [
+        "experimental_method",
+        "kilns"
+      ],
+      "evidence": "Demonstrate controlled material conversions",
+      "status": "planned"
+    },
+    {
+      "id": "factories",
+      "name": "Factories",
+      "family": "industrial",
+      "domain": "construction",
+      "requires": [
+        "precision_tools",
+        "collective_projects"
+      ],
+      "evidence": "Operate staffed machinery with inputs and maintenance",
+      "status": "planned"
+    },
+    {
+      "id": "rail",
+      "name": "Rail transport",
+      "family": "industrial",
+      "domain": "transport",
+      "requires": [
+        "steel",
+        "steam_power",
+        "roads"
+      ],
+      "evidence": "Move real cargo on connected maintained rails",
+      "status": "planned"
+    },
+    {
+      "id": "germ_theory",
+      "name": "Germ theory",
+      "family": "industrial",
+      "domain": "health",
+      "requires": [
+        "optics",
+        "medical_observation",
+        "experimental_method"
+      ],
+      "evidence": "Distinguish observed infectious transmission",
+      "status": "planned"
+    },
+    {
+      "id": "sterilization",
+      "name": "Sterilization",
+      "family": "industrial",
+      "domain": "health",
+      "requires": [
+        "germ_theory",
+        "water_boiling"
+      ],
+      "evidence": "Measure contamination reduction",
+      "status": "planned"
+    },
+    {
+      "id": "vaccination",
+      "name": "Vaccination",
+      "family": "industrial",
+      "domain": "health",
+      "requires": [
+        "germ_theory",
+        "experimental_method"
+      ],
+      "evidence": "Demonstrate disease-specific immunity with actual doses",
+      "status": "planned"
+    },
+    {
+      "id": "sewage_treatment",
+      "name": "Sewage treatment",
+      "family": "industrial",
+      "domain": "health",
+      "requires": [
+        "drainage",
+        "germ_theory"
+      ],
+      "evidence": "Treat real waste streams with capacity limits",
+      "status": "planned"
+    },
+    {
+      "id": "electricity",
+      "name": "Electrical science",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "experimental_method",
+        "industrial_chemistry"
+      ],
+      "evidence": "Demonstrate measurable electrical effects",
+      "status": "planned"
+    },
+    {
+      "id": "generators",
+      "name": "Generators",
+      "family": "electrical",
+      "domain": "energy",
+      "requires": [
+        "electricity",
+        "precision_tools"
+      ],
+      "evidence": "Convert mechanical energy into electricity",
+      "status": "planned"
+    },
+    {
+      "id": "power_grid",
+      "name": "Electrical grid",
+      "family": "electrical",
+      "domain": "energy",
+      "requires": [
+        "generators",
+        "collective_projects"
+      ],
+      "evidence": "Deliver energy with load and losses",
+      "status": "planned"
+    },
+    {
+      "id": "batteries",
+      "name": "Batteries",
+      "family": "electrical",
+      "domain": "energy",
+      "requires": [
+        "electricity",
+        "industrial_chemistry"
+      ],
+      "evidence": "Store and discharge finite chemical energy",
+      "status": "planned"
+    },
+    {
+      "id": "combustion_engines",
+      "name": "Combustion engines",
+      "family": "electrical",
+      "domain": "transport",
+      "requires": [
+        "fuel_processing",
+        "precision_tools"
+      ],
+      "evidence": "Convert fuel to controlled mechanical work",
+      "status": "planned"
+    },
+    {
+      "id": "motor_transport",
+      "name": "Motor transport",
+      "family": "electrical",
+      "domain": "transport",
+      "requires": [
+        "combustion_engines",
+        "wheels"
+      ],
+      "evidence": "Transport actual cargo using fuel",
+      "status": "planned"
+    },
+    {
+      "id": "flight",
+      "name": "Powered flight",
+      "family": "electrical",
+      "domain": "transport",
+      "requires": [
+        "combustion_engines",
+        "mechanics",
+        "precision_tools"
+      ],
+      "evidence": "Demonstrate controlled atmospheric flight",
+      "status": "planned"
+    },
+    {
+      "id": "radio",
+      "name": "Radio",
+      "family": "electrical",
+      "domain": "communication",
+      "requires": [
+        "electricity",
+        "precision_tools"
+      ],
+      "evidence": "Send and receive actual signals",
+      "status": "planned"
+    },
+    {
+      "id": "antimicrobials",
+      "name": "Antimicrobials",
+      "family": "electrical",
+      "domain": "health",
+      "requires": [
+        "germ_theory",
+        "industrial_chemistry"
+      ],
+      "evidence": "Test specific treatments with finite supplies",
+      "status": "planned"
+    },
+    {
+      "id": "refrigeration",
+      "name": "Refrigeration",
+      "family": "electrical",
+      "domain": "food",
+      "requires": [
+        "generators",
+        "industrial_chemistry"
+      ],
+      "evidence": "Use energy to maintain cold storage",
+      "status": "planned"
+    },
+    {
+      "id": "semiconductors",
+      "name": "Semiconductors",
+      "family": "information",
+      "domain": "materials",
+      "requires": [
+        "industrial_chemistry",
+        "precision_tools",
+        "electricity"
+      ],
+      "evidence": "Manufacture and test electronic components",
+      "status": "planned"
+    },
+    {
+      "id": "computing",
+      "name": "Computing",
+      "family": "information",
+      "domain": "knowledge",
+      "requires": [
+        "semiconductors",
+        "counting"
+      ],
+      "evidence": "Execute verified computations on actual equipment",
+      "status": "planned"
+    },
+    {
+      "id": "networks",
+      "name": "Digital networks",
+      "family": "information",
+      "domain": "communication",
+      "requires": [
+        "computing",
+        "radio"
+      ],
+      "evidence": "Transfer real information between connected systems",
+      "status": "planned"
+    },
+    {
+      "id": "automation",
+      "name": "Automation",
+      "family": "information",
+      "domain": "industry",
+      "requires": [
+        "computing",
+        "factories"
+      ],
+      "evidence": "Control actual equipment with sensors and energy",
+      "status": "planned"
+    },
+    {
+      "id": "advanced_materials",
+      "name": "Advanced materials",
+      "family": "information",
+      "domain": "knowledge",
+      "requires": [
+        "industrial_chemistry",
+        "precision_tools"
+      ],
+      "evidence": "Test materials under specified loads and temperatures",
+      "status": "planned"
+    },
+    {
+      "id": "renewables",
+      "name": "Advanced renewable generation",
+      "family": "information",
+      "domain": "energy",
+      "requires": [
+        "generators",
+        "semiconductors"
+      ],
+      "evidence": "Generate measurable local power from renewable inputs",
+      "status": "planned"
+    },
+    {
+      "id": "biotechnology",
+      "name": "Biotechnology",
+      "family": "information",
+      "domain": "knowledge",
+      "requires": [
+        "germ_theory",
+        "industrial_chemistry",
+        "computing"
+      ],
+      "evidence": "Demonstrate controlled biological processes",
+      "status": "planned"
+    },
+    {
+      "id": "orbital_mechanics",
+      "name": "Orbital mechanics",
+      "family": "information",
+      "domain": "knowledge",
+      "requires": [
+        "astronomy",
+        "mechanics",
+        "computing"
+      ],
+      "evidence": "Predict and validate celestial trajectories",
+      "status": "planned"
+    },
+    {
+      "id": "space_propulsion",
+      "name": "Space propulsion",
+      "family": "space",
+      "domain": "industry",
+      "requires": [
+        "advanced_materials",
+        "fuel_processing",
+        "precision_tools"
+      ],
+      "evidence": "Demonstrate qualified propulsion hardware in simulation",
+      "status": "planned"
+    },
+    {
+      "id": "guidance",
+      "name": "Flight guidance",
+      "family": "space",
+      "domain": "industry",
+      "requires": [
+        "computing",
+        "orbital_mechanics",
+        "radio"
+      ],
+      "evidence": "Demonstrate measured navigation and control",
+      "status": "planned"
+    },
+    {
+      "id": "thermal_protection",
+      "name": "Thermal protection",
+      "family": "space",
+      "domain": "industry",
+      "requires": [
+        "advanced_materials",
+        "experimental_method"
+      ],
+      "evidence": "Demonstrate material performance under mission conditions",
+      "status": "planned"
+    },
+    {
+      "id": "launch_facilities",
+      "name": "Launch facilities",
+      "family": "space",
+      "domain": "construction",
+      "requires": [
+        "factories",
+        "collective_projects",
+        "space_propulsion"
+      ],
+      "evidence": "Build and operate mission infrastructure",
+      "status": "planned"
+    },
+    {
+      "id": "orbital_launch",
+      "name": "Orbital launch",
+      "family": "space",
+      "domain": "knowledge",
+      "requires": [
+        "launch_facilities",
+        "guidance",
+        "orbital_mechanics"
+      ],
+      "evidence": "Record actual uncrewed orbital mission",
+      "status": "planned"
+    },
+    {
+      "id": "life_support",
+      "name": "Life support",
+      "family": "space",
+      "domain": "health",
+      "requires": [
+        "water_distribution",
+        "industrial_chemistry",
+        "power_grid"
+      ],
+      "evidence": "Maintain bounded oxygen water and waste services",
+      "status": "planned"
+    },
+    {
+      "id": "mission_reliability",
+      "name": "Mission reliability",
+      "family": "space",
+      "domain": "industry",
+      "requires": [
+        "orbital_launch",
+        "thermal_protection"
+      ],
+      "evidence": "Demonstrate repeatable mission and safe recovery capability",
+      "status": "planned"
+    },
+    {
+      "id": "crewed_spaceflight",
+      "name": "Crewed spaceflight",
+      "family": "space",
+      "domain": "knowledge",
+      "requires": [
+        "mission_reliability",
+        "life_support"
+      ],
+      "evidence": "Admit and record actual mortal crew departure under mission rules",
+      "status": "planned"
+    },
+    {
+      "id": "deep_space_probes",
+      "name": "Deep-space probes",
+      "family": "space",
+      "domain": "knowledge",
+      "requires": [
+        "orbital_launch",
+        "radio",
+        "advanced_materials"
+      ],
+      "evidence": "Record actual eligible uncrewed departure and received evidence",
+      "status": "planned"
+    }
+  ]
+}
