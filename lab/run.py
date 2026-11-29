@@ -14,7 +14,8 @@ LOG = logging.getLogger("genesis-lab")
 TICKS_PER_YEAR = 43_200
 BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "infant-care": "/usr/local/bin/lab-world-care",
-            "shelter-wear": "/usr/local/bin/lab-world-shelter"}
+            "shelter-wear": "/usr/local/bin/lab-world-shelter",
+            "mortal-aptitude": "/usr/local/bin/lab-world-aptitude"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
