@@ -12,7 +12,7 @@ inline bool valid_agent(const Citizen& c) noexcept {
        c.fatigue>100||c.rest_intent>1||
 #endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
-       static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::maintain)||
+       static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::learn_maintenance)||
 #elif defined(PG_PORTABLE_SUPPLIES_PROBE)
        static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::gather)||
 #elif defined(PG_FATIGUE_PROBE)
@@ -32,6 +32,9 @@ inline bool valid_agent(const Citizen& c) noexcept {
 #endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
     if(!portable::valid(c))return false;
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    if(c.maintenance_learned>1||(c.id<=2&&c.maintenance_learned))return false;
 #endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;
