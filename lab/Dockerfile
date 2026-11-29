@@ -27,6 +27,8 @@ RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off
 RUN lab-world-triage 42 43200 60 >/tmp/triage.csv && rm /tmp/triage.csv
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -DPG_SCARCITY_EXPLORATION_PROBE -DPG_CARE_TRIAGE_PROBE -DPG_AGE_NUTRITION_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-age-nutrition
 RUN lab-world-age-nutrition 42 43200 60 >/tmp/age-nutrition.csv && rm /tmp/age-nutrition.csv
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -DPG_SCARCITY_EXPLORATION_PROBE -DPG_CARE_TRIAGE_PROBE -DPG_AGE_NUTRITION_PROBE -DPG_RESOURCE_MEMORY_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-resource-memory
+RUN lab-world-resource-memory 42 43200 60 >/tmp/resource-memory.csv && rm /tmp/resource-memory.csv
 ARG SOURCE_REV=unknown
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py
