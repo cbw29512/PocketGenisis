@@ -12,6 +12,8 @@ RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off
 RUN lab-world-aptitude 42 120 60 > /tmp/aptitude.csv && rm /tmp/aptitude.csv
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_MORTAL_FARMING_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-mortal-farming
 RUN lab-world-mortal-farming 42 120 60 > /tmp/mortal-farming.csv && rm /tmp/mortal-farming.csv
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_EXCEPTIONAL_FALL_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-falls
+RUN lab-world-falls 42 43200 60 > /tmp/falls.csv && rm /tmp/falls.csv
 # Exercise both baseline and care binaries and verify repeatable baseline metrics before deployment.
 RUN lab-world 42 120 60 > /tmp/a.csv && lab-world 42 120 60 > /tmp/b.csv && cmp /tmp/a.csv /tmp/b.csv && lab-world-care 42 120 60 > /tmp/c.csv && rm /tmp/a.csv /tmp/b.csv /tmp/c.csv
 ARG SOURCE_REV=unknown
