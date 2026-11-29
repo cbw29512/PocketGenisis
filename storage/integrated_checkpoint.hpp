@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_DAILY_SUBSISTENCE_PROBE
+#error "Daily subsistence requires qualified physical stock and deprivation rules"
+#endif
 #ifdef PG_SETTLED_FOUNDER_PROBE
 #error "Settled founder experiment requires separately qualified persistent rules"
 #endif
