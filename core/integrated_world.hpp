@@ -112,7 +112,7 @@ class Simulation {
     State state_{};
     regional_weather::Cache climate_{0};
     Observation observation_{};
-    bool attempted_{},ready_{};
+    bool attempted_{},ready_{},external_history_{};
 public:
     Simulation()=default;
     Simulation(const Simulation&)=delete;
@@ -141,6 +141,17 @@ public:
         climate_=regional_weather::Cache{s.world.seed};
         ready_=true;return true;
     }
+    // Trusted storage adapter only. External lineage must be validated
+    // before admitting an alternate history view; ordinary restore is strict.
+    template<class Validate>
+    bool restore_with_population(const State& s,const Observation& o,const Validate& validate) {
+        if(attempted_)return false;
+        attempted_=true;
+        if(!valid_with_population(s,validate))return false;
+        state_=s;observation_=o;
+        climate_=regional_weather::Cache{s.world.seed};
+        external_history_=true;ready_=true;return true;
+    }
     bool ready() const noexcept {return ready_;}
     const State& state() const noexcept {return state_;}
     const Observation& observation() const noexcept {return observation_;}
@@ -148,6 +159,15 @@ public:
     // silently change rules at the next call.
     // No repeated generation, observer input or duplicate ecology tick.
     bool step(std::uint64_t cadence) noexcept {
+        return !external_history_&&step_impl(cadence,valid_population);
+    }
+    template<class Validate>
+    bool step_with_population(std::uint64_t cadence,const Validate& validate) noexcept {
+        return external_history_&&step_impl(cadence,validate);
+    }
+private:
+    template<class Validate>
+    bool step_impl(std::uint64_t cadence,const Validate& validate) noexcept {
         if(!ready_||!cadence) return false;
         auto& s=state_;
         if(s.cadence&&s.cadence!=cadence) return false;
@@ -165,7 +185,7 @@ public:
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
              observation_.production,observation_.discovery_event,observation_.construction_event,
-             cadence,policy,&s.fish,true,&s.drainage,shelter_budget)) {
+             cadence,policy,&s.fish,true,&s.drainage,shelter_budget,validate)) {
             ready_=false;
             return false;
         }
