@@ -31,6 +31,10 @@ RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off
 RUN lab-world-resource-memory 42 43200 60 >/tmp/resource-memory.csv && rm /tmp/resource-memory.csv
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -DPG_SCARCITY_EXPLORATION_PROBE -DPG_CARE_TRIAGE_PROBE -DPG_AGE_NUTRITION_PROBE -DPG_RESOURCE_MEMORY_PROBE -DPG_PORTABLE_SUPPLIES_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-portable
 RUN lab-world-portable 42 43200 60 >/tmp/portable.csv && rm /tmp/portable.csv
+# Matched calibrated civilization rules, identical capacities and ecology.
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -DPG_SHELTER_CONDITION_PROBE -DPG_BUILDING_UPKEEP_PROBE -DPG_HOUSING_OCCUPANCY_PROBE -DPG_STONE_TOOL_BENEFIT_PROBE -DPG_REALISTIC_GESTATION_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-calibrated
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -DPG_SHELTER_CONDITION_PROBE -DPG_BUILDING_UPKEEP_PROBE -DPG_HOUSING_OCCUPANCY_PROBE -DPG_STONE_TOOL_BENEFIT_PROBE -DPG_REALISTIC_GESTATION_PROBE -DPG_SCARCITY_EXPLORATION_PROBE -DPG_CARE_TRIAGE_PROBE -DPG_AGE_NUTRITION_PROBE -DPG_RESOURCE_MEMORY_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-proactive
+RUN lab-world-calibrated 42 43200 60 >/tmp/calibrated.csv && lab-world-proactive 42 43200 60 >/tmp/proactive.csv && rm /tmp/calibrated.csv /tmp/proactive.csv
 ARG SOURCE_REV=unknown
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py
