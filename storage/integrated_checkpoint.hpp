@@ -1,4 +1,7 @@
 #pragma once
+#if defined(PG_AGE_NUTRITION_PROBE) || defined(PG_SCARCITY_EXPLORATION_PROBE) || defined(PG_CARE_TRIAGE_PROBE)
+#error "Experimental survival policies require a separately qualified persistent rules version"
+#endif
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
 #error "Exceptional falls require versioned checkpoint and material archive support"
 #endif
