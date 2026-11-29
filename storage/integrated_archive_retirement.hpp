@@ -3,7 +3,7 @@
 
 namespace genesis::storage::integrated_archive {
 inline Bytes record_bytes(const DeathRecord& d){
-    Writer out;citizen_fields(out,d.citizen);out.field(d.death_tick);out.field(d.cause);
+    Writer out;citizen_fields<true>(out,d.citizen);out.field(d.death_tick);out.field(d.cause);
     return std::move(out.bytes);
 }
 // The adapter must publish and read back immutable segments before calling.
