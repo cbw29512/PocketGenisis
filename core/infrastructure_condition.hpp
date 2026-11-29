@@ -14,7 +14,7 @@ inline bool valid(const Condition& c) noexcept {
     if(!c.completion)return !c.remaining&&!c.last_wear&&!c.last_repair&&!c.wear&&!c.restored&&!c.wood&&!c.stone;
     if(c.remaining>maximum_condition||c.last_wear<c.completion||
        (c.last_repair&&c.last_repair<c.completion)||c.wood!=c.stone||
-       c.wood>c.restored||c.restored/repair_points>c.wood||
+       c.wood>c.restored||c.restored/repair_points+unsigned(c.restored%repair_points!=0)>c.wood||
        c.wear<c.restored)return false;
     return c.wear-c.restored==maximum_condition-c.remaining;
 }
