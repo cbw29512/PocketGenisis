@@ -23,7 +23,7 @@ def build(root, profile):
     return binary
 
 
-def simulate(root, binary, seed, years, arm):
+def simulate(root, binary, seed, years, arm, sample_years=0):
     folder = root / f"seed-{seed}" / f"{binary.name}-{arm}"
     folder.mkdir(parents=True, exist_ok=False)
     ticks = years * 43200
@@ -31,6 +31,8 @@ def simulate(root, binary, seed, years, arm):
                "natural", str(folder / "world")]
     if arm == "nature":
         command.append("nature-only")
+        if sample_years:
+            command.append(str(sample_years * 43200))
     with (folder / "world.csv").open("w") as out, (folder / "world.log").open("w") as err:
         subprocess.run(command, stdout=out, stderr=err, check=True)
     last = {}
@@ -78,15 +80,22 @@ def main():
     parser.add_argument("--profiles", nargs="+", choices=("clock", "prey", "winter", "ration", "landwater", "waterbudget", "forage", "condition", "lush", "access", "escape", "dailyaccess", "age"), default=["clock", "prey", "winter"])
     parser.add_argument("--arms", nargs="+", choices=("nature", "civilization"), default=["nature"])
     parser.add_argument("--workers", type=int, default=16)
+    parser.add_argument("--sample-years", type=int, default=0,
+                        help="Nature-only sample interval in years; zero preserves monthly evidence")
     args = parser.parse_args()
-    if not 1 <= args.years <= 100 or not 1 <= args.workers <= 16:
-        parser.error("years must be 1..100 and workers 1..16")
+    nature_only = args.arms == ["nature"]
+    if not 1 <= args.years <= (100000 if nature_only else 100) or not 1 <= args.workers <= 16:
+        parser.error("nature years 1..100000; paired/civilization years 1..100; workers 1..16")
+    if not 0 <= args.sample_years <= args.years or (args.sample_years and not nature_only):
+        parser.error("sample-years must fit a nature-only run")
+    if args.years > 100 and not args.sample_years:
+        parser.error("long nature runs require an explicit sparse --sample-years interval")
     root = args.output.resolve()
     root.mkdir(parents=True, exist_ok=True)
     with concurrent.futures.ThreadPoolExecutor(min(args.workers, len(args.profiles))) as pool:
         binaries = list(pool.map(lambda p: build(root, p), args.profiles))
     with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
-        jobs = [pool.submit(simulate, root, b, s, args.years, a)
+        jobs = [pool.submit(simulate, root, b, s, args.years, a, args.sample_years)
                 for b in binaries for s in args.seeds for a in args.arms]
         for job in concurrent.futures.as_completed(jobs):
             print(job.result(), flush=True)
