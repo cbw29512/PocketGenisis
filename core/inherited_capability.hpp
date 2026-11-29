@@ -4,21 +4,31 @@
 
 namespace genesis::capability {
 // Separate seed domain: no change to existing terrain or birth RNG.
-inline Rng individual(std::uint64_t seed,std::uint64_t id) noexcept {
-    Rng domain{seed^UINT64_C(0x454e445552414e43)};
+inline constexpr std::uint64_t endurance_domain=UINT64_C(0x454e445552414e43),perception_domain=UINT64_C(0x504552434550544e);
+inline Rng individual(std::uint64_t seed,std::uint64_t id,std::uint64_t key=endurance_domain) noexcept {
+    Rng domain{seed^key};
     return Rng{domain.next()^id};
 }
-inline std::uint8_t founding_endurance(std::uint64_t seed,std::uint64_t id) noexcept {
-    auto rng=individual(seed,id);
+inline std::uint8_t founding_score(std::uint64_t seed,std::uint64_t id,std::uint64_t key) noexcept {
+    auto rng=individual(seed,id,key);
     unsigned sum=0;
     for(unsigned i=0;i<3;++i){std::uint32_t roll{};rng.bounded(101,roll);sum+=roll;}
     return static_cast<std::uint8_t>(sum/3);
 }
-inline std::uint8_t inherited_endurance(std::uint64_t seed,std::uint64_t id,
-                                         unsigned a,unsigned b) noexcept {
-    auto rng=individual(seed,id);
+inline std::uint8_t inherited_score(std::uint64_t seed,std::uint64_t id,
+                                    unsigned a,unsigned b,std::uint64_t key) noexcept {
+    auto rng=individual(seed,id,key);
     std::uint32_t roll{};rng.bounded(21,roll);
     return static_cast<std::uint8_t>(std::clamp(int((a+b)/2)+int(roll)-10,0,100));
+}
+inline std::uint8_t founding_endurance(std::uint64_t seed,std::uint64_t id) noexcept {
+    return founding_score(seed,id,endurance_domain);
+}
+inline std::uint8_t inherited_endurance(std::uint64_t seed,std::uint64_t id,unsigned a,unsigned b) noexcept {
+    return inherited_score(seed,id,a,b,endurance_domain);
+}
+inline constexpr int perception_radius(unsigned score) noexcept {
+    return 6+int((std::min(score,100u)*4+50)/100);
 }
 // Preserve exact neutral schedule including its identity-based phase.
 // 1600 ticks x 1/8 = 200 increments; 150..250 at the two extremes.
