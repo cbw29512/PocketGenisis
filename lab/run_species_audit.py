@@ -75,7 +75,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--years", type=int, default=3)
     parser.add_argument("--seeds", nargs="+", type=int, default=[43, 46])
-    parser.add_argument("--profiles", nargs="+", choices=("clock", "prey", "winter", "ration", "landwater", "waterbudget", "forage", "condition", "lush", "access", "escape"), default=["clock", "prey", "winter"])
+    parser.add_argument("--profiles", nargs="+", choices=("clock", "prey", "winter", "ration", "landwater", "waterbudget", "forage", "condition", "lush", "access", "escape", "dailyaccess"), default=["clock", "prey", "winter"])
     parser.add_argument("--arms", nargs="+", choices=("nature", "civilization"), default=["nature"])
     parser.add_argument("--workers", type=int, default=16)
     args = parser.parse_args()
