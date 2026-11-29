@@ -26,8 +26,24 @@ inline Shares allocate(const Shares& need,unsigned available,unsigned phase) noe
 }
 inline unsigned prey_food(WildlifeTile& t,unsigned wanted,Totals& out,unsigned phase) noexcept {
     unsigned obtained=0;
+#ifdef PG_WILDLIFE_PREY_SWITCH_PROBE
+    // Prefer common local prey; rotate ties deterministically. Visit each
+    // species at most once. No population floor: rare prey can still die.
+    unsigned visited=0;
+#endif
     for(unsigned j=0;j<wolf&&obtained<wanted;++j){
+#ifdef PG_WILDLIFE_PREY_SWITCH_PROBE
+        std::size_t k=wolf;
+        for(unsigned offset=0;offset<wolf;++offset){
+            const auto candidate=(offset+phase)%wolf;
+            if((visited&(1u<<candidate))||!t.count[candidate])continue;
+            if(k==wolf||t.count[candidate]>t.count[k])k=candidate;
+        }
+        if(k==wolf)break;
+        visited|=1u<<k;
+#else
         const auto k=(j+phase)%wolf;
+#endif
         const auto kills=std::min(unsigned(t.count[k]),(wanted-obtained+yield[k]-1)/yield[k]);
         t.count[k]-=kills;obtained+=kills*yield[k];out.predation+=kills;out.deaths+=kills;
     }
