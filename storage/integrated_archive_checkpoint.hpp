@@ -49,34 +49,56 @@ inline Bytes encode(const world_identity::Identity& id,const integrated::State& 
     if(out.bytes.size()>limit)throw std::runtime_error("integrated archive checkpoint too large");
     return std::move(out.bytes);
 }
+// Parse bounded, checksummed payload before opening the history index.
+// This is NOT admission: no Simulation is returned until history is verified.
+struct Parsed {
+    std::unique_ptr<integrated::State> state;
+    integrated::Observation observation{};
+    std::uint64_t generation{},prefix{},digest{};
+};
+inline bool intact(const Bytes& bytes) {
+    if(bytes.size()<62||bytes.size()>limit)return false;
+    const auto end=bytes.size()-4;
+    Reader tail{bytes,end,bytes.size()};std::uint32_t checksum{};tail.field(checksum);
+    return checksum==crc32(bytes,end);
+}
+inline Parsed parse(const Bytes& bytes,const world_identity::Identity& expected) {
+    if(!world_identity::valid(expected)||expected.official||!intact(bytes))
+        throw std::runtime_error("invalid archive envelope or identity");
+    const auto end=bytes.size()-4;
+    Reader in{bytes,0,end};std::uint32_t m{};std::uint16_t v{},schema{},rules{};
+    Parsed result;
+    in.field(m);in.field(v);in.field(schema);in.field(rules);in.field(result.generation);
+    if(m!=magic||v!=version||schema!=integrated_checkpoint::version||
+       rules!=integrated_checkpoint::rules||!result.generation)
+        throw std::runtime_error("unsupported archive format, rules or generation");
+    world_identity::Identity id{};
+    for(auto& byte:id.uuid)in.field(byte);
+    in.field(id.created_unix_seconds);in.field(result.prefix);in.field(result.digest);
+    if(!world_identity::equal(id,expected))
+        throw std::runtime_error("archive identity mismatch");
+    result.state=std::make_unique<integrated::State>();
+    integrated_checkpoint::fields(in,*result.state,result.observation);
+    const auto& w=result.state->world;
+    if(in.pos!=end||!integrated_checkpoint::valid_observation(result.observation)||
+       w.next_citizen_id<3||result.prefix>w.next_citizen_id-3||
+       w.next_citizen_id-3-result.prefix!=w.descendant_count+w.archive_count)
+        throw std::runtime_error("invalid archive payload or identity count");
+    return result;
+}
+template<class Index>
+inline Decoded admit(Parsed parsed,const Index& history) {
+    if(parsed.prefix!=history.count()||parsed.digest!=fingerprint(history))
+        throw std::runtime_error("archive history content mismatch");
+    auto sim=std::make_unique<integrated::Simulation>();
+    const auto validate=[&](const World& w){return valid_history_view(w,history);};
+    if(!sim->restore_with_population(*parsed.state,parsed.observation,validate))
+        throw std::runtime_error("archive semantic validation failed");
+    return {std::move(sim),parsed.generation,parsed.prefix,{}};
+}
 template<class Index>
 inline Decoded decode(const Bytes& bytes,const world_identity::Identity& expected,const Index& history) {
-    try{
-        if(!world_identity::valid(expected)||expected.official||bytes.size()<62||bytes.size()>limit)
-            throw std::runtime_error("invalid archive envelope size or identity");
-        const auto end=bytes.size()-4;
-        Reader tail{bytes,end,bytes.size()};std::uint32_t checksum{};tail.field(checksum);
-        if(checksum!=crc32(bytes,end))throw std::runtime_error("archive CRC mismatch");
-        Reader in{bytes,0,end};std::uint32_t m{};std::uint16_t v{},schema{},rules{};
-        std::uint64_t generation{},prefix{},digest{};
-        in.field(m);in.field(v);in.field(schema);in.field(rules);in.field(generation);
-        if(m!=magic||v!=version||schema!=integrated_checkpoint::version||
-           rules!=integrated_checkpoint::rules||!generation)
-            throw std::runtime_error("unsupported archive format, rules or generation");
-        world_identity::Identity id{};
-        for(auto& byte:id.uuid)in.field(byte);
-        in.field(id.created_unix_seconds);in.field(prefix);in.field(digest);
-        if(!world_identity::equal(id,expected)||prefix!=history.count()||digest!=fingerprint(history))
-            throw std::runtime_error("archive identity or history content mismatch");
-        auto state=std::make_unique<integrated::State>();integrated::Observation observation{};
-        integrated_checkpoint::fields(in,*state,observation);
-        if(in.pos!=end||!integrated_checkpoint::valid_observation(observation))
-            throw std::runtime_error("invalid archive payload");
-        auto sim=std::make_unique<integrated::Simulation>();
-        const auto validate=[&](const World& w){return valid_history_view(w,history);};
-        if(!sim->restore_with_population(*state,observation,validate))
-            throw std::runtime_error("archive semantic validation failed");
-        return {std::move(sim),generation,prefix,{}};
-    }catch(const std::exception& e){return {nullptr,0,0,e.what()};}
+    try{return admit(parse(bytes,expected),history);}
+    catch(const std::exception& e){return {nullptr,0,0,e.what()};}
 }
 }
