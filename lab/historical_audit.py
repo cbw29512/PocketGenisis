@@ -72,11 +72,27 @@ def audit_world(path):
                             "survival_pct": round(100*(len(eligible)-deaths)/len(eligible), 3) if eligible else None}
     # Person-years of observed mortal life; include right-censored living agents.
     exposure = sum((p["death"] if p["death"] is not None else horizon)-p["birth"] for p in live)/YEAR
+    # Evidence of actual agricultural production, not a technology unlock.
+    # Sampling bounds the first harvest to an interval; no invented exact date.
+    previous = None
+    first_harvest_interval = None
+    for sample in read_rows(path.with_suffix(".services.csv")):
+        tick, harvests = int(sample["tick"]), int(sample["crop_harvests"])
+        if previous is not None and (tick <= previous[0] or harvests < previous[1]):
+            raise ValueError(f"{path}: invalid agricultural service progression")
+        if harvests and first_harvest_interval is None:
+            first_harvest_interval = [previous[0] if previous else 0, tick]
+        previous = (tick, harvests)
+    if previous is None or previous[0] != horizon:
+        raise ValueError(f"{path}: missing final agricultural evidence")
     return {"world": path.stem, "status": end["status"], "horizon_tick": horizon,
             "accepted_seed": int(end["accepted_seed"]), "deliveries": len(lives),
             "live_births_recorded": len(live), "fatal_deliveries_ambiguous": len(fatal),
             "living_mortals": int(end["living"])-2, "deaths": len(dead),
             "person_years": round(exposure, 4), "cohorts": cohorts,
+            "first_harvest_sample_interval": first_harvest_interval,
+            "crop_harvests": previous[1],
+            "historical_stage": "unqualified",
             "causes": {name: int(end[name]) for name in causes}}
 
 
@@ -95,8 +111,15 @@ def main():
                 results.append(audit_world(path))
         if not results:
             raise ValueError(f"{folder}: no world results")
+        pooled = {}
+        for age in AGES:
+            n = sum(w["cohorts"][str(age)]["eligible"] for w in results)
+            d = sum(w["cohorts"][str(age)]["deaths"] for w in results)
+            pooled[str(age)] = {"eligible": n, "deaths": d,
+                                "survival_pct": round(100*(n-d)/n, 3) if n else None}
         print(json.dumps({"run": folder.name, "profile": manifest["profile"],
                           "source_revision": manifest["source_revision"],
+                          "pooled_cohorts_exploratory": pooled,
                           "worlds": results}, indent=2))
         LOG.info("Reconciled %s worlds; inspect manifest/outcomes for missing sites", len(results))
 
