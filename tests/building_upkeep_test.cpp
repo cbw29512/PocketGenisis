@@ -30,7 +30,31 @@ int main(){
         check(c.remaining==85&&stock.wood==4&&stock.stone==4&&p.action==Action::maintain,"one repair, one action");
         check(s->upkeep.last_worker[construction::hut]==1,"actual responsible worker");
         check(!infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,p),"no double action");
-        check(infrastructure::valid_upkeep(s->upkeep,s->shelter_conditions),"provenance");
+        check(infrastructure::valid_upkeep(w,s->upkeep,s->shelter_conditions),"provenance");
+        // Explicit adult fixture with real same-tick teacher and local observation.
+        w.descendant_count=1;w.next_citizen_id=4;
+        auto& learner=w.descendants[0];learner.id=3;learner.parent1=1;learner.parent2=2;
+        // Age the fixture before assigning an adult birth; retain valid hut wear.
+        w.tick+=20*ticks_per_year;
+        check(infrastructure::sync_shelters(s->shelter_conditions,s->sites,w.tick),"long unattended ruin");
+        check(c.remaining==0,"neglected hut actually ruins");
+        // Separate controlled service fixture, not a resurrection in runtime.
+        w.tick=21*ticks_per_year+41;
+        hut.finished=w.tick-25*infrastructure::wear_interval;
+        hut.started=hut.finished-40;hut.last_work=hut.finished;
+        c={};s->upkeep={};
+        check(infrastructure::sync_shelters(s->shelter_conditions,s->sites,w.tick),"fresh test condition");
+        learner.birth_tick=1;learner.x=p.x;learner.y=p.y;learner.purpose=Purpose::builder;
+        p.action=Action::idle;
+        check(!infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,learner),"no inherited training");
+        check(infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,p),"teacher repairs");
+        check(infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,learner),"observed same-tile lesson");
+        check(learner.maintenance_learned&&learner.action==Action::learn_maintenance,"learner spends action");
+        check(!infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,learner),"no work in lesson action");
+        ++w.tick;learner.action=Action::idle;
+        check(infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,learner),"trained mortal repairs");
+        check(s->upkeep.last_worker[construction::hut]==3,"mortal repair attributed");
+        check(infrastructure::valid_upkeep(w,s->upkeep,s->shelter_conditions),"mortal provenance");
         auto a=std::make_unique<integrated::Simulation>();
         check(a->restore(*s,{}),"restore controlled fixture");
         namespace cp=storage::integrated_checkpoint;
