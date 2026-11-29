@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate planned technology graph
         run: python3 lab/validate_technology_catalog.py
+      - name: Technology loss and reconstruction fixtures
+        run: python3 -m unittest discover -s lab -p test_capability_regression.py
       - name: Historical cohort audit unit tests
         run: python3 -m unittest discover -s lab -p test_historical_audit.py
       - name: Build and run deterministic C++ smoke
