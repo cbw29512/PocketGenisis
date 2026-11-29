@@ -35,6 +35,9 @@ inline constexpr std::array<unsigned,5> yield{{6,2,5,8,2}};
 struct WildlifeTile {
     std::array<std::uint16_t,species_count> count{};
     std::uint16_t meat{};
+#ifdef PG_WILDLIFE_AGE_PROBE
+    std::array<std::uint8_t,species_count> young{},older_young{};
+#endif
 #ifdef PG_WILDLIFE_CONDITION_PROBE
     std::array<std::uint16_t,species_count> food_reserve{},water_reserve{};
 #endif
@@ -92,6 +95,10 @@ inline bool valid(const Wildlife& state) noexcept {
         if(tile.forage_stock>forage::limit)return false;
 #endif
         for(auto count:tile.count) if(count>group_limit) return false;
+#ifdef PG_WILDLIFE_AGE_PROBE
+        for(std::size_t k=0;k<species_count;++k)
+            if(unsigned(tile.young[k])+tile.older_young[k]>tile.count[k])return false;
+#endif
 #ifdef PG_WILDLIFE_CONDITION_PROBE
         for(std::size_t k=0;k<species_count;++k){
             const auto need=tile.count[k]*ration_weights[k];
