@@ -210,6 +210,9 @@ private:
         shelter_budget=&slots;
 #endif
         const terrain_renewal::Policy policy{s.terrain,{s.sites},s.wild,&climate_
+#ifdef PG_ROOTED_FORAGE_PROBE
+            ,&s.wild
+#endif
 #ifdef PG_DIFFUSE_LAND_WATER_PROBE
             ,&s.drainage
 #endif
