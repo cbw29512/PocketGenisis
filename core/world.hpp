@@ -1,6 +1,6 @@
 #pragma once
 #include "rng.hpp"
-#if defined(PG_INHERITED_ENDURANCE_PROBE) || defined(PG_INHERITED_PERCEPTION_PROBE)
+#if defined(PG_INHERITED_ENDURANCE_PROBE) || defined(PG_INHERITED_PERCEPTION_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE)
 #include "inherited_capability.hpp"
 #endif
 #include <array>
@@ -58,6 +58,13 @@ struct Citizen {
 #endif
 #ifdef PG_INHERITED_PERCEPTION_PROBE
     std::uint8_t perception{50};
+#endif
+#ifdef PG_INHERITED_CONSTITUTION_PROBE
+    std::uint8_t constitution{50};
+#endif
+#ifdef PG_DEPRIVATION_CLOCK_PROBE
+    std::uint16_t food_exposure{},water_exposure{};
+    std::uint8_t recovery_ticks{};
 #endif
     std::uint8_t hunger{}, thirst{};
 #ifdef PG_RESOURCE_MEMORY_PROBE
@@ -195,6 +202,9 @@ inline void initialize(World& w, std::uint64_t seed) noexcept {
 #endif
 #ifdef PG_INHERITED_PERCEPTION_PROBE
         f.perception=capability::founding_score(seed,f.id,capability::perception_domain);
+#endif
+#ifdef PG_INHERITED_CONSTITUTION_PROBE
+        f.constitution=capability::founding_score(seed,f.id,capability::constitution_domain);
 #endif
         f.x = static_cast<std::uint16_t>(width / 2 + i);
         f.y = height / 2;
