@@ -2,6 +2,9 @@
 #include "food_store_state.hpp"
 
 namespace genesis::storage {
+#if defined(PG_STORE_USE_PROBE) && !defined(PG_FOOD_BATCH_PROBE)
+#error "Store utilization requires age-aware edible stock"
+#endif
 inline bool can_deposit(const World& w,const construction::State& sites,const State& s,const Citizen& c) noexcept {
     return
 #ifdef PG_RESERVE_GOAL_PROBE
@@ -53,12 +56,15 @@ struct ReserveFood {
         // Shared fallback: caller has already attempted natural food at provider's tile.
         // Caregiver must be local to store and recipient; no remote transfers.
         if(!reserve.balance||recipient.hunger<12||recipient.action!=Action::idle||
-           !nearby(sites,provider)||distance_between(recipient,provider)>1||
-#ifdef PG_RESERVE_GOAL_PROBE
+           !nearby(sites,provider)||distance_between(recipient,provider)>1
+#ifdef PG_STORE_USE_PROBE
+           ) return false;
+#elif defined(PG_RESERVE_GOAL_PROBE)
+           ||
            (w.tiles[construction::location(provider)].food&&
             (reserve.refilling||reserve.balance<=reserve.target/2))) return false;
 #else
-           w.tiles[construction::location(provider)].food) return false;
+           ||w.tiles[construction::location(provider)].food) return false;
 #endif
 #ifdef PG_FOOD_BATCH_PROBE
         if(!batches::take(reserve.lots))return false;
@@ -72,6 +78,13 @@ struct ReserveFood {
         return (*this)(w,c,c);
     }
 };
+#ifdef PG_STORE_USE_PROBE
+inline bool allow_portable_food(const World& w,const Citizen& c,const ReserveFood& policy) noexcept {
+    const auto& s=policy.reserve;
+    // Read-only check: expired or unfinished stock is not a meal.
+    return !nearby(policy.sites,c)||!s.lots.count||s.lots.expiry[s.lots.count-1]<=w.tick;
+}
+#endif
 struct ReserveWork {
     const discovery::State& research;
     const construction::State& sites;
