@@ -35,3 +35,22 @@ population alone. Sampled actions are not exact time budgets.
 No production deployment: explicit codec refusal, persistence and target
 memory tests needed; all other attribute effects and realistic deprivation
 and resource units still open.
+
+## Independent perception treatment
+One uint8 inherited perception score 0..100 (neutral 50), independent seed
+domain from endurance, same three-draw founding distribution and parental
+mean +/-10 bounded variation. Reuse the same inheritance helpers. In the
+existing local food/water search, map the score to 6..10 Manhattan tiles
+(rounded nearest, neutral 8). Apply to both plant and wildlife/fish search
+and caregiver searches. The search radius is an abstract local resource
+awareness budget, NOT eyesight across 6–10 km; physical movement and local
+observability remain uncalibrated. Nearest source and stable tie order,
+real movement, actual consumption and memory rules are unchanged. Founder
+legacy distant emergency fallback remains unchanged, limiting its effect
+on founders; removal is a separate intervention. Max 220 candidates vs
+144 at reference. No new RNG draws in the decision path, no extra food,
+health or fertility. Record score at birth/death/snapshot. Compare
+inherited-perception independently atop family-provisioning, not atop
+endurance. Test neutral search parity, bounded radius, actual movement,
+stock preservation and separate inheritance streams. Persistence refuses
+this flag until field/schema and physical search are qualified.
