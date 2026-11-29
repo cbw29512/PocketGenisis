@@ -30,7 +30,7 @@
 #define PG_WILDLIFE_MOVEMENT_BUDGET_PROBE
 #define PG_WILDLIFE_SPECIES_CLOCK_PROBE
 #define PG_WINTER_FORAGE_PROBE
-#include "terrain_renewal.hpp"
+#include "integrated_profile.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
