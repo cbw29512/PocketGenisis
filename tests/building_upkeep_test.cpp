@@ -29,6 +29,7 @@ int main(){
         check(infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,p),"paid local upkeep");
         check(c.remaining==85&&stock.wood==4&&stock.stone==4&&p.action==Action::maintain,"one repair, one action");
         check(s->upkeep.last_worker[construction::hut]==1,"actual responsible worker");
+        check(s->upkeep.roles[construction::hut].manager==1,"actual first repair establishes responsibility");
         check(!infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,p),"no double action");
         check(infrastructure::valid_upkeep(w,s->upkeep,s->shelter_conditions),"provenance");
         // Explicit adult fixture with real same-tick teacher and local observation.
@@ -54,6 +55,33 @@ int main(){
         ++w.tick;learner.action=Action::idle;
         check(infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,learner),"trained mortal repairs");
         check(s->upkeep.last_worker[construction::hut]==3,"mortal repair attributed");
+        auto& role=s->upkeep.roles[construction::hut];
+        check(role.manager==1&&role.assignments==1,"helper does not displace manager");
+        s->knowledge.known[0]=0;
+        infrastructure::reconcile_roles(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep.roles);
+        check(!role.manager&&role.vacancies==1,"loss of qualification creates vacancy");
+        // Age until a real maintenance task is needed; succession is earned by repair.
+        w.tick+=20*infrastructure::wear_interval;
+        check(infrastructure::sync_shelters(s->shelter_conditions,s->sites,w.tick),"new wear creates work");
+        learner.action=Action::idle;
+        check(infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,learner),"qualified successor repairs");
+        check(role.manager==3&&role.assignments==2&&role.vacancies==1,"vacancy filled by mortal");
+        check(infrastructure::valid_responsibilities(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep.roles),"valid role accounting");
+        // Death releases responsibility without losing repair provenance.
+        auto departed=std::make_unique<integrated::State>(*s);
+        auto& dw=departed->world;
+        dw.descendants[0].health=0;
+        archive_death(dw,dw.descendants[0],DeathCause::starvation);
+        dw.descendants[0]=Citizen{};dw.descendant_count=0;
+        infrastructure::reconcile_roles(dw,departed->knowledge,departed->sites,departed->shelter_conditions,departed->upkeep.roles);
+        check(!departed->upkeep.roles[construction::hut].manager&&departed->upkeep.roles[construction::hut].vacancies==2,"death releases role");
+        check(infrastructure::valid_upkeep(dw,departed->upkeep,departed->shelter_conditions),"deceased worker retained in repair record");
+        // Absence is measured from the manager's presence, not a helper's last repair.
+        auto away=std::make_unique<integrated::State>(*s);
+        away->world.descendants[0].x=static_cast<std::uint16_t>((learner.x+20)%width);
+        away->world.tick+=infrastructure::wear_interval;
+        infrastructure::reconcile_roles(away->world,away->knowledge,away->sites,away->shelter_conditions,away->upkeep.roles);
+        check(!away->upkeep.roles[construction::hut].manager,"sustained absence opens vacancy");
         check(infrastructure::valid_upkeep(w,s->upkeep,s->shelter_conditions),"mortal provenance");
         auto a=std::make_unique<integrated::Simulation>();
         check(a->restore(*s,{}),"restore controlled fixture");
