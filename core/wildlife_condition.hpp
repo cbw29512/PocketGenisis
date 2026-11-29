@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_WILDLIFE_AGE_PROBE
+#include "wildlife_age.hpp"
+#endif
 // Aggregate short-term reserves, in quarter units of existing ration demand.
 // These are intentionally coarse physiological proxies, not measured species
 // metabolism. All moves and removals transfer/discard proportional reserves.
@@ -12,12 +15,18 @@ inline void remove(TileType& t,std::size_t k,unsigned n) noexcept {
     const unsigned before=t.count[k];
     t.food_reserve[k]-=share(t.food_reserve[k],before,n);
     t.water_reserve[k]-=share(t.water_reserve[k],before,n);
+#ifdef PG_WILDLIFE_AGE_PROBE
+    age::remove(t,k,n);
+#endif
     t.count[k]-=n;
 }
 template<class TileType>
 inline void move(TileType& from,TileType& to,std::size_t k,unsigned n) noexcept {
     to.food_reserve[k]+=share(from.food_reserve[k],from.count[k],n);
     to.water_reserve[k]+=share(from.water_reserve[k],from.count[k],n);
+#ifdef PG_WILDLIFE_AGE_PROBE
+    age::receive(to,k,age::partition(from,k,n));
+#endif
     remove(from,k,n);to.count[k]+=n;
 }
 inline unsigned request(unsigned required,unsigned reserve,unsigned pulses) noexcept {
