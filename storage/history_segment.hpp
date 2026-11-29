@@ -1,10 +1,20 @@
 #pragma once
-#include "checkpoint.hpp"
+#include "checkpoint_format.hpp"
+#include "world_codec_fields.hpp"
+#include "../core/population.hpp"
 
 namespace genesis::storage {
 // Immutable death-record batches. A segment is not a complete world checkpoint.
 inline constexpr std::uint32_t history_magic=0x53484750; // PGHS
+#if defined(PG_FATIGUE_PROBE) && defined(PG_REPRODUCTIVE_DRIVE_PROBE)
+inline constexpr bool history_drives=true;
+inline constexpr std::uint16_t history_version=2;
+#elif defined(PG_FATIGUE_PROBE) || defined(PG_REPRODUCTIVE_DRIVE_PROBE)
+#error "Unsupported partial Citizen drive history format"
+#else
+inline constexpr bool history_drives=false;
 inline constexpr std::uint16_t history_version=1;
+#endif
 inline constexpr std::size_t segment_capacity=64;
 struct HistorySegment {
     std::uint64_t seed{}, first{}; // Zero-based death-record ordinal.
@@ -36,7 +46,7 @@ inline Bytes encode_segment(const HistorySegment& s) {
     if(!valid_segment(s)) throw std::runtime_error("invalid death segment");
     Writer out;out.field(history_magic);out.field(history_version);out.field(checkpoint_rules);
     out.field(s.seed);out.field(s.first);out.count(s.records.size(),segment_capacity);
-    for(const auto& d:s.records) {citizen_fields(out,d.citizen);out.field(d.death_tick);out.field(d.cause);}
+    for(const auto& d:s.records) {citizen_fields<history_drives>(out,d.citizen);out.field(d.death_tick);out.field(d.cause);}
     out.field(crc32(out.bytes,out.bytes.size()));
     return std::move(out.bytes);
 }
@@ -51,7 +61,7 @@ inline HistorySegment decode_segment(const Bytes& bytes) {
         throw std::runtime_error("unsupported history format or rules");
     HistorySegment s;std::size_t count{};in.field(s.seed);in.field(s.first);in.count(count,segment_capacity);
     s.records.resize(count);
-    for(auto& d:s.records) {citizen_fields(in,d.citizen);in.field(d.death_tick);in.field(d.cause);}
+    for(auto& d:s.records) {citizen_fields<history_drives>(in,d.citizen);in.field(d.death_tick);in.field(d.cause);}
     if(in.pos!=end||!valid_segment(s)) throw std::runtime_error("invalid death segment payload");
     return s;
 }
