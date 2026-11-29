@@ -5,6 +5,7 @@ on:
       - 'lab/**'
       - 'tools/lab_world.cpp'
       - 'tools/lab_evidence.hpp'
+      - 'tools/lab_regional_statistics.hpp'
       - 'core/**'
       - 'third_party/**'
       - '.github/workflows/nucbox-lab.yml'
@@ -32,6 +33,8 @@ jobs:
           python3 -c 'import json,pathlib; p=next(pathlib.Path("results").iterdir()); rows=[json.loads(x) for x in (p/"outcomes.jsonl").read_text().splitlines()]; assert len(rows)==2 and all(r["status"]=="complete" for r in rows)'
       - name: Reconcile generated demographic evidence
         run: python3 lab/historical_audit.py results/*/
+      - name: Reconcile regional statistics
+        run: python3 lab/check_regional_statistics.py results/*/
       - name: Matched-map geography evidence
         run: |
           mkdir -p results/paired
