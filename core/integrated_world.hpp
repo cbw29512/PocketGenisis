@@ -1,5 +1,11 @@
 #pragma once
 #include "integrated_profile.hpp"
+#if defined(PG_HOUSING_OCCUPANCY_PROBE) && !defined(PG_BUILDING_UPKEEP_PROBE)
+#error "Housing occupancy requires qualified building upkeep state"
+#endif
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+#include "housing_occupancy.hpp"
+#endif
 #if defined(PG_BUILDING_UPKEEP_PROBE) && !defined(PG_SHELTER_CONDITION_PROBE)
 #error "Building upkeep requires shelter condition"
 #endif
@@ -34,6 +40,9 @@ struct State {
 #endif
 #endif
     settlement::State home{};
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+    housing::State residences{};
+#endif
     multi_field::State farms{};
     irrigation::State water{};
     livestock::State animals{};
@@ -78,6 +87,9 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        !infrastructure::valid_responsibilities(s.world,s.knowledge,s.sites,s.shelter_conditions,s.upkeep.roles))return false;
 #endif
 #endif
+    #ifdef PG_HOUSING_OCCUPANCY_PROBE
+    if(!housing::valid(s.world,s.sites,s.shelter_conditions,s.residences))return false;
+    #endif
     const auto& k=s.knowledge;
     constexpr unsigned mask=(1u<<discovery::tech_count)-1u;
     if((k.known[0]&~mask)||(k.known[1]&~mask)||
@@ -217,6 +229,9 @@ private:
         }
 #ifdef PG_BUILDING_UPKEEP_PROBE
         infrastructure::reconcile_roles(s.world,s.knowledge,s.sites,s.shelter_conditions,s.upkeep.roles);
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+        housing::reconcile(s.world,s.sites,s.shelter_conditions,s.residences);
+#endif
 #endif
         #endif
         return true;
