@@ -14,7 +14,11 @@ inline int nature_only(const integrated::State& initial,std::uint64_t requested,
     auto s=std::make_unique<integrated::State>(initial);
     auto& w=s->world;
     regional_weather::Cache climate{w.seed};
-    const terrain_renewal::Policy renewal{s->terrain,{s->sites},s->wild,&climate};
+    const terrain_renewal::Policy renewal{s->terrain,{s->sites},s->wild,&climate
+#ifdef PG_DIFFUSE_LAND_WATER_PROBE
+        ,&s->drainage
+#endif
+    };
     EcologyEvidence evidence(prefix);
     const auto sample=[&](){
         if(!wildlife::valid(s->wild)||!freshwater::valid(s->fish)||
