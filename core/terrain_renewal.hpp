@@ -3,6 +3,9 @@
 // generate terrain on new-world creation, then retain that same terrain.
 #include "terrain_resources.hpp"
 #include "regional_weather.hpp"
+#ifdef PG_DIFFUSE_LAND_WATER_PROBE
+#include "land_water.hpp"
+#endif
 #include "livestock_integration.hpp"
 
 namespace genesis::terrain_renewal {
@@ -11,6 +14,9 @@ struct Policy {
     agriculture::Renewal crops;
     const wildlife::Wildlife& wild;
     const regional_weather::Cache* weather=nullptr;
+#ifdef PG_DIFFUSE_LAND_WATER_PROBE
+    const hydrology::State* drainage=nullptr;
+#endif
 };
  #ifdef PG_HABITAT_ECOLOGY_PROBE
 inline wildlife::TerrainHabitat habitat_for(const Policy& p) noexcept {return {p.terrain};}
@@ -46,7 +52,13 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
 #endif
         p.food+=renew_stock(t.food,growth(food,regional_weather::modify(profile.food,conditions.food),tick,i),profile.food);
     }
+#ifdef PG_DIFFUSE_LAND_WATER_PROBE
+    const auto supply=land_water::supply(policy.terrain.cells[i].moisture,
+        policy.drainage?policy.drainage->cells[i].runoff:0);
+    p.water+=renew_stock(t.water,growth(water,regional_weather::modify(supply.recharge_percent,conditions.water),tick,i),supply.capacity);
+#else
     p.water+=renew_stock(t.water,growth(water,regional_weather::modify(profile.water,conditions.water),tick,i),profile.water);
+#endif
     // Completed developments stop natural wood renewal. Wild habitat
     // restoration is a later explicit land-use/decay transaction.
     if(!policy.wild.developed[i])
