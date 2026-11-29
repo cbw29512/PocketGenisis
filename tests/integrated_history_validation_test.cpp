@@ -1,5 +1,5 @@
 #include "../core/integrated_world.hpp"
-#include "../storage/integrated_archive_checkpoint.hpp"
+#include "../storage/integrated_archive_retirement.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -81,6 +81,23 @@ int main(){
         --index.records[100].citizen.personality[0];
         auto corrupt=bytes;corrupt.back()^=1;
         check(!codec::decode(corrupt,id,index).simulation,"torn checkpoint rejected");
+        auto prior=index;
+        const auto retiring=prior.records.back();prior.records.pop_back();
+        auto resident=std::make_unique<integrated::State>(advanced->state());
+        // Insert the final external death at the head of the resident suffix.
+        auto& rw=resident->world;
+        check(rw.archive_count<history_capacity,"fixture archive room");
+        for(auto i=rw.archive_count;i>0;--i)rw.archive[i]=rw.archive[i-1];
+        rw.archive[0]=retiring;++rw.archive_count;
+        const auto before=codec::encode(id,*resident,advanced->observation(),prior,6);
+        const auto retired=codec::prepare_retirement(id,*resident,advanced->observation(),prior,index,6,1);
+        check(retired==bytes,"retirement preserves exact integrated state and identity");
+        check(codec::encode(id,*resident,advanced->observation(),prior,6)==before,"retirement preparation leaves source unchanged");
+        auto altered=index;++altered.records.back().citizen.personality[0];
+        bool rejected=false;
+        try{(void)codec::prepare_retirement(id,*resident,advanced->observation(),prior,altered,6,1);}
+        catch(const std::runtime_error&){rejected=true;}
+        check(rejected,"altered retirement readback rejected");
         index.records.pop_back();
         check(!codec::decode(bytes,id,index).simulation,"missing archive prefix rejected");
         std::cout<<"PASS integrated external history replay and checkpoint binding above 512 identities\n";
