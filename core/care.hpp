@@ -68,11 +68,18 @@ inline bool consume_with_reserve(World& w,Citizen& recipient,
                                  const Citizen& provider,
 #endif
                                  bool water,const Food& reserve) noexcept {
+#if defined(PG_PORTABLE_SUPPLIES_PROBE) && defined(PG_PORTABLE_USE_FIRST_PROBE)
+    // Consume carried supplies before harvesting, hunting or fishing.
+    // take() performs the sole debit, expiry and shared-supply accounting.
+    if(portable::take(w,recipient,provider,water)){
+        satisfy_need(recipient,water);return true;
+    }
+#endif
     if(!water&&preferred_food(w,recipient,provider,reserve)) {
         reserve.after_food(w,recipient,provider);return true;
     }
     if(!consume_resource(w,recipient,provider.x,provider.y,water)){
-#ifdef PG_PORTABLE_SUPPLIES_PROBE
+#if defined(PG_PORTABLE_SUPPLIES_PROBE) && !defined(PG_PORTABLE_USE_FIRST_PROBE)
         if(portable::take(w,recipient,provider,water)){
             satisfy_need(recipient,water);return true;
         }
