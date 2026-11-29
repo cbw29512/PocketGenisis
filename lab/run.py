@@ -33,7 +33,8 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "deprivation-clock": "/usr/local/bin/lab-world-deprivation",
             "inherited-constitution": "/usr/local/bin/lab-world-constitution",
             "family-carrying": "/usr/local/bin/lab-world-family-carry",
-            "inherited-strength": "/usr/local/bin/lab-world-strength"}
+            "inherited-strength": "/usr/local/bin/lab-world-strength",
+            "inherited-intelligence": "/usr/local/bin/lab-world-intelligence"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):

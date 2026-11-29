@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+#error "Inherited intelligence requires versioned citizen and archive persistence"
+#endif
 #ifdef PG_INHERITED_STRENGTH_PROBE
 #error "Inherited strength requires qualified persistent inventory and citizen rules"
 #endif

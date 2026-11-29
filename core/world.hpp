@@ -1,6 +1,6 @@
 #pragma once
 #include "rng.hpp"
-#if defined(PG_INHERITED_ENDURANCE_PROBE) || defined(PG_INHERITED_PERCEPTION_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE) || defined(PG_INHERITED_STRENGTH_PROBE)
+#if defined(PG_INHERITED_ENDURANCE_PROBE) || defined(PG_INHERITED_PERCEPTION_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE) || defined(PG_INHERITED_STRENGTH_PROBE) || defined(PG_INHERITED_INTELLIGENCE_PROBE)
 #include "inherited_capability.hpp"
 #endif
 #include <array>
@@ -64,6 +64,9 @@ struct Citizen {
 #endif
 #ifdef PG_INHERITED_STRENGTH_PROBE
     std::uint8_t strength{50};
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+    std::uint8_t intelligence{50};
 #endif
 #ifdef PG_DEPRIVATION_CLOCK_PROBE
     std::uint16_t food_exposure{},water_exposure{};
@@ -211,6 +214,9 @@ inline void initialize(World& w, std::uint64_t seed) noexcept {
 #endif
 #ifdef PG_INHERITED_STRENGTH_PROBE
         f.strength=capability::founding_score(seed,f.id,capability::strength_domain);
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+        f.intelligence=capability::founding_score(seed,f.id,capability::intelligence_domain);
 #endif
         f.x = static_cast<std::uint16_t>(width / 2 + i);
         f.y = height / 2;

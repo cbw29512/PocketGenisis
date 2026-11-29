@@ -71,3 +71,32 @@ not implemented. Compare per-Pixel histories, inventory conservation and
 age-specific mortality; do not rank treatments by headcount. No firmware
 or persistent save admission. Test full low/neutral/high capacities,
 actual transfers and conservation, inherited score and bounds.
+
+## Owner-approved universal attribute rule
+Every attribute must have an actual bounded mechanical effect. Reference
+score 50 preserves its comparison rule. High scores may help an individual
+and community through actual action, production, teaching or care. Low
+scores may make an otherwise eligible action harder, but cannot alone make
+it impossible. No global stat aura, guarantee of success or survival,
+hidden rescue, direct fertility bonus or population target. Real physical
+constraints still apply. Cooperation, learning, tools and infrastructure
+can compensate for weaknesses; future group-level qualification must use
+matched low/reference/high combinations without rerolling unfavorable worlds.
+Evaluate actual work, resources, discovery latency, mortality and costs.
+
+## Independent intelligence treatment
+Inherited uint8 intelligence 0..100, independent domain, same founding
+and parental variation. Existing research completion chance (including
+personality) multiplied by 80..120%, rounded nearest and clamped 1..99.
+Neutral 50 exactly preserves existing odds (existing rules 25..75%).
+Same prerequisites, material debit, 30 work units, action eligibility,
+existing research RNG and teaching. Low intelligence may still succeed;
+high intelligence may fail. No free experiment or global knowledge.
+The existing executable discovery system is founder-only: descendants
+inherit the score and have evidence, but cannot yet exercise research.
+Do not claim community inventors are supported until ordinary mortal
+knowledge and teaching are implemented. No change to learning speed,
+knowledge retention, or other tasks in this isolated candidate. Compare
+family-provisioning vs inherited-intelligence at identical seeds, and
+record actual research attempts/failures/timing. Sensitivity assumption,
+not real psychometrics. Persistence refuses flag. No device admission.

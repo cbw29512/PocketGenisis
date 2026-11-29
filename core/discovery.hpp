@@ -73,7 +73,15 @@ inline bool affordable(const Tile& tile,const Rule& rule) noexcept {
 inline unsigned chance(const Citizen& c,Tech tech) noexcept {
     // Centered traits add at most five percentage points either way.
     const int modifier=(int(c.personality[0])+int(c.personality[3])-100)/20;
-    return static_cast<unsigned>(int(rules[tech].chance)+modifier);
+    const auto baseline=static_cast<unsigned>(int(rules[tech].chance)+modifier);
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+    // A completed, paid experiment can fail at any score. The reference
+    // score preserves legacy odds; personality remains a separate effect.
+    const auto percent=80u+(std::min(100u,unsigned(c.intelligence))*40u+50u)/100u;
+    return std::clamp((baseline*percent+50u)/100u,1u,99u);
+#else
+    return baseline;
+#endif
 }
 inline Tile& local(World& w,const Citizen& c) noexcept {
     return w.tiles[std::size_t(c.y)*width+c.x];

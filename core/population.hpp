@@ -60,6 +60,9 @@ inline bool valid_agent(const Citizen& c) noexcept {
 #ifdef PG_INHERITED_STRENGTH_PROBE
     if(c.strength>100)return false;
 #endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+    if(c.intelligence>100)return false;
+#endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;
     return static_cast<unsigned>(c.purpose)<=static_cast<unsigned>(Purpose::inventor);

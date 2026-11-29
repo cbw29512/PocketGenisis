@@ -78,6 +78,9 @@ class Evidence {
 #ifdef PG_INHERITED_STRENGTH_PROBE
         out<<','<<unsigned(c.strength);
 #endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+        out<<','<<unsigned(c.intelligence);
+#endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
         const auto stats=aptitude::mortal_roll(s.world.seed,c.id);
         for(auto stat:stats){out<<',';if(c.id>=3)out<<unsigned(stat);}
@@ -115,6 +118,9 @@ public:
 #endif
 #ifdef PG_INHERITED_STRENGTH_PROBE
         people_<<",strength";
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+        people_<<",intelligence";
 #endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
         people_<<",STR,DEX,CON,INT,WIS,CHA";
