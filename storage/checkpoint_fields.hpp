@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+#error "Inherited endurance requires versioned citizen and archive persistence"
+#endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
 #error "Maintenance skill requires integrated schema 5; legacy checkpoints unsupported"
 #endif
