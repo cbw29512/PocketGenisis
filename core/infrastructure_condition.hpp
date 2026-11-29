@@ -41,18 +41,29 @@ inline bool age(Condition& c,const construction::Site& site,std::uint64_t now) n
     c.last_wear+=periods*wear_interval;
     return true;
 }
+inline bool qualified_repairer(const World& w,const discovery::State& knowledge,
+                                const Citizen& worker,unsigned slot) noexcept {
+    if(slot>=construction::site_count||!worker.id)return false;
+    if(worker.id<=2)return &worker==&w.founders[worker.id-1]&&
+        (knowledge.known[worker.id-1]&discovery::tech_bit(construction::blueprints[construction::kind_at(slot)].knowledge));
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    return construction::kind_at(slot)==construction::hut&&worker.maintenance_learned&&
+           life_stage(worker,w.tick)>=LifeStage::adult&&live_citizen(w,worker.id)==&worker;
+#else
+    return false;
+#endif
+}
 // Caller must reserve a discretionary work action before invoking repair.
 // Same-tile worker, learned blueprint, genuine materials and no duplicate
 // repair of this building on the same tick. No automatic reconstruction.
 inline bool repair(World& w,const discovery::State& knowledge,const construction::State& sites,
                    unsigned slot,Citizen& worker,Condition& c) noexcept {
-    if(slot>=construction::site_count||(worker.id<1||worker.id>2))return false;
+    if(!qualified_repairer(w,knowledge,worker,slot))return false;
     const auto& site=sites.sites[slot];
     if(!matches(c,site)||!c.remaining||c.remaining==maximum_condition||
        w.tick<=c.last_repair||w.tick<c.last_wear||w.tick-c.last_wear>=wear_interval||
        worker.x>=width||worker.y>=height||construction::location(worker)!=site.tile||
-       !discovery::available(worker)||&worker!=&w.founders[worker.id-1]||
-       !(knowledge.known[worker.id-1]&discovery::tech_bit(construction::blueprints[construction::kind_at(slot)].knowledge)))return false;
+       !discovery::available(worker))return false;
     auto& stock=w.tiles[site.tile];
     if(!stock.wood||!stock.stone)return false;
     const auto amount=std::min(repair_points,maximum_condition-c.remaining);
