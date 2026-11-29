@@ -15,6 +15,9 @@ inline int nature_only(const integrated::State& initial,std::uint64_t requested,
     auto& w=s->world;
     regional_weather::Cache climate{w.seed};
     const terrain_renewal::Policy renewal{s->terrain,{s->sites},s->wild,&climate
+#ifdef PG_ROOTED_FORAGE_PROBE
+            ,&s->wild
+#endif
 #ifdef PG_DIFFUSE_LAND_WATER_PROBE
         ,&s->drainage
 #endif
