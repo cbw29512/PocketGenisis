@@ -70,6 +70,9 @@ class Evidence {
 #ifdef PG_MORTAL_FARMING_PROBE
         out<<','<<unsigned(c.farming_lessons);
 #endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+        out<<','<<unsigned(c.carried.food)<<','<<unsigned(c.carried.water)<<','<<c.carried.food_until;
+#endif
         out<<'\n';
     }
 public:
@@ -89,12 +92,18 @@ public:
 #ifdef PG_MORTAL_FARMING_PROBE
         people_<<",farming_lessons_mask";
 #endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+        people_<<",carried_food,carried_water,carried_food_expiry";
+#endif
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id\n";
         buildings_<<"tick,event_kind,building_kind,tile,x,y,builder_id\n";
         services_<<"tick,completed_sites,huts,fields,cooked_meals,cooking_fuel,cooking_relief,shelter_extra_health,stored_food,food_deposited,food_withdrawn,food_spoiled,care_withdrawals,crop_harvests,crop_food,crop_water,crop_distributed,irrigation_water,managed_animals,livestock_meat,fodder_balance,manure_applied";
 #ifdef PG_MORTAL_FARMING_PROBE
         services_<<",mortal_farm_tasks,observed_farm_lessons";
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+        services_<<",portable_food,portable_water,portable_gathered_food,portable_gathered_water,portable_consumed_food,portable_consumed_water,portable_shared_food,portable_shared_water,portable_spoiled_food,portable_dead_food,portable_dead_water";
 #endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
@@ -159,6 +168,12 @@ public:
         std::uint64_t mortal_tasks=0,lessons=0;
         for(const auto& crop:s.farms.crops){mortal_tasks+=crop.mortal_tasks;lessons+=crop.observed_lessons;}
         services_<<','<<mortal_tasks<<','<<lessons;
+#endif
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+        const auto h=portable::holdings(s.world);const auto& p=s.world.supplies;
+        services_<<','<<h.food<<','<<h.water<<','<<p.gathered_food<<','<<p.gathered_water
+                 <<','<<p.consumed_food<<','<<p.consumed_water<<','<<p.shared_food<<','<<p.shared_water
+                 <<','<<p.spoiled_food<<','<<h.dead_food<<','<<h.dead_water;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();buildings_.flush();services_.flush();
