@@ -35,6 +35,8 @@ jobs:
         run: python3 -m unittest lab.test_report_demographics lab.test_audit_disease
       - name: Verify wildlife resource-budget transactions
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_budget_test.cpp -o /tmp/wildlife-budget-test && /tmp/wildlife-budget-test
+      - name: Verify aquatic habitat separation
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/freshwater_habitat_test.cpp -o /tmp/freshwater-habitat-test && /tmp/freshwater-habitat-test
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
