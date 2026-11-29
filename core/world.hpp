@@ -101,7 +101,13 @@ struct DeathRecord {
     std::uint64_t death_tick{};
     DeathCause cause{DeathCause::old_age};
 };
+#ifdef PG_REALISTIC_GESTATION_PROBE
+// 38 weeks (~266 days) from conception on a 43,200-tick biological year.
+// Rounded to 31,500 ticks; no change to fertility, risk or random draws.
+inline constexpr std::uint64_t gestation_ticks=31500;
+#else
 inline constexpr std::uint64_t gestation_ticks=16200;
+#endif
 inline Purpose choose_purpose(const Citizen& c) noexcept {
     // Fixed tie ordering makes assignment reproducible.
     if(c.personality[0]>=c.personality[1] && c.personality[0]>=c.personality[2])
