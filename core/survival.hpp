@@ -60,7 +60,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     if(needs_prepared&&f.action!=Action::idle)return;
 #endif
     const bool urgent=urgent_need(f);
-    const bool water=f.thirst>=f.hunger;
+    const bool water=priority::water_first(f);
     const bool founder=is_founder(f);
     const bool travel=founder_can_travel(f,w.tick);
     if(urgent) {
@@ -117,7 +117,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
         if(distance_between(f,*dependent)!=0){
             move_toward(f,dependent->x,dependent->y);return;
         }
-        const bool water_needed=dependent->thirst>=dependent->hunger;
+        const bool water_needed=priority::water_first(*dependent);
         auto target=water_needed?find_resource(w,f,true):seek_food(w,f,reserve_food);
         if(!target.found&&(water_needed?dependent->hunger:dependent->thirst)>=12)
             target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f,true);
