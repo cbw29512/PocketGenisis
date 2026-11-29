@@ -45,7 +45,7 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 }
 
 class Evidence {
-    std::ofstream people_,events_,land_;
+    std::ofstream people_,events_,land_,buildings_;
     std::size_t deaths_{};
     std::uint64_t next_id_{3};
     static void person(std::ostream& out,const integrated::State& s,const Citizen& c,
@@ -62,10 +62,12 @@ class Evidence {
     }
 public:
     Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
-        people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"){
-        for(auto* f:{&people_,&events_,&land_})f->exceptions(std::ios::badbit|std::ios::failbit);
+        people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
+        buildings_(prefix+".buildings.csv"){
+        for(auto* f:{&people_,&events_,&land_,&buildings_})f->exceptions(std::ios::badbit|std::ios::failbit);
         people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance\n";
         events_<<"tick,event_kind,technology,pixel_id\n";
+        buildings_<<"tick,event_kind,building_kind,tile,x,y,builder_id\n";
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
         for(std::size_t i=0;i<s.world.tiles.size();++i){
             const auto& c=s.terrain.cells[i];const auto& t=s.world.tiles[i];
@@ -94,12 +96,16 @@ public:
         const auto& e=sim.observation().discovery_event;
         if(e.kind!=discovery::EventKind::none)
             events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<'\n';
+        const auto& b=sim.observation().construction_event;
+        if(b.kind!=construction::EventKind::none)
+            buildings_<<w.tick<<','<<unsigned(b.kind)<<','<<unsigned(b.type)<<','<<b.tile
+                      <<','<<b.tile%width<<','<<b.tile/width<<','<<b.builder<<'\n';
     }
     void snapshot(const integrated::State& s){
         for(const auto& c:s.world.founders)person(people_,s,c,"sample");
         for(std::size_t i=0;i<s.world.descendant_count;++i)
             person(people_,s,s.world.descendants[i],"sample");
-        people_.flush();events_.flush();
+        people_.flush();events_.flush();buildings_.flush();
     }
 };
 }
