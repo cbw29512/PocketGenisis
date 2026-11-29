@@ -4,6 +4,8 @@ on:
     paths:
       - 'lab/**'
       - 'tools/lab_world.cpp'
+      - 'tools/persistent_world.cpp'
+      - 'storage/**'
       - 'tools/lab_evidence.hpp'
       - 'tools/lab_regional_statistics.hpp'
       - 'core/**'
