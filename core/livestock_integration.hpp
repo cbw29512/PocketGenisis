@@ -12,6 +12,9 @@
 #endif
 
 namespace genesis::livestock {
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+template<class Renewal> inline wildlife::AnyHabitat habitat_for(const Renewal&) noexcept {return {};}
+#endif
 struct Work : multi_field::Work {
     const wildlife::Wildlife& wild;
     const State& animals;
@@ -101,7 +104,11 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                      w.founders[policy.soil_worker-1],policy.soil_task);
 #endif
     pulse(w,sites,animals,wildlife::sustainable_candidate,true);
-    wildlife::advance(w,wild,ecology,wildlife::predator_candidate,false);
+    wildlife::advance(w,wild,ecology,wildlife::predator_candidate,false
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+                      ,habitat_for(renewal)
+#endif
+                      );
     crop_loss::evaluate_fields(w,sites,farms);
     if(fish) freshwater::pulse(w,*fish,fish_balance,network);
     return true;
