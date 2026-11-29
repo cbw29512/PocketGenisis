@@ -23,9 +23,8 @@ public:
         };
         for(const auto& c:s.world.founders){
             if(c.x>=width||c.y>=height)continue;
-            // The 16px founder sprite extends into adjacent 8px tiles.
-            for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx)
-                mark(int(c.x)+dx,int(c.y)+dy);
+            // All citizen markers now fit inside their own cell.
+            mark(c.x,c.y);
         }
         for(std::size_t i=0;i<s.world.descendant_count;++i)
             mark(s.world.descendants[i].x,s.world.descendants[i].y);
