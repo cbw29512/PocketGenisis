@@ -12,7 +12,7 @@ inline constexpr int maximum_search_radius=search_radius;
 #endif
 inline int awareness_radius(const Citizen& c,std::uint64_t tick=0) noexcept {
 #ifdef PG_INHERITED_PERCEPTION_PROBE
-    return capability::perception_radius(developed_score(c,c.perception,tick));
+    return capability::perception_radius(effective_score(c,c.perception,tick,Capability::perception));
 #else
     (void)c;(void)tick;return search_radius;
 #endif

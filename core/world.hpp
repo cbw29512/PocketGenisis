@@ -49,6 +49,7 @@ struct SupplyLedger {
     std::uint64_t shared_food{},shared_water{},spoiled_food{};
 };
 #endif
+enum class Capability : std::uint8_t { endurance,perception,constitution,strength,intelligence,count };
 struct Citizen {
     std::uint64_t id{};
     std::uint16_t x{}, y{};
@@ -67,6 +68,11 @@ struct Citizen {
 #endif
 #ifdef PG_INHERITED_INTELLIGENCE_PROBE
     std::uint8_t intelligence{50};
+#endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+    // Permanent natural aptitude adjustment, separate from the 3d6 roll.
+    std::array<std::int8_t,static_cast<unsigned>(Capability::count)> parental_aptitude{};
+    std::uint16_t childhood_meals{};
 #endif
 #ifdef PG_DEPRIVATION_CLOCK_PROBE
     std::uint16_t food_exposure{},water_exposure{};
@@ -156,6 +162,20 @@ inline unsigned developed_score(const Citizen& c,unsigned potential,std::uint64_
 #else
     (void)c;(void)tick;return potential;
 #endif
+}
+// Core birth potential is never changed by parenting or development.
+inline unsigned adjusted_potential(const Citizen& c,unsigned raw,Capability kind) noexcept {
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+    int adjustment=c.parental_aptitude[static_cast<unsigned>(kind)];
+    if(kind==Capability::endurance||kind==Capability::constitution)
+        adjustment+=int(std::min(4u,unsigned(c.childhood_meals)/1024));
+    return static_cast<unsigned>(std::clamp(int(raw)+adjustment,0,100));
+#else
+    (void)c;(void)kind;return raw;
+#endif
+}
+inline unsigned effective_score(const Citizen& c,unsigned raw,std::uint64_t tick,Capability kind) noexcept {
+    return developed_score(c,adjusted_potential(c,raw,kind),tick);
 }
 struct Pregnancy {
     std::uint64_t parent1{}, parent2{}, due_tick{};

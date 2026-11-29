@@ -77,7 +77,7 @@ inline unsigned chance(const Citizen& c,Tech tech,std::uint64_t tick=0) noexcept
 #ifdef PG_INHERITED_INTELLIGENCE_PROBE
     // A completed, paid experiment can fail at any score. The reference
     // score preserves legacy odds; personality remains a separate effect.
-    const auto percent=80u+(std::min(100u,developed_score(c,c.intelligence,tick))*40u+50u)/100u;
+    const auto percent=80u+(std::min(100u,effective_score(c,c.intelligence,tick,Capability::intelligence))*40u+50u)/100u;
     return std::clamp((baseline*percent+50u)/100u,1u,99u);
 #else
     (void)tick;return baseline;

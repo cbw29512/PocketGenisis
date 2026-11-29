@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+#error "Parental development requires versioned citizen and archive persistence"
+#endif
 #ifdef PG_INHERITED_INTELLIGENCE_PROBE
 #error "Inherited intelligence requires versioned citizen and archive persistence"
 #endif

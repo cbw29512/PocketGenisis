@@ -14,6 +14,9 @@
 #include "portable_supplies.hpp"
 #endif
 
+#if defined(PG_PARENTAL_DEVELOPMENT_PROBE) && !(defined(PG_RPG_BIRTH_ROLL_PROBE) && defined(PG_RPG_MATURATION_PROBE) && defined(PG_INHERITED_ENDURANCE_PROBE) && defined(PG_INHERITED_PERCEPTION_PROBE) && defined(PG_INHERITED_CONSTITUTION_PROBE) && defined(PG_INHERITED_STRENGTH_PROBE) && defined(PG_INHERITED_INTELLIGENCE_PROBE))
+#error "Parental development requires all five implemented RPG capabilities and maturity"
+#endif
 namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
     if(c.x>=width || c.y>=height || c.hunger>100 || c.thirst>100 || c.health>100 ||
@@ -62,6 +65,10 @@ inline bool valid_agent(const Citizen& c) noexcept {
 #endif
 #ifdef PG_INHERITED_INTELLIGENCE_PROBE
     if(c.intelligence>100)return false;
+#endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+    if(c.childhood_meals>4096||(c.id<=2&&c.childhood_meals))return false;
+    for(auto n:c.parental_aptitude)if(n<-5||n>5||(c.id<=2&&n))return false;
 #endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;

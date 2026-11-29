@@ -11,14 +11,15 @@ inline constexpr unsigned local_surplus=12;
 // A bounded food load only; the existing water vessel is not enlarged.
 inline unsigned food_capacity(const Citizen& c) noexcept {
 #ifdef PG_INHERITED_STRENGTH_PROBE
-    return c.strength<25?1u:c.strength>=75?3u:carried_food_capacity;
+    const auto strength=adjusted_potential(c,c.strength,Capability::strength);
+    return strength<25?1u:strength>=75?3u:carried_food_capacity;
 #else
     (void)c;return carried_food_capacity;
 #endif
 }
 inline unsigned food_capacity(const Citizen& c,std::uint64_t tick) noexcept {
 #ifdef PG_INHERITED_STRENGTH_PROBE
-    const auto strength=developed_score(c,c.strength,tick);
+    const auto strength=effective_score(c,c.strength,tick,Capability::strength);
     return strength<25?1u:strength>=75?3u:carried_food_capacity;
 #else
     (void)tick;return food_capacity(c);

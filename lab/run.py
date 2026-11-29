@@ -37,7 +37,8 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "inherited-intelligence": "/usr/local/bin/lab-world-intelligence",
             "combined-capabilities": "/usr/local/bin/lab-world-combined",
             "rpg-rolls": "/usr/local/bin/lab-world-rpg-rolls",
-            "rpg-development": "/usr/local/bin/lab-world-rpg-development"}
+            "rpg-development": "/usr/local/bin/lab-world-rpg-development",
+            "rpg-parental-development": "/usr/local/bin/lab-world-parental"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):

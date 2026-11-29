@@ -95,6 +95,14 @@ inline void deliver(World& w,Citizen& a,Citizen& b) noexcept {
 #ifdef PG_INHERITED_INTELLIGENCE_PROBE
     child.intelligence=capability::inherited_score(w.seed,child.id,a.intelligence,b.intelligence,capability::intelligence_domain);
 #endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+    child.parental_aptitude={{
+        capability::parental_aptitude(a.endurance,b.endurance),
+        capability::parental_aptitude(a.perception,b.perception),
+        capability::parental_aptitude(a.constitution,b.constitution),
+        capability::parental_aptitude(a.strength,b.strength),
+        capability::parental_aptitude(a.intelligence,b.intelligence)}};
+#endif
     child.x=a.x;child.y=a.y;
     for(std::size_t i=0;i<child.personality.size();++i) {
         std::uint32_t roll{};

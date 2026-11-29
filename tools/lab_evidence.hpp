@@ -84,6 +84,10 @@ class Evidence {
 #ifdef PG_RPG_MATURATION_PROBE
         out<<','<<maturity_quarters(c,s.world.tick)*25;
 #endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+        for(auto n:c.parental_aptitude)out<<','<<int(n);
+        out<<','<<c.childhood_meals;
+#endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
         const auto stats=aptitude::mortal_roll(s.world.seed,c.id);
         for(auto stat:stats){out<<',';if(c.id>=3)out<<unsigned(stat);}
@@ -127,6 +131,9 @@ public:
 #endif
 #ifdef PG_RPG_MATURATION_PROBE
         people_<<",maturity_percent";
+#endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+        people_<<",parent_endurance,parent_perception,parent_constitution,parent_strength,parent_intelligence,childhood_meals";
 #endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
         people_<<",STR,DEX,CON,INT,WIS,CHA";

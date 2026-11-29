@@ -7,7 +7,7 @@ inline constexpr unsigned limit=100,sleep_at=72,wake_at=24,recover_per_tick=4;
 inline constexpr std::uint64_t awake_interval=8;
 inline void accrue(Citizen& c,std::uint64_t tick) noexcept {
 #ifdef PG_INHERITED_ENDURANCE_PROBE
-    if(capability::fatigue_increment(developed_score(c,c.endurance,tick),tick,c.id)&&c.fatigue<limit)
+    if(capability::fatigue_increment(effective_score(c,c.endurance,tick,Capability::endurance),tick,c.id)&&c.fatigue<limit)
 #else
     if((tick%awake_interval+c.id%awake_interval)%awake_interval==0&&c.fatigue<limit)
 #endif

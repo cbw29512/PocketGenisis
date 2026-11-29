@@ -232,6 +232,12 @@ inline bool give_care(World& w,Citizen& parent,Citizen* child,const Food& reserv
 #endif
     }
     parent.action=Action::care;
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+    // Credit only a paid food transaction for a developing dependent.
+    // Adoptive/community caregivers can provide the same real support.
+    if(child->action==Action::eat&&life_stage(*child,w.tick)<LifeStage::adult&&
+       child->childhood_meals<4096)++child->childhood_meals;
+#endif
     // Only an actual successful care transaction establishes guardianship.
     if(life_stage(*child,w.tick)==LifeStage::infant&&
        !live_citizen(w,child->parent1)&&!live_citizen(w,child->parent2)&&

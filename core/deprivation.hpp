@@ -13,7 +13,7 @@ inline unsigned exposure_rate(const Citizen& c,std::uint64_t tick) noexcept {
     // mature reference Pixel, rather than penalizing childhood twice.
 #ifdef PG_RPG_MATURATION_PROBE
     const int reference=int(developed_score(c,50,tick));
-    const int effective=int(developed_score(c,c.constitution,tick));
+    const int effective=int(effective_score(c,c.constitution,tick,Capability::constitution));
     return age*unsigned(100+reference/2-effective/2)/100;
 #else
     return age*(125u-std::min(100u,unsigned(c.constitution))/2)/100;

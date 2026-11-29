@@ -39,6 +39,10 @@ inline std::uint8_t founding_endurance(std::uint64_t seed,std::uint64_t id) noex
 inline std::uint8_t inherited_endurance(std::uint64_t seed,std::uint64_t id,unsigned a,unsigned b) noexcept {
     return inherited_score(seed,id,a,b,endurance_domain);
 }
+// Natural family influence is deliberately small and does not compound.
+inline constexpr std::int8_t parental_aptitude(unsigned a,unsigned b) noexcept {
+    return static_cast<std::int8_t>((int((a+b)/2)-50)/10);
+}
 inline constexpr int perception_radius(unsigned score) noexcept {
     return 6+int((std::min(score,100u)*4+50)/100);
 }

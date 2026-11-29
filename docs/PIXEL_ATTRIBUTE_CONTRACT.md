@@ -124,3 +124,25 @@ changes), rpg-development (adds maturity). This isolates roll and growth
 from one another; no claim of all-seven implementation. Record maturity
 percent with existing raw score evidence. No persistence or device release;
 existing attribute checkpoint guards reject every combined profile.
+
+## Owner clarification: keep independent 3d6 core, add parental influence
+Core 3d6 potential remains immutable and independent of parent scores.
+A separate signed aptitude per implemented attribute is computed at birth
+from (floor(mean parental RAW potential) - 50) / 10, truncated toward
+zero, giving -5..+5. Parents' modifiers never compound. Founders have
+zero parental modifier. Childhood food care: one credit per actual paid
+food care transaction before adulthood, including nonbiological caregivers,
+cap 4096. +1 endurance and constitution potential adjustment per 1024
+credits, max +4; no credit from water, failed care, self-foraging or mere
+proximity. This is an experimental nurture proxy, not measured nutrition
+or parenting quality; a child not needing assistance is not penalized.
+Adjusted potential = clamp(raw + separate aptitude + applicable nurture,
+0..100). Then apply existing 25/50/75/100% maturation. Stored raw roll,
+parental adjustments and credit are separately auditable. No free supply,
+health, fertility, action unlock or teaching; learning/education and actual
+nutrition/activity development need separate mechanics. Compare
+rpg-parental-development vs rpg-development using matched seeds. State
+adds five signed bytes and a bounded uint16 counter before alignment.
+Exact coefficients provisional, all seven attributes not yet implemented;
+no device admission. Test parent neutrality, extreme bias, actual paid
+care, no free credit, unchanged birth rolls and effective maturity.
