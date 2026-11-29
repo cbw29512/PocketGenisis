@@ -83,6 +83,10 @@ jobs:
         run: python3 lab/run_species_audit.py /tmp/encounter-evidence --years 1 --seeds 43 --profiles encounter --arms nature civilization --workers 2
       - name: Verify integrated mortal farming and economic evidence
         run: python3 lab/run_species_audit.py /tmp/farmers-evidence --years 20 --seeds 43 --profiles farmers --arms civilization --workers 1
+      - name: Verify demand-driven carried supply use
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/portable_use_first_test.cpp -o /tmp/portable-use-first-test && /tmp/portable-use-first-test
+      - name: Verify integrated demand-driven gathering
+        run: python3 lab/run_species_audit.py /tmp/usefirst-evidence --years 3 --seeds 43 --profiles usefirst --arms civilization --workers 1
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
