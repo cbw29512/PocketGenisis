@@ -1,5 +1,6 @@
 #pragma once
 #include "shelter_condition.hpp"
+#include "population.hpp"
 
 namespace genesis::housing {
 // Residence is a claim to a physical bed, not ownership, management, or
@@ -65,7 +66,7 @@ inline void reconcile(const World& w,const construction::State& sites,const infr
             if(!release){
                 const auto d=std::abs(int(c->x)-int(tile%width))+std::abs(int(c->y)-int(tile/width));
                 if(d<=8)b.last_near=w.tick;
-                release=d>8&&w.tick-b.last_near>=absence_grace;
+                release=d>8&&w.tick>=b.last_near&&w.tick-b.last_near>=absence_grace;
             }
             if(release){b={};++s.departed;}
         }
@@ -74,7 +75,7 @@ inline void reconcile(const World& w,const construction::State& sites,const infr
     // Adults first, then dependent family members. No forced movement.
     for(unsigned pass=0;pass<2;++pass){
         auto visit=[&](const Citizen& c){
-            if((life_stage(c,w.tick)>=LifeStage::adult)!=(pass==0))return;
+            if((life_stage(c,w.tick)>=LifeStage::adult)!=(pass==0)||home(s,c.id)>=0)return;
             for(unsigned k=0;k<s.beds.size();++k)
                 if(admit(w,sites,conditions,s,k,c))break;
         };
