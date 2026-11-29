@@ -58,6 +58,10 @@ class Evidence {
            <<','<<unsigned(c.fatigue)<<','<<unsigned(c.reproductive_drive)
            <<','<<unsigned(c.action)<<','<<unsigned(c.purpose)<<','<<cause;
         for(auto trait:c.personality)out<<','<<unsigned(trait);
+#ifdef PG_MORTAL_APTITUDE_PROBE
+        const auto stats=aptitude::mortal_roll(s.world.seed,c.id);
+        for(auto stat:stats){out<<',';if(c.id>=3)out<<unsigned(stat);}
+#endif
         out<<'\n';
     }
 public:
@@ -65,7 +69,11 @@ public:
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
         buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"){
         for(auto* f:{&people_,&events_,&land_,&buildings_,&services_})f->exceptions(std::ios::badbit|std::ios::failbit);
-        people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance\n";
+        people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance";
+#ifdef PG_MORTAL_APTITUDE_PROBE
+        people_<<",STR,DEX,CON,INT,WIS,CHA";
+#endif
+        people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id\n";
         buildings_<<"tick,event_kind,building_kind,tile,x,y,builder_id\n";
         services_<<"tick,completed_sites,huts,fields,cooked_meals,cooking_fuel,cooking_relief,shelter_extra_health,stored_food,food_deposited,food_withdrawn,food_spoiled,care_withdrawals,crop_harvests,crop_food,crop_water,crop_distributed,irrigation_water,managed_animals,livestock_meat,fodder_balance,manure_applied\n";
