@@ -109,7 +109,12 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
     }
     auto& g=s.groups[choice.group];const auto k=species[choice.group];
     if(choice.task==Task::capture) {
-        --wild.tiles[construction::location(c)].count[k];++g.count;++g.captured;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        wildlife::condition::remove(wild.tiles[construction::location(c)],k,1);
+#else
+        --wild.tiles[construction::location(c)].count[k];
+#endif
+        ++g.count;++g.captured;
     } else {
         --g.count;++g.harvested;
         wild.tiles[sites.sites[construction::enclosure].tile].meat+=wildlife::yield[k];
