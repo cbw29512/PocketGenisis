@@ -77,6 +77,13 @@ inline void record_shortage(Totals& out,std::size_t k,unsigned n,
 inline void debit(Tile& r,Totals& out,unsigned food,unsigned water) noexcept {
     r.food-=food;r.water-=water;out.food+=food;out.water+=water;
 }
+#ifdef PG_ROOTED_FORAGE_PROBE
+inline void debit_plant(WildlifeTile& t,Tile& r,Totals& out,std::size_t k,unsigned food,unsigned water) noexcept {
+    if(forage::uses_forage(k)){
+        t.forage_stock-=food;out.forage_eaten+=food;debit(r,out,0,water);
+    }else debit(r,out,food,water);
+}
+#endif
 inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::size_t i) noexcept {
     Shares plants{},water{},fully{};
     for(std::size_t k=0;k<species_count;++k){
@@ -84,7 +91,17 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         if(k<wolf)plants[k]=water[k];
     }
     const auto phase=unsigned((tick/600+i)%species_count);
+#ifdef PG_ROOTED_FORAGE_PROBE
+    Shares rooted{},edible=plants;
+    for(std::size_t k=0;k<wolf;++k)if(forage::uses_forage(k)){
+        rooted[k]=plants[k];edible[k]=0;
+    }
+    auto plant_share=allocate(edible,r.food,phase);
+    const auto rooted_share=allocate(rooted,t.forage_stock,phase);
+    for(std::size_t k=0;k<wolf;++k)plant_share[k]+=rooted_share[k];
+#else
     const auto plant_share=allocate(plants,r.food,phase);
+#endif
     const auto water_share=allocate(water,r.water,phase);
     // All existing herbivores feed before births. Neither species order nor
     // an early birth can consume another group's allocated share.
@@ -93,13 +110,21 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
 #ifdef PG_WILDLIFE_PARTIAL_RATION_PROBE
         // Both actual allocations are consumed independently. Inadequate
         // water does not make already available food disappear (or vice versa).
+#ifdef PG_ROOTED_FORAGE_PROBE
+        debit_plant(t,r,out,k,plant_share[k],water_share[k]);
+#else
         debit(r,out,plant_share[k],water_share[k]);
+#endif
         fully[k]=plant_share[k]>=plants[k]&&water_share[k]>=water[k];
         const auto lost=ration_loss(n,k,plant_share[k],water_share[k],tick,i);
         t.count[k]-=lost;out.deaths+=lost;
 #else
         const unsigned fed=std::min({n,supported(plant_share[k],k),supported(water_share[k],k)});
+#ifdef PG_ROOTED_FORAGE_PROBE
+        debit_plant(t,r,out,k,demand(fed,k),demand(fed,k));
+#else
         debit(r,out,demand(fed,k),demand(fed,k));
+#endif
         fully[k]=fed==n;
         const auto lost=loss(n,fed,tick,i,k);t.count[k]-=lost;out.deaths+=lost;
 #endif
@@ -132,7 +157,13 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         if(!fully[k]||n<2||!breeding_due(k,tick,i))continue;
         unsigned wanted=std::min(candidate_offspring(n,group_limit,k),
                                  supported(r.water,k));
-        if(k<wolf)wanted=std::min(wanted,supported(r.food,k));
+        if(k<wolf)wanted=std::min(wanted,supported(
+#ifdef PG_ROOTED_FORAGE_PROBE
+            forage::uses_forage(k)?t.forage_stock:r.food,
+#else
+            r.food,
+#endif
+            k));
         else {
             unsigned energy=0;
             for(std::size_t m=0;m<wolf;++m)energy+=t.count[m]*yield[m];
@@ -140,7 +171,13 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         }
         if(!wanted)continue;
         const auto cost=demand(wanted,k);
-        if(k<wolf)debit(r,out,cost,cost);
+        if(k<wolf){
+#ifdef PG_ROOTED_FORAGE_PROBE
+            debit_plant(t,r,out,k,cost,cost);
+#else
+            debit(r,out,cost,cost);
+#endif
+        }
         else {prey_food(t,cost,out,phase);debit(r,out,0,cost);}
         t.count[k]+=wanted;out.births+=wanted;
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
