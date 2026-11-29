@@ -18,6 +18,9 @@ enum class Action : std::uint8_t { idle, move, eat, drink, care
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
     ,gather
 #endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    ,maintain
+#endif
 };
 enum class Purpose : std::uint8_t { none, gatherer, builder, inventor };
 enum class LifeStage : std::uint8_t { infant, child, adolescent, adult, elder };
