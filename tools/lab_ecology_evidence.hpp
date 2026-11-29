@@ -42,7 +42,11 @@ public:
                "wild_captured,fish,fish_occupied_cells,fish_singleton_cells,fish_breeding_cells,"
                "fish_births,fish_deaths,fish_water_deaths,fish_food_deaths,fish_caught,"
                "fish_migrated,fish_forage_grown,fish_forage_eaten,fish_forage,managed_cattle,"
-               "managed_chicken,managed_births,managed_deaths,managed_harvested\n";
+               "managed_chicken,managed_births,managed_deaths,managed_harvested"
+#ifdef PG_WILDLIFE_ACCESS_PROBE
+               ",wild_water_excursion"
+#endif
+               "\n";
     }
     void sample(const integrated::State& s){
         std::array<std::uint64_t,wildlife::species_count> species{};
@@ -105,7 +109,11 @@ public:
             births+=g.births;deaths+=g.deaths;harvests+=g.harvested;
         }
         out_<<','<<s.animals.groups[0].count<<','<<s.animals.groups[1].count<<','
-            <<births<<','<<deaths<<','<<harvests<<'\n';
+            <<births<<','<<deaths<<','<<harvests;
+#ifdef PG_WILDLIFE_ACCESS_PROBE
+        out_<<','<<e.water_excursion;
+#endif
+        out_<<'\n';
         out_.flush();
     }
 };
