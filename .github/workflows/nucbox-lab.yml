@@ -95,6 +95,10 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/survival_priority_test.cpp -o /tmp/survival-priority-test && /tmp/survival-priority-test
       - name: Verify integrated survival priorities
         run: python3 lab/run_species_audit.py /tmp/priority-evidence --years 3 --seeds 43 --profiles priority --arms civilization --workers 1
+      - name: Verify local agricultural apprenticeship
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/farm_apprenticeship_test.cpp -o /tmp/farm-apprenticeship-test && /tmp/farm-apprenticeship-test
+      - name: Verify integrated active learning
+        run: python3 lab/run_species_audit.py /tmp/apprentice-evidence --years 20 --seeds 43 --profiles apprentice --arms civilization --workers 1
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
