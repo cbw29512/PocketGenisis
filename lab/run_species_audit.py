@@ -74,6 +74,19 @@ def simulate(root, binary, seed, years, arm, sample_years=0):
             ecology = row
     if not ecology or int(ecology["tick"]) != ticks:
         raise RuntimeError(f"Incomplete ecology sample: {folder}")
+    lines.append("Fish " + " ".join(f"{key}={ecology[key]}" for key in
+                 ("fish_births", "fish_deaths", "fish_water_deaths", "fish_food_deaths", "fish_caught")))
+    if arm == "civilization":
+        with (folder / "world.services.csv").open() as source:
+            services = None
+            for row in csv.DictReader(source):
+                services = row
+        if not services or int(services["tick"]) != ticks:
+            raise RuntimeError(f"Incomplete services evidence: {folder}")
+        keys = ("fields", "crop_harvests", "crop_food", "crop_distributed",
+                "stored_food", "managed_animals", "livestock_meat",
+                "mortal_farm_tasks", "observed_farm_lessons")
+        lines.append("Economy " + " ".join(f"{key}={services[key]}" for key in keys if key in services))
     if "wild_water_excursion" in ecology:
         lines.append(f"Neighbor water transferred={ecology['wild_water_excursion']}")
     if "hunt_attempts" in ecology:
@@ -96,7 +109,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--years", type=int, default=3)
     parser.add_argument("--seeds", nargs="+", type=int, default=[43, 46])
-    parser.add_argument("--profiles", nargs="+", choices=("clock", "prey", "winter", "ration", "landwater", "waterbudget", "forage", "condition", "lush", "access", "escape", "dailyaccess", "age", "encounter"), default=["clock", "prey", "winter"])
+    parser.add_argument("--profiles", nargs="+", choices=("clock", "prey", "winter", "ration", "landwater", "waterbudget", "forage", "condition", "lush", "access", "escape", "dailyaccess", "age", "encounter", "farmers"), default=["clock", "prey", "winter"])
     parser.add_argument("--arms", nargs="+", choices=("nature", "civilization"), default=["nature"])
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--sample-years", type=int, default=0,
