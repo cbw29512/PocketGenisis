@@ -63,6 +63,9 @@ class Evidence {
            <<','<<unsigned(c.fatigue)<<','<<unsigned(c.reproductive_drive)
            <<','<<unsigned(c.action)<<','<<unsigned(c.purpose)<<','<<cause;
         for(auto trait:c.personality)out<<','<<unsigned(trait);
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+        out<<','<<unsigned(c.endurance);
+#endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
         const auto stats=aptitude::mortal_roll(s.world.seed,c.id);
         for(auto stat:stats){out<<',';if(c.id>=3)out<<unsigned(stat);}
@@ -86,6 +89,9 @@ public:
 #endif
         for(auto* f:{&people_,&events_,&land_,&buildings_,&services_})f->exceptions(std::ios::badbit|std::ios::failbit);
         people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance";
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+        people_<<",endurance";
+#endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
         people_<<",STR,DEX,CON,INT,WIS,CHA";
 #endif
