@@ -1,6 +1,7 @@
 #pragma once
 #include "../core/integrated_world.hpp"
 #include "lab_regional_statistics.hpp"
+#include "lab_ecology_evidence.hpp"
 #ifdef PG_LAB_DISEASE_EVIDENCE
 #include "lab_disease_evidence.hpp"
 #endif
@@ -54,6 +55,7 @@ class Evidence {
     std::ofstream falls_;
 #endif
     RegionalStatistics regional_;
+    EcologyEvidence ecology_;
 #ifdef PG_LAB_DISEASE_EVIDENCE
     DiseaseEvidence disease_;
 #endif
@@ -118,7 +120,7 @@ class Evidence {
 public:
     Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
-        buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"),regional_(prefix)
+        buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"),regional_(prefix),ecology_(prefix)
 #ifdef PG_LAB_DISEASE_EVIDENCE
         ,disease_(prefix)
 #endif
@@ -226,6 +228,7 @@ public:
     }
     void snapshot(const integrated::State& s){
         regional_.sample(s);
+        ecology_.sample(s);
         for(const auto& c:s.world.founders)person(people_,s,c,"sample");
         for(std::size_t i=0;i<s.world.descendant_count;++i)
             person(people_,s,s.world.descendants[i],"sample");
