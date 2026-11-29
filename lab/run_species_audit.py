@@ -43,10 +43,14 @@ def simulate(root, binary, seed, years, arm, sample_years=0):
     (folder / "elapsed-seconds.txt").write_text(f"{elapsed:.3f}\n")
     if result.returncode:
         raise RuntimeError(f"Simulation exit={result.returncode}; inspect {folder / 'world.log'} and world.csv")
-    last = {}
+    last, peaks, first_zero = {}, {}, {}
     with (folder / "world.species.csv").open() as source:
         for row in csv.DictReader(source):
-            last[row["species"]] = row
+            name, living = row["species"], int(row["living"])
+            last[name] = row
+            peaks[name] = max(peaks.get(name, 0), living)
+            if living == 0 and name not in first_zero:
+                first_zero[name] = int(row["tick"])
     if set(last) != set(SPECIES) or any(int(r["tick"]) != ticks for r in last.values()):
         raise RuntimeError(f"Incomplete species evidence: {folder}")
     # Report accepted map separately: founding criteria may select an
@@ -82,6 +86,8 @@ def simulate(root, binary, seed, years, arm, sample_years=0):
                       "food_only", "water_only", "both", "unclassified", "captured")))
         if "juveniles" in row:
             lines[-1] += f" juveniles={row['juveniles']} adults={row['adults']}"
+        zero = first_zero.get(k)
+        lines[-1] += f" peak={peaks[k]} first_zero_year={zero / 43200:.2f}" if zero is not None else f" peak={peaks[k]} first_zero_year=none"
     return "\n".join(lines)
 
 
