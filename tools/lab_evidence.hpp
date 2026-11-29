@@ -103,6 +103,10 @@ class Evidence {
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         out<<','<<unsigned(c.carried.food)<<','<<unsigned(c.carried.water)<<','<<c.carried.food_until;
 #endif
+        #ifdef PG_SKILLS_PROBE
+        const auto xp=skills::experience(c.skills,skills::Id::gathering);
+        out<<','<<xp<<','<<skills::level(xp);
+        #endif
         out<<'\n';
     }
 public:
@@ -151,6 +155,9 @@ public:
 #endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         people_<<",carried_food,carried_water,carried_food_expiry";
+#endif
+#ifdef PG_SKILLS_PROBE
+        people_<<",gathering_xp,gathering_level";
 #endif
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id\n";

@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_SKILLS_PROBE
+#error "Skills require versioned active and archive codec, migration and qualification"
+#endif
 #ifdef PG_RPG_AGING_PROBE
 #error "Aging rules require qualified persistent replay and inventory semantics"
 #endif

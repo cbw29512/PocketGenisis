@@ -1,5 +1,8 @@
 #pragma once
 #include "world.hpp"
+#ifdef PG_SKILLS_PROBE
+#include "skill_lesson.hpp"
+#endif
 #include <cstdlib>
 
 namespace genesis::portable {
@@ -52,6 +55,15 @@ inline bool gather(World& w,Citizen& c) noexcept {
         --t.food;++c.carried.food;++w.supplies.gathered_food;
         // Adding new food must not extend the older batch's shelf life.
         if(!c.carried.food_until)c.carried.food_until=w.tick+perish_ticks;
+#ifdef PG_SKILLS_PROBE
+        // The bonus is real additional harvesting, never invented stock.
+        if(skills::yield_bonus(c.skills,skills::Id::gathering)&&
+           c.carried.food<food_capacity(c,w.tick)&&t.food>local_surplus&&
+           w.supplies.gathered_food<std::numeric_limits<std::uint64_t>::max()){
+            --t.food;++c.carried.food;++w.supplies.gathered_food;
+        }
+        skills::award(c.skills,skills::Id::gathering,skills::learning_rate(c,w.tick));
+#endif
     }else return false;
     c.action=Action::gather;return true;
 }

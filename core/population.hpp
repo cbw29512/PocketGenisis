@@ -20,13 +20,18 @@
 #if defined(PG_RPG_AGING_PROBE) && !defined(PG_PARENTAL_DEVELOPMENT_PROBE)
 #error "Aging treatment requires the matched parental development profile"
 #endif
+#if defined(PG_SKILLS_PROBE) && !defined(PG_RPG_AGING_PROBE)
+#error "Skill pilot requires RPG aging baseline"
+#endif
 namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
     if(c.x>=width || c.y>=height || c.hunger>100 || c.thirst>100 || c.health>100 ||
 #ifdef PG_FATIGUE_PROBE
        c.fatigue>100||c.rest_intent>1||
 #endif
-#ifdef PG_BUILDING_UPKEEP_PROBE
+#ifdef PG_SKILLS_PROBE
+       static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::learn_skill)||
+#elif defined(PG_BUILDING_UPKEEP_PROBE)
        static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::learn_maintenance)||
 #elif defined(PG_PORTABLE_SUPPLIES_PROBE)
        static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::gather)||
@@ -72,6 +77,9 @@ inline bool valid_agent(const Citizen& c) noexcept {
 #ifdef PG_PARENTAL_DEVELOPMENT_PROBE
     if(c.childhood_meals>4096||(c.id<=2&&c.childhood_meals))return false;
     for(auto n:c.parental_aptitude)if(n<-5||n>5||(c.id<=2&&n))return false;
+#endif
+#ifdef PG_SKILLS_PROBE
+    if(!skills::valid(c.skills))return false;
 #endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;

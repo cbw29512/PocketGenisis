@@ -3,6 +3,9 @@
 #if defined(PG_INHERITED_ENDURANCE_PROBE) || defined(PG_INHERITED_PERCEPTION_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE) || defined(PG_INHERITED_STRENGTH_PROBE) || defined(PG_INHERITED_INTELLIGENCE_PROBE)
 #include "inherited_capability.hpp"
 #endif
+#ifdef PG_SKILLS_PROBE
+#include "skill_book.hpp"
+#endif
 #include <array>
 #include <limits>
 
@@ -23,6 +26,9 @@ enum class Action : std::uint8_t { idle, move, eat, drink, care
 #endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
     ,maintain,learn_maintenance
+#endif
+#ifdef PG_SKILLS_PROBE
+    ,teach_skill,learn_skill
 #endif
 };
 enum class Purpose : std::uint8_t { none, gatherer, builder, inventor };
@@ -77,6 +83,9 @@ struct Citizen {
 #ifdef PG_DEPRIVATION_CLOCK_PROBE
     std::uint16_t food_exposure{},water_exposure{};
     std::uint8_t recovery_ticks{};
+#endif
+#ifdef PG_SKILLS_PROBE
+    skills::Book skills{};
 #endif
     std::uint8_t hunger{}, thirst{};
 #ifdef PG_RESOURCE_MEMORY_PROBE
