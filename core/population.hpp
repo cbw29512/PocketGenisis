@@ -15,6 +15,9 @@ inline bool valid_agent(const Citizen& c) noexcept {
        c.reproductive_drive>100||
 #endif
        static_cast<unsigned>(c.birth_outcome)>static_cast<unsigned>(BirthOutcome::fatal)) return false;
+#ifdef PG_MORTAL_FARMING_PROBE
+    if(c.farming_lessons>7||(c.id<3&&c.farming_lessons))return false;
+#endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;
     return static_cast<unsigned>(c.purpose)<=static_cast<unsigned>(Purpose::inventor);
