@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+#error "Inherited perception requires qualified persistent citizen and archive rules"
+#endif
 #ifdef PG_INHERITED_ENDURANCE_PROBE
 #error "Inherited endurance requires versioned citizen and archive persistence"
 #endif
