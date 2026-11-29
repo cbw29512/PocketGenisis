@@ -54,3 +54,20 @@ inherited-perception independently atop family-provisioning, not atop
 endurance. Test neutral search parity, bounded radius, actual movement,
 stock preservation and separate inheritance streams. Persistence refuses
 this flag until field/schema and physical search are qualified.
+
+## Independent strength treatment
+Inherited uint8 strength 0..100, same deterministic parental inheritance,
+independent domain, no existing RNG use. Compare family-provisioning,
+family-carrying (fixed 2 food/1 water) and inherited-strength (same
+carrying policy, food capacity 1 for scores 0–24, 2 for 25–74, 3 for
+75–100). Neutral 50 preserves existing portable rules. No change to water
+capacity, gathering eligibility, actual debit, action count, spoilage,
+sharing or death ledger. Strength is an abstract load-size sensitivity
+parameter, not calibrated mass/strength or a bonus to food production.
+No benefit until the Pixel actually acquires supplies. Existing adolescent
+and adult gathering restriction remains; age-specific strength, physical
+load cost, acquisition of real vessels, and strength-dependent labor are
+not implemented. Compare per-Pixel histories, inventory conservation and
+age-specific mortality; do not rank treatments by headcount. No firmware
+or persistent save admission. Test full low/neutral/high capacities,
+actual transfers and conservation, inherited score and bounds.

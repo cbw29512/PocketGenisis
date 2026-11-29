@@ -7,6 +7,9 @@
 #if defined(PG_INHERITED_CONSTITUTION_PROBE) && !defined(PG_DEPRIVATION_CLOCK_PROBE)
 #error "Constitution requires independent deprivation clock"
 #endif
+#if defined(PG_INHERITED_STRENGTH_PROBE) && !defined(PG_PORTABLE_SUPPLIES_PROBE)
+#error "Strength experiment requires portable supplies"
+#endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
 #include "portable_supplies.hpp"
 #endif
@@ -54,6 +57,9 @@ inline bool valid_agent(const Citizen& c) noexcept {
     #ifdef PG_INHERITED_CONSTITUTION_PROBE
     if(c.constitution>100)return false;
     #endif
+#ifdef PG_INHERITED_STRENGTH_PROBE
+    if(c.strength>100)return false;
+#endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;
     return static_cast<unsigned>(c.purpose)<=static_cast<unsigned>(Purpose::inventor);

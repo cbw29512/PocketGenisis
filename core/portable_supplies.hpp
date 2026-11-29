@@ -8,8 +8,16 @@ namespace genesis::portable {
 // technology prerequisites; never activate this as a production rule yet.
 inline constexpr std::uint64_t perish_ticks=240;
 inline constexpr unsigned local_surplus=12;
+// A bounded food load only; the existing water vessel is not enlarged.
+inline unsigned food_capacity(const Citizen& c) noexcept {
+#ifdef PG_INHERITED_STRENGTH_PROBE
+    return c.strength<25?1u:c.strength>=75?3u:carried_food_capacity;
+#else
+    (void)c;return carried_food_capacity;
+#endif
+}
 inline bool valid(const Citizen& c) noexcept {
-    return c.carried.food<=carried_food_capacity&&c.carried.water<=carried_water_capacity&&
+    return c.carried.food<=food_capacity(c)&&c.carried.water<=carried_water_capacity&&
            bool(c.carried.food)==bool(c.carried.food_until);
 }
 inline void expire(World& w,Citizen& c) noexcept {
@@ -27,7 +35,7 @@ inline bool gather(World& w,Citizen& c) noexcept {
     if(c.carried.water<carried_water_capacity&&t.water>local_surplus&&
        w.supplies.gathered_water<std::numeric_limits<std::uint64_t>::max()){
         --t.water;++c.carried.water;++w.supplies.gathered_water;
-    }else if(c.carried.food<carried_food_capacity&&t.food>local_surplus&&
+    }else if(c.carried.food<food_capacity(c)&&t.food>local_surplus&&
              w.tick<=std::numeric_limits<std::uint64_t>::max()-perish_ticks&&
              w.supplies.gathered_food<std::numeric_limits<std::uint64_t>::max()){
         --t.food;++c.carried.food;++w.supplies.gathered_food;

@@ -89,6 +89,9 @@ inline void deliver(World& w,Citizen& a,Citizen& b) noexcept {
 #ifdef PG_INHERITED_CONSTITUTION_PROBE
     child.constitution=capability::inherited_score(w.seed,child.id,a.constitution,b.constitution,capability::constitution_domain);
 #endif
+#ifdef PG_INHERITED_STRENGTH_PROBE
+    child.strength=capability::inherited_score(w.seed,child.id,a.strength,b.strength,capability::strength_domain);
+#endif
     child.x=a.x;child.y=a.y;
     for(std::size_t i=0;i<child.personality.size();++i) {
         std::uint32_t roll{};

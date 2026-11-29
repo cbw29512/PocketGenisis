@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_INHERITED_STRENGTH_PROBE
+#error "Inherited strength requires qualified persistent inventory and citizen rules"
+#endif
 #if defined(PG_DEPRIVATION_CLOCK_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE)
 #error "Deprivation and constitution require versioned persistence and qualification"
 #endif

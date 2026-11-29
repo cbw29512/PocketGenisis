@@ -4,7 +4,7 @@
 
 namespace genesis::capability {
 // Separate seed domain: no change to existing terrain or birth RNG.
-inline constexpr std::uint64_t endurance_domain=UINT64_C(0x454e445552414e43),perception_domain=UINT64_C(0x504552434550544e),constitution_domain=UINT64_C(0x434f4e5354495431);
+inline constexpr std::uint64_t endurance_domain=UINT64_C(0x454e445552414e43),perception_domain=UINT64_C(0x504552434550544e),constitution_domain=UINT64_C(0x434f4e5354495431),strength_domain=UINT64_C(0x535452454e475448);
 inline Rng individual(std::uint64_t seed,std::uint64_t id,std::uint64_t key=endurance_domain) noexcept {
     Rng domain{seed^key};
     return Rng{domain.next()^id};
