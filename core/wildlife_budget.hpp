@@ -46,6 +46,9 @@ inline unsigned prey_food(WildlifeTile& t,unsigned wanted,Totals& out,unsigned p
 #endif
         const auto kills=std::min(unsigned(t.count[k]),(wanted-obtained+yield[k]-1)/yield[k]);
         t.count[k]-=kills;obtained+=kills*yield[k];out.predation+=kills;out.deaths+=kills;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        out.by_species[k].predation+=kills;
+#endif
     }
     return std::min(obtained,wanted); // unused yield is not granted to another consumer
 }
@@ -53,6 +56,21 @@ inline unsigned loss(unsigned n,unsigned fed,std::uint64_t tick,std::size_t i,st
     const unsigned unfed=n-fed;
     return unfed/8+unsigned((tick/600+i+k)%8<unfed%8);
 }
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+// Attribute observed deaths to the limiting supplies, not hypothetical
+// physiological diagnoses. Split joint shortages as their own category.
+inline void record_shortage(Totals& out,std::size_t k,unsigned n,
+                            unsigned food_supported,unsigned water_supported,
+                            unsigned lost) noexcept {
+    const unsigned food_gap=n-std::min(n,food_supported);
+    const unsigned water_gap=n-std::min(n,water_supported);
+    auto& e=out.by_species[k];
+    if(food_gap&&water_gap)e.both+=lost;
+    else if(food_gap)e.food+=lost;
+    else if(water_gap)e.water+=lost;
+    else e.unclassified+=lost;
+}
+#endif
 inline void debit(Tile& r,Totals& out,unsigned food,unsigned water) noexcept {
     r.food-=food;r.water-=water;out.food+=food;out.water+=water;
 }
@@ -73,6 +91,9 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         debit(r,out,demand(fed,k),demand(fed,k));
         fully[k]=fed==n;
         const auto lost=loss(n,fed,tick,i,k);t.count[k]-=lost;out.deaths+=lost;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        record_shortage(out,k,n,supported(plant_share[k],k),supported(water_share[k],k),lost);
+#endif
     }
     for(std::size_t j=0;j<2;++j){
         const auto k=wolf+(j+phase)%2;
@@ -84,6 +105,11 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         debit(r,out,plants_eaten,demand(fed,k));
         fully[k]=fed==n;
         const auto lost=loss(n,fed,tick,i,k);t.count[k]-=lost;out.deaths+=lost;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        // Predators hunt only up to their water-limited demand. A food
+        // shortage below that demand is observable; beyond it is unknown.
+        record_shortage(out,k,n,hunted+plants_eaten<wanted?fed:n,can_water,lost);
+#endif
     }
     // Preserve existing breeding opportunities. Populations may boom or
     // crash: recruitment is limited by current actual food/water only,
@@ -105,6 +131,9 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         if(k<wolf)debit(r,out,cost,cost);
         else {prey_food(t,cost,out,phase);debit(r,out,0,cost);}
         t.count[k]+=wanted;out.births+=wanted;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        out.by_species[k].births+=wanted;
+#endif
     }
 }
 } // namespace genesis::wildlife::budget
