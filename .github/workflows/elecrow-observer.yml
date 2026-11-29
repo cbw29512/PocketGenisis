@@ -24,3 +24,5 @@ jobs:
         run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_infant_care_observer
       - name: Compile isolated stone tool benefit observer (no upload)
         run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_stone_tool_observer
+      - name: Compile isolated building upkeep observer (no upload)
+        run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_upkeep_observer
