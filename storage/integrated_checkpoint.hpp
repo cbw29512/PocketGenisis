@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+#error "Exceptional falls require versioned checkpoint and material archive support"
+#endif
 #ifdef PG_MORTAL_FARMING_PROBE
 #error "Mortal farming requires a qualified persistent rules and schema version"
 #endif
