@@ -144,6 +144,19 @@ inline LifeStage life_stage(const Citizen& c,std::uint64_t tick) noexcept {
     if(age<18) return LifeStage::adolescent;
     return age<55?LifeStage::adult:LifeStage::elder;
 }
+// Derive maturity from the authoritative birth tick; do not mutate potential.
+inline unsigned maturity_quarters(const Citizen& c,std::uint64_t tick) noexcept {
+    const auto stage=life_stage(c,tick);
+    return stage==LifeStage::infant?1u:stage==LifeStage::child?2u:
+           stage==LifeStage::adolescent?3u:4u;
+}
+inline unsigned developed_score(const Citizen& c,unsigned potential,std::uint64_t tick) noexcept {
+#ifdef PG_RPG_MATURATION_PROBE
+    return potential*maturity_quarters(c,tick)/4;
+#else
+    (void)c;(void)tick;return potential;
+#endif
+}
 struct Pregnancy {
     std::uint64_t parent1{}, parent2{}, due_tick{};
 };

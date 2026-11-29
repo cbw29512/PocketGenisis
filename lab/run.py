@@ -34,7 +34,10 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "inherited-constitution": "/usr/local/bin/lab-world-constitution",
             "family-carrying": "/usr/local/bin/lab-world-family-carry",
             "inherited-strength": "/usr/local/bin/lab-world-strength",
-            "inherited-intelligence": "/usr/local/bin/lab-world-intelligence"}
+            "inherited-intelligence": "/usr/local/bin/lab-world-intelligence",
+            "combined-capabilities": "/usr/local/bin/lab-world-combined",
+            "rpg-rolls": "/usr/local/bin/lab-world-rpg-rolls",
+            "rpg-development": "/usr/local/bin/lab-world-rpg-development"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):

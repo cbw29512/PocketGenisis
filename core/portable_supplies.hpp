@@ -16,6 +16,14 @@ inline unsigned food_capacity(const Citizen& c) noexcept {
     (void)c;return carried_food_capacity;
 #endif
 }
+inline unsigned food_capacity(const Citizen& c,std::uint64_t tick) noexcept {
+#ifdef PG_INHERITED_STRENGTH_PROBE
+    const auto strength=developed_score(c,c.strength,tick);
+    return strength<25?1u:strength>=75?3u:carried_food_capacity;
+#else
+    (void)tick;return food_capacity(c);
+#endif
+}
 inline bool valid(const Citizen& c) noexcept {
     return c.carried.food<=food_capacity(c)&&c.carried.water<=carried_water_capacity&&
            bool(c.carried.food)==bool(c.carried.food_until);
@@ -35,7 +43,7 @@ inline bool gather(World& w,Citizen& c) noexcept {
     if(c.carried.water<carried_water_capacity&&t.water>local_surplus&&
        w.supplies.gathered_water<std::numeric_limits<std::uint64_t>::max()){
         --t.water;++c.carried.water;++w.supplies.gathered_water;
-    }else if(c.carried.food<food_capacity(c)&&t.food>local_surplus&&
+    }else if(c.carried.food<food_capacity(c,w.tick)&&t.food>local_surplus&&
              w.tick<=std::numeric_limits<std::uint64_t>::max()-perish_ticks&&
              w.supplies.gathered_food<std::numeric_limits<std::uint64_t>::max()){
         --t.food;++c.carried.food;++w.supplies.gathered_food;

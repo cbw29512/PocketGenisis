@@ -70,17 +70,17 @@ inline bool eligible(Mask known,Tech tech) noexcept {
 inline bool affordable(const Tile& tile,const Rule& rule) noexcept {
     return tile.wood>=rule.wood&&tile.stone>=rule.stone&&tile.food>=rule.food;
 }
-inline unsigned chance(const Citizen& c,Tech tech) noexcept {
+inline unsigned chance(const Citizen& c,Tech tech,std::uint64_t tick=0) noexcept {
     // Centered traits add at most five percentage points either way.
     const int modifier=(int(c.personality[0])+int(c.personality[3])-100)/20;
     const auto baseline=static_cast<unsigned>(int(rules[tech].chance)+modifier);
 #ifdef PG_INHERITED_INTELLIGENCE_PROBE
     // A completed, paid experiment can fail at any score. The reference
     // score preserves legacy odds; personality remains a separate effect.
-    const auto percent=80u+(std::min(100u,unsigned(c.intelligence))*40u+50u)/100u;
+    const auto percent=80u+(std::min(100u,developed_score(c,c.intelligence,tick))*40u+50u)/100u;
     return std::clamp((baseline*percent+50u)/100u,1u,99u);
 #else
-    return baseline;
+    (void)tick;return baseline;
 #endif
 }
 inline Tile& local(World& w,const Citizen& c) noexcept {
@@ -118,7 +118,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             const auto tech=static_cast<Tech>(job.tech);
             std::uint32_t roll{};w.streams[research].bounded(100,roll);
             job.active=false;
-            if(roll>=chance(c,tech)) {
+            if(roll>=chance(c,tech,w.tick)) {
                 ++s.failures;return {EventKind::failed,job.tech,c.id};
             }
             ++s.successes;s.known[job.owner]|=tech_bit(tech);

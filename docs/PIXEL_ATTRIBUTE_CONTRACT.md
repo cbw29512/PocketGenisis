@@ -100,3 +100,27 @@ knowledge retention, or other tasks in this isolated candidate. Compare
 family-provisioning vs inherited-intelligence at identical seeds, and
 record actual research attempts/failures/timing. Sensitivity assumption,
 not real psychometrics. Persistence refuses flag. No device admission.
+
+## RPG birth rolls and maturity — owner-directed alternative
+Do not overwrite the inherited baseline. Independent 3d6 rolls at birth
+for each implemented capability, mapped 3..18 to 0..100 by nearest
+integer; founders roll as adults. Birth rolls use accepted seed, stable
+identity and existing separate attribute domains. No rerolls, no parent
+bias in this treatment, no effect on canonical RNG. Raw potential remains
+immutable and recorded even on death. Derived effective score = floor(raw
+potential * maturity quarters / 4): ages 0–1 25%, 2–11 50%, 12–17 75%,
+18+ 100% (elders retain adult potential; existing age effects separate).
+No additional per-citizen state. Apply derived score to fatigue, resource
+awareness, food carry acquisition and research chance. Constitution's
+existing age vulnerability is retained; compare effective constitution
+with the age-matched neutral score to avoid double-penalizing childhood.
+Existing action eligibility remains, e.g. infants cannot independently
+research or gather. Stored inventory validated against adult maximum;
+actual new gathering is capped by current maturity. No developmental
+regression or elder stat loss in this treatment. All modifiers provisional.
+Matched profiles: combined-capabilities (five existing inherited attributes
+plus family carrying and deprivation), rpg-rolls (only birth distribution
+changes), rpg-development (adds maturity). This isolates roll and growth
+from one another; no claim of all-seven implementation. Record maturity
+percent with existing raw score evidence. No persistence or device release;
+existing attribute checkpoint guards reject every combined profile.

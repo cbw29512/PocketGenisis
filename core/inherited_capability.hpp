@@ -12,14 +12,26 @@ inline Rng individual(std::uint64_t seed,std::uint64_t id,std::uint64_t key=endu
 inline std::uint8_t founding_score(std::uint64_t seed,std::uint64_t id,std::uint64_t key) noexcept {
     auto rng=individual(seed,id,key);
     unsigned sum=0;
+#ifdef PG_RPG_BIRTH_ROLL_PROBE
+    // Three d6, linearly mapped from 3..18 into the existing 0..100 scale.
+    for(unsigned i=0;i<3;++i){std::uint32_t roll{};rng.bounded(6,roll);sum+=roll;}
+    return static_cast<std::uint8_t>((sum*100+7)/15);
+#else
     for(unsigned i=0;i<3;++i){std::uint32_t roll{};rng.bounded(101,roll);sum+=roll;}
     return static_cast<std::uint8_t>(sum/3);
+#endif
 }
 inline std::uint8_t inherited_score(std::uint64_t seed,std::uint64_t id,
                                     unsigned a,unsigned b,std::uint64_t key) noexcept {
+#ifdef PG_RPG_BIRTH_ROLL_PROBE
+    // Independent birth roll: no parental bias in this alternative model.
+    (void)a;(void)b;
+    return founding_score(seed,id,key);
+#else
     auto rng=individual(seed,id,key);
     std::uint32_t roll{};rng.bounded(21,roll);
     return static_cast<std::uint8_t>(std::clamp(int((a+b)/2)+int(roll)-10,0,100));
+#endif
 }
 inline std::uint8_t founding_endurance(std::uint64_t seed,std::uint64_t id) noexcept {
     return founding_score(seed,id,endurance_domain);

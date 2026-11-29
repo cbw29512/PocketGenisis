@@ -10,11 +10,11 @@ inline constexpr int maximum_search_radius=10;
 #else
 inline constexpr int maximum_search_radius=search_radius;
 #endif
-inline int awareness_radius(const Citizen& c) noexcept {
+inline int awareness_radius(const Citizen& c,std::uint64_t tick=0) noexcept {
 #ifdef PG_INHERITED_PERCEPTION_PROBE
-    return capability::perception_radius(c.perception);
+    return capability::perception_radius(developed_score(c,c.perception,tick));
 #else
-    (void)c;return search_radius;
+    (void)c;(void)tick;return search_radius;
 #endif
 }
 struct ResourceTarget {
@@ -48,7 +48,7 @@ inline ResourceTarget find_resource(const World& w,int x,int y,bool water,int ra
     },radius);
 }
 inline ResourceTarget find_resource(const World& w,const Citizen& c,bool water) noexcept {
-    return find_resource(w,c.x,c.y,water,awareness_radius(c));
+    return find_resource(w,c.x,c.y,water,awareness_radius(c,w.tick));
 }
 // Only desperate founders use this bounded fallback after local search fails.
 inline ResourceTarget find_distant_resource(const World& w,int x,int y,bool water) noexcept {
