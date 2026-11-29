@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_SETTLED_FOUNDER_PROBE
+#error "Settled founder experiment requires separately qualified persistent rules"
+#endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
 #error "Portable supplies require a versioned citizen, world and archive schema"
 #endif
