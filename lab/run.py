@@ -16,7 +16,8 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "infant-care": "/usr/local/bin/lab-world-care",
             "shelter-wear": "/usr/local/bin/lab-world-shelter",
             "mortal-aptitude": "/usr/local/bin/lab-world-aptitude",
-            "mortal-farming": "/usr/local/bin/lab-world-mortal-farming"}
+            "mortal-farming": "/usr/local/bin/lab-world-mortal-farming",
+            "exceptional-falls": "/usr/local/bin/lab-world-falls"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
