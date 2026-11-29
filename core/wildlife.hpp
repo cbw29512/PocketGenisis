@@ -99,12 +99,27 @@ inline void pulse_species(WildlifeTile& tile,Tile& resources,bool breeding,
     for(std::size_t k=0;k<species_count;++k) {
         const auto before=unsigned(tile.count[k]);
         if(!before) continue;
-        const auto surviving=feed(tile,resources,k,before,out);
+        const auto fed=feed(tile,resources,k,before,out);
+        unsigned surviving=fed;
+#ifdef PG_WILDLIFE_TOLERANCE_PROBE
+        // Aggregate fractional mortality; no individual starvation clocks.
+        // Stable phases spread rounding across repeated feeding opportunities.
+        if(candidate_tick){
+            const auto unfed=before-fed;
+            const auto phase=(candidate_tick/600+tile_index+k)%8;
+            const auto lost=unfed/8+unsigned(phase<unfed%8);
+            surviving=before-lost;
+        }
+#endif
         tile.count[k]=static_cast<std::uint16_t>(surviving);
         out.deaths+=before-surviving;
         const bool due=candidate_tick?breeding_due(k,candidate_tick,tile_index):
                        (k<wolf?breeding:predator_breeding);
-        if(due&&surviving>=2) {
+        if(due&&surviving>=2
+#ifdef PG_WILDLIFE_TOLERANCE_PROBE
+           &&(!candidate_tick||fed==before)
+#endif
+           ) {
             const auto requested=candidate_tick?candidate_offspring(surviving,group_limit,k):
                                  offspring_request(surviving,group_limit);
             const auto born=feed(tile,resources,k,requested,out);
