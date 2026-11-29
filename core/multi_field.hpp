@@ -3,6 +3,12 @@
 #error "Multi-field farming requires its isolated profile"
 #endif
 #include "irrigation.hpp"
+#ifdef PG_FARM_APPRENTICE_PROBE
+#ifndef PG_MORTAL_FARMING_PROBE
+#error "Apprenticeship requires existing mortal farming"
+#endif
+#include "farm_apprenticeship.hpp"
+#endif
 
 namespace genesis::multi_field {
 struct State {
@@ -30,6 +36,9 @@ struct Work {
     std::uint64_t cadence;
     mutable std::uint64_t chosen{};
     mutable unsigned selected{};
+#ifdef PG_FARM_APPRENTICE_PROBE
+    mutable std::uint64_t apprentice{};
+#endif
     bool productive(const World& w,Citizen& c) const noexcept {
         if(storage::ReserveWork{research,sites,reserve,cadence}(w,c)) return true;
         if(research.job.active||construction::active(sites)>=0) {
@@ -70,6 +79,11 @@ struct Work {
     // Separate work from idle locality so other actual economic tasks
     // can precede optional wandering/return-home without copying crop logic.
     bool locality(const World& w,Citizen& c) const noexcept {
+#ifdef PG_FARM_APPRENTICE_PROBE
+        if(!apprentice&&apprenticeship::seek(w,c,research,sites,farms,chosen,selected)){
+            apprentice=c.id;return true;
+        }
+#endif
         if(agriculture::eligible_worker(w,research,c)&&c.hunger<=8&&c.thirst<=8) {
 #ifdef PG_LIVESTOCK_PROBE
             int best=width+height,near=-1;
