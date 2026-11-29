@@ -63,7 +63,8 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "wildlife-encounters": "/usr/local/bin/lab-world-encounter",
             "integrated-mortal-farming": "/usr/local/bin/lab-world-farmers",
             "portable-use-first": "/usr/local/bin/lab-world-usefirst",
-            "local-reserve-goal": "/usr/local/bin/lab-world-reservegoal"}
+            "local-reserve-goal": "/usr/local/bin/lab-world-reservegoal",
+            "survival-priority": "/usr/local/bin/lab-world-priority"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
