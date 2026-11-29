@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_BUILDING_UPKEEP_PROBE
+#error "Maintenance skill requires integrated schema 5; legacy checkpoints unsupported"
+#endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
 #error "Portable supplies require a versioned citizen, world and archive schema"
 #endif
