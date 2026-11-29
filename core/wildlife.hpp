@@ -1,6 +1,9 @@
 #pragma once
 #include "world.hpp"
 #include "wildlife_breeding.hpp"
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+#include "wildlife_habitat.hpp"
+#endif
 #include <algorithm>
 
 namespace genesis::wildlife {
@@ -134,9 +137,19 @@ inline void hunt(Citizen& c,WildlifeTile& tile,std::uint64_t tick,Totals& out,bo
 }
 } // namespace genesis::wildlife
 #include "wildlife_movement.hpp"
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+#include "wildlife_recolonization.hpp"
+#endif
 namespace genesis::wildlife {
 // Caller must first complete a validated human tick. No new RNG draws.
-inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=original_cadence,bool legacy_hunting=true) noexcept {
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+template<class Habitat=AnyHabitat>
+#endif
+inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=original_cadence,bool legacy_hunting=true
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+                    ,const Habitat& habitat={}
+#endif
+                    ) noexcept {
     if(!valid_cadence(cadence)||!w.tick) return;
     auto act=[&](Citizen& c) noexcept {
         const auto i=std::size_t(c.y)*width+c.x;
@@ -147,9 +160,18 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
         for(std::size_t i=0;i<w.descendant_count;++i) act(w.descendants[i]);
     }
     if(w.tick%60) return;
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+    migrate_habitat(w,state,out,habitat,cadence.prey_avoidance);
+#else
     migrate(w,state,out,cadence.prey_avoidance);
+#endif
     for(std::size_t i=0;i<state.tiles.size();++i) {
         auto& tile=state.tiles[i];
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+        if(!state.developed[i])for(std::size_t k=0;k<species_count;++k){
+            if(!habitat(i,k)){out.deaths+=tile.count[k];out.displaced_deaths+=tile.count[k];tile.count[k]=0;}
+        }
+#endif
         if(state.developed[i]) {
             // Habitat loss is accounted for explicitly; animals that cannot
             // escape this local pulse cannot feed or breed on developed land.
