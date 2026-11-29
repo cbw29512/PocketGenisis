@@ -69,6 +69,8 @@ def simulate(root, binary, seed, years, arm, sample_years=0):
         lines.append(k + " " + " ".join(f"{key}={row[key]}" for key in
                      ("initial", "living", "births", "predation", "hunted", "displaced",
                       "food_only", "water_only", "both", "unclassified", "captured")))
+        if "juveniles" in row:
+            lines[-1] += f" juveniles={row['juveniles']} adults={row['adults']}"
     return "\n".join(lines)
 
 
