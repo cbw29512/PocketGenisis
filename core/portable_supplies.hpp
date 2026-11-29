@@ -1,0 +1,81 @@
+#pragma once
+#include "world.hpp"
+#include <cstdlib>
+
+namespace genesis::portable {
+// Lab-only abstract hand-carried food and small vessel of water. Actual
+// vessel acquisition, capacity, contamination and durability are future
+// technology prerequisites; never activate this as a production rule yet.
+inline constexpr std::uint64_t perish_ticks=240;
+inline constexpr unsigned local_surplus=12;
+inline bool valid(const Citizen& c) noexcept {
+    return c.carried.food<=carried_food_capacity&&c.carried.water<=carried_water_capacity&&
+           bool(c.carried.food)==bool(c.carried.food_until);
+}
+inline void expire(World& w,Citizen& c) noexcept {
+    if(c.carried.food&&w.tick>=c.carried.food_until){
+        w.supplies.spoiled_food+=c.carried.food;
+        c.carried.food=0;c.carried.food_until=0;
+    }
+}
+inline bool gather(World& w,Citizen& c) noexcept {
+    if(c.action!=Action::idle||c.health<50||c.hunger>=12||c.thirst>=12||
+       life_stage(c,w.tick)<LifeStage::adolescent||c.x>=width||c.y>=height)return false;
+    expire(w,c);
+    auto& t=w.tiles[std::size_t(c.y)*width+c.x];
+    // One debit and one action. Leave a small local reserve for others.
+    if(c.carried.water<carried_water_capacity&&t.water>local_surplus&&
+       w.supplies.gathered_water<std::numeric_limits<std::uint64_t>::max()){
+        --t.water;++c.carried.water;++w.supplies.gathered_water;
+    }else if(c.carried.food<carried_food_capacity&&t.food>local_surplus&&
+             w.tick<=std::numeric_limits<std::uint64_t>::max()-perish_ticks&&
+             w.supplies.gathered_food<std::numeric_limits<std::uint64_t>::max()){
+        --t.food;++c.carried.food;++w.supplies.gathered_food;
+        // Adding new food must not extend the older batch's shelf life.
+        if(!c.carried.food_until)c.carried.food_until=w.tick+perish_ticks;
+    }else return false;
+    c.action=Action::gather;return true;
+}
+// This is only the stock debit. The shared care/consumption transaction
+// applies need relief and assigns the provider's action exactly once.
+inline bool take(World& w,const Citizen& recipient,Citizen& provider,bool water) noexcept {
+    if(!provider.health||provider.action!=Action::idle||recipient.action!=Action::idle||
+       (water?recipient.thirst:recipient.hunger)<12||
+       std::abs(int(recipient.x)-int(provider.x))+std::abs(int(recipient.y)-int(provider.y))>1)return false;
+    expire(w,provider);
+    auto& stock=water?provider.carried.water:provider.carried.food;
+    if(!stock)return false;
+    --stock;
+    auto& consumed=water?w.supplies.consumed_water:w.supplies.consumed_food;
+    ++consumed;
+    if(recipient.id!=provider.id){
+        auto& shared=water?w.supplies.shared_water:w.supplies.shared_food;
+        ++shared;
+    }
+    if(!provider.carried.food)provider.carried.food_until=0;
+    return true;
+}
+struct Holdings {std::uint64_t food{},water{},dead_food{},dead_water{};};
+inline Holdings holdings(const World& w) noexcept {
+    Holdings h{};
+    auto add=[&](const Citizen& c){h.food+=c.carried.food;h.water+=c.carried.water;};
+    for(const auto& c:w.founders)add(c);
+    for(std::size_t i=0;i<w.descendant_count;++i)add(w.descendants[i]);
+    // Death snapshots retain unused quantities; they are inaccessible, not
+    // silently erased or respawned. Physical salvage is a later transaction.
+    for(std::size_t i=0;i<w.archive_count;++i){
+        h.dead_food+=w.archive[i].citizen.carried.food;
+        h.dead_water+=w.archive[i].citizen.carried.water;
+    }
+    return h;
+}
+inline bool valid_ledger(const World& w) noexcept {
+    if(w.descendant_count>descendant_capacity||w.archive_count>history_capacity)return false;
+    const auto h=holdings(w);const auto& s=w.supplies;
+    return s.shared_food<=s.consumed_food&&s.shared_water<=s.consumed_water&&
+           s.consumed_food<=s.gathered_food&&s.consumed_water<=s.gathered_water&&
+           s.spoiled_food<=s.gathered_food-s.consumed_food&&
+           s.gathered_food-s.consumed_food-s.spoiled_food==h.food+h.dead_food&&
+           s.gathered_water-s.consumed_water==h.water+h.dead_water;
+}
+}
