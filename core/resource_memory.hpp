@@ -32,7 +32,11 @@ inline ResourceTarget prepare(const World& w,const Citizen& c) noexcept {
     const bool water=c.thirst>=6&&tile.water<2;
     const bool food=c.hunger>=6&&tile.food<2;
     if(!water&&!food)return {};
+#ifdef PG_SURVIVAL_PRIORITY_PROBE
+    const bool first_water=water;
+#else
     const bool first_water=water&&(!food||c.thirst>=c.hunger);
+#endif
     auto target=recall(c,first_water);
     if(target.found)return target;
     if(water&&food)return recall(c,!first_water);
