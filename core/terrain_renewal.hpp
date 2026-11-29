@@ -12,6 +12,9 @@ struct Policy {
     const wildlife::Wildlife& wild;
     const regional_weather::Cache* weather=nullptr;
 };
+ #ifdef PG_HABITAT_ECOLOGY_PROBE
+inline wildlife::TerrainHabitat habitat_for(const Policy& p) noexcept {return {p.terrain};}
+#endif
 // Distribute fractional renewal over 100 pulses with a stable tile phase.
 // No extra RNG, float arithmetic, per-tile timer or second map traversal.
 // Over a full 100 pulses at constant season, total potential growth is
