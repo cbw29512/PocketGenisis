@@ -42,7 +42,8 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "rpg-aging": "/usr/local/bin/lab-world-aging",
             "rpg-skills": "/usr/local/bin/lab-world-skills",
             "wildlife-breeding": "/usr/local/bin/lab-world-breeding",
-            "habitat-ecology": "/usr/local/bin/lab-world-habitat"}
+            "habitat-ecology": "/usr/local/bin/lab-world-habitat",
+            "ecological-equilibrium": "/usr/local/bin/lab-world-equilibrium"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
