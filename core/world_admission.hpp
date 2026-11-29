@@ -109,6 +109,14 @@ inline Selection generate_candidate(World& w,terrain_probe::State& terrain,
             for(std::size_t k=0;k<wildlife::species_count;++k)
                 if(!habitat(i,k))wild.tiles[i].count[k]=0;
 #endif
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        // Healthy founding cohorts begin with existing body reserves.
+        for(auto& t:wild.tiles)for(std::size_t k=0;k<wildlife::species_count;++k){
+            const auto need=t.count[k]*wildlife::budget::weights[k];
+            t.food_reserve[k]=need*wildlife::condition::food_pulses;
+            t.water_reserve[k]=need*wildlife::condition::water_pulses;
+        }
+#endif
         if(network) {
             hydrology::generate(*network,terrain);
             freshwater::initialize(fish,w,*network);
