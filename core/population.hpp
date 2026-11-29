@@ -39,6 +39,9 @@ inline bool valid_agent(const Citizen& c) noexcept {
     #ifdef PG_INHERITED_ENDURANCE_PROBE
     if(c.endurance>100)return false;
     #endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+    if(c.perception>100)return false;
+#endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;
     return static_cast<unsigned>(c.purpose)<=static_cast<unsigned>(Purpose::inventor);
