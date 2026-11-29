@@ -1,0 +1,79 @@
+"""Compile existing experimental profiles with read-only species evidence."""
+import argparse
+import concurrent.futures
+import csv
+import logging
+import shlex
+import subprocess
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parents[1]
+SPECIES = ("deer", "rabbit", "boar", "cattle", "chicken", "wolf", "bear")
+
+
+def build(root, profile):
+    suffix = f"-o /usr/local/bin/lab-world-{profile}"
+    line = next(line for line in (SOURCE / "lab/Dockerfile").read_text().splitlines()
+                if line.endswith(suffix))
+    command = shlex.split(line.removeprefix("RUN "))
+    binary = root / f"lab-world-{profile}"
+    command[-1] = str(binary)
+    command.insert(1, "-DPG_WILDLIFE_CAUSE_EVIDENCE")
+    subprocess.run(command, cwd=SOURCE, check=True)
+    return binary
+
+
+def simulate(root, binary, seed, years, arm):
+    folder = root / f"seed-{seed}" / f"{binary.name}-{arm}"
+    folder.mkdir(parents=True, exist_ok=False)
+    ticks = years * 43200
+    command = [str(binary), str(seed), str(ticks), "60",
+               "natural", str(folder / "world")]
+    if arm == "nature":
+        command.append("nature-only")
+    with (folder / "world.csv").open("w") as out, (folder / "world.log").open("w") as err:
+        subprocess.run(command, stdout=out, stderr=err, check=True)
+    last = {}
+    with (folder / "world.species.csv").open() as source:
+        for row in csv.DictReader(source):
+            last[row["species"]] = row
+    if set(last) != set(SPECIES) or any(int(r["tick"]) != ticks for r in last.values()):
+        raise RuntimeError(f"Incomplete species evidence: {folder}")
+    lines = [f"seed={seed} {binary.name} {arm} years={years}"]
+    for k in SPECIES:
+        row = last[k]
+        lines.append(k + " " + " ".join(f"{key}={row[key]}" for key in
+                     ("initial", "living", "births", "predation", "hunted", "displaced",
+                      "food_only", "water_only", "both", "unclassified", "captured")))
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--years", type=int, default=3)
+    parser.add_argument("--seeds", nargs="+", type=int, default=[43, 46])
+    parser.add_argument("--profiles", nargs="+", choices=("clock", "prey", "winter"), default=["clock", "prey", "winter"])
+    parser.add_argument("--arms", nargs="+", choices=("nature", "civilization"), default=["nature"])
+    parser.add_argument("--workers", type=int, default=16)
+    args = parser.parse_args()
+    if not 1 <= args.years <= 100 or not 1 <= args.workers <= 16:
+        parser.error("years must be 1..100 and workers 1..16")
+    root = args.output.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    with concurrent.futures.ThreadPoolExecutor(min(args.workers, len(args.profiles))) as pool:
+        binaries = list(pool.map(lambda p: build(root, p), args.profiles))
+    with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
+        jobs = [pool.submit(simulate, root, b, s, args.years, a)
+                for b in binaries for s in args.seeds for a in args.arms]
+        for job in concurrent.futures.as_completed(jobs):
+            print(job.result(), flush=True)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    try:
+        main()
+    except Exception:
+        logging.exception("Species audit failed")
+        raise SystemExit(1)
