@@ -41,12 +41,12 @@ struct ProjectWork {
     }
 };
 #endif
-template<class Work=ReserveWork,class Food=NoReserveFood,class Recovery=NoRecoveryBonus,class Renewal=NaturalFoodRenewal>
+template<class Work=ReserveWork,class Food=NoReserveFood,class Recovery=NoRecoveryBonus,class Renewal=NaturalFoodRenewal,class Validate=decltype(&valid_population)>
 inline bool step_with_policy(World& w,discovery::State& research,State& sites,Production& p,
-                 discovery::Event& re,Event& ce,std::uint64_t cadence,const Work& work,const Food& reserve_food={},const Recovery& recovery={},const Renewal& renewal={}) noexcept {
+                 discovery::Event& re,Event& ce,std::uint64_t cadence,const Work& work,const Food& reserve_food={},const Recovery& recovery={},const Renewal& renewal={},const Validate& validate=valid_population) noexcept {
     re={};ce={};
     const bool building=active(sites)>=0;
-    if(!detail::step_world_observed(w,p,valid_population,[](TickPhase) noexcept {},
+    if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
                                   work,reserve_food,recovery,renewal)) return false;
     if(building) ce=advance(w,research,sites);
     else {
