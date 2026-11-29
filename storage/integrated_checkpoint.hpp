@@ -41,8 +41,13 @@ inline constexpr std::uint16_t version=2;
 #else
 inline constexpr std::uint16_t version=1;
 #endif
-// Explicit test-world rules upgrade: unchanged serialized fields, new care policy.
-#if defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
+// Explicit test-world rules upgrades; no reinterpretation of in-flight pregnancies.
+#if defined(PG_REALISTIC_GESTATION_PROBE) && !(defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE))
+#error "Gestation calibration requires the combined civilization beta"
+#endif
+#if defined(PG_REALISTIC_GESTATION_PROBE)
+inline constexpr std::uint16_t rules=15;
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
 inline constexpr std::uint16_t rules=14;
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
 inline constexpr std::uint16_t rules=13;
