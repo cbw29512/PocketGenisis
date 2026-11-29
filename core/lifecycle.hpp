@@ -83,6 +83,9 @@ inline void deliver(World& w,Citizen& a,Citizen& b) noexcept {
 #ifdef PG_INHERITED_ENDURANCE_PROBE
     child.endurance=capability::inherited_endurance(w.seed,child.id,a.endurance,b.endurance);
 #endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+    child.perception=capability::inherited_score(w.seed,child.id,a.perception,b.perception,capability::perception_domain);
+#endif
     child.x=a.x;child.y=a.y;
     for(std::size_t i=0;i<child.personality.size();++i) {
         std::uint32_t roll{};
