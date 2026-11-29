@@ -32,8 +32,20 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
         regional_weather::rates[0];
     // Natural caps constrain new production, never destroy transferred or
     // harvested stock already above a biome's natural carrying capacity.
-    if(policy.crops(i))
+    if(policy.crops(i)) {
+#ifdef PG_WINTER_FORAGE_PROBE
+        // Coarse available forage proxy: evergreen browse and dormant
+        // plant foods remain available at a low rate in suitable habitats.
+        // This is ordinary capped production, not a protected food floor.
+        if(!food&&!policy.wild.developed[i]){
+            using B=terrain_probe::Biome;
+            const auto b=policy.terrain.cells[i].biome;
+            const unsigned winter_percent=b==B::forest?35:b==B::lowland?20:b==B::grassland?10:0;
+            p.food+=renew_stock(t.food,growth(1,regional_weather::modify(winter_percent,conditions.food),tick,i),profile.food);
+        }else
+#endif
         p.food+=renew_stock(t.food,growth(food,regional_weather::modify(profile.food,conditions.food),tick,i),profile.food);
+    }
     p.water+=renew_stock(t.water,growth(water,regional_weather::modify(profile.water,conditions.water),tick,i),profile.water);
     // Completed developments stop natural wood renewal. Wild habitat
     // restoration is a later explicit land-use/decay transaction.
