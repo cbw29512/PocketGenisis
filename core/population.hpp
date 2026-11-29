@@ -11,7 +11,9 @@ inline bool valid_agent(const Citizen& c) noexcept {
 #ifdef PG_FATIGUE_PROBE
        c.fatigue>100||c.rest_intent>1||
 #endif
-#ifdef PG_PORTABLE_SUPPLIES_PROBE
+#ifdef PG_BUILDING_UPKEEP_PROBE
+       static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::maintain)||
+#elif defined(PG_PORTABLE_SUPPLIES_PROBE)
        static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::gather)||
 #elif defined(PG_FATIGUE_PROBE)
        static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::rest)||
