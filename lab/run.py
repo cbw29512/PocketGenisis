@@ -67,7 +67,8 @@ BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "survival-priority": "/usr/local/bin/lab-world-priority",
             "farm-apprenticeship": "/usr/local/bin/lab-world-apprentice",
             "age-aware-storage": "/usr/local/bin/lab-world-batchstore",
-            "heat-drying": "/usr/local/bin/lab-world-drying"}
+            "heat-drying": "/usr/local/bin/lab-world-drying",
+            "communal-store-use": "/usr/local/bin/lab-world-storeuse"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
