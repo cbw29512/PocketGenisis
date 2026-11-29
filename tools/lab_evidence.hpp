@@ -69,6 +69,12 @@ class Evidence {
 #ifdef PG_INHERITED_PERCEPTION_PROBE
         out<<','<<unsigned(c.perception);
 #endif
+#ifdef PG_DEPRIVATION_CLOCK_PROBE
+        out<<','<<c.food_exposure<<','<<c.water_exposure<<','<<unsigned(c.recovery_ticks);
+#endif
+#ifdef PG_INHERITED_CONSTITUTION_PROBE
+        out<<','<<unsigned(c.constitution);
+#endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
         const auto stats=aptitude::mortal_roll(s.world.seed,c.id);
         for(auto stat:stats){out<<',';if(c.id>=3)out<<unsigned(stat);}
@@ -97,6 +103,12 @@ public:
 #endif
 #ifdef PG_INHERITED_PERCEPTION_PROBE
         people_<<",perception";
+#endif
+#ifdef PG_DEPRIVATION_CLOCK_PROBE
+        people_<<",food_exposure,water_exposure,recovery_ticks";
+#endif
+#ifdef PG_INHERITED_CONSTITUTION_PROBE
+        people_<<",constitution";
 #endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
         people_<<",STR,DEX,CON,INT,WIS,CHA";
