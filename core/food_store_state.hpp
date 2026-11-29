@@ -1,0 +1,87 @@
+#pragma once
+#include "construction_work.hpp"
+#ifdef PG_FOOD_BATCH_PROBE
+#include "food_batch_ledger.hpp"
+#endif
+#if defined(PG_FOOD_DRYING_PROBE) && !defined(PG_FOOD_BATCH_PROBE)
+#error "Drying requires age-aware stock accounting"
+#endif
+#ifdef PG_RESERVE_GOAL_PROBE
+#include "food_reserve_goal.hpp"
+#endif
+
+namespace genesis::storage {
+inline constexpr unsigned capacity=64,local_surplus=24;
+struct State {
+    unsigned balance{};
+#ifdef PG_RESERVE_GOAL_PROBE
+    unsigned target{};
+    bool refilling{};
+#endif
+    std::uint64_t deposited{},withdrawn{},spoiled{},assisted{};
+#ifdef PG_FOOD_BATCH_PROBE
+    batches::Ledger lots{};
+#endif
+#ifdef PG_FOOD_DRYING_PROBE
+    std::uint64_t drying_ready{},dried{},drying_fuel{},drying_failed{};
+#endif
+};
+inline unsigned pending(const State& s) noexcept {
+#ifdef PG_FOOD_DRYING_PROBE
+    return s.drying_ready!=0;
+#else
+    (void)s;return 0;
+#endif
+}
+inline bool valid(const State& s) noexcept {
+    return
+#ifdef PG_RESERVE_GOAL_PROBE
+        s.target<=capacity&&(!s.refilling||s.balance<s.target)&&
+#endif
+#ifdef PG_FOOD_BATCH_PROBE
+        batches::valid(s.lots)&&s.lots.count==s.balance&&
+#endif
+#ifdef PG_FOOD_DRYING_PROBE
+        s.drying_fuel==s.dried+s.drying_failed+pending(s)&&
+#endif
+        s.balance+pending(s)<=capacity&&s.assisted<=s.withdrawn&&
+        s.deposited==s.withdrawn+s.spoiled+s.balance+pending(s);
+}
+inline bool nearby(const construction::State& sites,const Citizen& c) noexcept {
+    const auto& b=sites.sites[construction::store];
+    return b.stage==construction::Stage::complete&&
+        std::abs(int(c.x)-int(b.tile%width))+std::abs(int(c.y)-int(b.tile/width))<=1;
+}
+#ifdef PG_RESERVE_GOAL_PROBE
+inline void refresh_goal(const World& w,const construction::State& sites,State& s) noexcept {
+    if(w.tick%goal::survey_interval==0)s.target=goal::target(w,sites,capacity);
+    s.refilling=goal::refill(s.refilling,s.balance,s.target);
+}
+#endif
+#ifdef PG_FOOD_BATCH_PROBE
+inline void advance_batches(std::uint64_t tick,State& s) noexcept {
+    const auto lost=batches::expire(s.lots,tick);
+    s.balance-=lost;s.spoiled+=lost;
+#ifdef PG_FOOD_DRYING_PROBE
+    if(s.drying_ready&&tick>=s.drying_ready){
+        const auto deadline=s.drying_ready+batches::dried_life;
+        s.drying_ready=0;
+        if(batches::add(s.lots,deadline)){++s.balance;++s.dried;}
+        else {++s.spoiled;++s.drying_failed;}
+        const auto expired=batches::expire(s.lots,tick);
+        s.balance-=expired;s.spoiled+=expired;
+    }
+#endif
+#ifdef PG_RESERVE_GOAL_PROBE
+    s.refilling=goal::refill(s.refilling,s.balance,s.target);
+#endif
+}
+#endif
+inline void spoil(std::uint64_t tick,State& s) noexcept {
+#ifdef PG_FOOD_BATCH_PROBE
+    advance_batches(tick,s);
+#else
+    if(tick&&tick%3600==0&&s.balance) {--s.balance;++s.spoiled;}
+#endif
+}
+}
