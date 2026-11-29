@@ -47,7 +47,9 @@ int main(){
         check(!prefer(a),"incapacitation overrides locality");
         a.health=100;
         check(!prefer(b),"no artificial home for other founder");
-        conditions[k].remaining=0;
+        w->tick=hut.finished+100*infrastructure::wear_interval;
+        check(infrastructure::sync_shelters(conditions,sites,w->tick),"real deterioration to ruin");
+        check(conditions[k].remaining==0,"ruin condition");
         check(!prefer(a),"ruined shelter ignored");
         check(stock.food==50&&stock.water==50,"policy does not create or consume stocks");
         std::cout<<"PASS residence, exploration, real movement, urgency and scarcity\n";
