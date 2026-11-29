@@ -1,6 +1,9 @@
 #pragma once
 #include "world.hpp"
 #include "wildlife_breeding.hpp"
+#ifdef PG_ROOTED_FORAGE_PROBE
+#include "wildlife_forage.hpp"
+#endif
 #ifdef PG_HABITAT_ECOLOGY_PROBE
 #include "wildlife_habitat.hpp"
 #endif
@@ -29,14 +32,23 @@ inline constexpr std::array<unsigned,5> yield{{6,2,5,8,2}};
 struct WildlifeTile {
     std::array<std::uint16_t,species_count> count{};
     std::uint16_t meat{};
+#ifdef PG_ROOTED_FORAGE_PROBE
+    std::uint16_t forage_stock{};
+#endif
 };
 struct Wildlife {
     std::array<WildlifeTile,std::size_t(width)*height> tiles;
     // Explicit land-use input; a crowd is not automatically a city.
     std::array<std::uint8_t,std::size_t(width)*height> developed;
+#ifdef PG_ROOTED_FORAGE_PROBE
+    std::uint64_t forage_grown{},forage_cleared{};
+#endif
 };
 struct Totals {
     std::uint64_t births{}, deaths{}, hunted{}, meals{}, food{}, water{}, predation{}, spoiled{}, migrated{}, displaced_deaths{},meat_created{};
+#ifdef PG_ROOTED_FORAGE_PROBE
+    std::uint64_t forage_eaten{};
+#endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
     // Laboratory-only aggregate counters; no per-tile allocation.
     struct Causes {std::uint64_t births{},predation{},hunted{},displaced{},food{},water{},both{},unclassified{};};
@@ -46,6 +58,9 @@ struct Totals {
 inline void initialize(Wildlife& state,std::uint64_t seed) noexcept {
     Rng rng{seed^0x57494c444c494645ULL};
     state.developed.fill(0);
+#ifdef PG_ROOTED_FORAGE_PROBE
+    state.forage_grown=state.forage_cleared=0;
+#endif
     for(auto& tile:state.tiles) {
         tile=WildlifeTile{};
         for(std::size_t k=0;k<species_count;++k) {
@@ -64,6 +79,9 @@ inline bool valid(const Wildlife& state) noexcept {
     for(std::size_t i=0;i<state.tiles.size();++i) {
         const auto& tile=state.tiles[i];
         if(state.developed[i]>1||tile.meat>meat_limit) return false;
+#ifdef PG_ROOTED_FORAGE_PROBE
+        if(tile.forage_stock>forage::limit)return false;
+#endif
         for(auto count:tile.count) if(count>group_limit) return false;
     }
     return true;
@@ -218,6 +236,9 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
         }
 #endif
         if(state.developed[i]) {
+#ifdef PG_ROOTED_FORAGE_PROBE
+            state.forage_cleared+=tile.forage_stock;tile.forage_stock=0;
+#endif
             // Habitat loss is accounted for explicitly; animals that cannot
             // escape this local pulse cannot feed or breed on developed land.
             for(std::size_t k=0;k<species_count;++k) {
