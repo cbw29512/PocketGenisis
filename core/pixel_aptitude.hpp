@@ -22,9 +22,10 @@ inline Stats roll(Rng& rng) noexcept {
     }
     return result;
 }
-// Experimental founder roll uses a separate seed domain; never consumes
+// Mortal potential uses a separate seed domain; never consumes
 // terrain, personality, conception or ordinary decision randomness.
-inline Stats founder_roll(std::uint64_t seed,std::uint64_t id) noexcept {
+inline Stats mortal_roll(std::uint64_t seed,std::uint64_t id) noexcept {
+    if(id<3)return {}; // founders have no RPG attributes
     Rng stream{seed^UINT64_C(0x4150544954554445)};
     const auto domain=stream.next();
     Rng individual{domain^id};
