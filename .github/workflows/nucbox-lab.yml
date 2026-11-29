@@ -107,6 +107,10 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/store_utilization_test.cpp -o /tmp/store-utilization-test && /tmp/store-utilization-test
       - name: Verify integrated communal food use
         run: python3 lab/run_species_audit.py /tmp/storeuse-evidence --years 3 --seeds 43 --profiles storeuse --arms civilization --workers 1
+      - name: Verify depleted farm recovery
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/farm_seed_supply_test.cpp -o /tmp/farm-seed-supply-test && /tmp/farm-seed-supply-test
+      - name: Verify integrated farm recovery
+        run: python3 lab/run_species_audit.py /tmp/farmrecovery-evidence --years 20 --seeds 43 --profiles farmrecovery --arms civilization --workers 1
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
