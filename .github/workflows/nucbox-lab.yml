@@ -49,6 +49,10 @@ jobs:
         run: python3 lab/run_species_audit.py /tmp/species-evidence --years 1 --seeds 43 --profiles clock --arms nature civilization --workers 2
       - name: Verify diffuse land water supply
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/land_water_test.cpp -o /tmp/land-water-test && /tmp/land-water-test
+      - name: Verify finite water budget conservation
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/water_budget_test.cpp -o /tmp/water-budget-test && /tmp/water-budget-test
+      - name: Verify integrated water budget and species accounting
+        run: python3 lab/run_species_audit.py /tmp/water-budget-evidence --years 1 --seeds 43 --profiles waterbudget --arms nature civilization --workers 2
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
