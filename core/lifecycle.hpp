@@ -80,6 +80,9 @@ inline void deliver(World& w,Citizen& a,Citizen& b) noexcept {
     child=Citizen{};
     child.id=w.next_citizen_id++;
     child.parent1=a.id;child.parent2=b.id;child.birth_tick=w.tick;
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+    child.endurance=capability::inherited_endurance(w.seed,child.id,a.endurance,b.endurance);
+#endif
     child.x=a.x;child.y=a.y;
     for(std::size_t i=0;i<child.personality.size();++i) {
         std::uint32_t roll{};
