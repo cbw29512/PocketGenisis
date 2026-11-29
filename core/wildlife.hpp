@@ -54,6 +54,9 @@ struct Wildlife {
 #endif
 };
 struct Totals {
+#ifdef PG_WILDLIFE_ENCOUNTER_PROBE
+    std::uint64_t hunt_attempts{},hunt_successes{},hunt_energy{},hunt_unused{};
+#endif
     std::uint64_t births{}, deaths{}, hunted{}, meals{}, food{}, water{}, predation{}, spoiled{}, migrated{}, displaced_deaths{},meat_created{};
 #ifdef PG_ROOTED_FORAGE_PROBE
     std::uint64_t forage_eaten{};
