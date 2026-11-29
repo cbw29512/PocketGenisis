@@ -39,6 +39,8 @@ RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off
 RUN lab-world-settled 42 43200 60 >/tmp/settled.csv && rm /tmp/settled.csv
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -DPG_SHELTER_CONDITION_PROBE -DPG_BUILDING_UPKEEP_PROBE -DPG_HOUSING_OCCUPANCY_PROBE -DPG_STONE_TOOL_BENEFIT_PROBE -DPG_REALISTIC_GESTATION_PROBE -DPG_SCARCITY_EXPLORATION_PROBE -DPG_CARE_TRIAGE_PROBE -DPG_AGE_NUTRITION_PROBE -DPG_RESOURCE_MEMORY_PROBE -DPG_SETTLED_FOUNDER_PROBE -DPG_DAILY_SUBSISTENCE_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-daily
 RUN lab-world-daily 42 43200 60 >/tmp/daily.csv && rm /tmp/daily.csv
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -DPG_SHELTER_CONDITION_PROBE -DPG_BUILDING_UPKEEP_PROBE -DPG_HOUSING_OCCUPANCY_PROBE -DPG_STONE_TOOL_BENEFIT_PROBE -DPG_REALISTIC_GESTATION_PROBE -DPG_SCARCITY_EXPLORATION_PROBE -DPG_CARE_TRIAGE_PROBE -DPG_AGE_NUTRITION_PROBE -DPG_RESOURCE_MEMORY_PROBE -DPG_FAMILY_PROVISIONING_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-family
+RUN lab-world-family 42 43200 60 >/tmp/family.csv && rm /tmp/family.csv
 ARG SOURCE_REV=unknown
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py
