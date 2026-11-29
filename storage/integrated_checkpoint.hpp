@@ -26,6 +26,8 @@ namespace genesis::storage::integrated_checkpoint {
 inline constexpr std::uint32_t magic=0x49434750; // PGCI, distinct from legacy PGCP
 #if defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
 #error "Combined tool and upkeep layout requires separate qualification"
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE)
+inline constexpr std::uint16_t version=7;
 #elif defined(PG_BUILDING_UPKEEP_PROBE)
 inline constexpr std::uint16_t version=6;
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_SHELTER_CONDITION_PROBE)
@@ -38,7 +40,11 @@ inline constexpr std::uint16_t version=2;
 inline constexpr std::uint16_t version=1;
 #endif
 // Explicit test-world rules upgrade: unchanged serialized fields, new care policy.
-#if defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_INFANT_CARE_PROBE)
+#if defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_INFANT_CARE_PROBE)
+inline constexpr std::uint16_t rules=12;
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE)
+inline constexpr std::uint16_t rules=11;
+#elif defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_INFANT_CARE_PROBE)
 inline constexpr std::uint16_t rules=10;
 #elif defined(PG_BUILDING_UPKEEP_PROBE)
 inline constexpr std::uint16_t rules=9;
@@ -72,6 +78,10 @@ template<class IO,class S,class O> void fields(IO& io,S& s,O& o) {
         io.field(role.manager);io.field(role.since);io.field(role.last_near);
         io.field(role.assignments);io.field(role.vacancies);
     }
+#endif
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+    for(auto& hut:s.residences.beds)for(auto& bed:hut){io.field(bed.id);io.field(bed.since);io.field(bed.last_near);}
+    io.field(s.residences.admitted);io.field(s.residences.departed);
 #endif
     io.field(s.cadence);
     auto& f=s.founding;
