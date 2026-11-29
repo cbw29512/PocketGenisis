@@ -33,6 +33,8 @@ jobs:
         run: python3 -m unittest discover -s lab -p test_historical_audit.py
       - name: Live demographic and disease evidence regression tests
         run: python3 -m unittest lab.test_report_demographics lab.test_audit_disease
+      - name: Verify wildlife resource-budget transactions
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_budget_test.cpp -o /tmp/wildlife-budget-test && /tmp/wildlife-budget-test
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
