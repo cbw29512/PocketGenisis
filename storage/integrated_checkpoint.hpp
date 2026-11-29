@@ -52,6 +52,9 @@
 #if defined(PG_FOOD_BATCH_PROBE) || defined(PG_FOOD_DRYING_PROBE) || defined(PG_STORE_USE_PROBE)
 #error "Age-aware food stores and drying require versioned persistence"
 #endif
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+#error "Farm recovery accounting requires versioned persistence"
+#endif
 #ifdef PG_MORTAL_FARMING_PROBE
 #error "Mortal farming requires a qualified persistent rules and schema version"
 #endif
