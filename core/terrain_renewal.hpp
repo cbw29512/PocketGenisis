@@ -17,6 +17,9 @@ struct Policy {
     agriculture::Renewal crops;
     const wildlife::Wildlife& wild;
     const regional_weather::Cache* weather=nullptr;
+#ifdef PG_ROOTED_FORAGE_PROBE
+    wildlife::Wildlife* forage_state=nullptr;
+#endif
 #ifdef PG_DIFFUSE_LAND_WATER_PROBE
     const hydrology::State* drainage=nullptr;
 #endif
@@ -41,6 +44,14 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
         regional_weather::rates[0];
     // Natural caps constrain new production, never destroy transferred or
     // harvested stock already above a biome's natural carrying capacity.
+#ifdef PG_ROOTED_FORAGE_PROBE
+    if(policy.forage_state&&policy.crops(i)&&!policy.wild.developed[i]){
+        auto& stock=policy.forage_state->tiles[i].forage_stock;
+        // Reuse current seasonal and weather-adjusted vegetation production.
+        policy.forage_state->forage_grown+=wildlife::forage::renew(stock,profile.food,
+            growth(food,regional_weather::modify(profile.food,conditions.food),tick,i));
+    }
+#endif
     if(policy.crops(i)) {
 #ifdef PG_WINTER_FORAGE_PROBE
         // Coarse available forage proxy: evergreen browse and dormant
