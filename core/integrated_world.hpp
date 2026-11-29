@@ -1,5 +1,8 @@
 #pragma once
 #include "integrated_profile.hpp"
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+#include "exceptional_fall.hpp"
+#endif
 #ifdef PG_SHELTER_CONDITION_PROBE
 #include "shelter_condition.hpp"
 #endif
@@ -8,6 +11,9 @@ namespace genesis::integrated {
 // This is the disposable integration candidate, not a save format.
 struct State {
     World world{};
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+    exceptional::State falls{};
+#endif
     terrain_probe::State terrain{};
     terrain_resources::State minerals{};
     hydrology::State drainage{};
@@ -31,6 +37,9 @@ struct State {
 };
 struct Observation {
     Production production{};
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+    exceptional::Event fall{};
+#endif
     discovery::Event discovery_event{};
     construction::Event construction_event{};
 };
@@ -50,6 +59,9 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(!storage::valid(s.reserve)||!cooking::valid(s.cooked)||
        !settlement::valid(s.home)||!irrigation::valid(s.water)) return false;
     const auto tick=s.world.tick;
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+    if(!exceptional::valid(s.falls,tick))return false;
+#endif
 #ifdef PG_SHELTER_CONDITION_PROBE
     if(!infrastructure::valid_shelters(s.shelter_conditions,s.sites,tick))return false;
 #endif
@@ -157,6 +169,11 @@ public:
             ready_=false;
             return false;
         }
+#ifdef PG_EXCEPTIONAL_FALL_PROBE
+        if(!exceptional::advance(s.world,s.falls,observation_.fall)){
+            ready_=false;return false;
+        }
+#endif
         #ifdef PG_SHELTER_CONDITION_PROBE
         if(!infrastructure::sync_shelters(s.shelter_conditions,s.sites,s.world.tick)){
             ready_=false;return false;
