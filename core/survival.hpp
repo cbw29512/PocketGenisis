@@ -37,6 +37,9 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
 #ifdef PG_UTILITY_AI_PROBE
                                   ,const utility_ai::Context& motivation={}
 #endif
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+                                  ,bool needs_prepared=false
+#endif
                                   ) noexcept {
 #ifdef PG_RESOURCE_MEMORY_PROBE
     resource_memory::observe(w,f);
@@ -44,9 +47,17 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
     portable::expire(w,f);
 #endif
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+    if(!needs_prepared)accrue_needs(f,w.tick);
+#else
     accrue_needs(f,w.tick);
+#endif
 #ifdef PG_FATIGUE_PROBE
     fatigue::accrue(f,w.tick);
+#endif
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+    // A child already fed or accompanied by an adult has spent this action.
+    if(needs_prepared&&f.action!=Action::idle)return;
 #endif
     const bool urgent=urgent_need(f);
     const bool water=f.thirst>=f.hunger;
@@ -203,6 +214,9 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
         act_survival_with_work(w,c,slot?&w.descendants[slot-1]:nullptr,work,reserve_food
 #ifdef PG_UTILITY_AI_PROBE
                               ,motivations[live_index]
+#endif
+#ifdef PG_FAMILY_PROVISIONING_PROBE
+                              ,life_stage(c,w.tick)==LifeStage::child
 #endif
                               );
     };
