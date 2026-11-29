@@ -10,8 +10,20 @@ namespace genesis::lab {
 // The production Citizen and World layouts are not modified.
 class EcologyEvidence {
     std::ofstream out_;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+    std::ofstream causes_;
+    std::array<std::uint64_t,wildlife::species_count> initial_{};
+#endif
 public:
-    explicit EcologyEvidence(const std::string& prefix):out_(prefix+".ecology.csv"){
+    explicit EcologyEvidence(const std::string& prefix):out_(prefix+".ecology.csv")
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        ,causes_(prefix+".species.csv")
+#endif
+    {
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        causes_.exceptions(std::ios::badbit|std::ios::failbit);
+        causes_<<"tick,species,initial,living,births,predation,hunted,displaced,food_only,water_only,both,unclassified,captured\n";
+#endif
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,deer,rabbit,boar,cattle,chicken,wolf,bear,wild_singleton_groups,"
                "wild_breeding_groups,wild_births,wild_deaths,wild_predation,wild_hunted,"
@@ -35,6 +47,26 @@ public:
             forage+=c.forage;
         }
         const auto& e=s.ecology;
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        if(!s.world.tick)initial_=species;
+        constexpr const char* names[]{"deer","rabbit","boar","cattle","chicken","wolf","bear"};
+        std::uint64_t total_births=0,total_deaths=0;
+        for(std::size_t k=0;k<species.size();++k){
+            const auto& a=e.by_species[k];
+            const auto captured=k==wildlife::cattle?s.animals.groups[0].captured:
+                                k==wildlife::chicken?s.animals.groups[1].captured:0;
+            const auto deaths=a.predation+a.hunted+a.displaced+a.food+a.water+a.both+a.unclassified;
+            if(initial_[k]+a.births!=species[k]+deaths+captured)
+                throw std::runtime_error("species population ledger mismatch");
+            total_births+=a.births;total_deaths+=deaths;
+            causes_<<s.world.tick<<','<<names[k]<<','<<initial_[k]<<','<<species[k]<<','<<a.births<<','
+                <<a.predation<<','<<a.hunted<<','<<a.displaced<<','<<a.food<<','<<a.water<<','
+                <<a.both<<','<<a.unclassified<<','<<captured<<'\n';
+        }
+        if(total_births!=e.births||total_deaths!=e.deaths)
+            throw std::runtime_error("species aggregate ledger mismatch");
+        causes_.flush();
+#endif
         if(e.predation+e.hunted+e.displaced_deaths>e.deaths)
             throw std::runtime_error("wild mortality evidence inconsistent");
         out_<<s.world.tick;
