@@ -15,7 +15,8 @@ TICKS_PER_YEAR = 43_200
 BINARIES = {"baseline": "/usr/local/bin/lab-world",
             "infant-care": "/usr/local/bin/lab-world-care",
             "shelter-wear": "/usr/local/bin/lab-world-shelter",
-            "mortal-aptitude": "/usr/local/bin/lab-world-aptitude"}
+            "mortal-aptitude": "/usr/local/bin/lab-world-aptitude",
+            "mortal-farming": "/usr/local/bin/lab-world-mortal-farming"}
 
 
 def run_seed(directory, profile, seed, ticks, cadence, site):
