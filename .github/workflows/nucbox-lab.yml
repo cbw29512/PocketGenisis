@@ -69,6 +69,8 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_escape_test.cpp -o /tmp/wildlife-escape-test && /tmp/wildlife-escape-test
       - name: Verify integrated wildlife resource search
         run: python3 lab/run_species_audit.py /tmp/escape-evidence --years 1 --seeds 43 --profiles escape --arms nature civilization --workers 2
+      - name: Verify daily demand with integrated ecological corrections
+        run: python3 lab/run_species_audit.py /tmp/daily-access-evidence --years 1 --seeds 43 --profiles dailyaccess --arms civilization --workers 2
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
