@@ -5,6 +5,7 @@ import csv
 import logging
 import shlex
 import subprocess
+import time
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -33,8 +34,15 @@ def simulate(root, binary, seed, years, arm, sample_years=0):
         command.append("nature-only")
         if sample_years:
             command.append(str(sample_years * 43200))
+    logging.info("START seed=%s profile=%s arm=%s years=%s", seed, binary.name, arm, years)
+    started = time.monotonic()
     with (folder / "world.csv").open("w") as out, (folder / "world.log").open("w") as err:
-        subprocess.run(command, stdout=out, stderr=err, check=True)
+        result = subprocess.run(command, stdout=out, stderr=err, check=False)
+    elapsed = time.monotonic() - started
+    (folder / "exit-code.txt").write_text(f"{result.returncode}\n")
+    (folder / "elapsed-seconds.txt").write_text(f"{elapsed:.3f}\n")
+    if result.returncode:
+        raise RuntimeError(f"Simulation exit={result.returncode}; inspect {folder / 'world.log'} and world.csv")
     last = {}
     with (folder / "world.species.csv").open() as source:
         for row in csv.DictReader(source):
@@ -50,7 +58,7 @@ def simulate(root, binary, seed, years, arm, sample_years=0):
     if not final or final["status"] != "complete" or int(final["tick"]) != ticks:
         raise RuntimeError(f"Incomplete world run: {folder}")
     lines = [f"seed={seed} accepted_seed={final['accepted_seed']} {binary.name} "
-             f"{arm} years={years} fish={final['fish']} "
+             f"{arm} years={years} elapsed_seconds={elapsed:.3f} fish={final['fish']} "
              f"food={final['food']} water={final['water']}"]
     if arm == "civilization":
         lines.append("Pixels " + " ".join(f"{key}={final[key]}" for key in
