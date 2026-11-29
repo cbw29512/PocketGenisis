@@ -58,6 +58,9 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        !livestock::valid(s.animals)) return false;
     if(!storage::valid(s.reserve)||!cooking::valid(s.cooked)||
        !settlement::valid(s.home)||!irrigation::valid(s.water)) return false;
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+    for(const auto& tool:s.sites.implements)if(!construction::tools::valid(tool))return false;
+#endif
     const auto tick=s.world.tick;
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     if(!exceptional::valid(s.falls,tick))return false;
