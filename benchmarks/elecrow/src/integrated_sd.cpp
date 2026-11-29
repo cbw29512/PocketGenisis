@@ -20,7 +20,9 @@ namespace c=genesis::storage::identified_checkpoint;
 namespace w=genesis::storage::world_identity;
 namespace m=genesis::storage::identity_manifest;
 namespace a=genesis::storage::autosave;
-#if defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
+#if defined(PG_REALISTIC_GESTATION_PROBE)
+constexpr char directory[]="/sd/pg-world-civilization-beta-v2";
+#elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
 constexpr char directory[]="/sd/pg-world-civilization-beta-v1";
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE)
 constexpr char directory[]="/sd/pg-world-housing-v1";
@@ -128,6 +130,15 @@ void report(const char* label,std::uint64_t generation,int slot, unsigned saved_
         for(const auto& bed:state.residences.beds[i])if(bed.id)
             Serial.printf("PG_RESIDENT_V1 slot=%u pixel=%llu since=%llu\n",i,
                 static_cast<unsigned long long>(bed.id),static_cast<unsigned long long>(bed.since));
+    }
+#endif
+#ifdef PG_REALISTIC_GESTATION_PROBE
+    for(std::size_t i=0;i<state.world.pregnancy_count;++i){
+        const auto& p=state.world.pregnancies[i];
+        Serial.printf("PG_GESTATION_V1 parent1=%llu parent2=%llu conceived=%llu due=%llu\n",
+            static_cast<unsigned long long>(p.parent1),static_cast<unsigned long long>(p.parent2),
+            static_cast<unsigned long long>(p.due_tick-genesis::gestation_ticks),
+            static_cast<unsigned long long>(p.due_tick));
     }
 #endif
     Serial.print("WORLD_UUID ");
