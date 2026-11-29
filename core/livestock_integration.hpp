@@ -1,6 +1,9 @@
 #pragma once
 #include "livestock_planning.hpp"
 #include "wildlife_food.hpp"
+#ifdef PG_BUILDING_UPKEEP_PROBE
+#include "building_upkeep.hpp"
+#endif
 #ifdef PG_MANURE_PROBE
 #include "manure_work.hpp"
 #endif
@@ -14,7 +17,16 @@ struct Work : multi_field::Work {
     mutable std::uint64_t soil_worker{};
     mutable manure::Task soil_task{};
 #endif
-    bool operator()(const World& w,Citizen& c) const noexcept {
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    infrastructure::Shelters* conditions{};
+    infrastructure::Upkeep* upkeep{};
+#endif
+    bool operator()(World& w,Citizen& c) const noexcept {
+#ifdef PG_BUILDING_UPKEEP_PROBE
+        if(conditions&&upkeep&&!research.job.active&&construction::active(sites)<0&&
+           !storage::ReserveWork{research,sites,reserve,cadence}(w,c)&&
+           infrastructure::maintain(w,research,sites,*conditions,*upkeep,c))return true;
+#endif
 #ifdef PG_MANURE_PROBE
         if(soil_worker) return false;
         // Keep storage, construction and research priority. A depleted
@@ -48,10 +60,17 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                  Production& p,discovery::Event& re,construction::Event& ce,std::uint64_t cadence,
                  const Renewal& renewal,freshwater::State* fish=nullptr,bool fish_balance=false,
                  const hydrology::State* network=nullptr,
-                 const shelter::ServiceSlots* shelter_slots=nullptr,const Validate& validate=valid_population) noexcept {
+                 const shelter::ServiceSlots* shelter_slots=nullptr,const Validate& validate=valid_population
+#ifdef PG_BUILDING_UPKEEP_PROBE
+                 ,infrastructure::Shelters* conditions=nullptr,infrastructure::Upkeep* upkeep=nullptr
+#endif
+                 ) noexcept {
     const bool busy=research.job.active||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
-    const Work policy{{research,sites,reserve,farms,home,cadence},wild,animals};
+    Work policy{{research,sites,reserve,farms,home,cadence},wild,animals};
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    policy.conditions=conditions;policy.upkeep=upkeep;
+#endif
     const wildlife::MealPolicy food{{research,sites,reserve,cooked},wild,ecology,fish};
     if(!multi_field::step_with_renewal(w,research,sites,reserve,sheltered,farms,water,p,re,ce,cadence,policy,food,renewal,shelter_slots,validate)) return false;
     mark_development(w,sites,wild);
