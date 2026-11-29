@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_RESOURCE_MEMORY_PROBE
+#error "Resource memory requires a versioned persistent citizen and history schema"
+#endif
 #include "world.hpp"
 // The current canonical codec predates the optional Citizen drive fields.
 // Fail closed rather than silently discard motivations or accept a probe
