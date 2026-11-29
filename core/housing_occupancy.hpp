@@ -71,6 +71,10 @@ inline void reconcile(const World& w,const construction::State& sites,const infr
             if(release){b={};++s.departed;}
         }
     }
+    bool vacancy=false;
+    for(unsigned k=0;k<s.beds.size();++k)
+        if(usable(sites,conditions,k)&&occupied(s,k)<beds_per_hut){vacancy=true;break;}
+    if(!vacancy)return;
     // Fixed catalog scan; admit only people actually on a hut tile.
     // Adults first, then dependent family members. No forced movement.
     for(unsigned pass=0;pass<2;++pass){
