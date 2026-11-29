@@ -1,5 +1,6 @@
 #pragma once
 #include "population.hpp"
+#include "survival_priority.hpp"
 #ifdef PG_AGE_NUTRITION_PROBE
 #include "age_nutrition.hpp"
 #endif
@@ -49,7 +50,7 @@ inline bool consume_resource(World& w,Citizen& recipient,int x,int y,bool water)
     return true;
 }
 inline bool consume_need(World& w,Citizen& recipient,int x,int y) noexcept {
-    return consume_resource(w,recipient,x,y,recipient.thirst>=recipient.hunger);
+    return consume_resource(w,recipient,x,y,priority::water_first(recipient));
 }
 // Optional local food reserve policy; default paths have identical behavior.
 struct NoReserveFood {
@@ -235,7 +236,7 @@ inline bool give_care(World& w,Citizen& parent,Citizen* child,const Food& reserv
        urgent_need(parent)||parent.health<50||
 #endif
        distance_between(parent,*child)>1) return false;
-    const bool water=child->thirst>=child->hunger;
+    const bool water=priority::water_first(*child);
     if(!consume_with_reserve(w,*child,parent,water,reserve)) {
 #ifdef PG_INFANT_CARE_PROBE
         // If the primary resource is absent, meet the other urgent need.
