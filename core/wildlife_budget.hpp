@@ -1,7 +1,7 @@
 #pragma once
 // Included by wildlife.hpp after the existing stock and prey transactions.
 namespace genesis::wildlife::budget {
-inline constexpr std::array<unsigned,species_count> weights{{4,1,3,6,1,4,4}};
+inline constexpr auto weights=ration_weights;
 inline unsigned demand(unsigned n,std::size_t k) noexcept {
     return (n*weights[k]+3)/4;
 }
