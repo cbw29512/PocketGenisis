@@ -74,7 +74,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
 #ifdef PG_SHELTER_CONDITION_PROBE
     if(!infrastructure::valid_shelters(s.shelter_conditions,s.sites,tick))return false;
 #ifdef PG_BUILDING_UPKEEP_PROBE
-    if(!infrastructure::valid_upkeep(s.upkeep,s.shelter_conditions))return false;
+    if(!infrastructure::valid_upkeep(s.world,s.upkeep,s.shelter_conditions))return false;
 #endif
 #endif
     const auto& k=s.knowledge;
