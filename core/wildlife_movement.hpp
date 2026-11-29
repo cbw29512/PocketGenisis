@@ -57,7 +57,12 @@ inline void migrate(const World& w,Wildlife& state,Totals& out,bool prey_avoidan
                 // Evacuate even if the destination is food-poor. Feeding
                 // and mortality resolve after movement, not during transfer.
                 const auto moved=std::min({unsigned(from.count[k]),room,built?room:score});
-                from.count[k]-=moved;dest+=moved;out.migrated+=moved;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+                condition::move(from,state.tiles[best],k,moved);
+#else
+                from.count[k]-=moved;dest+=moved;
+#endif
+                out.migrated+=moved;
             }
         }
     }
