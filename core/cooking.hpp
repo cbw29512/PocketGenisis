@@ -34,6 +34,11 @@ struct MealPolicy {
         ++cooked.meals;++cooked.wood;cooked.relief+=relief;
     }
 };
+#ifdef PG_STORE_USE_PROBE
+inline bool allow_portable_food(const World& w,const Citizen& c,const MealPolicy& policy) noexcept {
+    return storage::allow_portable_food(w,c,storage::ReserveFood{policy.sites,policy.reserve});
+}
+#endif
 inline bool step(World& w,discovery::State& research,construction::State& sites,
                  storage::State& reserve,State& cooked,Production& p,
                  discovery::Event& re,construction::Event& ce,std::uint64_t cadence) noexcept {
