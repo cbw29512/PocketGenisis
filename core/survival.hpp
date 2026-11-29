@@ -1,6 +1,9 @@
 #pragma once
 #include "founder_recovery.hpp"
 #include "resource_search.hpp"
+#ifdef PG_RESOURCE_MEMORY_PROBE
+#include "resource_memory.hpp"
+#endif
 #ifdef PG_SCARCITY_EXPLORATION_PROBE
 #include "scarcity_exploration.hpp"
 #endif
@@ -35,6 +38,9 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
                                   ,const utility_ai::Context& motivation={}
 #endif
                                   ) noexcept {
+#ifdef PG_RESOURCE_MEMORY_PROBE
+    resource_memory::observe(w,f);
+#endif
     accrue_needs(f,w.tick);
 #ifdef PG_FATIGUE_PROBE
     fatigue::accrue(f,w.tick);
@@ -59,6 +65,13 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
             target=!water?find_resource(w,f.x,f.y,true):seek_food(w,f,reserve_food);
             if(target.found&&travel) { move_toward(f,target.x,target.y);return; }
         }
+#ifdef PG_RESOURCE_MEMORY_PROBE
+        if(travel){
+            target=resource_memory::recall(f,water);
+            if(!target.found&&secondary_urgent)target=resource_memory::recall(f,!water);
+            if(target.found){move_toward(f,target.x,target.y);return;}
+        }
+#endif
         if(founder&&travel) {
             target=find_distant_resource(w,f.x,f.y,water);
             if(!target.found&&secondary_urgent)
@@ -133,6 +146,12 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     // Reserve a free action for productive work instead of random wandering.
     // Survival, care and founder reunion have already had priority.
     if(work(w,f)) return;
+#ifdef PG_RESOURCE_MEMORY_PROBE
+    if(travel){
+        const auto target=resource_memory::prepare(w,f);
+        if(target.found){move_toward(f,target.x,target.y);return;}
+    }
+#endif
     constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
     std::array<int,4> candidates{};
     std::size_t count=0;
