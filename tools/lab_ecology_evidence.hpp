@@ -10,12 +10,19 @@ namespace genesis::lab {
 // The production Citizen and World layouts are not modified.
 class EcologyEvidence {
     std::ofstream out_;
+#ifdef PG_ROOTED_FORAGE_PROBE
+    std::ofstream rooted_;
+    std::uint64_t initial_forage_{};
+#endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
     std::ofstream causes_;
     std::array<std::uint64_t,wildlife::species_count> initial_{};
 #endif
 public:
     explicit EcologyEvidence(const std::string& prefix):out_(prefix+".ecology.csv")
+#ifdef PG_ROOTED_FORAGE_PROBE
+        ,rooted_(prefix+".forage.csv")
+#endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
         ,causes_(prefix+".species.csv")
 #endif
@@ -23,6 +30,10 @@ public:
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
         causes_.exceptions(std::ios::badbit|std::ios::failbit);
         causes_<<"tick,species,initial,living,births,predation,hunted,displaced,food_only,water_only,both,unclassified,captured\n";
+#endif
+#ifdef PG_ROOTED_FORAGE_PROBE
+        rooted_.exceptions(std::ios::badbit|std::ios::failbit);
+        rooted_<<"tick,initial,stock,grown,eaten,cleared\n";
 #endif
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,deer,rabbit,boar,cattle,chicken,wolf,bear,wild_singleton_groups,"
@@ -47,6 +58,16 @@ public:
             forage+=c.forage;
         }
         const auto& e=s.ecology;
+#ifdef PG_ROOTED_FORAGE_PROBE
+        std::uint64_t stock=0;
+        for(const auto& t:s.wild.tiles)stock+=t.forage_stock;
+        if(!s.world.tick)initial_forage_=stock;
+        if(initial_forage_+s.wild.forage_grown!=stock+e.forage_eaten+s.wild.forage_cleared)
+            throw std::runtime_error("Rooted forage ledger mismatch");
+        rooted_<<s.world.tick<<','<<initial_forage_<<','<<stock<<','<<s.wild.forage_grown
+               <<','<<e.forage_eaten<<','<<s.wild.forage_cleared<<'\n';
+        rooted_.flush();
+#endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
         if(!s.world.tick)initial_=species;
         constexpr const char* names[]{"deer","rabbit","boar","cattle","chicken","wolf","bear"};
