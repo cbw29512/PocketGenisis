@@ -1,6 +1,6 @@
 #pragma once
 #include "rng.hpp"
-#ifdef PG_INHERITED_ENDURANCE_PROBE
+#if defined(PG_INHERITED_ENDURANCE_PROBE) || defined(PG_INHERITED_PERCEPTION_PROBE)
 #include "inherited_capability.hpp"
 #endif
 #include <array>
@@ -55,6 +55,9 @@ struct Citizen {
     std::array<std::uint8_t, 6> personality{};
 #ifdef PG_INHERITED_ENDURANCE_PROBE
     std::uint8_t endurance{50};
+#endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+    std::uint8_t perception{50};
 #endif
     std::uint8_t hunger{}, thirst{};
 #ifdef PG_RESOURCE_MEMORY_PROBE
@@ -189,6 +192,9 @@ inline void initialize(World& w, std::uint64_t seed) noexcept {
         f.id = i + 1;
 #ifdef PG_INHERITED_ENDURANCE_PROBE
         f.endurance=capability::founding_endurance(seed,f.id);
+#endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+        f.perception=capability::founding_score(seed,f.id,capability::perception_domain);
 #endif
         f.x = static_cast<std::uint16_t>(width / 2 + i);
         f.y = height / 2;
