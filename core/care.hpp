@@ -58,7 +58,12 @@ struct NoReserveFood {
 template<class Food>
 inline bool preferred_food(World&,Citizen&,const Citizen&,const Food&) noexcept {return false;}
 template<class Food>
-inline bool consume_with_reserve(World& w,Citizen& recipient,Citizen& provider,
+inline bool consume_with_reserve(World& w,Citizen& recipient,
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+                                 Citizen& provider,
+#else
+                                 const Citizen& provider,
+#endif
                                  bool water,const Food& reserve) noexcept {
     if(!water&&preferred_food(w,recipient,provider,reserve)) {
         reserve.after_food(w,recipient,provider);return true;
