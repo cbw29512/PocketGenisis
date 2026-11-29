@@ -24,7 +24,11 @@
 #include <utility>
 namespace genesis::storage::integrated_checkpoint {
 inline constexpr std::uint32_t magic=0x49434750; // PGCI, distinct from legacy PGCP
-#if defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_SHELTER_CONDITION_PROBE)
+#if defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
+#error "Combined tool and upkeep layout requires separate qualification"
+#elif defined(PG_BUILDING_UPKEEP_PROBE)
+inline constexpr std::uint16_t version=4;
+#elif defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_SHELTER_CONDITION_PROBE)
 #error "Combined experimental checkpoint layout is not qualified"
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
 inline constexpr std::uint16_t version=3;
@@ -34,7 +38,11 @@ inline constexpr std::uint16_t version=2;
 inline constexpr std::uint16_t version=1;
 #endif
 // Explicit test-world rules upgrade: unchanged serialized fields, new care policy.
-#if defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
+#if defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_INFANT_CARE_PROBE)
+inline constexpr std::uint16_t rules=6;
+#elif defined(PG_BUILDING_UPKEEP_PROBE)
+inline constexpr std::uint16_t rules=5;
+#elif defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
 inline constexpr std::uint16_t rules=4;
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
 inline constexpr std::uint16_t rules=3;
@@ -57,6 +65,9 @@ template<class IO,class S,class O> void fields(IO& io,S& s,O& o) {
         io.field(c.remaining);io.field(c.completion);io.field(c.last_wear);io.field(c.last_repair);
         io.field(c.wear);io.field(c.restored);io.field(c.wood);io.field(c.stone);
     }
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    for(auto& worker:s.upkeep.last_worker)io.field(worker);
 #endif
     io.field(s.cadence);
     auto& f=s.founding;
