@@ -214,6 +214,9 @@ private:
 #ifdef PG_BUILDING_UPKEEP_PROBE
              ,&s.shelter_conditions,&s.upkeep
 #endif
+#ifdef PG_SETTLED_FOUNDER_PROBE
+             ,&s.residences
+#endif
              )) {
             ready_=false;
             return false;
