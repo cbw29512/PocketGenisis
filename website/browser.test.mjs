@@ -67,13 +67,13 @@ try{
   // A public visitor must understand the project before any report is available.
   const publicPage=await browser.newPage({viewport});
   await publicPage.route("http://127.0.0.1:8080/",route=>route.fulfill({contentType:"text/html",body:publicHtml}));
-  await publicPage.route("**/api/annual",route=>route.fulfill({json:{status:"waiting"}}));
+  await publicPage.route("**/api/research",route=>route.fulfill({json:{status:"waiting"}}));
   await publicPage.goto("http://127.0.0.1:8080/");
   await publicPage.getByRole("heading",{name:"What is PocketGenesis?"}).waitFor();
   assert.equal(await publicPage.locator(".awards-section").count(),0);
   assert.equal(await publicPage.locator("#follow-trial").isVisible(),false);
   await publicPage.getByRole("link",{name:"Alive & Thrive",exact:true}).click();
-  await publicPage.getByRole("heading",{name:"Awaiting the first annual report",exact:true}).waitFor();
+  await publicPage.getByRole("heading",{name:"Awaiting detailed research records",exact:true}).waitFor();
   await publicPage.getByRole("link",{name:"About the Experiment",exact:true}).click();
   await publicPage.getByRole("heading",{name:"What is PocketGenesis?"}).waitFor();
   assert.ok(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),"Public intro overflow");
