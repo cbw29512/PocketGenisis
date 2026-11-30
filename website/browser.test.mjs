@@ -36,6 +36,15 @@ try{
   await page.getByRole("link",{name:"Hall of Fame",exact:true}).click();
   await page.getByRole("heading",{name:"Hall of Fame",exact:true,level:1}).waitFor();
   assert.match(await page.locator("main").innerText(),/Tibias #147/);
+  await page.getByRole("heading",{name:"The annual honors archive"}).waitFor();
+  await page.getByRole("searchbox",{name:"Search annual honors"}).fill("85");
+  const archive=page.locator(".museum-controls + p + .awards-grid");
+  assert.equal(await archive.locator(".award-card").count(),1);
+  await archive.getByRole("link",{name:"Tibias #147",exact:true}).click();
+  await page.getByRole("heading",{name:"Life story",exact:true}).waitFor();
+  assert.match(await page.locator(".personal-honors").innerText(),/3 Pixel of the Year honors/);
+  await page.locator(".personal-honor").first().locator("summary").click();
+  assert.match(await page.locator(".personal-honor").first().innerText(),/Charcoal filtration/);
   await page.getByRole("link",{name:"Chronicle",exact:true}).click();
   await page.getByRole("heading",{name:"World Chronicle",exact:true}).waitFor();
   assert.match(await page.locator("main").innerText(),/Aldric died of old age/);
