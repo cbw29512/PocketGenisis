@@ -1,5 +1,7 @@
 """Isolated annual-senescence performance experiment; retain all evidence."""
 import argparse
+import csv
+import io
 import hashlib
 import json
 import logging
@@ -33,11 +35,36 @@ def build(source, output, flags, extra):
                     "-o", str(output)], cwd=source, check=True)
 
 
-def hashes(folder):
+def hashes(folder, expanded=False):
     """Compare every emitted evidence CSV, including individual histories."""
     result = {}
     for path in sorted(folder.glob("*.csv")):
         digest = hashlib.sha256()
+        if expanded and path.name == "world.csv":
+            # Capacity is the only intentional output difference before the old
+            # bound. Compare all other columns exactly, including each sample.
+            with path.open(newline="") as stream:
+                reader = csv.DictReader(stream)
+                if not reader.fieldnames:
+                    raise ValueError("Missing aggregate CSV header")
+                buffer = io.StringIO()
+                writer = csv.DictWriter(buffer, fieldnames=reader.fieldnames,
+                                        lineterminator="\n")
+                writer.writeheader()
+                digest.update(buffer.getvalue().encode())
+                for row in reader:
+                    for field, delta in (("active_remaining", 4096),
+                                         ("history_remaining", 8192)):
+                        remaining = int(row[field]) - delta
+                        if remaining <= 0:
+                            raise ValueError("Expanded parity horizon must stay below old limits")
+                        row[field] = str(remaining)
+                    buffer.seek(0)
+                    buffer.truncate(0)
+                    writer.writerow(row)
+                    digest.update(buffer.getvalue().encode())
+            result[path.name] = digest.hexdigest()
+            continue
         with path.open("rb") as stream:
             for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                 digest.update(chunk)
@@ -47,7 +74,7 @@ def hashes(folder):
     return result
 
 
-def run(binary, folder, seed, ticks):
+def run(binary, folder, seed, ticks, expanded=False):
     folder.mkdir()
     start = time.monotonic()
     with (folder / "world.csv").open("x") as out, (folder / "stderr.log").open("x") as err:
@@ -57,7 +84,7 @@ def run(binary, folder, seed, ticks):
     elapsed = time.monotonic() - start
     if process.returncode not in (0, 3):
         raise RuntimeError(f"{folder}: exit {process.returncode}; inspect stderr.log")
-    return {"exit": process.returncode, "seconds": elapsed, "sha256": hashes(folder)}
+    return {"exit": process.returncode, "seconds": elapsed, "sha256": hashes(folder, expanded)}
 
 
 def main():
@@ -71,6 +98,8 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", default=[43])
     parser.add_argument("--native", action="store_true",
                         help="Also compare O3/native compiler candidate")
+    parser.add_argument("--expanded", action="store_true",
+                        help="Compare 8192-active profile before the old capacity limit")
     args = parser.parse_args()
     if not 1 <= args.years <= 10000 or not args.seeds or any(
             not 0 <= seed < 2**64 for seed in args.seeds):
@@ -95,6 +124,9 @@ def main():
     if args.native:
         configurations.append(("native", candidate,
                                ["-DPG_TRUSTED_POPULATION_LAB", "-O3", "-march=native"]))
+    if args.expanded:
+        configurations.append(("expanded", candidate,
+                               ["-DPG_TRUSTED_POPULATION_LAB", "-DPG_DISPOSABLE_8192_PROBE"]))
     manifest = {"years": args.years, "seeds": args.seeds, "cadence": 60,
                 "baseline_revision": args.baseline_revision,
                 "candidate_revision": args.candidate_revision,
@@ -109,7 +141,8 @@ def main():
             for name, _, _ in configurations:
                 LOG.info("Running seed=%s variant=%s", seed, name)
                 results[name] = run(output / name, output / f"{seed}-{name}",
-                                    seed, args.years * TICKS_PER_YEAR)
+                                    seed, args.years * TICKS_PER_YEAR,
+                                    expanded=(name == "expanded"))
             reference = results["baseline"]
             for name, value in results.items():
                 if name == "baseline":
@@ -117,6 +150,7 @@ def main():
                 parity = (reference["exit"] == value["exit"] and
                           reference["sha256"] == value["sha256"])
                 summary = {"seed": seed, "variant": name, "evidence_parity": parity,
+                           "headroom_normalized": name == "expanded",
                            "baseline_seconds": reference["seconds"],
                            "candidate_seconds": value["seconds"],
                            "speedup": reference["seconds"] / value["seconds"],
