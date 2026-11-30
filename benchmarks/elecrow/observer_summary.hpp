@@ -75,7 +75,13 @@ public:
             if(first){
                 lcd.fillRect(30,30,740,420,bg);lcd.drawRect(30,30,740,420,rgb(210,75,65));
                 lcd.setTextColor(fg,bg);lcd.setTextSize(3);lcd.setCursor(48,48);lcd.print("Nuclear option");
-                lcd.setTextSize(2);lcd.setCursor(48,110);lcd.print("Permanently erase this test world?");
+                lcd.setTextSize(2);
+#ifdef PG_ELECROW_GENESIS_TRIAL
+                lcd.setCursor(48,110);lcd.print("Stop the disposable RAM trial?");
+                lcd.setCursor(48,150);lcd.print("Reboot to start over. RAM progress is lost.");
+                lcd.setCursor(48,190);lcd.print("SD card is not accessed.");
+#else
+                lcd.setCursor(48,110);lcd.print("Permanently erase this test world?");
                 lcd.setCursor(48,150);lcd.print("All citizens, history and checkpoints will be lost.");
                 lcd.setCursor(48,190);lcd.print("Other SD card files will not be touched.");
 #endif
