@@ -1,0 +1,15 @@
+# Reuse the local control-image compiler; build only the two research variants.
+ARG BASE_IMAGE=pocket-genesis-lab:c6706a55
+FROM ${BASE_IMAGE}
+USER root
+WORKDIR /experiment
+COPY core/ core/
+COPY third_party/ third_party/
+COPY tools/ tools/
+COPY lab/ lab/
+RUN PYTHONPATH=lab python3 -c 'from pathlib import Path; from benchmark_lean import build, profile_flags; p=Path("/experiment"); f=profile_flags(p); build(p, Path("/usr/local/bin/lab-world-lean"), f, ["-DPG_TRUSTED_POPULATION_LAB"]); build(p, Path("/usr/local/bin/lab-world-expanded"), f, ["-DPG_TRUSTED_POPULATION_LAB", "-DPG_DISPOSABLE_8192_PROBE"])'
+RUN lab-world-lean 43 120 60 >/tmp/lean.csv && lab-world-expanded 43 120 60 >/tmp/expanded.csv && rm /tmp/lean.csv /tmp/expanded.csv
+ARG SOURCE_REV=unknown
+RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
+USER 65534:65534
+ENTRYPOINT ["python3","/experiment/lab/long_horizon.py"]

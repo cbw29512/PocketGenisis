@@ -118,8 +118,14 @@ struct Citizen {
 using Founder = Citizen;
 // Alternate capacities are only for isolated, disposable CPU benchmark builds.
 // Do not link differently configured World definitions into one executable.
+#if defined(PG_DISPOSABLE_8192_PROBE) && (!defined(PG_DISPOSABLE_SCALE_PROBE) || !defined(PG_DISPOSABLE_4096_PROBE) || defined(PG_ELECROW_GENESIS_TRIAL))
+#error "8192-slot experiment requires the disposable host scale profile"
+#endif
 #ifdef PG_DISPOSABLE_SCALE_PROBE
-#ifdef PG_DISPOSABLE_4096_PROBE
+#if defined(PG_DISPOSABLE_8192_PROBE)
+inline constexpr std::size_t descendant_capacity=8192;
+inline constexpr std::size_t history_capacity=16384;
+#elif defined(PG_DISPOSABLE_4096_PROBE)
 inline constexpr std::size_t descendant_capacity=4096;
 inline constexpr std::size_t history_capacity=8192;
 #else

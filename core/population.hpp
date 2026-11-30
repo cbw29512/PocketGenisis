@@ -1,6 +1,7 @@
 #pragma once
 #include "death_validation.hpp"
 #include "genealogy.hpp"
+#include <algorithm>
 #ifdef PG_DEPRIVATION_CLOCK_PROBE
 #include "deprivation.hpp"
 #endif
@@ -122,7 +123,10 @@ inline bool valid_gestations(const World& w) noexcept {
        w.pregnancy_count>pregnancy_capacity||
        w.descendant_count+w.pregnancy_count>descendant_capacity||
        w.descendant_count+w.archive_count+w.pregnancy_count>history_capacity) return false;
-    std::array<bool,live_capacity> participating{};
+    // Only initialized live slots can be indexed below. Avoid clearing the
+    // maximum capacity on every tick when the actual population is small.
+    std::array<bool,live_capacity> participating;
+    std::fill_n(participating.begin(),w.descendant_count+2,false);
     std::uint64_t previous_due=0;
     for(std::size_t i=0;i<w.pregnancy_count;++i) {
         const auto& p=w.pregnancies[i];
@@ -132,10 +136,12 @@ inline bool valid_gestations(const World& w) noexcept {
 #endif
         if(!valid_pair(p.parent1,p.parent2)||p.due_tick<=w.tick||
            p.due_tick-w.tick>gestation_ticks||p.due_tick<previous_due) return false;
-        const auto* a=live_citizen(w,p.parent1);
-        const auto* b=live_citizen(w,p.parent2);
-        if(!a||!b||life_stage(*a,w.tick)<LifeStage::adult||life_stage(*b,w.tick)<LifeStage::adult) return false;
+        // Reuse the resolved slots instead of performing both binary searches twice.
         const auto sa=live_slot(w,p.parent1),sb=live_slot(w,p.parent2);
+        if(sa==live_capacity||sb==live_capacity) return false;
+        const auto& a=sa<2?w.founders[sa]:w.descendants[sa-2];
+        const auto& b=sb<2?w.founders[sb]:w.descendants[sb-2];
+        if(life_stage(a,w.tick)<LifeStage::adult||life_stage(b,w.tick)<LifeStage::adult) return false;
         if(participating[sa]||participating[sb]) return false;
         participating[sa]=participating[sb]=true;
         previous_due=p.due_tick;
@@ -146,13 +152,19 @@ inline bool valid_gestations(const World& w) noexcept {
     }
     return true;
 }
-inline bool valid_population(const World& w) noexcept {
+namespace detail {
+// A verified index uses zero for absent, a 1-based live slot, or an archived slot.
+inline constexpr std::uint16_t archived_identity=0x8000;
+using PopulationIndex=std::array<std::uint16_t,history_capacity>;
+inline bool valid_population_indexed(const World& w,PopulationIndex& index) noexcept {
     if(w.descendant_count>descendant_capacity || w.archive_count>history_capacity ||
        w.descendant_count+w.archive_count>history_capacity ||
        w.next_citizen_id!=w.descendant_count+w.archive_count+3) return false;
-    // 0 = missing; positive index = live; high bit = archive. 1 KiB fixed scratch.
-    constexpr std::uint16_t archived=0x8000;
-    std::array<std::uint16_t,history_capacity> index{};
+    // Every access is bounded by next_citizen_id, checked against the
+    // combined record count above. Clear only that reachable prefix.
+    // The remaining scratch is never read; preserve all genealogy checks.
+    constexpr auto archived=archived_identity;
+    std::fill_n(index.begin(),w.descendant_count+w.archive_count,std::uint16_t{0});
     auto identity=[&](const Citizen& c,std::uint16_t entry) {
         if(c.id<3||c.id>=w.next_citizen_id||!valid_pair(c.parent1,c.parent2)||
            c.parent2>=c.id||c.birth_tick==0||c.birth_tick>w.tick||
@@ -194,4 +206,12 @@ inline bool valid_population(const World& w) noexcept {
         if(!valid_genealogy(w.archive[i].citizen,w.archive[i].death_tick,w.next_citizen_id,lookup)) return false;
     return valid_gestations(w);
 }
+} // namespace detail
+
+// Public validator remains strict for untrusted worlds and checkpoint admission.
+inline bool valid_population(const World& w) noexcept {
+    detail::PopulationIndex index;
+    return detail::valid_population_indexed(w,index);
+}
+
 } // namespace genesis

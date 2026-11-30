@@ -1,5 +1,8 @@
 #pragma once
 #include "integrated_profile.hpp"
+#ifdef PG_TRUSTED_POPULATION_LAB
+#include "trusted_population.hpp"
+#endif
 #if defined(PG_HOUSING_OCCUPANCY_PROBE) && !defined(PG_BUILDING_UPKEEP_PROBE)
 #error "Housing occupancy requires qualified building upkeep state"
 #endif
@@ -141,6 +144,9 @@ class Simulation {
     regional_weather::Cache climate_{0};
     Observation observation_{};
     bool attempted_{},ready_{},external_history_{};
+#ifdef PG_TRUSTED_POPULATION_LAB
+    detail::TrustedPopulation population_cache_{};
+#endif
 public:
 #ifdef PG_ELECROW_GENESIS_TRIAL
     __attribute__((noinline)) Simulation() noexcept {}
@@ -191,7 +197,11 @@ public:
     // silently change rules at the next call.
     // No repeated generation, observer input or duplicate ecology tick.
     bool step(std::uint64_t cadence) noexcept {
+        #ifdef PG_TRUSTED_POPULATION_LAB
+        return !external_history_&&step_impl(cadence,[this](const World& w) noexcept {return population_cache_(w);});
+        #else
         return !external_history_&&step_impl(cadence,valid_population);
+        #endif
     }
     template<class Validate>
     bool step_with_population(std::uint64_t cadence,const Validate& validate) noexcept {
