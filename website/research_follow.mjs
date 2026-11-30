@@ -3,8 +3,15 @@ export async function decodeResearch(report){
  if(report.status!=="published"||report.encoding!=="gzip-base64"||typeof report.payload!=="string"||report.payload.length>2000000||!Number.isFinite(Date.parse(report.published_at)))throw Error("Invalid publication");
  const bytes=Uint8Array.from(atob(report.payload),c=>c.charCodeAt(0));
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
- const raw=await new Response(stream).text();
- if(raw.length>24000000)throw Error("Snapshot too large");
+ const reader=stream.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
+ let size=0,raw="";
+ try{
+  while(true){const {done,value}=await reader.read();if(done)break;
+   size+=value.byteLength;if(size>24000000)throw Error("Snapshot too large");
+   raw+=decoder.decode(value,{stream:true});}
+  raw+=decoder.decode();
+ }catch(error){try{await reader.cancel()}catch{}throw error}
+ finally{reader.releaseLock()}
  const data=JSON.parse(raw);
  validateResearch(data);
  if(data.tick!==report.tick||data.world_id!==report.world_id||data.research.run_id!==report.run_id||data.research.seed!==report.seed)throw Error("Publication mismatch");
