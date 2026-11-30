@@ -5,6 +5,7 @@
 #include <sstream>
 #include <stdexcept>
 #include "../persistent_view.hpp"
+#include "../trial_engine.hpp"
 #include "../../../tools/lab_hall.hpp"
 #include "../../../core/admission_headroom.hpp"
 
@@ -37,8 +38,7 @@ void report(){
 }
 void start(){
     attempted=true;
-    sim=std::make_unique<integrated::Simulation>();
-    if(!sim->create(43))throw std::runtime_error("World admission failed");
+    sim.reset(observer::trial::create(43));
     names=std::make_unique<lab::identity::Registry>(sim->state().world.seed);
     names->rebuild(sim->state().world);
     observer::trial_names=names.get();
@@ -67,7 +67,7 @@ void loop(){
         if(ready){
             for(unsigned n=0;n<4&&pacer.due(now(),view->ticks_per_second());++n){
                 const auto begin=now();
-                if(!sim->step(cadence))throw std::runtime_error("Simulation step rejected");
+                if(!observer::trial::step(*sim,cadence))throw std::runtime_error("Simulation step rejected");
                 performance.step(now()-begin);
                 const auto& w=sim->state().world;
                 if(w.next_citizen_id!=next_identity){
@@ -85,7 +85,7 @@ void loop(){
                 diagnostics.uptime_us=now();view->diagnostics(diagnostics);
             }
             if(now()-last_report>=60000000ULL){
-                if(!genesis::integrated::valid(sim->state()))throw std::runtime_error("World audit failed");
+                if(!observer::trial::audit(*sim))throw std::runtime_error("World audit failed");
                 report();last_report=now();
             }
             view->update(sim->state());
