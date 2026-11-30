@@ -1,0 +1,138 @@
+"""Strict read-only parsing of completed Pocket Genesis lab evidence."""
+import csv
+
+MAX_SAFE = (1 << 53) - 1
+SPECIES = ("deer", "rabbit", "boar", "cattle", "chicken", "wolf", "bear", "fish")
+
+
+def uint(value, field, maximum=MAX_SAFE):
+    if not isinstance(value, str) or not value.isascii() or not value.isdecimal():
+        raise ValueError(f"Invalid integer: {field}")
+    n = int(value)
+    if n > maximum:
+        raise ValueError(f"Integer exceeds schema: {field}")
+    return n
+
+
+def rows(path, required):
+    with path.open(encoding="utf-8", newline="") as source:
+        reader = csv.DictReader(source, strict=True)
+        fields = reader.fieldnames or []
+        if len(set(fields)) != len(fields) or not set(required) <= set(fields):
+            raise ValueError(f"Invalid header: {path.name}")
+        previous = -1
+        clock = "snapshot_tick" if "snapshot_tick" in fields else "tick"
+        for row in reader:
+            if None in row or any(v is None for v in row.values()):
+                raise ValueError(f"Incomplete row: {path.name}")
+            tick = uint(row[clock], clock)
+            if tick < previous:
+                raise ValueError(f"Out-of-order evidence: {path.name}")
+            previous = tick
+            yield row
+
+
+def final_row(path, required, tick=None):
+    result = None
+    for result in rows(path, ("tick", *required)):
+        pass
+    if result is None or (tick is not None and uint(result["tick"], "tick") != tick):
+        raise ValueError(f"Missing aligned snapshot: {path.name}")
+    return result
+
+
+def metrics(row, keys, optional=()):
+    return {key: uint(row[key], key) if key in row else None
+            for key in (*keys, *optional)}
+
+
+def pixel_id(value):
+    return str(uint(value, "pixel_id", (1 << 64) - 1))
+
+
+def directory(path, tick, world):
+    people = {}
+    fields = ("tick", "event", "pixel_id", "name_v1", "namesake_parent_id",
+              "parent1", "parent2", "birth_tick", "x", "y", "death_cause")
+    for row in rows(path, fields):
+        at = uint(row["tick"], "tick")
+        ident = pixel_id(row["pixel_id"])
+        name = row["name_v1"]
+        born = uint(row["birth_tick"], "birth_tick")
+        event = row["event"]
+        parents = [pixel_id(row[key]) for key in ("parent1", "parent2")]
+        namesake = pixel_id(row["namesake_parent_id"])
+        if (ident == "0" or not name.endswith(f" #{ident}") or
+                born > at or at > tick or event not in ("sample", "birth", "death") or
+                (namesake != "0" and namesake not in parents)):
+            raise ValueError("Invalid Pixel record")
+        identity = {"pixel_id": ident, "display_name": name, "parent_ids": parents,
+                    "namesake_parent_id": namesake, "birth_tick": born}
+        old = people.get(ident)
+        if old and (old["death_tick"] is not None or
+                    any(old[k] != v for k, v in identity.items())):
+            raise ValueError("Changed identity or record after death")
+        people[ident] = {**identity, "founder": ident in ("1", "2"),
+                         "last_observed_tick": at,
+                         "death_tick": at if event == "death" else None,
+                         "death_cause": uint(row["death_cause"], "death_cause") if event == "death" else None,
+                         "location": metrics(row, ("x", "y"))}
+    living = [p for p in people.values() if p["death_tick"] is None]
+    if (len(living) != world["living"] or len(people) != world["births"] + 2 or
+            len(people) - len(living) != world["deaths"] or
+            not {"1", "2"} <= people.keys() or
+            any(p["last_observed_tick"] != tick for p in living)):
+        raise ValueError("Incomplete Pixel directory")
+    for p in people.values():
+        parents = p["parent_ids"]
+        if p["founder"]:
+            if parents != ["0", "0"] or p["death_tick"] is not None:
+                raise ValueError("Invalid founder history")
+        elif any(parent not in people or int(parent) >= int(p["pixel_id"]) for parent in parents):
+            raise ValueError("Missing parent identity")
+    return people
+
+
+def hall_of_fame(path, tick, people, discoveries):
+    records = []
+    keys = ("snapshot_tick", "category", "pixel_id", "name_v1",
+            "event_tick", "age_ticks", "achievement")
+    for row in rows(path, keys):
+        at = uint(row["snapshot_tick"], "snapshot_tick")
+        if at > tick:
+            raise ValueError("Future Hall snapshot")
+        if at != tick:
+            continue
+        ident = pixel_id(row["pixel_id"])
+        actor = people.get(ident)
+        category = row["category"]
+        event_tick = uint(row["event_tick"], "event_tick")
+        age = uint(row["age_ticks"], "age_ticks") if row["age_ticks"] else None
+        if not actor or actor["display_name"] != row["name_v1"] or event_tick > tick:
+            raise ValueError("Invalid Hall attribution")
+        if category == "first_discovery":
+            if age is not None or event_tick < actor["birth_tick"]:
+                raise ValueError("Invalid discovery record")
+        elif category in ("oldest_living_mortal", "longest_completed_lifespan"):
+            expected = tick if category == "oldest_living_mortal" else actor["death_tick"]
+            if (actor["founder"] or event_tick != expected or
+                    age != event_tick - actor["birth_tick"] or
+                    (category == "oldest_living_mortal" and actor["death_tick"] is not None)):
+                raise ValueError("Invalid longevity record")
+        else:
+            raise ValueError("Unknown Hall category")
+        records.append({"category": category, "pixel_id": ident,
+                        "display_name": actor["display_name"], "event_tick": event_tick,
+                        "age_ticks": age, "achievement": row["achievement"]})
+    first = [r for r in records if r["category"] == "first_discovery"]
+    if len(first) != discoveries or len({r["achievement"] for r in first}) != discoveries:
+        raise ValueError("Incomplete discovery history")
+    for category, completed in (("oldest_living_mortal", False), ("longest_completed_lifespan", True)):
+        eligible = [p for p in people.values() if not p["founder"] and
+                    (p["death_tick"] is not None) == completed]
+        actual = [r for r in records if r["category"] == category]
+        best = min(eligible, key=lambda p: (-((p["death_tick"] if completed else tick) -
+                                             p["birth_tick"]), int(p["pixel_id"])), default=None)
+        if len(actual) != int(best is not None) or (best and actual[0]["pixel_id"] != best["pixel_id"]):
+            raise ValueError("Incorrect longevity ranking")
+    return records
