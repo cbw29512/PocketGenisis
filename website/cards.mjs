@@ -24,7 +24,7 @@ export function pixelCard(model,p,detail=false){
  card.append(head);
  card.append(el("p",(p.alive?"Age ":"Age at death ")+years(ageTicks(p),model.data)+" years","age"));
  card.append(el("p",p.alive?(p.activity??"Activity unavailable"):"Cause: "+p.death_cause,"activity"));
- if(p.current_condition)card.append(el("p",(p.alive?"Health: ":"Final recorded health: ")+p.current_condition.health+"/100","muted"));
+ if(p.alive&&p.current_condition)card.append(el("p",(p.alive?"Health: ":"Final recorded health: ")+p.current_condition.health+"/100","muted"));
  const stats=el("div",null,"stats");stats.append(el("p",p.alive?"ATTRIBUTE · BIRTH / CURRENT":"ATTRIBUTE · BIRTH / FINAL","eyebrow"));
  for(const key of attributes){
   const a=p.attributes[key],row=el("div",null,"stat");
@@ -34,7 +34,11 @@ export function pixelCard(model,p,detail=false){
   stats.append(row);
  }
  if(detail&&p.personality){const traits=el("div",null,"stats");traits.append(el("h3","Recorded personality"));for(const [key,value] of Object.entries(p.personality)){const line=el("div",null,"stat");line.append(el("span",key.replaceAll("_"," ")),el("span",value+"/100"));traits.append(line)}card.append(traits)}
- card.append(stats,el("h3","Accomplishments"),eventList(model,p.accomplishments),el("h3","Technology finds"),eventList(model,p.technology_finds));
+ card.append(stats);
+ if(!p.alive&&p.death_cause==="Old age"&&ageTicks(p)<80n*BigInt(model.data.ticks_per_year)&&detail)card.append(el("p","Recorded under earlier age-related mortality rules. No specific underlying disease was recorded.","muted"));
+ if(detail&& !p.alive&&p.current_condition)card.append(el("p","Recorded condition score before death: "+p.current_condition.health+"/100. This score does not measure every fatal condition.","muted"));
+ if(p.accomplishments!==null||detail)card.append(el("h3","Accomplishments"),p.accomplishments===null?el("p","Individual contribution history is not yet complete.","muted"):eventList(model,p.accomplishments));
+ if(p.technology_finds?.length||detail)card.append(el("h3","Technology finds"),eventList(model,p.technology_finds));
  if(!detail){
   const view=link("View life story →",profileRoute(model.data,p),"card-link");
   view.setAttribute("aria-label","View life story of "+p.name+" #"+p.citizen_id);
