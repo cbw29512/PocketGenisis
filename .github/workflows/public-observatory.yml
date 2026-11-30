@@ -18,3 +18,17 @@ jobs:
       - run: node --test website/model.test.mjs
       - run: |
           for file in website/*.mjs; do node --check "$file"; done
+      - name: Install test-only browser tooling
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Test desktop and mobile navigation
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory website > /tmp/pocketgenesis-web.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node website/browser.test.mjs
