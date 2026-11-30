@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-namespace genesis::rules {
+namespace genesis::world_policy {
 // Version 1 experimental policy. 10001 is an explicit native-rule sentinel,
 // not a percentage. Every other value is a probability in basis points.
 inline constexpr std::uint16_t native=10001, certainty=10000;
