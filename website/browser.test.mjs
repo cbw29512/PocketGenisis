@@ -50,6 +50,13 @@ try{
   assert.match(await page.locator(".personal-honors").innerText(),/3 Pixel of the Year honors/);
   await page.locator(".personal-honor").first().locator("summary").click();
   assert.match(await page.locator(".personal-honor").first().innerText(),/Charcoal filtration/);
+  await page.getByRole("link",{name:"Tree of Life",exact:true}).click();
+  await page.getByRole("heading",{name:"Tree of Life",exact:true}).waitFor();
+  await page.getByRole("searchbox",{name:"Search family records"}).fill("Aldric");
+  await page.getByRole("link",{name:"Aldric #28",exact:true}).click();
+  await page.getByRole("heading",{name:"Children",exact:true}).waitFor();
+  assert.match(await page.locator("main").innerText(),/Tibias #147/);
+  assert.match(await page.locator("main").innerText(),/DECEASED/);
   await page.getByRole("link",{name:"Chronicle",exact:true}).click();
   await page.getByRole("heading",{name:"World Chronicle",exact:true}).waitFor();
   assert.match(await page.locator("main").innerText(),/Aldric died of old age/);
