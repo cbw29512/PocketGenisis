@@ -1,4 +1,4 @@
-import {attributes,ageTicks,years,profileRoute} from "./model.mjs";
+import {attributes,ageTicks,years,profileRoute,lifeEvents} from "./model.mjs";
 export function el(tag,text,cls){
  const node=document.createElement(tag);
  if(text!==undefined&&text!==null)node.textContent=String(text);
@@ -32,8 +32,16 @@ export function pixelCard(model,p,detail=false){
   stats.append(row);
  }
  card.append(stats,el("h3","Accomplishments"),eventList(model,p.accomplishments),el("h3","Technology finds"),eventList(model,p.technology_finds));
- if(!detail)card.append(link("View life story →",profileRoute(model.data,p),"card-link"));
+ if(!detail){
+  const view=link("View life story →",profileRoute(model.data,p),"card-link");
+  view.setAttribute("aria-label","View life story of "+p.name+" #"+p.citizen_id);
+  card.append(view);
+ }
  else {
+  card.append(el("h3","Life timeline"));
+  const timeline=lifeEvents(model,p);
+  if(!model.data.history_complete)card.append(el("p","History may be incomplete","muted"));
+  card.append(eventList(model,timeline.map(e=>e.event_id)));
   card.append(el("h3","Family"));
   if(!p.parents.length)card.append(el("p","No parents recorded","muted"));
   for(const id of p.parents){const parent=model.people.get(id);card.append(link(parent.name+" #"+id,profileRoute(model.data,parent),"family-link"))}
