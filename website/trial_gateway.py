@@ -17,7 +17,7 @@ ASSETS = {
     "/technical.html": ("technical.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     **{"/" + name: (name, "text/javascript; charset=utf-8")
-       for name in ("app.mjs", "model.mjs", "cards.mjs", "data.mjs", "follow.mjs", "awards.mjs", "award_cards.mjs", "public_follow.mjs")},
+       for name in ("app.mjs", "model.mjs", "cards.mjs", "data.mjs", "follow.mjs", "awards.mjs", "award_cards.mjs", "public_follow.mjs", "lineage.mjs", "tree_view.mjs")},
 }
 
 
