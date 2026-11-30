@@ -12,30 +12,69 @@ function leaders(people,measure,{positive=false}={}){
 const mortal=model=>[...model.people.values()].filter(p=>!p.founder_flag);
 const titleCase=s=>s[0].toUpperCase()+s.slice(1);
 const display=(rows,format)=>rows.map(r=>({...r,value:format(r.value)}));
-function counts(model,people,start,end){
- const totals=new Map(people.map(p=>[p.citizen_id,0]));
- for(const e of model.events.values()){
-  if(!["achievement","discovery"].includes(e.type)||BigInt(e.tick)<start||BigInt(e.tick)>=end)continue;
-  for(const id of e.subject_ids)if(totals.has(id))totals.set(id,totals.get(id)+1);
+// Index completed years in one pass. Never allocate an entry for every
+// empty year or scan a millennium of events once per award.
+function annualIndex(model){
+ const current=BigInt(model.data.tick)/BigInt(model.data.ticks_per_year);
+ const people=mortal(model),calendar=BigInt(model.data.ticks_per_year);
+ const eligible=new Map(people.map(p=>[p.citizen_id,p]));
+ const complete=model.data.history_complete===true&&
+  people.every(p=>p.accomplishments!==null&&p.technology_finds!==null);
+ const index=new Map();
+ if(complete)for(const e of model.events.values()){
+  if(!["achievement","discovery"].includes(e.type))continue;
+  const year=BigInt(e.tick)/calendar;
+  if(year>=current)continue;
+  for(const id of e.subject_ids){
+   if(!eligible.has(id))continue;
+   if(!index.has(year))index.set(year,new Map());
+   const tally=index.get(year);
+   if(!tally.has(id))tally.set(id,[]);
+   tally.get(id).push(e.event_id);
+  }
  }
- return totals;
+ return {current,eligible,complete,index};
 }
-export function annualAward(model,year){
- const calendar=BigInt(model.data.ticks_per_year),current=BigInt(model.data.tick)/calendar;
- const selected=year===undefined?current-1n:BigInt(year);
+function annualResult(model,state,selected){
  const result={title:"Pixel of the Year",year:selected>=0n?String(selected):null,
   scope:"Most recorded accomplishments and first discoveries in one completed world year. One point per credited event; ties share the honor.",
   winners:[],note:""};
- if(selected<0n||selected>=current){result.note="Awaiting a completed world year";return result}
- if(model.data.history_complete!==true){result.note="Awaiting complete achievement history";return result}
- const people=mortal(model);
- if(people.some(p=>p.accomplishments===null||p.technology_finds===null)){
-  result.note="Awaiting complete individual records";return result;
+ if(selected<0n||selected>=state.current){result.note="Awaiting a completed world year";return result}
+ if(!state.complete){
+  result.note=model.data.history_complete!==true?"Awaiting complete achievement history":"Awaiting complete individual records";
+  return result;
  }
- const totals=counts(model,people,selected*calendar,(selected+1n)*calendar);
- result.winners=display(leaders(people,p=>totals.get(p.citizen_id),{positive:true}),v=>v+" credited events");
- if(!result.winners.length)result.note="No qualifying contributions recorded this year";
+ const tally=state.index.get(selected);
+ if(!tally){result.note="No qualifying contributions recorded this year";return result}
+ const candidates=[...tally.keys()].map(id=>state.eligible.get(id));
+ result.winners=leaders(candidates,p=>tally.get(p.citizen_id).length,{positive:true}).map(r=>({
+  ...r,value:r.value+" credited events",event_ids:[...tally.get(r.pixel.citizen_id)]
+ }));
  return result;
+}
+export function annualAward(model,year){
+ const state=annualIndex(model);
+ return annualResult(model,state,year===undefined?state.current-1n:BigInt(year));
+}
+export function annualArchive(model){
+ const state=annualIndex(model);
+ return [...state.index.keys()].sort((a,b)=>a>b?-1:a<b?1:0)
+  .map(year=>annualResult(model,state,year));
+}
+export function personalHonors(model,p){
+ return annualArchive(model).flatMap(award=>award.winners
+  .filter(r=>r.pixel.citizen_id===p.citizen_id)
+  .map(r=>({year:award.year,title:award.title,value:r.value,event_ids:r.event_ids})));
+}
+export function decoratedPixels(model){
+ const people=new Map();
+ for(const award of annualArchive(model))for(const row of award.winners){
+  const id=row.pixel.citizen_id;
+  if(!people.has(id))people.set(id,{pixel:row.pixel,count:0,years:[]});
+  const record=people.get(id);record.count++;record.years.push(award.year);
+ }
+ return [...people.values()].sort((a,b)=>b.count-a.count||
+  (BigInt(a.pixel.citizen_id)<BigInt(b.pixel.citizen_id)?-1:1));
 }
 export function awardShowcase(model){
  const people=mortal(model),living=people.filter(p=>p.alive);
