@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {fixture} from "./data.mjs";
-import {validate,directory,hall,ageTicks,years,profileRoute} from "./model.mjs";
+import {validate,directory,hall,ageTicks,years,profileRoute,pageOf,lifeEvents} from "./model.mjs";
 
 test("fixture validates and lists living/deceased",()=>{
  const m=validate(fixture);
@@ -34,4 +34,27 @@ test("unsupported live data and missing fields fail closed",()=>{
 test("unknown attributes and event history stay nullable",()=>{
  const a=structuredClone(fixture);a.people[0].attributes.strength=null;a.people[0].accomplishments=null;
  assert.equal(validate(a).people.get("1").attributes.strength,null);
+});
+
+test("large directories remain bounded and preserve every entry",()=>{
+ const entries=Array.from({length:4096},(_,i)=>i);
+ const all=[];
+ for(let p=1;p<=pageOf(entries).pages;p++)all.push(...pageOf(entries,p).items);
+ assert.deepEqual(all,entries);
+ assert.equal(pageOf(entries,999).items.length,16);
+ assert.equal(pageOf([]).page,1);
+});
+test("memorial timeline retains death and discoveries in chronological order",()=>{
+ const m=validate(fixture);
+ assert.deepEqual(lifeEvents(m,m.people.get("28")).map(e=>e.event_id),["1","2","8"]);
+});
+test("duplicate discoveries and invalid conditions are rejected",()=>{
+ const a=structuredClone(fixture);a.events[5].technology_id=a.events[4].technology_id;
+ assert.throws(()=>validate(a),/discovery identity/);
+ const b=structuredClone(fixture);b.people[0].current_condition.health=101;
+ assert.throws(()=>validate(b),/condition/);
+});
+test("incomplete discovery history cannot produce an all-time winner",()=>{
+ const a=structuredClone(fixture);a.people[4].technology_finds=null;
+ assert.equal(hall(validate(a))[2].winners.length,0);
 });
