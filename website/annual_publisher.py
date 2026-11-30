@@ -6,13 +6,17 @@ import os
 import sqlite3
 import time
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from uuid import UUID
 
 from website.trial_follower import TrialFollower
 
 LOG = logging.getLogger(__name__)
+MAX_ACK_BYTES = 4096
+MAX_BATCH = 16
+MAX_RETRY_SECONDS = 300
 
 
 class Archive:
@@ -39,21 +43,56 @@ class Archive:
 
     def flush(self, send):
         # Only advance the durable cursor after the remote endpoint acknowledges.
-        for year, body in self.db.execute("SELECT year,body FROM reports WHERE sent=0 ORDER BY year").fetchall():
+        for year, body in self.db.execute(
+                "SELECT year,body FROM reports WHERE sent=0 ORDER BY year LIMIT ?",
+                (MAX_BATCH,)).fetchall():
             result = send(body)
-            if result.get("status") not in ("published", "already_published") or result.get("year") != str(year):
+            if not isinstance(result, dict) or result.get("status") not in ("published", "already_published") or result.get("year") != str(year):
                 raise ValueError("Report not acknowledged")
             with self.db:
                 self.db.execute("UPDATE reports SET sent=1 WHERE year=?", (year,))
             LOG.info("Published year %s", year)
 
 
-def sender(endpoint, token):
+class NoRedirect(HTTPRedirectHandler):
+    """Never forward a bearer credential to a redirected destination."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def valid_endpoint(endpoint):
+    try:
+        parsed = urlsplit(endpoint)
+        return (parsed.scheme == "https" and bool(parsed.hostname)
+                and parsed.username is None and parsed.password is None
+                and parsed.port in (None, 443)
+                and parsed.path == "/api/annual"
+                and not parsed.query and not parsed.fragment
+                and not any(c.isspace() or ord(c) < 32 for c in endpoint))
+    except ValueError:
+        return False
+
+
+def sender(endpoint, token, opener=None):
+    if not valid_endpoint(endpoint) or len(token) < 32:
+        raise ValueError("Valid HTTPS annual endpoint and token required")
+    transport = opener if opener is not None else build_opener(NoRedirect())
+
     def send(body):
         req = Request(endpoint, data=body.encode(), method="POST",
                       headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
-        with urlopen(req, timeout=15) as response:
-            return json.loads(response.read(4096))
+        try:
+            with transport.open(req, timeout=15) as response:
+                raw = response.read(MAX_ACK_BYTES + 1)
+                if len(raw) > MAX_ACK_BYTES:
+                    raise ValueError("Acknowledgment exceeds size limit")
+                return json.loads(raw)
+        except HTTPError as exc:
+            code = exc.code
+            exc.close()
+            raise OSError(f"Report endpoint returned HTTP {code}") from None
+
     return send
 
 
@@ -67,23 +106,27 @@ def main():
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     token = os.getenv("PG_REPORT_TOKEN", "")
-    parsed = urlsplit(args.endpoint)
-    if not args.dry_run and (parsed.scheme != "https" or not parsed.hostname or len(token) < 32):
+    if not args.dry_run and (not valid_endpoint(args.endpoint) or len(token) < 32):
         parser.error("HTTPS endpoint and PG_REPORT_TOKEN required")
     archive = None
     try:
         archive = Archive(args.archive, args.world_id)
         follower = TrialFollower(args.log, args.world_id)
-        send = sender(args.endpoint, token)
+        send = None if args.dry_run else sender(args.endpoint, token)
+        retry_at = 0.0
+        delay = 5
         while not follower.blocked:
             report = follower.poll()
             if report["status"] == "observed":
                 archive.observe(report["snapshot"])
-            if not args.dry_run and not follower.blocked:
+            if send is not None and not follower.blocked and time.monotonic() >= retry_at:
                 try:
                     archive.flush(send)
+                    delay = 5
                 except (OSError, ValueError):
-                    LOG.exception("Upload failed; report remains queued")
+                    LOG.warning("Upload failed; report remains queued; retry in %s seconds", delay)
+                    retry_at = time.monotonic() + delay
+                    delay = min(MAX_RETRY_SECONDS, delay * 2)
             time.sleep(5)
         LOG.error("Publisher stopped: %s", follower.reason)
         return 1
