@@ -1,5 +1,5 @@
 import {fixture} from "./data.mjs";
-import {validate,directory,hall,years,profileRoute} from "./model.mjs";
+import {validate,directory,hall,years,profileRoute,pageOf} from "./model.mjs";
 import {el,link,pixelCard} from "./cards.mjs";
 const main=document.getElementById("main");
 let model;
@@ -23,13 +23,21 @@ function listing(alive){
  const controls=el("div",null,"controls"),search=el("input"),sort=el("select"),grid=el("div",null,"grid"),status=el("p",null,"muted");
  search.type="search";search.placeholder="Search name, ID or purpose";search.setAttribute("aria-label","Search Pixels");
  sort.setAttribute("aria-label","Sort Pixels");for(const [v,label] of [["name","Name"],["age","Oldest first"],["discoveries","Most discoveries"]]){const option=el("option",label);option.value=v;sort.append(option)}
- controls.append(search,sort);main.append(controls,status,grid);
+ const pager=el("div",null,"pager"),prev=el("button","Previous"),next=el("button","Next"),pageLabel=el("span");
+ prev.type=next.type="button";status.setAttribute("aria-live","polite");
+ pager.append(prev,pageLabel,next);controls.append(search,sort);main.append(controls,status,grid,pager);
+ let requested=1;
  function update(){
   const list=directory(model,alive,search.value,sort.value);
-  status.textContent=list.length+" Pixels";grid.replaceChildren(...list.map(p=>pixelCard(model,p)));
+  const page=pageOf(list,requested);requested=page.page;
+  status.textContent=list.length+" Pixels";grid.replaceChildren(...page.items.map(p=>pixelCard(model,p)));
+  pageLabel.textContent="Page "+page.page+" of "+page.pages;
+  prev.disabled=page.page===1;next.disabled=page.page===page.pages;pager.hidden=page.pages===1;
   if(!list.length)grid.append(el("p","No matching Pixels."));
  }
- search.addEventListener("input",update);sort.addEventListener("change",update);update();
+ const reset=()=>{requested=1;update()};
+ search.addEventListener("input",reset);sort.addEventListener("change",reset);
+ prev.addEventListener("click",()=>{--requested;update()});next.addEventListener("click",()=>{++requested;update()});update();
 }
 function fame(){
  heading("Hall of Fame","Records earned by mortal Pixels, never by immortal founders.");
@@ -68,5 +76,5 @@ function render(){
   }else heading("Page not found","Choose a page from the navigation.");
  }catch(error){console.error("Unable to render observatory",error);main.replaceChildren(el("h1","Observatory unavailable"),el("p","The snapshot could not be displayed."))}
 }
-try{model=validate(fixture);window.addEventListener("hashchange",render);render()}
+try{model=validate(fixture);document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus()});window.addEventListener("hashchange",()=>{render();main.focus()});render()}
 catch(error){console.error("Snapshot validation failed",error);main.replaceChildren(el("h1","Snapshot rejected"),el("p","No unverified data will be displayed."))}
