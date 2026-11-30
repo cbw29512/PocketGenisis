@@ -12,8 +12,10 @@ from pathlib import Path
 
 if __package__:
     from .demographic_cohorts import cohort_evidence
+    from .mortality_rates import estimate
 else:
     from demographic_cohorts import cohort_evidence
+    from mortality_rates import estimate
 
 LOG = logging.getLogger(__name__)
 AGES = (1, 2, 5, 15, 18, 45, 70)
@@ -101,7 +103,7 @@ def individual_history(path, end, births, deaths):
     return list(people.values())
 
 
-def report(path, config):
+def report(path, config, mortality=False):
     year = int(config["ticks_per_year"])
     if year <= 0:
         raise ValueError("Invalid tick/year conversion")
@@ -134,12 +136,16 @@ def report(path, config):
                                  "5_to_14": sum(5 <= a < 15 for a in dead),
                                  "15_to_64": sum(15 <= a < 65 for a in dead),
                                  "65_plus": sum(a >= 65 for a in dead)})
+    if mortality:
+        result["mortality_rates"] = estimate(people, year)
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
+    parser.add_argument("--mortality", action="store_true",
+                        help="Include age-specific mortality and censored survival")
     args = parser.parse_args()
     try:
         manifests = sorted(args.root.glob("*/manifest.json"))
@@ -151,7 +157,7 @@ def main():
                 if path.name.count(".") != 1:
                     continue
                 try:
-                    print(json.dumps(report(path, config)), flush=True)
+                    print(json.dumps(report(path, config, mortality=args.mortality)), flush=True)
                 except (OSError, ValueError, KeyError, TypeError) as exc:
                     LOG.exception("Cannot read %s: %s", path, exc)
                     return 1
