@@ -7,6 +7,8 @@ namespace genesis::observer::balance {
 struct Health {
     std::uint64_t count{}, health{}, hunger{}, thirst{}, fatigue{};
     unsigned min_health{100}, critical{}, hungry{}, thirsty{}, ill{};
+    unsigned food_deprived{}, water_deprived{};
+    std::uint64_t food_exposure_sum{}, water_exposure_sum{};
     std::array<unsigned,disease_count> infected{}, immune{};
     void add(const Citizen& c) noexcept {
         ++count; health+=c.health; hunger+=c.hunger; thirst+=c.thirst;
@@ -14,6 +16,8 @@ struct Health {
         min_health=std::min(min_health,unsigned(c.health));
         critical+=c.health<=20; hungry+=c.hunger>=80; thirsty+=c.thirst>=80;
         ill+=is_ill(c);
+        food_deprived+=c.hunger==100; water_deprived+=c.thirst==100;
+        food_exposure_sum+=c.food_exposure; water_exposure_sum+=c.water_exposure;
         for(unsigned i=0;i<disease_count;++i){
             infected[i]+=c.diseases[i].illness!=0;
             immune[i]+=c.diseases[i].immunity!=0;
@@ -36,7 +40,10 @@ inline void health_row(std::ostream& out,std::uint64_t tick,
        <<" hunger_sum="<<h.hunger<<" thirst_sum="<<h.thirst
        <<" fatigue_sum="<<h.fatigue<<" min_health="<<(h.count?h.min_health:0)
        <<" critical="<<h.critical<<" hungry="<<h.hungry
-       <<" thirsty="<<h.thirsty<<" ill="<<h.ill;
+       <<" thirsty="<<h.thirsty<<" ill="<<h.ill
+       <<" food_deprived="<<h.food_deprived<<" water_deprived="<<h.water_deprived
+       <<" food_exposure_remainder_sum="<<h.food_exposure_sum
+       <<" water_exposure_remainder_sum="<<h.water_exposure_sum;
     for(unsigned i=0;i<disease_count;++i)
         out<<" infected_"<<i<<'='<<h.infected[i]<<" immune_"<<i<<'='<<h.immune[i];
     out<<'\n';
