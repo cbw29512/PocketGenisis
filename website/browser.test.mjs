@@ -104,12 +104,12 @@ try{
   assert.match(await publicPage.locator("main").innerText(),/checkout is not enabled/);
   await publicPage.route("**/api/annual",route=>route.fulfill({json:{status:"waiting"}}));
   await publicPage.goto("http://127.0.0.1:8080/?world=elecrow#home");
-  await publicPage.getByRole("heading",{name:"Awaiting physical Elecrow records"}).waitFor();
+  await publicPage.getByRole("heading",{name:"Awaiting tabletop world records"}).waitFor();
   await publicPage.getByRole("link",{name:"Alive & Thrive",exact:true}).click();
-  await publicPage.getByRole("heading",{name:"Awaiting physical Elecrow records"}).waitFor();
+  await publicPage.getByRole("heading",{name:"Awaiting tabletop world records"}).waitFor();
   assert.ok(publicPage.url().includes("?world=elecrow"));
-  await publicPage.getByRole("link",{name:"NucBox research world",exact:true}).click();
-  await publicPage.getByRole("heading",{name:"Detailed research records are on their way"}).waitFor();
+  await publicPage.getByRole("link",{name:"Fast-forward world",exact:true}).click();
+  await publicPage.getByRole("heading",{name:"The next chapter is on its way"}).waitFor();
   await publicPage.close();
   console.log("Browser checks passed",viewport);
  }
