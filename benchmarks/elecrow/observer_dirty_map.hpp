@@ -10,9 +10,8 @@ class MapPainter {
     std::array<std::uint32_t,count> previous_{};
     bool initialized_{};
     static std::uint32_t signature(const TileView& t) noexcept {
-        return std::uint32_t(t.ground)|(std::uint32_t(t.tree)<<16)|
-            (std::uint32_t(t.fish)<<17)|(std::uint32_t(t.prey)<<18)|
-            (std::uint32_t(t.predator)<<19);
+        // Hidden wildlife changes must not invalidate the visible terrain.
+        return std::uint32_t(t.ground)|(std::uint32_t(t.tree)<<16);
     }
 public:
     void invalidate() noexcept {initialized_=false;}
