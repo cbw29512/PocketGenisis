@@ -7,6 +7,7 @@
 #include <lgfx/v1/touch/Touch_GT911.hpp>
 #ifdef PG_ELECROW_GENESIS_TRIAL
 #include "../../tools/lab_pixel_identity.hpp"
+#include "observer_site_inventory.hpp"
 #endif
 namespace genesis::observer {
 #ifdef PG_ELECROW_GENESIS_TRIAL
@@ -21,6 +22,12 @@ class Inspection {
     std::array<Marker,descendant_capacity+2> marks_{};
     std::size_t count_{};
     std::uint64_t selected_{};
+#ifdef PG_ELECROW_GENESIS_TRIAL
+    static constexpr std::uint16_t no_site=0xffffu;
+    std::uint16_t selected_site_{no_site};
+    std::array<std::uint16_t,construction::site_count> site_tiles_{};
+    std::size_t site_tile_count_{};
+#endif
     bool ready_{},pressed_{};
 #ifdef PG_PERSISTENT_OBSERVER
     DisplaySettings settings_{};
@@ -37,7 +44,13 @@ public:
     unsigned ticks_per_second() const noexcept {return settings_.ticks_per_second();}
     bool take_reset() noexcept {return settings_.take_reset();}
     bool overview_open() const noexcept {return settings_.overview;}
-    bool citizen_open() const noexcept {return selected_!=0;}
+    bool citizen_open() const noexcept {
+#ifdef PG_ELECROW_GENESIS_TRIAL
+        return selected_!=0||selected_site_!=no_site;
+#else
+        return selected_!=0;
+#endif
+    }
     void invalidate_summary() noexcept {summary_painter_.invalidate();}
 #endif
     void begin() noexcept {
@@ -67,10 +80,25 @@ public:
         }
 #ifdef PG_PERSISTENT_OBSERVER
         if(settings_.overview)return settings_.touch(p.x,p.y);
-        if(globe_hit(p.x,p.y)){settings_.overview=true;selected_=0;return true;}
+        if(globe_hit(p.x,p.y)){settings_.overview=true;selected_=0;
+#ifdef PG_ELECROW_GENESIS_TRIAL
+            selected_site_=no_site;
+#endif
+            return true;}
 #endif
         // Outside the small globe target, map positions remain inspectable
         // unless the temporary citizen panel covers them.
+        #ifdef PG_ELECROW_GENESIS_TRIAL
+        if(citizen_open()&&p.x<panel_width&&p.y<panel_height){
+            selected_=0;selected_site_=no_site;return true;
+        }
+        const auto tile=static_cast<std::uint16_t>(unsigned(p.y)/tile_px*width+unsigned(p.x)/tile_px);
+        selected_site_=no_site;
+        for(std::size_t i=0;i<site_tile_count_;++i)if(site_tiles_[i]==tile){
+            selected_=0;selected_site_=tile;
+            Serial.printf("INSPECT_SITE tile=%u\n",unsigned(tile));return true;
+        }
+        #endif
         if(selected_&&p.x<panel_width&&p.y<panel_height) selected_=0;
         else {
             selected_=0;int best=25*25;
@@ -85,6 +113,11 @@ public:
     }
     void draw_overlay(GenesisPanel& lcd,const integrated::State& s) noexcept {
         count_=0;
+#ifdef PG_ELECROW_GENESIS_TRIAL
+        site_tile_count_=0;
+        for(const auto& site:s.sites.sites)if(site.stage!=construction::Stage::empty&&site.tile<s.world.tiles.size())
+            site_tiles_[site_tile_count_++]=site.tile;
+#endif
         const auto add=[&](const Citizen& c) noexcept {
             if(count_<marks_.size()) marks_[count_++]={c.id,int(c.x)*8+4,int(c.y)*8+4};
         };
@@ -102,6 +135,9 @@ public:
         }
         draw_world_button(lcd);
 #endif
+        #ifdef PG_ELECROW_GENESIS_TRIAL
+        if(selected_site_!=no_site){draw_site_inventory(lcd,s,selected_site_);return;}
+        #endif
         // An unselected observer draws nothing over the civilization.
         if(!selected_) return;
         const auto black=rgb(12,17,22),white=rgb(245,245,235);
