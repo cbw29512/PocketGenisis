@@ -359,3 +359,7 @@ Baseline c5c44bf: Host core 46198880143 and Elecrow observer 46198880127 passed.
 
 ## Civilization continuum and disease evidence — owner direction
 See [CIVILIZATION_CONTINUUM.md](CIVILIZATION_CONTINUUM.md) for historical-to-speculative capability clusters, nine interacting domains, evidence classes and science-fiction inspiration. G3/G4/G5/G6/PX-40/41 remain open. No forced eras or franchise content, no expansion of founding terrestrial map; offworld region schema is a proposal for review. First concrete slice: lab-only exact disease transition observer and bounded CSV writer, targeted replay-equivalence tests added; test execution and permanent archive integration pending. Baseline Seed 43 remains unchanged. Next qualify observer and investigate disease incidence before changing mortality; implement shared hazards, resource and work capabilities incrementally.
+
+
+## Consolidation checkpoint — 2026-11-30
+[PX-57–66 closure tracker](MVP_CLOSURE_20261130.md) is the current integration checklist. #23 public observatory CI 46495203336 passed; #24 host CI 46494687375 passed, target/lab pending; #25 host/target pending at audit; #22 genesis-trial build passed and other jobs cancelled; #21 host/lab passed, target cancelled. These are component-level results, not release certification. Stop new independent features; reconcile one candidate and all existing gates before official founding. Maker and support pages approved; payments, ads, affiliate links not activated. No world reset, flash or spending.
