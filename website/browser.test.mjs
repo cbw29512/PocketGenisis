@@ -1,0 +1,40 @@
+// Browser smoke test, run only against the local synthetic observatory.
+import assert from "node:assert/strict";
+import {chromium} from "playwright";
+
+let browser;
+try{
+ browser=await chromium.launch({headless:true});
+ for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+  const page=await browser.newPage({viewport});
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("http://127.0.0.1:8080/");
+  await page.getByRole("heading",{name:"A little world. Endless stories."}).waitFor();
+  assert.match(await page.locator(".test-banner").innerText(),/TEST CIVILIZATION/);
+  await page.getByRole("link",{name:"Alive & Thrive",exact:true}).click();
+  await page.getByRole("heading",{name:"Alive & Thrive",exact:true,level:1}).waitFor();
+  await page.getByRole("searchbox",{name:"Search Pixels"}).fill("Tibias");
+  assert.equal(await page.locator(".pixel-card").count(),1);
+  await page.getByRole("link",{name:"View life story of Tibias #147"}).click();
+  await page.getByRole("heading",{name:"Life story",exact:true}).waitFor();
+  assert.match(await page.locator("main").innerText(),/Charcoal filtration/);
+  const url=page.url();
+  await page.reload();
+  await page.getByRole("heading",{name:"Life story",exact:true}).waitFor();
+  assert.equal(page.url(),url);
+  await page.getByRole("link",{name:"In Memoriam",exact:true}).click();
+  await page.getByRole("heading",{name:"In Memoriam",exact:true,level:1}).waitFor();
+  assert.match(await page.locator(".memorial").innerText(),/Cause: Old age/);
+  await page.getByRole("link",{name:"Hall of Fame",exact:true}).click();
+  await page.getByRole("heading",{name:"Hall of Fame",exact:true,level:1}).waitFor();
+  assert.match(await page.locator("main").innerText(),/Tibias #147/);
+  await page.getByRole("link",{name:"Chronicle",exact:true}).click();
+  await page.getByRole("heading",{name:"World Chronicle",exact:true}).waitFor();
+  assert.match(await page.locator("main").innerText(),/Aldric died of old age/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),"Horizontal overflow");
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log("Browser checks passed",viewport);
+ }
+}catch(error){console.error("Browser smoke test failed",error);process.exitCode=1}
+finally{if(browser)await browser.close()}
