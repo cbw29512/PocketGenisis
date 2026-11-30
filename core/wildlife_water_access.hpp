@@ -27,7 +27,7 @@ inline unsigned draw(Tile& receiver,Tile& donor,unsigned needed,unsigned residen
 inline void drinking_excursions(World& w,const Wildlife& wild,Totals& out) noexcept {
     const auto phase=w.tick/600;
     for(std::size_t step=0;step<w.tiles.size();++step){
-        const auto i=(step+phase)%w.tiles.size();
+        const auto i=static_cast<std::size_t>((step+phase)%w.tiles.size());
         if(wild.developed[i])continue;
         const auto need=urgent(wild.tiles[i]);
         auto& receiver=w.tiles[i];
