@@ -12,9 +12,9 @@ export function startTicker(root){
    name.textContent=label;number.textContent=typeof value==="number"?value.toLocaleString():value;
    cell.append(name,number);return cell;
   }));
-  const state={sample:"Running snapshot",complete:"Completed",capacity_stop:"Capacity limit reached"}[s.status];
+  const state={sample:"Latest observation",complete:"Completed",capacity_stop:"Experiment paused at its current limit"}[s.status];
   const stale=s.status==="sample"&&Date.now()-Date.parse(report.published_at)>180000;
-  status.textContent="NucBox research world · Seed "+s.seed+" · Year "+(s.tick/s.ticks_per_year).toFixed(2)+" of "+(s.target_ticks/s.ticks_per_year).toFixed(0)+" · "+(100*s.tick/s.target_ticks).toFixed(1)+"% · "+state+" · Published "+new Date(report.published_at).toLocaleString()+(stale?" · No recent update":"");
+  status.textContent="Fast-forward world · Year "+(s.tick/s.ticks_per_year).toFixed(2)+" of "+(s.target_ticks/s.ticks_per_year).toFixed(0)+" · "+(100*s.tick/s.target_ticks).toFixed(1)+"% · "+state+" · Published "+new Date(report.published_at).toLocaleString()+(stale?" · No recent update":"");
  }
  async function refresh(){
   if(busy||document.hidden)return;
@@ -23,10 +23,10 @@ export function startTicker(root){
    const response=await fetch("/api/ticker",{cache:"no-store",signal:AbortSignal.timeout(8000)});
    if(!response.ok)throw Error("Unavailable");
    const report=await response.json();
-   if(report.status==="waiting"){status.textContent=last?"Feed awaiting data · Last snapshot retained":"Awaiting first NucBox research snapshot";return}
+   if(report.status==="waiting"){status.textContent=last?"Feed awaiting data · Last snapshot retained":"Awaiting the first world report";return}
    if(report.status!=="published")throw Error("Invalid response");
    show(report);
-  }catch(error){console.warn("Research ticker refresh failed",error);status.textContent=last?"Feed unavailable · Last snapshot retained":"Research ticker unavailable"}
+  }catch(error){console.warn("Research ticker refresh failed",error);status.textContent=last?"Feed unavailable · Last snapshot retained":"World statistics temporarily unavailable"}
   finally{busy=false}
  }
  refresh();setInterval(refresh,30000);document.addEventListener("visibilitychange",refresh);
