@@ -1,4 +1,5 @@
 #include "ecology.hpp"
+#include "custom_disease_reference.hpp"
 #include <iostream>
 #include <stdexcept>
 using namespace genesis;
@@ -38,7 +39,7 @@ int main(){
               "invalid policy cannot mutate phase");
         World a{},b{};fixture(a);fixture(b);
         for(unsigned t=60;t<=7200;t+=60){
-            a.tick=b.tick=t;advance_diseases(a);advance_diseases(b,rules::Disease{});
+            a.tick=b.tick=t;reference_advance_diseases(a);advance_diseases(b,rules::Disease{});
             for(unsigned i=0;i<2;++i){
                 check(a.founders[i].health==b.founders[i].health,"native health parity");
                 for(unsigned k=0;k<disease_count;++k){
@@ -48,6 +49,17 @@ int main(){
             }
             check(a.streams[disease_events].state==b.streams[disease_events].state,"native RNG parity");
         }
+        initialize(w,43);
+        Production produced{};
+        const auto tick=w.tick;
+        check(!detail::step_world_observed(w,produced,valid_population,
+              [](TickPhase) noexcept {},NoDiscretionaryWork{},NoReserveFood{},
+              NoRecoveryBonus{},NaturalFoodRenewal{},invalid)&&w.tick==tick,
+              "invalid policy refused before authoritative tick");
+        check(detail::step_world_observed(w,produced,valid_population,
+              [](TickPhase) noexcept {},NoDiscretionaryWork{},NoReserveFood{},
+              NoRecoveryBonus{},NaturalFoodRenewal{},none)&&w.tick==tick+1,
+              "custom policy enters shared tick");
         std::cout<<"PASS: experimental disease controls, exposure and immunity boundaries, native replay\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}
