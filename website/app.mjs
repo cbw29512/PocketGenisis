@@ -1,3 +1,4 @@
+import {startTicker} from "./ticker.mjs";
 import {treeView} from "./tree_view.mjs";
 import {followAnnual} from "./public_follow.mjs";
 import {awardsSection} from "./award_cards.mjs";
@@ -149,6 +150,7 @@ trialFile.addEventListener("change",async()=>{
 });
 document.getElementById("fixture-reset").addEventListener("click",()=>{stopFollow();++importGeneration;trialFile.value="";setSnapshot(fixture);importStatus.textContent="Sample world restored"});
 try{if(publicMode){
+ const ticker=document.getElementById("research-ticker");ticker.hidden=false;startTicker(ticker);
  document.querySelector(".wrap.controls").hidden=true;
  document.querySelector(".wrap.controls").style.display="none";
  document.querySelector(".foot small").textContent="Public test observatory · Annual reports";
