@@ -20,7 +20,7 @@ struct ReserveWork {
            other.hunger<12&&other.thirst<12&&distance_between(c,other)<=2) {
             for(unsigned i=0;i<2;++i) for(unsigned k=0;k<tech_count;++k) {
                 const auto tech=static_cast<Tech>(k);
-                if((state.known[1-i]&tech_bit(tech))&&eligible(state.known[i],tech)) return true;
+                if(knows(state.known[1-i],tech)&&eligible(state.known[i],tech)) return true;
             }
         }
         if(next-state.last_opportunity<cadence) return false;

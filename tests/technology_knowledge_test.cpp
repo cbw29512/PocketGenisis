@@ -25,10 +25,17 @@ int main() {
             for(unsigned i=0;i<tech_count;++i) {
                 const auto t=static_cast<Tech>(i);
                 check(book.contains(stable_id(t))==bool(mask&tech_bit(t)),"membership parity");
+                check(knows_id(mask,stable_id(t))==book.contains(stable_id(t)),"stable accessor parity");
+                Mask changed=mask;
+                const bool added=grant_id(changed,stable_id(t));
+                check(added==!knows(mask,t)&&changed==(mask|tech_bit(t)),"stable grant parity");
             }
         }
         check(!import_legacy(static_cast<Mask>(legacy_mask_all+1),book)
               &&book.size()==10,"invalid bits must leave destination unchanged");
+        Mask unchanged=tech_bit(fire);
+        check(!grant_id(unchanged,0)&&!grant_id(unchanged,90000)&&unchanged==tech_bit(fire),"invalid stable grants atomic");
+        check(!knows_id(unchanged,90000)&&!eligible(unchanged,static_cast<Tech>(255)),"invalid IDs fail closed");
         knowledge::Book<1> tiny;
         check(tiny.insert(100)==knowledge::Insert::added,"seed destination");
         check(!import_legacy(legacy_mask_all,tiny)&&tiny.contains(100),"capacity failure atomic");

@@ -1,29 +1,10 @@
 #pragma once
 #include "world.hpp"
+#include "discovery_ids.hpp"
 #include <algorithm>
 #include <cstdlib>
 
 namespace genesis::discovery {
-enum Tech : std::uint8_t { fire,stone_tools,shelter,cooking,food_storage,
-#ifdef PG_AGRICULTURE_PROBE
-    farming,
-#endif
-#ifdef PG_IRRIGATION_PROBE
-    irrigation,
-#endif
-#ifdef PG_LIVESTOCK_PROBE
-    husbandry,
-#endif
-#ifdef PG_MANURE_PROBE
-    soil_amendment,
-#endif
-#ifdef PG_FOOD_DRYING_PROBE
-    heat_drying,
-#endif
-    tech_count };
-using Mask=std::uint16_t;
-static_assert(tech_count<=16,"technology mask capacity");
-inline constexpr Mask tech_bit(Tech t) noexcept {return static_cast<Mask>(1u<<t);}
 struct Rule {
     const char* name;
     Mask prerequisites;
@@ -71,8 +52,9 @@ inline bool available(const Citizen& c) noexcept {
     return c.health>=50&&c.hunger<12&&c.thirst<12&&c.action==Action::idle;
 }
 inline bool eligible(Mask known,Tech tech) noexcept {
+    if(unsigned(tech)>=unsigned(tech_count)) return false;
     const auto& rule=rules[tech];
-    return !(known&tech_bit(tech))&&(known&rule.prerequisites)==rule.prerequisites;
+    return !knows(known,tech)&&(known&rule.prerequisites)==rule.prerequisites;
 }
 inline bool affordable(const Tile& tile,const Rule& rule) noexcept {
     return tile.wood>=rule.wood&&tile.stone>=rule.stone&&tile.food>=rule.food;
@@ -101,8 +83,8 @@ inline Event teach(const World& w,State& s) noexcept {
     for(unsigned i=0;i<2;++i) for(unsigned k=0;k<tech_count;++k) {
         const auto tech=static_cast<Tech>(k);
         if(s.job.active&&s.job.owner==i&&s.job.tech==k) continue;
-        if((s.known[1-i]&tech_bit(tech))&&eligible(s.known[i],tech)) {
-            s.known[i]|=tech_bit(tech);s.last_teaching=w.tick;
+        if(knows(s.known[1-i],tech)&&eligible(s.known[i],tech)) {
+            grant_id(s.known[i],stable_id(tech));s.last_teaching=w.tick;
             return {EventKind::taught,static_cast<std::uint8_t>(k),w.founders[i].id};
         }
     }
@@ -128,7 +110,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             if(roll>=chance(c,tech,w.tick)) {
                 ++s.failures;return {EventKind::failed,job.tech,c.id};
             }
-            ++s.successes;s.known[job.owner]|=tech_bit(tech);
+            ++s.successes;grant_id(s.known[job.owner],stable_id(tech));
             const bool first=!s.first[tech].founder;
             if(first) s.first[tech]={w.tick,c.id};
             return {first?EventKind::discovered:EventKind::learned,job.tech,c.id};
