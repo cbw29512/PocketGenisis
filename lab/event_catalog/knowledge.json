@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "kind": "design_only",
+  "family": "knowledge",
+  "entries": [
+    {
+      "id": "knowledge.first_discovery",
+      "name": "First discovery",
+      "requires": "actual successful qualified experiment",
+      "potential_benefit": "knowledge",
+      "potential_cost": "experiment cost",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.independent_discovery",
+      "name": "Independent discovery",
+      "requires": "actual separate successful experiment",
+      "potential_benefit": "local knowledge",
+      "potential_cost": "cost",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.adoption",
+      "name": "Technology adopted",
+      "requires": "actual demonstrated local use",
+      "potential_benefit": "capability",
+      "potential_cost": "operating cost",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.failure",
+      "name": "Experiment fails",
+      "requires": "actual paid experiment",
+      "potential_benefit": "evidence possible",
+      "potential_cost": "lost inputs",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.knowledge_loss",
+      "name": "Knowledge lost",
+      "requires": "actual loss of last accessible source",
+      "potential_benefit": "alternative search possible",
+      "potential_cost": "lost capability",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.relic",
+      "name": "Relic discovered",
+      "requires": "actual surviving artifact encountered",
+      "potential_benefit": "evidence",
+      "potential_cost": "search time",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.decipherment",
+      "name": "Record interpreted",
+      "requires": "actual surviving record and interpretation evidence",
+      "potential_benefit": "knowledge",
+      "potential_cost": "study cost",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.reconstruction",
+      "name": "Capability reconstructed",
+      "requires": "actual successful demonstration with prerequisites",
+      "potential_benefit": "restored function",
+      "potential_cost": "labor",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.archive_loss",
+      "name": "Archive damaged",
+      "requires": "actual material destruction",
+      "potential_benefit": "possible preservation learning",
+      "potential_cost": "lost records",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.new_species_observation",
+      "name": "Species observed",
+      "requires": "actual organism and observation",
+      "potential_benefit": "knowledge",
+      "potential_cost": "search effort",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.map",
+      "name": "New map",
+      "requires": "actual survey and recorded geography",
+      "potential_benefit": "navigation",
+      "potential_cost": "survey time",
+      "status": "planned"
+    },
+    {
+      "id": "knowledge.first_spaceflight",
+      "name": "First spaceflight",
+      "requires": "qualified actual launch and flight",
+      "potential_benefit": "exploration",
+      "potential_cost": "cost and risk",
+      "status": "planned"
+    }
+  ]
+}
