@@ -1,0 +1,46 @@
+import {attributes,ageTicks,years,profileRoute} from "./model.mjs";
+export function el(tag,text,cls){
+ const node=document.createElement(tag);
+ if(text!==undefined&&text!==null)node.textContent=String(text);
+ if(cls)node.className=cls;
+ return node;
+}
+export function link(text,href,cls){const a=el("a",text,cls);a.href=href;return a}
+export function eventList(model,ids){
+ const list=el("ul",null,"events");
+ if(ids===null)return el("p","History unavailable","muted");
+ if(!ids.length)return el("p","None recorded","muted");
+ for(const id of ids){const e=model.events.get(id);list.append(el("li",e.title+" · Year "+years(e.tick,model.data)))}
+ return list;
+}
+export function pixelCard(model,p,detail=false){
+ const card=el("article",null,"pixel-card"+(p.alive?"":" memorial"));
+ const head=el("div",null,"pixel-head");
+ const avatar=el("div",p.alive?"▦":"☠","avatar");avatar.setAttribute("aria-hidden","true");
+ const identity=el("div");identity.append(el("h2",p.name+" #"+p.citizen_id),el("p",p.primary_purpose??"Purpose unknown","muted"));
+ head.append(avatar,identity,el("span",p.founder_flag?"Immortal":p.alive?"Living":"Deceased","status"));
+ card.append(head);
+ card.append(el("p",(p.alive?"Age ":"Age at death ")+years(ageTicks(p),model.data)+" years","age"));
+ card.append(el("p",p.alive?(p.activity??"Activity unavailable"):"Cause: "+p.death_cause,"activity"));
+ if(p.current_condition)card.append(el("p",(p.alive?"Health: ":"Final recorded health: ")+p.current_condition.health+"/100","muted"));
+ const stats=el("div",null,"stats");stats.append(el("p","ATTRIBUTE · BIRTH / CURRENT","eyebrow"));
+ for(const key of attributes){
+  const a=p.attributes[key],row=el("div",null,"stat");
+  row.append(el("span",key));
+  if(a){const meter=el("progress");meter.max=100;meter.value=a.effective_score;meter.setAttribute("aria-label",key+" effective score");row.append(meter,el("span",a.birth_score+" / "+a.effective_score))}
+  else row.append(el("span","Unavailable","muted"));
+  stats.append(row);
+ }
+ card.append(stats,el("h3","Accomplishments"),eventList(model,p.accomplishments),el("h3","Technology finds"),eventList(model,p.technology_finds));
+ if(!detail)card.append(link("View life story →",profileRoute(model.data,p),"card-link"));
+ else {
+  card.append(el("h3","Family"));
+  if(!p.parents.length)card.append(el("p","No parents recorded","muted"));
+  for(const id of p.parents){const parent=model.people.get(id);card.append(link(parent.name+" #"+id,profileRoute(model.data,parent),"family-link"))}
+  const children=[...model.people.values()].filter(c=>c.parents.includes(p.citizen_id));
+  card.append(el("h3","Children"));
+  if(!children.length)card.append(el("p","None recorded","muted"));
+  for(const child of children)card.append(link(child.name+" #"+child.citizen_id,profileRoute(model.data,child),"family-link"));
+ }
+ return card;
+}
