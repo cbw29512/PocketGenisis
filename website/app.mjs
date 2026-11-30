@@ -1,3 +1,4 @@
+import {stories} from "./stories.mjs";
 import {mountWorldSource,sourceMode} from "./world_source.mjs";
 import {treeView} from "./tree_view.mjs";
 
@@ -15,11 +16,12 @@ function heading(title,subtitle){main.append(el("h1",title),el("p",subtitle,"int
 function home(){
  const hero=el("section",null,"hero");
  hero.append(el("p","AN EXPERIMENT IN DIGITAL LIFE","eyebrow"),el("h1","A little world. Endless stories."),
-  el("p","What happens when a tiny civilization is left to create its own history?","mission"),
-  el("p","PocketGenesis is an ongoing simulation of a world inhabited by digital people called Pixels. They have individual traits, needs and life stories. They face the challenges of survival, form families and discover new knowledge through the rules of their world."),
-  link("Discover the civilization ↓","#about","cta"));
+  el("p","Meet a tiny civilization living out its own history.","mission"),
+  el("p","Meet the Pixels: digital people who grow up, form families, discover new things and eventually pass away. Their world keeps changing even when you are away. Come back to see how their lives unfold."),
+  link("Meet the Pixels →","#alive","cta"));
  main.append(hero);
  if(model){
+  if(publicMode)main.append(stories(model));
   main.append(awardsSection(model));
   const metrics=el("section",null,"metrics");
   for(const [label,value] of [["World year",years(model.data.tick,model.data)],["Living",directory(model,true).length],["Remembered",directory(model,false).length],["First discoveries",new Set(model.data.events.filter(e=>e.type==="discovery").map(e=>e.technology_id)).size]]){
@@ -28,7 +30,7 @@ function home(){
   if(!publicMode)main.append(metrics);
  }else{
   const waiting=el("section",null,"record");
-  waiting.append(el("h2",mode==="elecrow"?"Awaiting physical Elecrow records":"Detailed research records are on their way"),el("p",mode==="elecrow"?"The physical device has its own test-world identity. No NucBox records will be shown here.":"The live ticker shows population totals. Individual histories appear after the first aligned research snapshot arrives."));
+  waiting.append(el("h2",mode==="elecrow"?"Awaiting tabletop world records":"The next chapter is on its way"),el("p",mode==="elecrow"?"This independent miniature world is preparing its first public report. Its families have their own history.":"The numbers above describe the world so far. Individual stories will appear when the next verified report arrives."));
   main.append(waiting);
  }
  explanation();
@@ -42,7 +44,7 @@ function explanation(){
  for(const [title,desc] of [
   ["01 · A world of its own","Pixels live under simulated rules for food, water, health, aging and reproduction. Their individual circumstances and abilities influence what happens."],
   ["02 · History unfolds","The simulation determines outcomes. We do not select winners, script discoveries or invent stories for the website. We are testing and refining the rules as the project develops."],
-  ["03 · A year at a time","The research ticker refreshes frequently and individual histories follow aligned recorded snapshots. Reports follow the actual world clock; if it stops, history does not advance."]]){
+  ["03 · A year at a time","The world changes at its own pace. The numbers and individual stories update from recorded observations. No stories are invented."]]){
   const c=el("article",null,"pixel-card");c.append(el("h3",title),el("p",desc));steps.append(c);
  }
  about.append(steps,el("h2","Why we are building it"),el("p","Every Pixel should have a story worth following, and no Pixel's history should disappear when they die. Our goal is to preserve generations of lives, inventions and achievements, creating a digital civilization with a history worth exploring."),el("h2","Explore the observatory"));
@@ -126,7 +128,7 @@ function render(){
 function setSnapshot(data){
  const candidate=validate(data);
  model=candidate;
- document.querySelector(".test-banner").textContent=data.sync_status==="research_snapshot"?"NucBox research records · Seed "+data.research.seed+" · Tick "+data.tick:data.sync_status==="fixture"?"TEST CIVILIZATION · Illustrative fixture · Not connected to a live world":"TEST CIVILIZATION · Captured RAM trial · Tick "+data.tick+" · Offline snapshot, not live";
+ document.querySelector(".test-banner").textContent=data.sync_status==="research_snapshot"?"Fast-forward world · Year "+years(data.tick,data):data.sync_status==="fixture"?"TEST CIVILIZATION · Illustrative fixture · Not connected to a live world":"TEST CIVILIZATION · Captured RAM trial · Tick "+data.tick+" · Offline snapshot, not live";
  render();
 }
 const importStatus=document.getElementById("import-status");
@@ -156,8 +158,8 @@ try{if(publicMode){
  const ticker=document.getElementById("research-ticker");
  document.querySelector(".wrap.controls").hidden=true;
  document.querySelector(".wrap.controls").style.display="none";
- document.querySelector(".foot small").textContent=mode==="elecrow"?"Physical Elecrow · Observed RAM trial reports":"Public research observatory · Detailed snapshots";
- document.querySelector(".test-banner").textContent="TEST CIVILIZATION · Awaiting detailed research records";
+ document.querySelector(".foot small").textContent=mode==="elecrow"?"Tabletop world · Recorded observations":"A window into a living digital civilization";
+ document.querySelector(".test-banner").textContent="Awaiting the next chapter";
  render();mountWorldSource({mode,root:ticker,apply:setSnapshot,status:message=>{document.querySelector(".test-banner").textContent=message}});
 }else setSnapshot(fixture);document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus()});window.addEventListener("hashchange",()=>{render();main.focus()});render()}
 catch(error){console.error("Snapshot validation failed",error);main.replaceChildren(el("h1","Snapshot rejected"),el("p","No unverified data will be displayed."))}
