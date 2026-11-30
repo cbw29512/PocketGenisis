@@ -66,7 +66,7 @@ try{
   await page.close();
   // A public visitor must understand the project before any report is available.
   const publicPage=await browser.newPage({viewport});
-  await publicPage.route("http://127.0.0.1:8080/",route=>route.fulfill({contentType:"text/html",body:publicHtml}));
+  await publicPage.route(/^http:\/\/127\.0\.0\.1:8080\/(?:\?.*)?$/,route=>route.fulfill({contentType:"text/html",body:publicHtml}));
   await publicPage.route("**/api/research",route=>route.fulfill({json:{status:"waiting"}}));
   await publicPage.goto("http://127.0.0.1:8080/");
   await publicPage.getByRole("heading",{name:"What is PocketGenesis?"}).waitFor();
