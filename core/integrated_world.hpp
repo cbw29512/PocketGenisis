@@ -142,7 +142,11 @@ class Simulation {
     Observation observation_{};
     bool attempted_{},ready_{},external_history_{};
 public:
+#ifdef PG_ELECROW_GENESIS_TRIAL
+    __attribute__((noinline)) Simulation() noexcept {}
+#else
     Simulation()=default;
+#endif
     Simulation(const Simulation&)=delete;
     Simulation& operator=(const Simulation&)=delete;
     // Explicit one-shot creation; even at tick zero cannot overwrite an
