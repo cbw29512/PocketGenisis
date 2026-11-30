@@ -27,3 +27,6 @@ Explain voluntary financial support for continued development, testing, hardware
 4. Integrate display, terrain, appearance and infrastructure with measured overhead; physical touch, 72h soak, power-cut/restore.
 5. Validate public test publisher, history/awards, deployment and maker/support pages. Monetization cannot block or alter simulation. No unapproved spending.
 6. Close original PB/PX/OBS/BLD gates on one candidate and seek explicit official founding approval. Do not reset the running trial.
+
+## PX-67 — Configurable community worlds (design proposal)
+See [CONFIGURABLE_WORLDS.md](CONFIGURABLE_WORLDS.md). Standard rules remain unchanged. Custom worlds and paired experiments use bounded, versioned, immutable founding parameters; distinguish input controls from measured outcomes. Owner proposed disease and aptitude controls; exact semantics, numerical ranges and release scope require qualification. Track as community extension, not a newly closed release gate. No runtime changes.
