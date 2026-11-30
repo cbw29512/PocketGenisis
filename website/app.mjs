@@ -1,3 +1,4 @@
+import {mortalityView} from "./mortality_view.mjs";
 import {stories} from "./stories.mjs";
 import {mountWorldSource,sourceMode} from "./world_source.mjs";
 import {treeView} from "./tree_view.mjs";
@@ -111,6 +112,7 @@ function render(){
   else if(route==="alive")listing(true);
   else if(route==="deceased")listing(false);
   else if(route==="hall")fame();
+  else if(route==="mortality")mortalityView(main,model);
   else if(route==="chronicle")chronicle();
   else if(route==="tree")treeView(main,model);
   else if(route.startsWith("tree/")){
