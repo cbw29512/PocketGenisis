@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {chromium} from "playwright";
+import {fixture} from "./data.mjs";
 
 let browser;
 try{
@@ -82,6 +83,25 @@ try{
   assert.match(await publicPage.locator("main").innerText(),/one point per distinct credited achievement/);
   assert.equal(await publicPage.getByRole("link",{name:"Explore the source repository ↗"}).getAttribute("href"),"https://github.com/cbw29512/PocketGenisis");
   assert.ok(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),"World Rules overflow");
+  await publicPage.getByRole("link",{name:"Home",exact:true}).click();
+  await publicPage.getByRole("link",{name:"Build Your Own World",exact:true}).click();
+  await publicPage.getByRole("heading",{name:"Build your own world.",exact:true}).waitFor();
+  assert.match(await publicPage.locator("main").innerText(),/ChatGPT/);
+  assert.match(await publicPage.locator("main").innerText(),/Shadow box/);
+  assert.ok(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),"Build guide overflow");
+  await publicPage.getByRole("navigation").getByRole("link",{name:"Community Worlds",exact:true}).click();
+  await publicPage.getByRole("heading",{name:"Community Worlds",exact:true}).waitFor();
+  const snapshot={...fixture,sync_status:"trial_snapshot",history_complete:false};
+  const input=publicPage.locator("#world-file");
+  await input.setInputFiles({name:"snapshot.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(snapshot))});
+  await publicPage.getByRole("status").filter({hasText:"Unverified community snapshot"}).waitFor();
+  assert.match(await publicPage.locator("#world-result").innerText(),/Aldric #28/);
+  await input.setInputFiles({name:"invalid.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(fixture))});
+  await publicPage.getByRole("status").filter({hasText:"Snapshot rejected"}).waitFor();
+  assert.equal(await publicPage.locator("#world-result").innerText(),"");
+  await publicPage.getByRole("navigation").getByRole("link",{name:"Support This Project",exact:true}).click();
+  await publicPage.getByRole("heading",{name:"Help keep this little world alive.",exact:true}).waitFor();
+  assert.match(await publicPage.locator("main").innerText(),/checkout is not enabled/);
   await publicPage.close();
   console.log("Browser checks passed",viewport);
  }
