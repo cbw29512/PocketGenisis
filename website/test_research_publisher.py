@@ -8,8 +8,8 @@ from website.research_publisher import Reader, encode
 
 
 def person(ident, tick, event, born=0, cause=0):
-    row = dict(pixel_id=str(ident), birth_tick=str(born), tick=str(tick),
-               death_cause=str(cause), event=event, name_v1=f"Pixel #{ident}",
+    row = dict(tick=str(tick), event=event, pixel_id=str(ident), birth_tick=str(born),
+               death_cause=str(cause), name_v1=f"Pixel #{ident}",
                parent1="1" if ident>2 else "0", parent2="2" if ident>2 else "0",
                guardian="0", action="0", purpose="0", health="100" if not cause else "0",
                hunger="0", thirst="0", fatigue="0", childhood_meals="1024",
