@@ -1,3 +1,4 @@
+import {familyRoute} from "./lineage.mjs";
 import {personalHonors} from "./awards.mjs";
 import {attributes,ageTicks,years,profileRoute,lifeEvents} from "./model.mjs";
 export function el(tag,text,cls){
@@ -24,7 +25,7 @@ export function pixelCard(model,p,detail=false){
  card.append(el("p",(p.alive?"Age ":"Age at death ")+years(ageTicks(p),model.data)+" years","age"));
  card.append(el("p",p.alive?(p.activity??"Activity unavailable"):"Cause: "+p.death_cause,"activity"));
  if(p.current_condition)card.append(el("p",(p.alive?"Health: ":"Final recorded health: ")+p.current_condition.health+"/100","muted"));
- const stats=el("div",null,"stats");stats.append(el("p","ATTRIBUTE · BIRTH / CURRENT","eyebrow"));
+ const stats=el("div",null,"stats");stats.append(el("p",p.alive?"ATTRIBUTE · BIRTH / CURRENT":"ATTRIBUTE · BIRTH / FINAL","eyebrow"));
  for(const key of attributes){
   const a=p.attributes[key],row=el("div",null,"stat");
   row.append(el("span",key));
@@ -58,7 +59,7 @@ export function pixelCard(model,p,detail=false){
   const timeline=lifeEvents(model,p);
   if(!model.data.history_complete)card.append(el("p","History may be incomplete","muted"));
   card.append(eventList(model,timeline.map(e=>e.event_id)));
-  card.append(el("h3","Family"));
+  card.append(el("h3","Family"),link("Explore family tree →",familyRoute(model.data,p),"family-link"));
   if(!p.parents.length)card.append(el("p","No parents recorded","muted"));
   for(const id of p.parents){const parent=model.people.get(id);card.append(link(parent.name+" #"+id,profileRoute(model.data,parent),"family-link"))}
   const children=[...model.people.values()].filter(c=>c.parents.includes(p.citizen_id));
