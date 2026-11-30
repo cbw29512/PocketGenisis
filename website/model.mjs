@@ -1,29 +1,29 @@
 // Pure read-only projection: no DOM, clocks, random draws or simulation.
 export const attributes=["strength","endurance","constitution","perception","intelligence"];
-const decimal=(v)=>typeof v==="string"&&/^(0|[1-9][0-9]*)$/.test(v)&&BigInt(v)<=18446744073709551615n;
+const decimal=(v)=>typeof v==="string"&&v.length<=20&&/^(0|[1-9][0-9]*)$/.test(v)&&BigInt(v)<=18446744073709551615n;
 const assert=(ok,message)=>{if(!ok)throw new Error(message)};
 const score=v=>Number.isInteger(v)&&v>=0&&v<=100;
 export function validate(data){
- assert(data.schema_version===1&&data.is_test===true&&["fixture","trial_snapshot","research_snapshot"].includes(data.sync_status),"Only version 1 test fixtures supported");
+ assert(data&&typeof data==="object"&&data.schema_version===1&&data.is_test===true&&["fixture","trial_snapshot","research_snapshot"].includes(data.sync_status),"Only version 1 test fixtures supported");
  assert(typeof data.world_id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.world_id),"Invalid world identity");
  assert(decimal(data.tick)&&decimal(data.ticks_per_year)&&BigInt(data.ticks_per_year)>0n,"Invalid calendar");
- assert(Array.isArray(data.people)&&Array.isArray(data.events),"Invalid snapshot");
+ assert(Array.isArray(data.people)&&data.people.length<=16386&&Array.isArray(data.events)&&data.events.length<=33000,"Invalid snapshot");
  const people=new Map(),events=new Map(),byPerson=new Map(),technologies=new Set();
  for(const p of data.people){
   assert(decimal(p.citizen_id)&&BigInt(p.citizen_id)>0n&&!people.has(p.citizen_id),"Duplicate or invalid Pixel ID");
-  assert(typeof p.name==="string"&&p.name.trim()&&typeof p.alive==="boolean"&&typeof p.founder_flag==="boolean","Invalid identity");
+  assert(typeof p.name==="string"&&p.name.length<=120&&p.name.trim()&&typeof p.alive==="boolean"&&typeof p.founder_flag==="boolean","Invalid identity");
   assert(decimal(p.birth_tick)&&decimal(p.observed_tick)&&BigInt(p.birth_tick)<=BigInt(p.observed_tick)&&BigInt(p.observed_tick)<=BigInt(data.tick),"Invalid lifetime");
-  assert(p.alive?!("death_tick" in p):decimal(p.death_tick)&&p.death_tick===p.observed_tick&&typeof p.death_cause==="string"&&p.death_cause.length>0,"Invalid death record");
+  assert(p.alive?!("death_tick" in p):decimal(p.death_tick)&&p.death_tick===p.observed_tick&&typeof p.death_cause==="string"&&p.death_cause.length>0&&p.death_cause.length<=120,"Invalid death record");
   assert(!p.founder_flag||p.alive,"Founder cannot die");
   assert(attributes.every(k=>p.attributes?.[k]===null||(score(p.attributes?.[k]?.birth_score)&&score(p.attributes?.[k]?.effective_score))),"Invalid attributes");
-  assert(Array.isArray(p.parents)&&p.parents.every(decimal),"Invalid parents");
+  assert(Array.isArray(p.parents)&&p.parents.length<=2&&p.parents.every(decimal),"Invalid parents");
   assert(p.current_condition===null||["health","hunger","thirst","fatigue"].every(k=>score(p.current_condition?.[k])),"Invalid condition");
   assert(new Set(p.parents).size===p.parents.length,"Duplicate parent");
   people.set(p.citizen_id,p);byPerson.set(p.citizen_id,[]);
  }
  for(const e of data.events){
   assert(decimal(e.event_id)&&!events.has(e.event_id)&&decimal(e.tick)&&BigInt(e.tick)<=BigInt(data.tick),"Invalid event identity or date");
-  assert(typeof e.title==="string"&&Array.isArray(e.subject_ids)&&e.subject_ids.every(id=>people.has(id)),"Unknown event participant");
+  assert(typeof e.title==="string"&&e.title.length<=512&&Array.isArray(e.subject_ids)&&e.subject_ids.every(id=>people.has(id)),"Unknown event participant");
   assert(e.subject_ids.length>0&&new Set(e.subject_ids).size===e.subject_ids.length,"Invalid event subjects");
   if(e.type==="discovery"){
    assert(typeof e.technology_id==="string"&&e.technology_id.length>0&&!technologies.has(e.technology_id),"Duplicate or missing first discovery identity");
