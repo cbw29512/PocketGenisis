@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '22'
       - run: python3 -m unittest website.test_trial_export website.test_trial_follower website.test_annual_publisher website.test_ticker_publisher website.test_research_publisher
-      - run: node --test website/model.test.mjs website/awards.test.mjs website/ticker_model.test.mjs website/research_model.test.mjs website/public_security.test.mjs website/stories.test.mjs
+      - run: node --test website/model.test.mjs website/awards.test.mjs website/ticker_model.test.mjs website/research_model.test.mjs website/public_security.test.mjs website/stories.test.mjs website/mortality_view.test.mjs
       - run: |
           for file in website/*.mjs; do node --check "$file"; done
       - run: node scripts/build-observatory.mjs
