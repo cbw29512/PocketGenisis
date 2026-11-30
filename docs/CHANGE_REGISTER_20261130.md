@@ -31,3 +31,6 @@ Acceptance: compare live-born cohort survival to age 1, 5, 15, 40, 65, 80; neona
 
 ## C-13 — Statistical encounters and complete incident coverage (2026-11-30)
 [ENCOUNTERS_AND_INCIDENTS.md](ENCOUNTERS_AND_INCIDENTS.md) adds peaceful, cooperative, competitive, hostile and health outcomes from actual eligible encounters; same 1 km² tile is only potential contact. Separate personal conflict, organized war, disease exposure, injury, recovery and terminal cause. Reuse local spatial indices and utility decisions; qualify typed mortality provenance before new lethal paths. Research links and life-stage calibration requirements recorded; no invented universal per-contact rates, forced death quotas or changes to running firmware. Design recorded; implementation open.
+
+## C-14 — Annual life stories and population-scale world divergence (2026-11-30)
+[Encounter and incident contract](ENCOUNTERS_AND_INCIDENTS.md) now defines individual/community/world event scopes, causal links, annual and lifetime records, violence and other cause-specific death statistics with person-time denominators, and independent-seed distribution validation. Larger populations create more ordinary eligible opportunities without forcing individual events, global hazards, annual quotas or post-hoc randomized death labels. Design only; permanent journal and typed cause integration open.
