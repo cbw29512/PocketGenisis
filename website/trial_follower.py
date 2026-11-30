@@ -32,6 +32,7 @@ class TrialFollower:
         self.snapshot = None
         self.last_advance = None
         self.blocked = False
+        self.caught_up = False
         self.reason = "waiting for complete frame"
 
     def block(self, reason):
@@ -91,7 +92,9 @@ class TrialFollower:
                         self.reason = "duplicate snapshot; clock not advancing"
                     return
             self.snapshot = candidate
-            self.last_advance = self.clock()
+            # Historical backlog is not proof that the device is still running.
+            if self.caught_up:
+                self.last_advance = self.clock()
             self.reason = "complete frame received"
             LOG.info("Observed test-world tick %s", candidate["tick"])
         except (ValueError, KeyError, TypeError):
@@ -125,6 +128,8 @@ class TrialFollower:
                     break
             if self.offset < stat.st_size and not self.blocked:
                 self.reason = "catching up with serial log"
+            elif not self.blocked:
+                self.caught_up = True
         except OSError:
             self.reason = "serial log unavailable"
             LOG.exception("Cannot read trial log")
