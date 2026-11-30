@@ -1,0 +1,72 @@
+import {fixture} from "./data.mjs";
+import {validate,directory,hall,years,profileRoute} from "./model.mjs";
+import {el,link,pixelCard} from "./cards.mjs";
+const main=document.getElementById("main");
+let model;
+function heading(title,subtitle){main.append(el("h1",title),el("p",subtitle,"intro"))}
+function home(){
+ const hero=el("section",null,"hero");
+ hero.append(el("p","A LIVING DIGITAL CIVILIZATION","eyebrow"),el("h1","A little world. Endless stories."),el("p","Every Pixel should have a story worth following, and no Pixel's history should disappear when they die.","mission"),link("Meet the Pixels →","#alive","cta"));
+ main.append(hero);
+ const metrics=el("section",null,"metrics");
+ for(const [label,value] of [["World year",years(model.data.tick,model.data)],["Living",directory(model,true).length],["Remembered",directory(model,false).length],["First discoveries",new Set(model.data.events.filter(e=>e.type==="discovery").map(e=>e.technology_id)).size]]){
+  const m=el("div");m.append(el("strong",value),el("span",label));metrics.append(m);
+ }
+ main.append(metrics,el("h2","Our mission"),el("p","PocketGenesis is an autonomous miniature civilization where every life matters. Pixels grow, learn, build, discover, raise families and face an unpredictable world. We create the laws; the inhabitants create their history."),el("p","No scripted heroes. No predetermined winners. Every advancement is earned. Every generation builds upon the successes and failures of those before it."));
+ const nav=el("div",null,"grid");
+ for(const [title,desc,url] of [["Alive & Thrive","Meet the living civilization.","#alive"],["In Memoriam","Remember those who came before.","#deceased"],["Hall of Fame","Celebrate extraordinary lives.","#hall"],["World Chronicle","Discover how history unfolds.","#chronicle"]]){
+  const c=el("section",null,"pixel-card");c.append(el("h2",title),el("p",desc),link("Explore →",url,"card-link"));nav.append(c);
+ }main.append(nav);
+}
+function listing(alive){
+ heading(alive?"Alive & Thrive":"In Memoriam",alive?"Meet the Pixels and see what they are doing.":"Their lives ended. Their contributions remain.");
+ const controls=el("div",null,"controls"),search=el("input"),sort=el("select"),grid=el("div",null,"grid"),status=el("p",null,"muted");
+ search.type="search";search.placeholder="Search name, ID or purpose";search.setAttribute("aria-label","Search Pixels");
+ sort.setAttribute("aria-label","Sort Pixels");for(const [v,label] of [["name","Name"],["age","Oldest first"],["discoveries","Most discoveries"]]){const option=el("option",label);option.value=v;sort.append(option)}
+ controls.append(search,sort);main.append(controls,status,grid);
+ function update(){
+  const list=directory(model,alive,search.value,sort.value);
+  status.textContent=list.length+" Pixels";grid.replaceChildren(...list.map(p=>pixelCard(model,p)));
+  if(!list.length)grid.append(el("p","No matching Pixels."));
+ }
+ search.addEventListener("input",update);sort.addEventListener("change",update);update();
+}
+function fame(){
+ heading("Hall of Fame","Records earned by mortal Pixels, never by immortal founders.");
+ for(const r of hall(model)){
+  const section=el("section",null,"record");section.append(el("h2",r.title));
+  if(!r.winners.length)section.append(el("p","No verified record yet","muted"));
+  for(const p of r.winners)section.append(link(p.name+" #"+p.citizen_id+" — "+r.value(p)+" "+r.unit,profileRoute(model.data,p),"card-link"));
+  main.append(section);
+ }
+ main.append(el("p","Additional records will appear only when the simulation provides verified achievement events.","muted"));
+}
+function chronicle(){
+ heading("World Chronicle","The recorded events that shape this civilization.");
+ const events=[...model.data.events].sort((a,b)=>BigInt(a.tick)>BigInt(b.tick)?-1:BigInt(a.tick)<BigInt(b.tick)?1:0);
+ for(const e of events){
+  const section=el("article",null,"record");section.append(el("p","YEAR "+years(e.tick,model.data)+" · "+e.type.toUpperCase(),"eyebrow"),el("h2",e.title));
+  for(const id of e.subject_ids){const p=model.people.get(id);section.append(link(p.name+" #"+id,profileRoute(model.data,p),"family-link"))}
+  main.append(section);
+ }
+}
+function render(){
+ try{
+  main.replaceChildren();
+  const route=location.hash.slice(1)||"home";
+  for(const a of document.querySelectorAll("nav a")){if(a.hash==="#"+route)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
+  if(route==="home"||route==="main")home();
+  else if(route==="alive")listing(true);
+  else if(route==="deceased")listing(false);
+  else if(route==="hall")fame();
+  else if(route==="chronicle")chronicle();
+  else if(route.startsWith("pixel/")){
+   const [,world,id,...extra]=route.split("/");const p=world===model.data.world_id&&!extra.length?model.people.get(id):null;
+   if(!p){heading("Pixel unavailable","This profile is not present in the current snapshot.");return}
+   heading("Life story",p.name+" · Permanent identity");
+   main.append(pixelCard(model,p,true));
+  }else heading("Page not found","Choose a page from the navigation.");
+ }catch(error){console.error("Unable to render observatory",error);main.replaceChildren(el("h1","Observatory unavailable"),el("p","The snapshot could not be displayed."))}
+}
+try{model=validate(fixture);window.addEventListener("hashchange",render);render()}
+catch(error){console.error("Snapshot validation failed",error);main.replaceChildren(el("h1","Snapshot rejected"),el("p","No unverified data will be displayed."))}
