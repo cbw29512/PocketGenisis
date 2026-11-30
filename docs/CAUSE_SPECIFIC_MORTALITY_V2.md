@@ -3,8 +3,24 @@
 ## Definition of done
 Every deceased mortal has exactly one immutable underlying cause, a time and location, and recorded mechanism evidence; contributing conditions are separate. New worlds can die from any implemented exposure or disease, not just resource depletion or aging. No population target, scripted death count, or forced extinction. Preserve all original death records and their rule revision; never relabel a past death as a specific disease without evidence. Founders remain immortal per existing contract. Only qualified, versioned mechanics enter a physical-device build.
 
-## Data schema and state
-Keep legacy cause IDs 1–6 unchanged (starvation, dehydration, old_age, childbirth, disease, parental_childbirth). Extend via explicitly versioned registry, never reinterpret IDs. Proposed new underlying categories: specific infectious illness (viral/bacterial/parasitic/fungal or known fictional pathogen ID), congenital/neonatal disorder, nutritional deficiency, accidental injury (fall/drowning/burn/work injury/other), interpersonal violence/conflict, animal attack/envenomation, thermal exposure, smoke/toxin, disaster injury, old age, undetermined. Separate cause family, specific subtype, mechanism/source ID, age_ticks, death_tick, tile, initiating_event_id, contributing conditions, and rule revision. Multiple contributors do not increment death count. Pregnancy loss and fatal delivery without evidence of live birth are separate reproductive outcomes, not infant mortality denominators. No unsupported chronic-disease names or fabricated injuries: implementation must produce a mechanism first. Use broad unknown subtype when necessary. Existing six cause labels remain accurate legacy evidence.
+## Data schema and state — simplified public categories
+
+Owner direction: simple but all-encompassing. Use the smallest useful set of mutually exclusive public causes; detailed disease diagnoses and injury subtypes are not required.
+
+| Public cause | Coverage |
+|---|---|
+| Old age | Reference adult lifespan threshold and increasing age-related risk |
+| Disease | Infectious, noninfectious and congenital illness, without individual medical diagnoses |
+| Starvation | Fatal food shortage or malnutrition |
+| Dehydration | Fatal water shortage |
+| Accident | Background accidental injury and unintended activity-related injury |
+| Violence | Fatal interpersonal attack or conflict |
+| Animal attack | Fatal wildlife encounter, bite or venom |
+| Environmental hazard | Extreme temperatures, smoke, toxins and natural disasters |
+| Reproductive complications | Pregnancy, childbirth and neonatal complications |
+| Undetermined | Genuine missing or insufficient cause evidence; not a random death mechanism |
+
+Preserve legacy cause IDs 1–6 and existing labels in historical records. Both legacy childbirth causes roll up into reproductive complications for aggregate presentation. Extend the versioned registry without reinterpreting existing IDs. Store one underlying cause, death tick, age, location and mechanism evidence; use existing event references and rule provenance where available. Optional detail can describe an observed event (e.g. flood or fall), but do not add a separate death category for every event. Attribute a death to the mechanism that actually caused it, without double counting. Do not invent specific events for background accidents. Pregnancy loss and fatal delivery without confirmed live birth remain distinct reproductive outcomes in denominators. Unknown causes must be visible rather than silently recategorized. Founders remain exempt from mortal death risk.
 
 ## Age rule — owner revision, 2026-11-30
 
