@@ -1,6 +1,6 @@
-import {startTicker} from "./ticker.mjs";
+import {mountWorldSource,sourceMode} from "./world_source.mjs";
 import {treeView} from "./tree_view.mjs";
-import {followResearch} from "./research_follow.mjs";
+
 import {awardsSection} from "./award_cards.mjs";
 import {createFollower} from "./follow.mjs";
 import {fixture} from "./data.mjs";
@@ -8,6 +8,7 @@ import {validate,directory,years,profileRoute,pageOf} from "./model.mjs";
 import {el,link,pixelCard} from "./cards.mjs";
 const main=document.getElementById("main");
 const publicMode=document.body.hasAttribute("data-public-observatory");
+const mode=publicMode?sourceMode(location.search):"preview";
 let model;
 const directoryState={true:{query:"",sort:"name",page:1},false:{query:"",sort:"name",page:1}};
 function heading(title,subtitle){main.append(el("h1",title),el("p",subtitle,"intro"))}
@@ -24,10 +25,10 @@ function home(){
   for(const [label,value] of [["World year",years(model.data.tick,model.data)],["Living",directory(model,true).length],["Remembered",directory(model,false).length],["First discoveries",new Set(model.data.events.filter(e=>e.type==="discovery").map(e=>e.technology_id)).size]]){
    const m=el("div");m.append(el("strong",value),el("span",label));metrics.append(m);
   }
-  main.append(metrics);
+  if(!publicMode)main.append(metrics);
  }else{
   const waiting=el("section",null,"record");
-  waiting.append(el("h2","Detailed research records are on their way"),el("p","This observatory is in its public test phase. The live ticker shows population totals. Individual histories will appear after the first aligned research snapshot arrives."));
+  waiting.append(el("h2",mode==="elecrow"?"Awaiting physical Elecrow records":"Detailed research records are on their way"),el("p",mode==="elecrow"?"The physical device has its own test-world identity. No NucBox records will be shown here.":"The live ticker shows population totals. Individual histories appear after the first aligned research snapshot arrives."));
   main.append(waiting);
  }
  explanation();
@@ -103,7 +104,7 @@ function render(){
   for(const a of document.querySelectorAll("nav a")){if(a.hash==="#"+route)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
   if(route==="home"||route==="main")home();
   else if(route==="about"){explanation();}
-  else if(!model){heading("Awaiting detailed research records","Individual research records are not available yet. Learn about the experiment on the home page.");main.append(link("About PocketGenesis","#about","card-link"));}
+  else if(!model){heading(mode==="elecrow"?"Awaiting physical Elecrow records":"Awaiting detailed research records","Individual records for this world are not available yet. Learn about the experiment on the home page.");main.append(link("About PocketGenesis","#about","card-link"));}
   else if(route==="alive")listing(true);
   else if(route==="deceased")listing(false);
   else if(route==="hall")fame();
@@ -152,11 +153,11 @@ trialFile.addEventListener("change",async()=>{
 });
 document.getElementById("fixture-reset").addEventListener("click",()=>{stopFollow();++importGeneration;trialFile.value="";setSnapshot(fixture);importStatus.textContent="Sample world restored"});
 try{if(publicMode){
- const ticker=document.getElementById("research-ticker");ticker.hidden=false;startTicker(ticker);
+ const ticker=document.getElementById("research-ticker");
  document.querySelector(".wrap.controls").hidden=true;
  document.querySelector(".wrap.controls").style.display="none";
- document.querySelector(".foot small").textContent="Public research observatory · Detailed snapshots";
+ document.querySelector(".foot small").textContent=mode==="elecrow"?"Physical Elecrow · Observed RAM trial reports":"Public research observatory · Detailed snapshots";
  document.querySelector(".test-banner").textContent="TEST CIVILIZATION · Awaiting detailed research records";
- render();followResearch({apply:setSnapshot,status:message=>{document.querySelector(".test-banner").textContent=message}}).start();
+ render();mountWorldSource({mode,root:ticker,apply:setSnapshot,status:message=>{document.querySelector(".test-banner").textContent=message}});
 }else setSnapshot(fixture);document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus()});window.addEventListener("hashchange",()=>{render();main.focus()});render()}
 catch(error){console.error("Snapshot validation failed",error);main.replaceChildren(el("h1","Snapshot rejected"),el("p","No unverified data will be displayed."))}
