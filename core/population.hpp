@@ -152,15 +152,18 @@ inline bool valid_gestations(const World& w) noexcept {
     }
     return true;
 }
-inline bool valid_population(const World& w) noexcept {
+namespace detail {
+// A verified index uses zero for absent, a 1-based live slot, or an archived slot.
+inline constexpr std::uint16_t archived_identity=0x8000;
+using PopulationIndex=std::array<std::uint16_t,history_capacity>;
+inline bool valid_population_indexed(const World& w,PopulationIndex& index) noexcept {
     if(w.descendant_count>descendant_capacity || w.archive_count>history_capacity ||
        w.descendant_count+w.archive_count>history_capacity ||
        w.next_citizen_id!=w.descendant_count+w.archive_count+3) return false;
     // Every access is bounded by next_citizen_id, checked against the
     // combined record count above. Clear only that reachable prefix.
     // The remaining scratch is never read; preserve all genealogy checks.
-    constexpr std::uint16_t archived=0x8000;
-    std::array<std::uint16_t,history_capacity> index;
+    constexpr auto archived=archived_identity;
     std::fill_n(index.begin(),w.descendant_count+w.archive_count,std::uint16_t{0});
     auto identity=[&](const Citizen& c,std::uint16_t entry) {
         if(c.id<3||c.id>=w.next_citizen_id||!valid_pair(c.parent1,c.parent2)||
@@ -203,4 +206,12 @@ inline bool valid_population(const World& w) noexcept {
         if(!valid_genealogy(w.archive[i].citizen,w.archive[i].death_tick,w.next_citizen_id,lookup)) return false;
     return valid_gestations(w);
 }
+} // namespace detail
+
+// Public validator remains strict for untrusted worlds and checkpoint admission.
+inline bool valid_population(const World& w) noexcept {
+    detail::PopulationIndex index;
+    return detail::valid_population_indexed(w,index);
+}
+
 } // namespace genesis
