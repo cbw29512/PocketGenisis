@@ -27,14 +27,18 @@ int main(){
     assert(progress_mortal(w,job,p,first).kind==EventKind::none&&job.work==0);
     // Compact the active array as if another citizen died.
     w.descendants[0]=w.descendants[1];w.descendant_count=1;
+    // Choose a deterministic stream state with an admitted success, without
+    // consuming the world's stream during fixture selection.
+    for(std::uint64_t seed=0;;++seed){
+        Rng probe{seed};std::uint32_t roll{};probe.bounded(100,roll);
+        if(roll<chance(w.descendants[0],fire,w.tick)){w.streams[research].state=seed;break;}
+    }
     Event result{};
     for(unsigned i=0;i<work_required;++i){++w.tick;result=progress_mortal(w,job,p,first);}
     assert(!job.active);
     assert(result.founder==4);
-    assert(result.kind==EventKind::discovered||result.kind==EventKind::failed);
-    if(result.kind==EventKind::discovered){
-        assert(first[fire].founder==4&&p.book.contains(stable_id(fire)));
-    }else assert(!first[fire].founder&&!p.book.contains(stable_id(fire)));
+    assert(result.kind==EventKind::discovered);
+    assert(first[fire].founder==4&&p.book.contains(stable_id(fire)));
     assert(begin_mortal(w,job,p,stable_id(stone_tools)).kind==EventKind::started);
     w.descendant_count=0;++w.tick;
     assert(progress_mortal(w,job,p,first).kind==EventKind::abandoned&&!job.active);
@@ -45,5 +49,13 @@ int main(){
     const auto before=tile.stone;
     assert(begin_mortal(w,job,full,stable_id(stone_tools)).kind==EventKind::none);
     assert(tile.stone==before);
+    // A paid failure does not create knowledge or a first-discovery record.
+    assert(begin_mortal(w,job,p,stable_id(stone_tools)).kind==EventKind::started);
+    for(std::uint64_t seed=0;;++seed){
+        Rng probe{seed};std::uint32_t roll{};probe.bounded(100,roll);
+        if(roll>=chance(w.descendants[0],stone_tools,w.tick)){w.streams[research].state=seed;break;}
+    }
+    for(unsigned i=0;i<work_required;++i){++w.tick;result=progress_mortal(w,job,p,first);}
+    assert(result.kind==EventKind::failed&&!first[stone_tools].founder&&!p.book.contains(stable_id(stone_tools)));
     std::cout<<"Mortal research: stable ownership, prerequisites, costs, compaction and death verified\n";
 }
