@@ -8,6 +8,32 @@ concurrency:
   group: elecrow-observer-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  genesis-trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install PlatformIO
+        run: python -m pip install platformio==6.1.18
+      - name: Compile integrated trial (no upload)
+        timeout-minutes: 15
+        run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_genesis_trial -v
+      - name: Stage verified build outputs
+        run: |
+          set -euo pipefail
+          mkdir -p trial-firmware
+          cp benchmarks/elecrow/.pio/build/elecrow_s3_genesis_trial/{firmware,bootloader,partitions}.bin trial-firmware/
+          cp "$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin" trial-firmware/
+          git rev-parse HEAD > trial-firmware/source-revision.txt
+          (cd trial-firmware && sha256sum *.bin > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elecrow-genesis-trial-${{ github.sha }}
+          path: trial-firmware/
+          if-no-files-found: error
   firmware:
     runs-on: ubuntu-latest
     timeout-minutes: 30

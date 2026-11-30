@@ -4,7 +4,13 @@
 #include "observer_summary.hpp"
 #endif
 #include <lgfx/v1/touch/Touch_GT911.hpp>
+#ifdef PG_ELECROW_GENESIS_TRIAL
+#include "../../tools/lab_pixel_identity.hpp"
+#endif
 namespace genesis::observer {
+#ifdef PG_ELECROW_GENESIS_TRIAL
+inline const lab::identity::Registry* trial_names=nullptr;
+#endif
 // Only observer state: selected stable ID and last rendered hit targets.
 // Never modify a Citizen or call a simulation tick from touch handling.
 class Inspection {
@@ -105,15 +111,24 @@ public:
             lcd.setCursor(8,8);lcd.setTextColor(white,black);
             if(!c) lcd.print("No longer living");
             else {
+#ifdef PG_ELECROW_GENESIS_TRIAL
+                const auto* name=trial_names?trial_names->find(c->id):nullptr;
+                if(name)lcd.printf("%s%s #%llu",name->given.c_str(),name->namesake?" Jr.":"",(unsigned long long)c->id);
+                else lcd.printf("Pixel %llu",(unsigned long long)c->id);
+#else
                 if(c->id==1||c->id==2)
                     lcd.printf("Founder %llu",static_cast<unsigned long long>(c->id));
                 else lcd.printf("Pixel %llu",static_cast<unsigned long long>(c->id));
+#endif
                 lcd.setTextSize(1);
                 lcd.setCursor(8,34);lcd.printf("Position %u,%u  Health %u",unsigned(c->x),unsigned(c->y),unsigned(c->health));
                 lcd.setCursor(8,50);lcd.printf("Hunger %u  Thirst %u  Fatigue %u",unsigned(c->hunger),unsigned(c->thirst),unsigned(c->fatigue));
                 lcd.setCursor(8,66);lcd.printf("Life stage %u  Activity %u",unsigned(life_stage(*c,s.world.tick)),unsigned(c->action));
                 lcd.setCursor(8,82);lcd.printf("Parents %llu / %llu",static_cast<unsigned long long>(c->parent1),static_cast<unsigned long long>(c->parent2));
                 lcd.setCursor(8,98);lcd.printf("Purpose %u  Reproductive drive %u",unsigned(c->purpose),unsigned(c->reproductive_drive));
+#ifdef PG_ELECROW_GENESIS_TRIAL
+                lcd.setCursor(8,114);lcd.printf("Age: %llu years%s",(unsigned long long)((s.world.tick-c->birth_tick)/ticks_per_year),c->id<=2?" (immortal)":"");
+#endif
             }
             lcd.setTextSize(1);lcd.setCursor(8,152);lcd.print("Tap this panel to close");
         }

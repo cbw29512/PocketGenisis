@@ -4,7 +4,13 @@
 // Read-only display facade. The storage runtime owns all simulation state.
 namespace genesis::observer {
 class PersistentView {
+#ifdef PG_ELECROW_GENESIS_TRIAL
+    // Keep RGB driver/control object in static internal memory; the large
+    // read-only observer cache may still be allocated in external PSRAM.
+    GenesisPanel& lcd_;
+#else
     GenesisPanel lcd_;
+#endif
     Inspection inspection_;
     MapPainter map_;
     bool ready_{};
@@ -12,6 +18,22 @@ class PersistentView {
     std::uint32_t last_frame_{};
     bool overview_was_open_{},citizen_was_open_{};
 public:
+#ifdef PG_ELECROW_GENESIS_TRIAL
+    explicit PersistentView(GenesisPanel& panel) noexcept : lcd_(panel) {}
+    // Explicit pre-world diagnostic: no simulation or storage access.
+    void test_colors(){
+        if(!ready_)return;
+        constexpr std::uint16_t colors[]={rgb(255,0,0),rgb(0,255,0),rgb(0,0,255),rgb(255,255,255)};
+        constexpr const char* labels[]={"RED","GREEN","BLUE","WHITE"};
+        for(unsigned i=0;i<4;++i){
+            lcd_.fillScreen(colors[i]);
+            Serial.printf("LCD_TEST %s\n",labels[i]);
+            delay(1500);
+        }
+        status("RAM trial. USB N starts Year 0.");
+        Serial.println("LCD_TEST_COMPLETE");
+    }
+#endif
     unsigned ticks_per_second() const noexcept {return inspection_.ticks_per_second();}
     bool take_reset() noexcept {return inspection_.take_reset();}
     void save_status(const SaveStatus& saved) noexcept {inspection_.save_status(saved);}

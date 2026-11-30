@@ -1,0 +1,115 @@
+"""Export a completed experimental world to a local read-only JSON snapshot."""
+import argparse
+import json
+import logging
+import os
+import re
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import UUID
+
+from observatory_evidence import SPECIES, directory, final_row, hall_of_fame, metrics, uint
+
+WORLD = ("living", "peak", "births", "deaths", "pregnancies", "under2_deaths",
+         "starvation", "dehydration", "old_age", "childbirth", "disease",
+         "parental_childbirth", "infants", "children", "adolescents", "adults",
+         "elders", "food", "water", "wildlife", "fish", "discoveries")
+ECONOMY = ("completed_sites", "huts", "fields", "stored_food", "food_deposited",
+           "food_withdrawn", "food_spoiled", "crop_harvests", "crop_food",
+           "crop_water", "crop_distributed", "irrigation_water", "managed_animals",
+           "livestock_meat")
+OPTIONAL = ("mortal_farm_tasks", "observed_farm_lessons", "seed_delivered",
+            "reserve_target", "drying_pending", "dried_food", "drying_fuel",
+            "portable_gathered_food", "portable_consumed_food", "portable_spoiled_food")
+
+
+def build_snapshot(folder, world_id, revision=None):
+    world_id = str(UUID(world_id))
+    marker = folder.parent.parent / "source-revision.txt"
+    if marker.exists():
+        recorded = marker.read_text().strip()
+        if revision and revision != recorded:
+            raise ValueError("Revision does not match recorded run")
+        revision = recorded
+    if not revision or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Exact source revision required")
+    if (folder / "exit-code.txt").read_text().strip() != "0":
+        raise ValueError("Run did not exit successfully")
+    final = final_row(folder / "world.csv", (*WORLD, "status", "accepted_seed"))
+    if final["status"] != "complete":
+        raise ValueError("Only completed civilization runs are supported")
+    tick = uint(final["tick"], "tick")
+    summary = metrics(final, WORLD)
+    economy = metrics(final_row(folder / "world.services.csv", ECONOMY, tick),
+                      ECONOMY, OPTIONAL)
+    ecological = metrics(final_row(folder / "world.ecology.csv", SPECIES, tick), SPECIES)
+    if sum(ecological[k] for k in SPECIES[:-1]) != summary["wildlife"] or ecological["fish"] != summary["fish"]:
+        raise ValueError("Ecology does not reconcile with world snapshot")
+    if summary["births"] + 2 != summary["living"] + summary["deaths"]:
+        raise ValueError("Population does not reconcile")
+    people = directory(folder / "world.pixels.csv", tick, summary)
+    hall = hall_of_fame(folder / "world.hall.csv", tick, people, summary["discoveries"])
+    return {
+        "manifest": {
+            "schema_version": 1, "world_id": world_id, "naming_version": 1,
+            "rules_revision": revision, "tick": tick, "ticks_per_year": 43200,
+            "snapshot_id": f"{world_id}:{tick}",
+            "published_at_utc": datetime.now(timezone.utc).isoformat(),
+            "status": "ended", "world_kind": "experimental",
+            "qualified_history_scope": "complete_bounded_lab_run",
+            "accepted_seed": str(uint(final["accepted_seed"], "seed", (1 << 64) - 1)),
+        },
+        "summary": summary, "economy": economy, "ecology": ecological,
+        "pixels": sorted(people.values(), key=lambda p: int(p["pixel_id"])),
+        "hall_of_fame": hall,
+    }
+
+
+def publish(snapshot, output):
+    # A failed validation or write never destroys the last valid publication.
+    if output.suffix != ".json":
+        raise ValueError("Destination must be a JSON file")
+    if output.exists():
+        previous = json.loads(output.read_text())["manifest"]
+        current = snapshot["manifest"]
+        if (previous["world_id"] != current["world_id"] or
+                previous["rules_revision"] != current["rules_revision"] or
+                previous["tick"] > current["tick"]):
+            raise ValueError("Refusing different world/revision or older tick")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                         dir=output.parent, delete=False) as file:
+            temp = Path(file.name)
+            json.dump(snapshot, file, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
+            file.write("\n")
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temp, output)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--world-id", required=True)
+    parser.add_argument("--revision")
+    args = parser.parse_args()
+    try:
+        snapshot = build_snapshot(args.run, args.world_id, args.revision)
+        publish(snapshot, args.output)
+        logging.info("Published experimental tick=%s to %s",
+                     snapshot["manifest"]["tick"], args.output)
+    except Exception:
+        logging.exception("Snapshot rejected; previous publication retained")
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    main()

@@ -1,5 +1,6 @@
 #pragma once
 #include "population.hpp"
+#include "survival_priority.hpp"
 #ifdef PG_AGE_NUTRITION_PROBE
 #include "age_nutrition.hpp"
 #endif
@@ -49,7 +50,7 @@ inline bool consume_resource(World& w,Citizen& recipient,int x,int y,bool water)
     return true;
 }
 inline bool consume_need(World& w,Citizen& recipient,int x,int y) noexcept {
-    return consume_resource(w,recipient,x,y,recipient.thirst>=recipient.hunger);
+    return consume_resource(w,recipient,x,y,priority::water_first(recipient));
 }
 // Optional local food reserve policy; default paths have identical behavior.
 struct NoReserveFood {
@@ -68,11 +69,25 @@ inline bool consume_with_reserve(World& w,Citizen& recipient,
                                  const Citizen& provider,
 #endif
                                  bool water,const Food& reserve) noexcept {
+#if defined(PG_PORTABLE_SUPPLIES_PROBE) && defined(PG_PORTABLE_USE_FIRST_PROBE)
+    // Consume carried supplies before harvesting, hunting or fishing.
+    // take() performs the sole debit, expiry and shared-supply accounting.
+    if(portable::take(w,recipient,provider,water)){
+        satisfy_need(recipient,water);return true;
+    }
+#endif
+#ifdef PG_RESERVE_GOAL_PROBE
+    // Draw down usable local reserves before collecting fresh food when
+    // the store is in its consumption phase. The policy enforces locality.
+    if(!water&&reserve(w,recipient,provider)){
+        reserve.after_food(w,recipient,provider);return true;
+    }
+#endif
     if(!water&&preferred_food(w,recipient,provider,reserve)) {
         reserve.after_food(w,recipient,provider);return true;
     }
     if(!consume_resource(w,recipient,provider.x,provider.y,water)){
-#ifdef PG_PORTABLE_SUPPLIES_PROBE
+#if defined(PG_PORTABLE_SUPPLIES_PROBE) && !defined(PG_PORTABLE_USE_FIRST_PROBE)
         if(portable::take(w,recipient,provider,water)){
             satisfy_need(recipient,water);return true;
         }
@@ -221,7 +236,7 @@ inline bool give_care(World& w,Citizen& parent,Citizen* child,const Food& reserv
        urgent_need(parent)||parent.health<50||
 #endif
        distance_between(parent,*child)>1) return false;
-    const bool water=child->thirst>=child->hunger;
+    const bool water=priority::water_first(*child);
     if(!consume_with_reserve(w,*child,parent,water,reserve)) {
 #ifdef PG_INFANT_CARE_PROBE
         // If the primary resource is absent, meet the other urgent need.

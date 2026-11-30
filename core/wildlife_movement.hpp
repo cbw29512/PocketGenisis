@@ -1,6 +1,9 @@
 #pragma once
 // Included by wildlife.hpp after the state and transaction declarations.
 
+#ifdef PG_WILDLIFE_MOVEMENT_BUDGET_PROBE
+#include "wildlife_budget_movement.hpp"
+#endif
 namespace genesis::wildlife {
 // Local food score: vegetation for grazers, living prey for predators.
 // Subtract existing competition; the moving group is excluded at its origin.
@@ -8,6 +11,9 @@ inline unsigned support(const World& w,const Wildlife& state,std::size_t i,
                         std::size_t k,bool origin,bool prey_avoidance=false) noexcept {
     if(state.developed[i]) return 0;
     const auto& t=state.tiles[i];const auto& resource=w.tiles[i];
+#ifdef PG_WILDLIFE_MOVEMENT_BUDGET_PROBE
+    return budget::movement_support(t,resource,k,origin,prey_avoidance);
+#else
     unsigned grazers=0;
     for(std::size_t j=0;j<wolf;++j) grazers+=t.count[j];
     unsigned food=k<wolf?unsigned(resource.food):grazers;
@@ -19,6 +25,7 @@ inline unsigned support(const World& w,const Wildlife& state,std::size_t i,
     if(prey_avoidance&&k<wolf) demand+=2u*(unsigned(t.count[wolf])+t.count[bear]);
     const auto available=std::min(food,unsigned(resource.water));
     return available>demand?available-demand:0;
+#endif
 }
 // One checkerboard color can move to the other per pulse. This ensures each
 // group moves at most one tile without an additional map-sized scratch array.
@@ -50,7 +57,12 @@ inline void migrate(const World& w,Wildlife& state,Totals& out,bool prey_avoidan
                 // Evacuate even if the destination is food-poor. Feeding
                 // and mortality resolve after movement, not during transfer.
                 const auto moved=std::min({unsigned(from.count[k]),room,built?room:score});
-                from.count[k]-=moved;dest+=moved;out.migrated+=moved;
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+                condition::move(from,state.tiles[best],k,moved);
+#else
+                from.count[k]-=moved;dest+=moved;
+#endif
+                out.migrated+=moved;
             }
         }
     }

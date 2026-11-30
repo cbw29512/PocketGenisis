@@ -17,8 +17,12 @@ enum Tech : std::uint8_t { fire,stone_tools,shelter,cooking,food_storage,
 #ifdef PG_MANURE_PROBE
     soil_amendment,
 #endif
+#ifdef PG_FOOD_DRYING_PROBE
+    heat_drying,
+#endif
     tech_count };
 using Mask=std::uint16_t;
+static_assert(tech_count<=16,"technology mask capacity");
 inline constexpr Mask tech_bit(Tech t) noexcept {return static_cast<Mask>(1u<<t);}
 struct Rule {
     const char* name;
@@ -42,6 +46,9 @@ inline constexpr std::array<Rule,tech_count> rules{{
 #endif
 #ifdef PG_MANURE_PROBE
     ,{"Soil amendment",static_cast<Mask>(tech_bit(farming)|tech_bit(husbandry)),1,1,2,40}
+#endif
+#ifdef PG_FOOD_DRYING_PROBE
+    ,{"Heat-assisted drying",static_cast<Mask>(tech_bit(fire)|tech_bit(food_storage)),2,0,2,45}
 #endif
 }};
 inline constexpr unsigned work_required=30;

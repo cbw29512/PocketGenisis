@@ -1,6 +1,9 @@
 #pragma once
 #include "terrain_resources.hpp"
 #include "freshwater.hpp"
+#ifdef PG_LUSH_FOUNDING_PROBE
+#include "land_water.hpp"
+#endif
 
 namespace genesis::world_admission {
 // Creation-only candidate. These minima qualify starting diversity,
@@ -98,14 +101,39 @@ inline Selection generate_candidate(World& w,terrain_probe::State& terrain,
         terrain_resources::generate(minerals,terrain,candidate);
         terrain_resources::initialize_stocks(w,terrain);
         wildlife::initialize(wild,candidate);
+#ifdef PG_ROOTED_FORAGE_PROBE
+        // Separate initial rooted biomass, seeded by the existing biome stock.
+        for(std::size_t i=0;i<wild.tiles.size();++i)
+            wild.tiles[i].forage_stock=std::min(wildlife::forage::limit,unsigned(w.tiles[i].food));
+#endif
 #ifdef PG_HABITAT_ECOLOGY_PROBE
         const wildlife::TerrainHabitat habitat{terrain};
         for(std::size_t i=0;i<wild.tiles.size();++i)
             for(std::size_t k=0;k<wildlife::species_count;++k)
                 if(!habitat(i,k))wild.tiles[i].count[k]=0;
 #endif
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        // Healthy founding cohorts begin with existing body reserves.
+        for(auto& t:wild.tiles)for(std::size_t k=0;k<wildlife::species_count;++k){
+            const auto need=t.count[k]*wildlife::budget::weights[k];
+            t.food_reserve[k]=need*wildlife::condition::food_pulses;
+            t.water_reserve[k]=need*wildlife::condition::water_pulses;
+        }
+#endif
         if(network) {
             hydrology::generate(*network,terrain);
+#ifdef PG_LUSH_FOUNDING_PROBE
+            // Mature, unharvested founding landscape. Populate finite
+            // storage from existing capacities, never repeat on reload.
+            for(std::size_t i=0;i<w.tiles.size();++i){
+                const auto& cell=terrain.cells[i];
+                const auto& p=terrain_resources::profiles[unsigned(cell.biome)];
+                auto& t=w.tiles[i];
+                t.food=p.food;t.wood=p.wood;
+                t.water=land_water::supply(cell.moisture,network->cells[i].runoff).capacity;
+                wild.tiles[i].forage_stock=p.food;
+            }
+#endif
             freshwater::initialize(fish,w,*network);
         } else freshwater::initialize(fish,terrain);
         result.attempts=n+1;

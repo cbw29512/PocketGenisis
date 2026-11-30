@@ -3,6 +3,12 @@
 // generate terrain on new-world creation, then retain that same terrain.
 #include "terrain_resources.hpp"
 #include "regional_weather.hpp"
+#ifdef PG_DIFFUSE_LAND_WATER_PROBE
+#include "land_water.hpp"
+#ifdef PG_LAND_WATER_BUDGET_PROBE
+#include "water_budget.hpp"
+#endif
+#endif
 #include "livestock_integration.hpp"
 
 namespace genesis::terrain_renewal {
@@ -11,6 +17,12 @@ struct Policy {
     agriculture::Renewal crops;
     const wildlife::Wildlife& wild;
     const regional_weather::Cache* weather=nullptr;
+#ifdef PG_ROOTED_FORAGE_PROBE
+    wildlife::Wildlife* forage_state=nullptr;
+#endif
+#ifdef PG_DIFFUSE_LAND_WATER_PROBE
+    const hydrology::State* drainage=nullptr;
+#endif
 };
  #ifdef PG_HABITAT_ECOLOGY_PROBE
 inline wildlife::TerrainHabitat habitat_for(const Policy& p) noexcept {return {p.terrain};}
@@ -32,9 +44,55 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
         regional_weather::rates[0];
     // Natural caps constrain new production, never destroy transferred or
     // harvested stock already above a biome's natural carrying capacity.
-    if(policy.crops(i))
+#ifdef PG_ROOTED_FORAGE_PROBE
+    if(policy.forage_state&&policy.crops(i)&&!policy.wild.developed[i]){
+        auto& stock=policy.forage_state->tiles[i].forage_stock;
+        // Reuse current seasonal and weather-adjusted vegetation production.
+        auto amount=growth(food,regional_weather::modify(profile.food,conditions.food),tick,i);
+#ifdef PG_LUSH_FOUNDING_PROBE
+        // Existing winter browse candidate, now applied to rooted plants
+        // instead of creating human-edible food. Stock remains exhaustible.
+        if(!food){
+            using B=terrain_probe::Biome;
+            const auto b=policy.terrain.cells[i].biome;
+            const unsigned winter=b==B::forest?35:b==B::lowland?20:b==B::grassland?10:0;
+            amount=growth(1,regional_weather::modify(winter,conditions.food),tick,i);
+        }
+#endif
+        policy.forage_state->forage_grown+=wildlife::forage::renew(stock,profile.food,amount);
+    }
+#endif
+    if(policy.crops(i)) {
+#ifdef PG_WINTER_FORAGE_PROBE
+        // Coarse available forage proxy: evergreen browse and dormant
+        // plant foods remain available at a low rate in suitable habitats.
+        // This is ordinary capped production, not a protected food floor.
+        if(!food&&!policy.wild.developed[i]){
+            using B=terrain_probe::Biome;
+            const auto b=policy.terrain.cells[i].biome;
+            const unsigned winter_percent=b==B::forest?35:b==B::lowland?20:b==B::grassland?10:0;
+            p.food+=renew_stock(t.food,growth(1,regional_weather::modify(winter_percent,conditions.food),tick,i),profile.food);
+        }else
+#endif
         p.food+=renew_stock(t.food,growth(food,regional_weather::modify(profile.food,conditions.food),tick,i),profile.food);
+    }
+#ifdef PG_DIFFUSE_LAND_WATER_PROBE
+    const auto supply=land_water::supply(policy.terrain.cells[i].moisture,
+        policy.drainage?policy.drainage->cells[i].runoff:0);
+#ifdef PG_LAND_WATER_BUDGET_PROBE
+    // Existing weather index is a provisional proxy for dry-air losses,
+    // not measured evapotranspiration. The transaction conserves units.
+    const auto incoming=growth(water,regional_weather::modify(supply.recharge_percent,conditions.water),tick,i);
+    const auto evaporate=growth(1,100u-std::min(100u,conditions.water),tick,i);
+    const auto flux=water_budget::advance(t.water,supply.capacity,incoming,evaporate);
+    p.water+=flux.stored;p.water_incoming+=flux.incoming;
+    p.water_evaporated+=flux.evaporated;p.water_overflow+=flux.overflow;
+#else
+    p.water+=renew_stock(t.water,growth(water,regional_weather::modify(supply.recharge_percent,conditions.water),tick,i),supply.capacity);
+#endif
+#else
     p.water+=renew_stock(t.water,growth(water,regional_weather::modify(profile.water,conditions.water),tick,i),profile.water);
+#endif
     // Completed developments stop natural wood renewal. Wild habitat
     // restoration is a later explicit land-use/decay transaction.
     if(!policy.wild.developed[i])

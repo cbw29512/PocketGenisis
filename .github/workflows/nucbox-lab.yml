@@ -10,6 +10,7 @@ on:
       - 'tools/lab_regional_statistics.hpp'
       - 'tools/lab_disease_evidence.hpp'
       - 'tools/lab_ecology_evidence.hpp'
+      - 'tools/lab_nature_control.hpp'
       - 'core/**'
       - 'third_party/**'
       - '.github/workflows/nucbox-lab.yml'
@@ -32,6 +33,94 @@ jobs:
         run: python3 -m unittest discover -s lab -p test_historical_audit.py
       - name: Live demographic and disease evidence regression tests
         run: python3 -m unittest lab.test_report_demographics lab.test_audit_disease
+      - name: Verify wildlife resource-budget transactions
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_budget_test.cpp -o /tmp/wildlife-budget-test && /tmp/wildlife-budget-test
+      - name: Verify aquatic habitat separation
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/freshwater_habitat_test.cpp -o /tmp/freshwater-habitat-test && /tmp/freshwater-habitat-test
+      - name: Verify consistent wildlife movement units
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_budget_movement_test.cpp -o /tmp/wildlife-budget-movement-test && /tmp/wildlife-budget-movement-test
+      - name: Verify mobile species breeding clock
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_species_clock_test.cpp -o /tmp/wildlife-clock-test && /tmp/wildlife-clock-test
+      - name: Verify abundance-responsive prey selection
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_prey_switch_test.cpp -o /tmp/wildlife-prey-test && /tmp/wildlife-prey-test
+      - name: Verify winter forage renewal
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/winter_forage_test.cpp -o /tmp/winter-forage-test && /tmp/winter-forage-test
+      - name: Verify per-species population accounting in both experimental arms
+        run: python3 lab/run_species_audit.py /tmp/species-evidence --years 1 --seeds 43 --profiles clock --arms nature civilization --workers 2
+      - name: Verify diffuse land water supply
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/land_water_test.cpp -o /tmp/land-water-test && /tmp/land-water-test
+      - name: Verify finite water budget conservation
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/water_budget_test.cpp -o /tmp/water-budget-test && /tmp/water-budget-test
+      - name: Verify integrated water budget and species accounting
+        run: python3 lab/run_species_audit.py /tmp/water-budget-evidence --years 1 --seeds 43 --profiles waterbudget --arms nature civilization --workers 2
+      - name: Verify separate rooted forage and movement
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_rooted_forage_test.cpp -o /tmp/wildlife-forage-test && /tmp/wildlife-forage-test
+      - name: Verify integrated rooted forage and species accounting
+        run: python3 lab/run_species_audit.py /tmp/forage-evidence --years 1 --seeds 43 --profiles forage --arms nature civilization --workers 2
+      - name: Verify cohort reserves and migration
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_condition_test.cpp -o /tmp/wildlife-condition-test && /tmp/wildlife-condition-test
+      - name: Verify lush founding and cohort accounting
+        run: python3 lab/run_species_audit.py /tmp/lush-evidence --years 1 --seeds 43 --profiles condition lush --arms nature civilization --workers 4
+      - name: Verify wildlife drinking and maintenance priority
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_water_access_test.cpp -o /tmp/wildlife-access-test && /tmp/wildlife-access-test
+      - name: Verify integrated local water access
+        run: python3 lab/run_species_audit.py /tmp/access-evidence --years 1 --seeds 43 --profiles access --arms nature civilization --workers 2
+      - name: Verify wildlife escape from depleted terrain
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_escape_test.cpp -o /tmp/wildlife-escape-test && /tmp/wildlife-escape-test
+      - name: Verify integrated wildlife resource search
+        run: python3 lab/run_species_audit.py /tmp/escape-evidence --years 1 --seeds 43 --profiles escape --arms nature civilization --workers 2
+      - name: Verify daily demand with integrated ecological corrections
+        run: python3 lab/run_species_audit.py /tmp/daily-access-evidence --years 1 --seeds 43 --profiles dailyaccess --arms civilization --workers 2
+      - name: Verify juvenile maturation and recruitment
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_age_test.cpp -o /tmp/wildlife-age-test && /tmp/wildlife-age-test
+      - name: Verify integrated juvenile cohorts
+        run: python3 lab/run_species_audit.py /tmp/age-evidence --years 1 --seeds 43 --profiles age --arms nature civilization --workers 2
+      - name: Verify sparse nature endurance sampling
+        run: python3 lab/run_species_audit.py /tmp/sparse-evidence --years 1 --seeds 43 --profiles age --arms nature --sample-years 1 --workers 1
+      - name: Verify bounded predator encounters
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_encounter_test.cpp -o /tmp/wildlife-encounter-test && /tmp/wildlife-encounter-test
+      - name: Verify integrated predator encounter accounting
+        run: python3 lab/run_species_audit.py /tmp/encounter-evidence --years 1 --seeds 43 --profiles encounter --arms nature civilization --workers 2
+      - name: Verify integrated mortal farming and economic evidence
+        run: python3 lab/run_species_audit.py /tmp/farmers-evidence --years 20 --seeds 43 --profiles farmers --arms civilization --workers 1
+      - name: Verify demand-driven carried supply use
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/portable_use_first_test.cpp -o /tmp/portable-use-first-test && /tmp/portable-use-first-test
+      - name: Verify integrated demand-driven gathering
+        run: python3 lab/run_species_audit.py /tmp/usefirst-evidence --years 3 --seeds 43 --profiles usefirst --arms civilization --workers 1
+      - name: Verify reserve target and work release
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/food_reserve_goal_test.cpp -o /tmp/food-reserve-goal-test && /tmp/food-reserve-goal-test
+      - name: Verify integrated settlement reserve goal
+        run: python3 lab/run_species_audit.py /tmp/reservegoal-evidence --years 3 --seeds 43 --profiles reservegoal --arms civilization --workers 1
+      - name: Verify Rule of Three survival priority
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/survival_priority_test.cpp -o /tmp/survival-priority-test && /tmp/survival-priority-test
+      - name: Verify integrated survival priorities
+        run: python3 lab/run_species_audit.py /tmp/priority-evidence --years 3 --seeds 43 --profiles priority --arms civilization --workers 1
+      - name: Verify local agricultural apprenticeship
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/farm_apprenticeship_test.cpp -o /tmp/farm-apprenticeship-test && /tmp/farm-apprenticeship-test
+      - name: Verify integrated active learning
+        run: python3 lab/run_species_audit.py /tmp/apprentice-evidence --years 20 --seeds 43 --profiles apprentice --arms civilization --workers 1
+      - name: Verify paid food preservation and expiry
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/food_preservation_test.cpp -o /tmp/food-preservation-test && /tmp/food-preservation-test
+      - name: Verify integrated storage and drying candidates
+        run: python3 lab/run_species_audit.py /tmp/preservation-evidence --years 3 --seeds 43 --profiles batchstore drying --arms civilization --workers 2
+      - name: Verify communal food utilization
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/store_utilization_test.cpp -o /tmp/store-utilization-test && /tmp/store-utilization-test
+      - name: Verify integrated communal food use
+        run: python3 lab/run_species_audit.py /tmp/storeuse-evidence --years 3 --seeds 43 --profiles storeuse --arms civilization --workers 1
+      - name: Verify depleted farm recovery
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/farm_seed_supply_test.cpp -o /tmp/farm-seed-supply-test && /tmp/farm-seed-supply-test
+      - name: Verify integrated farm recovery
+        run: python3 lab/run_species_audit.py /tmp/farmrecovery-evidence --years 20 --seeds 43 --profiles farmrecovery --arms civilization --workers 1
+      - name: Verify Pixel names and Hall of Fame
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Itools tests/pixel_history_test.cpp -o /tmp/pixel-history-test && /tmp/pixel-history-test
+      - name: Verify observatory snapshot validation
+        run: python3 lab/test_observatory_snapshot.py
+      - name: Export actual experimental world for website contract
+        run: python3 lab/observatory_snapshot.py /tmp/farmrecovery-evidence/seed-43/lab-world-farmrecovery-civilization /tmp/observatory.json --world-id 11111111-1111-4111-8111-111111111111 --revision "$GITHUB_SHA"
+      - name: Verify annual senescence and cohort survivorship
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/annual_senescence_test.cpp -o /tmp/annual-senescence-test && /tmp/annual-senescence-test
+      - name: Verify integrated annual aging profile
+        run: python3 lab/run_species_audit.py /tmp/senescence-evidence --years 100 --seeds 43 --profiles senescence --arms civilization --workers 1
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
@@ -55,6 +144,12 @@ jobs:
           docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/paired:/results" --entrypoint /usr/local/bin/lab-world pocket-genesis-lab 42 120 60 natural /results/natural
           docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/paired:/results" --entrypoint /usr/local/bin/lab-world pocket-genesis-lab 42 120 60 grassland /results/grassland
           python3 lab/check_geography.py results/paired
+      - name: Compare matched nature-only and civilization founding state
+        run: |
+          mkdir -p results/ecology-control
+          docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/ecology-control:/results" --entrypoint /usr/local/bin/lab-world-equilibrium pocket-genesis-lab 43 43200 60 natural /results/nature nature-only > results/ecology-control/nature.csv
+          docker run --rm --network none --cpus=2 --memory=2g --read-only --cap-drop ALL --user "$(id -u):$(id -g)" -v "$PWD/results/ecology-control:/results" --entrypoint /usr/local/bin/lab-world-equilibrium pocket-genesis-lab 43 43200 60 natural /results/civilization > results/ecology-control/civilization.csv
+          python3 -c 'import csv,pathlib; p=pathlib.Path("results/ecology-control"); a=list(csv.DictReader((p/"nature.csv").open())); b=list(csv.DictReader((p/"civilization.csv").open())); assert all(a[0][k]==b[0][k] for k in ("accepted_seed","tick","food","water","wildlife","fish")); assert a[-1]["status"]==b[-1]["status"]=="complete"; assert a[-1]["tick"]==b[-1]["tick"]=="43200"; assert (p/"nature.ecology.csv").exists()'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

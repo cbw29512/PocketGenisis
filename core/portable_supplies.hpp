@@ -40,7 +40,7 @@ inline void expire(World& w,Citizen& c) noexcept {
         c.carried.food=0;c.carried.food_until=0;
     }
 }
-inline bool gather(World& w,Citizen& c) noexcept {
+inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
     if(c.action!=Action::idle||c.health<50||c.hunger>=12||c.thirst>=12||
        life_stage(c,w.tick)<LifeStage::adolescent||c.x>=width||c.y>=height)return false;
     expire(w,c);
@@ -49,13 +49,19 @@ inline bool gather(World& w,Citizen& c) noexcept {
     if(c.carried.water<carried_water_capacity&&t.water>local_surplus&&
        w.supplies.gathered_water<std::numeric_limits<std::uint64_t>::max()){
         --t.water;++c.carried.water;++w.supplies.gathered_water;
-    }else if(c.carried.food<food_capacity(c,w.tick)&&t.food>local_surplus&&
+    }else if(allow_food&&
+#ifdef PG_PORTABLE_USE_FIRST_PROBE
+             // Collect one near-term portion only when appetite has begun
+             // to rise. Never refill an unused batch simply because idle.
+             !c.carried.food&&c.hunger>=6&&
+#endif
+             c.carried.food<food_capacity(c,w.tick)&&t.food>local_surplus&&
              w.tick<=std::numeric_limits<std::uint64_t>::max()-perish_ticks&&
              w.supplies.gathered_food<std::numeric_limits<std::uint64_t>::max()){
         --t.food;++c.carried.food;++w.supplies.gathered_food;
         // Adding new food must not extend the older batch's shelf life.
         if(!c.carried.food_until)c.carried.food_until=w.tick+perish_ticks;
-#ifdef PG_SKILLS_PROBE
+#if defined(PG_SKILLS_PROBE) && !defined(PG_PORTABLE_USE_FIRST_PROBE)
         // The bonus is real additional harvesting, never invented stock.
         if(skills::yield_bonus(c.skills,skills::Id::gathering)&&
            c.carried.food<food_capacity(c,w.tick)&&t.food>local_surplus&&

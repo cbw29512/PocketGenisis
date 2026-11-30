@@ -6,6 +6,10 @@
 namespace genesis {
 struct Production {
     std::uint64_t food{}, water{}, wood{};
+#ifdef PG_LAND_WATER_BUDGET_PROBE
+    // Transient per-renewal fluxes; not new per-tile or persistent state.
+    std::uint64_t water_incoming{},water_evaporated{},water_overflow{};
+#endif
 };
 // Natural cap only limits new production; it does not destroy existing stock.
 inline unsigned renew_stock(std::uint16_t& stock,unsigned amount,unsigned cap=100) noexcept {
@@ -27,6 +31,18 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t,
     p.water+=renew_stock(t.water,water);
     p.wood+=renew_stock(t.wood,wood);
 }
+// Shared scheduled renewal, also used by isolated nature-only experiments.
+template<class Renewal>
+inline void renew_natural_stocks(World& w,Production& produced,const Renewal& renewal) noexcept {
+    if(w.tick%60)return;
+    constexpr unsigned food[]={2,2,1,0};
+    constexpr unsigned water[]={3,1,2,2};
+    constexpr unsigned wood[]={1,1,0,0};
+    const auto s=season(w);
+    for(std::size_t i=0;i<w.tiles.size();++i) {
+        renew_tile(w.tiles[i],produced,i,w.tick,food[s],water[s],wood[s],renewal);
+    }
+}
 // Optional observation only: phase boundaries are not saved state or rules.
 enum class TickPhase : std::size_t { survival, disease, mortality, lifecycle, renewal, count };
 // One authoritative tick; natural renewal happens after citizen consumption.
@@ -44,13 +60,7 @@ inline bool step_world_observed(World& w,Production& produced,const Validate& va
     update_lifecycle(w);
     observe(TickPhase::lifecycle);
     if(w.tick%60!=0) {observe(TickPhase::renewal);return true;}
-    constexpr unsigned food[]={2,2,1,0};
-    constexpr unsigned water[]={3,1,2,2};
-    constexpr unsigned wood[]={1,1,0,0};
-    const auto s=season(w);
-    for(std::size_t i=0;i<w.tiles.size();++i) {
-        renew_tile(w.tiles[i],produced,i,w.tick,food[s],water[s],wood[s],renewal);
-    }
+    renew_natural_stocks(w,produced,renewal);
     observe(TickPhase::renewal);
     return true;
 }

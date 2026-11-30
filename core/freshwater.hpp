@@ -1,6 +1,9 @@
 #pragma once
 #include "wildlife.hpp"
 #include "hydrology.hpp"
+#ifdef PG_AQUATIC_HABITAT_PROBE
+#include "freshwater_habitat.hpp"
+#endif
 namespace genesis::freshwater {
 // Accessible freshwater shoreline proxy, not an impassable water tile.
 inline constexpr unsigned fish_cap=8,forage_cap=32;
@@ -60,20 +63,49 @@ inline bool catch_one(State& s,std::size_t i) noexcept {
 // Share the terrestrial migration pattern: alternating checkerboard
 // origins, cardinal neighbors, strictly better local support, actual
 // bounded transfer. No moving fish through dry land or creating fish.
-inline unsigned support(const World& w,const State& s,std::size_t i,bool cold) noexcept {
+inline unsigned water_support(const World& w,std::size_t i,
+                              const hydrology::State* network=nullptr
+#ifdef PG_AQUATIC_HABITAT_PROBE
+                              ,const regional_weather::Cache* weather=nullptr
+#endif
+                              ) noexcept {
+#ifdef PG_AQUATIC_HABITAT_PROBE
+    if(network&&weather)return habitat::capacity(network->cells[i],weather->at(w.tick,i));
+#else
+    (void)network;
+#endif
+    return std::min<unsigned>(fish_cap,w.tiles[i].water/4);
+}
+inline unsigned support(const World& w,const State& s,std::size_t i,bool cold,
+                        const hydrology::State* network=nullptr
+#ifdef PG_AQUATIC_HABITAT_PROBE
+                        ,const regional_weather::Cache* weather=nullptr
+#endif
+                        ) noexcept {
     const auto& c=s.cells[i];
     if(!c.habitat) return 0;
     const auto forage=unsigned(c.forage)*(cold?3u:1u);
-    return std::min({fish_cap,unsigned(w.tiles[i].water)/4,forage});
+    return std::min(water_support(w,i,network
+#ifdef PG_AQUATIC_HABITAT_PROBE
+                                  ,weather
+#endif
+                                  ),forage);
 }
 inline void migrate(const World& w,State& s,bool cold,
                     const hydrology::State* network=nullptr) noexcept {
+#ifdef PG_AQUATIC_HABITAT_PROBE
+    const regional_weather::Cache weather{w.seed};
+#endif
     const auto color=(w.tick/600)%2;
     for(std::size_t i=0;i<s.cells.size();++i) {
         auto& from=s.cells[i];
         const auto x=i%width,y=i/width;
         if(!from.habitat||!from.fish||(x+y)%2!=color) continue;
-        const auto supported=support(w,s,i,cold);
+        const auto supported=support(w,s,i,cold,network
+#ifdef PG_AQUATIC_HABITAT_PROBE
+                                    ,&weather
+#endif
+                                    );
         // Threatened groups seek real refuge. Connected viable groups
         // may also recolonize an empty reach at breeding opportunities,
         // leaving a breeding-size source. No introduction from zero fish.
@@ -94,7 +126,11 @@ inline void migrate(const World& w,State& s,bool cold,
         const auto consider=[&](std::size_t j) noexcept {
             if(network&&!hydrology::connected(*network,i,j)) return;
             if((recolonize&&s.cells[j].fish)||(join&&!s.cells[j].fish)) return;
-            const auto limit=support(w,s,j,cold);
+            const auto limit=support(w,s,j,cold,network
+#ifdef PG_AQUATIC_HABITAT_PROBE
+                                    ,&weather
+#endif
+                                    );
             const auto occupied=unsigned(s.cells[j].fish);
             const auto free=limit>occupied?limit-occupied:0;
             if(free>room) {room=free;best=j;}
@@ -119,15 +155,21 @@ inline void pulse(const World& w,State& s,bool balanced=false,
     // One forage unit supports up to three fish per pulse in winter.
     const unsigned per_unit=cold?3u:1u;
     if(balanced) migrate(w,s,cold,network);
+#ifdef PG_AQUATIC_HABITAT_PROBE
+    const regional_weather::Cache weather{w.seed};
+#endif
     for(std::size_t i=0;i<s.cells.size();++i) {
         auto& c=s.cells[i];if(!c.habitat) continue;
         // Drinking-water stock is a habitat proxy, not an extra debit.
         // Fish consume actual separately tracked aquatic forage.
-        const auto water=w.tiles[i].water;
+        const auto supported=water_support(w,i,network
+#ifdef PG_AQUATIC_HABITAT_PROBE
+                                          ,&weather
+#endif
+                                          );
         const auto added=std::min<unsigned>(forage_cap-c.forage,
-                                           water>=12?rates[season(w)]:0);
+                                           supported>=3?rates[season(w)]:0);
         c.forage+=added;s.forage_grown+=added;
-        const auto supported=std::min<unsigned>(fish_cap,water/4);
         const auto wet=std::min(unsigned(c.fish),supported);
         const auto fed=std::min(wet,unsigned(c.forage)*per_unit);
         s.water_deaths+=c.fish-wet;s.food_deaths+=wet-fed;

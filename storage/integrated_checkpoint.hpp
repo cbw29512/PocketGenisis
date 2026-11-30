@@ -1,4 +1,9 @@
 #pragma once
+// Reject experimental ecology state/rules before serialization can
+// silently omit fields or restore a world under incompatible rules.
+#if defined(PG_WILDLIFE_ENCOUNTER_PROBE) || defined(PG_ROOTED_FORAGE_PROBE) || defined(PG_WILDLIFE_CONDITION_PROBE) || defined(PG_WILDLIFE_AGE_PROBE) || defined(PG_WILDLIFE_ACCESS_PROBE) || defined(PG_LAND_WATER_BUDGET_PROBE) || defined(PG_WILDLIFE_CAUSE_EVIDENCE) || defined(PG_WILDLIFE_ESCAPE_PROBE)
+#error "Experimental ecology requires explicit versioned checkpoint fields and replay qualification"
+#endif
 #ifdef PG_SKILLS_PROBE
 #error "Skills require versioned active and archive codec, migration and qualification"
 #endif
@@ -32,7 +37,7 @@
 #ifdef PG_SETTLED_FOUNDER_PROBE
 #error "Settled founder experiment requires separately qualified persistent rules"
 #endif
-#ifdef PG_PORTABLE_SUPPLIES_PROBE
+#if defined(PG_PORTABLE_SUPPLIES_PROBE) || defined(PG_PORTABLE_USE_FIRST_PROBE) || defined(PG_RESERVE_GOAL_PROBE) || defined(PG_SURVIVAL_PRIORITY_PROBE)
 #error "Portable supplies require a versioned citizen, world and archive schema"
 #endif
 #ifdef PG_RESOURCE_MEMORY_PROBE
@@ -43,6 +48,15 @@
 #endif
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
 #error "Exceptional falls require versioned checkpoint and material archive support"
+#endif
+#if defined(PG_FOOD_BATCH_PROBE) || defined(PG_FOOD_DRYING_PROBE) || defined(PG_STORE_USE_PROBE)
+#error "Age-aware food stores and drying require versioned persistence"
+#endif
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+#error "Farm recovery accounting requires versioned persistence"
+#endif
+#ifdef PG_ANNUAL_SENESCENCE_PROBE
+#error "Annual senescence requires qualified persistent rules version"
 #endif
 #ifdef PG_MORTAL_FARMING_PROBE
 #error "Mortal farming requires a qualified persistent rules and schema version"

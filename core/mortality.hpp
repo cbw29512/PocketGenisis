@@ -1,5 +1,8 @@
 #pragma once
 #include "disease.hpp"
+#ifdef PG_ANNUAL_SENESCENCE_PROBE
+#include "senescence.hpp"
+#endif
 #ifdef PG_DEPRIVATION_CLOCK_PROBE
 #include "deprivation.hpp"
 #endif
@@ -40,7 +43,11 @@ inline void update_mortality(World& w,const Recovery& recovery={}) noexcept {
         auto& c=w.descendants[i];
         const bool disease_death=c.health==0;
         const auto injury=disease_death?DeathCause::disease:heal(c,false);
+#ifdef PG_ANNUAL_SENESCENCE_PROBE
+        const bool expired=senescence::due(w.seed,c,w.tick);
+#else
         const bool expired=(w.tick-c.birth_tick)/ticks_per_year>=c.lifespan_years;
+#endif
         if(c.health==0||expired) {
             const auto cause=c.health!=0?DeathCause::old_age:
                 injury;
