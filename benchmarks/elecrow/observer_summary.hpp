@@ -78,6 +78,7 @@ public:
                 lcd.setTextSize(2);lcd.setCursor(48,110);lcd.print("Permanently erase this test world?");
                 lcd.setCursor(48,150);lcd.print("All citizens, history and checkpoints will be lost.");
                 lcd.setCursor(48,190);lcd.print("Other SD card files will not be touched.");
+#endif
                 lcd.setCursor(48,240);lcd.print(settings.reset_stage==1?"Continue to final confirmation.":"FINAL confirmation: deletion cannot be undone.");
                 lcd.fillRoundRect(48,376,302,44,5,settings.reset_stage==1?rgb(36,53,62):rgb(148,42,38));
                 lcd.fillRoundRect(450,376,302,44,5,settings.reset_stage==1?rgb(148,42,38):rgb(36,53,62));
@@ -161,7 +162,11 @@ public:
                 lcd.setCursor(60,272);lcd.print("Nuclear option");
             }
         }
+        #ifdef PG_ELECROW_GENESIS_TRIAL
+        line(30,48,310,58,"RAM trial - SD untouched");
+        #else
         line(30,48,310,58,"SD capacity: %.1f GB",(double)saved.card_bytes/1000000000.0);
+        #endif
         if(saved.generation)line(31,48,334,58,"Verified save #%llu | Tick %llu | Slot %c",
             (unsigned long long)saved.generation,(unsigned long long)saved.tick,saved.slot==0?'A':'B');
         else line(31,48,334,58,"No verified checkpoint");
