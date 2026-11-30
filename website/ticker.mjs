@@ -1,6 +1,8 @@
 import {validateTicker,tickerMetrics} from "./ticker_model.mjs";
 export function startTicker(root){
  const status=root.querySelector("[data-ticker-status]"),metrics=root.querySelector("[data-ticker-metrics]");
+ const note=root.querySelector("[data-ticker-explanation]");
+ if(note)note.textContent="Birth records include fatal deliveries. Age groups exclude the two immortal founders. Life stories may be updated at a slightly earlier observation.";
  let busy=false,last=null;
  function show(report){
   const s=validateTicker(report.snapshot);
