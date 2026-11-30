@@ -30,7 +30,7 @@ export function treeView(main,model,focusId=null){
  try{
   const index=buildLineage(model),make=p=>tile(model,index,p);
   main.append(el("h1","Tree of Life"),el("p","Explore recorded ancestors and descendants. Every family connection leads to the same permanent Pixel identity.","intro"));
-  if(!model.data.history_complete)main.append(el("p","Family records may be incomplete. Missing relatives are not evidence of extinction.","muted"));
+  if(!model.data.history_complete&&!model.data.identity_history_complete)main.append(el("p","Family records may be incomplete. Missing relatives are not evidence of extinction.","muted"));
   if(focusId){
    const focus=model.people.get(focusId);
    main.append(link("All family records →","#tree","family-link"));
