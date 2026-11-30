@@ -33,3 +33,6 @@ See [CONFIGURABLE_WORLDS.md](CONFIGURABLE_WORLDS.md). Standard rules remain unch
 
 ## Disaster, cultural memory and rediscovery — owner clarification
 [Hazard and archaeology contract](HAZARD_AND_ARCHAEOLOGY_CONTRACT.md) refines existing PX-31/47/48/52/53/58: independent statistical hazard occurrence, physical local exposure, capability-dependent mitigation, genuine surviving artifacts/records, changing historical-interest opportunities, and actual rediscovery/reconstruction. No calendar-era bonuses, guaranteed recovery, global knowledge from observer archives or numerical rates adopted without calibration. Existing launch scope preserved.
+
+## Living encyclopedia and everyday milestones
+[Living encyclopedia and incident journal](LIVING_ENCYCLOPEDIA.md) refines existing PX-37/40/47–53/55/64 and OBS-03/04. Preserve authentic everyday incidents and recipe, product and cultural firsts alongside major scientific and technological breakthroughs. Reuse shared physical transactions; no scripted inventions, fabricated news, per-tick history bloat or new release certification.
