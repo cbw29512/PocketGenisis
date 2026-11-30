@@ -69,6 +69,12 @@ try{
   await publicPage.getByRole("link",{name:"About the Experiment",exact:true}).click();
   await publicPage.getByRole("heading",{name:"What is PocketGenesis?"}).waitFor();
   assert.ok(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),"Public intro overflow");
+  await publicPage.getByRole("link",{name:"World Rules",exact:true}).click();
+  await publicPage.getByRole("heading",{name:"The laws of a little world."}).waitFor();
+  assert.match(await publicPage.locator("main").innerText(),/43,200/);
+  assert.match(await publicPage.locator("main").innerText(),/one point per distinct credited achievement/);
+  assert.equal(await publicPage.getByRole("link",{name:"Explore the source repository ↗"}).getAttribute("href"),"https://github.com/cbw29512/PocketGenisis");
+  assert.ok(await publicPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),"World Rules overflow");
   await publicPage.close();
   console.log("Browser checks passed",viewport);
  }
