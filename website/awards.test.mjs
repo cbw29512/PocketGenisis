@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {fixture} from "./data.mjs";
 import {validate} from "./model.mjs";
-import {annualAward,awardShowcase} from "./awards.mjs";
+import {annualAward,awardShowcase,annualArchive,personalHonors,decoratedPixels} from "./awards.mjs";
 
 const ids=award=>award.winners.map(r=>r.pixel.citizen_id);
 test("annual honors use the last completed world year",()=>{
@@ -49,4 +49,30 @@ test("new world with only founders never fabricates winners",()=>{
  assert.equal(annualAward(m).winners.length,0);
  assert.equal(annualAward(m).year,null);
  assert.ok(awardShowcase(m).every(r=>r.winners.length===0));
+});
+
+test("museum archive keeps all completed award years and personal supporting evidence",()=>{
+ const m=validate(fixture);
+ const archive=annualArchive(m);
+ assert.deepEqual(archive.map(a=>a.year),["86","85","82","81","72","47","35"]);
+ const tibias=m.people.get("147"),honors=personalHonors(m,tibias);
+ assert.deepEqual(honors.map(a=>a.year),["85","82","81"]);
+ assert.ok(honors.every(a=>a.event_ids.every(id=>m.events.get(id).subject_ids.includes("147"))));
+ assert.equal(decoratedPixels(m)[0].pixel.citizen_id,"147");
+ assert.equal(decoratedPixels(m)[0].count,3);
+ assert.equal(personalHonors(m,m.people.get("28")).length,2);
+});
+test("museum archive has no arbitrary 24-year ceiling and ignores empty years",()=>{
+ const a=structuredClone(fixture),p=a.people.find(p=>p.citizen_id==="147");
+ a.tick=String(130n*43200n);
+ p.observed_tick=a.tick;
+ for(let y=88;y<120;y++){
+  const id=String(y+1000);
+  a.events.push({event_id:id,tick:String(BigInt(y)*43200n),type:"achievement",title:"Recorded contribution",subject_ids:[p.citizen_id]});
+  p.accomplishments.push(id);
+ }
+ const archive=annualArchive(validate(a));
+ assert.equal(archive.length,39);
+ assert.equal(archive[0].year,"119");
+ assert.equal(archive.at(-1).year,"35");
 });
