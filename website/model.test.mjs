@@ -58,3 +58,10 @@ test("incomplete discovery history cannot produce an all-time winner",()=>{
  const a=structuredClone(fixture);a.people[4].technology_finds=null;
  assert.equal(hall(validate(a))[2].winners.length,0);
 });
+
+test("captured trial data remains explicitly test-only",()=>{
+ const a=structuredClone(fixture);a.sync_status="trial_snapshot";a.history_complete=false;
+ assert.equal(validate(a).data.is_test,true);
+ assert.equal(hall(validate(a))[2].winners.length,0);
+ a.is_test=false;assert.throws(()=>validate(a),/test fixtures/);
+});
