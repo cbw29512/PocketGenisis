@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include "disease_rules.hpp"
 #include "crowding.hpp"
 #include "spatial_lookup.hpp"
 #include <algorithm>
@@ -58,8 +59,8 @@ inline bool disease_roll(World& w,unsigned chance) noexcept {
     std::uint32_t roll{};w.streams[disease_events].bounded(10000,roll);
     return roll<chance;
 }
-inline void advance_diseases(World& w) noexcept {
-    if(w.tick%60) return;
+inline void advance_diseases(World& w,const world_policy::Disease& policy={}) noexcept {
+    if(!policy.valid()||w.tick%60) return;
     const auto n=w.descendant_count+2;
     // Snapshot every strain and the alive population before any damage or
     // recovery. Counts preserve contacts with citizens who die during this pulse.
@@ -113,7 +114,7 @@ inline void advance_diseases(World& w) noexcept {
                 // result and the original branch consumes no RNG draw.
                 if(contacts) {
                     const auto neighbors=alive.nearby(c,1)-1;
-                    if(disease_roll(w,crowded_exposure(exposure_risk(contacts,d.resistance),neighbors))) {
+                    if(disease_roll(w,policy.contact_chance(crowded_exposure(exposure_risk(contacts,d.resistance),neighbors)))) {
                         d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                         observe_disease(w,c,k,DiseaseEventKind::transmission,contacts);
@@ -124,7 +125,7 @@ inline void advance_diseases(World& w) noexcept {
             any=any||d.illness!=0;
         }
         // Independent low-frequency environmental introduction, not a forced outbreak.
-        if(!any&&w.tick%3600==0&&disease_roll(w,5)) {
+        if(!any&&w.tick%3600==0&&disease_roll(w,policy.introduction_chance())) {
             std::uint32_t selected{};w.streams[disease_events].bounded(static_cast<std::uint32_t>(n),selected);
             auto& c=disease_citizen(w,selected);auto& d=c.diseases[k];
             if(c.health&&!d.immunity&&!d.illness&&disease_roll(w,exposure_risk(1,d.resistance))) {
