@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "kind": "design_only",
+  "family": "hazard",
+  "entries": [
+    {
+      "id": "hazard.meteor_fragment",
+      "name": "Meteorite fragment",
+      "requires": "actual sampled arrival and material",
+      "potential_benefit": "rare minerals",
+      "potential_cost": "damage possible",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.airburst",
+      "name": "Airburst",
+      "requires": "actual impact energy and atmosphere",
+      "potential_benefit": "scientific evidence",
+      "potential_cost": "blast harm",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.impact",
+      "name": "Major impact",
+      "requires": "actual rare magnitude and footprint",
+      "potential_benefit": "possible new geology",
+      "potential_cost": "catastrophic harm",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.earthquake",
+      "name": "Earthquake",
+      "requires": "actual modeled shaking",
+      "potential_benefit": "possible exposed geology",
+      "potential_cost": "damage",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.aftershock",
+      "name": "Aftershock",
+      "requires": "qualified conditional seismic process",
+      "potential_benefit": "scientific evidence",
+      "potential_cost": "damage",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.volcano",
+      "name": "Volcanic eruption",
+      "requires": "actual geological source",
+      "potential_benefit": "possible later fertile soil",
+      "potential_cost": "ash and heat",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.flood",
+      "name": "Flood",
+      "requires": "actual inundation",
+      "potential_benefit": "possible sediment deposition",
+      "potential_cost": "loss",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.drought",
+      "name": "Drought",
+      "requires": "actual water deficit",
+      "potential_benefit": "possible conservation innovation",
+      "potential_cost": "scarcity",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.wildfire",
+      "name": "Wildfire",
+      "requires": "ignition fuel spread",
+      "potential_benefit": "possible later regeneration",
+      "potential_cost": "damage",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.landslide",
+      "name": "Landslide",
+      "requires": "actual slope instability",
+      "potential_benefit": "possible exposed geology",
+      "potential_cost": "burial",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.blizzard",
+      "name": "Blizzard",
+      "requires": "actual snow wind temperature",
+      "potential_benefit": "possible snowpack recharge",
+      "potential_cost": "cold",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.heatwave",
+      "name": "Heatwave",
+      "requires": "actual sustained heat",
+      "potential_benefit": "possible adaptation",
+      "potential_cost": "heat stress",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.storm",
+      "name": "Severe storm",
+      "requires": "actual atmospheric forcing",
+      "potential_benefit": "possible recharge",
+      "potential_cost": "wind damage",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.crop_failure",
+      "name": "Crop failure",
+      "requires": "actual crop loss and growing conditions",
+      "potential_benefit": "possible alternate crops",
+      "potential_cost": "scarcity",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.pest",
+      "name": "Pest outbreak",
+      "requires": "actual species and host availability",
+      "potential_benefit": "possible control learning",
+      "potential_cost": "crop loss",
+      "status": "planned"
+    },
+    {
+      "id": "hazard.river_shift",
+      "name": "River course change",
+      "requires": "actual hydrological and terrain change",
+      "potential_benefit": "new habitat possible",
+      "potential_cost": "lost access",
+      "status": "planned"
+    }
+  ]
+}

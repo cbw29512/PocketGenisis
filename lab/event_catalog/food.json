@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "kind": "design_only",
+  "family": "food",
+  "entries": [
+    {
+      "id": "food.bread",
+      "name": "Bread recipe",
+      "requires": "suitable flour liquid heat equipment",
+      "potential_benefit": "food variety",
+      "potential_cost": "fuel",
+      "status": "planned"
+    },
+    {
+      "id": "food.pot_pie",
+      "name": "Pot pie",
+      "requires": "edible crust and filling cookware and baking",
+      "potential_benefit": "meal variety",
+      "potential_cost": "labor and fuel",
+      "status": "planned"
+    },
+    {
+      "id": "food.cactus_pie",
+      "name": "Cactus filling pie",
+      "requires": "known edible cactus suitable crust cookware and heat",
+      "potential_benefit": "local adaptation",
+      "potential_cost": "unsafe substitutions",
+      "status": "planned"
+    },
+    {
+      "id": "food.peanut_butter",
+      "name": "Peanut butter",
+      "requires": "edible peanuts and grinding",
+      "potential_benefit": "food variety",
+      "potential_cost": "labor or allergens",
+      "status": "planned"
+    },
+    {
+      "id": "food.nut_paste",
+      "name": "Nut paste",
+      "requires": "known edible nuts and grinding",
+      "potential_benefit": "food variety",
+      "potential_cost": "processing cost",
+      "status": "planned"
+    },
+    {
+      "id": "food.fish_stew",
+      "name": "Fish stew",
+      "requires": "edible fish safe water vessel heat",
+      "potential_benefit": "meal variety",
+      "potential_cost": "fuel",
+      "status": "planned"
+    },
+    {
+      "id": "food.cheese",
+      "name": "Cheese",
+      "requires": "safe milk qualified processing",
+      "potential_benefit": "preservation possible",
+      "potential_cost": "contamination",
+      "status": "planned"
+    },
+    {
+      "id": "food.dried_fruit",
+      "name": "Dried fruit",
+      "requires": "edible fruit and qualified drying",
+      "potential_benefit": "storage",
+      "potential_cost": "processing time",
+      "status": "planned"
+    },
+    {
+      "id": "food.smoked_meat",
+      "name": "Smoked meat",
+      "requires": "edible meat qualified smoke process",
+      "potential_benefit": "storage",
+      "potential_cost": "fuel and smoke",
+      "status": "planned"
+    },
+    {
+      "id": "food.pickles",
+      "name": "Pickles",
+      "requires": "edible vegetables qualified preservation",
+      "potential_benefit": "storage",
+      "potential_cost": "contamination",
+      "status": "planned"
+    },
+    {
+      "id": "food.porridge",
+      "name": "Porridge",
+      "requires": "grain safe water vessel heat",
+      "potential_benefit": "meal",
+      "potential_cost": "fuel",
+      "status": "planned"
+    },
+    {
+      "id": "food.flatbread",
+      "name": "Flatbread",
+      "requires": "flour water heat",
+      "potential_benefit": "portable food",
+      "potential_cost": "labor",
+      "status": "planned"
+    },
+    {
+      "id": "food.frozen_dessert",
+      "name": "Frozen dessert",
+      "requires": "safe ingredients and freezing",
+      "potential_benefit": "variety",
+      "potential_cost": "cooling cost",
+      "status": "planned"
+    },
+    {
+      "id": "food.tea",
+      "name": "Herbal infusion",
+      "requires": "known safe plant water heat",
+      "potential_benefit": "variety",
+      "potential_cost": "unsafe substitution",
+      "status": "planned"
+    },
+    {
+      "id": "food.fermentation",
+      "name": "Fermented beverage",
+      "requires": "safe ingredients qualified process",
+      "potential_benefit": "variety",
+      "potential_cost": "contamination or impairment",
+      "status": "planned"
+    }
+  ]
+}

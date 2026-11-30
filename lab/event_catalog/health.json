@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "kind": "design_only",
+  "family": "health",
+  "entries": [
+    {
+      "id": "health.infection",
+      "name": "Contact infection",
+      "requires": "compatible source and actual exposure",
+      "potential_benefit": "possible recovery",
+      "potential_cost": "illness",
+      "status": "planned"
+    },
+    {
+      "id": "health.foodborne",
+      "name": "Foodborne illness",
+      "requires": "contaminated consumed food",
+      "potential_benefit": "possible prevention learning",
+      "potential_cost": "illness",
+      "status": "planned"
+    },
+    {
+      "id": "health.waterborne",
+      "name": "Waterborne illness",
+      "requires": "contaminated consumed water",
+      "potential_benefit": "possible sanitation learning",
+      "potential_cost": "illness",
+      "status": "planned"
+    },
+    {
+      "id": "health.wound_infection",
+      "name": "Wound infection",
+      "requires": "actual wound and compatible source",
+      "potential_benefit": "possible treatment",
+      "potential_cost": "delayed harm",
+      "status": "planned"
+    },
+    {
+      "id": "health.outbreak",
+      "name": "Outbreak",
+      "requires": "actual linked cases and surveillance criterion",
+      "potential_benefit": "possible care coordination",
+      "potential_cost": "illness",
+      "status": "planned"
+    },
+    {
+      "id": "health.recovery",
+      "name": "Recovery",
+      "requires": "actual resolution of illness",
+      "potential_benefit": "restored function",
+      "potential_cost": "care time",
+      "status": "planned"
+    },
+    {
+      "id": "health.disability",
+      "name": "Lasting impairment",
+      "requires": "actual injury sequela",
+      "potential_benefit": "adaptation possible",
+      "potential_cost": "reduced function",
+      "status": "planned"
+    },
+    {
+      "id": "health.treatment",
+      "name": "Successful treatment",
+      "requires": "actual eligible care and result",
+      "potential_benefit": "recovery",
+      "potential_cost": "supplies",
+      "status": "planned"
+    },
+    {
+      "id": "health.starvation",
+      "name": "Food deprivation",
+      "requires": "actual unmet nutrition over time",
+      "potential_benefit": "possible aid",
+      "potential_cost": "harm",
+      "status": "planned"
+    },
+    {
+      "id": "health.dehydration",
+      "name": "Water deprivation",
+      "requires": "actual unmet hydration over time",
+      "potential_benefit": "possible aid",
+      "potential_cost": "harm",
+      "status": "planned"
+    },
+    {
+      "id": "health.cold",
+      "name": "Cold injury",
+      "requires": "actual hazardous cold exposure",
+      "potential_benefit": "possible shelter learning",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "health.heat",
+      "name": "Heat injury",
+      "requires": "actual hazardous heat exposure",
+      "potential_benefit": "possible adaptation",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "health.drowning",
+      "name": "Water incident",
+      "requires": "actual hazardous water exposure",
+      "potential_benefit": "rescue possible",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "health.fall",
+      "name": "Fall",
+      "requires": "actual unsafe surface or height",
+      "potential_benefit": "possible safer practice",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "health.animal",
+      "name": "Animal confrontation",
+      "requires": "actual encounter and escalation",
+      "potential_benefit": "escape possible",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "health.hunting",
+      "name": "Hunting injury",
+      "requires": "actual hazardous hunt",
+      "potential_benefit": "possible learning",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "health.construction",
+      "name": "Construction injury",
+      "requires": "actual hazardous work",
+      "potential_benefit": "possible safer tools",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "health.burn",
+      "name": "Burn",
+      "requires": "actual heat contact",
+      "potential_benefit": "possible care",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "health.smoke",
+      "name": "Smoke injury",
+      "requires": "actual harmful exposure",
+      "potential_benefit": "possible ventilation learning",
+      "potential_cost": "illness",
+      "status": "planned"
+    },
+    {
+      "id": "health.transport",
+      "name": "Transport incident",
+      "requires": "actual hazardous journey",
+      "potential_benefit": "possible safer methods",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "health.maternal",
+      "name": "Maternal complication",
+      "requires": "actual pregnancy or delivery complication",
+      "potential_benefit": "possible treatment",
+      "potential_cost": "harm",
+      "status": "planned"
+    },
+    {
+      "id": "health.violent_death",
+      "name": "Interpersonal violence death",
+      "requires": "actual fatal injury",
+      "potential_benefit": "possible prevention by survivors",
+      "potential_cost": "permanent loss",
+      "status": "planned"
+    },
+    {
+      "id": "health.war_death",
+      "name": "Conflict death",
+      "requires": "actual fatal organized conflict injury",
+      "potential_benefit": "possible reconstruction by survivors",
+      "potential_cost": "permanent loss",
+      "status": "planned"
+    },
+    {
+      "id": "health.age_death",
+      "name": "Age-related death",
+      "requires": "actual qualified mortality",
+      "potential_benefit": "possible remembrance",
+      "potential_cost": "permanent loss",
+      "status": "planned"
+    }
+  ]
+}

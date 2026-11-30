@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "kind": "design_only",
+  "family": "life",
+  "entries": [
+    {
+      "id": "life.birth",
+      "name": "Live birth",
+      "requires": "actual live delivery",
+      "potential_benefit": "new family member",
+      "potential_cost": "care burden",
+      "status": "planned"
+    },
+    {
+      "id": "life.birth_complication",
+      "name": "Birth complication",
+      "requires": "actual delivery complication",
+      "potential_benefit": "possible recovery",
+      "potential_cost": "injury or death",
+      "status": "planned"
+    },
+    {
+      "id": "life.first_steps",
+      "name": "First independent steps",
+      "requires": "actual mobility milestone",
+      "potential_benefit": "independence",
+      "potential_cost": "fall exposure",
+      "status": "planned"
+    },
+    {
+      "id": "life.guardian",
+      "name": "New guardian",
+      "requires": "eligible accepted care responsibility",
+      "potential_benefit": "support",
+      "potential_cost": "care workload",
+      "status": "planned"
+    },
+    {
+      "id": "life.orphaned",
+      "name": "Orphaned",
+      "requires": "actual loss of living parents",
+      "potential_benefit": "possible new care",
+      "potential_cost": "bereavement",
+      "status": "planned"
+    },
+    {
+      "id": "life.friendship",
+      "name": "Friendship",
+      "requires": "actual positive relationship change",
+      "potential_benefit": "trust",
+      "potential_cost": "social obligations",
+      "status": "planned"
+    },
+    {
+      "id": "life.partnership",
+      "name": "Partnership",
+      "requires": "eligible mutually accepted relationship",
+      "potential_benefit": "support",
+      "potential_cost": "obligations",
+      "status": "planned"
+    },
+    {
+      "id": "life.separation",
+      "name": "Separation",
+      "requires": "actual relationship dissolution",
+      "potential_benefit": "autonomy possible",
+      "potential_cost": "loss of support",
+      "status": "planned"
+    },
+    {
+      "id": "life.apprenticeship",
+      "name": "Apprenticeship",
+      "requires": "qualified mentor and learner",
+      "potential_benefit": "skill growth",
+      "potential_cost": "training time",
+      "status": "planned"
+    },
+    {
+      "id": "life.skill",
+      "name": "Skill demonstrated",
+      "requires": "successful qualified task",
+      "potential_benefit": "new capability",
+      "potential_cost": "practice cost",
+      "status": "planned"
+    },
+    {
+      "id": "life.migration",
+      "name": "Relocation",
+      "requires": "actual residence change",
+      "potential_benefit": "opportunities",
+      "potential_cost": "travel risks",
+      "status": "planned"
+    },
+    {
+      "id": "life.bereavement",
+      "name": "Bereavement",
+      "requires": "death of close relation",
+      "potential_benefit": "support possible",
+      "potential_cost": "grief",
+      "status": "planned"
+    },
+    {
+      "id": "life.retirement",
+      "name": "Retirement",
+      "requires": "actual role transition",
+      "potential_benefit": "rest",
+      "potential_cost": "lost labor",
+      "status": "planned"
+    },
+    {
+      "id": "life.centenarian",
+      "name": "Century of life",
+      "requires": "mortal reaches age 100",
+      "potential_benefit": "experience",
+      "potential_cost": "care needs",
+      "status": "planned"
+    }
+  ]
+}

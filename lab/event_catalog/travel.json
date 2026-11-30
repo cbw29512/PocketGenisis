@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "kind": "design_only",
+  "family": "travel",
+  "entries": [
+    {
+      "id": "travel.study_departure",
+      "name": "Departed to study",
+      "requires": "actual informed choice, reachable teacher or institution, travel supplies",
+      "potential_benefit": "new learning opportunity",
+      "potential_cost": "travel cost and absence",
+      "status": "planned"
+    },
+    {
+      "id": "travel.study_arrival",
+      "name": "Arrived to study",
+      "requires": "actual journey completed and destination accessible",
+      "potential_benefit": "access to teaching",
+      "potential_cost": "travel exposure and lodging cost",
+      "status": "planned"
+    },
+    {
+      "id": "travel.study_enrollment",
+      "name": "Began formal study",
+      "requires": "eligible learner, available instructor, place and actual admission",
+      "potential_benefit": "structured learning",
+      "potential_cost": "time and tuition if modeled",
+      "status": "planned"
+    },
+    {
+      "id": "travel.apprentice_abroad",
+      "name": "Apprenticed away from home",
+      "requires": "actual mentor agreement and access to work site",
+      "potential_benefit": "practical skill",
+      "potential_cost": "labor and separation",
+      "status": "planned"
+    },
+    {
+      "id": "travel.study_interrupted",
+      "name": "Study interrupted",
+      "requires": "actual loss of access, resources, health or mentor",
+      "potential_benefit": "alternative path possible",
+      "potential_cost": "lost learning time",
+      "status": "planned"
+    },
+    {
+      "id": "travel.study_completed",
+      "name": "Completed course of study",
+      "requires": "actual demonstrated learning or qualified assessment",
+      "potential_benefit": "retained skill or knowledge",
+      "potential_cost": "time and resources spent",
+      "status": "planned"
+    },
+    {
+      "id": "travel.return_home",
+      "name": "Returned home",
+      "requires": "actual completed return journey",
+      "potential_benefit": "knowledge may be brought home",
+      "potential_cost": "travel costs",
+      "status": "planned"
+    },
+    {
+      "id": "travel.knowledge_shared",
+      "name": "Shared learned technique",
+      "requires": "actual capable teacher and eligible learner demonstrate transfer",
+      "potential_benefit": "local knowledge diffusion",
+      "potential_cost": "teaching time",
+      "status": "planned"
+    },
+    {
+      "id": "travel.settled_abroad",
+      "name": "Remained in destination",
+      "requires": "actual residence change and available accommodation",
+      "potential_benefit": "new local opportunities",
+      "potential_cost": "separation or loss of labor at origin",
+      "status": "planned"
+    },
+    {
+      "id": "travel.teacher_visits",
+      "name": "Visiting teacher arrives",
+      "requires": "actual qualified teacher journey and access",
+      "potential_benefit": "local instruction opportunity",
+      "potential_cost": "travel and teaching time",
+      "status": "planned"
+    },
+    {
+      "id": "travel.study_expedition",
+      "name": "Research expedition",
+      "requires": "actual qualified research objective and journey",
+      "potential_benefit": "new evidence possible",
+      "potential_cost": "resources and exposure",
+      "status": "planned"
+    },
+    {
+      "id": "travel.travel_incident",
+      "name": "Journey interrupted",
+      "requires": "actual route hazard or changed conditions",
+      "potential_benefit": "alternative route or help possible",
+      "potential_cost": "delay, injury or loss",
+      "status": "planned"
+    }
+  ]
+}
