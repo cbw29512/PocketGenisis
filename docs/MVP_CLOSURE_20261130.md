@@ -36,3 +36,6 @@ See [CONFIGURABLE_WORLDS.md](CONFIGURABLE_WORLDS.md). Standard rules remain unch
 
 ## Living encyclopedia and everyday milestones
 [Living encyclopedia and incident journal](LIVING_ENCYCLOPEDIA.md) refines existing PX-37/40/47–53/55/64 and OBS-03/04. Preserve authentic everyday incidents and recipe, product and cultural firsts alongside major scientific and technological breakthroughs. Reuse shared physical transactions; no scripted inventions, fabricated news, per-tick history bloat or new release certification.
+
+## Culture, institutions, and weal/woe
+[Culture and weal/woe contract](CULTURE_AND_WEAL_WOE.md) refines the existing society, building, knowledge and chronicle gates with religion, beliefs, customs, social events, theater, sports, arenas, arts and civic institutions. Document positive and negative potential consequences for each mechanic; realize only causal evidence-supported effects, never forced compensation or universal karma. Guaranteed positive offsets would be a separate explicitly fictional rule requiring owner approval. Existing launch boundary and standard world preserved; implementation and calibration open.
