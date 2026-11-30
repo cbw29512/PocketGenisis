@@ -15,10 +15,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python3 -m unittest website.test_trial_export website.test_trial_follower
+      - run: python3 -m unittest website.test_trial_export website.test_trial_follower website.test_annual_publisher
       - run: node --test website/model.test.mjs website/awards.test.mjs
       - run: |
           for file in website/*.mjs; do node --check "$file"; done
+      - run: node scripts/build-observatory.mjs
+      - run: node --check netlify/functions/annual.mjs
       - name: Install test-only browser tooling
         run: |
           npm install --no-save --no-package-lock playwright@1.51.1
