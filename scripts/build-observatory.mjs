@@ -3,7 +3,7 @@ import {mkdir,readFile,writeFile,copyFile} from "node:fs/promises";
 try{
  const dest="public-observatory";
  await mkdir(dest,{recursive:true});
- for(const file of ["technical.html","style.css","app.mjs","model.mjs","cards.mjs","data.mjs","follow.mjs","awards.mjs","award_cards.mjs","public_follow.mjs"])
+ for(const file of ["technical.html","style.css","app.mjs","model.mjs","cards.mjs","data.mjs","follow.mjs","awards.mjs","award_cards.mjs","public_follow.mjs", "lineage.mjs", "tree_view.mjs"])
   await copyFile("website/"+file,dest+"/"+file);
  const html=await readFile("website/index.html","utf8");
  await writeFile(dest+"/index.html",html.replace("<body>","<body data-public-observatory>"));
