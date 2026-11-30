@@ -65,3 +65,15 @@ test("captured trial data remains explicitly test-only",()=>{
  assert.equal(hall(validate(a))[2].winners.length,0);
  a.is_test=false;assert.throws(()=>validate(a),/test fixtures/);
 });
+
+import {buildLineage,familyRoute} from "./lineage.mjs";
+test("family graph preserves deceased parents and unique generations",()=>{
+ const m=validate(fixture),i=buildLineage(m);
+ assert.deepEqual(i.children.get("28").map(p=>p.citizen_id),["147","152"]);
+ assert.equal(i.depth.get("189"),3);
+ assert.equal(i.depth.get("28"),1);
+ assert.equal(new Set(i.people.map(p=>p.citizen_id)).size,i.people.length);
+ assert.equal(familyRoute(fixture,m.people.get("28")),familyRoute(fixture,{...m.people.get("28"),alive:true}));
+ const a=structuredClone(fixture);a.people.find(p=>p.citizen_id==="28").parents=["1"];
+ assert.equal(buildLineage(validate(a)).depth.get("189"),null);
+});
