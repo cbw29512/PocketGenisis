@@ -13,6 +13,9 @@ namespace {
 using namespace genesis;
 constexpr std::uint64_t cadence=60;
 std::unique_ptr<integrated::Simulation> sim;
+// Match the previously working persistent observer: RGB control object
+// lives in static internal memory; observer caches and world use PSRAM.
+GenesisPanel trial_panel;
 std::unique_ptr<observer::PersistentView> view;
 std::unique_ptr<lab::identity::Registry> names;
 observer::TickPacer pacer;
@@ -55,15 +58,19 @@ void setup(){
     try{
         if(!psramFound())throw std::runtime_error("PSRAM unavailable");
         heap_caps_malloc_extmem_enable(4096);
-        view=std::make_unique<genesis::observer::PersistentView>();
+        view=std::make_unique<genesis::observer::PersistentView>(trial_panel);
         view->begin();
         view->status("RAM trial. USB N starts Year 0. Reboot loses progress.");
-        Serial.println("TRIAL_READY type N to create fresh test world");
+        Serial.println("TRIAL_READY type N to create fresh test world; D tests LCD colors");
     }catch(const std::exception& e){attempted=true;fail(e.what());}
 }
 void loop(){
     try{
-        if(!attempted&&Serial.available()&&Serial.read()=='N')start();
+        if(!attempted&&Serial.available()){
+            const auto command=Serial.read();
+            if(command=='N')start();
+            else if(command=='D'&&view)view->test_colors();
+        }
         if(ready){
             for(unsigned n=0;n<4&&pacer.due(now(),view->ticks_per_second());++n){
                 const auto begin=now();
