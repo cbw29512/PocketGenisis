@@ -24,9 +24,9 @@ export function deviceMetrics(data){
   ...["Infants","Children","Adolescents","Adults","Elders"].map((label,i)=>[label,bands[i]])];
 }
 export function mountWorldSource({apply,status,root,mode}){
- const selector=el("div",null,"wrap controls");
+ const selector=el("div",null,"wrap world-selector");
  selector.setAttribute("aria-label","Select observed civilization");
- for(const [id,label] of [["research","NucBox research world"],["elecrow","Physical Elecrow world"]]){
+ for(const [id,label] of [["research","Fast-forward world"],["elecrow","Tabletop world"]]){
   const a=link(label,id==="elecrow"?"?world=elecrow#home":"?world=research#home","card-link");
   if(id===mode)a.setAttribute("aria-current","page");
   selector.append(a);
@@ -35,8 +35,8 @@ export function mountWorldSource({apply,status,root,mode}){
  if(mode==="research"){startTicker(root);followResearch({apply,status}).start();return}
  const metrics=root.querySelector("[data-ticker-metrics]");
  const tickerStatus=root.querySelector("[data-ticker-status]");
- root.setAttribute("aria-label","Physical Elecrow observation statistics");
- tickerStatus.textContent="Awaiting first verified physical-device report";
+ root.setAttribute("aria-label","Tabletop world statistics");
+ tickerStatus.textContent="Awaiting the tabletop world’s first report";
  followAnnual({interval:120000,apply:data=>{
   if(data.sync_status!=="trial_snapshot")throw Error("Wrong world source");
   apply(data);
@@ -44,7 +44,7 @@ export function mountWorldSource({apply,status,root,mode}){
    const cell=el("div");cell.append(el("span",label),el("strong",value));return cell;
   }));
  },status:message=>{
-  const text="Physical Elecrow · "+message;
+  const text="Tabletop world · "+message;
   tickerStatus.textContent=text;status(text);
  }}).start();
 }
