@@ -51,6 +51,7 @@ export function profileRoute(data,p){return "#pixel/"+data.world_id+"/"+p.citize
 export function directory(model,alive,query="",sort="name"){
  const q=query.trim().toLowerCase();
  const list=[...model.people.values()].filter(p=>p.alive===alive&&(!q||[p.name,p.citizen_id,p.primary_purpose,p.activity].some(v=>String(v??"").toLowerCase().includes(q))));
+ if(sort==="recent"){const key=alive?"birth_tick":"death_tick";return list.sort((a,b)=>BigInt(a[key])>BigInt(b[key])?-1:BigInt(a[key])<BigInt(b[key])?1:BigInt(a.citizen_id)>BigInt(b.citizen_id)?-1:1)}
  return list.sort((a,b)=>sort==="age"?(ageTicks(b)>ageTicks(a)?1:ageTicks(b)<ageTicks(a)?-1:a.name.localeCompare(b.name)):sort==="discoveries"?((b.technology_finds?.length??-1)-(a.technology_finds?.length??-1)||a.name.localeCompare(b.name)):a.name.localeCompare(b.name));
 }
 export function pageOf(items,requested=1,size=24){
