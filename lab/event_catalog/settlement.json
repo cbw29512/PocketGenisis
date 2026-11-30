@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "kind": "design_only",
+  "family": "settlement",
+  "entries": [
+    {
+      "id": "settlement.camp",
+      "name": "Camp established",
+      "requires": "actual occupied site",
+      "potential_benefit": "shelter",
+      "potential_cost": "resource use",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.village",
+      "name": "Village emerges",
+      "requires": "actual derived settlement criteria",
+      "potential_benefit": "cooperation",
+      "potential_cost": "crowding",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.town",
+      "name": "Town emerges",
+      "requires": "actual expanded services and membership",
+      "potential_benefit": "specialization",
+      "potential_cost": "maintenance",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.city",
+      "name": "City emerges",
+      "requires": "actual city criteria",
+      "potential_benefit": "coordination",
+      "potential_cost": "crowding",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.metropolis",
+      "name": "Metropolis emerges",
+      "requires": "actual metropolitan criteria",
+      "potential_benefit": "diverse services",
+      "potential_cost": "resource demand",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.expansion",
+      "name": "Settlement expands",
+      "requires": "actual land reservation and development",
+      "potential_benefit": "capacity",
+      "potential_cost": "land conversion",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.contraction",
+      "name": "Settlement contracts",
+      "requires": "actual loss or abandonment",
+      "potential_benefit": "reduced demand possible",
+      "potential_cost": "lost capacity",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.ruin",
+      "name": "Settlement becomes ruin",
+      "requires": "actual loss of occupation and services",
+      "potential_benefit": "possible archaeological evidence",
+      "potential_cost": "lost function",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.bridge",
+      "name": "Bridge completed",
+      "requires": "actual paid construction and crossing",
+      "potential_benefit": "access",
+      "potential_cost": "maintenance",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.road",
+      "name": "Road completed",
+      "requires": "actual usable route",
+      "potential_benefit": "transport",
+      "potential_cost": "land and upkeep",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.market",
+      "name": "Market opens",
+      "requires": "actual venue participants and trade",
+      "potential_benefit": "exchange",
+      "potential_cost": "cost",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.library",
+      "name": "Library opens",
+      "requires": "actual records site and staff",
+      "potential_benefit": "knowledge",
+      "potential_cost": "upkeep",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.school",
+      "name": "School opens",
+      "requires": "actual teachers learners venue",
+      "potential_benefit": "learning",
+      "potential_cost": "labor",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.hospital",
+      "name": "Care institution opens",
+      "requires": "actual facility staff and treatment",
+      "potential_benefit": "care",
+      "potential_cost": "supplies",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.waterworks",
+      "name": "Water infrastructure opens",
+      "requires": "actual functioning delivery",
+      "potential_benefit": "water access",
+      "potential_cost": "maintenance",
+      "status": "planned"
+    },
+    {
+      "id": "settlement.demolition",
+      "name": "Site cleared",
+      "requires": "actual removal and area release",
+      "potential_benefit": "reusable land",
+      "potential_cost": "labor or lost heritage",
+      "status": "planned"
+    }
+  ]
+}
