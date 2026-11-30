@@ -33,6 +33,7 @@ export function pixelCard(model,p,detail=false){
   else row.append(el("span","Unavailable","muted"));
   stats.append(row);
  }
+ if(detail&&p.personality){const traits=el("div",null,"stats");traits.append(el("h3","Recorded personality"));for(const [key,value] of Object.entries(p.personality)){const line=el("div",null,"stat");line.append(el("span",key.replaceAll("_"," ")),el("span",value+"/100"));traits.append(line)}card.append(traits)}
  card.append(stats,el("h3","Accomplishments"),eventList(model,p.accomplishments),el("h3","Technology finds"),eventList(model,p.technology_finds));
  if(!detail){
   const view=link("View life story →",profileRoute(model.data,p),"card-link");
