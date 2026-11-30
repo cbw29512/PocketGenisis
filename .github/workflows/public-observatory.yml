@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '22'
       - run: python3 -m unittest website.test_trial_export website.test_trial_follower
-      - run: node --test website/model.test.mjs
+      - run: node --test website/model.test.mjs website/awards.test.mjs
       - run: |
           for file in website/*.mjs; do node --check "$file"; done
       - name: Install test-only browser tooling
