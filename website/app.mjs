@@ -107,7 +107,7 @@ function render(){
   for(const a of document.querySelectorAll("nav a")){if(a.hash==="#"+route)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
   if(route==="home"||route==="main")home();
   else if(route==="about"){explanation();}
-  else if(!model){heading(mode==="elecrow"?"Awaiting physical Elecrow records":"Awaiting detailed research records","Individual records for this world are not available yet. Learn about the experiment on the home page.");main.append(link("About PocketGenesis","#about","card-link"));}
+  else if(!model){heading(mode==="elecrow"?"Awaiting tabletop world records":"Awaiting detailed research records","Individual records for this world are not available yet. Learn about the experiment on the home page.");main.append(link("About PocketGenesis","#about","card-link"));}
   else if(route==="alive")listing(true);
   else if(route==="deceased")listing(false);
   else if(route==="hall")fame();
@@ -158,7 +158,7 @@ document.getElementById("fixture-reset").addEventListener("click",()=>{stopFollo
 try{if(publicMode){
  const ticker=document.getElementById("research-ticker");
  document.querySelector(".wrap.controls").hidden=true;
- document.querySelector(".wrap.controls").style.display="none";
+
  document.querySelector(".foot small").textContent=mode==="elecrow"?"Tabletop world · Recorded observations":"A window into a living digital civilization";
  document.querySelector(".test-banner").textContent="Awaiting the next chapter";
  render();mountWorldSource({mode,root:ticker,apply:setSnapshot,status:message=>{document.querySelector(".test-banner").textContent=message}});
