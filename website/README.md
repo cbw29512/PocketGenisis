@@ -15,3 +15,11 @@
 From repo root: `python -m http.server 8080 --directory website`
 Open http://localhost:8080. Test: `node --test website/model.test.mjs`.
 Hosting is intentionally not configured. A production publisher must validate committed snapshots, world identity, provenance, historical completeness, and stale status before enabling real data.
+
+## Follow a disposable test civilization locally
+Requires profile-frame firmware from PR #22 and an active PlatformIO log for **one boot only**. Do not reuse a world UUID across resets. Keep the device monitor running; the gateway never opens the serial port. From repo root:
+```powershell
+$world = [guid]::NewGuid().ToString()
+python -m website.trial_gateway "C:\path\to\one-boot-serial.log" --world-id $world
+```
+Open http://127.0.0.1:8080 and select **Follow local test world**. This serves only allowlisted assets and one read-only JSON endpoint, on loopback. It is not an internet server. The browser polls every five seconds; device snapshots are still reported on the firmware's minute cadence. A snapshot read from existing backlog is not fresh; an advancing subsequent frame is required. If no advance is observed for three minutes, the last snapshot is marked stale. A detected reboot or changed historical identity blocks further updates until a new session. The diagnostic limit remains 128 total recorded people. No complete achievement journal, official world persistence or production sync is provided here.
