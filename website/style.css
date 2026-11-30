@@ -32,3 +32,6 @@ main{padding:36px 0 48px;min-height:60vh}h1,h2,h3,p{margin-top:0}h1{font-size:cl
 .world-selector{display:flex;gap:10px;flex-wrap:wrap;padding:12px 0;align-items:center}.world-selector a{margin:0;padding:6px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none;font-size:.88rem}.world-selector a[aria-current=page]{background:var(--green);color:#fff}.story-row{border-top:1px solid var(--line);padding:12px 0}.story-name{font-weight:750;text-decoration:none}.story-row p{margin:3px 0}.nav{gap:10px}nav{gap:8px 14px}
 
 .footer-nav{margin:16px 0}.footer-nav a{color:var(--green);font-size:.85rem;text-decoration:underline}.ticker-explanation{font-size:.75rem;color:#d7e6d5;margin:8px 0 0}.story-name:hover{text-decoration:underline}
+
+/* Author-level display rules must not override the hidden attribute. */
+[hidden]{display:none!important}
