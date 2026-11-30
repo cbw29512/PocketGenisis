@@ -1,9 +1,9 @@
 import {getStore} from "@netlify/blobs";
-import {timingSafeEqual} from "node:crypto";
+import {authorized,readJson,apiHeaders} from "../lib/public_security.mjs";
 import {gunzipSync} from "node:zlib";
 import {validateResearch} from "../../website/research_model.mjs";
 const MAX=2000000;
-const reply=(data,status=200,cache="no-store")=>Response.json(data,{status,headers:{"Cache-Control":cache,"X-Content-Type-Options":"nosniff"}});
+const reply=(data,status=200,cache="no-store")=>Response.json(data,{status,headers:{"Cache-Control":cache,...apiHeaders}});
 export default async function handler(req,context){
  try{
   if(context.deploy.context!=="production")return reply({error:"Production only"},404);
@@ -13,21 +13,17 @@ export default async function handler(req,context){
    return reply(report??{status:"waiting"},200,"public, max-age=30, s-maxage=30");
   }
   if(req.method!=="POST")return reply({error:"Method not allowed"},405);
-  const key=Netlify.env.get("PG_LAB_TOKEN")??"";
-  const a=Buffer.from(req.headers.get("authorization")??""),b=Buffer.from("Bearer "+key);
-  if(key.length<32||a.length!==b.length||!timingSafeEqual(a,b))return reply({error:"Unauthorized"},401);
+  if(!authorized(req,Netlify.env.get("PG_LAB_TOKEN")))return reply({error:"Unauthorized"},401);
   const length=Number(req.headers.get("content-length"));
   if(!Number.isInteger(length)||length<1||length>MAX)return reply({error:"Invalid size"},400);
   let data,packet;
   try{
-   const raw=await req.text();
-   if(Buffer.byteLength(raw)>MAX)throw Error("Oversized");
-   packet=JSON.parse(raw);
+   packet=await readJson(req,MAX);
    if(packet.encoding!=="gzip-base64"||typeof packet.payload!=="string"||!/^[A-Za-z0-9+/]+={0,2}$/.test(packet.payload))throw Error("Invalid encoding");
    data=JSON.parse(gunzipSync(Buffer.from(packet.payload,"base64"),{maxOutputLength:24000000}));
    validateResearch(data);
    if(data.research.run_id!==Netlify.env.get("PG_LAB_RUN_ID")||String(data.research.seed)!==Netlify.env.get("PG_LAB_SEED"))throw Error("Unapproved source");
-  }catch(error){console.warn("Rejected research snapshot",error.message);return reply({error:"Invalid research snapshot"},400)}
+  }catch(error){console.warn("Rejected research snapshot");return reply({error:"Invalid research snapshot"},400)}
   const previous=await store.getWithMetadata("latest",{type:"json"});
   if(previous&&previous.data.run_id===data.research.run_id&&previous.data.seed===data.research.seed){
    const p=previous.data;
@@ -43,6 +39,6 @@ export default async function handler(req,context){
    published_at:new Date().toISOString()};
   const result=await store.setJSON("latest",report,previous?{onlyIfMatch:previous.etag}:{onlyIfNew:true});
   return result.modified?reply({status:"published",tick:data.tick}):reply({error:"Concurrent update"},409);
- }catch(error){console.error("Research records unavailable",error);return reply({error:"Unavailable"},503)}
+ }catch(error){console.error("Research records unavailable");return reply({error:"Unavailable"},503)}
 }
-export const config={path:"/api/research",method:["GET","POST"]};
+export const config={path:"/api/research",method:["GET","POST"],rateLimit:{action:"rate_limit",windowSize:60,windowLimit:60,aggregateBy:["ip","domain"]}};
