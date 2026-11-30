@@ -59,7 +59,7 @@ inline bool disease_roll(World& w,unsigned chance) noexcept {
     std::uint32_t roll{};w.streams[disease_events].bounded(10000,roll);
     return roll<chance;
 }
-inline void advance_diseases(World& w,const rules::Disease& policy={}) noexcept {
+inline void advance_diseases(World& w,const world_policy::Disease& policy={}) noexcept {
     if(!policy.valid()||w.tick%60) return;
     const auto n=w.descendant_count+2;
     // Snapshot every strain and the alive population before any damage or
