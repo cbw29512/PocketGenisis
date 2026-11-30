@@ -211,6 +211,12 @@ struct Pregnancy {
 };
 inline constexpr std::size_t pregnancy_capacity=(descendant_capacity+2)/2;
 struct World {
+#ifdef PG_ELECROW_GENESIS_TRIAL
+    // User-provided construction avoids aggregate expansion of the 4096
+    // living and 8192 history slots by the older Xtensa GCC frontend.
+    // Member defaults and per-element constructors still initialize all state.
+    __attribute__((noinline)) World() noexcept {}
+#endif
     std::uint64_t seed{}, tick{};
     std::array<Rng, stream_count> streams{};
     std::array<Tile, width * height> tiles{};
