@@ -18,3 +18,6 @@ for source in tests/*_test.cpp; do
         -fsanitize=undefined -fno-sanitize-recover=undefined -Icore "$source" -o "$build_dir/$name"
     "$build_dir/$name"
 done
+
+# Exercise opt-in host optimizations using the actual civilization profile.
+python3 lab/ci_lean.py
