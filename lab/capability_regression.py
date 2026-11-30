@@ -1,6 +1,6 @@
 """Design-only local capability regression model; no simulation mutations."""
 from dataclasses import dataclass
-from validate_technology_catalog import validate
+from validate_technology_catalog import prerequisite_groups, topological_order, validate
 
 
 @dataclass(frozen=True)
@@ -14,24 +14,22 @@ class LocalState:
 class CapabilityGraph:
     def __init__(self, catalog):
         validate(catalog)
+        # Retain the v1 common-requirements view for existing callers.
         self.requires = {n["id"]: frozenset(n["requires"]) for n in catalog["nodes"]}
-        self.ids = frozenset(self.requires)
-        # Topological order is independent of JSON row order.
-        remaining = set(self.ids)
-        order = []
-        while remaining:
-            ready = sorted(k for k in remaining if not self.requires[k] & remaining)
-            if not ready:
-                raise ValueError("cyclic graph")
-            order.extend(ready)
-            remaining.difference_update(ready)
-        self.order = tuple(order)
+        self.groups = {n["id"]: prerequisite_groups(n, catalog["schema"])
+                       for n in catalog["nodes"]}
+        self.ids = frozenset(self.groups)
+        self.order, _ = topological_order(self.groups)
+
+    def prerequisites_met(self, key, qualified):
+        # Common requirements and one complete route must be present.
+        return any(route <= qualified for route in self.groups[key])
 
     def check(self, state):
         if not state.known <= self.ids or not state.qualified <= state.known:
             raise ValueError("unknown technology or qualification without knowledge")
         for key in state.qualified:
-            if not self.requires[key] <= state.qualified:
+            if not self.prerequisites_met(key, state.qualified):
                 raise ValueError(f"qualification without active prerequisites: {key}")
 
     def invalidate(self, state, lost_knowledge=(), failed_capabilities=()):
@@ -49,7 +47,7 @@ class CapabilityGraph:
         active = set()
         for key in self.order:
             if (key in state.qualified and key in known and key not in failed
-                    and self.requires[key] <= active):
+                    and self.prerequisites_met(key, active)):
                 active.add(key)
         result = LocalState(known, frozenset(active))
         self.check(result)
@@ -72,7 +70,7 @@ class CapabilityGraph:
         self.check(state)
         if key not in self.ids:
             raise ValueError("unknown technology")
-        if key not in state.known or not self.requires[key] <= state.qualified:
+        if key not in state.known or not self.prerequisites_met(key, state.qualified):
             raise ValueError(f"missing knowledge or active prerequisites: {key}")
         result = LocalState(state.known, state.qualified | {key})
         self.check(result)
