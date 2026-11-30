@@ -1,6 +1,6 @@
 import {startTicker} from "./ticker.mjs";
 import {treeView} from "./tree_view.mjs";
-import {followAnnual} from "./public_follow.mjs";
+import {followResearch} from "./research_follow.mjs";
 import {awardsSection} from "./award_cards.mjs";
 import {createFollower} from "./follow.mjs";
 import {fixture} from "./data.mjs";
@@ -27,7 +27,7 @@ function home(){
   main.append(metrics);
  }else{
   const waiting=el("section",null,"record");
-  waiting.append(el("h2","The first annual report is on its way"),el("p","This observatory is in its public test phase. No civilization statistics or award winners will be shown until actual recorded data arrives."));
+  waiting.append(el("h2","Detailed research records are on their way"),el("p","This observatory is in its public test phase. The live ticker shows population totals. Individual histories will appear after the first aligned research snapshot arrives."));
   main.append(waiting);
  }
  explanation();
@@ -41,7 +41,7 @@ function explanation(){
  for(const [title,desc] of [
   ["01 · A world of its own","Pixels live under simulated rules for food, water, health, aging and reproduction. Their individual circumstances and abilities influence what happens."],
   ["02 · History unfolds","The simulation determines outcomes. We do not select winners, script discoveries or invent stories for the website. We are testing and refining the rules as the project develops."],
-  ["03 · A year at a time","We aim to publish a new report each simulated year, approximately every 15 real-world minutes at the intended speed. Reports follow the actual world clock; if it stops, history does not advance."]]){
+  ["03 · A year at a time","The research ticker refreshes frequently and individual histories follow aligned recorded snapshots. Reports follow the actual world clock; if it stops, history does not advance."]]){
   const c=el("article",null,"pixel-card");c.append(el("h3",title),el("p",desc));steps.append(c);
  }
  about.append(steps,el("h2","Why we are building it"),el("p","Every Pixel should have a story worth following, and no Pixel's history should disappear when they die. Our goal is to preserve generations of lives, inventions and achievements, creating a digital civilization with a history worth exploring."),el("h2","Explore the observatory"));
@@ -101,7 +101,7 @@ function render(){
   for(const a of document.querySelectorAll("nav a")){if(a.hash==="#"+route)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
   if(route==="home"||route==="main")home();
   else if(route==="about"){explanation();}
-  else if(!model){heading("Awaiting the first annual report","Recorded civilization data is not available yet. Learn about the experiment on the home page.");main.append(link("About PocketGenesis","#about","card-link"));}
+  else if(!model){heading("Awaiting detailed research records","Individual research records are not available yet. Learn about the experiment on the home page.");main.append(link("About PocketGenesis","#about","card-link"));}
   else if(route==="alive")listing(true);
   else if(route==="deceased")listing(false);
   else if(route==="hall")fame();
@@ -123,7 +123,7 @@ function render(){
 function setSnapshot(data){
  const candidate=validate(data);
  model=candidate;
- document.querySelector(".test-banner").textContent=data.sync_status==="fixture"?"TEST CIVILIZATION · Illustrative fixture · Not connected to a live world":"TEST CIVILIZATION · Captured RAM trial · Tick "+data.tick+" · Offline snapshot, not live";
+ document.querySelector(".test-banner").textContent=data.sync_status==="research_snapshot"?"NucBox research records · Seed "+data.research.seed+" · Tick "+data.tick:data.sync_status==="fixture"?"TEST CIVILIZATION · Illustrative fixture · Not connected to a live world":"TEST CIVILIZATION · Captured RAM trial · Tick "+data.tick+" · Offline snapshot, not live";
  render();
 }
 const importStatus=document.getElementById("import-status");
@@ -153,8 +153,8 @@ try{if(publicMode){
  const ticker=document.getElementById("research-ticker");ticker.hidden=false;startTicker(ticker);
  document.querySelector(".wrap.controls").hidden=true;
  document.querySelector(".wrap.controls").style.display="none";
- document.querySelector(".foot small").textContent="Public test observatory · Annual reports";
- document.querySelector(".test-banner").textContent="TEST CIVILIZATION · Awaiting first annual report";
- render();followAnnual({apply:setSnapshot,status:message=>{document.querySelector(".test-banner").textContent=message}}).start();
+ document.querySelector(".foot small").textContent="Public research observatory · Detailed snapshots";
+ document.querySelector(".test-banner").textContent="TEST CIVILIZATION · Awaiting detailed research records";
+ render();followResearch({apply:setSnapshot,status:message=>{document.querySelector(".test-banner").textContent=message}}).start();
 }else setSnapshot(fixture);document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus()});window.addEventListener("hashchange",()=>{render();main.focus()});render()}
 catch(error){console.error("Snapshot validation failed",error);main.replaceChildren(el("h1","Snapshot rejected"),el("p","No unverified data will be displayed."))}
