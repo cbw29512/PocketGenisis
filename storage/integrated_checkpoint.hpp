@@ -55,6 +55,9 @@
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
 #error "Farm recovery accounting requires versioned persistence"
 #endif
+#ifdef PG_ANNUAL_SENESCENCE_PROBE
+#error "Annual senescence requires qualified persistent rules version"
+#endif
 #ifdef PG_MORTAL_FARMING_PROBE
 #error "Mortal farming requires a qualified persistent rules and schema version"
 #endif
