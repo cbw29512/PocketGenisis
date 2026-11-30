@@ -4,9 +4,9 @@ namespace genesis::senescence {
 // Conditional annual old-age death risk in thousandths. Interpolate
 // between calibrated anchors with integer arithmetic for portable replay.
 struct Anchor {unsigned age,risk;};
-inline constexpr std::array<Anchor,10> curve{{
-    {50,1},{60,5},{70,15},{80,50},{90,140},{100,340},
-    {110,600},{115,850},{120,999},{121,999}
+inline constexpr std::array<Anchor,11> curve{{
+    {40,2},{50,5},{60,12},{70,25},{80,70},{90,200},
+    {100,400},{110,700},{115,900},{120,999},{121,999}
 }};
 inline constexpr unsigned risk(std::uint64_t age) noexcept {
     if(age<curve.front().age)return 0;
