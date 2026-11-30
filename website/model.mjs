@@ -4,7 +4,7 @@ const decimal=(v)=>typeof v==="string"&&/^(0|[1-9][0-9]*)$/.test(v)&&BigInt(v)<=
 const assert=(ok,message)=>{if(!ok)throw new Error(message)};
 const score=v=>Number.isInteger(v)&&v>=0&&v<=100;
 export function validate(data){
- assert(data.schema_version===1&&data.is_test===true&&data.sync_status==="fixture","Only version 1 test fixtures supported");
+ assert(data.schema_version===1&&data.is_test===true&&["fixture","trial_snapshot"].includes(data.sync_status),"Only version 1 test fixtures supported");
  assert(typeof data.world_id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.world_id),"Invalid world identity");
  assert(decimal(data.tick)&&decimal(data.ticks_per_year)&&BigInt(data.ticks_per_year)>0n,"Invalid calendar");
  assert(Array.isArray(data.people)&&Array.isArray(data.events),"Invalid snapshot");
