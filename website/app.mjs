@@ -88,11 +88,13 @@ function fame(){
 function chronicle(){
  heading("World Chronicle","The recorded events that shape this civilization.");
  const events=[...model.data.events].sort((a,b)=>BigInt(a.tick)>BigInt(b.tick)?-1:BigInt(a.tick)<BigInt(b.tick)?1:0);
- for(const e of events){
-  const section=el("article",null,"record");section.append(el("p","YEAR "+years(e.tick,model.data)+" · "+e.type.toUpperCase(),"eyebrow"),el("h2",e.title));
-  for(const id of e.subject_ids){const p=model.people.get(id);section.append(link(p.name+" #"+id,profileRoute(model.data,p),"family-link"))}
-  main.append(section);
- }
+ const list=el("section"),pager=el("div",null,"pager"),prev=el("button","Previous"),next=el("button","Next"),label=el("span");
+ let current=1;prev.type=next.type="button";
+ function update(){const page=pageOf(events,current,24);current=page.page;list.replaceChildren();
+  for(const e of page.items){const section=el("article",null,"record");section.append(el("p","YEAR "+years(e.tick,model.data)+" · "+e.type.toUpperCase(),"eyebrow"),el("h2",e.title));
+   for(const id of e.subject_ids){const p=model.people.get(id);section.append(link(p.name+" #"+id,profileRoute(model.data,p),"family-link"))}list.append(section)}
+  label.textContent="Page "+page.page+" of "+page.pages+" · "+page.total+" events";prev.disabled=current===1;next.disabled=current===page.pages;pager.hidden=page.pages===1;}
+ prev.addEventListener("click",()=>{--current;update()});next.addEventListener("click",()=>{++current;update()});pager.append(prev,label,next);main.append(list,pager);update();
 }
 function render(){
  try{
