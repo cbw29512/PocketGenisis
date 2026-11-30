@@ -15,6 +15,7 @@ enum class Insert : std::uint8_t { added,already_known,full,invalid };
 // and is NOT the catalog size. Do not attach a large instance to every Pixel.
 // No heap, implicit eviction, or changes when insertion cannot be admitted.
 template<std::size_t Capacity> class Book {
+    static_assert(Capacity>0,"knowledge book requires positive capacity");
     std::array<Id,Capacity> ids_{};
     std::size_t count_{};
 public:
