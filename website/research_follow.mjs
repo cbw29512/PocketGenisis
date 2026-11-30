@@ -19,13 +19,13 @@ export function followResearch({apply,status,interval=120000,fetcher=fetch}){
    const res=await fetcher("/api/research",{signal:AbortSignal.timeout(20000)});
    if(!res.ok)throw Error("Research report unavailable");
    const report=await res.json();
-   if(report.status==="waiting"){status(last?"Research report pending · last records retained":"Awaiting first detailed NucBox research report");return}
+   if(report.status==="waiting"){status(last?"Research report pending · last records retained":"Awaiting the first life stories");return}
    if(!last||last.world_id!==report.world_id||BigInt(report.tick)>BigInt(last.tick)){
     const data=await decodeResearch(report);apply(data);last=report;
    }else if(BigInt(report.tick)<BigInt(last.tick))throw Error("Regressed observation");
    const stale=Date.now()-Date.parse(last.published_at)>360000&&last.status==="published";
-   status("NucBox detailed records · Seed "+last.seed+" · Year "+(Number(last.tick)/43200).toFixed(2)+" · Published "+new Date(last.published_at).toLocaleString()+(stale?" · No recent update":""));
-  }catch(error){console.warn("Detailed research refresh failed",error);status(last?"Detailed feed unavailable · last records retained":"Detailed research records unavailable")}
+   status("Life stories · Year "+(Number(last.tick)/43200).toFixed(2)+" · Published "+new Date(last.published_at).toLocaleString()+(stale?" · No recent update":""));
+  }catch(error){console.warn("Detailed research refresh failed",error);status(last?"Updates temporarily unavailable · Previous stories retained":"Life stories temporarily unavailable")}
   finally{busy=false}
  }
  return {start(){refresh();timer=setInterval(refresh,interval);document.addEventListener("visibilitychange",refresh)},stop(){clearInterval(timer);document.removeEventListener("visibilitychange",refresh)}};
