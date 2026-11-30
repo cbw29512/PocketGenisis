@@ -272,3 +272,7 @@ Owner explicitly requires this workstream in the completed MVP, not a deferred p
 - [ ] BLD-06: read-only inspection of current building, household, workers, role history, service output, operating cost and maintenance.
 - [ ] BLD-07: versioned save/reload, historical archives, migration, deterministic replay, worker death/replacement, labor contention, shortage, ruin and physical Elecrow capacity/recovery tests.
 All seven gates remain open. No official founding or production readiness claim based on a shelter-only pilot. Apply this contract to every building type admitted under the existing primitive-to-space MVP scope.
+
+
+## Owner-approved MVP consolidation — 2026-11-30
+[PX-57–66: consolidated acceptance requirements](MVP_CLOSURE_20261130.md) are part of this MVP, not optional feature ideas. They cover lean historical retirement, causal mortality and future longevity, mortal invention, permanent genealogy, procedural appearance, visible infrastructure, terrain inspection, annual public reports, maker documentation, and monetization through restrained ads, verified affiliate links and voluntary support. Preserve earlier requirements and official founding gates. Pause scope expansion until the branches and evidence are reconciled. The checklist resolves the public test publication target to one report per actual simulated year, approximately 15 minutes at intended speed; no live or official clock change is authorized. Exact portrait genetics, founder customization, provider configuration and numeric thresholds remain open design decisions.
