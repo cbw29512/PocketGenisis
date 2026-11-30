@@ -11,6 +11,14 @@ try{
   await page.goto("http://127.0.0.1:8080/");
   await page.getByRole("heading",{name:"A little world. Endless stories."}).waitFor();
   assert.match(await page.locator(".test-banner").innerText(),/TEST CIVILIZATION/);
+  await page.getByRole("heading",{name:"Pixel of the Year",exact:true}).waitFor();
+  assert.match(await page.locator(".award-featured").innerText(),/Elara #152/);
+  await page.locator(".award-featured").getByRole("link",{name:"Elara #152",exact:true}).click();
+  await page.getByRole("heading",{name:"Life story",exact:true}).waitFor();
+  assert.match(await page.locator("main").innerText(),/Elara #152/);
+  await page.getByRole("link",{name:"Our Mission",exact:true}).click();
+  await page.getByRole("heading",{name:"Pixel of the Year",exact:true}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),"Awards homepage overflow");
   await page.getByRole("link",{name:"Alive & Thrive",exact:true}).click();
   await page.getByRole("heading",{name:"Alive & Thrive",exact:true,level:1}).waitFor();
   await page.getByRole("searchbox",{name:"Search Pixels"}).fill("Tibias");
