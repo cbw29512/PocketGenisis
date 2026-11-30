@@ -11,7 +11,7 @@ const main=document.getElementById("main");
 const publicMode=document.body.hasAttribute("data-public-observatory");
 const mode=publicMode?sourceMode(location.search):"preview";
 let model;
-const directoryState={true:{query:"",sort:"name",page:1},false:{query:"",sort:"name",page:1}};
+const directoryState={true:{query:"",sort:publicMode?"recent":"name",page:1},false:{query:"",sort:publicMode?"recent":"name",page:1}};
 function heading(title,subtitle){main.append(el("h1",title),el("p",subtitle,"intro"))}
 function home(){
  const hero=el("section",null,"hero");
@@ -22,7 +22,8 @@ function home(){
  main.append(hero);
  if(model){
   if(publicMode)main.append(stories(model));
-  main.append(awardsSection(model));
+  if(!publicMode)main.append(awardsSection(model));
+  else main.append(link("See remarkable lives in the Hall of Fame →","#hall","card-link"));
   const metrics=el("section",null,"metrics");
   for(const [label,value] of [["World year",years(model.data.tick,model.data)],["Living",directory(model,true).length],["Remembered",directory(model,false).length],["First discoveries",new Set(model.data.events.filter(e=>e.type==="discovery").map(e=>e.technology_id)).size]]){
    const m=el("div");m.append(el("strong",value),el("span",label));metrics.append(m);
@@ -64,7 +65,7 @@ function listing(alive){
  heading(alive?"Alive & Thrive":"In Memoriam",alive?"Meet the Pixels and see what they are doing.":"Their lives ended. Their contributions remain.");
  const controls=el("div",null,"controls"),search=el("input"),sort=el("select"),grid=el("div",null,"grid"),status=el("p",null,"muted");
  search.type="search";search.placeholder="Search name, ID or purpose";search.setAttribute("aria-label","Search Pixels");
- sort.setAttribute("aria-label","Sort Pixels");for(const [v,label] of [["name","Name"],["age","Oldest first"],["discoveries","Most discoveries"]]){const option=el("option",label);option.value=v;sort.append(option)}
+ sort.setAttribute("aria-label","Sort Pixels");for(const [v,label] of [["recent",alive?"Newest arrivals":"Recently departed"],["name","Name"],["age","Oldest first"],["discoveries","Most discoveries"]]){const option=el("option",label);option.value=v;sort.append(option)}
  const pager=el("div",null,"pager"),prev=el("button","Previous"),next=el("button","Next"),pageLabel=el("span");
  prev.type=next.type="button";status.setAttribute("aria-live","polite");
  pager.append(prev,pageLabel,next);controls.append(search,sort);main.append(controls,status,grid,pager);
