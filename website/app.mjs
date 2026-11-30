@@ -1,3 +1,4 @@
+import {treeView} from "./tree_view.mjs";
 import {followAnnual} from "./public_follow.mjs";
 import {awardsSection} from "./award_cards.mjs";
 import {createFollower} from "./follow.mjs";
@@ -48,6 +49,7 @@ function explanation(){
   ["Alive & Thrive","Meet living Pixels, their ages, attributes and recorded activities.","#alive"],
   ["In Memoriam","Remember Pixels who have died and explore their recorded lives.","#deceased"],
   ["Hall of Fame","Discover record holders and annual Pixel of the Year honors when enough verified history exists.","#hall"],
+  ["Tree of Life","Explore family lines across generations, including those who have died.","#tree"],
   ["World Chronicle","Follow recorded discoveries and events across generations.","#chronicle"]]){
   const c=el("section",null,"pixel-card");c.append(el("h3",title),el("p",desc),link("Explore →",url,"card-link"));nav.append(c);
  }
@@ -103,6 +105,12 @@ function render(){
   else if(route==="deceased")listing(false);
   else if(route==="hall")fame();
   else if(route==="chronicle")chronicle();
+  else if(route==="tree")treeView(main,model);
+  else if(route.startsWith("tree/")){
+   const [,world,id,...extra]=route.split("/");
+   if(world===model.data.world_id&&id&&!extra.length)treeView(main,model,id);
+   else heading("Family record unavailable","This identity does not belong to the current snapshot.");
+  }
   else if(route.startsWith("pixel/")){
    const [,world,id,...extra]=route.split("/");const p=world===model.data.world_id&&!extra.length?model.people.get(id):null;
    if(!p){heading("Pixel unavailable","This profile is not present in the current snapshot.");return}
