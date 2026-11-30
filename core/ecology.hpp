@@ -50,7 +50,7 @@ namespace detail {
 template<class Validate,class Observe,class Work=NoDiscretionaryWork,class Food=NoReserveFood,class Recovery=NoRecoveryBonus,class Renewal=NaturalFoodRenewal>
 inline bool step_world_observed(World& w,Production& produced,const Validate& validate,
                                 const Observe& observe,const Work& work={},const Food& reserve_food={},const Recovery& recovery={},const Renewal& renewal={},
-                                const rules::Disease& disease_policy={}) noexcept {
+                                const world_policy::Disease& disease_policy={}) noexcept {
     if(!disease_policy.valid()) return false;
     produced={};
     if(!step_survival_checked(w,validate,work,reserve_food)) return false;
