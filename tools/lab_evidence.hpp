@@ -2,6 +2,7 @@
 #include "../core/integrated_world.hpp"
 #include "lab_regional_statistics.hpp"
 #include "lab_ecology_evidence.hpp"
+#include "lab_hall.hpp"
 #ifdef PG_LAB_DISEASE_EVIDENCE
 #include "lab_disease_evidence.hpp"
 #endif
@@ -50,7 +51,8 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 }
 
 class Evidence {
-    std::ofstream people_,events_,land_,buildings_,services_;
+    std::ofstream people_,events_,land_,buildings_,services_,hall_;
+    identity::Registry names_;
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     std::ofstream falls_;
 #endif
@@ -61,7 +63,7 @@ class Evidence {
 #endif
     std::size_t deaths_{};
     std::uint64_t next_id_{3};
-    static void person(std::ostream& out,const integrated::State& s,const Citizen& c,
+    void person(std::ostream& out,const integrated::State& s,const Citizen& c,
                        const char* kind,unsigned cause=0){
         const auto i=std::size_t(c.y)*width+c.x;
         const auto& cell=s.terrain.cells[i];
@@ -115,12 +117,12 @@ class Evidence {
         const auto xp=skills::experience(c.skills,skills::Id::gathering);
         out<<','<<xp<<','<<skills::level(xp);
         #endif
-        out<<'\n';
+        out<<','<<names_.display(c.id)<<','<<names_.get(c.id).namesake<<'\n';
     }
 public:
     Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
-        buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"),regional_(prefix),ecology_(prefix)
+        buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),names_(s.world.seed),regional_(prefix),ecology_(prefix)
 #ifdef PG_LAB_DISEASE_EVIDENCE
         ,disease_(prefix)
 #endif
@@ -130,7 +132,9 @@ public:
         falls_.exceptions(std::ios::badbit|std::ios::failbit);
         falls_<<"tick,kind,x,y,meteoritic_iron_delivered,food_lost,wood_lost\n";
 #endif
-        for(auto* f:{&people_,&events_,&land_,&buildings_,&services_})f->exceptions(std::ios::badbit|std::ios::failbit);
+        names_.rebuild(s.world);
+        next_id_=s.world.next_citizen_id;deaths_=s.world.archive_count;
+        for(auto* f:{&people_,&events_,&land_,&buildings_,&services_,&hall_})f->exceptions(std::ios::badbit|std::ios::failbit);
         people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance";
 #ifdef PG_INHERITED_ENDURANCE_PROBE
         people_<<",endurance";
@@ -171,8 +175,9 @@ public:
 #ifdef PG_SKILLS_PROBE
         people_<<",gathering_xp,gathering_level";
 #endif
-        people_<<'\n';
-        events_<<"tick,event_kind,technology,pixel_id\n";
+        people_<<",name_v1,namesake_parent_id\n";
+        events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
+        hall_<<hall::header;
         buildings_<<"tick,event_kind,building_kind,tile,x,y,builder_id\n";
         services_<<"tick,completed_sites,huts,fields,cooked_meals,cooking_fuel,cooking_relief,shelter_extra_health,stored_food,food_deposited,food_withdrawn,food_spoiled,care_withdrawals,crop_harvests,crop_food,crop_water,crop_distributed,irrigation_water,managed_animals,livestock_meat,fodder_balance,manure_applied";
 #ifdef PG_MORTAL_FARMING_PROBE
@@ -188,9 +193,7 @@ public:
         services_<<",drying_pending,dried_food,drying_fuel,drying_failed";
 #endif
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
-        std::uint64_t seed_delivered=0;
-        for(const auto& crop:s.farms.crops)seed_delivered+=crop.seed_delivered;
-        services_<<','<<seed_delivered;
+        services_<<",seed_delivered";
 #endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
@@ -214,8 +217,18 @@ public:
         const auto& s=sim.state();const auto& w=s.world;
         // Every new identity receives a birth record or a fatal-birth death
         // record even if no periodic sample occurs during its lifetime.
-        for(auto id=next_id_;id<w.next_citizen_id;++id)
-            if(const auto* c=live_citizen(w,id))person(people_,s,*c,"birth");
+        for(auto id=next_id_;id<w.next_citizen_id;++id){
+            if(const auto* c=live_citizen(w,id)){
+                names_.add(*c);person(people_,s,*c,"birth");
+            }else{
+                // Fatal births still have a real identity in the new death records.
+                const Citizen* dead=nullptr;
+                for(std::size_t i=deaths_;i<w.archive_count;++i)
+                    if(w.archive[i].citizen.id==id){dead=&w.archive[i].citizen;break;}
+                if(!dead)throw std::runtime_error("missing new Pixel identity");
+                names_.add(*dead);
+            }
+        }
         for(std::size_t i=deaths_;i<w.archive_count;++i){
             const auto& d=w.archive[i];
             person(people_,s,d.citizen,"death",unsigned(d.cause));
@@ -231,13 +244,14 @@ public:
 #endif
         const auto& e=sim.observation().discovery_event;
         if(e.kind!=discovery::EventKind::none)
-            events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<'\n';
+            events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<','<<names_.display(e.founder)<<','<<discovery::rules.at(e.tech).name<<'\n';
         const auto& b=sim.observation().construction_event;
         if(b.kind!=construction::EventKind::none)
             buildings_<<w.tick<<','<<unsigned(b.kind)<<','<<unsigned(b.type)<<','<<b.tile
                       <<','<<b.tile%width<<','<<b.tile/width<<','<<b.builder<<'\n';
     }
     void snapshot(const integrated::State& s){
+        hall::snapshot(hall_,s.world,s.knowledge,names_);hall_.flush();
         regional_.sample(s);
         ecology_.sample(s);
         for(const auto& c:s.world.founders)person(people_,s,c,"sample");
@@ -271,6 +285,11 @@ public:
 #endif
 #ifdef PG_FOOD_DRYING_PROBE
         services_<<','<<storage::pending(s.reserve)<<','<<s.reserve.dried<<','<<s.reserve.drying_fuel<<','<<s.reserve.drying_failed;
+#endif
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+        std::uint64_t seed_delivered=0;
+        for(const auto& crop:s.farms.crops)seed_delivered+=crop.seed_delivered;
+        services_<<','<<seed_delivered;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();buildings_.flush();services_.flush();
