@@ -6,6 +6,8 @@
 #include <stdexcept>
 #include "../persistent_view.hpp"
 #include "../trial_engine.hpp"
+#include "../balance_telemetry.hpp"
+#include "../public_trial_snapshot.hpp"
 #include "../../../tools/lab_hall.hpp"
 #include "../../../core/admission_headroom.hpp"
 
@@ -20,6 +22,7 @@ std::unique_ptr<observer::PersistentView> view;
 std::unique_ptr<lab::identity::Registry> names;
 observer::TickPacer pacer;
 observer::Diagnostics diagnostics;
+observer::balance::DiseaseTotals disease_totals;
 observer::PerformanceWindow performance;
 std::uint64_t next_identity{},last_report{};
 bool ready{};
@@ -38,8 +41,23 @@ void report(){
     std::ostringstream out;
     lab::hall::snapshot(out,s.world,s.knowledge,*names);
     Serial.print("HALL_V1\n");Serial.print(out.str().c_str());
+    // A separate report uses only const projections; never advance the world here.
+    try {
+        std::ostringstream balance;
+        observer::balance::snapshot(balance,s,disease_totals);
+        Serial.print(balance.str().c_str());
+    }catch(const std::exception& e){Serial.printf("BALANCE_ERROR %s\n",e.what());}
+    // Complete bounded profile frame; unavailable above the diagnostic limit.
+    try {
+        std::ostringstream profiles;
+        observer::public_trial::snapshot(profiles,s.world,s.knowledge,*names);
+        Serial.print(profiles.str().c_str());
+    }catch(const std::exception& e){Serial.printf("PIXEL_FRAME_ERROR %s\n",e.what());}
 }
 void start(){
+    disease_totals={};
+    disease_sink_context=&disease_totals;
+    disease_sink=&observer::balance::DiseaseTotals::observe;
     sim.reset(observer::trial::create(43));
     names=std::make_unique<lab::identity::Registry>(sim->state().world.seed);
     names->rebuild(sim->state().world);
