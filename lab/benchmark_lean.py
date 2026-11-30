@@ -65,6 +65,8 @@ def main():
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--baseline-revision", required=True)
+    parser.add_argument("--candidate-revision", required=True)
     parser.add_argument("--years", type=int, default=100)
     parser.add_argument("--seeds", type=int, nargs="+", default=[43])
     parser.add_argument("--native", action="store_true",
@@ -74,6 +76,13 @@ def main():
             not 0 <= seed < 2**64 for seed in args.seeds):
         parser.error("Invalid horizon or seed")
     base, candidate = args.baseline.resolve(), args.candidate.resolve()
+    for folder, revision in ((base, args.baseline_revision),
+                             (candidate, args.candidate_revision)):
+        # This benchmark requires detached pinned checkouts; no branch guesses.
+        if len(revision) != 40 or any(ch not in "0123456789abcdef" for ch in revision):
+            raise ValueError("Expected a full lowercase commit SHA")
+        if (folder / ".git/HEAD").read_text().strip() != revision:
+            raise ValueError(f"{folder}: checkout does not match supplied revision")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     flags = profile_flags(base)
@@ -87,6 +96,8 @@ def main():
         configurations.append(("native", candidate,
                                ["-DPG_TRUSTED_POPULATION_LAB", "-O3", "-march=native"]))
     manifest = {"years": args.years, "seeds": args.seeds, "cadence": 60,
+                "baseline_revision": args.baseline_revision,
+                "candidate_revision": args.candidate_revision,
                 "flags": flags, "configurations": [(n, str(p), e) for n, p, e in configurations],
                 "compiler": subprocess.check_output(["g++", "--version"], text=True)}
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
