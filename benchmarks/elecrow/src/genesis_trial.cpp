@@ -72,6 +72,7 @@ void start(){
 void setup(){
     Serial.begin(115200);
     Serial.println("POCKET GENESIS RAM TRIAL; NO SD; NO OFFICIAL WORLD");
+    Serial.println("TRIAL_FEATURE site_inventory_v1");
     try{
         if(!psramFound())throw std::runtime_error("PSRAM unavailable");
         heap_caps_malloc_extmem_enable(4096);
