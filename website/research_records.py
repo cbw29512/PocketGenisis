@@ -64,7 +64,8 @@ def assemble(people, discoveries, stats, world_id):
         events.append(dict(event_id=eid, tick=event["tick"], type="discovery",
                            technology_id=tech, title=event["technology_name"], subject_ids=[owner]))
         by_owner.setdefault(owner, []).append(eid)
-    for ident, original in people.items():
+    for ident in sorted(people, key=int):
+        original = people[ident]
         p = dict(original, technology_finds=by_owner.get(ident, []))
         if any(parent not in people or int(parent) >= int(ident) or
                int(people[parent]["birth_tick"]) >= int(p["birth_tick"]) for parent in p["parents"]):
