@@ -7,6 +7,7 @@
 #include "../persistent_view.hpp"
 #include "../trial_engine.hpp"
 #include "../balance_telemetry.hpp"
+#include "../public_trial_snapshot.hpp"
 #include "../../../tools/lab_hall.hpp"
 #include "../../../core/admission_headroom.hpp"
 
@@ -46,6 +47,12 @@ void report(){
         observer::balance::snapshot(balance,s,disease_totals);
         Serial.print(balance.str().c_str());
     }catch(const std::exception& e){Serial.printf("BALANCE_ERROR %s\n",e.what());}
+    // Complete bounded profile frame; unavailable above the diagnostic limit.
+    try {
+        std::ostringstream profiles;
+        observer::public_trial::snapshot(profiles,s.world,s.knowledge,*names);
+        Serial.print(profiles.str().c_str());
+    }catch(const std::exception& e){Serial.printf("PIXEL_FRAME_ERROR %s\n",e.what());}
 }
 void start(){
     disease_totals={};
