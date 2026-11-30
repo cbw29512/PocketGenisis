@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "kind": "design_only",
+  "family": "social",
+  "entries": [
+    {
+      "id": "social.shared_meal",
+      "name": "Shared meal",
+      "requires": "actual food and participants",
+      "potential_benefit": "bonding",
+      "potential_cost": "food cost or infection",
+      "status": "planned"
+    },
+    {
+      "id": "social.gift",
+      "name": "Gift",
+      "requires": "actual resource transfer",
+      "potential_benefit": "trust",
+      "potential_cost": "donor cost",
+      "status": "planned"
+    },
+    {
+      "id": "social.rescue",
+      "name": "Rescue",
+      "requires": "actual endangered person and intervention",
+      "potential_benefit": "harm prevented",
+      "potential_cost": "rescuer risk",
+      "status": "planned"
+    },
+    {
+      "id": "social.trade",
+      "name": "Trade agreement",
+      "requires": "eligible parties and deliverable goods",
+      "potential_benefit": "access",
+      "potential_cost": "transport costs",
+      "status": "planned"
+    },
+    {
+      "id": "social.dispute",
+      "name": "Disagreement",
+      "requires": "incompatible preferences or claims",
+      "potential_benefit": "clarification possible",
+      "potential_cost": "trust loss",
+      "status": "planned"
+    },
+    {
+      "id": "social.mediation",
+      "name": "Mediation",
+      "requires": "actual dispute and accepted mediation",
+      "potential_benefit": "cooperation",
+      "potential_cost": "time",
+      "status": "planned"
+    },
+    {
+      "id": "social.theft",
+      "name": "Theft",
+      "requires": "actual unauthorized transfer",
+      "potential_benefit": "restitution possible",
+      "potential_cost": "loss",
+      "status": "planned"
+    },
+    {
+      "id": "social.assault",
+      "name": "Physical confrontation",
+      "requires": "eligible escalation and actual contact",
+      "potential_benefit": "escape possible",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "social.reconciliation",
+      "name": "Reconciliation",
+      "requires": "actual damaged relationship improves",
+      "potential_benefit": "trust",
+      "potential_cost": "concessions",
+      "status": "planned"
+    },
+    {
+      "id": "social.association",
+      "name": "Association founded",
+      "requires": "actual shared purpose and participants",
+      "potential_benefit": "coordination",
+      "potential_cost": "obligations",
+      "status": "planned"
+    },
+    {
+      "id": "social.council",
+      "name": "Council formed",
+      "requires": "actual roles and collective decisions",
+      "potential_benefit": "coordination",
+      "potential_cost": "administration",
+      "status": "planned"
+    },
+    {
+      "id": "social.law",
+      "name": "Law adopted",
+      "requires": "actual governance decision",
+      "potential_benefit": "predictability",
+      "potential_cost": "enforcement costs",
+      "status": "planned"
+    },
+    {
+      "id": "social.aid",
+      "name": "Mutual aid",
+      "requires": "real delivery of goods or care",
+      "potential_benefit": "relief",
+      "potential_cost": "donor costs",
+      "status": "planned"
+    },
+    {
+      "id": "social.peace",
+      "name": "Peace agreement",
+      "requires": "actual parties and agreement",
+      "potential_benefit": "less violence",
+      "potential_cost": "concessions",
+      "status": "planned"
+    },
+    {
+      "id": "social.war",
+      "name": "Organized conflict",
+      "requires": "actual group mobilization",
+      "potential_benefit": "eventual settlement possible",
+      "potential_cost": "casualties",
+      "status": "planned"
+    },
+    {
+      "id": "social.war_end",
+      "name": "Conflict ends",
+      "requires": "actual cessation",
+      "potential_benefit": "rebuilding",
+      "potential_cost": "unresolved losses",
+      "status": "planned"
+    }
+  ]
+}
