@@ -1,6 +1,7 @@
+import {awardsSection} from "./award_cards.mjs";
 import {createFollower} from "./follow.mjs";
 import {fixture} from "./data.mjs";
-import {validate,directory,hall,years,profileRoute,pageOf} from "./model.mjs";
+import {validate,directory,years,profileRoute,pageOf} from "./model.mjs";
 import {el,link,pixelCard} from "./cards.mjs";
 const main=document.getElementById("main");
 let model;
@@ -9,7 +10,7 @@ function heading(title,subtitle){main.append(el("h1",title),el("p",subtitle,"int
 function home(){
  const hero=el("section",null,"hero");
  hero.append(el("p","A LIVING DIGITAL CIVILIZATION","eyebrow"),el("h1","A little world. Endless stories."),el("p","Every Pixel should have a story worth following, and no Pixel's history should disappear when they die.","mission"),link("Meet the Pixels →","#alive","cta"));
- main.append(hero);
+ main.append(hero,awardsSection(model));
  const metrics=el("section",null,"metrics");
  for(const [label,value] of [["World year",years(model.data.tick,model.data)],["Living",directory(model,true).length],["Remembered",directory(model,false).length],["First discoveries",new Set(model.data.events.filter(e=>e.type==="discovery").map(e=>e.technology_id)).size]]){
   const m=el("div");m.append(el("strong",value),el("span",label));metrics.append(m);
@@ -45,12 +46,7 @@ function listing(alive){
 }
 function fame(){
  heading("Hall of Fame","Records earned by mortal Pixels, never by immortal founders.");
- for(const r of hall(model)){
-  const section=el("section",null,"record");section.append(el("h2",r.title));
-  if(!r.winners.length)section.append(el("p","No verified record yet","muted"));
-  for(const p of r.winners)section.append(link(p.name+" #"+p.citizen_id+" — "+r.value(p)+" "+r.unit,profileRoute(model.data,p),"card-link"));
-  main.append(section);
- }
+ main.append(awardsSection(model,true));
  main.append(el("p","Additional records will appear only when the simulation provides verified achievement events.","muted"));
 }
 function chronicle(){
