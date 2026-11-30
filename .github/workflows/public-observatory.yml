@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'website/**'
+      - 'netlify/**'
+      - 'netlify.toml'
+      - 'package.json'
+      - 'scripts/build-observatory.mjs'
       - '.github/workflows/public-observatory.yml'
   workflow_dispatch:
 permissions:
