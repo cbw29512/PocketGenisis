@@ -1,6 +1,7 @@
 // Browser smoke test, run only against the local synthetic observatory.
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {gzipSync} from "node:zlib";
 import {chromium} from "playwright";
 import {fixture} from "./data.mjs";
 
@@ -8,6 +9,8 @@ let browser;
 try{
  browser=await chromium.launch({headless:true});
  const publicHtml=await readFile("public-observatory/index.html","utf8");
+ const config=await readFile("netlify.toml","utf8");
+ const csp=config.match(/Content-Security-Policy = "([^"]+)"/)[1];
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
   const page=await browser.newPage({viewport});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
@@ -66,7 +69,7 @@ try{
   await page.close();
   // A public visitor must understand the project before any report is available.
   const publicPage=await browser.newPage({viewport});
-  await publicPage.route(/^http:\/\/127\.0\.0\.1:8080\/(?:\?.*)?$/,route=>route.fulfill({contentType:"text/html",body:publicHtml}));
+  await publicPage.route(/^http:\/\/127\.0\.0\.1:8080\/(?:\?.*)?$/,route=>route.fulfill({contentType:"text/html",body:publicHtml,headers:{"Content-Security-Policy":csp}}));
   await publicPage.route("**/api/research",route=>route.fulfill({json:{status:"waiting"}}));
   await publicPage.goto("http://127.0.0.1:8080/");
   await publicPage.getByRole("heading",{name:"What is PocketGenesis?"}).waitFor();
@@ -110,6 +113,24 @@ try{
   assert.ok(publicPage.url().includes("?world=elecrow"));
   await publicPage.getByRole("link",{name:"Fast-forward world",exact:true}).click();
   await publicPage.getByRole("heading",{name:"The next chapter is on its way"}).waitFor();
+  // Feed a real-schema synthetic report only in the test browser.
+  const attrs=Object.fromEntries(["strength","endurance","constitution","perception","intelligence"].map(k=>[k,{birth_score:60,effective_score:60}]));
+  const personality=Object.fromEntries(["curiosity","diligence","compassion","creativity","sociability","risk_tolerance"].map(k=>[k,60]));
+  const person=(id,alive=true)=>({citizen_id:String(id),name:"Research Pixel "+id,alive,founder_flag:id<=2,birth_tick:id<=2?"0":"1",observed_tick:alive?"3600":"2",parents:id<=2?[]:["1","2"],attributes:attrs,personality,current_condition:null,accomplishments:null,technology_finds:[],...(!alive?{death_tick:"2",death_cause:"Disease"}:{})});
+  const research={schema:1,source:"nucbox_research",run_id:"a".repeat(32),revision:"b".repeat(40),profile:"annual-senescence-expanded",status:"sample",seed:43,tick:3600,target_ticks:43200000,ticks_per_year:43200,living:3,births:2,deaths:1,infants:1,children:0,adolescents:0,adults:0,elders:0,founders:2,pregnancies:0};
+  const data={schema_version:1,is_test:true,sync_status:"research_snapshot",world_id:"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",tick:"3600",ticks_per_year:"43200",history_complete:false,identity_history_complete:true,people:[person(1),person(2),person(3),person(4,false)],events:[{event_id:"14",tick:"2",type:"death",title:"Research Pixel 4 — Disease",subject_ids:["4"]}],research};
+  await publicPage.route("**/api/research",route=>route.fulfill({json:{status:"published",encoding:"gzip-base64",payload:gzipSync(JSON.stringify(data)).toString("base64"),published_at:new Date().toISOString(),world_id:data.world_id,run_id:research.run_id,seed:43,tick:data.tick}}));
+  await publicPage.route("**/api/ticker",route=>route.fulfill({json:{status:"published",snapshot:research,published_at:new Date().toISOString()}}));
+  await publicPage.reload();
+  await publicPage.getByRole("heading",{name:"Lives unfolding"}).waitFor();
+  assert.match(await publicPage.locator("main").innerText(),/Research Pixel 4/);
+  assert.equal(await publicPage.locator("#follow-trial").isVisible(),false);
+  await publicPage.getByRole("link",{name:"In Memoriam",exact:true}).click();
+  await publicPage.locator(".memorial").waitFor();
+  assert.match(await publicPage.locator(".memorial").innerText(),/Cause: Disease/);
+  await publicPage.getByRole("link",{name:"Tabletop world",exact:true}).click();
+  await publicPage.getByRole("heading",{name:"Awaiting tabletop world records"}).waitFor();
+  assert.equal(await publicPage.locator("main").getByText("Research Pixel 4").count(),0);
   await publicPage.close();
   console.log("Browser checks passed",viewport);
  }
