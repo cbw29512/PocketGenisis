@@ -41,7 +41,12 @@ class Cursor:
                 line = stream.readline()
                 if not line.endswith(b"\n"):
                     return
-                self.header = next(csv.reader([line.decode()]))
+                header = next(csv.reader([line.decode()]))
+                # The fast prefix scanner is valid only for the engine CSV layout.
+                expected = ["tick", "event"] if samples else ["tick", "event_kind"]
+                if header[:2] != expected:
+                    raise ValueError(f"Unexpected evidence header in {self.path.name}")
+                self.header = header
                 self.offset = stream.tell()
             stream.seek(self.offset)
             while True:
