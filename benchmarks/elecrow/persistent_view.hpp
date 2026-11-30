@@ -16,7 +16,7 @@ class PersistentView {
     bool ready_{};
     std::uint8_t applied_brightness_{128};
     std::uint32_t last_frame_{};
-    bool overview_was_open_{},citizen_was_open_{};
+    bool overview_was_open_{},panel_was_open_{};
 public:
 #ifdef PG_ELECROW_GENESIS_TRIAL
     explicit PersistentView(GenesisPanel& panel) noexcept : lcd_(panel) {}
@@ -71,12 +71,12 @@ public:
             // Never draw the map under an open settings panel.
             inspection_.draw_overlay(lcd_,state);
         }else{
-            if(force||overview_was_open_||(citizen_was_open_&&!inspection_.citizen_open()))map_.invalidate();
+            if(force||overview_was_open_||(panel_was_open_&&!inspection_.panel_open()))map_.invalidate();
             map_.draw(lcd_,state);
             inspection_.draw_overlay(lcd_,state);
         }
         overview_was_open_=overview;
-        citizen_was_open_=inspection_.citizen_open();
+        panel_was_open_=inspection_.panel_open();
         last_frame_=millis();
         if(force)Serial.printf("WORLD_DISPLAY_FRAME tick=%llu us=%llu\n",
             static_cast<unsigned long long>(state.world.tick),
