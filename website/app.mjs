@@ -76,5 +76,26 @@ function render(){
   }else heading("Page not found","Choose a page from the navigation.");
  }catch(error){console.error("Unable to render observatory",error);main.replaceChildren(el("h1","Observatory unavailable"),el("p","The snapshot could not be displayed."))}
 }
-try{model=validate(fixture);document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus()});window.addEventListener("hashchange",()=>{render();main.focus()});render()}
+function setSnapshot(data){
+ const candidate=validate(data);
+ model=candidate;
+ document.querySelector(".test-banner").textContent=data.sync_status==="fixture"?"TEST CIVILIZATION · Illustrative fixture · Not connected to a live world":"TEST CIVILIZATION · Captured RAM trial · Tick "+data.tick+" · Offline snapshot, not live";
+ render();
+}
+const importStatus=document.getElementById("import-status");
+const trialFile=document.getElementById("trial-file");
+let importGeneration=0;
+trialFile.addEventListener("change",async()=>{
+ const generation=++importGeneration;
+ try{
+  const file=trialFile.files[0];if(!file)return;
+  if(file.size>2000000)throw new Error("Snapshot exceeds preview limit");
+  const data=JSON.parse(await file.text());
+  if(generation!==importGeneration)return;
+  if(data.sync_status!=="trial_snapshot")throw new Error("Expected captured trial snapshot");
+  setSnapshot(data);importStatus.textContent="Loaded offline test data";
+ }catch(error){if(generation!==importGeneration)return;console.error("Trial import rejected",error);importStatus.textContent="Rejected snapshot; previous view retained";}
+});
+document.getElementById("fixture-reset").addEventListener("click",()=>{++importGeneration;trialFile.value="";setSnapshot(fixture);importStatus.textContent="Sample world restored"});
+try{setSnapshot(fixture);document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus()});window.addEventListener("hashchange",()=>{render();main.focus()});render()}
 catch(error){console.error("Snapshot validation failed",error);main.replaceChildren(el("h1","Snapshot rejected"),el("p","No unverified data will be displayed."))}
