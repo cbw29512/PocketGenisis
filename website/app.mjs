@@ -1,9 +1,11 @@
+import {followAnnual} from "./public_follow.mjs";
 import {awardsSection} from "./award_cards.mjs";
 import {createFollower} from "./follow.mjs";
 import {fixture} from "./data.mjs";
 import {validate,directory,years,profileRoute,pageOf} from "./model.mjs";
 import {el,link,pixelCard} from "./cards.mjs";
 const main=document.getElementById("main");
+const publicMode=document.body.hasAttribute("data-public-observatory");
 let model;
 const directoryState={true:{query:"",sort:"name",page:1},false:{query:"",sort:"name",page:1}};
 function heading(title,subtitle){main.append(el("h1",title),el("p",subtitle,"intro"))}
@@ -61,6 +63,7 @@ function chronicle(){
 function render(){
  try{
   main.replaceChildren();
+  if(!model){heading("A little world. Endless stories.","Awaiting the first published annual civilization report.");return}
   const route=location.hash.slice(1)||"home";
   for(const a of document.querySelectorAll("nav a")){if(a.hash==="#"+route)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
   if(route==="home"||route==="main")home();
@@ -105,5 +108,11 @@ trialFile.addEventListener("change",async()=>{
  }catch(error){if(generation!==importGeneration)return;console.error("Trial import rejected",error);importStatus.textContent="Rejected snapshot; previous view retained";}
 });
 document.getElementById("fixture-reset").addEventListener("click",()=>{stopFollow();++importGeneration;trialFile.value="";setSnapshot(fixture);importStatus.textContent="Sample world restored"});
-try{setSnapshot(fixture);document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus()});window.addEventListener("hashchange",()=>{render();main.focus()});render()}
+try{if(publicMode){
+ document.querySelector(".wrap.controls").hidden=true;
+ document.querySelector(".wrap.controls").style.display="none";
+ document.querySelector(".foot small").textContent="Public test observatory · Annual reports";
+ document.querySelector(".test-banner").textContent="TEST CIVILIZATION · Awaiting first annual report";
+ render();followAnnual({apply:setSnapshot,status:message=>{document.querySelector(".test-banner").textContent=message}}).start();
+}else setSnapshot(fixture);document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus()});window.addEventListener("hashchange",()=>{render();main.focus()});render()}
 catch(error){console.error("Snapshot validation failed",error);main.replaceChildren(el("h1","Snapshot rejected"),el("p","No unverified data will be displayed."))}
