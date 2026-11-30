@@ -11,17 +11,48 @@ const directoryState={true:{query:"",sort:"name",page:1},false:{query:"",sort:"n
 function heading(title,subtitle){main.append(el("h1",title),el("p",subtitle,"intro"))}
 function home(){
  const hero=el("section",null,"hero");
- hero.append(el("p","A LIVING DIGITAL CIVILIZATION","eyebrow"),el("h1","A little world. Endless stories."),el("p","Every Pixel should have a story worth following, and no Pixel's history should disappear when they die.","mission"),link("Meet the Pixels →","#alive","cta"));
- main.append(hero,awardsSection(model));
- const metrics=el("section",null,"metrics");
- for(const [label,value] of [["World year",years(model.data.tick,model.data)],["Living",directory(model,true).length],["Remembered",directory(model,false).length],["First discoveries",new Set(model.data.events.filter(e=>e.type==="discovery").map(e=>e.technology_id)).size]]){
-  const m=el("div");m.append(el("strong",value),el("span",label));metrics.append(m);
+ hero.append(el("p","AN EXPERIMENT IN DIGITAL LIFE","eyebrow"),el("h1","A little world. Endless stories."),
+  el("p","What happens when a tiny civilization is left to create its own history?","mission"),
+  el("p","PocketGenesis is an ongoing simulation of a world inhabited by digital people called Pixels. They have individual traits, needs and life stories. They face the challenges of survival, form families and discover new knowledge through the rules of their world."),
+  link("Discover the civilization ↓","#about","cta"));
+ main.append(hero);
+ if(model){
+  main.append(awardsSection(model));
+  const metrics=el("section",null,"metrics");
+  for(const [label,value] of [["World year",years(model.data.tick,model.data)],["Living",directory(model,true).length],["Remembered",directory(model,false).length],["First discoveries",new Set(model.data.events.filter(e=>e.type==="discovery").map(e=>e.technology_id)).size]]){
+   const m=el("div");m.append(el("strong",value),el("span",label));metrics.append(m);
+  }
+  main.append(metrics);
+ }else{
+  const waiting=el("section",null,"record");
+  waiting.append(el("h2","The first annual report is on its way"),el("p","This observatory is in its public test phase. No civilization statistics or award winners will be shown until actual recorded data arrives."));
+  main.append(waiting);
  }
- main.append(metrics,el("h2","Our mission"),el("p","PocketGenesis is an autonomous miniature civilization where every life matters. Pixels grow, learn, build, discover, raise families and face an unpredictable world. We create the laws; the inhabitants create their history."),el("p","No scripted heroes. No predetermined winners. Every advancement is earned. Every generation builds upon the successes and failures of those before it."));
+ explanation();
+}
+function explanation(){
+ const about=el("section",null,"project-guide");
+ about.append(el("p","THE EXPERIMENT","eyebrow"),el("h2","What is PocketGenesis?"),
+  el("p","We are building a long-running, autonomous civilization simulator inspired by real-world survival and development. The world runs on a small physical computer, independently of this website. The site is a window into that experiment, not a game you control."),
+  el("h2","How it works"));
+ const steps=el("div",null,"grid");
+ for(const [title,desc] of [
+  ["01 · A world of its own","Pixels live under simulated rules for food, water, health, aging and reproduction. Their individual circumstances and abilities influence what happens."],
+  ["02 · History unfolds","The simulation determines outcomes. We do not select winners, script discoveries or invent stories for the website. We are testing and refining the rules as the project develops."],
+  ["03 · A year at a time","We aim to publish a new report each simulated year, approximately every 15 real-world minutes at the intended speed. Reports follow the actual world clock; if it stops, history does not advance."]]){
+  const c=el("article",null,"pixel-card");c.append(el("h3",title),el("p",desc));steps.append(c);
+ }
+ about.append(steps,el("h2","Why we are building it"),el("p","Every Pixel should have a story worth following, and no Pixel's history should disappear when they die. Our goal is to preserve generations of lives, inventions and achievements, creating a digital civilization with a history worth exploring."),el("h2","Explore the observatory"));
  const nav=el("div",null,"grid");
- for(const [title,desc,url] of [["Alive & Thrive","Meet the living civilization.","#alive"],["In Memoriam","Remember those who came before.","#deceased"],["Hall of Fame","Celebrate extraordinary lives.","#hall"],["World Chronicle","Discover how history unfolds.","#chronicle"]]){
-  const c=el("section",null,"pixel-card");c.append(el("h2",title),el("p",desc),link("Explore →",url,"card-link"));nav.append(c);
- }main.append(nav);
+ for(const [title,desc,url] of [
+  ["Alive & Thrive","Meet living Pixels, their ages, attributes and recorded activities.","#alive"],
+  ["In Memoriam","Remember Pixels who have died and explore their recorded lives.","#deceased"],
+  ["Hall of Fame","Discover record holders and annual Pixel of the Year honors when enough verified history exists.","#hall"],
+  ["World Chronicle","Follow recorded discoveries and events across generations.","#chronicle"]]){
+  const c=el("section",null,"pixel-card");c.append(el("h3",title),el("p",desc),link("Explore →",url,"card-link"));nav.append(c);
+ }
+ about.append(nav,el("p","Project status: experimental test world. Historical coverage and simulation mechanics are still being developed. Missing records remain unknown, and official annual awards require a complete event journal.","muted"));
+ main.append(about);
 }
 function listing(alive){
  heading(alive?"Alive & Thrive":"In Memoriam",alive?"Meet the Pixels and see what they are doing.":"Their lives ended. Their contributions remain.");
@@ -63,10 +94,11 @@ function chronicle(){
 function render(){
  try{
   main.replaceChildren();
-  if(!model){heading("A little world. Endless stories.","Awaiting the first published annual civilization report.");return}
   const route=location.hash.slice(1)||"home";
   for(const a of document.querySelectorAll("nav a")){if(a.hash==="#"+route)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
   if(route==="home"||route==="main")home();
+  else if(route==="about"){explanation();}
+  else if(!model){heading("Awaiting the first annual report","Recorded civilization data is not available yet. Learn about the experiment on the home page.");main.append(link("About PocketGenesis","#about","card-link"));}
   else if(route==="alive")listing(true);
   else if(route==="deceased")listing(false);
   else if(route==="hall")fame();
