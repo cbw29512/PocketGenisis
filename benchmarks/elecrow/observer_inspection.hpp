@@ -1,5 +1,6 @@
 #pragma once
 #include "observer_render.hpp"
+#include "observer_terrain_panel.hpp"
 #include "../../core/pixel_profile.hpp"
 #ifdef PG_PERSISTENT_OBSERVER
 #include "observer_summary.hpp"
@@ -21,6 +22,7 @@ class Inspection {
     std::array<Marker,descendant_capacity+2> marks_{};
     std::size_t count_{};
     std::uint64_t selected_{};
+    std::size_t terrain_selected_{no_terrain};
     bool ready_{},pressed_{};
 #ifdef PG_PERSISTENT_OBSERVER
     DisplaySettings settings_{};
@@ -37,7 +39,7 @@ public:
     unsigned ticks_per_second() const noexcept {return settings_.ticks_per_second();}
     bool take_reset() noexcept {return settings_.take_reset();}
     bool overview_open() const noexcept {return settings_.overview;}
-    bool citizen_open() const noexcept {return selected_!=0;}
+    bool panel_open() const noexcept {return selected_!=0||terrain_selected_!=no_terrain;}
     void invalidate_summary() noexcept {summary_painter_.invalidate();}
 #endif
     void begin() noexcept {
@@ -67,19 +69,23 @@ public:
         }
 #ifdef PG_PERSISTENT_OBSERVER
         if(settings_.overview)return settings_.touch(p.x,p.y);
-        if(globe_hit(p.x,p.y)){settings_.overview=true;selected_=0;return true;}
+        if(globe_hit(p.x,p.y)){settings_.overview=true;selected_=0;terrain_selected_=no_terrain;return true;}
 #endif
         // Outside the small globe target, map positions remain inspectable
         // unless the temporary citizen panel covers them.
-        if(selected_&&p.x<panel_width&&p.y<panel_height) selected_=0;
+        if((selected_||terrain_selected_!=no_terrain)&&p.x<panel_width&&p.y<panel_height){selected_=0;terrain_selected_=no_terrain;}
         else {
-            selected_=0;int best=25*25;
+            selected_=0;terrain_selected_=terrain_at(p.x,p.y);int best=25*25;
             for(std::size_t i=0;i<count_;++i) {
                 const auto& m=marks_[i];
+                // A nearby Pixel must not steal a tap on an empty terrain cell.
+                if(terrain_at(m.x,m.y)!=terrain_selected_)continue;
                 const int dx=p.x-m.x,dy=p.y-m.y,d=dx*dx+dy*dy;
                 if(d<best) {best=d;selected_=m.id;}
             }
         }
+        if(selected_)terrain_selected_=no_terrain;
+        if(terrain_selected_!=no_terrain)Serial.printf("INSPECT terrain=%u\n",unsigned(terrain_selected_));
         Serial.printf("INSPECT selected=%llu\n",static_cast<unsigned long long>(selected_));
         return true;
     }
@@ -103,6 +109,7 @@ public:
         draw_world_button(lcd);
 #endif
         // An unselected observer draws nothing over the civilization.
+        if(terrain_selected_!=no_terrain){draw_terrain_panel(lcd,s,terrain_selected_,panel_width,panel_height);return;}
         if(!selected_) return;
         const auto black=rgb(12,17,22),white=rgb(245,245,235);
         lcd.startWrite();
