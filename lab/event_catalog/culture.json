@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "kind": "design_only",
+  "family": "culture",
+  "entries": [
+    {
+      "id": "culture.story",
+      "name": "New story",
+      "requires": "actual expression and transmission",
+      "potential_benefit": "shared memory",
+      "potential_cost": "time",
+      "status": "planned"
+    },
+    {
+      "id": "culture.song",
+      "name": "New song",
+      "requires": "actual composition or performance",
+      "potential_benefit": "enjoyment",
+      "potential_cost": "practice time",
+      "status": "planned"
+    },
+    {
+      "id": "culture.instrument",
+      "name": "New instrument",
+      "requires": "materials and working artifact",
+      "potential_benefit": "music",
+      "potential_cost": "manufacture cost",
+      "status": "planned"
+    },
+    {
+      "id": "culture.dance",
+      "name": "New dance",
+      "requires": "actual learned performance",
+      "potential_benefit": "recreation",
+      "potential_cost": "time or injury",
+      "status": "planned"
+    },
+    {
+      "id": "culture.painting",
+      "name": "Painting",
+      "requires": "actual materials and completed work",
+      "potential_benefit": "art",
+      "potential_cost": "materials",
+      "status": "planned"
+    },
+    {
+      "id": "culture.sculpture",
+      "name": "Sculpture",
+      "requires": "tools materials and completed work",
+      "potential_benefit": "art",
+      "potential_cost": "labor",
+      "status": "planned"
+    },
+    {
+      "id": "culture.belief",
+      "name": "Belief tradition",
+      "requires": "actual learned shared belief",
+      "potential_benefit": "identity",
+      "potential_cost": "disagreement possible",
+      "status": "planned"
+    },
+    {
+      "id": "culture.ritual",
+      "name": "Ritual adopted",
+      "requires": "actual participants and practice",
+      "potential_benefit": "belonging",
+      "potential_cost": "time",
+      "status": "planned"
+    },
+    {
+      "id": "culture.schism",
+      "name": "Tradition divides",
+      "requires": "actual divergence of affiliations",
+      "potential_benefit": "new traditions",
+      "potential_cost": "division",
+      "status": "planned"
+    },
+    {
+      "id": "culture.temple",
+      "name": "Temple opens",
+      "requires": "completed usable site and practice",
+      "potential_benefit": "gathering",
+      "potential_cost": "maintenance",
+      "status": "planned"
+    },
+    {
+      "id": "culture.pilgrimage",
+      "name": "Pilgrimage",
+      "requires": "actual journey to meaningful site",
+      "potential_benefit": "exchange",
+      "potential_cost": "travel risk",
+      "status": "planned"
+    },
+    {
+      "id": "culture.funeral",
+      "name": "Funeral",
+      "requires": "actual death and ceremony",
+      "potential_benefit": "remembrance",
+      "potential_cost": "resources",
+      "status": "planned"
+    },
+    {
+      "id": "culture.wedding",
+      "name": "Wedding",
+      "requires": "eligible consenting participants and ceremony",
+      "potential_benefit": "recognition",
+      "potential_cost": "resources",
+      "status": "planned"
+    },
+    {
+      "id": "culture.festival",
+      "name": "Harvest festival",
+      "requires": "actual harvest and organized gathering",
+      "potential_benefit": "social bonds",
+      "potential_cost": "consumption",
+      "status": "planned"
+    },
+    {
+      "id": "culture.holiday",
+      "name": "Holiday adopted",
+      "requires": "actual recurring custom",
+      "potential_benefit": "continuity",
+      "potential_cost": "time",
+      "status": "planned"
+    },
+    {
+      "id": "culture.theater",
+      "name": "Theatrical debut",
+      "requires": "performers audience venue",
+      "potential_benefit": "entertainment",
+      "potential_cost": "rehearsal",
+      "status": "planned"
+    },
+    {
+      "id": "culture.comedy",
+      "name": "New comedy",
+      "requires": "actual performed or recorded work",
+      "potential_benefit": "enjoyment",
+      "potential_cost": "disagreement possible",
+      "status": "planned"
+    },
+    {
+      "id": "culture.book",
+      "name": "Book created",
+      "requires": "writing medium and completed work",
+      "potential_benefit": "knowledge",
+      "potential_cost": "labor",
+      "status": "planned"
+    },
+    {
+      "id": "culture.game",
+      "name": "Game invented",
+      "requires": "actual playable rules and materials",
+      "potential_benefit": "recreation",
+      "potential_cost": "time",
+      "status": "planned"
+    },
+    {
+      "id": "culture.tournament",
+      "name": "Tournament",
+      "requires": "actual entrants venue and rules",
+      "potential_benefit": "fitness",
+      "potential_cost": "injury",
+      "status": "planned"
+    },
+    {
+      "id": "culture.arena",
+      "name": "Arena opens",
+      "requires": "paid completed site and use",
+      "potential_benefit": "spectacle",
+      "potential_cost": "maintenance",
+      "status": "planned"
+    },
+    {
+      "id": "culture.museum",
+      "name": "Museum opens",
+      "requires": "actual collection site and staff",
+      "potential_benefit": "preservation",
+      "potential_cost": "conservation",
+      "status": "planned"
+    },
+    {
+      "id": "culture.memorial",
+      "name": "Memorial completed",
+      "requires": "actual construction and subject",
+      "potential_benefit": "remembrance",
+      "potential_cost": "land",
+      "status": "planned"
+    }
+  ]
+}
