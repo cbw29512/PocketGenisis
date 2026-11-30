@@ -22,7 +22,7 @@ observer::TickPacer pacer;
 observer::Diagnostics diagnostics;
 observer::PerformanceWindow performance;
 std::uint64_t next_identity{},last_report{};
-bool ready{},attempted{};
+bool ready{};
 std::uint64_t now(){return static_cast<std::uint64_t>(esp_timer_get_time());}
 void fail(const char* reason){
     ready=false;
@@ -40,7 +40,6 @@ void report(){
     Serial.print("HALL_V1\n");Serial.print(out.str().c_str());
 }
 void start(){
-    attempted=true;
     sim.reset(observer::trial::create(43));
     names=std::make_unique<lab::identity::Registry>(sim->state().world.seed);
     names->rebuild(sim->state().world);
@@ -53,24 +52,22 @@ void start(){
 }
 }
 void setup(){
-    Serial.begin(115200);delay(3000);
+    Serial.begin(115200);
     Serial.println("POCKET GENESIS RAM TRIAL; NO SD; NO OFFICIAL WORLD");
     try{
         if(!psramFound())throw std::runtime_error("PSRAM unavailable");
         heap_caps_malloc_extmem_enable(4096);
         view=std::make_unique<genesis::observer::PersistentView>(trial_panel);
         view->begin();
-        view->status("RAM trial. USB N starts Year 0. Reboot loses progress.");
-        Serial.println("TRIAL_READY type N to create fresh test world; D tests LCD colors");
-    }catch(const std::exception& e){attempted=true;fail(e.what());}
+        // Disposable RAM trial only: power-on creates a fresh world.
+        // Never use this startup path for an official persistent world.
+        view->status("Starting RAM trial. Reboot loses progress.");
+        Serial.println("TRIAL_AUTO_START seed=43");
+        start();
+    }catch(const std::exception& e){fail(e.what());}
 }
 void loop(){
     try{
-        if(!attempted&&Serial.available()){
-            const auto command=Serial.read();
-            if(command=='N')start();
-            else if(command=='D'&&view)view->test_colors();
-        }
         if(ready){
             for(unsigned n=0;n<4&&pacer.due(now(),view->ticks_per_second());++n){
                 const auto begin=now();
@@ -97,7 +94,7 @@ void loop(){
             }
             view->update(sim->state());
             if(view->take_reset()){
-                fail("RAM trial stopped. Reboot, then N to start again.");
+                fail("RAM trial stopped. Reboot to start a new test world.");
                 Serial.println("TRIAL_RESET_REQUESTED no SD accessed");
             }
         }

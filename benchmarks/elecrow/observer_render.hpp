@@ -22,9 +22,8 @@ inline void draw_tile(GenesisPanel& lcd,const integrated::State& s,std::size_t i
         lcd.fillRect(x+3,y+5,2,2,rgb(96,72,42));
         lcd.fillRect(x+2,y+1,4,4,rgb(25,68,36));
     }
-    if(t.fish) lcd.fillRect(x+1,y+5,3,1,rgb(157,222,235));
-    if(t.prey) lcd.fillRect(x+4,y+5,3,2,rgb(232,212,166));
-    if(t.predator) lcd.fillRect(x+5,y+1,2,2,rgb(192,65,49));
+    // Wildlife remains simulated; only the public map markers are hidden.
+    // Keep terrain and vegetation as the backdrop for citizens and buildings.
 }
 inline void draw(GenesisPanel& lcd,const integrated::State& s) noexcept {
     lcd.startWrite();
