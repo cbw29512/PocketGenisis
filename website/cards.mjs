@@ -1,3 +1,4 @@
+import {personalHonors} from "./awards.mjs";
 import {attributes,ageTicks,years,profileRoute,lifeEvents} from "./model.mjs";
 export function el(tag,text,cls){
  const node=document.createElement(tag);
@@ -38,6 +39,21 @@ export function pixelCard(model,p,detail=false){
   card.append(view);
  }
  else {
+  card.append(el("h3","Honors and awards"));
+  const honors=personalHonors(model,p);
+  if(model.data.history_complete!==true)card.append(el("p","Annual honors unavailable until the historical journal is complete.","muted"));
+  else if(!honors.length)card.append(el("p","No annual honors recorded.","muted"));
+  else {
+   const trophies=el("div",null,"personal-honors");
+   trophies.append(el("p",honors.length+" Pixel of the Year honor"+(honors.length===1?"":"s"),"honor-total"));
+   for(const honor of honors){
+    const exhibit=el("details",null,"personal-honor");
+    exhibit.append(el("summary","✦ "+honor.title+" · World year "+honor.year));
+    exhibit.append(el("p",honor.value,"muted"),eventList(model,honor.event_ids));trophies.append(exhibit);
+   }
+   card.append(trophies);
+  }
+  card.append(link("Explore the Hall of Fame →","#hall","family-link"));
   card.append(el("h3","Life timeline"));
   const timeline=lifeEvents(model,p);
   if(!model.data.history_complete)card.append(el("p","History may be incomplete","muted"));
