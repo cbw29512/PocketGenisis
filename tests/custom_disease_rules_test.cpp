@@ -12,10 +12,10 @@ static void fixture(World& w){
 }
 int main(){
     try{
-        constexpr rules::Disease none{0,0},certain{0,10000},invalid{10002,0};
+        constexpr world_policy::Disease none{0,0},certain{0,10000},invalid{10002,0};
         static_assert(none.valid()&&certain.valid()&&!invalid.valid());
-        static_assert(rules::Disease{}.introduction_chance()==5);
-        static_assert(rules::Disease{}.contact_chance(1234)==1234);
+        static_assert(world_policy::Disease{}.introduction_chance()==5);
+        static_assert(world_policy::Disease{}.contact_chance(1234)==1234);
         World w{};
         fixture(w);advance_diseases(w,none);
         check(!w.founders[1].diseases[0].illness&&w.founders[0].health==92,
@@ -39,7 +39,7 @@ int main(){
               "invalid policy cannot mutate phase");
         World a{},b{};fixture(a);fixture(b);
         for(unsigned t=60;t<=7200;t+=60){
-            a.tick=b.tick=t;reference_advance_diseases(a);advance_diseases(b,rules::Disease{});
+            a.tick=b.tick=t;reference_advance_diseases(a);advance_diseases(b,world_policy::Disease{});
             for(unsigned i=0;i<2;++i){
                 check(a.founders[i].health==b.founders[i].health,"native health parity");
                 for(unsigned k=0;k<disease_count;++k){
