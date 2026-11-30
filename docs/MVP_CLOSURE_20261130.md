@@ -30,3 +30,6 @@ Explain voluntary financial support for continued development, testing, hardware
 
 ## PX-67 — Configurable community worlds (design proposal)
 See [CONFIGURABLE_WORLDS.md](CONFIGURABLE_WORLDS.md). Standard rules remain unchanged. Custom worlds and paired experiments use bounded, versioned, immutable founding parameters; distinguish input controls from measured outcomes. Owner proposed disease and aptitude controls; exact semantics, numerical ranges and release scope require qualification. Track as community extension, not a newly closed release gate. No runtime changes.
+
+## Disaster, cultural memory and rediscovery — owner clarification
+[Hazard and archaeology contract](HAZARD_AND_ARCHAEOLOGY_CONTRACT.md) refines existing PX-31/47/48/52/53/58: independent statistical hazard occurrence, physical local exposure, capability-dependent mitigation, genuine surviving artifacts/records, changing historical-interest opportunities, and actual rediscovery/reconstruction. No calendar-era bonuses, guaranteed recovery, global knowledge from observer archives or numerical rates adopted without calibration. Existing launch scope preserved.
