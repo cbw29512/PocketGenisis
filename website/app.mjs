@@ -1,8 +1,10 @@
+import {createFollower} from "./follow.mjs";
 import {fixture} from "./data.mjs";
 import {validate,directory,hall,years,profileRoute,pageOf} from "./model.mjs";
 import {el,link,pixelCard} from "./cards.mjs";
 const main=document.getElementById("main");
 let model;
+const directoryState={true:{query:"",sort:"name",page:1},false:{query:"",sort:"name",page:1}};
 function heading(title,subtitle){main.append(el("h1",title),el("p",subtitle,"intro"))}
 function home(){
  const hero=el("section",null,"hero");
@@ -26,10 +28,12 @@ function listing(alive){
  const pager=el("div",null,"pager"),prev=el("button","Previous"),next=el("button","Next"),pageLabel=el("span");
  prev.type=next.type="button";status.setAttribute("aria-live","polite");
  pager.append(prev,pageLabel,next);controls.append(search,sort);main.append(controls,status,grid,pager);
- let requested=1;
+ const state=directoryState[alive];search.value=state.query;sort.value=state.sort;
+ let requested=state.page;
  function update(){
   const list=directory(model,alive,search.value,sort.value);
   const page=pageOf(list,requested);requested=page.page;
+  Object.assign(state,{query:search.value,sort:sort.value,page:requested});
   status.textContent=list.length+" Pixels";grid.replaceChildren(...page.items.map(p=>pixelCard(model,p)));
   pageLabel.textContent="Page "+page.page+" of "+page.pages;
   prev.disabled=page.page===1;next.disabled=page.page===page.pages;pager.hidden=page.pages===1;
@@ -85,8 +89,16 @@ function setSnapshot(data){
 const importStatus=document.getElementById("import-status");
 const trialFile=document.getElementById("trial-file");
 let importGeneration=0;
+const followButton=document.getElementById("follow-trial");
+const follower=createFollower({apply:setSnapshot,status:message=>{importStatus.textContent=message}});
+function stopFollow(){follower.stop();followButton.setAttribute("aria-pressed","false");followButton.textContent="Follow local test world"}
+followButton.addEventListener("click",()=>{
+ ++importGeneration;
+ if(followButton.getAttribute("aria-pressed")==="true"){stopFollow();importStatus.textContent="Following stopped; last snapshot retained";return}
+ followButton.setAttribute("aria-pressed","true");followButton.textContent="Stop following";follower.start();
+});
 trialFile.addEventListener("change",async()=>{
- const generation=++importGeneration;
+ stopFollow();const generation=++importGeneration;
  try{
   const file=trialFile.files[0];if(!file)return;
   if(file.size>2000000)throw new Error("Snapshot exceeds preview limit");
@@ -96,6 +108,6 @@ trialFile.addEventListener("change",async()=>{
   setSnapshot(data);importStatus.textContent="Loaded offline test data";
  }catch(error){if(generation!==importGeneration)return;console.error("Trial import rejected",error);importStatus.textContent="Rejected snapshot; previous view retained";}
 });
-document.getElementById("fixture-reset").addEventListener("click",()=>{++importGeneration;trialFile.value="";setSnapshot(fixture);importStatus.textContent="Sample world restored"});
+document.getElementById("fixture-reset").addEventListener("click",()=>{stopFollow();++importGeneration;trialFile.value="";setSnapshot(fixture);importStatus.textContent="Sample world restored"});
 try{setSnapshot(fixture);document.querySelector(".skip").addEventListener("click",event=>{event.preventDefault();main.focus()});window.addEventListener("hashchange",()=>{render();main.focus()});render()}
 catch(error){console.error("Snapshot validation failed",error);main.replaceChildren(el("h1","Snapshot rejected"),el("p","No unverified data will be displayed."))}
