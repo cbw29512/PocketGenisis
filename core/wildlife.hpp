@@ -46,6 +46,11 @@ struct WildlifeTile {
 #endif
 };
 struct Wildlife {
+#ifdef PG_ELECROW_GENESIS_TRIAL
+    // Default-construct tile records in place, without expanding 6000
+    // aggregate literals. Primitive developed flags must still start at zero.
+    __attribute__((noinline)) Wildlife() noexcept : developed{} {}
+#endif
     std::array<WildlifeTile,std::size_t(width)*height> tiles;
     // Explicit land-use input; a crowd is not automatically a city.
     std::array<std::uint8_t,std::size_t(width)*height> developed;
