@@ -20,4 +20,5 @@ for source in tests/*_test.cpp; do
 done
 
 # Exercise opt-in host optimizations using the actual civilization profile.
+python3 -B -m unittest lab.test_mortality_rates
 python3 lab/ci_lean.py
