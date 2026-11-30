@@ -20,6 +20,10 @@ def project(row):
         raise ValueError("Invalid individual record")
     if bool(cause) != (event == "death") or (ident <= 2 and cause):
         raise ValueError("Invalid death record")
+    suffix = f" #{ident}"
+    if not row["name_v1"].endswith(suffix):
+        raise ValueError("Recorded name identity mismatch")
+    name = row["name_v1"][:-len(suffix)]
     attributes = {}
     for key in ATTRS:
         # Exact full-profile effective_score formula, using recorded inputs.
@@ -33,7 +37,7 @@ def project(row):
         effective = max(0, min(100, raw + adjustment)) * percent // 100
         attributes[key] = {"birth_score": raw, "effective_score": effective}
     action, purpose = uint(row["action"]), uint(row["purpose"])
-    p = dict(citizen_id=str(ident), name=row["name_v1"], birth_tick=str(born),
+    p = dict(citizen_id=str(ident), name=name, birth_tick=str(born),
              observed_tick=str(tick), founder_flag=ident <= 2, alive=not cause,
              primary_purpose=PURPOSES[purpose] if purpose < len(PURPOSES) else None,
              activity=ACTIONS[action] if not cause and action < len(ACTIONS) else None,
