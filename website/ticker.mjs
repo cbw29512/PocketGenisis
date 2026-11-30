@@ -14,7 +14,7 @@ export function startTicker(root){
   }));
   const state={sample:"Running snapshot",complete:"Completed",capacity_stop:"Capacity limit reached"}[s.status];
   const stale=s.status==="sample"&&Date.now()-Date.parse(report.published_at)>180000;
-  status.textContent="NucBox research world · Seed "+s.seed+" · "+state+" · Published "+new Date(report.published_at).toLocaleString()+(stale?" · No recent update":"");
+  status.textContent="NucBox research world · Seed "+s.seed+" · Year "+(s.tick/s.ticks_per_year).toFixed(2)+" of "+(s.target_ticks/s.ticks_per_year).toFixed(0)+" · "+(100*s.tick/s.target_ticks).toFixed(1)+"% · "+state+" · Published "+new Date(report.published_at).toLocaleString()+(stale?" · No recent update":"");
  }
  async function refresh(){
   if(busy||document.hidden)return;
