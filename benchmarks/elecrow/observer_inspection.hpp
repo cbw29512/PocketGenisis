@@ -1,5 +1,6 @@
 #pragma once
 #include "observer_render.hpp"
+#include "../../core/pixel_profile.hpp"
 #ifdef PG_PERSISTENT_OBSERVER
 #include "observer_summary.hpp"
 #endif
@@ -14,6 +15,7 @@ inline const lab::identity::Registry* trial_names=nullptr;
 // Only observer state: selected stable ID and last rendered hit targets.
 // Never modify a Citizen or call a simulation tick from touch handling.
 class Inspection {
+    static constexpr int panel_width=300,panel_height=250;
     lgfx::Touch_GT911 touch_;
     struct Marker {std::uint64_t id;int x,y;};
     std::array<Marker,descendant_capacity+2> marks_{};
@@ -69,7 +71,7 @@ public:
 #endif
         // Outside the small globe target, map positions remain inspectable
         // unless the temporary citizen panel covers them.
-        if(selected_&&p.x<300&&p.y<176) selected_=0;
+        if(selected_&&p.x<panel_width&&p.y<panel_height) selected_=0;
         else {
             selected_=0;int best=25*25;
             for(std::size_t i=0;i<count_;++i) {
@@ -107,7 +109,7 @@ public:
         lcd.setTextSize(2);lcd.setTextColor(white,black);
         if(selected_) {
             const auto* c=live_citizen(s.world,selected_);
-            lcd.fillRect(0,0,300,176,black);lcd.drawRect(0,0,300,176,white);
+            lcd.fillRect(0,0,panel_width,panel_height,black);lcd.drawRect(0,0,panel_width,panel_height,white);
             lcd.setCursor(8,8);lcd.setTextColor(white,black);
             if(!c) lcd.print("No longer living");
             else {
@@ -129,8 +131,17 @@ public:
 #ifdef PG_ELECROW_GENESIS_TRIAL
                 lcd.setCursor(8,114);lcd.printf("Age: %llu years%s",(unsigned long long)((s.world.tick-c->birth_tick)/ticks_per_year),c->id<=2?" (immortal)":"");
 #endif
+                // Display exactly the same authoritative values a public profile will export.
+                const auto stats=profile::attributes(*c,s.world.tick);
+                lcd.setCursor(8,130);lcd.print("Attribute            Birth / Current");
+                for(unsigned i=0;i<stats.size();++i){
+                    lcd.setCursor(8,146+int(i)*16);
+                    const auto& stat=stats[i];
+                    if(stat.available)lcd.printf("%-19s %3u / %3u",profile::attribute_names[i],stat.birth,stat.effective);
+                    else lcd.printf("%-19s unavailable",profile::attribute_names[i]);
+                }
             }
-            lcd.setTextSize(1);lcd.setCursor(8,152);lcd.print("Tap this panel to close");
+            lcd.setTextSize(1);lcd.setCursor(8,234);lcd.print("Tap this panel to close");
         }
         lcd.endWrite();
     }
