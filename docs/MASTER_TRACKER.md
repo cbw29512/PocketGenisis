@@ -592,3 +592,6 @@ only passed acceptance subtasks. Track blocked physical gates separately
 and proceed to the next unblocked dependency after software qualification.
 No deleting prior evidence, widening scope or repeatedly rebuilding
 already verified components without a relevant change.
+
+### S1 qualification reconciliation — 2026-12-01
+PR #30 head a0c01ba2be7e35a1f640c97eff888f498bfb8176 includes PR #32. All ten checkpoint safety shards passed in run 46675597074 (100,000 preliminary and 1,000,000 extended CRC-repaired cases under ASan/UBSan); post-integration checkpoint run 46686492689, host 46686492687 and Elecrow build 46686492805 also passed. Close A-2/P0-7 software mutation qualification; PB-02 remains Partial for cross-platform terrain. Lab 46686492750 was cancelled at deterministic C++ smoke, not a demonstrated simulation failure; remaining steps skipped. Retry required. P0-3 physical entropy, S0 golden replay and other P0 harnesses remain open. No device or save changes. Next unblocked work: S0 regression safety net, then S2 rules identity.
