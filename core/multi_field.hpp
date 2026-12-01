@@ -111,18 +111,19 @@ struct Work {
     }
 };
 // Extended work policies retain the existing selected crop transaction.
-template<class Policy,class Food,class Renewal,class Validate=decltype(&valid_population)>
+template<class Policy,class Food,class Renewal,class Validate=decltype(&valid_population),class OldAge=ExistingOldAge>
 inline bool step_with_renewal(World& w,discovery::State& research,construction::State& sites,
                  storage::State& reserve,shelter::State& sheltered,
                  State& farms,irrigation::State& water,
                  Production& p,discovery::Event& re,construction::Event& ce,std::uint64_t cadence,
                  const Policy& policy,const Food& food,const Renewal& renewal,
-                 const shelter::ServiceSlots* shelter_slots=nullptr,const Validate& validate=valid_population) noexcept {
+                 const shelter::ServiceSlots* shelter_slots=nullptr,const Validate& validate=valid_population,
+                  const OldAge& old_age={}) noexcept {
     const bool busy=research.job.active||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
     if(!storage::step_with_policies(w,research,sites,reserve,p,re,ce,cadence,
         food,shelter::Recovery{sites,sheltered,{},shelter_slots},
-        policy,renewal,validate)) return false;
+        policy,renewal,validate,old_age)) return false;
     if(policy.chosen&&!busy&&!research.job.active&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited) {
         const auto i=policy.selected;
