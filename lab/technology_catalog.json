@@ -1471,6 +1471,264 @@
       ],
       "evidence": "Record actual eligible uncrewed departure and received evidence",
       "status": "planned"
+    },
+    {
+      "id": "forest_management",
+      "name": "Forest management",
+      "family": "cultivation",
+      "domain": "materials",
+      "requires": [
+        "seasonal_observation",
+        "stone_tools"
+      ],
+      "evidence": "Measure standing biomass, sustainable harvest and regrowth",
+      "status": "planned"
+    },
+    {
+      "id": "tree_nurseries",
+      "name": "Tree nurseries and replanting",
+      "family": "cultivation",
+      "domain": "materials",
+      "requires": [
+        "forest_management",
+        "seed_selection"
+      ],
+      "evidence": "Raise trees using land, water, seed and labor",
+      "status": "planned"
+    },
+    {
+      "id": "timber_processing",
+      "name": "Timber processing",
+      "family": "settlement",
+      "domain": "materials",
+      "requires": [
+        "forest_management",
+        "metal_workshops"
+      ],
+      "evidence": "Process harvested wood into lumber with recorded waste",
+      "status": "planned"
+    },
+    {
+      "id": "mine_construction",
+      "name": "Mine construction",
+      "family": "metals",
+      "domain": "industry",
+      "requires": [
+        "mining",
+        "masonry"
+      ],
+      "evidence": "Build a staffed mine on a confirmed deposit using real materials",
+      "status": "planned"
+    },
+    {
+      "id": "ore_transport",
+      "name": "Ore transport",
+      "family": "organized",
+      "domain": "transport",
+      "requires": [
+        "mining",
+        "carts"
+      ],
+      "evidence": "Move extracted stock into a reachable inventory without duplication",
+      "status": "planned"
+    },
+    {
+      "id": "petroleum_prospecting",
+      "name": "Petroleum prospecting",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "ore_recognition",
+        "experimental_method"
+      ],
+      "evidence": "Confirm actual hidden hydrocarbon deposits without creating reserves",
+      "status": "planned"
+    },
+    {
+      "id": "oil_drilling",
+      "name": "Oil drilling",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "petroleum_prospecting",
+        "precision_tools"
+      ],
+      "evidence": "Extract finite petroleum using staffed wells, equipment, labor and energy",
+      "status": "planned"
+    },
+    {
+      "id": "natural_gas_extraction",
+      "name": "Natural gas extraction",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "petroleum_prospecting",
+        "precision_tools"
+      ],
+      "evidence": "Extract and contain finite gas with leakage and operating costs",
+      "status": "planned"
+    },
+    {
+      "id": "petroleum_refining",
+      "name": "Petroleum refining",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "oil_drilling",
+        "fuel_processing",
+        "industrial_chemistry"
+      ],
+      "evidence": "Refine delivered petroleum with heat, waste and conversion losses",
+      "status": "planned"
+    },
+    {
+      "id": "uranium_processing",
+      "name": "Uranium processing",
+      "family": "electrical",
+      "domain": "materials",
+      "requires": [
+        "mining",
+        "industrial_chemistry",
+        "precision_tools"
+      ],
+      "evidence": "Process delivered uranium ore with tracked waste and energy",
+      "status": "planned"
+    },
+    {
+      "id": "lithium_processing",
+      "name": "Lithium processing",
+      "family": "electrical",
+      "domain": "materials",
+      "requires": [
+        "mining",
+        "industrial_chemistry"
+      ],
+      "evidence": "Recover delivered lithium ore with water, energy and material losses",
+      "status": "planned"
+    },
+    {
+      "id": "rare_earth_processing",
+      "name": "Rare-earth processing",
+      "family": "electrical",
+      "domain": "materials",
+      "requires": [
+        "mining",
+        "industrial_chemistry"
+      ],
+      "evidence": "Separate delivered rare-earth ores with energy and waste treatment",
+      "status": "planned"
+    },
+    {
+      "id": "material_recycling",
+      "name": "Material recycling",
+      "family": "industrial",
+      "domain": "materials",
+      "requires": [
+        "waste_separation",
+        "industrial_chemistry",
+        "factories"
+      ],
+      "evidence": "Recover materials from recorded waste with finite recovery yields",
+      "status": "planned"
+    },
+    {
+      "id": "pollution_monitoring",
+      "name": "Pollution monitoring",
+      "family": "electrical",
+      "domain": "health",
+      "requires": [
+        "experimental_method",
+        "industrial_chemistry"
+      ],
+      "evidence": "Measure actual local pollutant exposure",
+      "status": "planned"
+    },
+    {
+      "id": "nuclear_energy",
+      "name": "Nuclear energy",
+      "family": "electrical",
+      "domain": "energy",
+      "requires": [
+        "uranium_processing",
+        "generators",
+        "power_grid"
+      ],
+      "evidence": "Generate electricity from finite fuel with cooling, waste and maintenance",
+      "status": "planned"
+    },
+    {
+      "id": "solar_power",
+      "name": "Solar power",
+      "family": "information",
+      "domain": "energy",
+      "requires": [
+        "semiconductors",
+        "generators",
+        "power_grid"
+      ],
+      "evidence": "Generate electricity from sunlight and maintained equipment",
+      "status": "planned"
+    },
+    {
+      "id": "closed_loop_cooling",
+      "name": "Closed-loop cooling",
+      "family": "electrical",
+      "domain": "industry",
+      "requires": [
+        "water_distribution",
+        "refrigeration"
+      ],
+      "evidence": "Recirculate cooling water with measured makeup demand and pump energy",
+      "status": "planned"
+    },
+    {
+      "id": "dry_cooling",
+      "name": "Dry cooling",
+      "family": "electrical",
+      "domain": "industry",
+      "requires": [
+        "refrigeration",
+        "precision_tools"
+      ],
+      "evidence": "Reject heat to air at climate-dependent energy and maintenance cost",
+      "status": "planned"
+    },
+    {
+      "id": "data_centers",
+      "name": "Data centers",
+      "family": "information",
+      "domain": "industry",
+      "requires": [
+        "computing",
+        "power_grid",
+        "networks"
+      ],
+      "evidence": "Operate computing infrastructure with actual power, cooling and hardware",
+      "status": "planned"
+    },
+    {
+      "id": "robotics",
+      "name": "Robotics",
+      "family": "information",
+      "domain": "industry",
+      "requires": [
+        "automation",
+        "precision_tools"
+      ],
+      "evidence": "Perform physical tasks with maintained equipment, power and local access",
+      "status": "planned"
+    },
+    {
+      "id": "artificial_intelligence",
+      "name": "Artificial intelligence",
+      "family": "information",
+      "domain": "knowledge",
+      "requires": [
+        "data_centers",
+        "automation"
+      ],
+      "evidence": "Demonstrate useful computation with paid energy, cooling and maintenance; future repeatable improvements are bounded in effectiveness",
+      "status": "planned"
     }
   ]
 }
