@@ -12,7 +12,18 @@ LOG = logging.getLogger("technology-catalog")
 def validate(data):
     if data.get("schema") != 1 or data.get("kind") != "design_only":
         raise ValueError("unsupported design catalog")
+    material_contract = data.get("material_need_contract")
+    kinds = set()
+    if material_contract is not None:
+        raw = material_contract["kinds"]
+        if (material_contract.get("status") != "planned"
+                or not isinstance(raw, list) or not raw
+                or any(not isinstance(k, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", k)
+                       for k in raw) or len(raw) != len(set(raw))):
+            raise ValueError("invalid planned material categories")
+        kinds = set(raw)
     nodes = {}
+    material_nodes = 0
     for node in data["nodes"]:
         ident = node["id"]
         if not re.fullmatch(r"[a-z][a-z0-9_]*", ident) or ident in nodes:
@@ -25,6 +36,21 @@ def validate(data):
         req = node["requires"]
         if not isinstance(req, list) or len(req) != len(set(req)):
             raise ValueError(f"invalid prerequisites: {ident}")
+        if "material_needs" in node:
+            material_nodes += 1
+            needs = node["material_needs"]
+            if not isinstance(needs, dict) or not needs:
+                raise ValueError(f"missing material stages: {ident}")
+            for stage, groups in needs.items():
+                if stage not in ("research", "construction", "operation"):
+                    raise ValueError(f"invalid material stage: {ident}")
+                if not isinstance(groups, list) or not groups:
+                    raise ValueError(f"missing material groups: {ident}")
+                for group in groups:
+                    if (not isinstance(group, list) or not group
+                            or any(not isinstance(k, str) or k not in kinds for k in group)
+                            or len(group) != len(set(group))):
+                        raise ValueError(f"invalid material alternatives: {ident}")
         nodes[ident] = node
     for ident, node in nodes.items():
         for req in node["requires"]:
@@ -48,6 +74,7 @@ def validate(data):
             "families": {family: sum(n["family"] == family for n in nodes.values())
                          for family in FAMILIES},
             "max_dependency_depth": max(depth.values(), default=0),
+            "material_requirement_nodes": material_nodes,
             "runtime_enabled": 0}
 
 
