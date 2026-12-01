@@ -389,6 +389,35 @@ event ID, tick, task, profession, facility/location, cause, affected
 identity, exposure and outcome; distinguish direct fatal cause from
 occupational context. Founders retain existing immortality exception.
 
+### Workforce entry and irreducible occupational risk (owner direction)
+Every mortal Pixel enters the workforce at age 18, at the exact adulthood
+transition, not at a delayed annual review. Assign an initial occupation
+from feasible local opportunities, aptitude, learned knowledge and social
+need; entry is normally at apprentice rank. If no specialist placement is
+available, use a lawful subsistence, household-support or training role.
+A career assignment is not guaranteed productive employment: shortages,
+illness, disability, caregiving, missing facilities or tools may block actual
+work. Never create a workplace or grant expertise merely to fill a job.
+Existing child learning and age-appropriate assistance are distinct from
+adult employment; founders retain their established exceptional lifecycle.
+Subsequent career progression is reviewed annually using earned practice;
+reassignment and emergencies can occur when needed.
+
+Technology, training, protective equipment, facility maintenance and safe
+procedures reduce applicable injury and fatality hazards through their actual
+operational effects. For a genuinely exposed worker, residual risk for an
+applicable hazard must remain strictly positive even at maximum technology
+or AI assistance; choose a calibrated hazard-specific floor, not a uniform
+global injury probability. If an exposure is physically eliminated (for
+example remote mining leaves nobody underground), the removed exposure
+creates no victim risk; remaining actual tasks retain their own risks.
+Use adequate fixed-point precision or accumulated hazard so rounding cannot
+silently turn positive exposure risk into immunity. No arbitrary injury
+quota, incorrect job-specific cause, or risk reduction from knowledge that
+has not been deployed. Test age-18 entry exactly once, role fallback,
+blocked productivity, increasing safety, nonzero residual exposed-worker
+risk, and zero risk from absent exposure, including deterministic reload.
+
 ### Workforce succession and qualification gates
 - [ ] Show earned progression by actual practice at 5/10/20-year reviews;
   idle time, duplicate work and unqualified mentorship do not earn credit.
