@@ -28,7 +28,7 @@ inline bool ready(const World& w,const mining::Site& mine,const ore_logistics::S
 }
 inline Result work(World& w,const mining::Site& mine,ore_logistics::State& l,State& s,
                    std::uint64_t id,bool trained) noexcept {
-    const auto* c=live_citizen(w,id);
+    auto* c=mining::worker_at(w,id);
     if(!trained||!c||!mining::available(*c,w.tick)||!w.tick||w.tick<=s.last_tick||
        s.labor==UINT64_MAX||!ready(w,mine,l,s)||c->x>=width||c->y>=height||
        construction::location(*c)!=l.store.tile||
@@ -36,6 +36,7 @@ inline Result work(World& w,const mining::Site& mine,ore_logistics::State& l,Sta
         return Result::denied;
     auto& ground=w.tiles[l.store.tile];
     const auto record=[&](Result r) noexcept {
+        c->last_industrial_tick=w.tick;
         s.last_tick=w.tick;s.last_worker=id;++s.labor;return r;
     };
     if(s.stage==construction::Stage::empty){
