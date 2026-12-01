@@ -418,6 +418,59 @@ has not been deployed. Test age-18 entry exactly once, role fallback,
 blocked productivity, increasing safety, nonzero residual exposed-worker
 risk, and zero risk from absent exposure, including deterministic reload.
 
+### Aptitude, career mobility and adaptive retirement (owner direction)
+Each admitted profession must declare one primary existing Pixel Capability
+(endurance, perception, constitution, strength or intelligence), its relevant
+skills, task prerequisites, and exposure profile. Use the existing effective
+0–100 attribute after maturation, aging and existing aptitude adjustments;
+50 is neutral. Do not invent a second attribute system or reapply an attribute
+modifier already accounted for by a downstream work mechanic. Secondary
+attributes may affect genuinely distinct tasks or exposures where justified.
+Examples of provisional primary mappings: miner/logger/builder/blacksmith
+strength; gatherer/hunter/fisher/prospector perception; hauler endurance;
+healthcare worker/teacher/scientist/engineer/technician intelligence.
+Constitution supports physical resilience, not an automatic productivity bonus
+for every job. New professions require explicit reviewed mappings; the task
+must still use actual inputs, facilities, tools, health and labor.
+
+Provisional common throughput curve: add (effective primary score - 50)/2
+percentage points to the earned rank baseline (apprentice 50%, qualified
+100%, experienced 125%, master 150%); range 25–175% before other constraints.
+Strength 5 yields -22.5 points, strength 100 yields +25 points. Thus practice
+can overcome below-average starting throughput, without removing the innate
+difference or guaranteeing a promotion. Use integer basis points and bounded
+fractional work accumulation, not fabricated output or free resources.
+Experience is earned independently of output to avoid circular advancement
+and double credit; existing skill and career state must be reconciled, not
+duplicated. Hard eligibility requirements and material limits always win.
+Test low/neutral/high aptitude at all ranks, no missing attribute treated
+as maximum, relevant vs irrelevant attribute changes, and actual input
+conservation. Numeric curve and mappings are proposed lab calibration.
+
+At annual review, consider voluntary career changes using a provisional
+2% baseline probability, modified by satisfaction, aptitude, experience,
+ambition, local demand, available alternatives and meaningful circumstances.
+Emergency displacement, unsafe workplaces and incapacity may trigger earlier
+reassignment without waiting for a roll. Selection must be among feasible
+actual roles; do not force a switch when none exists. Retain earned history
+and relevant proficiency; no automatic unrelated rank transfer.
+Use a deterministic isolated seeded review draw and persist review year
+to avoid duplicate rolls or reboot rerolls. The previous fixed primary
+purpose is not a lifetime lock.
+
+Retirement is adaptive, not mandatory. Provisional annual consideration
+starts at age 55, rising with aging, functional limitation and preference.
+Early disability-related withdrawal is possible; healthy older workers may
+continue, retrain, return to work, or mentor. Adjust consideration with
+actual healthy aging improvements, not a global era or life expectancy
+statistic. Retirement requires realistic available household/community
+support and resources; do not spawn a pension or guarantee full employment.
+Record retired status, support, re-entry, career transitions and mentor
+capacity in annual workforce reports. Exact probabilities, thresholds and
+occupational differences require calibration. Founders remain exceptional.
+Test repeated annual review, opportunity denial, career skill retention,
+retirement, re-entry, support shortage and save/replay.
+
 ### Workforce succession and qualification gates
 - [ ] Show earned progression by actual practice at 5/10/20-year reviews;
   idle time, duplicate work and unqualified mentorship do not earn credit.
