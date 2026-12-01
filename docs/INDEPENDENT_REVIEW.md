@@ -143,3 +143,20 @@ merge, or public Observatory deployment is authorized by this review.
   metrics after the core work/health/storage contracts are qualified.
 These are review priorities, not externally confirmed defects. Reviewer
 should independently establish severity, evidence and corrective tests.
+
+## Demand-driven revision (owner-approved)
+Supersedes the earlier pressure-enum career candidate. Review baseline now
+includes commit 6bc6c71de7fc6174a31654bac3c425a327545c08 and subsequent
+documentation. core/career_policy.hpp blob e704848e332c4fb0544dddaef501e13e5b85d274;
+tests/career_policy_test.cpp blob bb6bd4de05dbefad52075d2127e5a61db0cb39f1.
+Exact blob copies compiled locally with C++17, strict warnings and UBSan;
+regression passed (93/100000 stable, 20100/100000 complete redundancy).
+The high-pressure result is a conditional scenario, not a universal rate.
+Tests also verify no target vacancy => zero voluntary reconsideration,
+understaffed source => 0.1%, half surplus plus half unmet need => 10.05%,
+master under the same conditions => 5.07%, and bounded integer arithmetic.
+The policy now consumes required/staffed labor units, alternative feasibility,
+and rank. It does not yet derive local demand or execute career transfers.
+Audit sustained measurement windows, matching, admission rechecks, newcomer
+priority, training, capacity and concurrent vacancy claims before integration.
+The older constant-rate sensitivity experiment remains a diagnostic only.
