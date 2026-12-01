@@ -129,7 +129,7 @@ def simulate(root, binary, seed, years, arm, sample_years=0, revision=None):
             raise RuntimeError(f"Incomplete matched demographic evidence: {folder}")
         with (folder / "demographics.json").open("x") as out:
             json.dump(report, out, indent=2)
-            out.write("\\n")
+            out.write("\n")
     return "\n".join(lines)
 
 
