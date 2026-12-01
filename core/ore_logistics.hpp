@@ -40,12 +40,12 @@ inline bool eligible(const World& w,const mining::Site& mine,const State& s,
         !(mine.last_tick==w.tick&&mine.last_worker==c.id)&&
         mining::available(c,w.tick)&&c.x<width&&c.y<height&&conserved(mine,s);
 }
-inline Result record(State& s,const World& w,const Citizen& c,Result result) noexcept {
+inline Result record(State& s,const World& w,Citizen& c,Result result) noexcept {
+    c.last_industrial_tick=w.tick;
     s.last_tick=w.tick;s.last_worker=c.id;++s.work_ticks;return result;
 }
 inline Citizen* worker_at(World& w,std::uint64_t id) noexcept {
-    const auto slot=live_slot(w,id);
-    return slot>=2&&slot<live_capacity?&w.descendants[slot-2]:nullptr;
+    return mining::worker_at(w,id);
 }
 inline Result build(World& w,const construction::State& buildings,
         const mining::Site& mine,State& s,std::uint64_t worker,bool trained) noexcept {
