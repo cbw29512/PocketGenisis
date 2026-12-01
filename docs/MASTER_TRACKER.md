@@ -359,3 +359,30 @@ Baseline c5c44bf: Host core 46198880143 and Elecrow observer 46198880127 passed.
 
 ## Civilization continuum and disease evidence — owner direction
 See [CIVILIZATION_CONTINUUM.md](CIVILIZATION_CONTINUUM.md) for historical-to-speculative capability clusters, nine interacting domains, evidence classes and science-fiction inspiration. G3/G4/G5/G6/PX-40/41 remain open. No forced eras or franchise content, no expansion of founding terrestrial map; offworld region schema is a proposal for review. First concrete slice: lab-only exact disease transition observer and bounded CSV writer, targeted replay-equivalence tests added; test execution and permanent archive integration pending. Baseline Seed 43 remains unchanged. Next qualify observer and investigate disease incidence before changing mortality; implement shared hazards, resource and work capabilities incrementally.
+
+## Resource economy and staffed mining — owner direction
+PX-20–24/PX-40/41 remain open official MVP gates. The planned catalog now has
+147 capabilities and 27 explicit material-need annotations. The design graph
+does not grant runtime knowledge or inventory. The advanced geology host
+probe adds petroleum, natural gas, uranium, lithium and rare earths only in
+previously empty cells; retains legacy mineral IDs and deposits; excludes
+advanced resources from mandatory founding admission minima. Adds bounded
+extraction and rejects persistent codecs/firmware. Provisional biome/patch
+rates, not real geological surveys. Layered geology remains open.
+
+First mining work slice (core/mining_work.hpp and tests/mining_work_test.cpp):
+one-site, actual live adult worker identity and tile; three survey actions
+before revealing a deposit; paid wood/stone construction; eight construction
+work ticks; crafted stone tool with the existing Tool wear ledger; one ore
+unit per admitted extraction action into a finite site bin; exhaustion.
+Primitive extraction rejects all advanced geology kinds. Unknown training,
+urgent survival, remote work, duplicate site tick, missing materials and
+full bins prevent work. Numeric costs/durations are lab fixtures, not final
+calibration. No added Citizen purpose enum or automatic job assignment yet.
+Training is an explicit caller-supplied access contract, not acquired runtime
+knowledge; the existing survival work policy must arbitrate one worker
+across all jobs, and general construction occupancy must include the mine
+before activation. Transport, actual research inventory debits, training,
+mine upkeep, multiple sites, layer access, site/cargo conservation, and
+persistent replay remain open. No device/save activation. Exact-head CI
+pending; Docker evidence header omission fixed in df2c643.
