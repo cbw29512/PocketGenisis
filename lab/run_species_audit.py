@@ -21,7 +21,7 @@ SPECIES = ("deer", "rabbit", "boar", "cattle", "chicken", "wolf", "bear")
 
 def build(root, profile):
     # Matched comparison: reuse all existing senescence flags except mortality.
-    source_profile = "senescence" if profile in ("naturalbalance", "agefertility", "naturalbalancefertility") else profile
+    source_profile = "senescence" if profile in ("naturalbalance", "agefertility", "naturalbalancefertility", "advancedgeology") else profile
     suffix = f"-o /usr/local/bin/lab-world-{source_profile}"
     line = next(line for line in (SOURCE / "lab/Dockerfile").read_text().splitlines()
                 if line.endswith(suffix))
@@ -33,6 +33,8 @@ def build(root, profile):
         command[command.index(old_flag)] = "-DPG_NATURAL_BALANCE_LAB_PROBE"
     if profile in ("agefertility", "naturalbalancefertility"):
         command.insert(1, "-DPG_AGE_FERTILITY_LAB_PROBE")
+    if profile == "advancedgeology":
+        command.insert(1, "-DPG_ADVANCED_GEOLOGY_LAB_PROBE")
     binary = root / f"lab-world-{profile}"
     command[-1] = str(binary)
     command.insert(1, "-DPG_WILDLIFE_CAUSE_EVIDENCE")
@@ -138,7 +140,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--years", type=int, default=3)
     parser.add_argument("--seeds", nargs="+", type=int, default=[43, 46])
-    parser.add_argument("--profiles", nargs="+", choices=("clock", "prey", "winter", "ration", "landwater", "waterbudget", "forage", "condition", "lush", "access", "escape", "dailyaccess", "age", "encounter", "farmers", "usefirst", "reservegoal", "priority", "apprentice", "batchstore", "drying", "storeuse", "farmrecovery", "senescence", "naturalbalance", "agefertility", "naturalbalancefertility"), default=["clock", "prey", "winter"])
+    parser.add_argument("--profiles", nargs="+", choices=("clock", "prey", "winter", "ration", "landwater", "waterbudget", "forage", "condition", "lush", "access", "escape", "dailyaccess", "age", "encounter", "farmers", "usefirst", "reservegoal", "priority", "apprentice", "batchstore", "drying", "storeuse", "farmrecovery", "senescence", "naturalbalance", "agefertility", "naturalbalancefertility", "advancedgeology"), default=["clock", "prey", "winter"])
     parser.add_argument("--arms", nargs="+", choices=("nature", "civilization"), default=["nature"])
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--sample-years", type=int, default=0,
