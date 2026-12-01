@@ -22,14 +22,29 @@ int main(){
         }
         unsigned out=999;
         check(!cp::productivity_bps(cp::Rank::master,101,out)&&out==0,"reject invalid score");
-        cp::Context stable{};stable.alternative_available=true;
-        check(cp::consideration_bps(stable)==10,"stable career baseline");
-        auto scarce=stable;scarce.pressure=cp::Pressure::shortage;
-        auto obsolete=stable;obsolete.pressure=cp::Pressure::obsolete;
-        check(cp::consideration_bps(scarce)==500&&cp::consideration_bps(obsolete)==2000,
-              "demand-driven career pressure");
+        cp::Context stable{};stable.alternative_available=true;stable.alternative={10,0};
+        stable.current={10,10};
+        check(cp::consideration_bps(stable)==10,"essential workers retain low baseline");
+        auto understaffed=stable;understaffed.current={20,10};
+        check(cp::consideration_bps(understaffed)==10,"do not amplify shortages in source job");
+        auto surplus=stable;surplus.current={5,10};surplus.alternative={10,5};
+        check(cp::consideration_bps(surplus)==1005,"surplus and unmet demand jointly drive review");
+        auto obsolete=stable;obsolete.current={0,10};
+        check(cp::consideration_bps(obsolete)==2000,"complete redundancy plus real vacancy");
+        auto master=surplus;master.current_rank=cp::Rank::master;
+        check(cp::consideration_bps(master)==507,"experienced worker retention");
+        auto weak=surplus;weak.primary_score=5;
+        check(cp::consideration_bps(weak)>cp::consideration_bps(surplus),"aptitude modifier");
         auto no_alternative=obsolete;no_alternative.alternative_available=false;
         check(cp::consideration_bps(no_alternative)==0,"no phantom alternatives");
+        auto full=obsolete;full.alternative={10,10};
+        check(cp::consideration_bps(full)==0,"no need when target fully staffed");
+        auto absent=obsolete;absent.alternative={0,0};
+        check(cp::consideration_bps(absent)==0,"discovery alone does not create demand");
+        auto huge=obsolete;huge.current={0,UINT32_MAX};huge.alternative={UINT32_MAX,0};
+        check(cp::consideration_bps(huge)==2000,"bounded integer math");
+        auto invalid=stable;invalid.current={10,0};
+        check(!cp::valid(invalid)&&cp::consideration_bps(invalid)==0,"reject missing current worker");
         cp::ReviewStamp stamp{};
         check(cp::review(43,3,birth,birth+18*year-1,year,stamp,stable)==cp::Decision::none,
               "no early entry");
@@ -63,7 +78,7 @@ int main(){
         check(cp::review(43,3,birth,birth+55*year,year,s,retirement)!=cp::Decision::retire,"no unsupported retirement");
         retirement.retired=true;
         check(cp::displacement(retirement)==cp::Decision::seek_work,"re-entry");
-        retirement.alternative_available=false;
+        retirement.alternative={10,10};
         check(cp::displacement(retirement)==cp::Decision::seek_support,"no feasible re-entry");
         std::cout<<"PASS adaptive career policy: stable="<<calm<<"/"<<n
                  <<" obsolete="<<pressured<<"/"<<n<<'\n';
