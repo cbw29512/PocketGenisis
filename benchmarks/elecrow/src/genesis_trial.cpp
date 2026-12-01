@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 #include <esp_timer.h>
+#include <esp_system.h>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -58,7 +59,14 @@ void start(){
     disease_totals={};
     disease_sink_context=&disease_totals;
     disease_sink=&observer::balance::DiseaseTotals::observe;
-    sim.reset(observer::trial::create(43));
+    // Disposable trials start independently; reproducible seeded experiments
+    // remain available through the host lab and trial_engine::create(seed).
+    std::uint64_t founding_seed=0;
+    esp_fill_random(&founding_seed,sizeof(founding_seed));
+    sim.reset(observer::trial::create(founding_seed));
+    Serial.printf("TRIAL_AUTO_START requested_seed=%llu accepted_seed=%llu\\n",
+        static_cast<unsigned long long>(sim->state().founding.requested_seed),
+        static_cast<unsigned long long>(sim->state().founding.accepted_seed));
     names=std::make_unique<lab::identity::Registry>(sim->state().world.seed);
     names->rebuild(sim->state().world);
     observer::trial_names=names.get();
@@ -80,7 +88,6 @@ void setup(){
         // Disposable RAM trial only: power-on creates a fresh world.
         // Never use this startup path for an official persistent world.
         view->status("Starting RAM trial. Reboot loses progress.");
-        Serial.println("TRIAL_AUTO_START seed=43");
         start();
     }catch(const std::exception& e){fail(e.what());}
 }
