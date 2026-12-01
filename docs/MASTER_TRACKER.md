@@ -443,3 +443,33 @@ shared action/assignment authority and actual worker capacity; reconcile
 existing skill book, mentorship, FTE accrual and persistent career history.
 Use completed windows plus live admission recheck, not single-tick shortages
 or career rolls alone. All connected-economy and workforce MVP gates stay open.
+
+### Manufacturing-to-extraction connection
+The disposable advanced-geology experiment now includes core/copper_work.hpp
+and tests/copper_work_test.cpp. A single processing facility shares the
+dedicated copper warehouse tile. Actual local adult worker actions pay
+construction wood/stone, charge two delivered ore units and two local
+wood-fuel proxy units, and complete four work actions to produce one
+abstract copper-metal unit and one residue unit. These are test coefficients,
+not a physical metallurgical yield, heat model, or historical calibration.
+A finite finished-metal inventory target generates the ore stock order only
+after construction and with sufficient fuel/output capacity. Ore already
+extracted or carried counts toward the order. Guarded mining/hauling entry
+points use the existing ore-demand adapter; no new extraction when the
+order is met. Outstanding cargo can finish. An in-process batch retains its
+charged material and completes even if the target is reduced.
+The ore logistics ledger now tracks cumulative consumed as well as delivered
+stock. Extracted = mine bin + cargo + delivered; delivered = warehouse +
+consumed; consumed = charged + metal + residue for this unspent-output
+fixture. No ore mass duplication. Fuel is a separate recorded debit; full
+combustion waste and heat accounting remain open. The regression fixture
+exercises paid setup, output-derived order, missing fuel/ore/training,
+extraction, travel, delivery, actual processing, conservation and stop gates.
+No confirmed execution of the new test yet; inspect exact-head CI before
+certification. No main scheduler, actual material-consuming tool/research
+request, general facility registry, autonomous job assignment, persistent
+state or safety integration. Output target and training are caller-provided;
+no claim of fully autonomous manufacturing. Raw primitives remain callable
+in old fixtures, so shared single-action and occupancy authority is still
+required. No Elecrow activation. Next connect a genuine workshop or research
+consumer to the finished metal inventory, then scheduler/skill integration.
