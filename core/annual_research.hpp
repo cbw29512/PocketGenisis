@@ -21,6 +21,10 @@ inline AnnualResult resolve(AnnualState& state, std::uint64_t year,
     std::uint32_t roll) noexcept {
     if ((maximum!=5 && maximum!=100) || state.level>maximum ||
         state.historical_max>maximum || state.level>state.historical_max ||
+        state.failures>state.attempts ||
+        state.advances!=state.attempts-state.failures ||
+        (!state.checked && (state.attempts!=0 || state.last_year!=0)) ||
+        (state.checked && state.attempts==0) ||
         roll>=probability::faces ||
         (state.checked && year<state.last_year)) return {Outcome::invalid,0};
     if (state.checked && year==state.last_year) return {Outcome::already_checked,0};
