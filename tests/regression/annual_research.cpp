@@ -22,5 +22,12 @@ int main() {
         if(resolve(ai,year,100,paid,0).outcome!=Outcome::advanced) return 9;
     if(ai.level!=100 || resolve(ai,100,100,paid,0).outcome!=Outcome::complete) return 10;
     if(resolve(ai,101,100,paid,1000).outcome!=Outcome::invalid) return 11;
+    // Verify the final AI level has ten winning faces before modifiers.
+    if(ai_base_chance(99)!=100 || ai_base_chance(100)!=0) return 12;
+    AnnualState corrupt{}; corrupt.failures=1;
+    if(resolve(corrupt,1,5,paid,0).outcome!=Outcome::invalid || corrupt.attempts!=0) return 13;
+    AnnualState late{}; late.level=99; late.historical_max=99;
+    if(resolve(late,1,100,paid,10).outcome!=Outcome::failed) return 14;
+    if(resolve(late,2,100,paid,9).outcome!=Outcome::advanced || late.level!=100) return 15;
     std::cout<<"Annual research transition checks passed\n";
 }
