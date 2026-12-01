@@ -447,16 +447,52 @@ Test low/neutral/high aptitude at all ranks, no missing attribute treated
 as maximum, relevant vs irrelevant attribute changes, and actual input
 conservation. Numeric curve and mappings are proposed lab calibration.
 
-At annual review, consider voluntary career changes using a provisional
-2% baseline probability, modified by satisfaction, aptitude, experience,
-ambition, local demand, available alternatives and meaningful circumstances.
-Emergency displacement, unsafe workplaces and incapacity may trigger earlier
-reassignment without waiting for a roll. Selection must be among feasible
-actual roles; do not force a switch when none exists. Retain earned history
-and relevant proficiency; no automatic unrelated rank transfer.
-Use a deterministic isolated seeded review draw and persist review year
-to avoid duplicate rolls or reboot rerolls. The previous fixed primary
-purpose is not a lifetime lock.
+Career stability is the default, especially in primitive societies with few
+viable alternatives. At annual review, use a very low voluntary-change
+baseline (proposed lab calibration: 0.1% per year, superseding 2%).
+Modify consideration by satisfaction, aptitude, experience, ambition,
+observed local demand, feasible alternatives and meaningful circumstances.
+A productive experienced hunter should normally remain a hunter. Stable
+careers must not become a source of arbitrary yearly workforce churn.
+
+Technology creates, expands, contracts and can locally eliminate occupations
+through demonstrated deployment and changes in real labor demand. Discovery
+alone neither creates jobs nor displaces workers. Agriculture can reduce
+demand for subsistence hunting while creating farm work; metallurgical
+facilities can create mining and smithing work; operational automation can
+displace repetitive manual work while creating installation, energy,
+maintenance and repair work. These examples are causal possibilities,
+not mandatory era transitions or global job deletions. Hunting may remain
+valuable where agriculture is insufficient or other demand persists.
+Derive vacancies and displacement from actual local service demand,
+available inputs, staffed facilities, productive capacity, costs and
+operational technology. Do not create roles without feasible work.
+Use sustained demand changes rather than single-tick fluctuations for
+ordinary displacement; destroyed workplaces, serious injury or other
+urgent loss of eligibility can trigger earlier reassignment.
+
+Displaced Pixels may seek nearby feasible work, retrain, migrate, perform
+subsistence or household support, or remain temporarily without productive
+employment. Age-18 workforce entry remains required; it does not guarantee
+a vacancy. Preserve previous career history, relevant skills and learning
+requirements, and never grant unrelated expertise automatically. Declining
+industries may revive after resource recovery, technological regression or
+new demand; retained or rediscovered knowledge enables actual recovery.
+Do not remove occupation registry IDs or erase experience on obsolescence.
+Retain the deterministic isolated annual review draw and persist review
+year to prevent duplicate rolls/reboot rerolls. No fixed lifetime lock,
+mandatory switch, arbitrary unemployment quota or automatic global
+technology-to-career conversion.
+
+Qualification: compare stable hunter cohorts with actual agricultural
+deployment; verify discovery-only has no displacement effect, unstaffed
+or resource-starved technology cannot substitute for work, new facilities
+create genuine eligible roles, shrinking demand changes vacancies,
+retraining consumes time, obsolete roles can revive, and workers do not
+double-spend labor. Report annual job creation/loss, vacancies,
+displacement causes, retraining, retained experience and actual output.
+Exact transition probabilities, demand windows and job-specific thresholds
+remain subject to calibration and integrated deterministic replay tests.
 
 Retirement is adaptive, not mandatory. Provisional annual consideration
 starts at age 55, rising with aging, functional limitation and preference.
