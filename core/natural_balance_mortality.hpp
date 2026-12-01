@@ -9,6 +9,8 @@ namespace genesis::natural_balance_mortality {
 // The caller must derive typical_age from actual accessible longevity technology,
 // never from calendar year, population count, or an observer setting.
 inline constexpr std::uint32_t scale=1000000000u;
+// Disposable primitive experiment only; no production technology mapping.
+inline constexpr unsigned primitive_lab_median=45;
 // Offsets are years relative to the median, not absolute ages.
 inline constexpr std::uint64_t lower_tail_years=40, upper_tail_years=60;
 inline constexpr std::array<std::uint32_t,lower_tail_years+upper_tail_years+1> annual{{
