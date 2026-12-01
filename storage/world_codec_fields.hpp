@@ -1,6 +1,6 @@
 #pragma once
-#if defined(PG_NATURAL_BALANCE_LAB_PROBE) || defined(PG_AGE_FERTILITY_LAB_PROBE)
-#error "Mortality and fertility lab rules are disposable; no persistent codec is qualified"
+#if defined(PG_NATURAL_BALANCE_LAB_PROBE) || defined(PG_AGE_FERTILITY_LAB_PROBE) || defined(PG_ADVANCED_GEOLOGY_LAB_PROBE)
+#error "Experimental biology and geology lab rules are disposable; no persistent codec is qualified"
 #endif
 #include "world.hpp"
 #include "byte_codec.hpp"
