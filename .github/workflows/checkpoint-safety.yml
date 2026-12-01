@@ -9,6 +9,7 @@ on:
         options:
           - '3000'
           - '100000'
+          - '1000000'
         default: '100000'
 permissions:
   contents: read
@@ -17,6 +18,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   mutation:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [12345, 23456, 34567, 45678, 56789, 67890, 78901, 89012, 90123, 10234]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -30,9 +35,19 @@ jobs:
             -I. -Icore tests/regression/checkpoint_mutation.cpp -o /tmp/checkpoint-mutation
       - name: Reject corrupt state or safely execute admitted state
         env:
-          CASES: ${{ inputs.cases || '3000' }}
+          CASES: ${{ inputs.cases || '100000' }}
+          SEED: ${{ matrix.seed }}
           ASAN_OPTIONS: halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
-        run: /tmp/checkpoint-mutation "$CASES" 12345
+        run: |
+          set -euo pipefail
+          /tmp/checkpoint-mutation "$((CASES / 10))" "$SEED"
+      - name: Extended qualification (one million total across ten shards)
+        if: github.event_name == 'pull_request'
+        env:
+          SEED: ${{ matrix.seed }}
+          ASAN_OPTIONS: halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: /tmp/checkpoint-mutation 100000 "$((SEED + 100000))"
       - name: Check new-world entropy paths (source-level only)
         run: python3 audit/p0_repro/p0_03_fixed_device_seed.py .
