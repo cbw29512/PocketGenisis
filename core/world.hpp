@@ -107,6 +107,11 @@ struct Citizen {
 #ifdef PG_BUILDING_UPKEEP_PROBE
     std::uint8_t maintenance_learned{};
 #endif
+#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+    // Disposable industrial admission stamp follows the Citizen identity
+    // through active-array compaction. No persistent codec or device use.
+    std::uint64_t last_industrial_tick{};
+#endif
     Action action{Action::idle};
     std::uint64_t parent1{}, parent2{}, birth_tick{};
     std::uint64_t guardian_id{}, guardian_since_tick{};
