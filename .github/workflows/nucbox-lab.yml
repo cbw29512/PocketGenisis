@@ -121,6 +121,10 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/annual_senescence_test.cpp -o /tmp/annual-senescence-test && /tmp/annual-senescence-test
       - name: Verify integrated annual aging profile
         run: python3 lab/run_species_audit.py /tmp/senescence-evidence --years 100 --seeds 43 --profiles senescence --arms civilization --workers 1
+      - name: Verify disposable natural balance profile
+        run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/natural_balance_lab_profile_test.cpp -o /tmp/natural-balance-profile-test && /tmp/natural-balance-profile-test
+      - name: Verify matched natural balance full-world smoke
+        run: python3 lab/run_species_audit.py /tmp/naturalbalance-evidence --years 1 --seeds 43 --profiles naturalbalance --arms civilization --workers 1
       - name: Build and run deterministic C++ smoke
         run: docker build -f lab/Dockerfile --build-arg SOURCE_REV=$(git rev-parse HEAD) -t pocket-genesis-lab .
       - name: Exercise isolated runner and verify outcomes
