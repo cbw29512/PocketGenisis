@@ -1,0 +1,14 @@
+diff -ru PocketGenisis/core/integrated_world.hpp pg_fixcheck/core/integrated_world.hpp
+--- PocketGenisis/core/integrated_world.hpp	2026-11-30 21:41:51.737338563 -0500
++++ pg_fixcheck/core/integrated_world.hpp	2026-11-30 22:28:39.312657662 -0500
+@@ -93,6 +93,10 @@
+     #ifdef PG_HOUSING_OCCUPANCY_PROBE
+     if(!housing::valid(s.world,s.sites,s.shelter_conditions,s.residences))return false;
+     #endif
++    // Scratch fix-validation only (not proposed verbatim): terrain must be
++    // internally consistent; biome is derived from elevation/moisture.
++    for(const auto& c:s.terrain.cells)
++        if(c.biome!=terrain_probe::classify(c.elevation,c.moisture)) return false;
+     const auto& k=s.knowledge;
+     constexpr unsigned mask=(1u<<discovery::tech_count)-1u;
+     if((k.known[0]&~mask)||(k.known[1]&~mask)||

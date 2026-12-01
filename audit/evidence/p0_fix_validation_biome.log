@@ -1,0 +1,99 @@
+repo: /workspace/audits/pg_fixcheck @ unknown
+
+=== p0_01_birth_ceiling ===
+eligible pairs=50   conceptions/yr=34
+eligible pairs=1000 conceptions/yr=10
+structural ceiling = 72 opportunities/yr x <=45% = ~32/yr world-wide
+EXPECTED: conceptions scale with eligible pairs (1000 pairs >= 5x the 50-pair count)
+ACTUAL:   50 pairs -> 34, 1000 pairs -> 10 (ratio 0.29)
+RESULT:   FAIL (defect reproduced)
+exit=1
+
+=== p0_02_lifetime_cap ===
+history_capacity=512 descendant_capacity=254 living=10 archived=502
+EXPECTED: dead history does not limit births; >0 conceptions among 5 healthy co-located pairs
+ACTUAL:   0 conceptions in one year (lifecycle.hpp:43 blocks when living+dead+pregnant >= 512)
+RESULT:   FAIL (defect reproduced)
+exit=1
+
+=== p0_03_fixed_device_seed ===
+EXPECTED: no literal founding seed on device paths; seed derived from hardware entropy and persisted
+ACTUAL:   benchmarks/elecrow/src/genesis_trial.cpp:61: seed 43: sim.reset(observer::trial::create(43));; benchmarks/elecrow/src/integrated_sd.cpp:178: seed 42: if(!sim->create(42))throw std::runtime_error("test world admission failed"); | entropy-derived seed found: False
+RESULT:   FAIL (defect reproduced)
+exit=1
+
+=== p0_04_founders_only_knowledge ===
+sizeof(State::known)/sizeof(Mask) = 2 holders (expected: per-Pixel)
+EXPECTED: an available adult Pixel can experiment while founders are incapacitated
+ACTUAL:   research starts=0, by mortal Pixels=0, construction starts by mortals=0
+RESULT:   FAIL (defect reproduced)
+exit=1
+
+=== p0_05_prerolled_lifespan ===
+age 70, lifespan_years=70 -> dies=1 ; lifespan_years=71 -> dies=0 ; repeat deaths=1000/1000
+valid_population accepts lifespan_years=95: 0
+EXPECTED: death is not determined by a birth-time lifespan field; ages above 80 are representable
+ACTUAL:   identical Pixels differ only by pre-rolled lifespan -> one dies deterministically; lifespan 95 valid=0
+RESULT:   FAIL (defect reproduced)
+exit=1
+
+=== p0_06_trial_profile_not_persistable ===
+EXPECTED: genesis-trial rules (53 probe flags) compile with the checkpoint codec and round-trip
+ACTUAL:   compile rejected by 34 #error guard(s):
+          #error "Age-aware food stores and drying require versioned persistence"
+          #error "Aging rules require qualified persistent replay and inventory semantics"
+          #error "Annual senescence requires qualified persistent rules version"
+          #error "Daily subsistence requires qualified physical stock and deprivation rules"
+          #error "Deprivation and constitution require versioned persistence and qualification"
+          #error "Experimental ecology requires explicit versioned checkpoint fields and replay qualification"
+          #error "Experimental survival policies require a separately qualified persistent rules version"
+          #error "Family provisioning requires qualified persistent rules"
+          #error "Farm recovery accounting requires versioned persistence"
+          #error "Inherited endurance requires versioned citizen and archive persistence"
+          #error "Inherited intelligence requires versioned citizen and archive persistence"
+          #error "Inherited perception requires qualified persistent citizen and archive rules"
+          #error "Inherited strength requires qualified persistent inventory and citizen rules"
+          #error "Mortal farming requires a qualified persistent rules and schema version"
+          #error "Parental development requires versioned citizen and archive persistence"
+          #error "Portable supplies require a versioned citizen, world and archive schema"
+          #error "Resource memory requires a versioned persistent citizen and history schema"
+RESULT:   FAIL (defect reproduced)
+exit=1
+
+=== p0_07_checkpoint_biome_oob ===
+checkpoint bytes=248226, tile-0 biome byte offset=48292
+(A) restore(State with biome=255) accepted=0
+(B) decode(CRC-valid bytes, biome=255) accepted=0
+EXPECTED: out-of-range biome is rejected at restore/decode (no world admitted)
+ACTUAL:   restore accepted=0, decode accepted=0
+RESULT:   PASS
+exit=0
+
+=== p0_07_checkpoint_biome_oob_step ===
+checkpoint bytes=248226, tile-0 biome byte offset=48292
+(A) restore(State with biome=255) accepted=0
+(B) decode(CRC-valid bytes, biome=255) accepted=0
+EXPECTED: out-of-range biome is rejected at restore/decode (no world admitted)
+ACTUAL:   restore accepted=0, decode accepted=0
+RESULT:   PASS
+exit=0
+
+=== p0_07b_checkpoint_fuzz ===
+checkpoint bytes=248304 cases=100000 rng=12345
+EXPECTED: no sanitizer report across all cases
+ACTUAL:   completed; accepted=3372 rejected=96628
+RESULT:   PASS
+exit=0
+
+=== p0_08_rules_identity ===
+wrote layout=1 rules=1 bytes=248406 wildlife=14570
+wrote layout=1 rules=1 bytes=248400 wildlife=50
+EXPECTED: a build with -DPG_WILDLIFE_BREEDING_PROBE rejects a default-rules save (and vice versa)
+reader layout=1 rules=1 accepted=1
+reader layout=1 rules=1 accepted=1
+ACTUAL:   probe-build accepts default save: yes; default-build accepts probe save: yes
+RESULT:   FAIL (defect reproduced)
+exit=1
+
+7 harness(es) failed (non-zero = defect still present)
+run_all exit=7

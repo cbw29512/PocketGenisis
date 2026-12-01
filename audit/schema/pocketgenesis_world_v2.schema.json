@@ -1,0 +1,972 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/cbw29512/PocketGenisis/audit/schema/pocketgenesis_world_v2.schema.json",
+ "title": "PocketGenesis World v2 canonical export (proposed)",
+ "description": "Canonical JSON form of the PGW2 sectioned checkpoint. Structural ranges are enforced here; cross-field invariants (listed in x-invariants) are enforced by the engine validator before admission.",
+ "type": "object",
+ "required": [
+  "container_version",
+  "header",
+  "rules",
+  "rng",
+  "terrain",
+  "tiles",
+  "hydrology",
+  "wildlife",
+  "fish",
+  "founders",
+  "pixels",
+  "pregnancies",
+  "knowledge",
+  "sites",
+  "ledgers",
+  "history_index"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "container_version": {
+   "const": 2
+  },
+  "header": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "world_uuid",
+    "founding_seed",
+    "requested_seed",
+    "admission_attempts",
+    "tick",
+    "generation",
+    "ticks_per_year",
+    "width",
+    "height",
+    "capacity_class",
+    "terrain_fingerprint"
+   ],
+   "properties": {
+    "world_uuid": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{32}$",
+     "not": {
+      "const": "00000000000000000000000000000000"
+     }
+    },
+    "founding_seed": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "requested_seed": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "admission_attempts": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 64
+    },
+    "tick": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9223372036854775807
+    },
+    "generation": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ticks_per_year": {
+     "const": 43200
+    },
+    "width": {
+     "const": 100
+    },
+    "height": {
+     "const": 60
+    },
+    "capacity_class": {
+     "enum": [
+      0,
+      1,
+      2
+     ],
+     "description": "Storage sizing only, never a biological limit."
+    },
+    "terrain_fingerprint": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "created_utc": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "device_id": {
+     "type": "string"
+    }
+   }
+  },
+  "rules": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "rules_id",
+    "feature_bits",
+    "params_digest"
+   ],
+   "properties": {
+    "rules_id": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 4294967295
+    },
+    "feature_bits": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{32}$",
+     "description": "u128 hex; bit table in schema.md section 8."
+    },
+    "params_digest": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{16}$"
+    },
+    "legacy_layout_version": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 255
+    }
+   }
+  },
+  "rng": {
+   "type": "object",
+   "required": [
+    "streams"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "streams": {
+     "type": "array",
+     "minItems": 10,
+     "maxItems": 32,
+     "items": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+     },
+     "description": "Stable ids: 0 terrain,1 traits,2 environment,3 decisions,4 reproduction,5 research,6 health_events,7 immunity_traits,8 disease_events,9 parental_health_events,10+ v2 append-only."
+    }
+   }
+  },
+  "terrain": {
+   "type": "array",
+   "minItems": 6000,
+   "maxItems": 6000,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "elevation",
+     "moisture",
+     "biome"
+    ],
+    "properties": {
+     "elevation": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "moisture": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "biome": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+     }
+    }
+   }
+  },
+  "tiles": {
+   "type": "array",
+   "minItems": 6000,
+   "maxItems": 6000,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "food",
+     "wood",
+     "water",
+     "stone"
+    ],
+    "properties": {
+     "food": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     },
+     "wood": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     },
+     "water": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     },
+     "stone": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     },
+     "forage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     }
+    }
+   }
+  },
+  "hydrology": {
+   "type": "array",
+   "minItems": 6000,
+   "maxItems": 6000,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "downstream",
+     "area"
+    ],
+    "properties": {
+     "downstream": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     },
+     "area": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+     },
+     "runoff": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     }
+    }
+   }
+  },
+  "minerals": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "kind",
+     "tile",
+     "remaining",
+     "discovered"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "tile": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5999
+     },
+     "remaining": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+     },
+     "discovered": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "wildlife": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "tile",
+     "species",
+     "count"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "tile": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5999
+     },
+     "species": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     },
+     "condition": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+     },
+     "meat": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     },
+     "age_classes": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 65535
+      }
+     }
+    }
+   }
+  },
+  "fish": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "tile",
+     "fish"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "tile": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5999
+     },
+     "fish": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     },
+     "forage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     }
+    }
+   }
+  },
+  "founders": {
+   "type": "array",
+   "minItems": 2,
+   "maxItems": 2,
+   "items": {
+    "$ref": "#/$defs/actor"
+   }
+  },
+  "pixels": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/actor"
+   }
+  },
+  "next_pixel_id": {
+   "type": "integer",
+   "minimum": 3,
+   "maximum": 9223372036854775807
+  },
+  "pregnancies": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "gestational_parent",
+     "other_parent",
+     "conceived_tick",
+     "due_tick"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "gestational_parent": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "other_parent": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "conceived_tick": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "due_tick": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   }
+  },
+  "knowledge": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "first": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tech": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+       },
+       "tick": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "pixel_id": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "required": [
+       "tech",
+       "tick",
+       "pixel_id"
+      ]
+     }
+    },
+    "lost": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tech": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+       },
+       "tick": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "required": [
+       "tech",
+       "tick"
+      ]
+     }
+    },
+    "attempts": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "successes": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "failures": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "abandoned": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "sites": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "site_id",
+     "kind",
+     "tile",
+     "stage",
+     "work",
+     "required"
+    ],
+    "properties": {
+     "site_id": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+     },
+     "kind": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "tile": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5999
+     },
+     "stage": {
+      "enum": [
+       "planned",
+       "building",
+       "complete",
+       "damaged",
+       "abandoned",
+       "ruin"
+      ]
+     },
+     "owner_pixel_id": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "builders": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "work": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+     },
+     "required": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+     },
+     "started": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "finished": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "last_work": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "condition": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+     },
+     "residents": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    }
+   }
+  },
+  "stores": {
+   "type": "array"
+  },
+  "farms": {
+   "type": "array"
+  },
+  "livestock": {
+   "type": "array"
+  },
+  "ledgers": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "integer",
+    "minimum": 0
+   }
+  },
+  "history_index": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "segment",
+     "first_id",
+     "count",
+     "xxh64"
+    ],
+    "properties": {
+     "segment": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+     },
+     "first_id": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4096
+     },
+     "xxh64": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+     },
+     "kind": {
+      "enum": [
+       "deaths",
+       "events"
+      ]
+     }
+    }
+   }
+  },
+  "event_cursor": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "observation": {
+   "type": "object",
+   "description": "Non-authoritative; excluded from digest."
+  }
+ },
+ "$defs": {
+  "actor": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "birth_tick",
+    "x",
+    "y",
+    "traits",
+    "capabilities",
+    "health",
+    "known"
+   ],
+   "properties": {
+    "id": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "parent1": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "parent2": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "gestational_parent": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "birth_tick": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "guardian_id": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "guardian_since": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "x": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 99
+    },
+    "y": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 59
+    },
+    "traits": {
+     "type": "array",
+     "minItems": 6,
+     "maxItems": 6,
+     "items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+     }
+    },
+    "capabilities": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "endurance",
+      "perception",
+      "constitution",
+      "strength",
+      "intelligence"
+     ],
+     "properties": {
+      "endurance": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100
+      },
+      "perception": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100
+      },
+      "constitution": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100
+      },
+      "strength": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100
+      },
+      "intelligence": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 100
+      }
+     }
+    },
+    "parental_aptitude": {
+     "type": "array",
+     "maxItems": 5,
+     "items": {
+      "type": "integer",
+      "minimum": -10,
+      "maximum": 10
+     }
+    },
+    "childhood_meals": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 65535
+    },
+    "energy_reserve": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 65535
+    },
+    "hydration": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 65535
+    },
+    "hunger": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "thirst": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "fatigue": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "rest_intent": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "health": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 100
+    },
+    "food_exposure": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 5999
+    },
+    "water_exposure": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 599
+    },
+    "recovery_ticks": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 11
+    },
+    "diseases": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "type": "object",
+      "properties": {
+       "illness": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 65535
+       },
+       "immunity": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 65535
+       },
+       "resistance": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
+       }
+      }
+     }
+    },
+    "injury": {
+     "type": "object",
+     "properties": {
+      "severity": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 255
+      },
+      "until_tick": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    },
+    "drive": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100
+    },
+    "postpartum_until": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "partner_id": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "known": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{1,64}$",
+     "description": "bitset hex, up to 256 techs"
+    },
+    "proficiency": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+     }
+    },
+    "skills": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "type": "object",
+      "properties": {
+       "skill": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+       },
+       "xp": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 65535
+       },
+       "rank": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+       }
+      }
+     }
+    },
+    "career": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 255
+    },
+    "action": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 255
+    },
+    "task": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 255
+      },
+      "target": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 4294967295
+      },
+      "reserved_tick": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    },
+    "remembered_food": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 6000
+    },
+    "remembered_water": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 6000
+    },
+    "carried_food": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 2
+    },
+    "carried_water": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "food_until": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "legacy_lifespan_years": {
+     "type": "integer",
+     "minimum": 60,
+     "maximum": 80,
+     "description": "Legacy rules only; absent under v2 mortality."
+    }
+   }
+  }
+ },
+ "x-invariants": [
+  "terrain[i].biome == classify(terrain[i].elevation, terrain[i].moisture) (P0-7)",
+  "fnv1a(terrain) == header.terrain_fingerprint",
+  "rules.(rules_id,feature_bits,params_digest) is executable by this engine (P0-8)",
+  "founders[0].id==1, founders[1].id==2; pixel ids unique, 3 <= id < next_pixel_id",
+  "pixel parents in {1,2} or earlier pixel ids; parent1 != parent2; gestational_parent in {parent1,parent2}",
+  "tiles[i] stock <= biome cap (+ transfers) ; walkable(x,y) for every actor",
+  "hydrology downstream chain acyclic",
+  "wildlife conservation: initial+births == living+deaths+captures",
+  "knowledge: every known tech has its prerequisites; attempts == successes+failures+abandoned+active",
+  "every tick field <= header.tick; due_tick > header.tick",
+  "history segment ids contiguous; record ids monotone"
+ ]
+}

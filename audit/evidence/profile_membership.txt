@@ -1,0 +1,110 @@
+admission_headroom.hpp
+age_fertility.hpp
+age_nutrition.hpp T NB
+agriculture.hpp D B T NB
+birth_health.hpp D B T NB
+building_responsibility.hpp B T NB
+building_upkeep.hpp B T NB
+care.hpp D B T NB
+career_policy.hpp
+construction.hpp D B T NB
+construction_tools.hpp B T NB
+construction_work.hpp D B T NB
+cooking.hpp D B T NB
+copper_work.hpp
+crop_loss.hpp D B T NB
+crowding.hpp D B T NB
+daily_subsistence.hpp T NB
+death_validation.hpp D B T NB
+deprivation.hpp T NB
+discovery.hpp D B T NB
+discovery_work.hpp D B T NB
+disease.hpp D B T NB
+ecology.hpp D B T NB
+exceptional_fall.hpp
+farm_apprenticeship.hpp T NB
+farm_distribution.hpp D B T NB
+farm_planning.hpp D B T NB
+farm_seed_supply.hpp T NB
+fatigue.hpp D B T NB
+food_batch_ledger.hpp T NB
+food_reserve_goal.hpp T NB
+food_store.hpp D B T NB
+food_store_state.hpp D B T NB
+founder_recovery.hpp D B T NB
+freshwater.hpp D B T NB
+freshwater_habitat.hpp T NB
+genealogy.hpp D B T NB
+housing_occupancy.hpp B T NB
+hydrology.hpp D B T NB
+infrastructure_condition.hpp B T NB
+inherited_capability.hpp T NB
+integrated_profile.hpp D B T NB
+integrated_world.hpp D B T NB
+irrigation.hpp D B T NB
+knowledge_continuity.hpp
+labor_demand.hpp
+land_water.hpp T NB
+lifecycle.hpp D B T NB
+livestock.hpp D B T NB
+livestock_fodder.hpp D B T NB
+livestock_integration.hpp D B T NB
+livestock_planning.hpp D B T NB
+manure_store.hpp D B T NB
+manure_work.hpp D B T NB
+mining_work.hpp
+mortality.hpp D B T NB
+multi_field.hpp D B T NB
+natural_balance_mortality.hpp NB
+ore_demand.hpp
+ore_logistics.hpp
+parent_tiles.hpp D B T NB
+parental_health.hpp D B T NB
+pixel_aptitude.hpp
+pixel_profile.hpp
+population.hpp D B T NB
+portable_supplies.hpp T NB
+predator_encounter.hpp
+regional_weather.hpp D B T NB
+relationship_kinship.hpp
+relationships.hpp
+reproductive_drive.hpp D B T NB
+resource_memory.hpp T NB
+resource_search.hpp D B T NB
+resource_transfer.hpp D B T NB
+rng.hpp D B T NB
+scarcity_exploration.hpp T NB
+senescence.hpp T
+settled_founder.hpp
+settlement.hpp D B T NB
+shelter.hpp D B T NB
+shelter_condition.hpp B T NB
+skill_book.hpp
+skill_lesson.hpp
+soil_fertility.hpp D B T NB
+spatial_lookup.hpp D B T NB
+survival.hpp D B T NB
+survival_priority.hpp D B T NB
+terrain_probe.hpp D B T NB
+terrain_renewal.hpp D B T NB
+terrain_resources.hpp D B T NB
+utility_ai.hpp
+water_budget.hpp T NB
+wildlife.hpp D B T NB
+wildlife_age.hpp T NB
+wildlife_breeding.hpp D B T NB
+wildlife_budget.hpp T NB
+wildlife_budget_movement.hpp T NB
+wildlife_condition.hpp T NB
+wildlife_condition_allocation.hpp T NB
+wildlife_encounter.hpp
+wildlife_escape.hpp T NB
+wildlife_food.hpp D B T NB
+wildlife_forage.hpp T NB
+wildlife_habitat.hpp T NB
+wildlife_movement.hpp D B T NB
+wildlife_ration.hpp T NB
+wildlife_recolonization.hpp T NB
+wildlife_water_access.hpp T NB
+world.hpp D B T NB
+world_admission.hpp D B T NB

@@ -1,0 +1,4 @@
+sizeof(Citizen)=80 sizeof(DeathRecord)=96 sizeof(Pregnancy)=24 sizeof(Tile)=8
+sizeof(World)=120840 sizeof(integrated::State)=320896 sizeof(Simulation)=321040
+descendants=20320 bytes archive=49152 bytes tiles=48000 bytes
+terrain=18000 wild=102000 fish=18088 drainage=36000 minerals=24000 farms=544
