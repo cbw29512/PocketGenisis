@@ -517,3 +517,27 @@ passes apply to 3041807, NOT this staged change. Before integrating,
 inspect actual compiler/test results and field memory cost; no claims
 of production qualification. Genesis-trial job 142337837250 succeeded
 on baseline 3041807, while firmware job 142337837668 remained running.
+
+### Full project review consolidation — November 30, 2026 Eastern
+Review entry point: [FULL_PROJECT_HANDOFF.md](FULL_PROJECT_HANDOFF.md).
+Created d42cc29a0bc7e1563e04aa77a40948ec40ac0ed4. It indexes all 82
+explicit open MVP checkboxes (including PX-01–56, BLD-01–07, OBS-01–06
+and nested/supplemental gates), maps all civilization domains, pins 11
+source-of-truth documents and specifies the independent reviewer deliverables.
+This is not a verified implementation count. Older granular verified
+evidence remains intact. Review scope includes complete repository, history,
+branch dependencies, code, tests, hardware, persistence, scientific accuracy,
+security, observer/website and optional suggestions. No production claim.
+
+Exact prior baseline 3041807 host 46557968188 PASS (161 programs),
+NucBox 46557968210 PASS (100-year seed 43 senescence and one-year
+natural-balance/fertility smoke; not full matched ensembles).
+Elecrow 46557968171 canceled during final upkeep build; Genesis trial
+and five other firmware variants succeeded. No compiler failure established.
+Workflow firmware job had a 30-minute total limit; commit 6fbcfe4 raises it
+to 60 minutes, preserves all six variants. Staged industrial guard tests
+still require actual execution. No official firmware/save activation.
+Next: promote the audited staging candidate with a guarded fast-forward
+only if PR #30 head is still 3041807 and required baseline CI terminal,
+then qualify that exact new revision. No release merge. Record individual
+gate closure only after full exit conditions; no new scope until caught up.
