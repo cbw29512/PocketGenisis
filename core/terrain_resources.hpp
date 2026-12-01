@@ -3,7 +3,17 @@
 #include "terrain_probe.hpp"
 
 namespace genesis::terrain_resources {
-enum class Mineral : std::uint8_t {none,clay,copper,tin,iron,coal,gold,silver,gem,count};
+#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+#if !defined(PG_DISPOSABLE_SCALE_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
+#error "Advanced geology requires an isolated disposable host profile"
+#endif
+#endif
+enum class Mineral : std::uint8_t {none,clay,copper,tin,iron,coal,gold,silver,gem,
+#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+    petroleum,natural_gas,uranium,lithium,rare_earths,
+#endif
+    count};
+inline constexpr unsigned legacy_mineral_count=9;
 struct Deposit {
     std::uint16_t remaining{};
     Mineral kind{};
@@ -49,6 +59,19 @@ inline Mineral select(terrain_probe::Biome biome,unsigned roll) noexcept {
     if(biome==B::dryland) return roll<12?M::copper:roll<20?M::iron:roll<23?M::gem:M::none;
     return roll<10?M::clay:roll<15?M::coal:roll<19?M::copper:M::none;
 }
+#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+// Provisional patch-scale endowments, not real geological survey rates.
+// Fill only formerly empty cells; keep all legacy deposits unchanged.
+inline Mineral advanced_select(terrain_probe::Biome biome,unsigned roll) noexcept {
+    using B=terrain_probe::Biome;using M=Mineral;
+    if(biome==B::lowland)return roll<12?M::petroleum:roll<20?M::natural_gas:M::none;
+    if(biome==B::dryland)return roll<8?M::petroleum:roll<15?M::natural_gas:
+        roll<22?M::lithium:M::none;
+    if(biome==B::highland)return roll<7?M::uranium:roll<14?M::rare_earths:
+        roll<18?M::lithium:M::none;
+    return roll<4?M::petroleum:roll<8?M::natural_gas:M::none;
+}
+#endif
 inline unsigned richness(Mineral m) noexcept {
     switch(m) {
         case Mineral::clay:return 100;
@@ -56,6 +79,13 @@ inline unsigned richness(Mineral m) noexcept {
         case Mineral::copper:case Mineral::tin:return 55;
         case Mineral::silver:case Mineral::gold:return 20;
         case Mineral::gem:return 10;
+#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+        case Mineral::petroleum:return 240;
+        case Mineral::natural_gas:return 200;
+        case Mineral::uranium:return 35;
+        case Mineral::lithium:return 60;
+        case Mineral::rare_earths:return 45;
+#endif
         default:return 0;
     }
 }
@@ -67,7 +97,14 @@ inline void generate(State& out,const terrain_probe::State& terrain,std::uint64_
         const auto block=(y/patch)*((width+patch-1)/patch)+x/patch;
         Rng seam{seed^0x4d494e4552414c31ULL^std::uint64_t(block)};
         std::uint32_t roll{};seam.bounded(100,roll);
-        const auto mineral=select(terrain.cells[i].biome,roll);
+        auto mineral=select(terrain.cells[i].biome,roll);
+#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+        if(mineral==Mineral::none){
+            Rng advanced{seed^UINT64_C(0x47454f4c4f475932)^std::uint64_t(block)};
+            std::uint32_t deposit_roll{};advanced.bounded(100,deposit_roll);
+            mineral=advanced_select(terrain.cells[i].biome,deposit_roll);
+        }
+#endif
         Rng grade{seed^0x47524144454d494eULL^std::uint64_t(i)};
         std::uint32_t amount{};const auto limit=richness(mineral);
         if(limit) grade.bounded(limit,amount);
@@ -82,6 +119,21 @@ inline bool valid(const State& s) noexcept {
     }
     return true;
 }
+#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+// Transfer only discovered, matching stock into an actual bounded inventory.
+// The caller owns prospecting/access, extraction work and operating costs.
+// No regeneration, rounding loss or output on a failed transaction.
+inline unsigned extract(Deposit& source,Mineral kind,unsigned requested,
+                        std::uint16_t& inventory,std::uint16_t capacity) noexcept {
+    if(!source.discovered||source.kind!=kind||kind==Mineral::none||
+       unsigned(kind)>=unsigned(Mineral::count)||source.remaining>richness(kind)||
+       inventory>capacity||&inventory==&source.remaining)return 0;
+    const auto n=std::min({requested,unsigned(source.remaining),unsigned(capacity-inventory)});
+    source.remaining=static_cast<std::uint16_t>(source.remaining-n);
+    inventory=static_cast<std::uint16_t>(inventory+n);
+    return n;
+}
+#endif
 // Deliberately explicit creation-only hook. Never run on a loaded world,
 // and never call as a seasonal renewal or after resource depletion.
 inline void initialize_stocks(World& w,const terrain_probe::State& terrain) noexcept {
