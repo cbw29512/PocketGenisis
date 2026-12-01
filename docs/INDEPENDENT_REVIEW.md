@@ -1,6 +1,6 @@
 # Independent review brief — PocketGenesis
 
-Code baseline: dca69ca7749c6393c17dbe09d630045009eb63c5, draft PR #30.
+Code/design baseline: 038b5b0367c1a1d982f2ba0bf8cfe058a8b828fa, draft PR #30.
 Review this revision and its ancestry; identify the exact revision audited.
 MVP.md is authoritative scope. Do not modify or deploy the world during review.
 
@@ -55,7 +55,7 @@ cost, actual labor demand, displacement and local institutions. Compare
 0.1%, 0.5%, 1%, 2%, 5% consideration scenarios before choosing a curve.
 Count consideration, attempted retraining and completed occupational
 transfers separately. Preserve stable careers without suppressing mobility
-when actual opportunities appear. No numeric policy change authorized here.
+when actual opportunities appear. No numeric policy change authorized here. Owner has directed constant, explicitly assumed baselines across undocumented historical periods, rather than invented temporal trends. Refer to the newer historical mobility calibration section in MVP.md for the evidence contract.
 
 References:
 https://www.oecd.org/en/publications/promoting-better-career-choices-for-longer-working-lives_1ef9a0d0-en/full-report/component-6.html
@@ -92,3 +92,54 @@ or proposed test, impact, minimal corrective approach, dependencies, and
 estimated hardware impact where measurable. Separate verified defects,
 hypotheses and speculative improvements. Identify anything that should
 be deferred. No fabricated tests, historical evidence or performance claims.
+
+## Handoff supplement — verified sensitivity and CI evidence
+The exact career_policy.hpp, career_policy_test.cpp and rng.hpp blobs
+83e82779c1dda69ba37b7e85b7a026099ba0ffaa,
+d754ee2183f8a7b9988410d2c7ef7d9f5d816d8e,
+890743463d9022d6a161b0f2d997a3315e0456e7 were verified with git hash-object
+and compiled locally using g++ C++17, -Wall -Wextra -Werror -pedantic,
+-fsanitize=undefined -fno-sanitize-recover=undefined. The regression
+passed: stable 93/100000, obsolete 20100/100000. No full-world result.
+
+A separate local sensitivity harness called the same career::draw helper
+with seed 43, IDs 3..100002, ages 19..48, domain 0x4341524545523031.
+It measured constant annual consideration probabilities, with no actual
+job selection, retraining, mortality, retirement or changes in exposure.
+15 million calls across five matched scenarios:
+| Annual probability | Age-19 consideration count | At least one consideration over 30 years |
+|---|---:|---:|
+| 0.1% | 93 | 2924 |
+| 0.5% | 488 | 13876 |
+| 1% | 979 | 26085 |
+| 2% | 1974 | 45525 |
+| 5% | 4994 | 78537 |
+All denominators 100000. These are simulated outcomes under assumed rates,
+not empirical rates. The production policy is unchanged.
+
+At baseline 038b5b0, latest observed host 46556188828, NucBox lab
+46556188826 and Elecrow observer 46556188842 were in progress.
+Prior 9a51a8f host and NucBox successes remain relevant earlier evidence.
+Repeated incremental pushes have canceled prior workflow runs; freeze
+a review revision long enough to complete CI. No official-world flash,
+merge, or public Observatory deployment is authorized by this review.
+
+### Handoff priorities
+- P0: establish conservation and single-action authority across all work
+  and survival paths; inspect the isolated mining/hauling bypasses and
+  missing multi-site occupancy, cargo death/archival handling, and actual
+  training provenance. Require explicit persistence and migration tests.
+- P1: reconcile skill XP with career rank/exposure, implement local
+  labor demand and feasible job matching, then calibrate earned practice
+  and completed transfers. Do not substitute career consideration counts.
+- P1: inspect mortality, fertility, resource pressure and demographic
+  reporters; test censoring, posthumous parents, same-tick events, and
+  survival cohorts before accepting long-duration statistics.
+- P1: verify each planned technology can be implemented through real
+  inputs, alternatives, work and maintenance without circular resource
+  dependencies or global unlocks. Catalog structure is not reachability.
+- P2: build profession-specific exposure calibration, correlated
+  facility incidents, worker succession, and read-only Observatory
+  metrics after the core work/health/storage contracts are qualified.
+These are review priorities, not externally confirmed defects. Reviewer
+should independently establish severity, evidence and corrective tests.
