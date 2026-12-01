@@ -1,4 +1,6 @@
 #include "../storage/integrated_checkpoint.hpp"
+#include <algorithm>
+#include <vector>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -32,6 +34,36 @@ int main(){
         const auto crc=storage::crc32(damaged,damaged.size()-4);
         for(unsigned i=0;i<4;++i) damaged[damaged.size()-4+i]=static_cast<std::uint8_t>(crc>>(8*i));
         check(!codec::decode(damaged).simulation,"unknown valid-CRC version rejected");
+        // P0-7: CRC only proves byte integrity, not semantic validity.
+        // Exercise both direct state restoration and decoded checkpoint admission.
+        auto invalid=std::make_unique<integrated::State>(a->state());
+        invalid->terrain.cells[0].biome=static_cast<terrain_probe::Biome>(255);
+        auto refused=std::make_unique<integrated::Simulation>();
+        check(!refused->restore(*invalid,a->observation())&&!refused->ready(),
+              "invalid biome cannot enter the runtime via direct restore");
+        const auto& cell=a->state().terrain.cells[0];
+        const auto wrong=static_cast<std::uint8_t>((static_cast<unsigned>(cell.biome)+1)%5);
+        invalid->terrain.cells[0].biome=static_cast<terrain_probe::Biome>(wrong);
+        refused=std::make_unique<integrated::Simulation>();
+        check(!refused->restore(*invalid,a->observation()),"in-range inconsistent biome rejected");
+        std::vector<std::uint8_t> terrain_bytes;
+        terrain_bytes.reserve(a->state().terrain.cells.size()*3);
+        for(const auto& tile:a->state().terrain.cells) {
+            terrain_bytes.push_back(tile.elevation);
+            terrain_bytes.push_back(tile.moisture);
+            terrain_bytes.push_back(static_cast<std::uint8_t>(tile.biome));
+        }
+        const auto terrain_start=std::search(bytes.begin(),bytes.end(),terrain_bytes.begin(),terrain_bytes.end());
+        check(terrain_start!=bytes.end(),"immutable terrain section present in checkpoint");
+        const auto offset=static_cast<std::size_t>(terrain_start-bytes.begin())+2;
+        for(const auto biome:{std::uint8_t(255),wrong}) {
+            damaged=bytes;damaged[offset]=biome;
+            const auto repaired=storage::crc32(damaged,damaged.size()-4);
+            for(unsigned i=0;i<4;++i)
+                damaged[damaged.size()-4+i]=static_cast<std::uint8_t>(repaired>>(8*i));
+            check(!codec::decode(damaged).simulation,"CRC-valid invalid terrain refused");
+        }
+        std::cout<<"PASS P0-7 biome range and classification validation\\n";
         std::cout<<"INTEGRATED_CHECKPOINT bytes="<<bytes.size()<<" replay_ticks="<<a->state().world.tick
                  <<" generation="<<restored.generation<<'\n';
         std::cout<<"PASS versioned integrated checkpoint roundtrip, replay and fail-closed rejection\n";return 0;
