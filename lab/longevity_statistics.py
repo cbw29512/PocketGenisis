@@ -73,6 +73,13 @@ def summarize(people, end, year):
             parent_ages.append(age_ticks)
             ages_at_delivery[str(age_ticks // year)] += 1
     age_counts = Counter(str((p["last"] - p["birth"]) // year) for p in living)
+    # Preserve cause codes from the actual archive. Do not infer a cause from
+    # age, or silently turn missing evidence into a known death category.
+    death_ages = {}
+    for person in dead:
+        cause = str(person.get("cause") or "unavailable")
+        ages = death_ages.setdefault(cause, Counter())
+        ages[str((person["last"] - person["birth"]) // year)] += 1
     return {
         "restricted_cohort_survival": restricted,
         "closed_observed_cohort_mean_lifespan_years": closed_mean,
@@ -83,6 +90,10 @@ def summarize(people, end, year):
             "alive": not oldest["dead"],
         } if oldest else None,
         "living_mortals_by_age": dict(sorted(age_counts.items(), key=lambda x: int(x[0]))),
+        "live_birth_deaths_by_cause_code_and_age": {
+            cause: dict(sorted(ages.items(), key=lambda x: int(x[0])))
+            for cause, ages in sorted(death_ages.items())
+        },
         "parent_delivery_age": {
             "mortal_parent_slots": len(parent_ages),
             "founder_parent_slots": founder_parent_slots,
