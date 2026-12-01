@@ -79,3 +79,24 @@ website is a read-only window into device telemetry, never a second simulation
 or a controller. A disconnected observer shows last verified data and staleness.
 NucBox disposable lab runs are separate from live world authority. No required
 internet, cloud subscription, or public telemetry to run a personal world.
+
+## Matched full-world calibration increment
+Use the existing senescence lab compiler flags and substitute only the old-age
+policy flag. The host-only naturalbalance profile uses a provisional primitive
+median of 45 and fixed spread 7, not a production value or a historical estimate.
+The existing birth field is retained for compatibility but ignored for death
+in this profile; its RNG draw is kept so other reproduction draws are unchanged.
+No technology unlocks or population-only hazard; all existing external causes
+and resource transactions remain active. Shared binary persistence is refused.
+
+First run a short smoke, then a matched 100-year comparison:
+```bash
+python3 lab/run_species_audit.py /tmp/pg-natural-balance-smoke --years 1 --seeds 43 --profiles senescence naturalbalance --arms civilization --workers 2
+python3 lab/run_species_audit.py "$HOME/pocket-genesis-lab/natural-balance-100y" --years 100 --seeds 42 43 44 45 --profiles senescence naturalbalance --arms civilization --workers 4
+```
+Use fresh output directories; compare accepted seed, births, old age deaths,
+external causes, age structure, resources and capacity stops. Preserve all
+partial evidence. A capacity stop is not a biological outcome. No physical
+device or saved world update authorized by this test. Longer calibration
+requires durable history and matched observations; the one-year CI run is
+a wiring check, not a longevity qualification.
