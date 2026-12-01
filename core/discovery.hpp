@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include "probability.hpp"
 #include <algorithm>
 #include <cstdlib>
 
@@ -123,9 +124,12 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         }
         if(job.work==work_required) {
             const auto tech=static_cast<Tech>(job.tech);
+            // Preserve the existing seeded draw and legacy replay until the new
+            // rules identity is qualified. Each old face maps to ten d1000 faces.
             std::uint32_t roll{};w.streams[research].bounded(100,roll);
             job.active=false;
-            if(roll>=chance(c,tech,w.tick)) {
+            if(!probability::succeeds(roll*10u, probability::research_threshold(
+                    static_cast<probability::BasisPoints>(chance(c,tech,w.tick)*100u)))) {
                 ++s.failures;return {EventKind::failed,job.tech,c.id};
             }
             ++s.successes;s.known[job.owner]|=tech_bit(tech);
