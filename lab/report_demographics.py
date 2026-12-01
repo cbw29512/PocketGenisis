@@ -119,6 +119,15 @@ def report(path, config):
               "cohort_survival": None, "live_birth_evidence": None, "mean_observed_death_age": None,
               "oldest_living_mortal_age": None, "individual_status": "unavailable",
               "longevity_statistics": None}
+    # Older runs lack this sidecar. Unknown is not a zero technology benefit.
+    rules = path.with_suffix(".longevity-rules.json")
+    result["compiled_longevity_rules"] = None
+    if rules.exists():
+        data = json.loads(rules.read_text())
+        if (data.get("schema") != 1 or data.get("scope") != "compiled_lab_rules"
+                or data.get("ticks_per_year") != year):
+            raise ValueError(f"Invalid longevity rules evidence: {rules}")
+        result["compiled_longevity_rules"] = data
     ledger = path.with_suffix(".pixels.csv")
     if not ledger.exists():
         return result
