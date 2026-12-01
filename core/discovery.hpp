@@ -105,7 +105,12 @@ inline Event teach(const World& w,State& s) noexcept {
     // A teaching opportunity waits for free time instead of sampling one fixed phase.
     if(s.job.active||w.tick-s.last_teaching<60||!available(w.founders[0])||!available(w.founders[1])) return {};
     const auto& a=w.founders[0];const auto& b=w.founders[1];
+#ifdef PG_D1000_RESEARCH_PROBE
+    // Knowledge transfer requires actual co-location in the new rules.
+    if(a.x!=b.x||a.y!=b.y) return {};
+#else
     if(std::abs(int(a.x)-int(b.x))+std::abs(int(a.y)-int(b.y))>2) return {};
+#endif
     for(unsigned i=0;i<2;++i) for(unsigned k=0;k<tech_count;++k) {
         const auto tech=static_cast<Tech>(k);
         if(s.job.active&&s.job.owner==i&&s.job.tech==k) continue;
