@@ -8,6 +8,12 @@
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
 #include "reproductive_drive.hpp"
 #endif
+#ifdef PG_AGE_FERTILITY_LAB_PROBE
+#if !defined(PG_DISPOSABLE_SCALE_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
+#error "Age fertility requires an isolated disposable host profile"
+#endif
+#include "age_fertility.hpp"
+#endif
 #include <algorithm>
 #include <cstdlib>
 
@@ -18,6 +24,14 @@ inline bool eligible_parent(const Citizen& c,std::uint64_t tick) noexcept {
 inline const Citizen& active_at(const World& w,std::size_t i) noexcept {
     return i<2?w.founders[i]:w.descendants[i-2];
 }
+#ifdef PG_AGE_FERTILITY_LAB_PROBE
+inline bool age_allows_conception(const World& w,const Citizen& a,const Citizen& b) noexcept {
+    const auto multiplier=age_fertility::pair(
+        age_fertility::for_parent(a.id,a.birth_tick,w.tick,ticks_per_year),
+        age_fertility::for_parent(b.id,b.birth_tick,w.tick,ticks_per_year));
+    return age_fertility::passes(w.seed,w.tick,a.id,b.id,multiplier);
+}
+#endif
 inline void attempt_conception(World& w) noexcept {
     if(w.tick%600) return;
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
@@ -62,14 +76,22 @@ inline void attempt_conception(World& w) noexcept {
     }
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     if(count&&w.streams[reproduction].bounded(100,roll)&&
-       roll<reproductive_drive::chance(active_at(w,first),active_at(w,second))) {
+       roll<reproductive_drive::chance(active_at(w,first),active_at(w,second))
+#ifdef PG_AGE_FERTILITY_LAB_PROBE
+       &&age_allows_conception(w,active_at(w,first),active_at(w,second))
+#endif
+       ) {
         auto& a=first<2?w.founders[first]:w.descendants[first-2];
         auto& b=second<2?w.founders[second]:w.descendants[second-2];
         w.pregnancies[w.pregnancy_count++]={a.id,b.id,w.tick+gestation_ticks};
         reproductive_drive::conceived(a);reproductive_drive::conceived(b);
     }
 #else
-    if(count&&w.streams[reproduction].bounded(4,roll)&&roll==0)
+    if(count&&w.streams[reproduction].bounded(4,roll)&&roll==0
+#ifdef PG_AGE_FERTILITY_LAB_PROBE
+       &&age_allows_conception(w,active_at(w,first),active_at(w,second))
+#endif
+       )
         w.pregnancies[w.pregnancy_count++]={active_at(w,first).id,active_at(w,second).id,
                                            w.tick+gestation_ticks};
 #endif
