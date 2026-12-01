@@ -1,6 +1,6 @@
 #define PG_DISPOSABLE_SCALE_PROBE
 #define PG_ADVANCED_GEOLOGY_LAB_PROBE
-#include "ore_logistics.hpp"
+#include "ore_demand.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -45,7 +45,34 @@ int main(){
         check(warehouse_ground.wood==14&&warehouse_ground.stone==18,"warehouse paid");
         for(unsigned i=0;i<l::build_ticks;++i)
             check(build()!=l::Result::denied,"warehouse labor");
-        const auto haul=[&](std::uint64_t worker=4,bool trained=true){
+        const auto demand=[&](unsigned target){
+            return ore_demand::observe(*w,*geology,buildings,mine,logistics,
+                {tr::Mineral::iron,static_cast<std::uint16_t>(target)});
+        };
+        check(demand(6).valid&&demand(6).hauling==1&&demand(6).mining==0,
+              "exhausted mine still needs hauling, not extraction");
+        check(!demand(49).valid,"reject impossible storage order");
+        check(demand(0).valid&&demand(0).hauling==0,"no order, no new hauling");
+        // A separate consistent read-only fixture with a remaining deposit
+        // represents the earlier operating phase; never mutate the real mine.
+        auto operating=mine;operating.stage=m::Stage::operating;
+        auto geology_copy=std::make_unique<tr::State>(*geology);
+        geology_copy->deposits[tile].remaining=10;
+        const auto inspect=[&](unsigned target){
+            return ore_demand::observe(*w,*geology_copy,buildings,operating,logistics,
+                {tr::Mineral::iron,static_cast<std::uint16_t>(target)});
+        };
+        check(inspect(6).valid&&inspect(6).mining==0,"already extracted stock meets target");
+        check(inspect(8).mining==1,"unfilled order with finite accessible ore");
+        operating.stock=m::bin_capacity;operating.extracted=m::bin_capacity;
+        check(inspect(40).valid&&inspect(40).mining==0&&inspect(40).hauling==1,
+              "full mine bin needs transport before more extraction");
+        operating=mine;operating.stage=m::Stage::operating;operating.tool={};
+        const auto saved_stone=ground.stone;ground.stone=0;
+        check(inspect(8).mining==0,"no usable or craftable tool");
+        ground.stone=saved_stone;
+        check(inspect(8).mining==1,"actual local material enables tool crafting");
+                const auto haul=[&](std::uint64_t worker=4,bool trained=true){
             ++w->tick;
             auto* c=l::worker_at(*w,worker);
             if(c)c->action=Action::idle;
@@ -55,6 +82,8 @@ int main(){
         for(unsigned i=0;i<3;++i)check(haul()==l::Result::travel,"walk to mine");
         check(haul()==l::Result::picked_up&&mine.stock==2&&logistics.cargo.units==4,
               "finite physical pickup");
+        check(demand(6).cargo_in_flight&&demand(6).hauling==0,
+              "existing consignment does not advertise duplicate vacancy");
         check(l::haul(*w,mine,logistics,4,true)==l::Result::denied,"one action per tick");
         hauler.thirst=12;
         check(haul()==l::Result::denied&&logistics.cargo.units==4,"survival interruption");
@@ -78,6 +107,8 @@ int main(){
         check(l::conserved(mine,logistics)&&!mine.stock&&!logistics.cargo.units,
               "deposit to warehouse conservation");
         check(haul(3)==l::Result::denied,"no phantom ore");
+        check(demand(6).valid&&!demand(6).mining&&!demand(6).hauling,
+              "completed stock order ends new work demand");
         std::cout<<"PASS ore logistics: paid store, travel, bounded cargo and recovery\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}
