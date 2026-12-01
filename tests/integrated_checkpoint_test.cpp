@@ -63,7 +63,7 @@ int main(){
                 damaged[damaged.size()-4+i]=static_cast<std::uint8_t>(repaired>>(8*i));
             check(!codec::decode(damaged).simulation,"CRC-valid invalid terrain refused");
         }
-        std::cout<<"PASS P0-7 biome range and classification validation\\n";
+        std::cout<<"PASS P0-7 biome range and classification validation\n";
         std::cout<<"INTEGRATED_CHECKPOINT bytes="<<bytes.size()<<" replay_ticks="<<a->state().world.tick
                  <<" generation="<<restored.generation<<'\n';
         std::cout<<"PASS versioned integrated checkpoint roundtrip, replay and fail-closed rejection\n";return 0;
