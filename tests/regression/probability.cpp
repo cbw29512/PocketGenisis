@@ -17,4 +17,11 @@ static_assert(succeeds(0,1));
 static_assert(!succeeds(1,1));
 static_assert(!succeeds(999,999));
 static_assert(!succeeds(1000,1000));
+static_assert(annual_research_threshold({5000,0,0,true,true}) == 0);
+static_assert(annual_research_threshold({5000,0,100,false,true}) == 0);
+static_assert(annual_research_threshold({5000,0,100,true,false}) == 0);
+static_assert(annual_research_threshold({5000,0,1,true,true}) == 505);
+static_assert(annual_research_threshold({5000,0,100,true,true}) == 530);
+static_assert(annual_research_threshold({10000,500,1000,true,true}) == 999);
+static_assert(annual_research_threshold({500,-600,100,true,true}) == 0);
 int main() { return 0; }
