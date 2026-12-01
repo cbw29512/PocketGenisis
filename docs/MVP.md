@@ -598,3 +598,11 @@ retirement, re-entry, support shortage and save/replay.
 This is a design requirement; calibration, implementation, schema
 migration, integrated tests and target hardware qualification remain
 open. Do not claim all professions or hazard mechanics are implemented.
+
+## Owner-approved wall-mounted operation (December 1, 2026)
+The current world is a disposable development world. Official founding remains separately approved after qualification. Normal wall-mounted operation requires only external power; USB remains emergency recovery.
+- Provide authenticated wireless firmware updates with signature verification, compatible checkpoint verification before installation, alternate partition boot and tested rollback. Never automatically migrate an official world.
+- Provide read-only Wi-Fi telemetry of actual device state and history, automatic reconnection, outage backfill and explicit stale-data indication on the Observatory. The Elecrow remains authoritative and independent of network availability.
+- Provide authenticated wireless checkpoint backups with integrity verification; remote copies do not control simulation.
+- Qualify battery charging, power-path behavior, temperature, runtime and external power interruption on the actual hardware before relying on battery backup.
+- Before official founding, demonstrate OTA success and failure recovery, matching device/website statistics, network outage recovery and the existing 72-hour soak. No public release or official initialization without owner approval.
