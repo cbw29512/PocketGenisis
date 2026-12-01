@@ -1,0 +1,38 @@
+name: Checkpoint safety
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: CRC-repaired mutation cases (extended audit)
+        type: choice
+        options:
+          - '3000'
+          - '100000'
+        default: '100000'
+permissions:
+  contents: read
+concurrency:
+  group: checkpoint-safety-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build semantic checkpoint regression under ASan and UBSan
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O1 -g -Wall -Wextra -Werror -pedantic \
+            -fwrapv -ffp-contract=off -fsanitize=address,undefined \
+            -fno-sanitize-recover=undefined -fno-omit-frame-pointer \
+            -I. -Icore tests/regression/checkpoint_mutation.cpp -o /tmp/checkpoint-mutation
+      - name: Reject corrupt state or safely execute admitted state
+        env:
+          CASES: ${{ inputs.cases || '3000' }}
+          ASAN_OPTIONS: halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: /tmp/checkpoint-mutation "$CASES" 12345
+      - name: Check new-world entropy paths (source-level only)
+        run: python3 audit/p0_repro/p0_03_fixed_device_seed.py .
