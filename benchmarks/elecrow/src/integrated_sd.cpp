@@ -184,7 +184,7 @@ void create_test(){
     const auto result=c::save(slots,identity,*sim,true);
     if(!result.generation)throw std::runtime_error(result.error);
     require_identity();
-    Serial.printf("WORLD_FOUNDING requested_seed=%llu accepted_seed=%llu\\n",
+    Serial.printf("WORLD_FOUNDING requested_seed=%llu accepted_seed=%llu\n",
         static_cast<unsigned long long>(sim->state().founding.requested_seed),
         static_cast<unsigned long long>(sim->state().founding.accepted_seed));
     report("WORLD_CREATED",result.generation,result.slot);arm();
