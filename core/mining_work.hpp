@@ -30,9 +30,16 @@ inline bool basic_ore(terrain_resources::Mineral kind) noexcept {
     // their own qualified physical capabilities; primitive tools cannot bypass them.
     return unsigned(kind)>0&&unsigned(kind)<terrain_resources::legacy_mineral_count;
 }
+// Resolve the active identity again on every transaction; never retain a
+// transient slot across birth/death compaction.
+inline Citizen* worker_at(World& w,std::uint64_t id) noexcept {
+    if(w.descendant_count>descendant_capacity)return nullptr;
+    const auto slot=live_slot(w,id);
+    return slot>=2&&slot<live_capacity?&w.descendants[slot-2]:nullptr;
+}
 inline bool available(const Citizen& c,std::uint64_t tick) noexcept {
     return c.id>=3&&life_stage(c,tick)>=LifeStage::adult&&c.health>=50&&
-           c.hunger<12&&c.thirst<12&&c.action==Action::idle
+           c.hunger<12&&c.thirst<12&&c.action==Action::idle&&c.last_industrial_tick<tick
 #ifdef PG_FATIGUE_PROBE
            &&c.fatigue<72
 #endif
@@ -41,9 +48,9 @@ inline bool available(const Citizen& c,std::uint64_t tick) noexcept {
 inline Result work(World& w,terrain_resources::State& minerals,
         const construction::State& buildings,Site& s,std::uint64_t worker,
         Access access={}) noexcept {
-    // One admitted local worker action per site per tick. The future
-    // scheduler must also arbitrate the same worker across all sites/jobs.
-    const auto* c=live_citizen(w,worker);
+    // Both the facility and the live worker must have an unused action.
+    // The existing survival scheduler still owns non-industrial work.
+    auto* c=worker_at(w,worker);
     if(!c||!w.tick||w.tick<=s.last_tick||!available(*c,w.tick)||
        c->x>=width||c->y>=height||s.labor==UINT64_MAX||
        unsigned(s.stage)>unsigned(Stage::exhausted))return Result::denied;
@@ -53,6 +60,7 @@ inline Result work(World& w,terrain_resources::State& minerals,
     auto& deposit=minerals.deposits[tile];
     auto& ground=w.tiles[tile];
     const auto admit=[&](Result result) noexcept {
+        c->last_industrial_tick=w.tick;
         s.last_tick=w.tick;s.last_worker=worker;++s.labor;return result;
     };
     if(s.stage==Stage::empty||s.stage==Stage::prospecting){
