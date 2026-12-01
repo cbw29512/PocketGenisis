@@ -175,3 +175,28 @@ capability before any nonzero benefit is used in the simulation. Do not change
 general life stage, birth health, or gestation duration merely because the
 fertility window changes. No production or checkpoint activation in this
 increment. Telemetry of the new fields and full-world validation remain open.
+
+### Demographic evidence implementation
+The existing lab world writes `.longevity-rules.json` alongside individual
+CSV evidence. This is compiled-rule metadata, not a claim about measured life
+expectancy or per-Pixel technology access. The existing demographic reader now
+exposes separate longevity statistics and rejects an incompatible rule calendar.
+Matched civilization experiments export `demographics.json` on successful
+completion using the same report. The source revision is recorded, with a
+dirty tracked-source marker where applicable. Partial raw evidence remains
+available when the run fails or reaches capacity.
+
+For each age horizon (1, 5, 18, 25, 45, 55, 70, 80, 100, 122, 150), use only
+live-birth cohorts old enough to have reached that age and compute the mean
+observed years lived restricted to the horizon. A death exactly on the target
+birthday is not counted as surviving through it. These are age-restricted
+statistics, not extrapolated life expectancy. Each horizon can have a different
+birth cohort; do not interpret this set as one fixed-cohort survival curve.
+Preserve older fixed-cohort report fields for compatibility. Record living
+mortals by age, oldest recorded mortal (alive/dead), actual archived death
+causes by age among recorded live births, and parent ages at delivery including
+fatal delivery identities, with founder and unknown parent slots separately
+counted. Never infer conception ages or age-specific conception probability
+from delivery ages. Actual attempt denominators, local technology access and
+unrestricted realized life expectancy remain unavailable until qualified.
+No changes to simulation decisions or persistent device format.
