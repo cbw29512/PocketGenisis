@@ -64,7 +64,7 @@ void start(){
     std::uint64_t founding_seed=0;
     esp_fill_random(&founding_seed,sizeof(founding_seed));
     sim.reset(observer::trial::create(founding_seed));
-    Serial.printf("TRIAL_AUTO_START requested_seed=%llu accepted_seed=%llu\\n",
+    Serial.printf("TRIAL_AUTO_START requested_seed=%llu accepted_seed=%llu\n",
         static_cast<unsigned long long>(sim->state().founding.requested_seed),
         static_cast<unsigned long long>(sim->state().founding.accepted_seed));
     names=std::make_unique<lab::identity::Registry>(sim->state().world.seed);
