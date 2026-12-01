@@ -175,11 +175,18 @@ void create_test(){
     esp_fill_random(entropy.data(),entropy.size());
     identity=w::make(entropy,0,false);
     sim=std::make_unique<genesis::integrated::Simulation>();
-    if(!sim->create(42))throw std::runtime_error("test world admission failed");
+    // New worlds receive independent device RNG input; restored worlds never
+    // use this path. Both requested and accepted seeds are already checkpointed.
+    std::uint64_t founding_seed=0;
+    esp_fill_random(&founding_seed,sizeof(founding_seed));
+    if(!sim->create(founding_seed))throw std::runtime_error("test world admission failed");
     slots.create_manifest(identity);
     const auto result=c::save(slots,identity,*sim,true);
     if(!result.generation)throw std::runtime_error(result.error);
     require_identity();
+    Serial.printf("WORLD_FOUNDING requested_seed=%llu accepted_seed=%llu\\n",
+        static_cast<unsigned long long>(sim->state().founding.requested_seed),
+        static_cast<unsigned long long>(sim->state().founding.accepted_seed));
     report("WORLD_CREATED",result.generation,result.slot);arm();
 }
 #ifdef PG_PERSISTENT_OBSERVER
