@@ -1,6 +1,7 @@
 #pragma once
 #include "observer_render.hpp"
 #include "../../core/pixel_profile.hpp"
+#include "../../core/climate_projection.hpp"
 #ifdef PG_PERSISTENT_OBSERVER
 #include "observer_summary.hpp"
 #endif
@@ -134,6 +135,11 @@ public:
             lcd.setCursor(8,98);lcd.printf("Wood %u  Stone %u",unsigned(stocks.wood),unsigned(stocks.stone));
             lcd.setCursor(8,114);lcd.printf("Wild animals %llu",animals);
             lcd.setCursor(8,130);lcd.printf("Fish %u",unsigned(s.fish.cells[i].fish));
+            // Candidate climate projection is explicitly not active survival state.
+            const int temperature=climate::ambient_at_tick(unsigned(i/width),height,unsigned(t.elevation),s.world.tick);
+            const char* seasons[]={"Spring","Summer","Autumn","Winter"};
+            lcd.setCursor(8,146);lcd.printf("Local season: %s (model)",seasons[climate::local_season(s.world.tick,unsigned(i/width),height)]);
+            lcd.setCursor(8,162);lcd.printf("Model temp: %s%d.%d C",temperature<0?"-":"",climate::absolute(temperature)/10,climate::absolute(temperature)%10);
             lcd.setCursor(8,234);lcd.print("Tap this panel to close");
         } else if(selected_) {
             const auto* c=live_citizen(s.world,selected_);
