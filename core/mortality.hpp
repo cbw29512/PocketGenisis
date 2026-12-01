@@ -22,8 +22,21 @@ inline void archive_death(World& w,const Citizen& c,DeathCause cause) noexcept {
 struct NoRecoveryBonus {
     void operator()(Citizen&) const noexcept {}
 };
-template<class Recovery=NoRecoveryBonus>
-inline void update_mortality(World& w,const Recovery& recovery={}) noexcept {
+// Keep the legacy rule as the default until a versioned caller explicitly
+// supplies a qualified annual mortality policy. The policy may inspect the
+// citizen's actual conditions; it must not mutate the world or shared RNG.
+struct ExistingOldAge {
+    bool operator()(const World& w,const Citizen& c) const noexcept {
+#ifdef PG_ANNUAL_SENESCENCE_PROBE
+        return senescence::due(w.seed,c,w.tick);
+#else
+        return (w.tick-c.birth_tick)/ticks_per_year>=c.lifespan_years;
+#endif
+    }
+};
+template<class Recovery=NoRecoveryBonus,class OldAge=ExistingOldAge>
+inline void update_mortality(World& w,const Recovery& recovery={},
+                             const OldAge& old_age={}) noexcept {
     // Apply an optional local recovery benefit only after real natural healing.
     auto heal=[&](Citizen& c,bool immortal) {
         const auto prior=c.health;
@@ -43,11 +56,7 @@ inline void update_mortality(World& w,const Recovery& recovery={}) noexcept {
         auto& c=w.descendants[i];
         const bool disease_death=c.health==0;
         const auto injury=disease_death?DeathCause::disease:heal(c,false);
-#ifdef PG_ANNUAL_SENESCENCE_PROBE
-        const bool expired=senescence::due(w.seed,c,w.tick);
-#else
-        const bool expired=(w.tick-c.birth_tick)/ticks_per_year>=c.lifespan_years;
-#endif
+        const bool expired=c.health!=0&&old_age(w,c);
         if(c.health==0||expired) {
             const auto cause=c.health!=0?DeathCause::old_age:
                 injury;

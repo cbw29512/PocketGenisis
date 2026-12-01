@@ -65,7 +65,7 @@ struct Work : multi_field::Work {
         return locality(w,c);
     }
 };
-template<class Renewal,class Validate=decltype(&valid_population)>
+template<class Renewal,class Validate=decltype(&valid_population),class OldAge=ExistingOldAge>
 inline bool step_with_renewal(World& w,discovery::State& research,construction::State& sites,
                  storage::State& reserve,cooking::State& cooked,shelter::State& sheltered,
                  settlement::State& home,multi_field::State& farms,irrigation::State& water,
@@ -80,6 +80,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_SETTLED_FOUNDER_PROBE
                  ,const housing::State* residences=nullptr
 #endif
+                 ,const OldAge& old_age={}
                  ) noexcept {
     const bool busy=research.job.active||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
@@ -91,7 +92,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     policy.residences=residences;
 #endif
     const wildlife::MealPolicy food{{research,sites,reserve,cooked},wild,ecology,fish};
-    if(!multi_field::step_with_renewal(w,research,sites,reserve,sheltered,farms,water,p,re,ce,cadence,policy,food,renewal,shelter_slots,validate)) return false;
+    if(!multi_field::step_with_renewal(w,research,sites,reserve,sheltered,farms,water,p,re,ce,cadence,policy,food,renewal,shelter_slots,validate,old_age)) return false;
     mark_development(w,sites,wild);
     if(policy.handler&&!policy.chosen&&!busy&&!research.job.active&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)

@@ -96,9 +96,10 @@ struct ReserveWork {
         return can_deposit(w,sites,reserve,c);
     }
 };
-template<class Food,class Recovery,class Work,class Renewal=NaturalFoodRenewal,class Validate=decltype(&valid_population)>
+template<class Food,class Recovery,class Work,class Renewal=NaturalFoodRenewal,class Validate=decltype(&valid_population),class OldAge=ExistingOldAge>
 inline bool step_with_policies(World& w,discovery::State& research,construction::State& sites,State& reserve,
-                 Production& p,discovery::Event& re,construction::Event& ce,std::uint64_t cadence,const Food& food,const Recovery& recovery,const Work& work,const Renewal& renewal={},const Validate& validate=valid_population) noexcept {
+                 Production& p,discovery::Event& re,construction::Event& ce,std::uint64_t cadence,const Food& food,const Recovery& recovery,const Work& work,const Renewal& renewal={},const Validate& validate=valid_population,
+                 const OldAge& old_age={}) noexcept {
 #ifdef PG_FOOD_BATCH_PROBE
     advance_batches(w.tick,reserve);
 #endif
@@ -107,7 +108,7 @@ inline bool step_with_policies(World& w,discovery::State& research,construction:
 #endif
     const bool busy=research.job.active||construction::active(sites)>=0;
     if(!construction::step_with_policy(w,research,sites,p,re,ce,cadence,
-            work,food,recovery,renewal,validate)) return false;
+            work,food,recovery,renewal,validate,old_age)) return false;
     if(!busy&&!research.job.active&&construction::active(sites)<0&&
         re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none) {
         // One discretionary deposit per world tick; no overlapping research/build work.

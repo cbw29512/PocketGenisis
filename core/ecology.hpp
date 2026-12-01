@@ -47,15 +47,21 @@ inline void renew_natural_stocks(World& w,Production& produced,const Renewal& re
 enum class TickPhase : std::size_t { survival, disease, mortality, lifecycle, renewal, count };
 // One authoritative tick; natural renewal happens after citizen consumption.
 namespace detail {
-template<class Validate,class Observe,class Work=NoDiscretionaryWork,class Food=NoReserveFood,class Recovery=NoRecoveryBonus,class Renewal=NaturalFoodRenewal>
+// An explicit old-age policy follows the same ordered tick as the legacy rule.
+// Existing callers retain their original behavior; disposable tests may opt in.
+template<class Validate,class Observe,class Work=NoDiscretionaryWork,
+         class Food=NoReserveFood,class Recovery=NoRecoveryBonus,
+         class Renewal=NaturalFoodRenewal,class OldAge=ExistingOldAge>
 inline bool step_world_observed(World& w,Production& produced,const Validate& validate,
-                                const Observe& observe,const Work& work={},const Food& reserve_food={},const Recovery& recovery={},const Renewal& renewal={}) noexcept {
+                                const Observe& observe,const Work& work={},const Food& reserve_food={},
+                                const Recovery& recovery={},const Renewal& renewal={},
+                                const OldAge& old_age={}) noexcept {
     produced={};
     if(!step_survival_checked(w,validate,work,reserve_food)) return false;
     observe(TickPhase::survival);
     advance_diseases(w);
     observe(TickPhase::disease);
-    update_mortality(w,recovery);
+    update_mortality(w,recovery,old_age);
     observe(TickPhase::mortality);
     update_lifecycle(w);
     observe(TickPhase::lifecycle);
