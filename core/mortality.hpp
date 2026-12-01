@@ -35,9 +35,9 @@ struct ExistingOldAge {
 #if defined(PG_NATURAL_BALANCE_LAB_PROBE)
         // Provisional primitive biological median, NOT life expectancy at birth.
         // Keep every other hazard identical in the matched full-world trial.
-        constexpr unsigned primitive_median=45;
+        
         return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
-            ticks_per_year,primitive_median,c.health!=0);
+            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
 #elif defined(PG_ANNUAL_SENESCENCE_PROBE)
         return senescence::due(w.seed,c,w.tick);
 #else
