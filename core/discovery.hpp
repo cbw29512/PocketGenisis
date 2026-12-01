@@ -126,9 +126,15 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             const auto tech=static_cast<Tech>(job.tech);
             // Preserve the existing seeded draw and legacy replay until the new
             // rules identity is qualified. Each old face maps to ten d1000 faces.
-            std::uint32_t roll{};w.streams[research].bounded(100,roll);
+            std::uint32_t roll{};
+#ifdef PG_D1000_RESEARCH_PROBE
+            w.streams[research].bounded(probability::faces,roll);
+#else
+            w.streams[research].bounded(100,roll);
+            roll*=10u;
+#endif
             job.active=false;
-            if(!probability::succeeds(roll*10u, probability::research_threshold(
+            if(!probability::succeeds(roll, probability::research_threshold(
                     static_cast<probability::BasisPoints>(chance(c,tech,w.tick)*100u)))) {
                 ++s.failures;return {EventKind::failed,job.tech,c.id};
             }
