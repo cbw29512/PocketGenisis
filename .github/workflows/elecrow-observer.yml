@@ -36,7 +36,9 @@ jobs:
           if-no-files-found: error
   firmware:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Six cold PlatformIO environments exceeded the previous job budget.
+    # Preserve every compile gate; keep a bounded limit for stalled builds.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
