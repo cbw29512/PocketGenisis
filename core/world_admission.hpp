@@ -75,7 +75,7 @@ inline Report inspect(const World& w,const terrain_probe::State& terrain,
         r.biomes[unsigned(B::grassland)]>=min_biome_tiles&&
         occupied_regions(r.water_regions)>=2&&occupied_regions(r.fish_regions)>=2&&
         r.fish_tiles>=min_fish_tiles&&r.founder_pairs>0&&(!network||r.wet_sinks>=2);
-    for(unsigned k=1;k<r.ore.size();++k) r.accepted&=r.ore[k]>=min_mineral_units;
+    for(unsigned k=1;k<terrain_resources::legacy_mineral_count;++k) r.accepted&=r.ore[k]>=min_mineral_units;
     for(auto n:r.groups) r.accepted&=n>=min_species_groups;
     return r;
 }
