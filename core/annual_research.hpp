@@ -1,0 +1,45 @@
+#pragma once
+#include "probability.hpp"
+#include <limits>
+
+namespace genesis::research {
+// One record per technology and cooperating community. The authoritative
+// scheduler must supply paid work and retained prerequisite knowledge.
+struct AnnualState {
+    std::uint64_t last_year{};
+    std::uint64_t attempts{}, failures{}, advances{};
+    std::uint8_t level{}, historical_max{};
+    bool checked{};
+};
+enum class Outcome { invalid, ineligible, already_checked, complete, failed, advanced };
+struct AnnualResult {
+    Outcome outcome{};
+    std::uint32_t winning_faces{};
+};
+inline AnnualResult resolve(AnnualState& state, std::uint64_t year,
+    unsigned maximum, probability::ResearchInput input,
+    std::uint32_t roll) noexcept {
+    if ((maximum!=5 && maximum!=100) || state.level>maximum ||
+        state.historical_max>maximum || state.level>state.historical_max ||
+        roll>=probability::faces ||
+        (state.checked && year<state.last_year)) return {Outcome::invalid,0};
+    if (state.checked && year==state.last_year) return {Outcome::already_checked,0};
+    if (state.level==maximum) return {Outcome::complete,0};
+    if (!input.prerequisites_met || !input.work_paid ||
+        !input.equivalent_contributors) return {Outcome::ineligible,0};
+    if (state.attempts==std::numeric_limits<std::uint64_t>::max())
+        return {Outcome::invalid,0};
+    const auto chance=probability::annual_research_threshold(input);
+    state.checked=true;
+    state.last_year=year;
+    ++state.attempts;
+    if (!probability::succeeds(roll,chance)) {
+        ++state.failures;
+        return {Outcome::failed,chance};
+    }
+    ++state.level;
+    ++state.advances;
+    if (state.level>state.historical_max) state.historical_max=state.level;
+    return {Outcome::advanced,chance};
+}
+} // namespace genesis::research
