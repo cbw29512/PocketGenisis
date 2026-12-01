@@ -96,30 +96,42 @@ inline constexpr std::uint16_t version=1;
 #error "Gestation calibration requires the combined civilization beta"
 #endif
 #if defined(PG_REALISTIC_GESTATION_PROBE)
-inline constexpr std::uint16_t rules=15;
+inline constexpr std::uint16_t base_rules=15;
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=14;
+inline constexpr std::uint16_t base_rules=14;
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
-inline constexpr std::uint16_t rules=13;
+inline constexpr std::uint16_t base_rules=13;
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=12;
+inline constexpr std::uint16_t base_rules=12;
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE)
-inline constexpr std::uint16_t rules=11;
+inline constexpr std::uint16_t base_rules=11;
 #elif defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=10;
+inline constexpr std::uint16_t base_rules=10;
 #elif defined(PG_BUILDING_UPKEEP_PROBE)
-inline constexpr std::uint16_t rules=9;
+inline constexpr std::uint16_t base_rules=9;
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=4;
+inline constexpr std::uint16_t base_rules=4;
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
-inline constexpr std::uint16_t rules=3;
+inline constexpr std::uint16_t base_rules=3;
 #elif defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=2;
+inline constexpr std::uint16_t base_rules=2;
 #else
-inline constexpr std::uint16_t rules=1;
+inline constexpr std::uint16_t base_rules=1;
 #endif
+// Reserve distinct high bits for the two known ecology rule variants.
+ // Existing unflagged checkpoint identifiers remain unchanged.
+inline constexpr std::uint16_t ecology_rules_bits =
+#ifdef PG_WILDLIFE_BREEDING_PROBE
+    0x0100u |
+#endif
+#ifdef PG_HABITAT_ECOLOGY_PROBE
+    0x0200u |
+#endif
+    0u;
+static_assert(base_rules < 0x0100u, "base rules overlap ecology identity");
+inline constexpr std::uint16_t rules=base_rules | ecology_rules_bits;
 inline constexpr bool supported_rules(std::uint16_t r) noexcept {
-    return r==rules||(rules==2&&r==1);
+    return r==rules||(ecology_rules_bits==0&&rules==2&&r==1);
 }
 inline constexpr std::size_t limit=512*1024;
 static_assert(sizeof(unsigned)==4,"checkpoint unsigned fields require 32-bit width");
