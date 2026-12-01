@@ -1,6 +1,11 @@
 #pragma once
 #include "disease.hpp"
-#ifdef PG_ANNUAL_SENESCENCE_PROBE
+#if defined(PG_NATURAL_BALANCE_LAB_PROBE)
+#if !defined(PG_DISPOSABLE_SCALE_PROBE) || defined(PG_ANNUAL_SENESCENCE_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
+#error "Natural balance lab mortality requires an isolated disposable host profile"
+#endif
+#include "natural_balance_mortality.hpp"
+#elif defined(PG_ANNUAL_SENESCENCE_PROBE)
 #include "senescence.hpp"
 #endif
 #ifdef PG_DEPRIVATION_CLOCK_PROBE
@@ -27,7 +32,13 @@ struct NoRecoveryBonus {
 // citizen's actual conditions; it must not mutate the world or shared RNG.
 struct ExistingOldAge {
     bool operator()(const World& w,const Citizen& c) const noexcept {
-#ifdef PG_ANNUAL_SENESCENCE_PROBE
+#if defined(PG_NATURAL_BALANCE_LAB_PROBE)
+        // Provisional primitive biological median, NOT life expectancy at birth.
+        // Keep every other hazard identical in the matched full-world trial.
+        constexpr unsigned primitive_median=45;
+        return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
+            ticks_per_year,primitive_median,c.health!=0);
+#elif defined(PG_ANNUAL_SENESCENCE_PROBE)
         return senescence::due(w.seed,c,w.tick);
 #else
         return (w.tick-c.birth_tick)/ticks_per_year>=c.lifespan_years;
