@@ -406,3 +406,40 @@ scheduler, multi-site registry, general occupancy integration, training,
 route knowledge, transport equipment, actual material recipes, maintenance,
 or external-history cargo recovery yet. No official device activation.
 Exact-head CI is required before closing any acceptance gate.
+
+### Demand-driven workforce increment — 2026-11-30
+core/labor_demand.hpp aggregates comparable required/staffed capacity over
+bounded consecutive-tick windows (maximum 43200 ticks, 4096 capacity units
+per tick). Rejects duplicate/gapped observations and incomplete publication.
+A lost sample invalidates the usable window; a future owner must explicitly
+discard/restart it and record the gap. No silent backfill. Transfer admission
+requires qualification, source surplus after release and remaining target
+capacity. This is a pure guard; atomic staffing/membership updates, actual
+qualification and newcomer/displaced-worker ordering remain scheduler work.
+
+core/ore_demand.hpp reads the existing one-mine/one-store physical state
+against an explicit downstream stock target. No new demand from undiscovered
+resources, unbuilt facilities, unavailable/craftable tools, exhausted deposits,
+full mine bins or satisfied stock orders. Counts extracted and carried ore
+against the target before requesting more extraction. Outstanding cargo is
+distinct from a new hauling vacancy; no archive-derived navigation. An order
+is a caller-owned target, not yet an actual smelter/research purchase or a
+transactional reservation. Current work availability must not be mistaken
+for permanent occupation closure. The adapter is read-only and cannot itself
+stop ore_logistics transactions or assign a worker. Batch hauling may exceed
+a target within store capacity; demand projection is not a hard order cap.
+
+Exact blobs 6327c067ce77e84ce20e181cab9171212464dd5f (header) and
+a2eea3da4695cc511d6667212da7b88ebe6a4956 (test) compiled with C++17,
+-Wall -Wextra -Werror -pedantic and UBSan: PASS labor demand window and
+transfer admission. Existing career policy regression also PASS.
+Ore adapter blob 4254f150381aaed60884b58489be6da6dc3dbfad and revised
+ore_logistics fixture ec83e459dbc5faa1e093f5c16630d8844a0f95 are committed;
+their exact-head execution remains to be verified. The host runner discovers
+tests/*_test.cpp. No production firmware/save activation.
+
+Next: derive material orders from real consuming processes; integrate a
+shared action/assignment authority and actual worker capacity; reconcile
+existing skill book, mentorship, FTE accrual and persistent career history.
+Use completed windows plus live admission recheck, not single-tick shortages
+or career rolls alone. All connected-economy and workforce MVP gates stay open.
