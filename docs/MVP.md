@@ -312,3 +312,103 @@ provisional 5% resource-demand growth per level applies to AI's own energy
 and water demand, not global resource deletion. Dedicated energy, cooling
 and materials technology may reduce actual costs. All capabilities require
 local access and ongoing maintenance. Calibrate before activation.
+
+## Owner-directed career experience and occupational hazards (PX-34–36, BLD-03–07)
+Required for every admitted profession, not just miners. Shared mechanics,
+profession-specific parameters and activity-specific hazards. Annual career
+review and workforce statistics use the existing 43200-tick simulated year;
+no change to the biological clock. Actual work, training, injuries, facility
+failures, care, and emergency reactions occur when their causes arise, not
+only at year end. Annual reporting must not repeat effects.
+
+### Proposed state contract and progression
+Stable profession and skill IDs; per-Pixel bounded skill records with
+cumulative relevant work/training exposure, current proficiency, last
+practice, qualification/mentor evidence, last review year, rank and
+provenance. Separate career, assignment, action, knowledge and actual
+competence. Count each admitted worker action once across all jobs; no
+credit for unemployment, mere elapsed age or nonexistent instruction.
+Use fixed-point integer units, bounded storage and deterministic review
+order. Reuse existing skill/work contracts after auditing their actual
+implementation. No parallel career system or new enum without migration.
+
+Provisional career milestones: apprentice 0–<5, qualified 5–<10,
+experienced 10–<20, master >=20 full-time-equivalent years of relevant
+practice. Provisional relative output multipliers 50/100/125/150 percent
+of qualified base throughput, not a guarantee or free material bonus.
+Occupation-specific qualifying training and demonstrated skills may
+adjust these baselines; exact work-tick to FTE-year conversion and
+rates require calibration before activation. Annual review acknowledges
+earned progression; retain useful related skills on reassignment but
+never transfer unrelated ranks automatically. Practice/teaching preserve
+proficiency; disuse and injury may reduce effective ability, while
+historical experience remains immutable. Productivity must be bounded
+by available inputs, capacity, tools, health and actual labor.
+
+### Occupational risk and causal outcomes
+Every occupation has an explicit exposure profile keyed by actual task,
+facility, era/capabilities, conditions, skill and equipment; low-risk
+professions may have very small risk, and inapplicable hazards have zero
+exposure. Count actual work exposure, not calendar time assigned to a
+job. Use shared hazard/event resolution with cause-specific eligibility;
+apprentice inexperience, unsafe equipment, fatigue, maintenance, depth,
+weather and safety measures affect relevant risk, not arbitrary global
+multipliers. Risk can be mitigated but not blanket-eliminated.
+
+Modern calibration references (US, not universal ancient-world rates):
+- BLS 2024 fatal injury rates per 100,000 FTE worker-years:
+  logging 110.4; fishing/hunting 88.8; underground mining machine
+  operators 35.6; construction laborers 15.8; miscellaneous agricultural
+  workers 19.0; electricians 5.3; registered nurses 0.4.
+  https://www.bls.gov/charts/census-of-fatal-occupational-injuries/rate-and-number-of-fatal-work-injuries-in-selected-occupations.htm
+- NIOSH/MSHA mining methodology, hours and incident classes:
+  https://www.cdc.gov/niosh/mining/data-stats/methodology.html
+  https://wwwn.cdc.gov/NIOSH-Mining/MMWC/Fatality/NumberAndRate
+  https://wwwn.cdc.gov/niosh-mining/MMWC/Fatality/Count
+
+Preserve source year, geography, occupation/task definition, numerator,
+denominator, exposure units and uncertainty. Modern rates are calibration
+anchors only. Historical rates need separate evidence or clearly labeled
+scenario assumptions. Convert incidence per FTE exposure to conditional
+hazard over actual work exposure, using validated fixed-point accumulation
+and isolated seeded randomness. Do not mistake rates per 100,000 for
+percentages, repeat annual risk per tick, or add both a total occupational
+fatality rate and its constituent causes. Separate nonfatal injuries,
+fatal accidents and occupational disease; prevent duplicate mortality.
+No unsupported hazard rate may be silently treated as measured evidence.
+
+Examples: underground mine roof/ground collapse, machinery injury,
+hazardous dust; logging falling timber; fishing drowning; construction
+falls or structural failure; smithing burns; healthcare infectious
+exposure. Only actual relevant conditions permit each event. A cave-in
+is one facility event with actual exposed occupants, correlated injuries,
+deaths, damaged structure and possible rescue, not independent scripted
+deaths for everyone called a miner. Injury, disability/recovery and
+fatality use qualified common health/mortality mechanisms. Preserve
+event ID, tick, task, profession, facility/location, cause, affected
+identity, exposure and outcome; distinguish direct fatal cause from
+occupational context. Founders retain existing immortality exception.
+
+### Workforce succession and qualification gates
+- [ ] Show earned progression by actual practice at 5/10/20-year reviews;
+  idle time, duplicate work and unqualified mentorship do not earn credit.
+- [ ] Test output gains with equal inputs, insufficient stock, injury,
+  disuse, career transfer, retirement and mentor loss.
+- [ ] Compare occupation/task injury and fatality distributions against
+  documented exposure-based evidence across held-out seeds, with
+  uncertainty; test short/long exposure, rare hazards, and no wrong-task
+  events. No scripted incident or target death quota.
+- [ ] Controlled mine collapse: actual occupants affected, survivors
+  recover, facility closes when unsafe, productivity drops through lost
+  workers and capacity. Replacement apprentices gain skills through
+  real training; existing qualified workers, migration or automation
+  can shorten recovery if actually available. No instant promotion or
+  arbitrary recovery timer.
+- [ ] Persist career/skill/exposure/event state and replay, archive
+  deaths and career history, track annual workforce counts by rank,
+  vacancies, work exposure, output, injuries/deaths by cause, training
+  capacity and recovery. Observer metrics do not control simulation.
+
+This is a design requirement; calibration, implementation, schema
+migration, integrated tests and target hardware qualification remain
+open. Do not claim all professions or hazard mechanics are implemented.
