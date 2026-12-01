@@ -110,6 +110,12 @@ inline Event teach(const World& w,State& s) noexcept {
         const auto tech=static_cast<Tech>(k);
         if(s.job.active&&s.job.owner==i&&s.job.tech==k) continue;
         if((s.known[1-i]&tech_bit(tech))&&eligible(s.known[i],tech)) {
+#ifdef PG_D1000_RESEARCH_PROBE
+            // Teaching transfers basic retained knowledge, not research attempts.
+            auto& learned=s.annual[i][k];
+            learned.level=std::max<std::uint8_t>(learned.level,1);
+            learned.historical_max=std::max(learned.historical_max,learned.level);
+#endif
             s.known[i]|=tech_bit(tech);s.last_teaching=w.tick;
             return {EventKind::taught,static_cast<std::uint8_t>(k),w.founders[i].id};
         }
