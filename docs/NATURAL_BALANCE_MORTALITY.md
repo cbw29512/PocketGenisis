@@ -100,3 +100,34 @@ partial evidence. A capacity stop is not a biological outcome. No physical
 device or saved world update authorized by this test. Longer calibration
 requires durable history and matched observations; the one-year CI run is
 a wiring check, not a longevity qualification.
+
+## Age-dependent fertility — owner-approved candidate
+Reuse existing citizen IDs, birth ticks, calendar, conception opportunities,
+parent eligibility, local stock and health checks, reproductive drive, and
+gestation ledger. No added persistent fields, new birth engine, population target
+or fertility-based cancellation of existing pregnancies.
+
+Relative conception multipliers (basis points): 18=8000, 20=9500, 25=10000,
+30=9000, 35=6500, 40=3500, 45=1000, 50=100, 55=0. Linear interpolation
+between whole-year anchors; below 18 and from 55 onward zero. The existing
+abstract two-parent model uses the lower partner multiplier; both founders
+retain 100% relative fertility irrespective of age. Nutrition and health
+remain governed by existing eligibility and motivation, not duplicate penalties.
+Apply the modifier after the ordinary selected pair's successful conception
+roll, via an isolated deterministic seed/ordered IDs/opportunity-tick roll.
+No extra shared RNG consumption, additional pairing opportunity, or changed
+gestation transaction. Lower fertility can reduce overall conception when the
+selected pair is older; this preserves the original one-opportunity budget.
+No sex-specific biology, assisted reproduction or pollution mechanism added.
+
+Four matched lab profiles permit independent attribution of aging and fertility:
+senescence (control), naturalbalance (mortality only), agefertility (fertility
+only), naturalbalancefertility (both). Use matched accepted seeds and compare
+age-specific conceptions/births, cause-specific mortality, resource pressures,
+and capacity stops. The one-year combined CI smoke validates wiring, not
+demographic calibration. Persistent codecs and device builds reject the
+experimental fertility flag. No firmware activation until qualified.
+
+```bash
+python3 lab/run_species_audit.py "$HOME/pocket-genesis-lab/age-fertility-100y" --years 100 --seeds 42 43 44 45 --profiles senescence naturalbalance agefertility naturalbalancefertility --arms civilization --workers 4
+```
