@@ -1,6 +1,7 @@
 #define PG_LAB_DISEASE_EVIDENCE
 #include "../core/integrated_world.hpp"
 #include "lab_evidence.hpp"
+#include "lab_longevity_rules.hpp"
 #include "lab_nature_control.hpp"
 #include "lab_horizon.hpp"
 #include "../core/admission_headroom.hpp"
@@ -63,6 +64,7 @@ int main(int argc,char** argv){
                 std::cerr<<"LAB site unavailable: "<<argv[4]<<'\n';return 4;
             }
             if(nature)return lab::nature_only(sim->state(),seed,end,argv[5],sample_ticks);
+            lab::write_longevity_rules(argv[5]);
             evidence=std::make_unique<lab::Evidence>(argv[5],sim->state(),argv[4]);
         }
         std::cerr<<"LAB profile active="<<descendant_capacity+2

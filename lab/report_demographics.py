@@ -12,8 +12,12 @@ from pathlib import Path
 
 if __package__:
     from .demographic_cohorts import cohort_evidence
+    from .longevity_statistics import summarize as longevity_summary
+    from .instability_statistics import summarize as instability_summary
 else:
     from demographic_cohorts import cohort_evidence
+    from longevity_statistics import summarize as longevity_summary
+    from instability_statistics import summarize as instability_summary
 
 LOG = logging.getLogger(__name__)
 AGES = (1, 2, 5, 15, 18, 45, 70)
@@ -115,7 +119,18 @@ def report(path, config):
               "world_food": int(row["food"]), "world_water": int(row["water"]),
               "under2_deaths": int(row["under2_deaths"]) if "under2_deaths" in row else None,
               "cohort_survival": None, "live_birth_evidence": None, "mean_observed_death_age": None,
-              "oldest_living_mortal_age": None, "individual_status": "unavailable"}
+              "oldest_living_mortal_age": None, "individual_status": "unavailable",
+              "longevity_statistics": None,
+              "instability_statistics": instability_summary(complete_rows(path), end, year)}
+    # Older runs lack this sidecar. Unknown is not a zero technology benefit.
+    rules = path.with_suffix(".longevity-rules.json")
+    result["compiled_longevity_rules"] = None
+    if rules.exists():
+        data = json.loads(rules.read_text())
+        if (data.get("schema") != 1 or data.get("scope") != "compiled_lab_rules"
+                or data.get("ticks_per_year") != year):
+            raise ValueError(f"Invalid longevity rules evidence: {rules}")
+        result["compiled_longevity_rules"] = data
     ledger = path.with_suffix(".pixels.csv")
     if not ledger.exists():
         return result
@@ -126,6 +141,7 @@ def report(path, config):
     dead = [(p["last"] - p["birth"]) / year for p in people if p["dead"]]
     live = [(p["last"] - p["birth"]) / year for p in people if not p["dead"]]
     result.update(individual_status="aligned", cohort_survival=survival(people, end, year),
+                  longevity_statistics=longevity_summary(people, end, year),
                   live_birth_evidence=cohort_evidence(people, end, year),
                   mean_observed_death_age=round(sum(dead) / len(dead), 4) if dead else None,
                   oldest_living_mortal_age=round(max(live), 4) if live else None,

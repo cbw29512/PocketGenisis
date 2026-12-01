@@ -740,7 +740,17 @@
         "hafting"
       ],
       "evidence": "Extract actual finite deposits using labor and tools",
-      "status": "planned"
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "accessible_finite_deposit"
+          ],
+          [
+            "mining_tools"
+          ]
+        ]
+      }
     },
     {
       "id": "charcoal",
@@ -775,7 +785,20 @@
         "stone_tools"
       ],
       "evidence": "Shape available native copper",
-      "status": "planned"
+      "status": "planned",
+      "material_needs": {
+        "research": [
+          [
+            "native_copper"
+          ]
+        ],
+        "operation": [
+          [
+            "native_copper",
+            "copper_metal"
+          ]
+        ]
+      }
     },
     {
       "id": "smelting",
@@ -788,7 +811,19 @@
         "kilns"
       ],
       "evidence": "Reduce compatible ores into usable metal with waste",
-      "status": "planned"
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "compatible_metal_ore"
+          ],
+          [
+            "charcoal",
+            "coal",
+            "process_heat"
+          ]
+        ]
+      }
     },
     {
       "id": "bronze",
@@ -799,7 +834,17 @@
         "smelting"
       ],
       "evidence": "Produce actual compatible copper alloy inputs",
-      "status": "planned"
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "copper_metal"
+          ],
+          [
+            "tin_metal"
+          ]
+        ]
+      }
     },
     {
       "id": "iron",
@@ -810,7 +855,17 @@
         "smelting"
       ],
       "evidence": "Produce workable iron with suitable ore and heat",
-      "status": "planned"
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "iron_ore"
+          ],
+          [
+            "process_heat"
+          ]
+        ]
+      }
     },
     {
       "id": "steel",
@@ -822,7 +877,20 @@
         "charcoal"
       ],
       "evidence": "Control carbon and material properties",
-      "status": "planned"
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "iron_metal"
+          ],
+          [
+            "carbon_source"
+          ],
+          [
+            "process_heat"
+          ]
+        ]
+      }
     },
     {
       "id": "forging",
@@ -1184,7 +1252,14 @@
         "industrial_chemistry"
       ],
       "evidence": "Store and discharge finite chemical energy",
-      "status": "planned"
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "compatible_battery_materials"
+          ]
+        ]
+      }
     },
     {
       "id": "combustion_engines",
@@ -1270,7 +1345,17 @@
         "electricity"
       ],
       "evidence": "Manufacture and test electronic components",
-      "status": "planned"
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "semiconductor_feedstock"
+          ],
+          [
+            "operating_energy"
+          ]
+        ]
+      }
     },
     {
       "id": "computing",
@@ -1471,6 +1556,554 @@
       ],
       "evidence": "Record actual eligible uncrewed departure and received evidence",
       "status": "planned"
+    },
+    {
+      "id": "forest_management",
+      "name": "Forest management",
+      "family": "cultivation",
+      "domain": "materials",
+      "requires": [
+        "seasonal_observation",
+        "stone_tools"
+      ],
+      "evidence": "Measure standing biomass, sustainable harvest and regrowth",
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "standing_trees"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "tree_nurseries",
+      "name": "Tree nurseries and replanting",
+      "family": "cultivation",
+      "domain": "materials",
+      "requires": [
+        "forest_management",
+        "seed_selection"
+      ],
+      "evidence": "Raise trees using land, water, seed and labor",
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "tree_seed"
+          ],
+          [
+            "water"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "timber_processing",
+      "name": "Timber processing",
+      "family": "settlement",
+      "domain": "materials",
+      "requires": [
+        "forest_management",
+        "metal_workshops"
+      ],
+      "evidence": "Process harvested wood into lumber with recorded waste",
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "harvested_timber"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "mine_construction",
+      "name": "Mine construction",
+      "family": "metals",
+      "domain": "industry",
+      "requires": [
+        "mining",
+        "masonry"
+      ],
+      "evidence": "Build a staffed mine on a confirmed deposit using real materials",
+      "status": "planned",
+      "material_needs": {
+        "construction": [
+          [
+            "stone",
+            "timber"
+          ],
+          [
+            "mining_tools"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ore_transport",
+      "name": "Ore transport",
+      "family": "organized",
+      "domain": "transport",
+      "requires": [
+        "mining",
+        "carts"
+      ],
+      "evidence": "Move extracted stock into a reachable inventory without duplication",
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "extracted_ore"
+          ],
+          [
+            "transport_equipment"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "petroleum_prospecting",
+      "name": "Petroleum prospecting",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "ore_recognition",
+        "experimental_method"
+      ],
+      "evidence": "Confirm actual hidden hydrocarbon deposits without creating reserves",
+      "status": "planned"
+    },
+    {
+      "id": "oil_drilling",
+      "name": "Oil drilling",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "petroleum_prospecting",
+        "precision_tools"
+      ],
+      "evidence": "Extract finite petroleum using staffed wells, equipment, labor and energy",
+      "status": "planned",
+      "material_needs": {
+        "construction": [
+          [
+            "steel"
+          ],
+          [
+            "drilling_equipment"
+          ]
+        ],
+        "operation": [
+          [
+            "accessible_petroleum_deposit"
+          ],
+          [
+            "operating_energy"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "natural_gas_extraction",
+      "name": "Natural gas extraction",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "petroleum_prospecting",
+        "precision_tools"
+      ],
+      "evidence": "Extract and contain finite gas with leakage and operating costs",
+      "status": "planned",
+      "material_needs": {
+        "construction": [
+          [
+            "steel"
+          ],
+          [
+            "drilling_equipment"
+          ]
+        ],
+        "operation": [
+          [
+            "accessible_gas_deposit"
+          ],
+          [
+            "operating_energy"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "petroleum_refining",
+      "name": "Petroleum refining",
+      "family": "industrial",
+      "domain": "energy",
+      "requires": [
+        "oil_drilling",
+        "fuel_processing",
+        "industrial_chemistry"
+      ],
+      "evidence": "Refine delivered petroleum with heat, waste and conversion losses",
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "petroleum"
+          ],
+          [
+            "process_heat"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "uranium_processing",
+      "name": "Uranium processing",
+      "family": "electrical",
+      "domain": "materials",
+      "requires": [
+        "mining",
+        "industrial_chemistry",
+        "precision_tools"
+      ],
+      "evidence": "Process delivered uranium ore with tracked waste and energy",
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "uranium_ore"
+          ],
+          [
+            "operating_energy"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "lithium_processing",
+      "name": "Lithium processing",
+      "family": "electrical",
+      "domain": "materials",
+      "requires": [
+        "mining",
+        "industrial_chemistry"
+      ],
+      "evidence": "Recover delivered lithium ore with water, energy and material losses",
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "lithium_ore"
+          ],
+          [
+            "operating_energy"
+          ],
+          [
+            "process_water"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "rare_earth_processing",
+      "name": "Rare-earth processing",
+      "family": "electrical",
+      "domain": "materials",
+      "requires": [
+        "mining",
+        "industrial_chemistry"
+      ],
+      "evidence": "Separate delivered rare-earth ores with energy and waste treatment",
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "rare_earth_ore"
+          ],
+          [
+            "operating_energy"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "material_recycling",
+      "name": "Material recycling",
+      "family": "industrial",
+      "domain": "materials",
+      "requires": [
+        "waste_separation",
+        "industrial_chemistry",
+        "factories"
+      ],
+      "evidence": "Recover materials from recorded waste with finite recovery yields",
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "recoverable_waste"
+          ],
+          [
+            "operating_energy"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "pollution_monitoring",
+      "name": "Pollution monitoring",
+      "family": "electrical",
+      "domain": "health",
+      "requires": [
+        "experimental_method",
+        "industrial_chemistry"
+      ],
+      "evidence": "Measure actual local pollutant exposure",
+      "status": "planned"
+    },
+    {
+      "id": "nuclear_energy",
+      "name": "Nuclear energy",
+      "family": "electrical",
+      "domain": "energy",
+      "requires": [
+        "uranium_processing",
+        "generators",
+        "power_grid"
+      ],
+      "evidence": "Generate electricity from finite fuel with cooling, waste and maintenance",
+      "status": "planned",
+      "material_needs": {
+        "construction": [
+          [
+            "reactor_equipment"
+          ]
+        ],
+        "operation": [
+          [
+            "qualified_nuclear_fuel"
+          ],
+          [
+            "heat_rejection_capacity"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "solar_power",
+      "name": "Solar power",
+      "family": "information",
+      "domain": "energy",
+      "requires": [
+        "semiconductors",
+        "generators",
+        "power_grid"
+      ],
+      "evidence": "Generate electricity from sunlight and maintained equipment",
+      "status": "planned",
+      "material_needs": {
+        "construction": [
+          [
+            "solar_panels"
+          ],
+          [
+            "electrical_equipment"
+          ]
+        ],
+        "operation": [
+          [
+            "available_sunlight"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "closed_loop_cooling",
+      "name": "Closed-loop cooling",
+      "family": "electrical",
+      "domain": "industry",
+      "requires": [
+        "water_distribution",
+        "refrigeration"
+      ],
+      "evidence": "Recirculate cooling water with measured makeup demand and pump energy",
+      "status": "planned",
+      "material_needs": {
+        "construction": [
+          [
+            "cooling_equipment"
+          ]
+        ],
+        "operation": [
+          [
+            "operating_energy"
+          ],
+          [
+            "makeup_water"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "dry_cooling",
+      "name": "Dry cooling",
+      "family": "electrical",
+      "domain": "industry",
+      "requires": [
+        "refrigeration",
+        "precision_tools"
+      ],
+      "evidence": "Reject heat to air at climate-dependent energy and maintenance cost",
+      "status": "planned",
+      "material_needs": {
+        "construction": [
+          [
+            "cooling_equipment"
+          ]
+        ],
+        "operation": [
+          [
+            "operating_energy"
+          ],
+          [
+            "heat_rejection_capacity"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "data_centers",
+      "name": "Data centers",
+      "family": "information",
+      "domain": "industry",
+      "requires": [
+        "computing",
+        "power_grid",
+        "networks"
+      ],
+      "evidence": "Operate computing infrastructure with actual power, cooling and hardware",
+      "status": "planned",
+      "material_needs": {
+        "construction": [
+          [
+            "computing_hardware"
+          ],
+          [
+            "electrical_equipment"
+          ]
+        ],
+        "operation": [
+          [
+            "operating_energy"
+          ],
+          [
+            "heat_rejection_capacity"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "robotics",
+      "name": "Robotics",
+      "family": "information",
+      "domain": "industry",
+      "requires": [
+        "automation",
+        "precision_tools"
+      ],
+      "evidence": "Perform physical tasks with maintained equipment, power and local access",
+      "status": "planned",
+      "material_needs": {
+        "construction": [
+          [
+            "mechanical_components"
+          ],
+          [
+            "computing_hardware"
+          ]
+        ],
+        "operation": [
+          [
+            "operating_energy"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "artificial_intelligence",
+      "name": "Artificial intelligence",
+      "family": "information",
+      "domain": "knowledge",
+      "requires": [
+        "data_centers",
+        "automation"
+      ],
+      "evidence": "Demonstrate useful computation with paid energy, cooling and maintenance; future repeatable improvements are bounded in effectiveness",
+      "status": "planned",
+      "material_needs": {
+        "operation": [
+          [
+            "computing_capacity"
+          ],
+          [
+            "operating_energy"
+          ],
+          [
+            "heat_rejection_capacity"
+          ]
+        ]
+      }
     }
-  ]
+  ],
+  "material_need_contract": {
+    "status": "planned",
+    "semantics": "Each stage requires every listed group; entries within a group are alternative compatible input or local capability categories. These are design obligations, not executable recipes, calibrated quantities, guaranteed access, or an exhaustive list of alternatives. All realized stock consumption, service access and work must be validated by the authoritative runtime.",
+    "kinds": [
+      "accessible_finite_deposit",
+      "accessible_gas_deposit",
+      "accessible_petroleum_deposit",
+      "available_sunlight",
+      "carbon_source",
+      "charcoal",
+      "coal",
+      "compatible_battery_materials",
+      "compatible_metal_ore",
+      "computing_capacity",
+      "computing_hardware",
+      "cooling_equipment",
+      "copper_metal",
+      "drilling_equipment",
+      "electrical_equipment",
+      "extracted_ore",
+      "harvested_timber",
+      "heat_rejection_capacity",
+      "iron_metal",
+      "iron_ore",
+      "lithium_ore",
+      "makeup_water",
+      "mechanical_components",
+      "mining_tools",
+      "native_copper",
+      "operating_energy",
+      "petroleum",
+      "process_heat",
+      "process_water",
+      "qualified_nuclear_fuel",
+      "rare_earth_ore",
+      "reactor_equipment",
+      "recoverable_waste",
+      "semiconductor_feedstock",
+      "solar_panels",
+      "standing_trees",
+      "steel",
+      "stone",
+      "timber",
+      "tin_metal",
+      "transport_equipment",
+      "tree_seed",
+      "uranium_ore",
+      "water"
+    ]
+  }
 }

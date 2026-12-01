@@ -62,6 +62,8 @@ struct Observation {
 // A valid running world may have zero fish or animals.
 template<class PopulationValidator>
 inline bool valid_with_population(const State& s,const PopulationValidator& population) {
+    // Semantic validation precedes hydrology and all biome-indexed operations.
+    if(!terrain_probe::valid(s.terrain)) return false;
     if(!s.founding.accepted||!s.founding.report.accepted||!s.founding.report.valid_data||
        !s.founding.attempts||s.founding.attempts>world_admission::max_attempts||
        s.founding.report.spawn_a>=s.world.tiles.size()||

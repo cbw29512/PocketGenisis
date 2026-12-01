@@ -359,3 +359,239 @@ Baseline c5c44bf: Host core 46198880143 and Elecrow observer 46198880127 passed.
 
 ## Civilization continuum and disease evidence — owner direction
 See [CIVILIZATION_CONTINUUM.md](CIVILIZATION_CONTINUUM.md) for historical-to-speculative capability clusters, nine interacting domains, evidence classes and science-fiction inspiration. G3/G4/G5/G6/PX-40/41 remain open. No forced eras or franchise content, no expansion of founding terrestrial map; offworld region schema is a proposal for review. First concrete slice: lab-only exact disease transition observer and bounded CSV writer, targeted replay-equivalence tests added; test execution and permanent archive integration pending. Baseline Seed 43 remains unchanged. Next qualify observer and investigate disease incidence before changing mortality; implement shared hazards, resource and work capabilities incrementally.
+
+## Resource economy and staffed mining — owner direction
+PX-20–24/PX-40/41 remain open official MVP gates. The planned catalog now has
+147 capabilities and 27 explicit material-need annotations. The design graph
+does not grant runtime knowledge or inventory. The advanced geology host
+probe adds petroleum, natural gas, uranium, lithium and rare earths only in
+previously empty cells; retains legacy mineral IDs and deposits; excludes
+advanced resources from mandatory founding admission minima. Adds bounded
+extraction and rejects persistent codecs/firmware. Provisional biome/patch
+rates, not real geological surveys. Layered geology remains open.
+
+First mining work slice (core/mining_work.hpp and tests/mining_work_test.cpp):
+one-site, actual live adult worker identity and tile; three survey actions
+before revealing a deposit; paid wood/stone construction; eight construction
+work ticks; crafted stone tool with the existing Tool wear ledger; one ore
+unit per admitted extraction action into a finite site bin; exhaustion.
+Primitive extraction rejects all advanced geology kinds. Unknown training,
+urgent survival, remote work, duplicate site tick, missing materials and
+full bins prevent work. Numeric costs/durations are lab fixtures, not final
+calibration. No added Citizen purpose enum or automatic job assignment yet.
+Training is an explicit caller-supplied access contract, not acquired runtime
+knowledge; the existing survival work policy must arbitrate one worker
+across all jobs, and general construction occupancy must include the mine
+before activation. Transport, actual research inventory debits, training,
+mine upkeep, multiple sites, layer access, site/cargo conservation, and
+persistent replay remain open. No device/save activation. Exact-head CI
+pending; Docker evidence header omission fixed in df2c643.
+
+### Mine-to-warehouse logistics increment
+Under PG_ADVANCED_GEOLOGY_LAB_PROBE, core/ore_logistics.hpp adds a
+dedicated single-commodity store built with wood/stone and actual worker
+actions, a bounded single consignment keyed by stable carrier ID, ordinary
+one-tile movement, physical pickup/delivery, and local cargo recovery from
+an actual archived death position. The archive never grants navigation
+knowledge. Survival/health, training, locality, facility state, stock and
+capacity gate work. The mine_work wrapper and logistics eligibility prevent
+the same worker doing mining and logistics in the same tick through this
+interface. Extracted = mine bin + cargo + warehouse balance, with no
+consumption yet. Warehouse 48, cargo 4, build 6 actions and 6 wood/2 stone
+are provisional fixture values, not calibrated historical logistics.
+The integrated fixture tests extraction, store construction, movement,
+interruption, carrier death/recovery, both deliveries and conservation.
+This is a disposable one-mine/one-store primitive; no autonomous job
+scheduler, multi-site registry, general occupancy integration, training,
+route knowledge, transport equipment, actual material recipes, maintenance,
+or external-history cargo recovery yet. No official device activation.
+Exact-head CI is required before closing any acceptance gate.
+
+### Demand-driven workforce increment — 2026-11-30
+core/labor_demand.hpp aggregates comparable required/staffed capacity over
+bounded consecutive-tick windows (maximum 43200 ticks, 4096 capacity units
+per tick). Rejects duplicate/gapped observations and incomplete publication.
+A lost sample invalidates the usable window; a future owner must explicitly
+discard/restart it and record the gap. No silent backfill. Transfer admission
+requires qualification, source surplus after release and remaining target
+capacity. This is a pure guard; atomic staffing/membership updates, actual
+qualification and newcomer/displaced-worker ordering remain scheduler work.
+
+core/ore_demand.hpp reads the existing one-mine/one-store physical state
+against an explicit downstream stock target. No new demand from undiscovered
+resources, unbuilt facilities, unavailable/craftable tools, exhausted deposits,
+full mine bins or satisfied stock orders. Counts extracted and carried ore
+against the target before requesting more extraction. Outstanding cargo is
+distinct from a new hauling vacancy; no archive-derived navigation. An order
+is a caller-owned target, not yet an actual smelter/research purchase or a
+transactional reservation. Current work availability must not be mistaken
+for permanent occupation closure. The adapter is read-only and cannot itself
+stop ore_logistics transactions or assign a worker. Batch hauling may exceed
+a target within store capacity; demand projection is not a hard order cap.
+
+Exact blobs 6327c067ce77e84ce20e181cab9171212464dd5f (header) and
+a2eea3da4695cc511d6667212da7b88ebe6a4956 (test) compiled with C++17,
+-Wall -Wextra -Werror -pedantic and UBSan: PASS labor demand window and
+transfer admission. Existing career policy regression also PASS.
+Ore adapter blob 4254f150381aaed60884b58489be6da6dc3dbfad and revised
+ore_logistics fixture ec83e459dbc5faa1e093f5c16630d8844a0f95 are committed;
+their exact-head execution remains to be verified. The host runner discovers
+tests/*_test.cpp. No production firmware/save activation.
+
+Next: derive material orders from real consuming processes; integrate a
+shared action/assignment authority and actual worker capacity; reconcile
+existing skill book, mentorship, FTE accrual and persistent career history.
+Use completed windows plus live admission recheck, not single-tick shortages
+or career rolls alone. All connected-economy and workforce MVP gates stay open.
+
+### Manufacturing-to-extraction connection
+The disposable advanced-geology experiment now includes core/copper_work.hpp
+and tests/copper_work_test.cpp. A single processing facility shares the
+dedicated copper warehouse tile. Actual local adult worker actions pay
+construction wood/stone, charge two delivered ore units and two local
+wood-fuel proxy units, and complete four work actions to produce one
+abstract copper-metal unit and one residue unit. These are test coefficients,
+not a physical metallurgical yield, heat model, or historical calibration.
+A finite finished-metal inventory target generates the ore stock order only
+after construction and with sufficient fuel/output capacity. Ore already
+extracted or carried counts toward the order. Guarded mining/hauling entry
+points use the existing ore-demand adapter; no new extraction when the
+order is met. Outstanding cargo can finish. An in-process batch retains its
+charged material and completes even if the target is reduced.
+The ore logistics ledger now tracks cumulative consumed as well as delivered
+stock. Extracted = mine bin + cargo + delivered; delivered = warehouse +
+consumed; consumed = charged + metal + residue for this unspent-output
+fixture. No ore mass duplication. Fuel is a separate recorded debit; full
+combustion waste and heat accounting remain open. The regression fixture
+exercises paid setup, output-derived order, missing fuel/ore/training,
+extraction, travel, delivery, actual processing, conservation and stop gates.
+No confirmed execution of the new test yet; inspect exact-head CI before
+certification. No main scheduler, actual material-consuming tool/research
+request, general facility registry, autonomous job assignment, persistent
+state or safety integration. Output target and training are caller-provided;
+no claim of fully autonomous manufacturing. Raw primitives remain callable
+in old fixtures, so shared single-action and occupancy authority is still
+required. No Elecrow activation. Next connect a genuine workshop or research
+consumer to the finished metal inventory, then scheduler/skill integration.
+
+### Workforce demand integrity fix (staged while PR #30 CI completes)
+Baseline 3041807447d77d0497370a7944fe61c0e168d06d. Host core run
+46557968188 passed 161 test programs; NucBox lab run 46557968210 passed;
+Elecrow observer run 46557968171 was still running when checked. The
+new labor-window correction is staged separately to preserve that CI.
+Missing consecutive observations now invalidate the window and forbid
+retrospective backfill or publication. Explicit restart discards incomplete
+totals while retaining the last observed tick. Starting a fresh completed
+window also preserves the watermark to prevent duplicate historical samples.
+Targeted C++17 regression with -Wall -Wextra -Werror -pedantic and UBSan
+passed; exact GitHub blobs match tested local files:
+core/labor_demand.hpp b27febbf3b443bb81e53c949edd7646a042c545b,
+tests/labor_demand_test.cpp 201378275fa994be6a7b3551aa15fdec82fbcc60.
+The staged fix does not yet have full-suite CI or a persistent schema.
+After PR #30 CI completes, reconcile its actual head and failures; if the
+base remains unchanged, fast-forward via guarded ref update to this branch,
+otherwise reconcile only these changes without overwriting newer work.
+Do not merge or deploy to the official device. Unified action arbitration,
+material consumers, real workforce assignment/training and long-run gates
+remain open. This is a defect fix, not an additional feature.
+
+### Industrial labor arbitration — staged manual development increment
+A shared last_industrial_tick field is attached to the actual Citizen
+identity only in the existing disposable advanced-geology profile.
+Mining, warehouse construction, hauling (including travel and recovery)
+and copper processing now reject a worker whose industrial action has
+already succeeded at this tick. A denied transaction does not spend
+labor. Existing site tick guards remain necessary to enforce capacity.
+Resolve stable identity at admission rather than retaining live slots
+across population compaction. New tests check two distinct mining sites
+cannot spend one citizen's labor twice, a different adult can still work,
+and successful processing or cargo pickup prevents raw prospecting in
+another site during that tick. This changes only experimental Citizen
+layout, not production/persistent firmware. It is NOT yet the shared
+world-wide scheduler: farming, construction/research reservations, care
+and survival still need one authoritative admission boundary. The
+profile must remain disposable, with no save/firmware migration implied.
+Source/test changes through eef194c6fe1324a843f8264e71cebd4163aad2ec;
+exact-head compile/test verification is still pending. Previous 161
+passes apply to 3041807, NOT this staged change. Before integrating,
+inspect actual compiler/test results and field memory cost; no claims
+of production qualification. Genesis-trial job 142337837250 succeeded
+on baseline 3041807, while firmware job 142337837668 remained running.
+
+### Full project review consolidation — November 30, 2026 Eastern
+Review entry point: [FULL_PROJECT_HANDOFF.md](FULL_PROJECT_HANDOFF.md).
+Created d42cc29a0bc7e1563e04aa77a40948ec40ac0ed4. It indexes all 82
+explicit open MVP checkboxes (including PX-01–56, BLD-01–07, OBS-01–06
+and nested/supplemental gates), maps all civilization domains, pins 11
+source-of-truth documents and specifies the independent reviewer deliverables.
+This is not a verified implementation count. Older granular verified
+evidence remains intact. Review scope includes complete repository, history,
+branch dependencies, code, tests, hardware, persistence, scientific accuracy,
+security, observer/website and optional suggestions. No production claim.
+
+Exact prior baseline 3041807 host 46557968188 PASS (161 programs),
+NucBox 46557968210 PASS (100-year seed 43 senescence and one-year
+natural-balance/fertility smoke; not full matched ensembles).
+Elecrow 46557968171 canceled during final upkeep build; Genesis trial
+and five other firmware variants succeeded. No compiler failure established.
+Workflow firmware job had a 30-minute total limit; commit 6fbcfe4 raises it
+to 60 minutes, preserves all six variants. Staged industrial guard tests
+still require actual execution. No official firmware/save activation.
+Next: promote the audited staging candidate with a guarded fast-forward
+only if PR #30 head is still 3041807 and required baseline CI terminal,
+then qualify that exact new revision. No release merge. Record individual
+gate closure only after full exit conditions; no new scope until caught up.
+
+## Production consolidation — owner authorized development
+Independent audit source: commit 74485b9b5d452794afde015f2dd01e5ab3440c87, audit/consolidation-2026-11-30. Preserve all 52 audit artifacts, 176-row traceability matrix, 93-macro disposition table, 10 P0 harnesses and prior historical evidence. All three CI workflows passed on 9db43283d510a1265550cf00df649ed9dd08d238 (host 46562657059, lab 46562656986, Elecrow 46562657005); compilation is not physical qualification.
+
+Owner reaffirmed product boundary: standalone Elecrow hangs on wall as living animated world, continuously operating offline. NucBox exclusively development/testing/accelerated calibration, never production simulation dependency. Public read-only Observatory is a mandatory deliverable where people follow genuine world statistics, Pixels, technology, ecology, economy and history; website outages cannot change or halt simulation. No new scope or official activation. The S0–S9 audit roadmap replaces disconnected feature additions; detailed rules/calibration/migration choices remain subject to validation and owner review. Preserve statless immortal founders, natural outcomes, stable IDs, unchanged current world, no forced population or era progression.
+
+S1 initial changes staged on fix/consolidation-s1-load-boundary through a8f08547c0b595768a46233fc2c4e5b9138d2142: terrain_probe::valid and integrated::valid_with_population reject out-of-range or inconsistent biome before any biome-indexed use; integrated checkpoint regression checks direct restore and CRC-repaired invalid biome bytes. Device new-world paths use esp_fill_random for requested seed instead of literals; checkpoint already records requested/accepted seeds. Report local serial seeds only; existing save restore and public telemetry unchanged. Physical entropy quality, uniqueness and exact target compilation remain unverified. New source tests not yet run; audit scratch results are not verification of these commits. S0 baseline/expected-failure harness and golden digest qualification, S1 fuzz/seed physical validation, and all remaining S2–S9 gates remain open. Never treat expected-fail as passed. Next reconcile staging head, run tests and promote only with exact-head guarded update and terminal prior CI; do not erase or flash device.
+
+### Owner-authorized consolidation and continuous safety regression
+The owner authorizes necessary engineering corrections to finish the approved
+project; keep reviewable, evidence-driven changes and existing release
+restrictions. Do not require approval for each routine defect fix. Do not
+change foundational simulation laws, erase/migrate the existing world,
+purchase equipment or publicly launch without separate authorization.
+Baseline 4ba500e5663e528b9183e906a2d0aebac8e44e76 qualification in progress
+at last check: Host 46572158935, lab 46572158999, Elecrow 46572158894.
+Staged next increment (fix/consolidation-safety-regressions):
+tests/regression/checkpoint_mutation.cpp (13abb5e) adds a reproducible
+CRC-repairing mutation runner using ASan/UBSan; valid control roundtrip,
+explicit rejection diagnostics, admitted-state checks, actual admitted
+cadence, 200 bounded steps, fail-closed pause accounting and final state
+validation. Checkpoint safety workflow c8ed51f adds 3,000 mutations per PR,
+optional 100,000-case dispatch, and auditor's source-level seed check.
+This is not executed evidence yet. Keep 100k and 1m-case qualification gates
+open; record actual failures/pauses and avoid classifying setup or
+sanitizer errors as expected-fail. S0 legacy golden digests and remaining
+P0 harnesses still outstanding. Existing audit artifacts remain immutable.
+No deployment or physical device actions. Once prior required CI is terminal,
+review results and exact branch heads, fix any observed failure, then guarded
+fast-forward to the verified staging ancestry for the next qualification.
+
+### Sequential closure — current active blocker: P0-7 checkpoint safety
+Owner requests fastest safe completion by closing one verified blocker at a
+time, removing it from the active queue but retaining permanent evidence.
+Current development 4ba500e5663e528b9183e906a2d0aebac8e44e76:
+Host core 46572158935 / job 142385676838 completed SUCCESS, 161 test
+programs. Exact log: PASS P0-7 biome range and classification validation;
+INTEGRATED_CHECKPOINT bytes=248328 replay_ticks=43200 generation=2;
+PASS versioned integrated checkpoint roundtrip, replay and fail-closed
+rejection. Close the targeted host regression subtask only; P0-7 overall
+remains active until the sanitizer mutation runner executes and satisfies
+the relevant S1 safety criteria. NucBox 46572158999 and Elecrow 46572158894
+were still running at check. P0-3 source changes exist, but physical seed
+qualification remains open. Do not claim full S1 or release closure.
+Next: inspect exact CI, promote the safety staging branch with a guarded
+fast-forward when baseline required CI is terminal and passed, execute the
+new safety workflow, repair actual failures, record evidence and close
+only passed acceptance subtasks. Track blocked physical gates separately
+and proceed to the next unblocked dependency after software qualification.
+No deleting prior evidence, widening scope or repeatedly rebuilding
+already verified components without a relevant change.
+
+### S1 qualification reconciliation — 2026-12-01
+PR #30 head a0c01ba2be7e35a1f640c97eff888f498bfb8176 includes PR #32. All ten checkpoint safety shards passed in run 46675597074 (100,000 preliminary and 1,000,000 extended CRC-repaired cases under ASan/UBSan); post-integration checkpoint run 46686492689, host 46686492687 and Elecrow build 46686492805 also passed. Close A-2/P0-7 software mutation qualification; PB-02 remains Partial for cross-platform terrain. Lab 46686492750 was cancelled at deterministic C++ smoke, not a demonstrated simulation failure; remaining steps skipped. Retry required. P0-3 physical entropy, S0 golden replay and other P0 harnesses remain open. No device or save changes. Next unblocked work: S0 regression safety net, then S2 rules identity.

@@ -1,0 +1,24 @@
+seed	status	years	living	peak	births	deaths	u2	starv	dehyd	old	birth_d	disease	parental	wild_start	wild_end	wild_zero_yr	fish_end	disc	elders
+1	sample	210.6	398	428	3765	3369	417	2898	407	60	2	0	2	7872	0	47.0	1967	9	12
+10	sample	185.2	8	26	420	414	162	286	128	0	0	0	0	7858	5468		3510	9	0
+11	sample	28.5	10	12	64	56	43	23	33	0	0	0	0	8028	23169		4788	9	0
+12	sample	25.0	32	33	57	27	27	3	24	0	0	0	0	7882	0	2.0	3307	9	0
+2	complete	300.0	15	21	680	667	275	456	211	0	0	0	0	7792	5619		832	9	0
+3	sample	206.7	369	504	3760	3393	388	2939	370	78	6	0	0	7898	0	2.0	0	9	10
+4	sample	205.2	415	476	3722	3309	388	2859	369	74	6	1	0	8064	0	2.0	187	9	15
+5	complete	300.0	11	20	654	645	334	346	297	0	2	0	0	7684	9421		558	9	0
+6	complete	300.0	6	30	667	663	331	397	264	0	2	0	0	8058	5052		962	9	0
+7	complete	300.0	278	340	1064	788	399	468	319	0	1	0	0	7970	0	244.0	1771	9	2
+8	sample	141.1	344	398	2244	1902	270	1622	256	20	2	0	2	7498	0	2.0	2470	9	6
+9	complete	300.0	9	19	663	656	354	385	270	0	1	0	0	7582	5028		922	9	0
+N 12 status {'complete': 5	 'sample': 7}
+median years 208.64999999999998 median peak 31.5
+u2 21.3 % of deaths
+starv 79.8 % of deaths
+dehyd 18.6 % of deaths
+old 1.5 % of deaths
+birth_d 0.1 % of deaths
+disease 0.0 % of deaths
+parental 0.0 % of deaths
+wildlife extinct runs 6 fish extinct 1
+runs with any elder at end 5

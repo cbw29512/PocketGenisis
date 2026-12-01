@@ -1,0 +1,19 @@
+seed,status,years,living,peak,births,deaths,u2,starv,dehyd,old,birth_d,disease,parental,wild_start,wild_end,wild_zero_yr,fish_end,disc,elders
+1,sample,138.7,427,436,2229,1804,217,1434,205,161,2,0,2,7872,0,54.0,2013,9,0
+2,complete,300.0,15,21,680,667,275,456,211,0,0,0,0,7792,5619,,832,9,0
+3,sample,135.2,430,498,2174,1746,186,1343,177,222,4,0,0,7898,0,2.0,0,9,0
+4,sample,132.9,400,455,2098,1700,196,1303,183,207,5,2,0,8064,0,2.0,255,9,0
+5,complete,300.0,11,20,654,645,334,346,297,0,2,0,0,7684,9421,,558,9,0
+6,sample,227.8,18,30,510,494,257,295,196,1,2,0,0,8058,26095,,627,9,0
+7,sample,217.5,4,15,483,481,305,244,236,0,1,0,0,7970,4405,,3298,9,0
+N 7 status {'sample': 5, 'complete': 2}
+median years 217.5 median peak 30
+u2 23.5 % of deaths
+starv 71.9 % of deaths
+dehyd 20.0 % of deaths
+old 7.8 % of deaths
+birth_d 0.2 % of deaths
+disease 0.0 % of deaths
+parental 0.0 % of deaths
+wildlife extinct runs 3 fish extinct 1
+runs with any elder at end 0

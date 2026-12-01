@@ -5,6 +5,8 @@ from pathlib import Path
 
 from lab.report_demographics import population_history, report, survival
 from lab.demographic_cohorts import cohort_evidence
+from lab.longevity_statistics import summarize as longevity_summary
+from lab.instability_statistics import summarize as instability_summary
 
 
 class DemographicTests(unittest.TestCase):
@@ -33,12 +35,21 @@ class DemographicTests(unittest.TestCase):
             config = {"ticks_per_year": 10, "source_revision": "fixture",
                       "profile": "fixture"}
             result = report(path, config)
+            self.assertIsNone(result["compiled_longevity_rules"])
+            rules = path.with_suffix(".longevity-rules.json")
+            rules.write_text('{"schema": 1, "scope": "compiled_lab_rules", '
+                             '"ticks_per_year": 10, "biological_median_years": 45, '
+                             '"fertility_end_age_years": 55}')
+            result = report(path, config)
+            self.assertEqual(result["compiled_longevity_rules"]["biological_median_years"], 45)
+            self.assertEqual(result["compiled_longevity_rules"]["fertility_end_age_years"], 55)
             self.assertEqual(result["living"], 3)
             self.assertEqual(result["individual_status"], "aligned")
             self.assertEqual(result["cohort_survival"]["1"]["survival_percent"], 50)
             self.assertEqual(result["deaths_by_age"]["under1"], 1)
             self.assertEqual(result["mean_observed_death_age"], 0.5)
             self.assertEqual(result["oldest_living_mortal_age"], 2)
+            self.assertEqual(result["longevity_statistics"]["right_censored_living_mortals"], 1)
             self.assertEqual(result["last_interval"]["births"], 2)
             self.assertEqual(result["live_birth_evidence"]["recorded_live_births"], 2)
             self.assertEqual(result["live_birth_evidence"]["fixed_cohort_max_age"], 2)
@@ -49,6 +60,7 @@ class DemographicTests(unittest.TestCase):
             pending = report(path, config)
             self.assertEqual(pending["individual_status"], "not_aligned_at_snapshot")
             self.assertIsNone(pending["cohort_survival"])
+            self.assertIsNone(pending["longevity_statistics"])
 
     def test_fixed_cohort_excludes_fatal_deliveries_and_recent_births(self):
         people = [
@@ -93,6 +105,79 @@ class DemographicTests(unittest.TestCase):
                    "cause": "2", "live_birth": False, "parents": ("1", "2")}]
         with self.assertRaises(ValueError):
             cohort_evidence(people, 10, 10)
+
+    def test_longevity_and_parent_age_statistics(self):
+        # Two founders, an old mortal, a living parent and a fatal delivery.
+        people = [
+            {"id": 1, "birth": 0, "last": 1600, "dead": False,
+             "live_birth": False, "parents": (None, None)},
+            {"id": 3, "birth": 10, "last": 1510, "dead": True,
+             "live_birth": True, "parents": ("1", "2")},
+            {"id": 4, "birth": 10, "last": 1600, "dead": False,
+             "live_birth": True, "parents": ("1", "2")},
+            {"id": 5, "birth": 510, "last": 1600, "dead": False,
+             "live_birth": True, "parents": ("3", "4")},
+            {"id": 6, "birth": 520, "last": 520, "dead": True,
+             "live_birth": False, "parents": ("3", "4")},
+        ]
+        result = longevity_summary(people, 1600, 10)
+        self.assertEqual(result["right_censored_living_mortals"], 2)
+        self.assertIsNone(result["unrestricted_life_expectancy_years"])
+        self.assertIsNone(result["closed_observed_cohort_mean_lifespan_years"])
+        self.assertEqual(result["oldest_recorded_mortal"],
+                         {"id": 4, "age_years": 159.0, "alive": True})
+        cohort = result["restricted_cohort_survival"]["150"]
+        self.assertEqual(cohort["eligible_live_births"], 2)
+        self.assertEqual(cohort["survived_through_age"], 1)
+        self.assertEqual(cohort["mean_years_lived_up_to_age"], 150)
+        parents = result["parent_delivery_age"]
+        self.assertEqual(parents["founder_parent_slots"], 4)
+        self.assertEqual(parents["mortal_parent_slots"], 4)
+        self.assertEqual(parents["mean_mortal_age_years"], 50.5)
+        self.assertEqual(parents["mortal_slots_by_age"], {"50": 2, "51": 2})
+        self.assertIsNone(result["conception_attempt_age_statistics"])
+        self.assertIsNone(result["local_fertility_end_age_years"])
+
+    def test_longevity_closed_cohort_and_missing_parent(self):
+        person = {"id": 3, "birth": 10, "last": 60, "dead": True,
+                  "live_birth": True, "parents": ("1", None)}
+        result = longevity_summary([person], 100, 10)
+        self.assertEqual(result["closed_observed_cohort_mean_lifespan_years"], 5)
+        self.assertEqual(result["restricted_cohort_survival"]["5"]["survived_through_age"], 0)
+        self.assertEqual(result["parent_delivery_age"]["unknown_parent_slots"], 1)
+        self.assertIsNone(result["parent_delivery_age"]["mean_mortal_age_years"])
+        self.assertIsNone(result["restricted_cohort_survival"]["18"]["mean_years_lived_up_to_age"])
+        self.assertIsNone(longevity_summary([], 0, 10)["oldest_recorded_mortal"])
+        with self.assertRaises(ValueError):
+            longevity_summary([dict(person, last=101)], 100, 10)
+        with self.assertRaises(ValueError):
+            longevity_summary([person, person], 100, 10)
+
+    def test_sampled_instability_and_mortal_recovery(self):
+        rows = [
+            {"tick": 0, "living": 2, "food": 100, "water": 50},
+            {"tick": 10, "living": 12, "food": 120, "water": 40},
+            {"tick": 20, "living": 2, "food": 60, "water": 30},
+            {"tick": 30, "living": 4, "food": 90, "water": 60},
+            {"tick": 40, "living": 2, "food": 80, "water": 55},
+        ]
+        result = instability_summary(rows, 40, 10)
+        self.assertEqual(result["mortal_extinction_transitions"], 2)
+        self.assertEqual(result["mortal_recovery_transitions"], 1)
+        self.assertEqual(result["largest_sample_gap_years"], 1)
+        food = result["metrics"]["food"]
+        self.assertEqual(food["max_drawdown_units"], 60)
+        self.assertEqual(food["max_drawdown_fraction"], 0.5)
+        self.assertEqual(food["sampled_net_decreases"], 70)
+        self.assertEqual(food["sampled_net_increases"], 50)
+        self.assertEqual(result["metrics"]["mortal_population"]["max_drawdown_fraction"], 1)
+        self.assertIsNone(result["metrics"]["wildlife"])
+        self.assertIsNone(instability_summary(rows[:1], 0, 10)
+                          ["metrics"]["mortal_population"]["max_drawdown_fraction"])
+        with self.assertRaises(ValueError):
+            instability_summary(rows, 45, 10)
+        with self.assertRaises(ValueError):
+            instability_summary([rows[0], rows[0]], 0, 10)
 
     def test_bad_population_ledger_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

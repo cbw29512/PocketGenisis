@@ -272,3 +272,329 @@ Owner explicitly requires this workstream in the completed MVP, not a deferred p
 - [ ] BLD-06: read-only inspection of current building, household, workers, role history, service output, operating cost and maintenance.
 - [ ] BLD-07: versioned save/reload, historical archives, migration, deterministic replay, worker death/replacement, labor contention, shortage, ruin and physical Elecrow capacity/recovery tests.
 All seven gates remain open. No official founding or production readiness claim based on a shelter-only pilot. Apply this contract to every building type admitted under the existing primitive-to-space MVP scope.
+
+## Owner-approved resource-to-technology economy (PX-20–24, PX-40/41)
+Required for official MVP qualification; private disposable development worlds may
+implement in dependency order. The geological endowment must include renewable
+forest biomass and finite petroleum, natural gas, uranium, lithium and rare-earth
+resources in addition to existing materials. Advanced resources are not required
+to exist in every world; substitutes, trade, migration and technological divergence
+are valid. No discovery creates ore or grants inventory.
+
+- [ ] Prospecting: actual local work, knowledge, equipment and discoverable deposits.
+- [ ] Extraction careers: autonomous Pixels can learn and work as miners, quarry
+  workers, loggers, drillers and later operators; choose careers from actual demand,
+  local opportunities, skills, aptitude and survival needs. Work consumes time,
+  tools, energy/water where appropriate, and produces injury/maintenance exposure.
+- [ ] Infrastructure: constructed mines, quarries, oil/gas wells, timber operations,
+  storage, routes and processing facilities with capacity, upkeep, depletion,
+  decay, closure and salvage. No free spawning of buildings or workers.
+- [ ] Material economy: conserved transfers from deposits/standing biomass through
+  extraction, storage, transport, processing, inventory and use/waste/recycling.
+  Research, construction and deployment debit the correct accessible inventory;
+  knowledge alone is insufficient. Distinguish research samples from operating
+  resources and capital equipment; allow scientifically plausible alternatives.
+- [ ] Need-driven research: observed unmet local demand, depletion and operating
+  costs bias eligible experiments; severe deprivation restricts discretionary
+  work. No guaranteed unlock, infinite resources, or artificial balancing.
+- [ ] Forest lifecycle: distinguish standing biomass from harvested timber,
+  regeneration, replanting, fire, decomposition and land use; prevent double count.
+- [ ] Qualification: demonstrate autonomous miner assignment, paid construction,
+  actual extracted deliveries, denied material-starved research, successful paid
+  technology use, depleted mine closure, maintenance, and save/replay; compare
+  worlds with different geology. No closure based solely on catalog or unit tests.
+
+Standard technology effects (provisional): levels 1–5, nominal 1% beneficial
+change and 0.5% justified counterweight per level, multiplicative reductions
+and explicit bounds. Unlimited AI research is the exception: diminishing
+assistance below 99.9%, escalating research and operating requirements;
+provisional 5% resource-demand growth per level applies to AI's own energy
+and water demand, not global resource deletion. Dedicated energy, cooling
+and materials technology may reduce actual costs. All capabilities require
+local access and ongoing maintenance. Calibrate before activation.
+
+## Owner-directed career experience and occupational hazards (PX-34–36, BLD-03–07)
+Required for every admitted profession, not just miners. Shared mechanics,
+profession-specific parameters and activity-specific hazards. Annual career
+review and workforce statistics use the existing 43200-tick simulated year;
+no change to the biological clock. Actual work, training, injuries, facility
+failures, care, and emergency reactions occur when their causes arise, not
+only at year end. Annual reporting must not repeat effects.
+
+### Proposed state contract and progression
+Stable profession and skill IDs; per-Pixel bounded skill records with
+cumulative relevant work/training exposure, current proficiency, last
+practice, qualification/mentor evidence, last review year, rank and
+provenance. Separate career, assignment, action, knowledge and actual
+competence. Count each admitted worker action once across all jobs; no
+credit for unemployment, mere elapsed age or nonexistent instruction.
+Use fixed-point integer units, bounded storage and deterministic review
+order. Reuse existing skill/work contracts after auditing their actual
+implementation. No parallel career system or new enum without migration.
+
+Provisional career milestones: apprentice 0–<5, qualified 5–<10,
+experienced 10–<20, master >=20 full-time-equivalent years of relevant
+practice. Provisional relative output multipliers 50/100/125/150 percent
+of qualified base throughput, not a guarantee or free material bonus.
+Occupation-specific qualifying training and demonstrated skills may
+adjust these baselines; exact work-tick to FTE-year conversion and
+rates require calibration before activation. Annual review acknowledges
+earned progression; retain useful related skills on reassignment but
+never transfer unrelated ranks automatically. Practice/teaching preserve
+proficiency; disuse and injury may reduce effective ability, while
+historical experience remains immutable. Productivity must be bounded
+by available inputs, capacity, tools, health and actual labor.
+
+### Occupational risk and causal outcomes
+Every occupation has an explicit exposure profile keyed by actual task,
+facility, era/capabilities, conditions, skill and equipment; low-risk
+professions may have very small risk, and inapplicable hazards have zero
+exposure. Count actual work exposure, not calendar time assigned to a
+job. Use shared hazard/event resolution with cause-specific eligibility;
+apprentice inexperience, unsafe equipment, fatigue, maintenance, depth,
+weather and safety measures affect relevant risk, not arbitrary global
+multipliers. Risk can be mitigated but not blanket-eliminated.
+
+Modern calibration references (US, not universal ancient-world rates):
+- BLS 2024 fatal injury rates per 100,000 FTE worker-years:
+  logging 110.4; fishing/hunting 88.8; underground mining machine
+  operators 35.6; construction laborers 15.8; miscellaneous agricultural
+  workers 19.0; electricians 5.3; registered nurses 0.4.
+  https://www.bls.gov/charts/census-of-fatal-occupational-injuries/rate-and-number-of-fatal-work-injuries-in-selected-occupations.htm
+- NIOSH/MSHA mining methodology, hours and incident classes:
+  https://www.cdc.gov/niosh/mining/data-stats/methodology.html
+  https://wwwn.cdc.gov/NIOSH-Mining/MMWC/Fatality/NumberAndRate
+  https://wwwn.cdc.gov/niosh-mining/MMWC/Fatality/Count
+
+Preserve source year, geography, occupation/task definition, numerator,
+denominator, exposure units and uncertainty. Modern rates are calibration
+anchors only. Historical rates need separate evidence or clearly labeled
+scenario assumptions. Convert incidence per FTE exposure to conditional
+hazard over actual work exposure, using validated fixed-point accumulation
+and isolated seeded randomness. Do not mistake rates per 100,000 for
+percentages, repeat annual risk per tick, or add both a total occupational
+fatality rate and its constituent causes. Separate nonfatal injuries,
+fatal accidents and occupational disease; prevent duplicate mortality.
+No unsupported hazard rate may be silently treated as measured evidence.
+
+Examples: underground mine roof/ground collapse, machinery injury,
+hazardous dust; logging falling timber; fishing drowning; construction
+falls or structural failure; smithing burns; healthcare infectious
+exposure. Only actual relevant conditions permit each event. A cave-in
+is one facility event with actual exposed occupants, correlated injuries,
+deaths, damaged structure and possible rescue, not independent scripted
+deaths for everyone called a miner. Injury, disability/recovery and
+fatality use qualified common health/mortality mechanisms. Preserve
+event ID, tick, task, profession, facility/location, cause, affected
+identity, exposure and outcome; distinguish direct fatal cause from
+occupational context. Founders retain existing immortality exception.
+
+### Workforce entry and irreducible occupational risk (owner direction)
+Every mortal Pixel enters the workforce at age 18, at the exact adulthood
+transition, not at a delayed annual review. Assign an initial occupation
+from feasible local opportunities, aptitude, learned knowledge and social
+need; entry is normally at apprentice rank. If no specialist placement is
+available, use a lawful subsistence, household-support or training role.
+A career assignment is not guaranteed productive employment: shortages,
+illness, disability, caregiving, missing facilities or tools may block actual
+work. Never create a workplace or grant expertise merely to fill a job.
+Existing child learning and age-appropriate assistance are distinct from
+adult employment; founders retain their established exceptional lifecycle.
+Subsequent career progression is reviewed annually using earned practice;
+reassignment and emergencies can occur when needed.
+
+Technology, training, protective equipment, facility maintenance and safe
+procedures reduce applicable injury and fatality hazards through their actual
+operational effects. For a genuinely exposed worker, residual risk for an
+applicable hazard must remain strictly positive even at maximum technology
+or AI assistance; choose a calibrated hazard-specific floor, not a uniform
+global injury probability. If an exposure is physically eliminated (for
+example remote mining leaves nobody underground), the removed exposure
+creates no victim risk; remaining actual tasks retain their own risks.
+Use adequate fixed-point precision or accumulated hazard so rounding cannot
+silently turn positive exposure risk into immunity. No arbitrary injury
+quota, incorrect job-specific cause, or risk reduction from knowledge that
+has not been deployed. Test age-18 entry exactly once, role fallback,
+blocked productivity, increasing safety, nonzero residual exposed-worker
+risk, and zero risk from absent exposure, including deterministic reload.
+
+### Aptitude, career mobility and adaptive retirement (owner direction)
+Each admitted profession must declare one primary existing Pixel Capability
+(endurance, perception, constitution, strength or intelligence), its relevant
+skills, task prerequisites, and exposure profile. Use the existing effective
+0–100 attribute after maturation, aging and existing aptitude adjustments;
+50 is neutral. Do not invent a second attribute system or reapply an attribute
+modifier already accounted for by a downstream work mechanic. Secondary
+attributes may affect genuinely distinct tasks or exposures where justified.
+Examples of provisional primary mappings: miner/logger/builder/blacksmith
+strength; gatherer/hunter/fisher/prospector perception; hauler endurance;
+healthcare worker/teacher/scientist/engineer/technician intelligence.
+Constitution supports physical resilience, not an automatic productivity bonus
+for every job. New professions require explicit reviewed mappings; the task
+must still use actual inputs, facilities, tools, health and labor.
+
+Provisional common throughput curve: add (effective primary score - 50)/2
+percentage points to the earned rank baseline (apprentice 50%, qualified
+100%, experienced 125%, master 150%); range 25–175% before other constraints.
+Strength 5 yields -22.5 points, strength 100 yields +25 points. Thus practice
+can overcome below-average starting throughput, without removing the innate
+difference or guaranteeing a promotion. Use integer basis points and bounded
+fractional work accumulation, not fabricated output or free resources.
+Experience is earned independently of output to avoid circular advancement
+and double credit; existing skill and career state must be reconciled, not
+duplicated. Hard eligibility requirements and material limits always win.
+Test low/neutral/high aptitude at all ranks, no missing attribute treated
+as maximum, relevant vs irrelevant attribute changes, and actual input
+conservation. Numeric curve and mappings are proposed lab calibration.
+
+Career stability is the default, especially in primitive societies with few
+viable alternatives. At annual review, use a very low voluntary-change
+baseline (proposed lab calibration: 0.1% per year, superseding 2%).
+Modify consideration by satisfaction, aptitude, experience, ambition,
+observed local demand, feasible alternatives and meaningful circumstances.
+A productive experienced hunter should normally remain a hunter. Stable
+careers must not become a source of arbitrary yearly workforce churn.
+
+Technology creates, expands, contracts and can locally eliminate occupations
+through demonstrated deployment and changes in real labor demand. Discovery
+alone neither creates jobs nor displaces workers. Agriculture can reduce
+demand for subsistence hunting while creating farm work; metallurgical
+facilities can create mining and smithing work; operational automation can
+displace repetitive manual work while creating installation, energy,
+maintenance and repair work. These examples are causal possibilities,
+not mandatory era transitions or global job deletions. Hunting may remain
+valuable where agriculture is insufficient or other demand persists.
+Derive vacancies and displacement from actual local service demand,
+available inputs, staffed facilities, productive capacity, costs and
+operational technology. Do not create roles without feasible work.
+Use sustained demand changes rather than single-tick fluctuations for
+ordinary displacement; destroyed workplaces, serious injury or other
+urgent loss of eligibility can trigger earlier reassignment.
+
+Displaced Pixels may seek nearby feasible work, retrain, migrate, perform
+subsistence or household support, or remain temporarily without productive
+employment. Age-18 workforce entry remains required; it does not guarantee
+a vacancy. Preserve previous career history, relevant skills and learning
+requirements, and never grant unrelated expertise automatically. Declining
+industries may revive after resource recovery, technological regression or
+new demand; retained or rediscovered knowledge enables actual recovery.
+Do not remove occupation registry IDs or erase experience on obsolescence.
+Retain the deterministic isolated annual review draw and persist review
+year to prevent duplicate rolls/reboot rerolls. No fixed lifetime lock,
+mandatory switch, arbitrary unemployment quota or automatic global
+technology-to-career conversion.
+
+Qualification: compare stable hunter cohorts with actual agricultural
+deployment; verify discovery-only has no displacement effect, unstaffed
+or resource-starved technology cannot substitute for work, new facilities
+create genuine eligible roles, shrinking demand changes vacancies,
+retraining consumes time, obsolete roles can revive, and workers do not
+double-spend labor. Report annual job creation/loss, vacancies,
+displacement causes, retraining, retained experience and actual output.
+Exact transition probabilities, demand windows and job-specific thresholds
+remain subject to calibration and integrated deterministic replay tests.
+
+### Historical mobility calibration and missing evidence (owner direction)
+Hold the assumed baseline constant across undocumented periods rather than
+inventing historical trends. Retain the provisional 0.1% annual stable-career
+reconsideration anchor for now; it is an assumption, not a measured prehistoric
+rate. Where comparable measured observations exist, calibrate to them.
+Carry forward the closest comparable baseline across evidence gaps, label
+its provenance and uncertainty, and test sensitivity; never extrapolate a
+trend merely because time passes. No calendar-era multiplier or guaranteed
+historical trajectory. Local feasible alternatives, demand, training,
+institutions, health and worker experience still change individual outcomes.
+
+Evidence anchors:
+- Early modern England/Wales occupational research (1500–1800) describes
+  relatively rare lifetime occupational changes, but does not establish a
+  comparable annual rate. Occupational share changes are not individual
+  career transitions. https://pmc.ncbi.nlm.nih.gov/articles/PMC6420141/
+- Long and Ferrie, Geographic and Occupational Mobility in Britain and the
+  U.S., 1850–1881, linked adult male census samples: approximately 70.5% of
+  British and 69.4% of US initial farmers were still in the broad farmer
+  category after 30 years. Compare endpoint retention among comparable
+  surviving observed cohorts, not annual permanent exit or first-switch
+  probability. Return migration and intervening changes may be unobserved.
+  https://conference.nber.org/confer/2002/cohorts02/ferrie.pdf
+- OECD 2024, Promoting Better Career Choices for Longer Working Lives,
+  selected-country 2017–2020 observations: about 10% annual occupation
+  changes for workers under 30, about 3% around age 45 and afterward.
+  https://www.oecd.org/en/publications/promoting-better-career-choices-for-longer-working-lives_1ef9a0d0-en/full-report/component-6.html
+- US BLS 2019 publication: projected 6.4% annual occupational transfers
+  for 2016–26. A projection of permanent occupational transfers, not
+  observed willingness to switch, job-to-job turnover or retirement.
+  https://www.bls.gov/opub/mlr/2019/article/occupational-separations.htm
+
+Store source, geography, age/occupation cohort, time interval, denominator,
+classification, metric definition, and observed/projected/assumed status.
+Track reconsideration, attempted moves, completed occupation transfers,
+same-occupation workplace moves, retirement, unemployment, and initial
+entry separately. For annual transfer comparisons use comparable employed
+cohorts and observation windows, disclose censored cases and competing
+exits. For historical endpoints compare same broad occupation at both
+observations, allowing intermediate switches/returns. No target transfer
+quota or adjustment of live world outcomes. Test stable reconsideration
+assumptions 0.1%, 0.5%, 1%, 2% and 5% in matched lab scenarios, then fit
+actual completed transitions after the career registry, local job matching,
+training and event history exist. Do not equate reconsideration with
+successful transfers or claim calibrated historical rates before evidence.
+The candidate career policy now derives annual consideration from measured
+local labor demand rather than a manually selected pressure category.
+Compare sustained required and staffed labor in the current occupation
+(including this worker) and a feasible alternative, in the same units.
+No feasible unmet alternative demand means no voluntary review draw.
+An essential or understaffed current role retains only the 0.1% exploratory
+baseline even if another role has a shortage. Above-baseline consideration
+requires both source surplus and destination vacancy. Use the smaller of
+the two fractional gaps, bounded by a provisional 20% maximum; poor primary
+aptitude can increase the low baseline when surplus exists, and earned
+rank reduces discretionary excess probability (100/85/70/50% of the uplift).
+These coefficients are candidate assumptions, not historical observations.
+A closed role still triggers immediate reassessment. Prioritize newly
+eligible age-18 workers and displaced workers for genuine vacancies before
+recruiting productive established workers. A reconsideration is not a
+transfer: recheck current staffing, target vacancy, eligibility, travel,
+training and costs at admission; serialize competing claims and do not
+deplete essential coverage. Derive staffing from actual service demand,
+operational facilities and qualified capacity over a sustained window;
+do not use calendar era or technology discovery alone. The standalone
+policy accepts a caller-supplied demand snapshot; producing authoritative
+snapshots and integrating the scheduler remain open acceptance gates.
+
+Retirement is adaptive, not mandatory. Provisional annual consideration
+starts at age 55, rising with aging, functional limitation and preference.
+Early disability-related withdrawal is possible; healthy older workers may
+continue, retrain, return to work, or mentor. Adjust consideration with
+actual healthy aging improvements, not a global era or life expectancy
+statistic. Retirement requires realistic available household/community
+support and resources; do not spawn a pension or guarantee full employment.
+Record retired status, support, re-entry, career transitions and mentor
+capacity in annual workforce reports. Exact probabilities, thresholds and
+occupational differences require calibration. Founders remain exceptional.
+Test repeated annual review, opportunity denial, career skill retention,
+retirement, re-entry, support shortage and save/replay.
+
+### Workforce succession and qualification gates
+- [ ] Show earned progression by actual practice at 5/10/20-year reviews;
+  idle time, duplicate work and unqualified mentorship do not earn credit.
+- [ ] Test output gains with equal inputs, insufficient stock, injury,
+  disuse, career transfer, retirement and mentor loss.
+- [ ] Compare occupation/task injury and fatality distributions against
+  documented exposure-based evidence across held-out seeds, with
+  uncertainty; test short/long exposure, rare hazards, and no wrong-task
+  events. No scripted incident or target death quota.
+- [ ] Controlled mine collapse: actual occupants affected, survivors
+  recover, facility closes when unsafe, productivity drops through lost
+  workers and capacity. Replacement apprentices gain skills through
+  real training; existing qualified workers, migration or automation
+  can shorten recovery if actually available. No instant promotion or
+  arbitrary recovery timer.
+- [ ] Persist career/skill/exposure/event state and replay, archive
+  deaths and career history, track annual workforce counts by rank,
+  vacancies, work exposure, output, injuries/deaths by cause, training
+  capacity and recovery. Observer metrics do not control simulation.
+
+This is a design requirement; calibration, implementation, schema
+migration, integrated tests and target hardware qualification remain
+open. Do not claim all professions or hazard mechanics are implemented.

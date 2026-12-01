@@ -9,7 +9,11 @@ namespace genesis::natural_balance_mortality {
 // The caller must derive typical_age from actual accessible longevity technology,
 // never from calendar year, population count, or an observer setting.
 inline constexpr std::uint32_t scale=1000000000u;
-inline constexpr std::array<std::uint32_t,101> annual{{
+// Disposable primitive experiment only; no production technology mapping.
+inline constexpr unsigned primitive_lab_median=45;
+// Offsets are years relative to the median, not absolute ages.
+inline constexpr std::uint64_t lower_tail_years=40, upper_tail_years=60;
+inline constexpr std::array<std::uint32_t,lower_tail_years+upper_tail_years+1> annual{{
 3,7,16,34,73,151,309,617,1209,2321,
 4365,8043,14521,25690,44532,75638,125886,205300,328084,513790,
 788533,1186111,1748860,2528026,3583430,4982276,6797022,9102364,11971562,15472433,
@@ -22,16 +26,24 @@ inline constexpr std::array<std::uint32_t,101> annual{{
 642874978,649963584,656915824,663734017,670420470,676977471,683407289,689712172,695894345,701956010,
 707899341
 }};
+// Reject a corrupt or nonmonotone table at compile time.
+inline constexpr bool valid_table() noexcept {
+    for(std::size_t i=0;i<annual.size();++i){
+        if(annual[i]>=scale||(i&&annual[i]<annual[i-1]))return false;
+    }
+    return true;
+}
+static_assert(valid_table(),"Mortality risk must be monotone and never certain");
 // Zero below the representable lower tail; upper tail retains a nonzero
 // survival chance at every age. No age cap, floating point or allocation.
 inline constexpr std::uint32_t risk(std::uint64_t age,unsigned typical_age) noexcept {
     if(age==0 || typical_age==0)return 0;
     if(age<typical_age){
         const auto gap=typical_age-age;
-        return gap>40?0:annual[40-gap];
+        return gap>lower_tail_years?0:annual[lower_tail_years-gap];
     }
     const auto gap=age-typical_age;
-    return annual[40+(gap>60?60:gap)];
+    return annual[lower_tail_years+(gap>upper_tail_years?upper_tail_years:gap)];
 }
 // Preserve deterministic birthday checks without touching shared streams.
 inline std::uint32_t roll(std::uint64_t seed,std::uint64_t id,std::uint64_t age) noexcept {
@@ -47,6 +59,8 @@ inline bool due(std::uint64_t seed,std::uint64_t id,std::uint64_t birth_tick,
     const auto elapsed=tick-birth_tick;
     if(elapsed%ticks_per_year)return false;
     const auto age=elapsed/ticks_per_year;
-    return roll(seed,id,age)<risk(age,typical_age);
+    // A zero hazard cannot kill; skip the isolated RNG work in that case.
+    const auto probability=risk(age,typical_age);
+    return probability!=0&&roll(seed,id,age)<probability;
 }
 }

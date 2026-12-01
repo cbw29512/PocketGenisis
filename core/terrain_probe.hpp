@@ -21,6 +21,12 @@ inline Biome classify(unsigned elevation,unsigned moisture) noexcept {
     if(moisture>150) return Biome::forest;
     return Biome::grassland;
 }
+// Validate decoded immutable terrain before any biome-indexed lookup.
+inline bool valid(const State& state) noexcept {
+    for(const auto& c:state.cells)
+        if(c.biome!=classify(c.elevation,c.moisture)) return false;
+    return true;
+}
 inline std::uint8_t quantize(float n) noexcept {
     // Coarse integer state can eventually be saved rather than regenerated.
     return static_cast<std::uint8_t>(std::clamp((n+1.0f)*127.5f,0.0f,255.0f)+0.5f);
