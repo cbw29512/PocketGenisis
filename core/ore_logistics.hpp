@@ -23,16 +23,15 @@ struct Cargo {
 struct State {
     Store store{};
     Cargo cargo{};
-    std::uint64_t last_tick{},last_worker{},work_ticks{},delivered{};
+    std::uint64_t last_tick{},last_worker{},work_ticks{},delivered{},consumed{};
 };
 inline bool conserved(const mining::Site& mine,const State& s) noexcept {
-    // For this slice there is no consumption or waste: every extracted unit
-    // must be in exactly one location. A dead carrier's cargo remains reserved
+    // Every extracted unit is held, carried, or transferred to processing. A dead carrier's cargo remains reserved
     // by identity until recovered at its archived death location.
     return mine.stock<=mining::bin_capacity&&s.cargo.units<=cargo_capacity&&
         s.store.stock<=store_capacity&&bool(s.cargo.carrier)==bool(s.cargo.units)&&
-        s.delivered==s.store.stock&&
-        mine.extracted==std::uint64_t(mine.stock)+s.cargo.units+s.store.stock&&
+        s.delivered>=s.consumed&&s.delivered-s.consumed==s.store.stock&&
+        mine.extracted>=s.delivered&&mine.extracted-s.delivered==std::uint64_t(mine.stock)+s.cargo.units&&
         (!s.store.stock||s.store.kind==mine.kind);
 }
 inline bool eligible(const World& w,const mining::Site& mine,const State& s,
