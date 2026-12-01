@@ -7,11 +7,14 @@ namespace genesis::career {
 // implicit knowledge or vacancy creation. The caller derives context
 // from real local facilities, work exposure, capabilities and needs.
 enum class Rank : std::uint8_t { apprentice,qualified,experienced,master };
-enum class Pressure : std::uint8_t { stable,declining,shortage,obsolete };
 enum class Decision : std::uint8_t { none,retain,enter_workforce,reconsider,seek_work,retire,seek_support };
 struct ReviewStamp {std::uint64_t last_age{};};
+// Required and staffed are comparable local labor units over a sustained
+// observation window, not global population counts or discovered tech flags.
+struct LaborDemand {std::uint32_t required{},staffed{};};
 struct Context {
-    Pressure pressure{Pressure::stable};
+    LaborDemand current{1,1},alternative{}; // current includes this worker
+    Rank current_rank{Rank::apprentice};
     unsigned primary_score{50}; // Existing effective Capability, not a new stat.
     bool current_available{true},alternative_available{},retired{},support_available{};
     bool early_withdrawal_eligible{};
@@ -34,19 +37,29 @@ inline bool productivity_bps(Rank r,unsigned effective_score,unsigned& out) noex
     return true;
 }
 inline bool valid(const Context& c) noexcept {
-    return unsigned(c.pressure)<=unsigned(Pressure::obsolete)&&
-        c.primary_score<=100&&c.retirement_chance_bps<=scale;
+    return unsigned(c.current_rank)<=unsigned(Rank::master)&&
+        c.primary_score<=100&&c.retirement_chance_bps<=scale&&
+        (!c.current_available||c.retired||c.current.staffed>0);
+}
+inline unsigned fraction_bps(std::uint32_t part,std::uint32_t total) noexcept {
+    return total?unsigned(std::uint64_t(part)*scale/total):0;
 }
 inline unsigned consideration_bps(const Context& c) noexcept {
-    if(!valid(c)||!c.alternative_available||c.retired||!c.current_available)return 0;
-    // Provisional scenario anchors; no era, discovery count or global
-    // technology flag can raise the probability on its own.
-    switch(c.pressure){
-        case Pressure::declining:return 200;
-        case Pressure::shortage:return 500;
-        case Pressure::obsolete:return 2000;
-        default:return c.primary_score<20?50:voluntary_baseline;
-    }
+    if(!valid(c)||!c.alternative_available||c.retired||!c.current_available||
+       c.alternative.staffed>=c.alternative.required)return 0;
+    // A required worker may still explore at the small voluntary baseline,
+    // but a shortage elsewhere must not drain an already understaffed role.
+    if(c.current.staffed<=c.current.required)return voluntary_baseline;
+    const auto release=fraction_bps(c.current.staffed-c.current.required,c.current.staffed);
+    const auto vacancy=fraction_bps(c.alternative.required-c.alternative.staffed,c.alternative.required);
+    const auto pressure=std::min(release,vacancy);
+    // Provisional maximum annual consideration is 20% under complete
+    // redundancy and unmet alternative need. Low aptitude adds at most
+    // 40 basis points; experienced workers resist discretionary churn.
+    const unsigned baseline=c.primary_score<20?50:voluntary_baseline;
+    const unsigned raw=baseline+(2000-baseline)*pressure/scale;
+    constexpr unsigned retention[]={100,85,70,50};
+    return voluntary_baseline+(raw-voluntary_baseline)*retention[unsigned(c.current_rank)]/100;
 }
 inline bool draw(std::uint64_t seed,std::uint64_t id,std::uint64_t age,
                  std::uint64_t domain,unsigned bps) noexcept {
@@ -63,7 +76,8 @@ inline bool draw(std::uint64_t seed,std::uint64_t id,std::uint64_t age,
 inline Decision displacement(const Context& c) noexcept {
     if(!valid(c))return Decision::none;
     if(c.retired)return c.support_available?Decision::none:
-        (c.alternative_available?Decision::seek_work:Decision::seek_support);
+        (c.alternative_available&&c.alternative.required>c.alternative.staffed?
+            Decision::seek_work:Decision::seek_support);
     return !c.current_available?Decision::seek_work:Decision::none;
 }
 // The current authoritative calendar and birth tick are passed by caller.
