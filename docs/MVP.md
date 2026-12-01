@@ -272,3 +272,43 @@ Owner explicitly requires this workstream in the completed MVP, not a deferred p
 - [ ] BLD-06: read-only inspection of current building, household, workers, role history, service output, operating cost and maintenance.
 - [ ] BLD-07: versioned save/reload, historical archives, migration, deterministic replay, worker death/replacement, labor contention, shortage, ruin and physical Elecrow capacity/recovery tests.
 All seven gates remain open. No official founding or production readiness claim based on a shelter-only pilot. Apply this contract to every building type admitted under the existing primitive-to-space MVP scope.
+
+## Owner-approved resource-to-technology economy (PX-20–24, PX-40/41)
+Required for official MVP qualification; private disposable development worlds may
+implement in dependency order. The geological endowment must include renewable
+forest biomass and finite petroleum, natural gas, uranium, lithium and rare-earth
+resources in addition to existing materials. Advanced resources are not required
+to exist in every world; substitutes, trade, migration and technological divergence
+are valid. No discovery creates ore or grants inventory.
+
+- [ ] Prospecting: actual local work, knowledge, equipment and discoverable deposits.
+- [ ] Extraction careers: autonomous Pixels can learn and work as miners, quarry
+  workers, loggers, drillers and later operators; choose careers from actual demand,
+  local opportunities, skills, aptitude and survival needs. Work consumes time,
+  tools, energy/water where appropriate, and produces injury/maintenance exposure.
+- [ ] Infrastructure: constructed mines, quarries, oil/gas wells, timber operations,
+  storage, routes and processing facilities with capacity, upkeep, depletion,
+  decay, closure and salvage. No free spawning of buildings or workers.
+- [ ] Material economy: conserved transfers from deposits/standing biomass through
+  extraction, storage, transport, processing, inventory and use/waste/recycling.
+  Research, construction and deployment debit the correct accessible inventory;
+  knowledge alone is insufficient. Distinguish research samples from operating
+  resources and capital equipment; allow scientifically plausible alternatives.
+- [ ] Need-driven research: observed unmet local demand, depletion and operating
+  costs bias eligible experiments; severe deprivation restricts discretionary
+  work. No guaranteed unlock, infinite resources, or artificial balancing.
+- [ ] Forest lifecycle: distinguish standing biomass from harvested timber,
+  regeneration, replanting, fire, decomposition and land use; prevent double count.
+- [ ] Qualification: demonstrate autonomous miner assignment, paid construction,
+  actual extracted deliveries, denied material-starved research, successful paid
+  technology use, depleted mine closure, maintenance, and save/replay; compare
+  worlds with different geology. No closure based solely on catalog or unit tests.
+
+Standard technology effects (provisional): levels 1–5, nominal 1% beneficial
+change and 0.5% justified counterweight per level, multiplicative reductions
+and explicit bounds. Unlimited AI research is the exception: diminishing
+assistance below 99.9%, escalating research and operating requirements;
+provisional 5% resource-demand growth per level applies to AI's own energy
+and water demand, not global resource deletion. Dedicated energy, cooling
+and materials technology may reduce actual costs. All capabilities require
+local access and ongoing maintenance. Calibrate before activation.
