@@ -98,9 +98,9 @@ inline Result haul(World& w,mining::Site& mine,State& s,std::uint64_t worker,
             const auto& dead=w.archive[i].citizen;
             if(dead.id!=cargo.carrier)continue;
             if(dead.x>=width||dead.y>=height)return Result::denied;
-            if(c->x!=dead.x||c->y!=dead.y){
-                move_toward(*c,dead.x,dead.y);return record(s,w,*c,Result::travel);
-            }
+            // The archive establishes ownership and the actual location,
+            // not a live Pixel's knowledge. Do not pathfind to hidden deaths.
+            if(c->x!=dead.x||c->y!=dead.y)return Result::denied;
             cargo.carrier=worker;return record(s,w,*c,Result::recovered);
         }
         return Result::denied;
