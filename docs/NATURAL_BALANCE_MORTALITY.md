@@ -44,3 +44,38 @@ input, not a calendar-era switch; no authoritative mapping exists yet.
   only the verified revision to the physical board. Preserve existing world.
 - Do not activate candidate before these gates; existing senescence remains
   authoritative. This branch does not claim a device update or production readiness.
+
+## Integration increment — authoritative tick seam
+The shared mortality pipeline accepts an explicit old-age policy, with legacy
+behavior as the default. The ordered core tick forwards the policy after
+survival and disease and before lifecycle and renewal. Explicit fatal injury
+wins before the natural birthday check; the original archive and compaction
+paths remain unchanged. No change to saved fields or production defaults.
+Regression fixtures exercise the existing archive, conditional median shift,
+founder exemption, RNG isolation, birthday cadence and ordered full core tick.
+Injected medians 45/80 are experimental controls, not actual tech access.
+
+Current executable discovery catalog contains fire, stone tools, shelter,
+cooking, storage and optional farming/irrigation/husbandry/amendment/drying.
+Cooking and shelter already affect nutrition and recovery through actual local
+service and resource use. Do not award a second blanket natural lifespan bonus
+for their discovery. No medicine or direct biological longevity capability is
+implemented here. Future local capability mapping must prove access, delivery,
+loss and distinct effects; use actual exposure for population pressures and
+pollution. A primitive median is an unvalidated natural-mortality calibration,
+not historical life expectancy at birth. Compare cause-specific age survival
+rather than conflating the two.
+
+The full integrated livestock/terrain/device caller chain still needs the
+explicit policy and a qualified persistent rules version. Legacy lifespan_years
+remains a compatibility field until migration and replay are proven. Do not
+enable a runtime switch or alter existing saves. CI for the new seam and
+full-tick fixture is required before claiming qualification.
+
+## World ownership and portability
+Each compatible device owns its independent world, seed, UUID, history and
+local saves. The Elecrow is authoritative for the original public world; the
+website is a read-only window into device telemetry, never a second simulation
+or a controller. A disconnected observer shows last verified data and staleness.
+NucBox disposable lab runs are separate from live world authority. No required
+internet, cloud subscription, or public telemetry to run a personal world.
