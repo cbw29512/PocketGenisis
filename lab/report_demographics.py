@@ -13,9 +13,11 @@ from pathlib import Path
 if __package__:
     from .demographic_cohorts import cohort_evidence
     from .longevity_statistics import summarize as longevity_summary
+    from .instability_statistics import summarize as instability_summary
 else:
     from demographic_cohorts import cohort_evidence
     from longevity_statistics import summarize as longevity_summary
+    from instability_statistics import summarize as instability_summary
 
 LOG = logging.getLogger(__name__)
 AGES = (1, 2, 5, 15, 18, 45, 70)
@@ -118,7 +120,8 @@ def report(path, config):
               "under2_deaths": int(row["under2_deaths"]) if "under2_deaths" in row else None,
               "cohort_survival": None, "live_birth_evidence": None, "mean_observed_death_age": None,
               "oldest_living_mortal_age": None, "individual_status": "unavailable",
-              "longevity_statistics": None}
+              "longevity_statistics": None,
+              "instability_statistics": instability_summary(complete_rows(path), end, year)}
     # Older runs lack this sidecar. Unknown is not a zero technology benefit.
     rules = path.with_suffix(".longevity-rules.json")
     result["compiled_longevity_rules"] = None
