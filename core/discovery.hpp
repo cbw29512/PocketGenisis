@@ -174,7 +174,9 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
                 // Reject duplicate annual attempts before spending any materials.
                 if((!s.annual[i][k].checked ||
                     s.annual[i][k].last_year < w.tick/normal_cadence) &&
-                    eligible(s.known[i],static_cast<Tech>(k))&&affordable(local(w,c),rules[k]))
+                    s.annual[i][k].level<5 &&
+                    (s.known[i]&rules[k].prerequisites)==rules[k].prerequisites &&
+                    affordable(local(w,c),rules[k]))
 #else
                 if(eligible(s.known[i],static_cast<Tech>(k))&&affordable(local(w,c),rules[k]))
 #endif
