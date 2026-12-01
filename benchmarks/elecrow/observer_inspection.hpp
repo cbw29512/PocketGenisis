@@ -21,6 +21,8 @@ class Inspection {
     std::array<Marker,descendant_capacity+2> marks_{};
     std::size_t count_{};
     std::uint64_t selected_{};
+    // Tile index plus one: zero means no terrain selection.
+    std::size_t selected_tile_{};
     bool ready_{},pressed_{};
 #ifdef PG_PERSISTENT_OBSERVER
     DisplaySettings settings_{};
@@ -37,7 +39,7 @@ public:
     unsigned ticks_per_second() const noexcept {return settings_.ticks_per_second();}
     bool take_reset() noexcept {return settings_.take_reset();}
     bool overview_open() const noexcept {return settings_.overview;}
-    bool citizen_open() const noexcept {return selected_!=0;}
+    bool citizen_open() const noexcept {return selected_!=0||selected_tile_!=0;}
     void invalidate_summary() noexcept {summary_painter_.invalidate();}
 #endif
     void begin() noexcept {
@@ -67,18 +69,19 @@ public:
         }
 #ifdef PG_PERSISTENT_OBSERVER
         if(settings_.overview)return settings_.touch(p.x,p.y);
-        if(globe_hit(p.x,p.y)){settings_.overview=true;selected_=0;return true;}
+        if(globe_hit(p.x,p.y)){settings_.overview=true;selected_=0;selected_tile_=0;return true;}
 #endif
         // Outside the small globe target, map positions remain inspectable
         // unless the temporary citizen panel covers them.
-        if(selected_&&p.x<panel_width&&p.y<panel_height) selected_=0;
+        if((selected_||selected_tile_)&&p.x<panel_width&&p.y<panel_height) {selected_=0;selected_tile_=0;}
         else {
-            selected_=0;int best=25*25;
+            selected_=0;selected_tile_=0;int best=25*25;
             for(std::size_t i=0;i<count_;++i) {
                 const auto& m=marks_[i];
                 const int dx=p.x-m.x,dy=p.y-m.y,d=dx*dx+dy*dy;
                 if(d<best) {best=d;selected_=m.id;}
             }
+            if(!selected_)selected_tile_=1+std::size_t(p.y/tile_px)*width+std::size_t(p.x/tile_px);
         }
         Serial.printf("INSPECT selected=%llu\n",static_cast<unsigned long long>(selected_));
         return true;
@@ -103,11 +106,36 @@ public:
         draw_world_button(lcd);
 #endif
         // An unselected observer draws nothing over the civilization.
-        if(!selected_) return;
+        if(!selected_&&!selected_tile_) return;
         const auto black=rgb(12,17,22),white=rgb(245,245,235);
         lcd.startWrite();
         lcd.setTextSize(2);lcd.setTextColor(white,black);
-        if(selected_) {
+        if(selected_tile_&&selected_tile_<=s.world.tiles.size()) {
+            const auto i=selected_tile_-1;
+            const auto& t=s.terrain.cells[i];
+            const auto& stocks=s.world.tiles[i];
+            const char* biome="Unknown";
+            switch(t.biome){
+                case terrain_probe::Biome::lowland:biome="Lowland";break;
+                case terrain_probe::Biome::grassland:biome="Grassland";break;
+                case terrain_probe::Biome::forest:biome="Forest";break;
+                case terrain_probe::Biome::dryland:biome="Dryland";break;
+                case terrain_probe::Biome::highland:biome="Highland";break;
+            }
+            unsigned long long animals=0;
+            for(const auto n:s.wild.tiles[i].count)animals+=n;
+            lcd.fillRect(0,0,panel_width,panel_height,black);lcd.drawRect(0,0,panel_width,panel_height,white);
+            lcd.setCursor(8,8);lcd.printf("Tile %u,%u",unsigned(i%width),unsigned(i/width));
+            lcd.setTextSize(1);
+            lcd.setCursor(8,34);lcd.printf("Biome: %s",biome);
+            lcd.setCursor(8,50);lcd.printf("Elevation %u  Moisture %u",unsigned(t.elevation),unsigned(t.moisture));
+            lcd.setCursor(8,66);lcd.printf("Wet habitat: %s",hydrology::wet(s.drainage.cells[i])?"yes":"no");
+            lcd.setCursor(8,82);lcd.printf("Food %u  Water %u",unsigned(stocks.food),unsigned(stocks.water));
+            lcd.setCursor(8,98);lcd.printf("Wood %u  Stone %u",unsigned(stocks.wood),unsigned(stocks.stone));
+            lcd.setCursor(8,114);lcd.printf("Wild animals %llu",animals);
+            lcd.setCursor(8,130);lcd.printf("Fish %u",unsigned(s.fish.cells[i].fish));
+            lcd.setCursor(8,234);lcd.print("Tap this panel to close");
+        } else if(selected_) {
             const auto* c=live_citizen(s.world,selected_);
             lcd.fillRect(0,0,panel_width,panel_height,black);lcd.drawRect(0,0,panel_width,panel_height,white);
             lcd.setCursor(8,8);lcd.setTextColor(white,black);
