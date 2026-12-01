@@ -494,6 +494,53 @@ displacement causes, retraining, retained experience and actual output.
 Exact transition probabilities, demand windows and job-specific thresholds
 remain subject to calibration and integrated deterministic replay tests.
 
+### Historical mobility calibration and missing evidence (owner direction)
+Hold the assumed baseline constant across undocumented periods rather than
+inventing historical trends. Retain the provisional 0.1% annual stable-career
+reconsideration anchor for now; it is an assumption, not a measured prehistoric
+rate. Where comparable measured observations exist, calibrate to them.
+Carry forward the closest comparable baseline across evidence gaps, label
+its provenance and uncertainty, and test sensitivity; never extrapolate a
+trend merely because time passes. No calendar-era multiplier or guaranteed
+historical trajectory. Local feasible alternatives, demand, training,
+institutions, health and worker experience still change individual outcomes.
+
+Evidence anchors:
+- Early modern England/Wales occupational research (1500–1800) describes
+  relatively rare lifetime occupational changes, but does not establish a
+  comparable annual rate. Occupational share changes are not individual
+  career transitions. https://pmc.ncbi.nlm.nih.gov/articles/PMC6420141/
+- Long and Ferrie, Geographic and Occupational Mobility in Britain and the
+  U.S., 1850–1881, linked adult male census samples: approximately 70.5% of
+  British and 69.4% of US initial farmers were still in the broad farmer
+  category after 30 years. Compare endpoint retention among comparable
+  surviving observed cohorts, not annual permanent exit or first-switch
+  probability. Return migration and intervening changes may be unobserved.
+  https://conference.nber.org/confer/2002/cohorts02/ferrie.pdf
+- OECD 2024, Promoting Better Career Choices for Longer Working Lives,
+  selected-country 2017–2020 observations: about 10% annual occupation
+  changes for workers under 30, about 3% around age 45 and afterward.
+  https://www.oecd.org/en/publications/promoting-better-career-choices-for-longer-working-lives_1ef9a0d0-en/full-report/component-6.html
+- US BLS 2019 publication: projected 6.4% annual occupational transfers
+  for 2016–26. A projection of permanent occupational transfers, not
+  observed willingness to switch, job-to-job turnover or retirement.
+  https://www.bls.gov/opub/mlr/2019/article/occupational-separations.htm
+
+Store source, geography, age/occupation cohort, time interval, denominator,
+classification, metric definition, and observed/projected/assumed status.
+Track reconsideration, attempted moves, completed occupation transfers,
+same-occupation workplace moves, retirement, unemployment, and initial
+entry separately. For annual transfer comparisons use comparable employed
+cohorts and observation windows, disclose censored cases and competing
+exits. For historical endpoints compare same broad occupation at both
+observations, allowing intermediate switches/returns. No target transfer
+quota or adjustment of live world outcomes. Test stable reconsideration
+assumptions 0.1%, 0.5%, 1%, 2% and 5% in matched lab scenarios, then fit
+actual completed transitions after the career registry, local job matching,
+training and event history exist. Do not equate reconsideration with
+successful transfers or claim calibrated historical rates before evidence.
+The existing candidate policy is unchanged pending these integrated tests.
+
 Retirement is adaptive, not mandatory. Provisional annual consideration
 starts at age 55, rising with aging, functional limitation and preference.
 Early disability-related withdrawal is possible; healthy older workers may
