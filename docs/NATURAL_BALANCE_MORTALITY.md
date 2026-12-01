@@ -200,3 +200,46 @@ counted. Never infer conception ages or age-specific conception probability
 from delivery ages. Actual attempt denominators, local technology access and
 unrestricted realized life expectancy remain unavailable until qualified.
 No changes to simulation decisions or persistent device format.
+
+## Universal decay, chaos and adaptation — owner direction
+Everything in the simulated civilization and ecology is subject to appropriate
+decay, depletion, aging, degradation or loss over time. Nothing remains
+permanently useful merely because it was built, acquired or discovered.
+Different processes have independently calibrated rates, exposure, material,
+usage, environmental conditions and timescales; never apply a blanket decay
+percentage to all state. Distinguish deterioration from consumption and
+transfers. Materials transform or enter waste/recycling stocks where modeled;
+conservation laws are not overridden by entropy. The immortal founders retain
+their explicit biological exemption, not immunity for their possessions,
+infrastructure or society. Historical facts, immutable identity and audit
+records must not decay as a simulation mechanic; physical storage reliability
+is a separate engineering concern.
+
+Wear, spoilage, soil exhaustion, equipment failures, knowledge loss,
+ecological succession, erosion and institutional decline must arise from
+their actual causal mechanisms. Maintenance, preservation, replacement,
+replenishment, education, migration, rediscovery and adaptation consume actual
+resources, labor and time. Technology can slow, prevent particular failure
+modes, or reverse damage through specific mechanisms, not grant permanent
+global immunity. Allow natural renewal and growth as well as decay. No
+forced equilibrium, scripted disaster to punish success, or intervention to
+rescue collapse. Fair seeded randomness and deterministic replay remain
+mandatory.
+
+For every new or existing durable asset/capability audit its decay mechanism,
+rate and units, actual exposure, residual materials, repair/recovery mechanism,
+state/ledger conservation, and evidence. Document unsupported mechanisms as
+outstanding; do not pretend all are implemented. Track deterioration and
+repair separately rather than infer either from net stock changes. Observe
+population collapse/recovery, stock drawdown, local shortages, species loss,
+building conditions and knowledge retention. Sampled statistics are not
+physical thermodynamic entropy and must never control the simulation.
+
+The read-only instability report now derives sampled mortal extinction and
+recovery transitions (excluding the two founders), peak-to-trough drawdown,
+net increases/decreases and sample gaps for population, food, water, wildlife
+and fish from existing world CSVs. Unknown metrics remain unavailable.
+Transitions between samples may be missed; no exact event times or causes are
+inferred. Regression fixtures are committed; exact-head CI and real-world
+evidence qualification remain outstanding. No new decay behavior or firmware
+activation in this increment.
