@@ -494,3 +494,26 @@ otherwise reconcile only these changes without overwriting newer work.
 Do not merge or deploy to the official device. Unified action arbitration,
 material consumers, real workforce assignment/training and long-run gates
 remain open. This is a defect fix, not an additional feature.
+
+### Industrial labor arbitration — staged manual development increment
+A shared last_industrial_tick field is attached to the actual Citizen
+identity only in the existing disposable advanced-geology profile.
+Mining, warehouse construction, hauling (including travel and recovery)
+and copper processing now reject a worker whose industrial action has
+already succeeded at this tick. A denied transaction does not spend
+labor. Existing site tick guards remain necessary to enforce capacity.
+Resolve stable identity at admission rather than retaining live slots
+across population compaction. New tests check two distinct mining sites
+cannot spend one citizen's labor twice, a different adult can still work,
+and successful processing or cargo pickup prevents raw prospecting in
+another site during that tick. This changes only experimental Citizen
+layout, not production/persistent firmware. It is NOT yet the shared
+world-wide scheduler: farming, construction/research reservations, care
+and survival still need one authoritative admission boundary. The
+profile must remain disposable, with no save/firmware migration implied.
+Source/test changes through eef194c6fe1324a843f8264e71cebd4163aad2ec;
+exact-head compile/test verification is still pending. Previous 161
+passes apply to 3041807, NOT this staged change. Before integrating,
+inspect actual compiler/test results and field memory cost; no claims
+of production qualification. Genesis-trial job 142337837250 succeeded
+on baseline 3041807, while firmware job 142337837668 remained running.
