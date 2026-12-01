@@ -131,3 +131,47 @@ experimental fertility flag. No firmware activation until qualified.
 ```bash
 python3 lab/run_species_audit.py "$HOME/pocket-genesis-lab/age-fertility-100y" --years 100 --seeds 42 43 44 45 --profiles senescence naturalbalance agefertility naturalbalancefertility --arms civilization --workers 4
 ```
+
+## Universal causal calibration — owner direction
+All systems use the same reasoning discipline: identify a mechanism and its
+actual local prerequisites, separate causes from measured outcomes, define
+bounded and independently calibrated relationships (not automatic 1:1
+multipliers), account for resources, competing effects, delays, access and
+loss, then validate matched worlds and extreme cases. Do not force equilibrium
+or compensate for unfavorable outcomes by silently changing probabilities.
+A benefit can affect multiple systems only through distinct justified causal
+paths. No observer statistic, population target, epoch label or website input
+may directly grant a capability. Track measured outcomes separately from
+rule parameters and document assumptions, units, provenance and rules version.
+Historical calibration is evidence-guided; speculative future technology is
+explicitly labeled and not claimed to be established science.
+
+### Biological and reproductive longevity
+State contract: biological mortality median (years, accessible capability);
+realized survival/life expectancy (cohort evidence, includes external causes);
+qualifying reproductive-aging gain (years, separately justified accessible
+capability); fertility end age and curve (derived from gain); parental ages
+at conception/birth and age-specific birth/death counts (observed evidence).
+Neither a mean observed death age nor maximum observed age is a substitute for
+life expectancy. Include right-censored living cohorts and exclude immortal
+founders from mortal statistics. Unsupported fields are unavailable, not zero.
+
+Owner-approved provisional rule: one additional reproductive year per five
+whole years of qualifying biological-aging improvement. Keep age 18 and peak
+age 25 fixed, stretch the declining side through end age 55+floor(gain/5).
+For a qualifying gain of 35 years the end age is 62; for zero gain it is 55.
+Cleaner water, fewer childhood deaths, and longer realized life expectancy
+alone do not confer reproductive-aging benefit. Loss of an accessible
+capability removes its prospective benefit; already admitted gestations are
+not cancelled for age alone. No hard mortality cap. Founders retain exemption.
+
+The age_fertility::AgingBenefit input and deterministic curve are implemented
+as a pure candidate with zero default and boundary tests. There is no actual
+reproductive-aging technology service yet; do not feed population averages
+or global discovery counters into this input. The conception eligibility,
+reproductive-drive viability and elder boundary currently still exclude
+mortals at 55; synchronize those gates with actual qualified fertility
+capability before any nonzero benefit is used in the simulation. Do not change
+general life stage, birth health, or gestation duration merely because the
+fertility window changes. No production or checkpoint activation in this
+increment. Telemetry of the new fields and full-world validation remain open.
