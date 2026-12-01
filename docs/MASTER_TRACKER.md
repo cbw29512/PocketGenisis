@@ -571,3 +571,24 @@ P0 harnesses still outstanding. Existing audit artifacts remain immutable.
 No deployment or physical device actions. Once prior required CI is terminal,
 review results and exact branch heads, fix any observed failure, then guarded
 fast-forward to the verified staging ancestry for the next qualification.
+
+### Sequential closure — current active blocker: P0-7 checkpoint safety
+Owner requests fastest safe completion by closing one verified blocker at a
+time, removing it from the active queue but retaining permanent evidence.
+Current development 4ba500e5663e528b9183e906a2d0aebac8e44e76:
+Host core 46572158935 / job 142385676838 completed SUCCESS, 161 test
+programs. Exact log: PASS P0-7 biome range and classification validation;
+INTEGRATED_CHECKPOINT bytes=248328 replay_ticks=43200 generation=2;
+PASS versioned integrated checkpoint roundtrip, replay and fail-closed
+rejection. Close the targeted host regression subtask only; P0-7 overall
+remains active until the sanitizer mutation runner executes and satisfies
+the relevant S1 safety criteria. NucBox 46572158999 and Elecrow 46572158894
+were still running at check. P0-3 source changes exist, but physical seed
+qualification remains open. Do not claim full S1 or release closure.
+Next: inspect exact CI, promote the safety staging branch with a guarded
+fast-forward when baseline required CI is terminal and passed, execute the
+new safety workflow, repair actual failures, record evidence and close
+only passed acceptance subtasks. Track blocked physical gates separately
+and proceed to the next unblocked dependency after software qualification.
+No deleting prior evidence, widening scope or repeatedly rebuilding
+already verified components without a relevant change.
