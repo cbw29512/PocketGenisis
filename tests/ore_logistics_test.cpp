@@ -65,7 +65,9 @@ int main(){
         w->archive[0].citizen=hauler;w->archive[0].death_tick=w->tick;
         w->archive[0].cause=DeathCause::old_age;
         w->archive_count=1;w->descendant_count=1;
-        check(haul(3)==l::Result::travel&&miner.x==11,"travel to archived carrier");
+        check(haul(3)==l::Result::denied&&miner.x==10,"no remote recovery or hidden archive navigation");
+        // The replacement encounters the cargo via ordinary movement.
+        ++w->tick;move_toward(miner,11,10);
         check(haul(3)==l::Result::recovered&&logistics.cargo.carrier==3,"recover cargo locally");
         for(unsigned i=0;i<2;++i)check(haul(3)==l::Result::travel,"walk to store");
         check(haul(3)==l::Result::delivered&&logistics.store.stock==4,"delivery");
