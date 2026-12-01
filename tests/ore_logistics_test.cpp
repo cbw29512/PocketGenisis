@@ -82,7 +82,7 @@ int main(){
         for(unsigned i=0;i<3;++i)check(haul()==l::Result::travel,"walk to mine");
         check(haul()==l::Result::picked_up&&mine.stock==2&&logistics.cargo.units==4,
               "finite physical pickup");
-        check(demand(6).cargo_in_flight&&demand(6).hauling==0,
+        check(demand(6).cargo_pending&&demand(6).hauling==1&&!demand(6).new_hauling_vacancy,
               "existing consignment does not advertise duplicate vacancy");
         check(l::haul(*w,mine,logistics,4,true)==l::Result::denied,"one action per tick");
         hauler.thirst=12;
