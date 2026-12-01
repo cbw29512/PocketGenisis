@@ -539,7 +539,28 @@ assumptions 0.1%, 0.5%, 1%, 2% and 5% in matched lab scenarios, then fit
 actual completed transitions after the career registry, local job matching,
 training and event history exist. Do not equate reconsideration with
 successful transfers or claim calibrated historical rates before evidence.
-The existing candidate policy is unchanged pending these integrated tests.
+The candidate career policy now derives annual consideration from measured
+local labor demand rather than a manually selected pressure category.
+Compare sustained required and staffed labor in the current occupation
+(including this worker) and a feasible alternative, in the same units.
+No feasible unmet alternative demand means no voluntary review draw.
+An essential or understaffed current role retains only the 0.1% exploratory
+baseline even if another role has a shortage. Above-baseline consideration
+requires both source surplus and destination vacancy. Use the smaller of
+the two fractional gaps, bounded by a provisional 20% maximum; poor primary
+aptitude can increase the low baseline when surplus exists, and earned
+rank reduces discretionary excess probability (100/85/70/50% of the uplift).
+These coefficients are candidate assumptions, not historical observations.
+A closed role still triggers immediate reassessment. Prioritize newly
+eligible age-18 workers and displaced workers for genuine vacancies before
+recruiting productive established workers. A reconsideration is not a
+transfer: recheck current staffing, target vacancy, eligibility, travel,
+training and costs at admission; serialize competing claims and do not
+deplete essential coverage. Derive staffing from actual service demand,
+operational facilities and qualified capacity over a sustained window;
+do not use calendar era or technology discovery alone. The standalone
+policy accepts a caller-supplied demand snapshot; producing authoritative
+snapshots and integrating the scheduler remain open acceptance gates.
 
 Retirement is adaptive, not mandatory. Provisional annual consideration
 starts at age 55, rising with aging, functional limitation and preference.
