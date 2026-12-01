@@ -386,3 +386,23 @@ before activation. Transport, actual research inventory debits, training,
 mine upkeep, multiple sites, layer access, site/cargo conservation, and
 persistent replay remain open. No device/save activation. Exact-head CI
 pending; Docker evidence header omission fixed in df2c643.
+
+### Mine-to-warehouse logistics increment
+Under PG_ADVANCED_GEOLOGY_LAB_PROBE, core/ore_logistics.hpp adds a
+dedicated single-commodity store built with wood/stone and actual worker
+actions, a bounded single consignment keyed by stable carrier ID, ordinary
+one-tile movement, physical pickup/delivery, and local cargo recovery from
+an actual archived death position. The archive never grants navigation
+knowledge. Survival/health, training, locality, facility state, stock and
+capacity gate work. The mine_work wrapper and logistics eligibility prevent
+the same worker doing mining and logistics in the same tick through this
+interface. Extracted = mine bin + cargo + warehouse balance, with no
+consumption yet. Warehouse 48, cargo 4, build 6 actions and 6 wood/2 stone
+are provisional fixture values, not calibrated historical logistics.
+The integrated fixture tests extraction, store construction, movement,
+interruption, carrier death/recovery, both deliveries and conservation.
+This is a disposable one-mine/one-store primitive; no autonomous job
+scheduler, multi-site registry, general occupancy integration, training,
+route knowledge, transport equipment, actual material recipes, maintenance,
+or external-history cargo recovery yet. No official device activation.
+Exact-head CI is required before closing any acceptance gate.
