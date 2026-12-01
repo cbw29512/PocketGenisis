@@ -28,6 +28,16 @@ int main(){
         check(step()==m::Result::survey_work&&!deposit.discovered,"survey consumes work");
         check(m::work(*w,*geology,buildings,site,c.id,{true,true})==m::Result::denied,
               "no same-tick double labor");
+        m::Site second{};
+        check(m::work(*w,*geology,buildings,second,c.id,{true,true})==m::Result::denied&&
+              second.stage==m::Stage::empty&&second.labor==0,
+              "same citizen cannot spend another action at a different site");
+        // Another adult still has an independent action in the same tick.
+        w->descendant_count=2;w->next_citizen_id=5;
+        auto& other=w->descendants[1];other=c;other.id=4;other.x=11;
+        other.last_industrial_tick=0;
+        check(m::work(*w,*geology,buildings,second,other.id,{true,true})==m::Result::survey_work,
+              "different citizen retains independent labor");
         ++c.x;
         check(step()==m::Result::denied,"no remote work");
         --c.x;
