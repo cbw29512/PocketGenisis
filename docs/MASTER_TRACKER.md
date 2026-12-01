@@ -473,3 +473,24 @@ no claim of fully autonomous manufacturing. Raw primitives remain callable
 in old fixtures, so shared single-action and occupancy authority is still
 required. No Elecrow activation. Next connect a genuine workshop or research
 consumer to the finished metal inventory, then scheduler/skill integration.
+
+### Workforce demand integrity fix (staged while PR #30 CI completes)
+Baseline 3041807447d77d0497370a7944fe61c0e168d06d. Host core run
+46557968188 passed 161 test programs; NucBox lab run 46557968210 passed;
+Elecrow observer run 46557968171 was still running when checked. The
+new labor-window correction is staged separately to preserve that CI.
+Missing consecutive observations now invalidate the window and forbid
+retrospective backfill or publication. Explicit restart discards incomplete
+totals while retaining the last observed tick. Starting a fresh completed
+window also preserves the watermark to prevent duplicate historical samples.
+Targeted C++17 regression with -Wall -Wextra -Werror -pedantic and UBSan
+passed; exact GitHub blobs match tested local files:
+core/labor_demand.hpp b27febbf3b443bb81e53c949edd7646a042c545b,
+tests/labor_demand_test.cpp 201378275fa994be6a7b3551aa15fdec82fbcc60.
+The staged fix does not yet have full-suite CI or a persistent schema.
+After PR #30 CI completes, reconcile its actual head and failures; if the
+base remains unchanged, fast-forward via guarded ref update to this branch,
+otherwise reconcile only these changes without overwriting newer work.
+Do not merge or deploy to the official device. Unified action arbitration,
+material consumers, real workforce assignment/training and long-run gates
+remain open. This is a defect fix, not an additional feature.
