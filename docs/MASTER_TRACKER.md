@@ -548,3 +548,26 @@ Independent audit source: commit 74485b9b5d452794afde015f2dd01e5ab3440c87, audit
 Owner reaffirmed product boundary: standalone Elecrow hangs on wall as living animated world, continuously operating offline. NucBox exclusively development/testing/accelerated calibration, never production simulation dependency. Public read-only Observatory is a mandatory deliverable where people follow genuine world statistics, Pixels, technology, ecology, economy and history; website outages cannot change or halt simulation. No new scope or official activation. The S0–S9 audit roadmap replaces disconnected feature additions; detailed rules/calibration/migration choices remain subject to validation and owner review. Preserve statless immortal founders, natural outcomes, stable IDs, unchanged current world, no forced population or era progression.
 
 S1 initial changes staged on fix/consolidation-s1-load-boundary through a8f08547c0b595768a46233fc2c4e5b9138d2142: terrain_probe::valid and integrated::valid_with_population reject out-of-range or inconsistent biome before any biome-indexed use; integrated checkpoint regression checks direct restore and CRC-repaired invalid biome bytes. Device new-world paths use esp_fill_random for requested seed instead of literals; checkpoint already records requested/accepted seeds. Report local serial seeds only; existing save restore and public telemetry unchanged. Physical entropy quality, uniqueness and exact target compilation remain unverified. New source tests not yet run; audit scratch results are not verification of these commits. S0 baseline/expected-failure harness and golden digest qualification, S1 fuzz/seed physical validation, and all remaining S2–S9 gates remain open. Never treat expected-fail as passed. Next reconcile staging head, run tests and promote only with exact-head guarded update and terminal prior CI; do not erase or flash device.
+
+### Owner-authorized consolidation and continuous safety regression
+The owner authorizes necessary engineering corrections to finish the approved
+project; keep reviewable, evidence-driven changes and existing release
+restrictions. Do not require approval for each routine defect fix. Do not
+change foundational simulation laws, erase/migrate the existing world,
+purchase equipment or publicly launch without separate authorization.
+Baseline 4ba500e5663e528b9183e906a2d0aebac8e44e76 qualification in progress
+at last check: Host 46572158935, lab 46572158999, Elecrow 46572158894.
+Staged next increment (fix/consolidation-safety-regressions):
+tests/regression/checkpoint_mutation.cpp (13abb5e) adds a reproducible
+CRC-repairing mutation runner using ASan/UBSan; valid control roundtrip,
+explicit rejection diagnostics, admitted-state checks, actual admitted
+cadence, 200 bounded steps, fail-closed pause accounting and final state
+validation. Checkpoint safety workflow c8ed51f adds 3,000 mutations per PR,
+optional 100,000-case dispatch, and auditor's source-level seed check.
+This is not executed evidence yet. Keep 100k and 1m-case qualification gates
+open; record actual failures/pauses and avoid classifying setup or
+sanitizer errors as expected-fail. S0 legacy golden digests and remaining
+P0 harnesses still outstanding. Existing audit artifacts remain immutable.
+No deployment or physical device actions. Once prior required CI is terminal,
+review results and exact branch heads, fix any observed failure, then guarded
+fast-forward to the verified staging ancestry for the next qualification.
