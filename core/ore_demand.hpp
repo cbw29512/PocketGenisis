@@ -15,7 +15,7 @@ struct Order {
 struct Sample {
     bool valid{};
     unsigned mining{},hauling{};
-    bool cargo_in_flight{};
+    bool cargo_pending{},new_hauling_vacancy{};
 };
 inline Sample observe(const World& w,const terrain_resources::State& geology,
         const construction::State& buildings,const mining::Site& mine,
@@ -38,9 +38,15 @@ inline Sample observe(const World& w,const terrain_resources::State& geology,
     const unsigned pending=unsigned(mine.stock)+logistics.cargo.units;
     // An existing consignment must finish even when new demand disappears.
     // Do not advertise a replacement vacancy for cargo held by a live worker.
-    out.cargo_in_flight=logistics.cargo.units!=0;
-    if(!out.cargo_in_flight&&mine.stock&&on_hand<order.target_stock)
-        out.hauling=1;
+    out.cargo_pending=logistics.cargo.units!=0;
+    if(out.cargo_pending){
+        // The task is outstanding, but cannot be offered to another worker.
+        // A dead carrier needs local recovery, not remote recruitment.
+        if(logistics.cargo.units<=ore_logistics::store_capacity-on_hand)
+            out.hauling=1;
+    }else if(mine.stock&&on_hand<order.target_stock){
+        out.hauling=1;out.new_hauling_vacancy=true;
+    }
     // Count all already extracted ore before requesting more. An order
     // cannot justify mining into a full bin or with no usable/craftable tool.
     if(mine.stage==mining::Stage::operating&&deposit.remaining&&
