@@ -29,6 +29,10 @@ likely when actual demand declines, supplies run out, workplaces close, or
 new productive opportunities become available. Agriculture may reduce the
 need for hunters and create farmers; metallurgy can create miners and
 smiths; automation can reduce manual work and create maintenance work.
+Career changes are driven principally by need. A needed worker ordinarily
+stays in their profession; an occupation with spare workers can release
+labor when another has a real vacancy. Newly adult and displaced Pixels
+can fill those vacancies without unnecessary established-worker churn.
 Discovering a technology is not the same as deploying it. A machine needs
 materials, energy, workers and maintenance before it can replace labor.
 
