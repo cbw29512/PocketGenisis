@@ -29,4 +29,30 @@ inline constexpr int ambient(unsigned row,unsigned rows,unsigned elevation,
                        season==3?-amplitude*hemisphere:0;
     return 280-lat*480/90-int(elevation)*100/255+seasonal;
 }
+// Continuous seasonal projection using the existing biological year.
+// Spring midpoint is phase zero; summer/winter extrema are a quarter
+// and three quarters through the year. Linear interpolation is a
+// deterministic low-cost candidate, not a calibrated solar model.
+inline constexpr std::uint64_t biological_year=43200;
+inline constexpr int seasonal_wave(std::uint64_t tick) noexcept {
+    const auto phase=int(tick%biological_year);
+    constexpr int quarter=int(biological_year/4);
+    return phase<quarter?phase*1000/quarter:
+           phase<3*quarter?1000-(phase-quarter)*1000/quarter:
+           -1000+(phase-3*quarter)*1000/quarter;
+}
+inline constexpr unsigned local_season(std::uint64_t tick,unsigned row,
+                                       unsigned rows) noexcept {
+    const unsigned global=unsigned((tick%biological_year)/(biological_year/4));
+    return rows>1&&row<rows&&2*row>rows-1?(global+2)%4:global;
+}
+inline constexpr int ambient_at_tick(unsigned row,unsigned rows,
+                                      unsigned elevation,std::uint64_t tick) noexcept {
+    if(rows<2||row>=rows||elevation>255)return 0;
+    const int lat=latitude_magnitude(row,rows);
+    const int hemisphere=2*row<rows-1?1:-1;
+    return ambient(row,rows,elevation,0)+
+           (lat*180/90)*seasonal_wave(tick)*hemisphere/1000;
+}
+
 }
