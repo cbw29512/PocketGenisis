@@ -34,6 +34,14 @@ class DemographicTests(unittest.TestCase):
             config = {"ticks_per_year": 10, "source_revision": "fixture",
                       "profile": "fixture"}
             result = report(path, config)
+            self.assertIsNone(result["compiled_longevity_rules"])
+            rules = path.with_suffix(".longevity-rules.json")
+            rules.write_text('{"schema": 1, "scope": "compiled_lab_rules", '
+                             '"ticks_per_year": 10, "biological_median_years": 45, '
+                             '"fertility_end_age_years": 55}')
+            result = report(path, config)
+            self.assertEqual(result["compiled_longevity_rules"]["biological_median_years"], 45)
+            self.assertEqual(result["compiled_longevity_rules"]["fertility_end_age_years"], 55)
             self.assertEqual(result["living"], 3)
             self.assertEqual(result["individual_status"], "aligned")
             self.assertEqual(result["cohort_survival"]["1"]["survival_percent"], 50)
