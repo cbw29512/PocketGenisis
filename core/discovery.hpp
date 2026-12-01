@@ -170,7 +170,14 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             auto& c=w.founders[i];
             if(!available(c)) continue;
             for(unsigned k=0;k<tech_count;++k)
+#ifdef PG_D1000_RESEARCH_PROBE
+                // Reject duplicate annual attempts before spending any materials.
+                if((!s.annual[i][k].checked ||
+                    s.annual[i][k].last_year < w.tick/normal_cadence) &&
+                    eligible(s.known[i],static_cast<Tech>(k))&&affordable(local(w,c),rules[k]))
+#else
                 if(eligible(s.known[i],static_cast<Tech>(k))&&affordable(local(w,c),rules[k]))
+#endif
                     candidates[count++]=static_cast<std::uint8_t>(i*tech_count+k);
         }
         if(count) {
