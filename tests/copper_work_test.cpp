@@ -51,6 +51,9 @@ int main(){
         check(process(false)==cw::Result::denied,"knowledge required");
         check(process()==cw::Result::started&&ground.wood==30-l::wood_cost-cw::wood_cost&&
               ground.stone==30-l::stone_cost-cw::stone_cost,"paid processing building");
+        m::Site unrelated{};
+        check(m::work(*w,*geo,buildings,unrelated,5,{true,true})==m::Result::denied&&
+              unrelated.labor==0,"processing worker cannot prospect a different site in the same tick");
         for(unsigned i=0;i<cw::build_ticks;++i)check(process()!=cw::Result::denied,"actual building labor");
         check(cw::order(*w,mine,logistics,copper).target_stock==4,"output requirement derives ore order");
         const auto fuel=ground.wood;ground.wood=0;
@@ -62,6 +65,8 @@ int main(){
         check(dig()==m::Result::denied&&deposit.remaining==4,"stop once extracted stock meets order");
         for(unsigned i=0;i<3;++i)check(haul()==l::Result::travel,"travel to mine");
         check(haul()==l::Result::picked_up&&logistics.cargo.units==4,"physical pickup");
+        check(m::work(*w,*geo,buildings,unrelated,4,{true,true})==m::Result::denied&&
+              unrelated.labor==0,"hauler cannot prospect another site in the pickup tick");
         check(dig()==m::Result::denied,"cargo counts against order");
         for(unsigned i=0;i<3;++i)check(haul()==l::Result::travel,"travel to warehouse");
         check(haul()==l::Result::delivered&&logistics.store.stock==4,"delivery");
