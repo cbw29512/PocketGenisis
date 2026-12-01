@@ -6,6 +6,7 @@ from pathlib import Path
 from lab.report_demographics import population_history, report, survival
 from lab.demographic_cohorts import cohort_evidence
 from lab.longevity_statistics import summarize as longevity_summary
+from lab.instability_statistics import summarize as instability_summary
 
 
 class DemographicTests(unittest.TestCase):
@@ -151,6 +152,32 @@ class DemographicTests(unittest.TestCase):
             longevity_summary([dict(person, last=101)], 100, 10)
         with self.assertRaises(ValueError):
             longevity_summary([person, person], 100, 10)
+
+    def test_sampled_instability_and_mortal_recovery(self):
+        rows = [
+            {"tick": 0, "living": 2, "food": 100, "water": 50},
+            {"tick": 10, "living": 12, "food": 120, "water": 40},
+            {"tick": 20, "living": 2, "food": 60, "water": 30},
+            {"tick": 30, "living": 4, "food": 90, "water": 60},
+            {"tick": 40, "living": 2, "food": 80, "water": 55},
+        ]
+        result = instability_summary(rows, 40, 10)
+        self.assertEqual(result["mortal_extinction_transitions"], 2)
+        self.assertEqual(result["mortal_recovery_transitions"], 1)
+        self.assertEqual(result["largest_sample_gap_years"], 1)
+        food = result["metrics"]["food"]
+        self.assertEqual(food["max_drawdown_units"], 60)
+        self.assertEqual(food["max_drawdown_fraction"], 0.5)
+        self.assertEqual(food["sampled_net_decreases"], 70)
+        self.assertEqual(food["sampled_net_increases"], 50)
+        self.assertEqual(result["metrics"]["mortal_population"]["max_drawdown_fraction"], 1)
+        self.assertIsNone(result["metrics"]["wildlife"])
+        self.assertIsNone(instability_summary(rows[:1], 0, 10)
+                          ["metrics"]["mortal_population"]["max_drawdown_fraction"])
+        with self.assertRaises(ValueError):
+            instability_summary(rows, 45, 10)
+        with self.assertRaises(ValueError):
+            instability_summary([rows[0], rows[0]], 0, 10)
 
     def test_bad_population_ledger_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
