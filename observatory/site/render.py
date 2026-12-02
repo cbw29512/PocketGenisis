@@ -12,14 +12,27 @@ from pathlib import Path
 CSS = """
 :root { color-scheme: light; }
 body { margin: 0; font: 16px/1.5 "Iowan Old Style", Palatino, Georgia, serif; color: #1c1915; background: #f7f3ea; }
-main { max-width: 52rem; margin: 0 auto; padding: 1.5rem; }
-h1, h2 { line-height: 1.2; }
-nav a { margin-right: 0.8rem; }
+main { max-width: 52rem; margin: 0 auto; padding: 1rem; }
+h1, h2 { line-height: 1.2; overflow-wrap: anywhere; }
+h1 { font-size: 1.6rem; }
+p, li, .banner, .gap, code { overflow-wrap: anywhere; }
+nav { display: flex; flex-wrap: wrap; gap: 0.35rem 0.85rem; }
+nav a { margin: 0; }
 .banner, .gap { background: #fff7e8; border: 1px solid #c8ad78; padding: 0.8rem 1rem; }
 .muted { color: #5c564c; }
-table { border-collapse: collapse; width: 100%; background: white; }
+table { width: 100%; max-width: 100%; border-collapse: collapse; background: white; }
 th, td { border-bottom: 1px solid #e4dccb; text-align: left; padding: 0.4rem 0.5rem; vertical-align: top; }
 a { color: #6d3b12; }
+@media (max-width: 480px) {
+  body { font-size: 15px; }
+  main { padding: 0.75rem; }
+  h1 { font-size: 1.35rem; }
+  table, thead, tbody, tr, th, td { display: block; width: auto; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  tr { margin: 0 0 0.8rem; background: white; }
+  td { border-bottom: 0; padding: 0.15rem 0.5rem; }
+  td::before { content: attr(data-label); display: block; font-variant: small-caps; color: #5c564c; }
+}
 """
 
 
@@ -145,9 +158,12 @@ def _event_rows(events):
         link = subject if subject == "0" else f"<a href=\"pixels/{_esc(subject)}.html\">{_esc(subject)}</a>"
         rows.append(
             "<tr>"
-            f"<td>{_esc(event['ordinal'])}</td><td>{_esc(event['tick'])}</td>"
-            f"<td>{_esc(event['category'])}</td><td>{_esc(event['kind'])}</td>"
-            f"<td>{link}</td><td>{_shown(event.get('technology_name') or event.get('building_name'))}</td>"
+            f"<td data-label=\"Ordinal\">{_esc(event['ordinal'])}</td>"
+            f"<td data-label=\"Tick\">{_esc(event['tick'])}</td>"
+            f"<td data-label=\"Category\">{_esc(event['category'])}</td>"
+            f"<td data-label=\"Kind\">{_esc(event['kind'])}</td>"
+            f"<td data-label=\"Subject\">{link}</td>"
+            f"<td data-label=\"Name\">{_shown(event.get('technology_name') or event.get('building_name'))}</td>"
             "</tr>")
     if not rows:
         return "<p>No events are recorded in this archive.</p>"
@@ -224,11 +240,12 @@ def _hall(document):
         for entry in hall["entries"]:
             body_rows.append(
                 "<tr>"
-                f"<td>{_esc(entry['category'])}</td>"
-                f"<td><a href=\"pixels/{_esc(entry['pixel_id'])}.html\">{_shown(entry['display_name'])}</a></td>"
-                f"<td>{_esc(entry['event_tick'])}</td><td>{_age(entry['age_ticks'], per_year)}</td>"
-                f"<td>{_esc(entry['achievement'])}</td>"
-                f"<td>{_shown(entry['evidence_ordinal'])} {_esc(entry['evidence_source'])}</td>"
+                f"<td data-label=\"Category\">{_esc(entry['category'])}</td>"
+                f"<td data-label=\"Pixel\"><a href=\"pixels/{_esc(entry['pixel_id'])}.html\">{_shown(entry['display_name'])}</a></td>"
+                f"<td data-label=\"Tick\">{_esc(entry['event_tick'])}</td>"
+                f"<td data-label=\"Age\">{_age(entry['age_ticks'], per_year)}</td>"
+                f"<td data-label=\"Achievement\">{_esc(entry['achievement'])}</td>"
+                f"<td data-label=\"Evidence\">{_shown(entry['evidence_ordinal'])} {_esc(entry['evidence_source'])}</td>"
                 "</tr>")
         rows = "<table><thead><tr><th>Category</th><th>Pixel</th><th>Tick</th><th>Age</th><th>Achievement</th><th>Evidence</th></tr></thead><tbody>" + "".join(body_rows) + "</tbody></table>"
     missing = "".join(
@@ -243,9 +260,11 @@ def _pixel_index(document):
         name = pixel["display_name"] if pixel["name_status"] == "name_v1" else None
         rows.append(
             "<tr>"
-            f"<td><a href=\"{_esc(pixel['pixel_id'])}.html\">{_esc(pixel['pixel_id'])}</a></td>"
-            f"<td>{_shown(name)}</td><td>{_esc(pixel['survival'])}</td>"
-            f"<td>{_esc(pixel['birth_tick'])}</td><td>{_shown(pixel['death_tick'])}</td>"
+            f"<td data-label=\"ID\"><a href=\"{_esc(pixel['pixel_id'])}.html\">{_esc(pixel['pixel_id'])}</a></td>"
+            f"<td data-label=\"Name\">{_shown(name)}</td>"
+            f"<td data-label=\"Survival\">{_esc(pixel['survival'])}</td>"
+            f"<td data-label=\"Birth tick\">{_esc(pixel['birth_tick'])}</td>"
+            f"<td data-label=\"Death tick\">{_shown(pixel['death_tick'])}</td>"
             "</tr>")
     table = "<table><thead><tr><th>ID</th><th>Name</th><th>Survival</th><th>Birth tick</th><th>Death tick</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
     return _page("Pixels", _nav(1) + _coverage_note(document) + table, depth=1)

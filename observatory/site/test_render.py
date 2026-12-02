@@ -118,6 +118,7 @@ class SiteTest(unittest.TestCase):
             for forbidden in ("<form", "<script", "contenteditable", "fetch(", "XMLHttpRequest", "method="):
                 self.assertNotIn(forbidden, page, path.name)
             self.assertIn("cannot change the simulation", page)
+            self.assertIn("overflow-wrap: anywhere", (self.site / "style.css").read_text(encoding="utf-8"))
 
     def test_missing_values_are_not_zero(self):
         index = self.text("index.html")
@@ -135,7 +136,8 @@ class SiteTest(unittest.TestCase):
         self.assertIn("catastrophe_casualties: Unavailable", falls)
         self.assertIn("Attachment was after founding", falls)
         hall = self.text("hall.html")
-        self.assertIn("Unavailable</td><td>Stone tools", hall)
+        self.assertIn("data-label=\"Age\">Unavailable", hall)
+        self.assertIn("Stone tools", hall)
         self.assertIn("pixel_of_year", hall)
         self.assertIn("100 ticks (0 years and 100 ticks)", hall)
 
