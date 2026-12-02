@@ -10,7 +10,25 @@ struct AnnualState {
     std::uint64_t attempts{}, failures{}, advances{};
     std::uint8_t level{}, historical_max{};
     bool checked{};
+    // Cumulative exposure, not a floating-point estimate. One success in
+    // expectation is 1,000,000 units. These fields require explicit codec
+    // admission before the research probe may enter persistent worlds.
+    std::uint64_t configured_ppm{}, effective_ppm{};
 };
+inline constexpr std::uint64_t ppm_per_success=1000000;
+constexpr std::uint64_t configured_probability_ppm(probability::BasisPoints chance) noexcept {
+    return chance<=0 ? 0u : chance>=probability::full ? ppm_per_success
+         : static_cast<std::uint64_t>(chance)*100u;
+}
+constexpr std::uint64_t effective_probability_ppm(std::uint32_t winning_faces) noexcept {
+    // The native d1000 threshold is exact at this scale.
+    return static_cast<std::uint64_t>(winning_faces)*1000u;
+}
+constexpr bool exposure_valid(std::uint64_t exposure,std::uint64_t attempts) noexcept {
+    // Compare without overflowing attempts * ppm_per_success.
+    return exposure/ppm_per_success<attempts ||
+           (exposure/ppm_per_success==attempts && exposure%ppm_per_success==0);
+}
 // Provisional calibration: each AI level removes one percentage point
 // from the unmodified annual advancement chance. Level 100 is complete.
 constexpr probability::BasisPoints ai_base_chance(unsigned level) noexcept {
@@ -26,6 +44,8 @@ inline AnnualResult resolve(AnnualState& state, std::uint64_t year,
     std::uint32_t roll) noexcept {
     if ((maximum!=5 && maximum!=100) || state.level>maximum ||
         state.historical_max>maximum || state.level>state.historical_max ||
+        !exposure_valid(state.configured_ppm,state.attempts) ||
+        !exposure_valid(state.effective_ppm,state.attempts) ||
         state.failures>state.attempts ||
         state.advances!=state.attempts-state.failures ||
         (!state.checked && (state.attempts!=0 || state.last_year!=0)) ||
@@ -40,6 +60,14 @@ inline AnnualResult resolve(AnnualState& state, std::uint64_t year,
         return {Outcome::invalid,0};
     if (maximum==100) input.base_chance=ai_base_chance(state.level);
     const auto chance=probability::annual_research_threshold(input);
+    const auto configured=configured_probability_ppm(input.base_chance);
+    const auto effective=effective_probability_ppm(chance);
+    const auto limit=std::numeric_limits<std::uint64_t>::max();
+    // Reject before altering the annual record, even at integer boundaries.
+    if (configured>limit-state.configured_ppm || effective>limit-state.effective_ppm)
+        return {Outcome::invalid,0};
+    state.configured_ppm+=configured;
+    state.effective_ppm+=effective;
     state.checked=true;
     state.last_year=year;
     ++state.attempts;
