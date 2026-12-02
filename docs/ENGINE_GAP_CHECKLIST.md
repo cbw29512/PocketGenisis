@@ -4,19 +4,28 @@ This is the milestone 6 integration list for the historical observatory. The ide
 
 ChatGPT owns the simulation and the authoritative events. This table does not invent those events. A row stays `unavailable` until an engine build emits the named fact and an additive observatory contract records it. Milestone 6 reconciles the rows and runs end-to-end checks. It should not need a new archive design.
 
-## How a row flips to recorded
+## Status values
+
+These four words are the only statuses. A draft contract, a host prototype, and a lab probe do not move a row.
+
+| Status | Meaning |
+|---|---|
+| `unavailable` | The authoritative source does not emit this fact, and the observatory does not record it. |
+| `implemented` | One side has the fact in a versioned form: the engine emits it, or the observatory stores that exact emission. The other side has not adopted the same contract. |
+| `integrated` | The engine emission and the observatory recorder follow one accepted contract. Older sealed segments stay readable. Integration is not a test result. |
+| `verified` | An end-to-end check named in the row has passed against that integrated contract. Verified is not production certification. |
+
+## How a row advances
 
 1. The engine emits the fact on an existing event, or on a new event with a stable name and ordinal.
 2. Add a versioned observatory contract entry. `pocketgenesis.history.v1` and sealed `pocketgenesis.history.segment.v1` files stay readable. New fields belong in a later schema version. Do not rewrite a sealed segment to fill them in.
-3. Change this row's status from `unavailable` to `recorded`, and name the schema version that stores the fact.
+3. Move the row one status at a time, and name the schema version that stores the fact. `implemented` requires the emission or the recorder, not both. `integrated` requires both on the accepted contract. `verified` requires a named check that passed.
 4. Keep the identifier in `engine_gaps` until that version is accepted. Removing an identifier is a contract change and needs the same review as adding one.
 5. Worlds observed before the emission keep the gap. The observatory does not backfill a value the engine did not emit.
 
-Status values are only `unavailable` and `recorded`.
-
 ## Status
 
-| Identifier | Status | What the observatory does now | Flips to recorded when |
+| Identifier | Status | What the observatory does now | Leaves unavailable when |
 |---|---|---|---|
 | `personality_change_events` | unavailable | Personality bytes are an observation at capture, not a change log | The engine emits a personality-change event |
 | `career_history` | unavailable | No career field is stored | The engine emits career events |
@@ -46,3 +55,5 @@ Status values are only `unavailable` and `recorded`.
 ## Needs ChatGPT sign-off
 
 The host observatory log (`pocketgenesis.history.segment.v1`) is not a substitute for any of these rows. In particular it does not close `disk_backed_all_time_aggregation` or `external_retired_death_import`, and it does not change PGHS, PGCP, or the canonical checkpoint. Adopting the observatory directory as NucBox's authoritative store would be a separate versioned contract.
+
+Two proposals are waiting on that review and are not implementation: `docs/PROPOSED_ALL_TIME_AGGREGATION.md` and `docs/PROPOSED_RETIRED_DEATH_IMPORT.md`. The PGHS layout they cite is audited in `docs/PGHS_DEATH_ARCHIVE_AUDIT.md`. Both proposals say what ChatGPT still has to add, including a world UUID in authoritative state. They do not mint one.

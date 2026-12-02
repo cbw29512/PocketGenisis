@@ -62,7 +62,8 @@ int main() {
         const std::string contract = read_file("docs/HISTORICAL_EVENT_CONTRACT.md");
         const std::string schema = read_file("observatory/schema/history_v1.schema.json");
         const std::string checklist = read_file("docs/ENGINE_GAP_CHECKLIST.md");
-        check(checklist.find("unavailable") != std::string::npos && checklist.find("recorded") != std::string::npos,
+        check(checklist.find("unavailable") != std::string::npos && checklist.find("implemented") != std::string::npos &&
+                  checklist.find("integrated") != std::string::npos && checklist.find("verified") != std::string::npos,
               "gap status vocabulary");
         check(checklist.find("additive") != std::string::npos, "gaps flip through an additive contract");
         for (const char* gap : engine_gaps) {
