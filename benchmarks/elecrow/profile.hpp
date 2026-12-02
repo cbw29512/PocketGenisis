@@ -1,5 +1,5 @@
 #pragma once
-#include "../../core/ecology.hpp"
+#include "../../core/world_step.hpp"
 #include <Arduino.h>
 #include <esp_timer.h>
 #include <algorithm>
@@ -15,7 +15,8 @@ struct Profile {
         current.fill(0);
         const auto begin=esp_timer_get_time();
         auto last=begin;
-        const auto ok=detail::step_world_observed(w,p,valid_population,[&](TickPhase phase) noexcept {
+        const world_step::Rules laws=world_step::legacy_rules();
+        const auto ok=world_step::step(w,p,laws,[&](TickPhase phase) noexcept {
             const auto now=esp_timer_get_time();
             current[static_cast<std::size_t>(phase)]=static_cast<std::uint64_t>(now-last);
             last=now;

@@ -76,7 +76,5 @@ inline bool step_world_checked(World& w,Production& produced,const Validate& val
     return step_world_observed(w,produced,validate,[](TickPhase) noexcept {});
 }
 } // namespace detail
-inline bool step_world(World& w,Production& produced) noexcept {
-    return detail::step_world_checked(w,produced,valid_population);
-}
 } // namespace genesis
+#include "world_step.hpp"

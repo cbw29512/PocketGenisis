@@ -15,6 +15,50 @@
 #ifdef PG_SHELTER_CONDITION_PROBE
 #include "shelter_condition.hpp"
 #endif
+#include "world_step.hpp"
+namespace genesis::integrated { class Simulation; }
+namespace genesis::world_step {
+template<class Validate>
+bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validate& validate) noexcept;
+bool step(integrated::Simulation& sim,std::uint64_t cadence) noexcept;
+inline Rules persistable_laws(std::uint64_t cadence) noexcept {
+    Rules laws{persistable_rules_id,0,cadence};
+    // Bits name the integrated profile. They are recorded, not switched:
+    // each one changes a struct layout or pulls a header the other profile
+    // does not compile, so one binary cannot turn it off.
+#ifdef PG_HOUSING_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<0;
+#endif
+#ifdef PG_AGRICULTURE_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<1;
+#endif
+#ifdef PG_IRRIGATION_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<2;
+#endif
+#ifdef PG_MULTI_FIELD_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<3;
+#endif
+#ifdef PG_CROP_LOSS_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<4;
+#endif
+#ifdef PG_LIVESTOCK_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<5;
+#endif
+#ifdef PG_SOIL_FERTILITY_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<6;
+#endif
+#ifdef PG_MANURE_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<7;
+#endif
+#ifdef PG_FATIGUE_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<8;
+#endif
+#ifdef PG_REPRODUCTIVE_DRIVE_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<9;
+#endif
+    return laws;
+}
+}
 namespace genesis::integrated {
 // Own each existing subsystem exactly once; no new simulation rules.
 // This is the disposable integration candidate, not a save format.
@@ -49,6 +93,8 @@ struct State {
     wildlife::Totals ecology{};
     world_admission::Selection founding{};
     std::uint64_t initial_wild{},cadence{};
+    // Not serialized. The checkpoint bytes stay the rules-1 codec.
+    world_step::Rules laws{};
 };
 struct Observation {
     Production production{};
@@ -163,6 +209,7 @@ public:
         s.initial_wild=wildlife::population(s.wild);
         climate_=regional_weather::Cache{s.world.seed};
         ready_=valid(s);
+        if(ready_) s.laws=world_step::persistable_laws(0);
         return ready_;
     }
     // Restore only into a fresh owner after full decoded-state validation.
@@ -172,6 +219,7 @@ public:
         attempted_=true;
         if(!valid(s)) return false;
         state_=s;observation_=o;
+        state_.laws=world_step::persistable_laws(state_.cadence);
         climate_=regional_weather::Cache{s.world.seed};
         ready_=true;return true;
     }
@@ -183,6 +231,7 @@ public:
         attempted_=true;
         if(!valid_with_population(s,validate))return false;
         state_=s;observation_=o;
+        state_.laws=world_step::persistable_laws(state_.cadence);
         climate_=regional_weather::Cache{s.world.seed};
         external_history_=true;ready_=true;return true;
     }
@@ -193,29 +242,41 @@ public:
     // silently change rules at the next call.
     // No repeated generation, observer input or duplicate ecology tick.
     bool step(std::uint64_t cadence) noexcept {
-        return !external_history_&&step_impl(cadence,valid_population);
+        return world_step::step(*this,cadence);
     }
     template<class Validate>
     bool step_with_population(std::uint64_t cadence,const Validate& validate) noexcept {
-        return external_history_&&step_impl(cadence,validate);
+        return external_history_&&world_step::step(*this,cadence,validate);
     }
 private:
     template<class Validate>
-    bool step_impl(std::uint64_t cadence,const Validate& validate) noexcept {
-        if(!ready_||!cadence) return false;
-        auto& s=state_;
-        if(s.cadence&&s.cadence!=cadence) return false;
-        s.cadence=cadence;
-        const shelter::ServiceSlots* shelter_budget=nullptr;
+    friend bool world_step::step(Simulation& sim,std::uint64_t cadence,const Validate& validate) noexcept;
+    friend bool world_step::step(Simulation& sim,std::uint64_t cadence) noexcept;
+};
+}
+namespace genesis::world_step {
+inline bool step(integrated::Simulation& sim,std::uint64_t cadence) noexcept {
+    if(sim.external_history_) return false;
+    return step(sim,cadence,valid_population);
+}
+template<class Validate>
+inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validate& validate) noexcept {
+    if(!sim.ready_||!cadence) return false;
+    auto& s=sim.state_;
+    if(s.laws.id!=0&&s.laws.id!=persistable_rules_id) return false;
+    if(s.cadence&&s.cadence!=cadence) return false;
+    s.cadence=cadence;
+    s.laws=persistable_laws(cadence);
+    const shelter::ServiceSlots* shelter_budget=nullptr;
 #ifdef PG_SHELTER_CONDITION_PROBE
         if(s.world.tick==std::numeric_limits<std::uint64_t>::max()||
            !infrastructure::sync_shelters(s.shelter_conditions,s.sites,s.world.tick+1)){
-            ready_=false;return false;
+            sim.ready_=false;return false;
         }
         const auto slots=infrastructure::shelter_slots(s.shelter_conditions,s.world.tick+1);
         shelter_budget=&slots;
 #endif
-        const terrain_renewal::Policy policy{s.terrain,{s.sites},s.wild,&climate_
+        const terrain_renewal::Policy policy{s.terrain,{s.sites},s.wild,&sim.climate_
 #ifdef PG_ROOTED_FORAGE_PROBE
             ,&s.wild
 #endif
@@ -225,7 +286,7 @@ private:
         };
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
-             observation_.production,observation_.discovery_event,observation_.construction_event,
+             sim.observation_.production,sim.observation_.discovery_event,sim.observation_.construction_event,
              cadence,policy,&s.fish,true,&s.drainage,shelter_budget,validate
 #ifdef PG_BUILDING_UPKEEP_PROBE
              ,&s.shelter_conditions,&s.upkeep
@@ -234,17 +295,17 @@ private:
              ,&s.residences
 #endif
              )) {
-            ready_=false;
+            sim.ready_=false;
             return false;
         }
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
-        if(!exceptional::advance(s.world,s.falls,observation_.fall)){
-            ready_=false;return false;
+        if(!exceptional::advance(s.world,s.falls,sim.observation_.fall)){
+            sim.ready_=false;return false;
         }
 #endif
         #ifdef PG_SHELTER_CONDITION_PROBE
         if(!infrastructure::sync_shelters(s.shelter_conditions,s.sites,s.world.tick)){
-            ready_=false;return false;
+            sim.ready_=false;return false;
         }
 #ifdef PG_BUILDING_UPKEEP_PROBE
         infrastructure::reconcile_roles(s.world,s.knowledge,s.sites,s.shelter_conditions,s.upkeep.roles);
@@ -253,7 +314,6 @@ private:
 #endif
 #endif
         #endif
-        return true;
-    }
-};
+    return true;
+}
 }
