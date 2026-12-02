@@ -47,7 +47,7 @@ struct ExistingOldAge {
 };
 template<class Recovery=NoRecoveryBonus,class OldAge=ExistingOldAge>
 inline void update_mortality(World& w,const Recovery& recovery={},
-                             const OldAge& old_age={}) noexcept {
+                             const OldAge& old_age={},bool protect_watchers=false) noexcept {
     // Apply an optional local recovery benefit only after real natural healing.
     auto heal=[&](Citizen& c,bool immortal) {
         const auto prior=c.health;
@@ -60,7 +60,7 @@ inline void update_mortality(World& w,const Recovery& recovery={},
         if(c.health>prior) recovery(c);
         return injury;
     };
-    for(auto& f:w.founders) heal(f,true);
+    if(!protect_watchers) for(auto& f:w.founders) heal(f,true);
     std::size_t write=0;
     const auto old_count=w.descendant_count;
     for(std::size_t i=0;i<old_count;++i) {
