@@ -6,6 +6,7 @@ on:
       - 'tests/history_*'
       - 'tests/regression/history_capture.cpp'
       - 'tests/regression/history_identity.cpp'
+      - 'tests/regression/history_archive_view.cpp'
       - 'core/**'
       - 'storage/**'
       - 'tools/**'
@@ -51,5 +52,13 @@ jobs:
           trap 'rm -rf -- "$build_dir"' EXIT
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/regression/history_identity.cpp -o "$build_dir/history_identity"
           "$build_dir/history_identity"
+      - name: Verify committed retired death lookup
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir=$(mktemp -d)
+          trap 'rm -rf -- "$build_dir"' EXIT
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/regression/history_archive_view.cpp -o "$build_dir/history_archive_view"
+          "$build_dir/history_archive_view"
       - name: Read-only site regression tests
         run: python3 -m unittest discover -s observatory/site -p 'test_*.py'
