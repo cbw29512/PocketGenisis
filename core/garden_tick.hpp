@@ -4,6 +4,17 @@
 #include "natural_balance_mortality.hpp"
 
 namespace genesis::garden {
+// ADL renewal policy: protected land never produces extractable stock.
+struct SanctuaryRenewal {
+    const founder_policy::Sanctuary& sanctuary;
+};
+inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
+                       unsigned food,unsigned water,unsigned wood,
+                       const SanctuaryRenewal& policy) noexcept {
+    if(founder_policy::contains(policy.sanctuary,
+        static_cast<std::uint16_t>(i%width),static_cast<std::uint16_t>(i/width)))return;
+    genesis::renew_tile(t,p,i,tick,food,water,wood,NaturalFoodRenewal{});
+}
 // Use the existing birthday hazard rather than a predetermined death age.
 // Primitive median remains provisional until local technology is wired.
 struct GardenOldAge {
@@ -47,7 +58,7 @@ inline bool step(World& w,founder_policy::Sanctuary& s,Production& p,
     enforce_boundary(w,s);
     if(!detail::step_world_observed(w,p,valid_population,
         [](TickPhase) noexcept {},NoDiscretionaryWork{},NoReserveFood{},
-        NoRecoveryBonus{},NaturalFoodRenewal{},GardenOldAge{},
+        NoRecoveryBonus{},SanctuaryRenewal{s},GardenOldAge{},
         founder_policy::MortalParentAdmission{},true))return false;
     enforce_boundary(w,s);
     if(s.phase==founder_policy::Phase::observing&&!has_reproductive_future(w))
