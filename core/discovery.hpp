@@ -97,6 +97,10 @@ inline bool affordable(const Tile& tile,const Rule& rule) noexcept {
     return tile.wood>=rule.wood&&tile.stone>=rule.stone&&tile.food>=rule.food;
 }
 inline unsigned chance(const Citizen& c,Tech tech,std::uint64_t tick=0) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    // Founders have no biological aptitude or personality modifiers.
+    if(c.id==1||c.id==2) return rules[tech].chance;
+#endif
     // Centered traits add at most five percentage points either way.
     const int modifier=(int(c.personality[0])+int(c.personality[3])-100)/20;
     const auto baseline=static_cast<unsigned>(int(rules[tech].chance)+modifier);
