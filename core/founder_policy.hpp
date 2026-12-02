@@ -16,6 +16,10 @@ inline bool may_work(const Citizen& c,std::uint64_t tick) noexcept {
     const auto stage=life_stage(c,tick);
     return stage==LifeStage::adult||stage==LifeStage::elder;
 }
+// Ordinary reproduction belongs exclusively to mortal citizens.
+struct MortalParentAdmission {
+    bool operator()(const Citizen& c) const noexcept {return is_mortal(c.id);}
+};
 enum class Phase : std::uint8_t { founding, observing, repopulating };
 // Explicit sanctuary state; footprint and viability thresholds are not
 // selected here. This is not yet a persistent codec or tick policy.
