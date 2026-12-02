@@ -5,9 +5,8 @@
 #error "Natural balance lab mortality requires an isolated disposable host profile"
 #endif
 #include "natural_balance_mortality.hpp"
-#elif defined(PG_ELECROW_GENESIS_TRIAL)
+#elif defined(PG_ELECROW_GENESIS_TRIAL) || defined(PG_ANNUAL_SENESCENCE_PROBE)
 #include "natural_balance_mortality.hpp"
-#elif defined(PG_ANNUAL_SENESCENCE_PROBE)
 #include "senescence.hpp"
 #endif
 #ifdef PG_DEPRIVATION_CLOCK_PROBE
