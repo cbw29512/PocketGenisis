@@ -58,6 +58,14 @@ inline Rules persistable_laws(std::uint64_t cadence) noexcept {
 #endif
     return laws;
 }
+// Zero is the explicit legacy decoder sentinel. A populated record must
+// match the compiled mechanics and the state's own cadence, not merely id.
+inline bool compatible_persistable_laws(const Rules& laws,std::uint64_t cadence) noexcept {
+    if(!laws.id) return !laws.mechanic_bits&&!laws.cadence;
+    const auto expected=persistable_laws(cadence);
+    return laws.id==expected.id&&laws.mechanic_bits==expected.mechanic_bits&&
+           laws.cadence==expected.cadence;
+}
 }
 namespace genesis::integrated {
 // Own each existing subsystem exactly once; no new simulation rules.
@@ -217,7 +225,7 @@ public:
     bool restore(const State& s,const Observation& o) noexcept {
         if(attempted_) return false;
         attempted_=true;
-        if(!valid(s)) return false;
+        if(!world_step::compatible_persistable_laws(s.laws,s.cadence)||!valid(s)) return false;
         state_=s;observation_=o;
         state_.laws=world_step::persistable_laws(state_.cadence);
         climate_=regional_weather::Cache{s.world.seed};
@@ -229,7 +237,8 @@ public:
     bool restore_with_population(const State& s,const Observation& o,const Validate& validate) {
         if(attempted_)return false;
         attempted_=true;
-        if(!valid_with_population(s,validate))return false;
+        if(!world_step::compatible_persistable_laws(s.laws,s.cadence)||
+           !valid_with_population(s,validate))return false;
         state_=s;observation_=o;
         state_.laws=world_step::persistable_laws(state_.cadence);
         climate_=regional_weather::Cache{s.world.seed};
@@ -263,7 +272,7 @@ template<class Validate>
 inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validate& validate) noexcept {
     if(!sim.ready_||!cadence) return false;
     auto& s=sim.state_;
-    if(s.laws.id!=0&&s.laws.id!=persistable_rules_id) return false;
+    if(!compatible_persistable_laws(s.laws,s.cadence)) return false;
     if(s.cadence&&s.cadence!=cadence) return false;
     s.cadence=cadence;
     s.laws=persistable_laws(cadence);

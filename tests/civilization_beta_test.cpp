@@ -17,7 +17,7 @@ int main(){
         auto& w=s->world;auto& worker=w.founders[0];
         const auto tile=construction::location(worker);
         auto& stock=w.tiles[tile];
-        w.tick=1;s->cadence=60;stock.wood=30;stock.stone=30;
+        w.tick=1;s->cadence=60;s->laws=world_step::persistable_laws(s->cadence);stock.wood=30;stock.stone=30;
         // Controlled knowledge fixture; every subsequent material and labor
         // change uses the real engine transactions, not injected counters.
         s->knowledge.known[0]=discovery::tech_bit(discovery::stone_tools)|
