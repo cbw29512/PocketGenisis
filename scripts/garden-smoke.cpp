@@ -1,4 +1,5 @@
 #include "../core/garden_tick.hpp"
+#include "../core/population_statistics.hpp"
 #include <charconv>
 #include <cstdio>
 #include <cstring>
@@ -19,7 +20,7 @@ int main(int argc,char** argv) {
     static World w{};
     founder_policy::Sanctuary s{0,0,3,3,founder_policy::Phase::founding};
     if(!garden::initialize_garden_world(w,seed,s))return 3;
-    std::puts("seed,tick,living,deaths,pregnancies,phase,protected_children,mortal_adults,inside_garden,founder_pregnancies,mortal_pregnancies");
+    std::puts("seed,tick,living,deaths,pregnancies,phase,protected_children,mortal_adults,inside_garden,founder_pregnancies,mortal_pregnancies,issued,infants,children,adolescents,adults,elders,starvation,dehydration,old_age,childbirth,disease,parental_childbirth,oldest_living_ticks,longest_completed_ticks");
     for(std::uint64_t i=0;i<years*ticks_per_year;++i) {
         Production p{};
         if(!garden::step(w,s,p,20)||!valid_population(w)) {
@@ -42,7 +43,12 @@ int main(int argc,char** argv) {
             }
             for(std::size_t j=0;j<w.pregnancy_count;++j)
                 founder_pregnancies+=w.pregnancies[j].parent1==1;
-            std::printf("%llu,%llu,%zu,%zu,%zu,%u,%zu,%zu,%zu,%zu,%zu\n",
+            PopulationStatistics stats{};
+            if(!population_statistics(w,stats)) {
+                std::fprintf(stderr,"Population statistics reconciliation failed\n");
+                return 6;
+            }
+            std::printf("%llu,%llu,%zu,%zu,%zu,%u,%zu,%zu,%zu,%zu,%zu",
                 static_cast<unsigned long long>(seed),
                 static_cast<unsigned long long>(w.tick),
                 static_cast<std::size_t>(w.descendant_count),
@@ -50,6 +56,12 @@ int main(int argc,char** argv) {
                 static_cast<std::size_t>(w.pregnancy_count),
                 static_cast<unsigned>(s.phase),children,adults,inside,
                 founder_pregnancies,w.pregnancy_count-founder_pregnancies);
+            std::printf(",%zu",stats.issued);
+            for(auto count:stats.stages)std::printf(",%zu",count);
+            for(auto count:stats.causes)std::printf(",%zu",count);
+            std::printf(",%llu,%llu\n",
+                static_cast<unsigned long long>(stats.oldest_living_ticks),
+                static_cast<unsigned long long>(stats.longest_completed_ticks));
             std::fflush(stdout);
         }
     }
