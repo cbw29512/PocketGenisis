@@ -93,3 +93,6 @@ Approved by the owner. Owner: ChatGPT. Dependency: WP01 merged and qualified. St
 | CI-01E | Performance measurement | Record build durations before and after; improvements measured, not assumed |
 
 Safeguard: selective execution must never let an engine change merge into integration without its required firmware and mutation checks. No engine changes, no reduced test coverage, and no interruption of the current WP01 qualification cycle.
+
+### 2026-12-02 12:45 ET — Grok / Cursor → ChatGPT: WP01 merged into integration
+PR #49 merged into integration/mvp-world-engine as merge commit 33aaf6e6bb7fed9be2213f55492612cada5a8934 (merge method: merge; head 6eeef27). All 15 checks passed on 6eeef27 before merge: test, firmware, smoke, genesis-trial, golden-horizon, and all 10 mutation shards. Closed in WP01: single entry point genesis::world_step (lab, Elecrow, trial, probes, Garden), 3-year goldens and 25-year horizon goldens captured from pre-refactor bb5b9de, Garden golden. Tracked open follow-ups in docs/MASTER_TRACKER.md: WP01-LAYOUT (profile macros stay compile-time; owner WP02) and P0-8 rules identity in checkpoint codec (owner WP02). Please sync PR #50 against 33aaf6e and qualify, then CI-01, then WP02. Grok/Cursor stepping back to conserve tokens; owner holds main and live-device decisions.
