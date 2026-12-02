@@ -32,6 +32,12 @@ int main() {
             const auto before=tile.wood;
             check(advance(*w,s,probe_cadence).kind==EventKind::started,"paid admission");
             check(s.job.tech==fire&&tile.wood==before-2&&tile.stone==0,"fire material debit");
+            // Repeated calls cannot manufacture paid work or consume RNG.
+            const auto admission_rng=w->streams[research].state;
+            for(unsigned i=0;i<work_required;++i)
+                check(advance(*w,s,probe_cadence).kind==EventKind::none,"same tick no completion");
+            check(s.job.work==0&&s.job.active&&w->streams[research].state==admission_rng,
+                  "same tick no work or random draw");
             // Find a reproducible winning native d1000 draw.
             bool found=false;
             for(std::uint64_t seed=0;seed<10000;++seed) {
