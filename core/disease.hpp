@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include "founder_policy.hpp"
 #include "crowding.hpp"
 #include "spatial_lookup.hpp"
 #include <algorithm>
@@ -67,7 +68,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
     std::array<detail::TileCounts,disease_count> infectious{};
     for(std::size_t i=protect_watchers?2:0;i<n;++i) {
         const auto& c=disease_citizen(w,i);
-        if(!c.health) continue;
+        if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
         alive.add(c);
         for(std::size_t k=0;k<disease_count;++k)
             if(c.diseases[k].illness) infectious[k].add(c);
@@ -83,7 +84,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
         bool any=false;
         for(std::size_t i=protect_watchers?2:0;i<n;++i) {
             auto& c=disease_citizen(w,i);auto& d=c.diseases[k];
-            if(!c.health) continue;
+            if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
             if(d.illness) {
                 const int floor=i<2?1:0;
                 c.health=static_cast<std::uint8_t>(std::max(floor,int(c.health)-int(stressed_disease_damage(rule.damage,c.hunger,c.thirst))));
@@ -128,7 +129,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
             std::uint32_t selected{};w.streams[disease_events].bounded(static_cast<std::uint32_t>(n-(protect_watchers?2:0)),selected);
             if(protect_watchers) selected+=2;
             auto& c=disease_citizen(w,selected);auto& d=c.diseases[k];
-            if(c.health&&!d.immunity&&!d.illness&&disease_roll(w,exposure_risk(1,d.resistance))) {
+            if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&c.health&&!d.immunity&&!d.illness&&disease_roll(w,exposure_risk(1,d.resistance))) {
                 d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                 observe_disease(w,c,k,DiseaseEventKind::introduction);
