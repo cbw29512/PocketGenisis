@@ -29,5 +29,35 @@ int main() {
     AnnualState late{}; late.level=99; late.historical_max=99;
     if(resolve(late,1,100,paid,10).outcome!=Outcome::failed) return 14;
     if(resolve(late,2,100,paid,9).outcome!=Outcome::advanced || late.level!=100) return 15;
+    // Base 50%, one contributor: 505 winning faces, exact d1000 exposure.
+    if(state.configured_ppm!=3500000 || state.effective_ppm!=3535000) return 16;
+    AnnualState mixed{};
+    const genesis::probability::ResearchInput fractional{105,0,1,true,true};
+    if(resolve(mixed,1,5,fractional,999).outcome!=Outcome::failed ||
+       mixed.configured_ppm!=10500 || mixed.effective_ppm!=10000) return 17;
+    if(resolve(mixed,1,5,paid,0).outcome!=Outcome::already_checked ||
+       mixed.configured_ppm!=10500 || mixed.effective_ppm!=10000) return 18;
+    if(resolve(mixed,2,5,unpaid,0).outcome!=Outcome::ineligible ||
+       mixed.configured_ppm!=10500 || mixed.effective_ppm!=10000) return 19;
+    if(resolve(mixed,2,5,paid,0).outcome!=Outcome::advanced ||
+       mixed.configured_ppm!=510500 || mixed.effective_ppm!=515000) return 20;
+    const genesis::probability::ResearchInput certain{10000,0,1,true,true};
+    AnnualState capped{};
+    if(resolve(capped,1,5,certain,999).outcome!=Outcome::failed ||
+       capped.configured_ppm!=1000000 || capped.effective_ppm!=999000) return 21;
+    AnnualState boundary{};
+    const auto limit=std::numeric_limits<std::uint64_t>::max();
+    boundary.attempts=limit/ppm_per_success+1;
+    boundary.failures=boundary.attempts;
+    boundary.checked=true;boundary.last_year=1;
+    boundary.configured_ppm=limit-1;boundary.effective_ppm=limit-1;
+    const auto before=boundary;
+    if(resolve(boundary,2,5,paid,0).outcome!=Outcome::invalid ||
+       boundary.attempts!=before.attempts || boundary.failures!=before.failures ||
+       boundary.last_year!=before.last_year || boundary.level!=before.level ||
+       boundary.configured_ppm!=before.configured_ppm ||
+       boundary.effective_ppm!=before.effective_ppm) return 22;
+    AnnualState malformed{};malformed.effective_ppm=1;
+    if(resolve(malformed,1,5,paid,0).outcome!=Outcome::invalid) return 23;
     std::cout<<"Annual research transition checks passed\n";
 }
