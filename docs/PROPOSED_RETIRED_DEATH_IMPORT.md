@@ -24,7 +24,7 @@ ChatGPT requirement: authoritative state must carry a permanent world UUID befor
 
 Pixel id is the citizen `id` inside the death record. Import keeps that id. It does not renumber, and it does not allocate ids for people who are absent.
 
-The death ordinal is the PGHS `first` ordinal plus the record's position in that batch. It is not a citizen id. The committed prefix is the watermark that says how many ordinals are authoritative. PGAW (`storage/archive_checkpoint.hpp`) already stores that count beside a resident world, still without a UUID. ChatGPT needs to say whether that PGAW prefix, once it is bound to the world UUID, is the watermark import may trust, or to name the successor field. This proposal does not invent a second watermark format.
+The death ordinal is the PGHS `first` ordinal plus the record's position in that batch. It is not a citizen id. The committed prefix is the watermark that says how many ordinals are authoritative. PGAW (`storage/archive_checkpoint.hpp`) already stores that count beside a resident world, still without a UUID. ChatGPT needs to say whether that PGAW prefix, once it is bound to the world UUID, is the watermark import may trust, or to name the successor field. The authoritative source watermark is the committed death count in a UUID-bound, validated PGAW checkpoint or its versioned successor. The observatory maintains a separate durable imported-prefix cursor, never exceeding the source watermark. Import never modifies the source watermark.
 
 ## Idempotence
 
@@ -32,24 +32,30 @@ Importing the same bytes for the same (world UUID, first ordinal) twice adds the
 
 ## Interrupted import
 
-Progress is the committed ordinal watermark, not "whichever `.pghs` files happen to be in the directory".
+Progress is the observatory imported-prefix cursor, bounded by the authoritative source watermark, not "whichever `.pghs` files happen to be in the directory".
 
-- An ordinal past the watermark is not history, even if a file is present.
-- A crash after a segment is durably linked and before the watermark advances leaves that segment uncommitted. The next attempt reads it. If the bytes still match the source and pass validation, the attempt may commit that one segment and advance the watermark by its count. If the bytes differ, the attempt stops on the conflict and does not delete the file.
+- An ordinal at or beyond the source watermark is not committed history, even if a file is present.
+- A crash after a segment is durably linked and before the watermark advances leaves that segment uncommitted. The next attempt reads it. If the bytes still match the source and pass validation, the attempt may commit that one segment and advance only the observatory imported-prefix cursor by its count. If the bytes differ, the attempt stops on the conflict and does not delete the file.
 - A crash during validation advances nothing.
-- The retry does not skip a hole. The next ordinal must be exactly the watermark.
+- The retry does not skip a hole. The next ordinal must be exactly the imported-prefix cursor.
 
 ## Incomplete history
 
 The import report says the history is incomplete when:
 
 - The world UUID is missing from authoritative state.
-- The watermark is not a contiguous prefix from ordinal 0.
+- The source prefix is not contiguous from ordinal 0, or the imported cursor exceeds it.
 - A segment inside the prefix is missing, fails CRC, or fails version or rules checks.
 - Issued mortal identities are not covered by the imported prefix, the resident death tail, and the living descendants. Coverage is the check `valid_history_view` already performs for a host index. Import does not synthesize the missing deaths to make the range look dense.
 - The observatory was attached after founding, so births and earlier life were not observed. Those gaps stay gaps.
 
 The report names the first missing or rejected ordinal and the reason. It does not publish a zero in place of the missing records, and it does not mark `all_time` true.
+
+## Engine architecture review requirements
+
+A UUID in a checkpoint alone does not authenticate legacy PGHS segments. Require an authoritative, durable binding of the world UUID to the committed segment identities and contents, via a versioned archive format or committed manifest. Legacy seed-only segments without proven provenance remain unbound; do not silently migrate them. Validate this association before importing or aggregating. CRC is corruption detection, not authentication.
+
+These requirements are accepted for design; implementation and production certification remain pending.
 
 ## Out of scope
 
