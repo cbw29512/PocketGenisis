@@ -2,7 +2,7 @@
 #include "probability.hpp"
 #include <limits>
 
-namespace genesis::research {
+namespace genesis::annual_research {
 // One record per technology and cooperating community. The authoritative
 // scheduler must supply paid work and retained prerequisite knowledge.
 struct AnnualState {
@@ -52,4 +52,4 @@ inline AnnualResult resolve(AnnualState& state, std::uint64_t year,
     if (state.level>state.historical_max) state.historical_max=state.level;
     return {Outcome::advanced,chance};
 }
-} // namespace genesis::research
+} // namespace genesis::annual_research
