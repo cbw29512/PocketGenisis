@@ -66,7 +66,7 @@ struct Experiment {
 struct State {
 #ifdef PG_D1000_RESEARCH_PROBE
     // Transitional per-founder records; community ownership is not yet admitted.
-    std::array<std::array<genesis::research::AnnualState,tech_count>,2> annual{};
+    std::array<std::array<genesis::annual_research::AnnualState,tech_count>,2> annual{};
 #endif
     std::array<Mask,2> known{};
     std::array<Record,tech_count> first{};
@@ -153,10 +153,10 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
 #endif
             job.active=false;
 #ifdef PG_D1000_RESEARCH_PROBE
-            const auto result=genesis::research::resolve(s.annual[job.owner][tech],
+            const auto result=genesis::annual_research::resolve(s.annual[job.owner][tech],
                 w.tick/normal_cadence,5,
                 {static_cast<probability::BasisPoints>(chance(c,tech,w.tick)*100u),0,1,true,true},roll);
-            if(result.outcome!=genesis::research::Outcome::advanced) {
+            if(result.outcome!=genesis::annual_research::Outcome::advanced) {
 #else
             if(!probability::succeeds(roll, probability::research_threshold(
                     static_cast<probability::BasisPoints>(chance(c,tech,w.tick)*100u)))) {
