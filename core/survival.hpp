@@ -207,7 +207,7 @@ namespace detail {
 template<class Validate,class Work=NoDiscretionaryWork,class Food=NoReserveFood>
 inline bool step_survival_checked(World& w,const Validate& validate,const Work& work={},const Food& reserve_food={},bool protect_watchers=false) noexcept {
     if(w.tick==std::numeric_limits<std::uint64_t>::max()||!validate(w)) return false;
-    const auto requests=prepare_care(w);
+    const auto requests=prepare_care(w,protect_watchers);
 #ifdef PG_UTILITY_AI_PROBE
     // One bounded pass before actions; stable slots until mortality.
     const auto motivations=utility_ai::local_contexts(w);
@@ -230,11 +230,11 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
     }
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(life_stage(c,w.tick)!=LifeStage::infant) act(c,i+2);
+        if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&life_stage(c,w.tick)!=LifeStage::infant) act(c,i+2);
     }
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(life_stage(c,w.tick)==LifeStage::infant) follow_parent(w,c);
+        if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&life_stage(c,w.tick)==LifeStage::infant) follow_parent(w,c);
     }
     return advance_clock(w);
 }
