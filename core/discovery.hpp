@@ -148,6 +148,10 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
     if(!cadence||!w.tick) return {};
     if(s.job.active) {
         auto& job=s.job;auto& c=w.founders[job.owner];
+#ifdef PG_D1000_RESEARCH_PROBE
+        // A paid job cannot receive work twice for the same authoritative tick.
+        if(w.tick<=job.last_work_tick) return {};
+#endif
         if(available(c)) {
             job.last_work_tick=w.tick;
             ++job.work;
