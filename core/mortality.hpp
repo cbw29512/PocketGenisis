@@ -5,6 +5,8 @@
 #error "Natural balance lab mortality requires an isolated disposable host profile"
 #endif
 #include "natural_balance_mortality.hpp"
+#elif defined(PG_ELECROW_GENESIS_TRIAL)
+#include "natural_balance_mortality.hpp"
 #elif defined(PG_ANNUAL_SENESCENCE_PROBE)
 #include "senescence.hpp"
 #endif
@@ -36,6 +38,10 @@ struct ExistingOldAge {
         // Provisional primitive biological median, NOT life expectancy at birth.
         // Keep every other hazard identical in the matched full-world trial.
         
+        return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
+            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
+#elif defined(PG_ELECROW_GENESIS_TRIAL)
+        // Match the Garden primitive baseline in the disposable device trial.
         return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
             ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
 #elif defined(PG_ANNUAL_SENESCENCE_PROBE)
