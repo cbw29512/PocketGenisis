@@ -15,6 +15,13 @@ int main() {
         State s{};
         auto& a=w->founders[0];
         auto& b=w->founders[1];
+        // Founder odds must be invariant under stored legacy personality values.
+        const auto original=a.personality;
+        a.personality.fill(0);
+        check(chance(a,fire)==rules[fire].chance,"statless founder minimum");
+        a.personality.fill(100);
+        check(chance(a,fire)==rules[fire].chance,"statless founder maximum");
+        a.personality=original;
         b.health=1;
         a.health=100;a.hunger=0;a.thirst=0;a.action=Action::idle;
         auto& tile=local(*w,a);
