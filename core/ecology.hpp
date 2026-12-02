@@ -51,11 +51,12 @@ namespace detail {
 // Existing callers retain their original behavior; disposable tests may opt in.
 template<class Validate,class Observe,class Work=NoDiscretionaryWork,
          class Food=NoReserveFood,class Recovery=NoRecoveryBonus,
-         class Renewal=NaturalFoodRenewal,class OldAge=ExistingOldAge>
+         class Renewal=NaturalFoodRenewal,class OldAge=ExistingOldAge,
+         class ParentAdmission=LegacyParentAdmission>
 inline bool step_world_observed(World& w,Production& produced,const Validate& validate,
                                 const Observe& observe,const Work& work={},const Food& reserve_food={},
                                 const Recovery& recovery={},const Renewal& renewal={},
-                                const OldAge& old_age={}) noexcept {
+                                const OldAge& old_age={},const ParentAdmission& admit={}) noexcept {
     produced={};
     if(!step_survival_checked(w,validate,work,reserve_food)) return false;
     observe(TickPhase::survival);
@@ -63,7 +64,7 @@ inline bool step_world_observed(World& w,Production& produced,const Validate& va
     observe(TickPhase::disease);
     update_mortality(w,recovery,old_age);
     observe(TickPhase::mortality);
-    update_lifecycle(w);
+    update_lifecycle(w,admit);
     observe(TickPhase::lifecycle);
     if(w.tick%60!=0) {observe(TickPhase::renewal);return true;}
     renew_natural_stocks(w,produced,renewal);
