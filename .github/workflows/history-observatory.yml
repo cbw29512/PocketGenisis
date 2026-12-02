@@ -5,6 +5,7 @@ on:
       - 'observatory/**'
       - 'tests/history_*'
       - 'tests/regression/history_capture.cpp'
+      - 'tests/regression/history_identity.cpp'
       - 'core/**'
       - 'storage/**'
       - 'tools/**'
@@ -42,5 +43,13 @@ jobs:
           # Match the integrated-world test's audited FastNoiseLite flags.
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/regression/history_capture.cpp -o "$build_dir/history_capture"
           "$build_dir/history_capture"
+      - name: Verify checkpoint-bound world identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir=$(mktemp -d)
+          trap 'rm -rf -- "$build_dir"' EXIT
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/regression/history_identity.cpp -o "$build_dir/history_identity"
+          "$build_dir/history_identity"
       - name: Read-only site regression tests
         run: python3 -m unittest discover -s observatory/site -p 'test_*.py'
