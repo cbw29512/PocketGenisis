@@ -92,7 +92,53 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     policy.residences=residences;
 #endif
     const wildlife::MealPolicy food{{research,sites,reserve,cooked},wild,ecology,fish};
-    if(!multi_field::step_with_renewal(w,research,sites,reserve,sheltered,farms,water,p,re,ce,cadence,policy,food,renewal,shelter_slots,validate,old_age)) return false;
+    // One sequence. The previous chain was livestock -> multi_field ->
+    // storage -> construction -> step_world_observed. Snapshots of busy,
+    // deposits and the active project are taken before the world tick,
+    // and batch/goal updates sit between that snapshot and the tick,
+    // matching the old nested captures.
+#ifdef PG_FOOD_BATCH_PROBE
+    storage::advance_batches(w.tick,reserve);
+#endif
+#ifdef PG_RESERVE_GOAL_PROBE
+    storage::refresh_goal(w,sites,reserve);
+#endif
+    shelter::Recovery recovery{sites,sheltered,{},shelter_slots};
+    re={};ce={};
+    const bool building=construction::active(sites)>=0;
+    if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
+            policy,food,recovery,renewal,old_age)) return false;
+    if(building) ce=construction::advance(w,research,sites);
+    else {
+        const bool researching=research.job.active;
+        re=discovery::advance(w,research,cadence);
+        if(!researching&&!research.job.active&&re.kind==discovery::EventKind::none)
+            ce=construction::advance(w,research,sites);
+    }
+    if(!busy&&!research.job.active&&construction::active(sites)<0&&
+       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none) {
+        for(auto& founder:w.founders) if(storage::deposit(w,sites,reserve,founder,&research)) break;
+    }
+    storage::spoil(w.tick,reserve);
+#ifdef PG_RESERVE_GOAL_PROBE
+    storage::refresh_goal(w,sites,reserve);
+#endif
+    if(policy.chosen&&!busy&&!research.job.active&&construction::active(sites)<0&&
+       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
+       deposits==reserve.deposited) {
+        const auto field=policy.selected;
+        const auto before=farms.crops[field].food;
+        const auto slot=live_slot(w,policy.chosen);
+        if(slot<live_capacity) {
+            auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
+            if(agriculture::work(w,research,sites,farms.crops[field],worker,
+               construction::field_slot(field))==agriculture::Task::harvest)
+                p.food+=farms.crops[field].food-before;
+        }
+    }
+    irrigation::transfer(w,sites,water);
+    for(unsigned field=0;field<construction::field_count;++field)
+        agriculture::recover_soil(w,sites,farms.crops[field],construction::field_slot(field));
     mark_development(w,sites,wild);
     if(policy.handler&&!policy.chosen&&!busy&&!research.job.active&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)

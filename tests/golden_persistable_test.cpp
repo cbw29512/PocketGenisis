@@ -33,7 +33,7 @@ int main() {
         for(unsigned year=1;year<=years;++year) {
             const auto end=static_cast<std::uint64_t>(year)*ticks_per_year;
             while(sim->state().world.tick<end) {
-                if(!sim->step(cadence)) {
+                if(!world_step::step(*sim,cadence)) {
                     std::fprintf(stderr,"step failed seed %llu tick %llu\n",
                         (unsigned long long)seed,(unsigned long long)sim->state().world.tick);
                     return 1;

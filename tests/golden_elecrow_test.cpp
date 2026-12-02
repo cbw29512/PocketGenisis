@@ -3,7 +3,7 @@
 // World through detail::step_world_observed and has no integrated-profile
 // macros. Digest is FNV-1a 64 of the legacy checkpoint bytes (rules 17,
 // generation fixed at 1) at each year boundary.
-#include "ecology.hpp"
+#include "world_step.hpp"
 #include "../storage/checkpoint.hpp"
 #include <cstdint>
 #include <cstdio>
@@ -30,10 +30,11 @@ int main() {
         auto world=std::make_unique<World>();
         initialize(*world,seed);
         Production produced{};
+        const world_step::Rules laws=world_step::legacy_rules();
         for(unsigned year=1;year<=years;++year) {
             const auto end=static_cast<std::uint64_t>(year)*ticks_per_year;
             while(world->tick<end) {
-                if(!step_world(*world,produced)) {
+                if(!world_step::step(*world,produced,laws)) {
                     std::fprintf(stderr,"step failed seed %llu tick %llu\n",
                         (unsigned long long)seed,(unsigned long long)world->tick);
                     return 1;
