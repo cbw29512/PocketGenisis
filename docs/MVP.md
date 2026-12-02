@@ -667,3 +667,12 @@ No new features until existing MVP requirements and outstanding integration/qual
 
 ### Owner-confirmed product priority (2026-12-01)
 The Pixels are the primary selling point: who they are, what they do, and their individual life stories, supported by an accurate causal world simulation. Prioritize authoritative individual identities, attributes, personalities, genealogy, careers, discoveries, accomplishments and permanent lifetime histories alongside world-level accuracy. Observer statistics must derive from actual simulation state and events, never fabricated stories. Every Pixel should have a story worth following, and no Pixel's history disappears when they die. This clarifies existing MVP priorities without expanding the feature freeze.
+
+## Owner-confirmed historical observatory acceptance requirements
+
+- Preserve permanent individual Pixel histories, including identity, genealogy, attributes, personality changes, careers, skills, accomplishments, discoveries, significant life events and death records. Never discard history on death or civilization collapse.
+- Derive Hall of Fame and Pixel of the Year from authoritative recorded achievements with traceable evidence; define ranking and tie rules before implementation.
+- Preserve technology discovery, level advancement, contributors, costs, effects, knowledge loss and rediscovery; distinguish historical maximum from current operational knowledge.
+- Preserve chronological world events and catastrophe history, including actual causes, affected locations, duration, population impacts, survivors, resource and knowledge losses, and recovery when supported by simulation evidence. Do not manufacture events or infer missing telemetry as fact.
+- Elecrow remains authoritative; NucBox may archive/relay ordered telemetry; website remains read-only. Durable records must survive device restart, archive rotation and civilization collapse. Bounded device memory must not silently truncate permanent history.
+- Observatory acceptance requires reconciliation of Pixel records, world statistics, technology history, event chronology and Hall of Fame with authoritative events. Missing data must be visibly distinguished from zero. Existing feature freeze remains in force; implement these as completion criteria for the approved history/observatory scope, not a separate simulation.
