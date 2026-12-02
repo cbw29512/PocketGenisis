@@ -10,6 +10,10 @@ inline bool initialize_garden_world(World& w,std::uint64_t seed,
     if(!founder_policy::valid(s)||s.x!=0||s.y!=0||
        s.phase!=founder_policy::Phase::founding) return false;
     initialize(w,seed);
+    // Sanctuary protection is not a source of extractable mortal resources.
+    for(unsigned y=s.y;y<unsigned(s.y)+s.rows;++y)
+        for(unsigned x=s.x;x<unsigned(s.x)+s.columns;++x)
+            w.tiles[std::size_t(y)*width+x]=Tile{};
     w.founders[0].x=s.x;w.founders[0].y=s.y;
     w.founders[1].x=s.x+(s.columns>1?1:0);w.founders[1].y=s.y;
     return true;
