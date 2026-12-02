@@ -3,11 +3,6 @@
 #include <cassert>
 #include <cstdio>
 
-struct MortalParents {
-    bool operator()(const genesis::Citizen& c) const noexcept {
-        return genesis::founder_policy::is_mortal(c.id);
-    }
-};
 int main() {
     using namespace genesis;
     static World w{};
@@ -16,7 +11,7 @@ int main() {
     for(unsigned i=0;i<1200;++i) {
         assert(detail::step_world_observed(w,p,valid_population,
             [](TickPhase) noexcept {},NoDiscretionaryWork{},NoReserveFood{},
-            NoRecoveryBonus{},NaturalFoodRenewal{},ExistingOldAge{},MortalParents{}));
+            NoRecoveryBonus{},NaturalFoodRenewal{},ExistingOldAge{},founder_policy::MortalParentAdmission{}));
         assert(w.pregnancy_count==0&&w.descendant_count==0);
     }
     assert(w.tick==1200);
