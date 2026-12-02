@@ -32,7 +32,12 @@ inline bool age_allows_conception(const World& w,const Citizen& a,const Citizen&
     return age_fertility::passes(w.seed,w.tick,a.id,b.id,multiplier);
 }
 #endif
-inline void attempt_conception(World& w) noexcept {
+// Default admission preserves legacy replay. New rules can restrict parents.
+struct LegacyParentAdmission {
+    bool operator()(const Citizen&) const noexcept {return true;}
+};
+template<class Admission=LegacyParentAdmission>
+inline void attempt_conception(World& w,const Admission& admit={}) noexcept {
     if(w.tick%600) return;
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     if(w.tick) reproductive_drive::advance(w);
@@ -55,7 +60,7 @@ inline void attempt_conception(World& w) noexcept {
     const auto n=w.descendant_count+2;
     for(std::size_t i=0;i<n;++i) {
         const auto& c=active_at(w,i);
-        if(!busy[i]&&eligible_parent(c,w.tick)
+        if(!busy[i]&&admit(c)&&eligible_parent(c,w.tick)
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
            &&reproductive_drive::viable(w,c)
 #endif
@@ -164,7 +169,8 @@ inline Purpose adult_inclination(const Citizen& c,std::uint64_t seed) noexcept {
     return n<scores[aptitude::build]?Purpose::builder:Purpose::inventor;
 }
 #endif
-inline void update_lifecycle(World& w) noexcept {
+template<class Admission=LegacyParentAdmission>
+inline void update_lifecycle(World& w,const Admission& admit={}) noexcept {
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
         if(c.purpose==Purpose::none&&life_stage(c,w.tick)>=LifeStage::adult)
@@ -196,6 +202,6 @@ inline void update_lifecycle(World& w) noexcept {
     w.pregnancy_count=write;
     if(delivered) retire_parental_deaths(w);
     // Keep the existing one-roll-per-opportunity budget, even with many families.
-    if(!resolved) attempt_conception(w);
+    if(!resolved) attempt_conception(w,admit);
 }
 } // namespace genesis
