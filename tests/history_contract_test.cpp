@@ -61,9 +61,15 @@ int main() {
         const std::string audit = read_file("docs/HISTORY_TRACKING_AUDIT.md");
         const std::string contract = read_file("docs/HISTORICAL_EVENT_CONTRACT.md");
         const std::string schema = read_file("observatory/schema/history_v1.schema.json");
+        const std::string checklist = read_file("docs/ENGINE_GAP_CHECKLIST.md");
+        check(checklist.find("unavailable") != std::string::npos && checklist.find("recorded") != std::string::npos,
+              "gap status vocabulary");
+        check(checklist.find("additive") != std::string::npos, "gaps flip through an additive contract");
         for (const char* gap : engine_gaps) {
             check(audit.find(gap) != std::string::npos, "audit omits a gap");
             check(contract.find(gap) != std::string::npos, "contract omits a gap");
+            check(checklist.find(std::string("`") + gap + "` | unavailable |") != std::string::npos,
+                  "a gap is not tracked as unavailable");
         }
         check(schema.find("\"pocketgenesis.history.v1\"") != std::string::npos, "schema id file");
         check(schema.find("\"not_emitted_by_engine\"") != std::string::npos, "schema apocalypse");
