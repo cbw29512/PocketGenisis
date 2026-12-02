@@ -1,6 +1,9 @@
 name: Checkpoint safety
 on:
   pull_request:
+    # Disposable lab PRs retain host core and golden-horizon checks.
+    # Promotion to any other base still runs full release qualification.
+    branches-ignore: ['lab/full-engine']
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   workflow_dispatch:
     inputs:
