@@ -19,7 +19,7 @@ int main(int argc,char** argv) {
     static World w{};
     founder_policy::Sanctuary s{0,0,3,3,founder_policy::Phase::founding};
     if(!garden::initialize_garden_world(w,seed,s))return 3;
-    std::puts("seed,tick,living,deaths,pregnancies,phase");
+    std::puts("seed,tick,living,deaths,pregnancies,phase,protected_children,mortal_adults,inside_garden,founder_pregnancies,mortal_pregnancies");
     for(std::uint64_t i=0;i<years*ticks_per_year;++i) {
         Production p{};
         if(!garden::step(w,s,p,20)||!valid_population(w)) {
@@ -33,13 +33,23 @@ int main(int argc,char** argv) {
                 std::fprintf(stderr,"Watcher invariant failed\n");return 5;
             }
         if(w.tick%ticks_per_year==0) {
-            std::printf("%llu,%llu,%zu,%zu,%zu,%u\n",
+            std::size_t children=0,adults=0,inside=0,founder_pregnancies=0;
+            for(std::size_t j=0;j<w.descendant_count;++j) {
+                const auto& c=w.descendants[j];
+                children+=founder_policy::protected_child(c,w.tick);
+                adults+=life_stage(c,w.tick)>=LifeStage::adult;
+                inside+=founder_policy::contains(s,c.x,c.y);
+            }
+            for(std::size_t j=0;j<w.pregnancy_count;++j)
+                founder_pregnancies+=w.pregnancies[j].parent1==1;
+            std::printf("%llu,%llu,%zu,%zu,%zu,%u,%zu,%zu,%zu,%zu,%zu\n",
                 static_cast<unsigned long long>(seed),
                 static_cast<unsigned long long>(w.tick),
                 static_cast<std::size_t>(w.descendant_count),
                 static_cast<std::size_t>(w.archive_count),
                 static_cast<std::size_t>(w.pregnancy_count),
-                static_cast<unsigned>(s.phase));
+                static_cast<unsigned>(s.phase),children,adults,inside,
+                founder_pregnancies,w.pregnancy_count-founder_pregnancies);
             std::fflush(stdout);
         }
     }
