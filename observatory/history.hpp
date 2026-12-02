@@ -22,6 +22,28 @@ inline constexpr const char* pixel_of_year_blocker =
 
 // Stable gap identifiers. The website may display these as unavailable.
 // It must not replace any of them with a zero, a story, or an inferred event.
+inline constexpr std::array<const char*, 6> technology_unsupported{{
+    "technology_level_on_emitted_event",
+    "technology_costs_on_emitted_event",
+    "technology_effects_on_emitted_event",
+    "technology_contributor_lists",
+    "knowledge_loss_events",
+    "knowledge_rediscovery_events",
+}};
+inline constexpr std::array<const char*, 5> catastrophe_unsupported{{
+    "catastrophe_casualties",
+    "catastrophe_duration",
+    "catastrophe_survivors",
+    "catastrophe_knowledge_loss",
+    "catastrophe_recovery",
+}};
+inline constexpr std::array<const char*, 4> pixel_unsupported{{
+    "personality_change_events",
+    "career_history",
+    "skill_history",
+    "mortal_attribute_scores",
+}};
+
 inline constexpr std::array<const char*, 24> engine_gaps{{
     "personality_change_events",
     "career_history",
