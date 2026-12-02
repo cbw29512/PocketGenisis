@@ -1,6 +1,7 @@
 name: Checkpoint safety
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   workflow_dispatch:
     inputs:
       cases:
@@ -15,9 +16,13 @@ permissions:
   contents: read
 concurrency:
   group: checkpoint-safety-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
+  plan:
+    uses: ./.github/workflows/qualification-plan.yml
   mutation:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
     strategy:
       fail-fast: false
       matrix:
@@ -51,3 +56,33 @@ jobs:
         run: /tmp/checkpoint-mutation 100000 "$((SEED + 100000))"
       - name: Check new-world entropy paths (source-level only)
         run: python3 audit/p0_repro/p0_03_fixed_device_seed.py .
+  qualification:
+    name: Checkpoint qualification
+    if: always()
+    needs: [plan, mutation]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require actual success for full qualification
+        env:
+          PLAN: ${{ needs.plan.result }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          MUTATION: ${{ needs.mutation.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$PLAN" != success ]]; then
+            echo "::error::Qualification planning failed"
+            exit 1
+          fi
+          case "$MODE" in
+            full)
+              test "$MUTATION" = success
+              ;;
+            docs-only)
+              echo "Documentation-only change: no engine qualification claimed"
+              ;;
+            draft)
+              echo "::error::Draft PR is not qualified; mark ready for review to run all checks"
+              exit 1
+              ;;
+            *) echo "::error::Unknown qualification mode"; exit 1 ;;
+          esac
