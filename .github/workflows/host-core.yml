@@ -13,5 +13,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify CI qualification selection
+        run: python3 -m unittest discover -s tests -p test_ci_qualification.py
       - name: Compile and test portable simulation
         run: bash scripts/test-host.sh
+  golden-horizon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 25-year persistable and Elecrow digests
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic \
+            -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined \
+            -Icore tests/horizon/persistable_horizon_test.cpp -o /tmp/persistable-horizon
+          /tmp/persistable-horizon
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic \
+            -fsanitize=undefined -fno-sanitize-recover=undefined \
+            -Icore tests/horizon/elecrow_horizon_test.cpp -o /tmp/elecrow-horizon
+          /tmp/elecrow-horizon

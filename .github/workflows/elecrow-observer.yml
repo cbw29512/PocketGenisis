@@ -1,6 +1,7 @@
 name: Elecrow observer build
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   workflow_dispatch:
 permissions:
   contents: read
@@ -8,18 +9,20 @@ concurrency:
   group: elecrow-observer-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  plan:
+    uses: ./.github/workflows/qualification-plan.yml
   genesis-trial:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/setup-elecrow
         with:
-          python-version: '3.11'
-      - name: Install PlatformIO
-        run: python -m pip install platformio==6.1.18
+          environment: elecrow_s3_genesis_trial
       - name: Compile integrated trial (no upload)
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_genesis_trial -v
       - name: Stage verified build outputs
         run: |
@@ -35,26 +38,58 @@ jobs:
           path: trial-firmware/
           if-no-files-found: error
   firmware:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
+    strategy:
+      fail-fast: false
+      matrix:
+        environment:
+          - elecrow_s3_civilization_calibrated
+          - elecrow_s3_civilization_beta
+          - elecrow_s3_persistent_observer
+          - elecrow_s3_infant_care_observer
+          - elecrow_s3_stone_tool_observer
+          - elecrow_s3_upkeep_observer
     runs-on: ubuntu-latest
-    # Six cold PlatformIO environments exceeded the previous job budget.
-    # Preserve every compile gate; keep a bounded limit for stalled builds.
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/setup-elecrow
         with:
-          python-version: '3.11'
-      - name: Install PlatformIO
-        run: python -m pip install platformio==6.1.18
-      - name: Compile calibrated civilization beta (no upload)
-        run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_civilization_calibrated
-      - name: Compile combined civilization beta (no upload)
-        run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_civilization_beta
-      - name: Compile persistent observer (no upload)
-        run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_persistent_observer
-      - name: Compile opt-in infant care observer (no upload)
-        run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_infant_care_observer
-      - name: Compile isolated stone tool benefit observer (no upload)
-        run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_stone_tool_observer
-      - name: Compile isolated building upkeep observer (no upload)
-        run: python -m platformio run -d benchmarks/elecrow -e elecrow_s3_upkeep_observer
+          environment: ${{ matrix.environment }}
+      - name: Compile firmware (no upload)
+        env:
+          PIO_ENV: ${{ matrix.environment }}
+        run: python -m platformio run -d benchmarks/elecrow -e "$PIO_ENV"
+  qualification:
+    name: Elecrow qualification
+    if: always()
+    needs: [plan, firmware, genesis-trial]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require actual success for full qualification
+        env:
+          PLAN: ${{ needs.plan.result }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          FIRMWARE: ${{ needs.firmware.result }}
+          GENESIS_TRIAL: ${{ needs.genesis-trial.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$PLAN" != success ]]; then
+            echo "::error::Qualification planning failed"
+            exit 1
+          fi
+          case "$MODE" in
+            full)
+              test "$FIRMWARE" = success
+              test "$GENESIS_TRIAL" = success
+              ;;
+            docs-only)
+              echo "Documentation-only change: no engine qualification claimed"
+              ;;
+            draft)
+              echo "::error::Draft PR is not qualified; mark ready for review to run all checks"
+              exit 1
+              ;;
+            *) echo "::error::Unknown qualification mode"; exit 1 ;;
+          esac

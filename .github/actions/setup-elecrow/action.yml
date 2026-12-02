@@ -1,0 +1,40 @@
+name: Setup cached Elecrow toolchain
+description: Pin PlatformIO and restore compatible packages and native object cache
+inputs:
+  environment:
+    description: PlatformIO environment
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Install PlatformIO
+      shell: bash
+      run: python -m pip install platformio==6.1.18
+    - name: Identify cache inputs
+      id: identity
+      shell: bash
+      run: |
+        set -euo pipefail
+        echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+        echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+        echo "PLATFORMIO_BUILD_CACHE_DIR=$RUNNER_TEMP/pio-object-cache" >> "$GITHUB_ENV"
+    - name: Cache pinned platform packages
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.platformio/platforms
+          ~/.platformio/packages
+        key: pio-packages-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.identity.outputs.image }}-6.1.18-${{ hashFiles('benchmarks/elecrow/platformio.ini') }}
+    - name: Cache environment libraries
+      uses: actions/cache@v4
+      with:
+        path: benchmarks/elecrow/.pio/libdeps/${{ inputs.environment }}
+        key: pio-libraries-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.identity.outputs.image }}-6.1.18-${{ inputs.environment }}-${{ hashFiles('benchmarks/elecrow/platformio.ini') }}
+    - name: Cache native build objects for identical source tree
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/pio-object-cache
+        key: pio-objects-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.identity.outputs.image }}-6.1.18-${{ inputs.environment }}-${{ steps.identity.outputs.tree }}

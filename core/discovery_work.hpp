@@ -17,7 +17,12 @@ struct ReserveWork {
         // Both participants reserve discretionary time for a local lesson.
         // Do not force reunion or interrupt survival.
         if(next-state.last_teaching>=60&&other.health>=50&&
-           other.hunger<12&&other.thirst<12&&distance_between(c,other)<=2) {
+           other.hunger<12&&other.thirst<12&&
+#ifdef PG_D1000_RESEARCH_PROBE
+           c.x==other.x&&c.y==other.y) {
+#else
+           distance_between(c,other)<=2) {
+#endif
             for(unsigned i=0;i<2;++i) for(unsigned k=0;k<tech_count;++k) {
                 const auto tech=static_cast<Tech>(k);
                 if((state.known[1-i]&tech_bit(tech))&&eligible(state.known[i],tech)) return true;
@@ -26,7 +31,7 @@ struct ReserveWork {
         if(next-state.last_opportunity<cadence) return false;
         const auto& tile=w.tiles[std::size_t(c.y)*width+c.x];
         for(unsigned k=0;k<tech_count;++k)
-            if(eligible(state.known[owner],static_cast<Tech>(k))&&affordable(tile,rules[k])) return true;
+            if(research_eligible(state,owner,static_cast<Tech>(k),next)&&affordable(tile,rules[k])) return true;
         return false;
     }
 };

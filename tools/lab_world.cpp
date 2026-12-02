@@ -77,7 +77,7 @@ int main(int argc,char** argv){
         std::size_t peak=2;
         row(sim->state(),seed,peak,"start");
         while(sim->state().world.tick<end){
-            if(!sim->step(cadence))throw std::runtime_error("step failed at "+std::to_string(sim->state().world.tick));
+            if(!world_step::step(*sim,cadence))throw std::runtime_error("step failed at "+std::to_string(sim->state().world.tick));
             const auto& s=sim->state();
             if(evidence)evidence->step(*sim);
             peak=std::max(peak,s.world.descendant_count+2);

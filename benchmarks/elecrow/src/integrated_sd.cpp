@@ -288,13 +288,13 @@ void loop(){
             // Bounded batches keep touch and real-time autosave responsive.
             for(unsigned n=0;n<4&&pacer.due(esp_timer_get_time(),display.ticks_per_second());++n){
                 const auto step_begin=esp_timer_get_time();
-                if(!sim->step(cadence))throw std::runtime_error("simulation step failed");
+                if(!genesis::world_step::step(*sim,cadence))throw std::runtime_error("simulation step failed");
                 performance.step(esp_timer_get_time()-step_begin);
             }
 #else
             auto now=now_ms();
             if(now>=next_tick_ms){
-                if(!sim->step(cadence))throw std::runtime_error("simulation step failed");
+                if(!genesis::world_step::step(*sim,cadence))throw std::runtime_error("simulation step failed");
                 next_tick_ms=now+1000;
             }
 #endif

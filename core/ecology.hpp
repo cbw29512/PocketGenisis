@@ -51,19 +51,20 @@ namespace detail {
 // Existing callers retain their original behavior; disposable tests may opt in.
 template<class Validate,class Observe,class Work=NoDiscretionaryWork,
          class Food=NoReserveFood,class Recovery=NoRecoveryBonus,
-         class Renewal=NaturalFoodRenewal,class OldAge=ExistingOldAge>
+         class Renewal=NaturalFoodRenewal,class OldAge=ExistingOldAge,
+         class ParentAdmission=LegacyParentAdmission>
 inline bool step_world_observed(World& w,Production& produced,const Validate& validate,
                                 const Observe& observe,const Work& work={},const Food& reserve_food={},
                                 const Recovery& recovery={},const Renewal& renewal={},
-                                const OldAge& old_age={}) noexcept {
+                                const OldAge& old_age={},const ParentAdmission& admit={},bool protect_watchers=false) noexcept {
     produced={};
-    if(!step_survival_checked(w,validate,work,reserve_food)) return false;
+    if(!step_survival_checked(w,validate,work,reserve_food,protect_watchers)) return false;
     observe(TickPhase::survival);
-    advance_diseases(w);
+    advance_diseases(w,protect_watchers);
     observe(TickPhase::disease);
-    update_mortality(w,recovery,old_age);
+    update_mortality(w,recovery,old_age,protect_watchers);
     observe(TickPhase::mortality);
-    update_lifecycle(w);
+    update_lifecycle(w,admit,protect_watchers);
     observe(TickPhase::lifecycle);
     if(w.tick%60!=0) {observe(TickPhase::renewal);return true;}
     renew_natural_stocks(w,produced,renewal);
@@ -75,7 +76,5 @@ inline bool step_world_checked(World& w,Production& produced,const Validate& val
     return step_world_observed(w,produced,validate,[](TickPhase) noexcept {});
 }
 } // namespace detail
-inline bool step_world(World& w,Production& produced) noexcept {
-    return detail::step_world_checked(w,produced,valid_population);
-}
 } // namespace genesis
+#include "world_step.hpp"

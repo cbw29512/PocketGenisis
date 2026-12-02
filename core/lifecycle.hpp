@@ -2,6 +2,7 @@
 #include "population.hpp"
 #include "parental_health.hpp"
 #include "parent_tiles.hpp"
+#include "garden_birth_traits.hpp"
 #ifdef PG_MORTAL_APTITUDE_PROBE
 #include "pixel_aptitude.hpp"
 #endif
@@ -32,7 +33,12 @@ inline bool age_allows_conception(const World& w,const Citizen& a,const Citizen&
     return age_fertility::passes(w.seed,w.tick,a.id,b.id,multiplier);
 }
 #endif
-inline void attempt_conception(World& w) noexcept {
+// Default admission preserves legacy replay. New rules can restrict parents.
+struct LegacyParentAdmission {
+    bool operator()(const Citizen&) const noexcept {return true;}
+};
+template<class Admission=LegacyParentAdmission>
+inline void attempt_conception(World& w,const Admission& admit={}) noexcept {
     if(w.tick%600) return;
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     if(w.tick) reproductive_drive::advance(w);
@@ -55,7 +61,7 @@ inline void attempt_conception(World& w) noexcept {
     const auto n=w.descendant_count+2;
     for(std::size_t i=0;i<n;++i) {
         const auto& c=active_at(w,i);
-        if(!busy[i]&&eligible_parent(c,w.tick)
+        if(!busy[i]&&admit(c)&&eligible_parent(c,w.tick)
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
            &&reproductive_drive::viable(w,c)
 #endif
@@ -96,7 +102,9 @@ inline void attempt_conception(World& w) noexcept {
                                            w.tick+gestation_ticks};
 #endif
 }
-inline void deliver(World& w,Citizen& a,Citizen& b) noexcept {
+// Explicit opt-in preserves legacy replay and checkpoint behavior.
+inline void deliver(World& w,Citizen& a,Citizen& b,bool garden_birth=false) noexcept {
+    const bool independent=garden_birth&&a.id==1&&b.id==2;
     // Parents are read from existing slots; fixed array never reallocates.
     auto& child=w.descendants[w.descendant_count++];
     child=Citizen{};
@@ -132,13 +140,42 @@ inline void deliver(World& w,Citizen& a,Citizen& b) noexcept {
         const int mean=(a.personality[i]+b.personality[i])/2;
         child.personality[i]=static_cast<std::uint8_t>(std::clamp(mean+static_cast<int>(roll)-10,0,100));
     }
+    if(independent) {
+        for(std::size_t i=0;i<child.personality.size();++i)
+            child.personality[i]=garden::birth_personality(w.seed,child.id,static_cast<unsigned>(i));
+#ifdef PG_INHERITED_ENDURANCE_PROBE
+        child.endurance=garden::birth_attribute(w.seed,child.id,capability::endurance_domain);
+#endif
+#ifdef PG_INHERITED_PERCEPTION_PROBE
+        child.perception=garden::birth_attribute(w.seed,child.id,capability::perception_domain);
+#endif
+#ifdef PG_INHERITED_CONSTITUTION_PROBE
+        child.constitution=garden::birth_attribute(w.seed,child.id,capability::constitution_domain);
+#endif
+#ifdef PG_INHERITED_STRENGTH_PROBE
+        child.strength=garden::birth_attribute(w.seed,child.id,capability::strength_domain);
+#endif
+#ifdef PG_INHERITED_INTELLIGENCE_PROBE
+        child.intelligence=garden::birth_attribute(w.seed,child.id,capability::intelligence_domain);
+#endif
+#ifdef PG_PARENTAL_DEVELOPMENT_PROBE
+        child.parental_aptitude={};
+#endif
+    }
     std::uint32_t roll{};
     w.streams[reproduction].bounded(21,roll);
     child.lifespan_years=static_cast<std::uint8_t>(60+roll);
-    inherit_resistance(w,child,a,b);
-    apply_birth_health(w,child,a,b);
-    // Child outcome uses pre-injury parental health; independent RNG afterward.
-    apply_parental_health(w,a,b);
+    if(independent) {
+        // Protected Garden delivery does not use Watcher biology.
+        for(std::size_t i=0;i<child.diseases.size();++i)
+            child.diseases[i].resistance=garden::birth_personality(
+                w.seed,child.id,100u+static_cast<unsigned>(i));
+    } else {
+        inherit_resistance(w,child,a,b);
+        apply_birth_health(w,child,a,b);
+        // Child outcome uses pre-injury parental health.
+        apply_parental_health(w,a,b);
+    }
     if(child.birth_outcome==BirthOutcome::fatal) {
         archive_death(w,child,DeathCause::childbirth);
         child=Citizen{};
@@ -164,7 +201,8 @@ inline Purpose adult_inclination(const Citizen& c,std::uint64_t seed) noexcept {
     return n<scores[aptitude::build]?Purpose::builder:Purpose::inventor;
 }
 #endif
-inline void update_lifecycle(World& w) noexcept {
+template<class Admission=LegacyParentAdmission>
+inline void update_lifecycle(World& w,const Admission& admit={},bool garden_birth=false) noexcept {
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
         if(c.purpose==Purpose::none&&life_stage(c,w.tick)>=LifeStage::adult)
@@ -186,7 +224,7 @@ inline void update_lifecycle(World& w) noexcept {
         } else if(w.tick==p.due_tick) {
             auto& a=sa<2?w.founders[sa]:w.descendants[sa-2];
             auto& b=sb<2?w.founders[sb]:w.descendants[sb-2];
-            deliver(w,a,b);
+            deliver(w,a,b,garden_birth);
             delivered=true;resolved=true;
         } else {
             w.pregnancies[write++]=p;
@@ -196,6 +234,6 @@ inline void update_lifecycle(World& w) noexcept {
     w.pregnancy_count=write;
     if(delivered) retire_parental_deaths(w);
     // Keep the existing one-roll-per-opportunity budget, even with many families.
-    if(!resolved) attempt_conception(w);
+    if(!resolved) attempt_conception(w,admit);
 }
 } // namespace genesis

@@ -5,7 +5,8 @@
 #error "Natural balance lab mortality requires an isolated disposable host profile"
 #endif
 #include "natural_balance_mortality.hpp"
-#elif defined(PG_ANNUAL_SENESCENCE_PROBE)
+#elif defined(PG_ELECROW_GENESIS_TRIAL) || defined(PG_ANNUAL_SENESCENCE_PROBE)
+#include "natural_balance_mortality.hpp"
 #include "senescence.hpp"
 #endif
 #ifdef PG_DEPRIVATION_CLOCK_PROBE
@@ -38,6 +39,10 @@ struct ExistingOldAge {
         
         return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
             ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
+#elif defined(PG_ELECROW_GENESIS_TRIAL)
+        // Match the Garden primitive baseline in the disposable device trial.
+        return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
+            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
 #elif defined(PG_ANNUAL_SENESCENCE_PROBE)
         return senescence::due(w.seed,c,w.tick);
 #else
@@ -47,7 +52,7 @@ struct ExistingOldAge {
 };
 template<class Recovery=NoRecoveryBonus,class OldAge=ExistingOldAge>
 inline void update_mortality(World& w,const Recovery& recovery={},
-                             const OldAge& old_age={}) noexcept {
+                             const OldAge& old_age={},bool protect_watchers=false) noexcept {
     // Apply an optional local recovery benefit only after real natural healing.
     auto heal=[&](Citizen& c,bool immortal) {
         const auto prior=c.health;
@@ -60,11 +65,16 @@ inline void update_mortality(World& w,const Recovery& recovery={},
         if(c.health>prior) recovery(c);
         return injury;
     };
-    for(auto& f:w.founders) heal(f,true);
+    if(!protect_watchers) for(auto& f:w.founders) heal(f,true);
     std::size_t write=0;
     const auto old_count=w.descendant_count;
     for(std::size_t i=0;i<old_count;++i) {
         auto& c=w.descendants[i];
+        if(founder_policy::protected_citizen(c,w.tick,protect_watchers)) {
+            if(write!=i) w.descendants[write]=c;
+            ++write;
+            continue;
+        }
         const bool disease_death=c.health==0;
         const auto injury=disease_death?DeathCause::disease:heal(c,false);
         const bool expired=c.health!=0&&old_age(w,c);

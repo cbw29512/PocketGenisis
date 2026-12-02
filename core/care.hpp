@@ -1,5 +1,6 @@
 #pragma once
 #include "population.hpp"
+#include "founder_policy.hpp"
 #include "survival_priority.hpp"
 #ifdef PG_AGE_NUTRITION_PROBE
 #include "age_nutrition.hpp"
@@ -111,9 +112,9 @@ inline bool care_window(const Citizen& adult,const Citizen& child,unsigned upcom
 #endif
 // Temporary local care, never a change to biological genealogy.
 inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
-                                        int radius,const CareRequests* requests=nullptr) noexcept {
+                                        int radius,const CareRequests* requests=nullptr,bool protect=false) noexcept {
     auto eligible=[&](const Citizen& c) {
-        return life_stage(c,w.tick)>=LifeStage::adult&&c.health>=50&&c.personality[2]>=50&&
+        return !founder_policy::protected_citizen(c,w.tick,protect)&&life_stage(c,w.tick)>=LifeStage::adult&&c.health>=50&&c.personality[2]>=50&&
 #ifdef PG_CARE_TRIAGE_PROBE
                care_window(c,child,1)&&
 #else
@@ -141,7 +142,7 @@ inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
     for(std::size_t i=0;i<w.descendant_count;++i) consider(w.descendants[i]);
     return best;
 }
-inline CareRequests prepare_care(World& w) noexcept {
+inline CareRequests prepare_care(World& w,bool protect=false) noexcept {
     CareRequests requests{};
 #ifdef PG_INFANT_CARE_PROBE
     // Accrue exactly once, then rank dependents by low health and severe need.
@@ -150,6 +151,7 @@ inline CareRequests prepare_care(World& w) noexcept {
     std::size_t count=0;
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
+        if(founder_policy::protected_child(c,w.tick)&&protect)continue;
         const auto stage=life_stage(c,w.tick);
 #ifdef PG_FAMILY_PROVISIONING_PROBE
         if(stage!=LifeStage::infant&&stage!=LifeStage::child)continue;
@@ -176,7 +178,7 @@ inline CareRequests prepare_care(World& w) noexcept {
         bool assigned=false;
         for(auto id:{c.parent1,c.parent2}){
             const auto* p=live_citizen(w,id);const auto slot=live_slot(w,id);
-            if(p&&distance_between(*p,c)<=1&&!requests[slot]&&
+            if(p&&!founder_policy::protected_citizen(*p,w.tick,protect)&&distance_between(*p,c)<=1&&!requests[slot]&&
                #ifdef PG_CARE_TRIAGE_PROBE
                care_window(*p,c,1)){
 #else
@@ -187,19 +189,20 @@ inline CareRequests prepare_care(World& w) noexcept {
             }
         }
         if(!assigned)
-            if(const auto* carer=local_orphan_carer(w,c,1,&requests))
+            if(const auto* carer=local_orphan_carer(w,c,1,&requests,protect))
                 requests[live_slot(w,carer->id)]=static_cast<std::uint16_t>(i+1);
     }
 #else
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
+        if(founder_policy::protected_child(c,w.tick)&&protect)continue;
         if(life_stage(c,w.tick)!=LifeStage::infant) continue;
         accrue_needs(c,w.tick);
         if(!urgent_need(c)) continue;
         for(auto id:{c.parent1,c.parent2}) {
             const auto* p=live_citizen(w,id);
             const auto slot=live_slot(w,id);
-            if(p&&distance_between(*p,c)<=1&&!requests[slot]
+            if(p&&!founder_policy::protected_citizen(*p,w.tick,protect)&&distance_between(*p,c)<=1&&!requests[slot]
 #ifdef PG_INFANT_CARE_PROBE
                // A parent who cannot act this tick must not block other care.
                &&p->health>=50&&p->hunger<11&&p->thirst<11
@@ -212,6 +215,7 @@ inline CareRequests prepare_care(World& w) noexcept {
     // for remaining local adult actions, in ascending infant ID order.
     for(std::size_t i=0;i<w.descendant_count;++i) {
         const auto& c=w.descendants[i];
+        if(founder_policy::protected_child(c,w.tick)&&protect)continue;
         if(life_stage(c,w.tick)!=LifeStage::infant||!urgent_need(c)) continue;
 #ifdef PG_INFANT_CARE_PROBE
         // Community help is temporary, not adoption. If neither parent is
@@ -221,7 +225,7 @@ inline CareRequests prepare_care(World& w) noexcept {
 #else
         if(live_citizen(w,c.parent1)||live_citizen(w,c.parent2))continue;
 #endif
-        if(const auto* carer=local_orphan_carer(w,c,1,&requests))
+        if(const auto* carer=local_orphan_carer(w,c,1,&requests,protect))
             requests[live_slot(w,carer->id)]=static_cast<std::uint16_t>(i+1);
     }
 #endif
