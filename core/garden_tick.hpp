@@ -3,6 +3,29 @@
 #include "ecology.hpp"
 
 namespace genesis::garden {
+// A recovery cohort is unnecessary while at least two mortal citizens
+// can reach or remain in reproductive adulthood. Temporary hunger is
+// not a reason to intervene in natural population decline.
+inline bool has_reproductive_future(const World& w) noexcept {
+    std::size_t candidates=0;
+    for(std::size_t i=0;i<w.descendant_count;++i) {
+        const auto& c=w.descendants[i];
+        if(c.health&&life_stage(c,w.tick)<LifeStage::elder&&++candidates>=2)
+            return true;
+    }
+    return false;
+}
+// The sanctuary is not an ordinary settlement or gathering location.
+inline void enforce_boundary(World& w,const founder_policy::Sanctuary& s) noexcept {
+    for(std::size_t i=0;i<w.descendant_count;++i) {
+        auto& c=w.descendants[i];
+        if(founder_policy::protected_child(c,w.tick)) {
+            if(!founder_policy::contains(s,c.x,c.y)) {c.x=s.x;c.y=s.y;}
+        } else if(founder_policy::contains(s,c.x,c.y)) {
+            c.x=s.columns;c.action=Action::move;
+        }
+    }
+}
 // Lab-only policy: explicit cohort size; no hidden population floor.
 // Production viability and persistent phase require separate qualification.
 inline bool step(World& w,founder_policy::Sanctuary& s,Production& p,
@@ -12,35 +35,16 @@ inline bool step(World& w,founder_policy::Sanctuary& s,Production& p,
        w.tick==std::numeric_limits<std::uint64_t>::max()) return false;
     for(const auto& f:w.founders)
         if(!founder_policy::contains(s,f.x,f.y))return false;
-    // Departure is an explicit boundary transfer, before ordinary survival.
-    for(std::size_t i=0;i<w.descendant_count;++i) {
-        auto& c=w.descendants[i];
-        if(c.parent1==1&&c.parent2==2&&
-           life_stage(c,w.tick)>=LifeStage::adult&&
-           founder_policy::contains(s,c.x,c.y)) {
-            c.x=s.columns;
-            c.action=Action::move;
-        }
-    }
+    enforce_boundary(w,s);
     if(!detail::step_world_observed(w,p,valid_population,
         [](TickPhase) noexcept {},NoDiscretionaryWork{},NoReserveFood{},
         NoRecoveryBonus{},NaturalFoodRenewal{},ExistingOldAge{},
         founder_policy::MortalParentAdmission{},true))return false;
-    // Transfer newly mature children at the same tick as adulthood.
-    for(std::size_t i=0;i<w.descendant_count;++i) {
-        auto& c=w.descendants[i];
-        if(c.parent1==1&&c.parent2==2&&
-           life_stage(c,w.tick)>=LifeStage::adult&&
-           founder_policy::contains(s,c.x,c.y)) {
-            c.x=s.columns;
-            c.action=Action::move;
-        }
-    }
-    // Conservative lab restart only on complete mortal extinction.
-    if(s.phase==founder_policy::Phase::observing&&!w.descendant_count)
+    enforce_boundary(w,s);
+    if(s.phase==founder_policy::Phase::observing&&!has_reproductive_future(w))
         s.phase=founder_policy::Phase::repopulating;
     if(s.phase!=founder_policy::Phase::observing) {
-        if(w.descendant_count>=cohort)s.phase=founder_policy::Phase::observing;
+        if(w.descendant_count>=cohort&&has_reproductive_future(w))s.phase=founder_policy::Phase::observing;
         else if(w.tick%600==0)(void)schedule_founder_gestation(w,s);
     }
     return true;
