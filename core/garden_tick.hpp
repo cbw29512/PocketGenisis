@@ -1,8 +1,17 @@
 #pragma once
 #include "garden_repopulation.hpp"
 #include "ecology.hpp"
+#include "natural_balance_mortality.hpp"
 
 namespace genesis::garden {
+// Use the existing birthday hazard rather than a predetermined death age.
+// Primitive median remains provisional until local technology is wired.
+struct GardenOldAge {
+    bool operator()(const World& w,const Citizen& c) const noexcept {
+        return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
+            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
+    }
+};
 // A recovery cohort is unnecessary while at least two mortal citizens
 // can reach or remain in reproductive adulthood. Temporary hunger is
 // not a reason to intervene in natural population decline.
@@ -38,7 +47,7 @@ inline bool step(World& w,founder_policy::Sanctuary& s,Production& p,
     enforce_boundary(w,s);
     if(!detail::step_world_observed(w,p,valid_population,
         [](TickPhase) noexcept {},NoDiscretionaryWork{},NoReserveFood{},
-        NoRecoveryBonus{},NaturalFoodRenewal{},ExistingOldAge{},
+        NoRecoveryBonus{},NaturalFoodRenewal{},GardenOldAge{},
         founder_policy::MortalParentAdmission{},true))return false;
     enforce_boundary(w,s);
     if(s.phase==founder_policy::Phase::observing&&!has_reproductive_future(w))
