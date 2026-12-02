@@ -1,6 +1,6 @@
 #include "../../core/annual_research.hpp"
 #include <iostream>
-using namespace genesis::research;
+using namespace genesis::annual_research;
 int main() {
     const genesis::probability::ResearchInput paid{5000,0,1,true,true};
     auto unpaid=paid; unpaid.work_paid=false;
