@@ -165,10 +165,17 @@ inline void deliver(World& w,Citizen& a,Citizen& b,bool garden_birth=false) noex
     std::uint32_t roll{};
     w.streams[reproduction].bounded(21,roll);
     child.lifespan_years=static_cast<std::uint8_t>(60+roll);
-    inherit_resistance(w,child,a,b);
-    apply_birth_health(w,child,a,b);
-    // Child outcome uses pre-injury parental health; independent RNG afterward.
-    apply_parental_health(w,a,b);
+    if(independent) {
+        // Protected Garden delivery does not use Watcher biology.
+        for(std::size_t i=0;i<child.diseases.size();++i)
+            child.diseases[i].resistance=garden::birth_personality(
+                w.seed,child.id,100u+static_cast<unsigned>(i));
+    } else {
+        inherit_resistance(w,child,a,b);
+        apply_birth_health(w,child,a,b);
+        // Child outcome uses pre-injury parental health.
+        apply_parental_health(w,a,b);
+    }
     if(child.birth_outcome==BirthOutcome::fatal) {
         archive_death(w,child,DeathCause::childbirth);
         child=Citizen{};
