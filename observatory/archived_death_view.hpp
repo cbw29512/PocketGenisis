@@ -52,6 +52,15 @@ public:
     std::size_t resident_count() const noexcept {
         return source_.data.simulation->state().world.archive_count;
     }
+    std::uint64_t next_pixel_id() const noexcept {
+        return source_.data.simulation->state().world.next_citizen_id;
+    }
+    // Copy living state; no mutable pointer to the engine escapes.
+    std::optional<Citizen> living(std::uint64_t id) const {
+        const auto& w = source_.data.simulation->state().world;
+        if (const auto* c = live_citizen(w, id)) return *c;
+        return std::nullopt;
+    }
     // A bounded lookup; copy the disk index's borrowed row before returning.
     // Missing death evidence is not proof that a Pixel never existed.
     std::optional<DeathEvidence> find(std::uint64_t id) const {

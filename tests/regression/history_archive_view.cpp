@@ -1,4 +1,4 @@
-#include "../../observatory/archived_death_view.hpp"
+#include "../../observatory/biography_snapshot.hpp"
 #include <filesystem>
 #include <iostream>
 #include <memory>
@@ -88,6 +88,27 @@ int main() {
               first->record.death_tick == w.archive[0].death_tick &&
               first->record.cause == DeathCause::dehydration, "death evidence preserved by value");
         check(!view.find(68) && !view.find(69), "no fabricated death for living or unissued identity");
+        const auto dead_bio = observatory::biography(view, 3);
+        const auto live_bio = observatory::biography(view, 68);
+        check(dead_bio && dead_bio->death_tick && live_bio && !live_bio->death_tick &&
+              live_bio->citizen.parent1 == 3, "living and deceased biography evidence");
+        const auto children = observatory::direct_children(view, 3);
+        check(children.complete && children.ids == std::vector<std::uint64_t>{68},
+              "retired parent retains living child link");
+        const auto founders = observatory::direct_children(view, 1);
+        check(founders.complete && founders.ids.size() == 65,
+              "founder children include resident and retired deaths");
+        check(observatory::direct_children(view, 3, 68).ids.empty(),
+              "completed cursor does not duplicate children");
+        const auto json = observatory::biography_json(view, 3);
+        check(json && json->find("\"child_ids\":[\"68\"]") != std::string::npos &&
+              json->find("\"evidence_source\":\"committed_archive\"") != std::string::npos &&
+              json->find("\"history_incomplete\":true") != std::string::npos &&
+              json->find("\"display_name\":null") != std::string::npos &&
+              json->find("\"all_time\":false") != std::string::npos,
+              "snapshot JSON preserves evidence and honest gaps");
+        check(!observatory::biography_json(view, 69), "unissued biography unavailable");
+        std::cout << "PASS biography snapshot: living child of retired parent, bounded genealogy, honest gaps\n";
         entropy[0] = 43;
         const auto foreign = storage::identity_manifest::encode(id::make(entropy, 123, false));
         reject([&]{ArchivedDeathView::open(dir.dir, foreign);}, "foreign UUID refused");
