@@ -45,7 +45,13 @@ inline bool step(World& w,founder_policy::Sanctuary& s,Production& p,
         s.phase=founder_policy::Phase::repopulating;
     if(s.phase!=founder_policy::Phase::observing) {
         if(w.descendant_count>=cohort&&has_reproductive_future(w))s.phase=founder_policy::Phase::observing;
-        else if(w.tick%600==0)(void)schedule_founder_gestation(w,s);
+        else if(w.tick%600==0) {
+            const auto result=schedule_founder_gestation(w,s);
+            // Busy is normal while a Watcher pregnancy is underway.
+            // Capacity exhaustion must not masquerade as successful recovery.
+            if(result!=ScheduleResult::scheduled&&result!=ScheduleResult::busy)
+                return false;
+        }
     }
     return true;
 }
