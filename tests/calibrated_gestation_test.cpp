@@ -22,7 +22,7 @@ int main(){
         w.founders[1].x=w.founders[0].x;w.founders[1].y=w.founders[0].y;
         auto& tile=w.tiles[construction::location(w.founders[0])];
         tile.food=100;tile.water=100;
-        s->cadence=60;
+        s->cadence=60;s->laws=world_step::persistable_laws(s->cadence);
         // Use the real conception transaction with bounded deterministic
         // opportunities. No fabricated due date or injected infant.
         for(unsigned i=1;i<=100&&!w.pregnancy_count;++i){

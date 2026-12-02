@@ -30,7 +30,7 @@ int main(){
         check(sim->create(42),"initial world admitted");
         auto state=std::make_unique<integrated::State>(sim->state());
         auto& w=state->world;
-        state->cadence=60;w.tick=25*ticks_per_year;
+        state->cadence=60;state->laws=world_step::persistable_laws(state->cadence);w.tick=25*ticks_per_year;
         const auto adult=20*ticks_per_year;
         FixtureIndex index{w.seed,{}};
         // These are explicit test fixtures, not naturally simulated births.

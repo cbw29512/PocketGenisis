@@ -13,7 +13,7 @@ int main(){
         check(sim->create(42),"create");
         auto s=std::make_unique<integrated::State>(sim->state());
         auto& w=s->world;auto& homes=s->residences;
-        w.tick=20*ticks_per_year+41;s->cadence=60;
+        w.tick=20*ticks_per_year+41;s->cadence=60;s->laws=world_step::persistable_laws(s->cadence);
         auto& a=w.founders[0];auto& b=w.founders[1];
         const auto k=unsigned(construction::hut);
         const auto tile=construction::location(a);
