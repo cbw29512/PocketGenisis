@@ -1,0 +1,382 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pocketgenesis.history.v1",
+  "title": "Pocket Genesis historical observatory archive v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "schema_id",
+    "binding",
+    "coverage",
+    "apocalypse",
+    "engine_gaps",
+    "census",
+    "events",
+    "pixels",
+    "hall_of_fame"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "schema_id": { "const": "pocketgenesis.history.v1" },
+    "binding": { "$ref": "#/$defs/binding" },
+    "coverage": { "$ref": "#/$defs/coverage" },
+    "apocalypse": { "$ref": "#/$defs/apocalypse" },
+    "engine_gaps": {
+      "type": "array",
+      "minItems": 24,
+      "maxItems": 24,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "census": { "$ref": "#/$defs/census" },
+    "events": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/event" }
+    },
+    "pixels": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/pixel" }
+    },
+    "hall_of_fame": { "$ref": "#/$defs/hall" }
+  },
+  "$defs": {
+    "uint": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["world_id", "seed", "rules_label", "world_kind"],
+      "properties": {
+        "world_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "seed": { "$ref": "#/$defs/uint" },
+        "rules_label": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "world_kind": { "const": "experimental" }
+      }
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "detail", "tick", "first_id", "last_id"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string" },
+        "tick": { "$ref": "#/$defs/uint" },
+        "first_id": { "$ref": "#/$defs/uint" },
+        "last_id": { "$ref": "#/$defs/uint" }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attached_tick",
+        "through_tick",
+        "ticks_per_year",
+        "continuous_from_founding",
+        "history_scope",
+        "all_time",
+        "gaps"
+      ],
+      "properties": {
+        "attached_tick": { "$ref": "#/$defs/uint" },
+        "through_tick": { "$ref": "#/$defs/uint" },
+        "ticks_per_year": { "const": "43200" },
+        "continuous_from_founding": { "type": "boolean" },
+        "history_scope": {
+          "enum": ["continuous_from_founding", "resident_and_observed", "unavailable"]
+        },
+        "all_time": { "const": false },
+        "gaps": { "type": "array", "items": { "$ref": "#/$defs/gap" } }
+      }
+    },
+    "apocalypse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "blocker"],
+      "properties": {
+        "status": { "const": "not_emitted_by_engine" },
+        "blocker": { "type": "string", "minLength": 1 }
+      }
+    },
+    "census": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "classification"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "classification": { "const": "census" },
+        "reason": { "type": "string" },
+        "tick": { "$ref": "#/$defs/uint" },
+        "living_mortals": { "$ref": "#/$defs/uint" },
+        "resident_death_records": { "$ref": "#/$defs/uint" },
+        "founders_alive": { "$ref": "#/$defs/uint" },
+        "zero_living_mortals": { "type": "boolean" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "available": { "const": true } }, "required": ["available"] },
+          "then": {
+            "required": ["tick", "living_mortals", "resident_death_records", "founders_alive", "zero_living_mortals"]
+          }
+        },
+        {
+          "if": { "properties": { "available": { "const": false } }, "required": ["available"] },
+          "then": { "required": ["reason"], "not": { "required": ["living_mortals"] } }
+        }
+      ]
+    },
+    "personality": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": { "type": "integer", "minimum": 0, "maximum": 100 }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ordinal",
+        "category",
+        "kind",
+        "tick",
+        "subject_id",
+        "source",
+        "capture",
+        "parent_ids",
+        "birth_tick",
+        "death_cause",
+        "fatal_at_birth",
+        "personality_at_capture",
+        "purpose_at_capture",
+        "x",
+        "y",
+        "technology_index",
+        "technology_name",
+        "building_kind",
+        "building_name",
+        "tile",
+        "meteoritic_iron_delivered",
+        "food_lost",
+        "wood_lost",
+        "unsupported"
+      ],
+      "properties": {
+        "ordinal": { "$ref": "#/$defs/uint" },
+        "category": {
+          "enum": [
+            "founder_identity",
+            "pixel_birth",
+            "pixel_death",
+            "technology",
+            "construction",
+            "catastrophe"
+          ]
+        },
+        "kind": { "type": "string", "minLength": 1 },
+        "tick": { "$ref": "#/$defs/uint" },
+        "subject_id": { "$ref": "#/$defs/uint" },
+        "source": {
+          "enum": [
+            "world.founders",
+            "world.descendants",
+            "world.archive",
+            "discovery.event",
+            "construction.event",
+            "exceptional.event"
+          ]
+        },
+        "capture": { "enum": ["live", "attachment_resident_tail"] },
+        "parent_ids": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/uint" },
+          "maxItems": 2
+        },
+        "birth_tick": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "death_cause": {
+          "anyOf": [
+            {
+              "enum": [
+                "starvation",
+                "dehydration",
+                "old_age",
+                "childbirth",
+                "disease",
+                "parental_childbirth"
+              ]
+            },
+            { "type": "null" }
+          ]
+        },
+        "fatal_at_birth": { "type": "boolean" },
+        "personality_at_capture": {
+          "anyOf": [{ "$ref": "#/$defs/personality" }, { "type": "null" }]
+        },
+        "purpose_at_capture": {
+          "anyOf": [
+            { "enum": ["none", "gatherer", "builder", "inventor"] },
+            { "type": "null" }
+          ]
+        },
+        "x": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "y": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "technology_index": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "technology_name": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "building_kind": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "building_name": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "tile": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "meteoritic_iron_delivered": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "food_lost": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "wood_lost": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "unsupported": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "pixel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pixel_id",
+        "founder",
+        "parent_ids",
+        "birth_tick",
+        "birth_event",
+        "death_tick",
+        "death_cause",
+        "death_event",
+        "fatal_at_birth",
+        "survival",
+        "display_name",
+        "name_status",
+        "history_incomplete",
+        "snapshot_tick",
+        "purpose_at_last_observation",
+        "personality_at_first_capture",
+        "personality_first_tick",
+        "personality_at_last_observation",
+        "personality_last_tick",
+        "location_at_last_observation",
+        "unsupported"
+      ],
+      "properties": {
+        "pixel_id": { "$ref": "#/$defs/uint" },
+        "founder": { "type": "boolean" },
+        "parent_ids": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "$ref": "#/$defs/uint" }
+        },
+        "birth_tick": { "$ref": "#/$defs/uint" },
+        "birth_event": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "death_tick": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "death_cause": {
+          "anyOf": [
+            {
+              "enum": [
+                "starvation",
+                "dehydration",
+                "old_age",
+                "childbirth",
+                "disease",
+                "parental_childbirth"
+              ]
+            },
+            { "type": "null" }
+          ]
+        },
+        "death_event": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "fatal_at_birth": { "type": "boolean" },
+        "survival": {
+          "enum": ["alive_at_last_observation", "deceased"]
+        },
+        "display_name": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "name_status": { "enum": ["name_v1", "unavailable"] },
+        "history_incomplete": { "type": "boolean" },
+        "snapshot_tick": { "$ref": "#/$defs/uint" },
+        "purpose_at_last_observation": {
+          "anyOf": [
+            { "enum": ["none", "gatherer", "builder", "inventor"] },
+            { "type": "null" }
+          ]
+        },
+        "personality_at_first_capture": {
+          "anyOf": [{ "$ref": "#/$defs/personality" }, { "type": "null" }]
+        },
+        "personality_first_tick": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "personality_at_last_observation": {
+          "anyOf": [{ "$ref": "#/$defs/personality" }, { "type": "null" }]
+        },
+        "personality_last_tick": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "location_at_last_observation": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y"],
+              "properties": {
+                "x": { "$ref": "#/$defs/uint" },
+                "y": { "$ref": "#/$defs/uint" }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "unsupported": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "hall_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "pixel_id",
+        "display_name",
+        "event_tick",
+        "age_ticks",
+        "achievement",
+        "evidence_ordinal",
+        "evidence_source"
+      ],
+      "properties": {
+        "category": {
+          "enum": ["first_discovery", "oldest_living_mortal", "longest_completed_lifespan"]
+        },
+        "pixel_id": { "$ref": "#/$defs/uint" },
+        "display_name": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "event_tick": { "$ref": "#/$defs/uint" },
+        "age_ticks": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "achievement": { "type": "string", "minLength": 1 },
+        "evidence_ordinal": { "anyOf": [{ "$ref": "#/$defs/uint" }, { "type": "null" }] },
+        "evidence_source": { "type": "string", "minLength": 1 }
+      }
+    },
+    "hall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "all_time", "history_scope", "entries", "unavailable"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "all_time": { "const": false },
+        "history_scope": {
+          "enum": ["continuous_from_founding", "resident_and_observed", "unavailable"]
+        },
+        "error": { "type": "string" },
+        "entries": { "type": "array", "items": { "$ref": "#/$defs/hall_entry" } },
+        "unavailable": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["category", "reason"],
+            "properties": {
+              "category": { "type": "string", "minLength": 1 },
+              "reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}
