@@ -3,6 +3,18 @@
 #include "population.hpp"
 
 namespace genesis::garden {
+// Explicit new-world creation only. Reject invalid geometry before mutation.
+// Legacy founder fields remain until the Watcher state/validator is qualified.
+inline bool initialize_garden_world(World& w,std::uint64_t seed,
+                                    const founder_policy::Sanctuary& s) noexcept {
+    if(!founder_policy::valid(s)||s.x!=0||s.y!=0||
+       s.phase!=founder_policy::Phase::founding) return false;
+    initialize(w,seed);
+    w.founders[0].x=s.x;w.founders[0].y=s.y;
+    w.founders[1].x=s.x+(s.columns>1?1:0);w.founders[1].y=s.y;
+    return true;
+}
+
 // Caller supplies the approved phase; this primitive never selects a
 // population target, resets history, or silently starts a new world.
 enum class ScheduleResult { scheduled, invalid, observing, busy, capacity, off_cadence };
