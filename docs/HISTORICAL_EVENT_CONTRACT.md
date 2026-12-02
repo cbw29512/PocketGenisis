@@ -88,7 +88,7 @@ The website renders the versioned JSON document and nothing else. It has no form
 
 ## Engine-owner blockers
 
-The gap list in `observatory/history.hpp` is normative. Closing a gap requires an engine event or authoritative field with a versioned schema. The archive will not infer it. The identifiers are:
+The gap list in `observatory/history.hpp` is normative. Closing a gap requires an engine event or authoritative field with a versioned schema. The archive will not infer it. Status for each identifier is tracked in `docs/ENGINE_GAP_CHECKLIST.md`: a row flips from unavailable to recorded only when an additive contract stores an authoritative event, and sealed v1 documents stay readable. The identifiers are:
 
 `personality_change_events` `career_history` `skill_history` `mortal_attribute_scores` `technology_level_on_emitted_event` `technology_costs_on_emitted_event` `technology_effects_on_emitted_event` `technology_contributor_lists` `knowledge_loss_events` `knowledge_rediscovery_events` `apocalypse_or_collapse_events` `catastrophe_casualties` `catastrophe_duration` `catastrophe_survivors` `catastrophe_knowledge_loss` `catastrophe_recovery` `guardian_transition_events` `pregnancy_loss_events` `disease_events_on_integrated_observation` `durable_discovery_records_in_canonical_checkpoint` `world_uuid_in_authoritative_state` `pixel_of_year_ranking_rule` `disk_backed_all_time_aggregation` `external_retired_death_import`
 

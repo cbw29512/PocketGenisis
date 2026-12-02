@@ -63,7 +63,24 @@ public:
     const std::vector<Gap>& gaps() const noexcept { return gaps_; }
     const Census& census() const noexcept { return census_; }
     std::uint64_t cursor_tick() const noexcept { return cursor_tick_; }
+    std::uint64_t cursor_next() const noexcept { return cursor_next_; }
+    std::size_t cursor_archive() const noexcept { return cursor_archive_; }
     bool consistent_with(const World& world) const;
+
+    // Disk recovery uses this image. It is a copy of attested state, not a new event source.
+    struct Image {
+        WorldBinding binding;
+        Coverage coverage;
+        std::uint64_t cursor_tick{};
+        std::uint64_t cursor_next{3};
+        std::size_t cursor_archive{};
+        Census census;
+        std::vector<Event> events;
+        std::map<std::uint64_t, PixelRecord> pixels;
+        std::vector<Gap> gaps;
+    };
+    Image image() const;
+    static std::optional<Journal> restore(Image image);
 
 private:
     struct Snapshot {
@@ -472,6 +489,183 @@ inline bool Journal::consistent_with(const World& world) const {
             return false;
     }
     return true;
+}
+
+inline Journal::Image Journal::image() const {
+    return {binding_, coverage_, cursor_tick_, cursor_next_, cursor_archive_, census_, events_, pixels_, gaps_};
+}
+
+inline const char* canonical_source(std::string_view name) noexcept {
+    if (name == source_founders) return source_founders;
+    if (name == source_descendants) return source_descendants;
+    if (name == source_archive) return source_archive;
+    if (name == source_discovery) return source_discovery;
+    if (name == source_construction) return source_construction;
+    if (name == source_exceptional) return source_exceptional;
+    return nullptr;
+}
+
+template <std::size_t N>
+inline bool same_unsupported(const std::vector<const char*>& got,
+                             const std::array<const char*, N>& expected) noexcept {
+    if (got.size() != expected.size()) return false;
+    for (std::size_t i = 0; i < N; ++i) {
+        if (!got[i] || std::string_view(got[i]) != expected[i]) return false;
+    }
+    return true;
+}
+
+inline bool rebind_unsupported(Event& event) noexcept {
+    if (event.category == EventCategory::technology) {
+        if (!same_unsupported(event.unsupported, technology_unsupported)) return false;
+        event.unsupported.assign(technology_unsupported.begin(), technology_unsupported.end());
+        return true;
+    }
+    if (event.category == EventCategory::catastrophe) {
+        if (!same_unsupported(event.unsupported, catastrophe_unsupported)) return false;
+        event.unsupported.assign(catastrophe_unsupported.begin(), catastrophe_unsupported.end());
+        return true;
+    }
+    if (event.category == EventCategory::construction) return event.unsupported.empty();
+    if (!same_unsupported(event.unsupported, pixel_unsupported)) return false;
+    event.unsupported.assign(pixel_unsupported.begin(), pixel_unsupported.end());
+    return true;
+}
+
+inline bool known_gap(std::string_view code) noexcept {
+    return code == "attached_after_founding" || code == "observation_interval" || code == "birth_not_observed";
+}
+
+inline std::optional<Journal> Journal::restore(Image image) {
+    if (!valid_binding(image.binding) || image.coverage.ticks_per_year != ticks_per_year) return std::nullopt;
+    if (image.coverage.attached_tick > image.coverage.through_tick || image.cursor_tick != image.coverage.through_tick)
+        return std::nullopt;
+    if (image.cursor_next < 3) return std::nullopt;
+    const bool founding = image.coverage.continuous_from_founding;
+    if (founding && image.coverage.history_scope != scope_continuous) return std::nullopt;
+    if (!founding && image.coverage.history_scope != scope_resident) return std::nullopt;
+    if (!image.census.available) return std::nullopt;
+    Journal journal;
+    journal.binding_ = std::move(image.binding);
+    journal.coverage_ = image.coverage;
+    journal.cursor_tick_ = image.cursor_tick;
+    journal.cursor_next_ = image.cursor_next;
+    journal.cursor_archive_ = image.cursor_archive;
+    journal.census_ = image.census;
+    journal.events_ = std::move(image.events);
+    journal.pixels_ = std::move(image.pixels);
+    journal.gaps_ = std::move(image.gaps);
+    std::size_t deaths = 0;
+    for (std::size_t i = 0; i < journal.events_.size(); ++i) {
+        auto& event = journal.events_[i];
+        if (event.ordinal != i + 1 || !category_name(event.category)) return std::nullopt;
+        event.source = canonical_source(event.source ? event.source : "");
+        if (!event.source || (event.capture != "live" && event.capture != "attachment_resident_tail"))
+            return std::nullopt;
+        if (!rebind_unsupported(event)) return std::nullopt;
+        if (event.has_personality) {
+            for (auto trait : event.personality) {
+                if (trait > 100) return std::nullopt;
+            }
+        }
+        if (event.subject_id >= journal.cursor_next_) return std::nullopt;
+        std::string key;
+        if (event.category == EventCategory::founder_identity) {
+            if (event.subject_id < 1 || event.subject_id > 2 || event.kind != "founder") return std::nullopt;
+        } else if (event.category == EventCategory::pixel_birth) {
+            if (event.subject_id < 3 || event.kind != "live_birth") return std::nullopt;
+            key = "birth:" + std::to_string(event.subject_id);
+        } else if (event.category == EventCategory::pixel_death) {
+            if (event.subject_id < 3 || !event.death_cause ||
+                !death_cause_name(static_cast<DeathCause>(*event.death_cause)) ||
+                event.kind != death_cause_name(static_cast<DeathCause>(*event.death_cause)))
+                return std::nullopt;
+            key = "death:" + std::to_string(event.subject_id);
+            ++deaths;
+        } else if (event.category == EventCategory::technology) {
+            if (!event.technology_index || *event.technology_index >= discovery::tech_count || !event.subject_id)
+                return std::nullopt;
+            if (event.technology_name != discovery::rules[*event.technology_index].name) return std::nullopt;
+            if (!technology_kind_name(discovery::EventKind::discovered) || event.kind == "none" ||
+                (event.kind != "started" && event.kind != "failed" && event.kind != "discovered" &&
+                 event.kind != "learned" && event.kind != "taught" && event.kind != "abandoned"))
+                return std::nullopt;
+            key = "tech:" + event.kind + ":" + std::to_string(*event.technology_index) + ":" +
+                  std::to_string(event.tick) + ":" + std::to_string(event.subject_id);
+            if (event.kind == "discovered" && !journal.discovered_.insert(*event.technology_index).second)
+                return std::nullopt;
+        } else if (event.category == EventCategory::construction) {
+            if (!event.building_kind || *event.building_kind >= construction::kind_count || !event.tile ||
+                *event.tile >= width * height || !event.subject_id)
+                return std::nullopt;
+            if (event.building_name != construction::blueprints[*event.building_kind].name) return std::nullopt;
+            if (event.kind != "started" && event.kind != "completed" && event.kind != "abandoned" &&
+                event.kind != "resumed")
+                return std::nullopt;
+            key = "build:" + event.kind + ":" + std::to_string(*event.building_kind) + ":" +
+                  std::to_string(*event.tile) + ":" + std::to_string(event.tick) + ":" +
+                  std::to_string(event.subject_id);
+        } else if (event.category == EventCategory::catastrophe) {
+            if (event.subject_id != 0 || !event.tile || *event.tile >= width * height || !event.delivered ||
+                !event.food_lost || !event.wood_lost)
+                return std::nullopt;
+            if (event.kind != "fragment" && event.kind != "damaging_fall") return std::nullopt;
+            key = "fall:" + event.kind + ":" + std::to_string(*event.tile) + ":" + std::to_string(event.tick) +
+                  ":" + std::to_string(*event.delivered) + ":" + std::to_string(*event.food_lost) + ":" +
+                  std::to_string(*event.wood_lost);
+        } else {
+            return std::nullopt;
+        }
+        if (!key.empty() && !journal.keys_.insert(key).second) return std::nullopt;
+    }
+    if (deaths != journal.cursor_archive_) return std::nullopt;
+    for (const auto& gap : journal.gaps_) {
+        if (!known_gap(gap.code) || gap.detail.empty()) return std::nullopt;
+    }
+    for (const auto& entry : journal.pixels_) {
+        const auto& pixel = entry.second;
+        if (entry.first != pixel.pixel_id || pixel.pixel_id >= journal.cursor_next_) return std::nullopt;
+        if (pixel.survival != "alive_at_last_observation" && pixel.survival != "deceased") return std::nullopt;
+        if (pixel.founder != (pixel.pixel_id <= 2)) return std::nullopt;
+        if (pixel.death_tick.has_value() != (pixel.survival == "deceased")) return std::nullopt;
+        if (pixel.has_personality) {
+            for (auto trait : pixel.personality_first) {
+                if (trait > 100) return std::nullopt;
+            }
+            for (auto trait : pixel.personality_last) {
+                if (trait > 100) return std::nullopt;
+            }
+            if (pixel.purpose_at_last_observation != "none" && pixel.purpose_at_last_observation != "gatherer" &&
+                pixel.purpose_at_last_observation != "builder" && pixel.purpose_at_last_observation != "inventor")
+                return std::nullopt;
+        }
+        if (pixel.survival == "deceased") {
+            bool attested = false;
+            for (const auto& event : journal.events_) {
+                attested = attested || (event.category == EventCategory::pixel_death && event.subject_id == pixel.pixel_id);
+            }
+            if (!attested) return std::nullopt;
+        }
+    }
+    for (const auto& event : journal.events_) {
+        const auto it = journal.pixels_.find(event.subject_id);
+        if (event.category == EventCategory::catastrophe) continue;
+        if (it == journal.pixels_.end()) return std::nullopt;
+        const auto& pixel = it->second;
+        if (event.category != EventCategory::founder_identity && event.category != EventCategory::pixel_birth &&
+            event.category != EventCategory::pixel_death)
+            continue;
+        if (pixel.parent1 != event.parent1 || pixel.parent2 != event.parent2 || pixel.birth_tick != event.birth_tick)
+            return std::nullopt;
+        if (event.category == EventCategory::pixel_birth && pixel.birth_event != event.ordinal) return std::nullopt;
+        if (event.category == EventCategory::pixel_death) {
+            if (pixel.death_event != event.ordinal || pixel.death_tick != event.tick ||
+                pixel.death_cause != event.death_cause || pixel.fatal_at_birth != event.fatal_at_birth)
+                return std::nullopt;
+        }
+    }
+    journal.refresh_names();
+    return journal;
 }
 
 } // namespace genesis::observatory

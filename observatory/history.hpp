@@ -22,6 +22,8 @@ inline constexpr const char* pixel_of_year_blocker =
 
 // Stable gap identifiers. The website may display these as unavailable.
 // It must not replace any of them with a zero, a story, or an inferred event.
+// Status for milestone 6 lives in docs/ENGINE_GAP_CHECKLIST.md. A row flips to
+// recorded only through an additive contract after the engine emits that event.
 inline constexpr std::array<const char*, 6> technology_unsupported{{
     "technology_level_on_emitted_event",
     "technology_costs_on_emitted_event",
