@@ -5,7 +5,7 @@ COPY core/ core/
 COPY storage/ storage/
 COPY tools/persistent_world.cpp tools/
 COPY third_party/ third_party/
-COPY tools/lab_world.cpp tools/lab_evidence.hpp tools/lab_regional_statistics.hpp tools/lab_disease_evidence.hpp tools/lab_ecology_evidence.hpp tools/lab_nature_control.hpp tools/lab_horizon.hpp tools/lab_pixel_identity.hpp tools/lab_hall.hpp tools/
+COPY tools/lab_world.cpp tools/lab_evidence.hpp tools/lab_regional_statistics.hpp tools/lab_disease_evidence.hpp tools/lab_ecology_evidence.hpp tools/lab_nature_control.hpp tools/lab_horizon.hpp tools/lab_pixel_identity.hpp tools/lab_hall.hpp tools/lab_full_profile.hpp tools/lab_full_statistics.hpp tools/lab_full_engine.cpp tools/
 COPY tools/lab_longevity_rules.hpp tools/
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world && \
     g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-care
@@ -103,6 +103,8 @@ RUN lab-world-breeding 42 43200 60 >/tmp/breeding.csv && rm /tmp/breeding.csv
 RUN lab-world-aging 42 43200 60 >/tmp/aging.csv && rm /tmp/aging.csv
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -DPG_SHELTER_CONDITION_PROBE -DPG_BUILDING_UPKEEP_PROBE -DPG_HOUSING_OCCUPANCY_PROBE -DPG_STONE_TOOL_BENEFIT_PROBE -DPG_REALISTIC_GESTATION_PROBE -DPG_SCARCITY_EXPLORATION_PROBE -DPG_CARE_TRIAGE_PROBE -DPG_AGE_NUTRITION_PROBE -DPG_RESOURCE_MEMORY_PROBE -DPG_FAMILY_PROVISIONING_PROBE -DPG_PORTABLE_SUPPLIES_PROBE -DPG_DEPRIVATION_CLOCK_PROBE -DPG_INHERITED_ENDURANCE_PROBE -DPG_INHERITED_PERCEPTION_PROBE -DPG_INHERITED_CONSTITUTION_PROBE -DPG_INHERITED_STRENGTH_PROBE -DPG_INHERITED_INTELLIGENCE_PROBE -DPG_RPG_BIRTH_ROLL_PROBE -DPG_RPG_MATURATION_PROBE -DPG_PARENTAL_DEVELOPMENT_PROBE -DPG_RPG_AGING_PROBE -DPG_SKILLS_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-skills
 RUN lab-world-skills 42 43200 60 >/tmp/skills.csv && rm /tmp/skills.csv
+# One host binary with the compatible probe set. Flags live in tools/lab_full_profile.hpp.
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -Icore tools/lab_full_engine.cpp -o /usr/local/bin/lab-full-engine
 ARG SOURCE_REV=unknown
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py
