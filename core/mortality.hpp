@@ -65,6 +65,11 @@ inline void update_mortality(World& w,const Recovery& recovery={},
     const auto old_count=w.descendant_count;
     for(std::size_t i=0;i<old_count;++i) {
         auto& c=w.descendants[i];
+        if(founder_policy::protected_citizen(c,w.tick,protect_watchers)) {
+            if(write!=i) w.descendants[write]=c;
+            ++write;
+            continue;
+        }
         const bool disease_death=c.health==0;
         const auto injury=disease_death?DeathCause::disease:heal(c,false);
         const bool expired=c.health!=0&&old_age(w,c);
