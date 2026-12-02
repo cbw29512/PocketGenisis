@@ -36,7 +36,20 @@ inline ScheduleResult schedule_founder_gestation(
        w.pregnancy_count>=std::numeric_limits<std::uint64_t>::max()-w.next_citizen_id||
        w.tick>std::numeric_limits<std::uint64_t>::max()-gestation_ticks)
         return ScheduleResult::capacity;
-    w.pregnancies[w.pregnancy_count++]={1,2,w.tick+gestation_ticks};
+    // Insert by due tick and parent identity, preserving the same ordering
+    // required by lifecycle resolution even when mortal pregnancies exist.
+    const auto due=w.tick+gestation_ticks;
+    std::size_t pos=w.pregnancy_count;
+    while(pos>0) {
+        const auto& previous=w.pregnancies[pos-1];
+        if(previous.due_tick<due||
+           (previous.due_tick==due&&previous.parent1<1))
+            break;
+        w.pregnancies[pos]=previous;
+        --pos;
+    }
+    w.pregnancies[pos]={1,2,due};
+    ++w.pregnancy_count;
     return ScheduleResult::scheduled;
 }
 }
