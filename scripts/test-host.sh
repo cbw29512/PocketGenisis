@@ -18,3 +18,12 @@ for source in tests/*_test.cpp; do
         -fsanitize=undefined -fno-sanitize-recover=undefined -Icore "$source" -o "$build_dir/$name"
     "$build_dir/$name"
 done
+
+# Explicitly qualify statistical primitives outside the legacy test glob.
+for name in probability annual_research; do
+    echo "== regression/$name =="
+    "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic \
+        -fsanitize=address,undefined -fno-sanitize-recover=all \
+        -Icore "tests/regression/$name.cpp" -o "$build_dir/regression-$name"
+    "$build_dir/regression-$name"
+done
