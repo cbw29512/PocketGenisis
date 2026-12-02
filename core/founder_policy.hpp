@@ -20,6 +20,14 @@ inline bool may_work(const Citizen& c,std::uint64_t tick) noexcept {
 struct MortalParentAdmission {
     bool operator()(const Citizen& c) const noexcept {return is_mortal(c.id);}
 };
+// Garden-born minors retain protection until adulthood.
+inline bool protected_child(const Citizen& c,std::uint64_t tick) noexcept {
+    return is_mortal(c.id)&&c.parent1==1&&c.parent2==2&&
+        c.birth_tick<=tick&&life_stage(c,tick)<LifeStage::adult;
+}
+inline bool protected_citizen(const Citizen& c,std::uint64_t tick,bool enabled) noexcept {
+    return enabled&&(is_founder(c.id)||protected_child(c,tick));
+}
 enum class Phase : std::uint8_t { founding, observing, repopulating };
 // Explicit sanctuary state; footprint and viability thresholds are not
 // selected here. This is not yet a persistent codec or tick policy.
