@@ -4,6 +4,7 @@ on:
     paths:
       - 'observatory/**'
       - 'tests/history_*'
+      - 'tests/regression/history_capture.cpp'
       - 'core/**'
       - 'storage/**'
       - 'tools/**'
@@ -32,5 +33,14 @@ jobs:
             g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore "tests/$name.cpp" -o "$build_dir/$name"
             "$build_dir/$name"
           done
+      - name: Capture actual integrated engine observations
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir=$(mktemp -d)
+          trap 'rm -rf -- "$build_dir"' EXIT
+          # Match the integrated-world test's audited FastNoiseLite flags.
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/regression/history_capture.cpp -o "$build_dir/history_capture"
+          "$build_dir/history_capture"
       - name: Read-only site regression tests
         run: python3 -m unittest discover -s observatory/site -p 'test_*.py'
