@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_D1000_RESEARCH_PROBE
+#error "Native d1000 research requires separately qualified persistent rules identity"
+#endif
 #ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
 #error "Advanced geology requires versioned mineral IDs, admission reports and migration"
 #endif

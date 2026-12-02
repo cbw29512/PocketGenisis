@@ -15,6 +15,8 @@ inline constexpr const char* attribute_names[]={
 };
 inline Attributes attributes(const Citizen& c,std::uint64_t tick) noexcept {
     Attributes result{};
+    // Immortal founders have no mortal attribute profile.
+    if(c.id==1||c.id==2)return result;
     [[maybe_unused]] const auto set=[&](Capability kind,unsigned birth) noexcept {
         result[static_cast<unsigned>(kind)]={true,birth,effective_score(c,birth,tick,kind)};
     };

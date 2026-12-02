@@ -1,5 +1,9 @@
 #pragma once
 #include "world.hpp"
+#include "probability.hpp"
+#ifdef PG_D1000_RESEARCH_PROBE
+#include "annual_research.hpp"
+#endif
 #include <algorithm>
 #include <cstdlib>
 
@@ -60,6 +64,10 @@ struct Experiment {
     std::uint64_t last_work_tick{};
 };
 struct State {
+#ifdef PG_D1000_RESEARCH_PROBE
+    // Transitional per-founder records; community ownership is not yet admitted.
+    std::array<std::array<genesis::annual_research::AnnualState,tech_count>,2> annual{};
+#endif
     std::array<Mask,2> known{};
     std::array<Record,tech_count> first{};
     Experiment job{};
@@ -73,6 +81,17 @@ inline bool available(const Citizen& c) noexcept {
 inline bool eligible(Mask known,Tech tech) noexcept {
     const auto& rule=rules[tech];
     return !(known&tech_bit(tech))&&(known&rule.prerequisites)==rule.prerequisites;
+}
+// Shared admission predicate for work reservation and actual material debit.
+inline bool research_eligible(const State& s,unsigned owner,Tech tech,std::uint64_t tick) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    const auto& annual=s.annual[owner][tech];
+    return (!annual.checked||annual.last_year<tick/normal_cadence)&&
+        annual.level<5&&(s.known[owner]&rules[tech].prerequisites)==rules[tech].prerequisites;
+#else
+    (void)tick;
+    return eligible(s.known[owner],tech);
+#endif
 }
 inline bool affordable(const Tile& tile,const Rule& rule) noexcept {
     return tile.wood>=rule.wood&&tile.stone>=rule.stone&&tile.food>=rule.food;
@@ -97,11 +116,22 @@ inline Event teach(const World& w,State& s) noexcept {
     // A teaching opportunity waits for free time instead of sampling one fixed phase.
     if(s.job.active||w.tick-s.last_teaching<60||!available(w.founders[0])||!available(w.founders[1])) return {};
     const auto& a=w.founders[0];const auto& b=w.founders[1];
+#ifdef PG_D1000_RESEARCH_PROBE
+    // Knowledge transfer requires actual co-location in the new rules.
+    if(a.x!=b.x||a.y!=b.y) return {};
+#else
     if(std::abs(int(a.x)-int(b.x))+std::abs(int(a.y)-int(b.y))>2) return {};
+#endif
     for(unsigned i=0;i<2;++i) for(unsigned k=0;k<tech_count;++k) {
         const auto tech=static_cast<Tech>(k);
         if(s.job.active&&s.job.owner==i&&s.job.tech==k) continue;
         if((s.known[1-i]&tech_bit(tech))&&eligible(s.known[i],tech)) {
+#ifdef PG_D1000_RESEARCH_PROBE
+            // Teaching transfers basic retained knowledge, not research attempts.
+            auto& learned=s.annual[i][k];
+            learned.level=std::max<std::uint8_t>(learned.level,1);
+            learned.historical_max=std::max(learned.historical_max,learned.level);
+#endif
             s.known[i]|=tech_bit(tech);s.last_teaching=w.tick;
             return {EventKind::taught,static_cast<std::uint8_t>(k),w.founders[i].id};
         }
@@ -123,9 +153,25 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         }
         if(job.work==work_required) {
             const auto tech=static_cast<Tech>(job.tech);
-            std::uint32_t roll{};w.streams[research].bounded(100,roll);
+            // Preserve the existing seeded draw and legacy replay until the new
+            // rules identity is qualified. Each old face maps to ten d1000 faces.
+            std::uint32_t roll{};
+#ifdef PG_D1000_RESEARCH_PROBE
+            w.streams[research].bounded(probability::faces,roll);
+#else
+            w.streams[research].bounded(100,roll);
+            roll*=10u;
+#endif
             job.active=false;
-            if(roll>=chance(c,tech,w.tick)) {
+#ifdef PG_D1000_RESEARCH_PROBE
+            const auto result=genesis::annual_research::resolve(s.annual[job.owner][tech],
+                w.tick/normal_cadence,5,
+                {static_cast<probability::BasisPoints>(chance(c,tech,w.tick)*100u),0,1,true,true},roll);
+            if(result.outcome!=genesis::annual_research::Outcome::advanced) {
+#else
+            if(!probability::succeeds(roll, probability::research_threshold(
+                    static_cast<probability::BasisPoints>(chance(c,tech,w.tick)*100u)))) {
+#endif
                 ++s.failures;return {EventKind::failed,job.tech,c.id};
             }
             ++s.successes;s.known[job.owner]|=tech_bit(tech);
@@ -146,7 +192,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             auto& c=w.founders[i];
             if(!available(c)) continue;
             for(unsigned k=0;k<tech_count;++k)
-                if(eligible(s.known[i],static_cast<Tech>(k))&&affordable(local(w,c),rules[k]))
+                if(research_eligible(s,i,static_cast<Tech>(k),w.tick)&&affordable(local(w,c),rules[k]))
                     candidates[count++]=static_cast<std::uint8_t>(i*tech_count+k);
         }
         if(count) {
