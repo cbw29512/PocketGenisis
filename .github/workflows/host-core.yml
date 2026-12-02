@@ -15,3 +15,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compile and test portable simulation
         run: bash scripts/test-host.sh
+      - name: Read-only historical observatory pages
+        run: python3 -m unittest discover -s observatory/site -p 'test_*.py'
