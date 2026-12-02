@@ -29,14 +29,21 @@ int main() {
     assert(garden::schedule_founder_gestation(w,s)==ScheduleResult::busy);
     assert(w.pregnancy_count==1&&w.next_citizen_id==3);
     w.tick=w.pregnancies[0].due_tick;
-    // Exercise actual delivery with deliberately extreme Watcher traits.
-    for(auto& founder:w.founders) founder.personality.fill(100);
-    update_lifecycle(w,founder_policy::MortalParentAdmission{},true);
-    if(w.descendant_count==1) {
-        const auto& child=w.descendants[0];
-        for(std::size_t i=0;i<child.personality.size();++i)
-            assert(child.personality[i]==garden::birth_personality(w.seed,child.id,static_cast<unsigned>(i)));
+    // Deliberately stress legacy Watcher fields: delivery must ignore them.
+    for(auto& founder:w.founders) {
+        founder.personality.fill(100);
+        founder.health=1;
+        for(auto& disease:founder.diseases) disease.resistance=0;
     }
+    update_lifecycle(w,founder_policy::MortalParentAdmission{},true);
+    assert(w.descendant_count==1&&w.archive_count==0);
+    const auto& child=w.descendants[0];
+    assert(child.health==100&&child.birth_outcome==BirthOutcome::normal);
+    for(const auto& founder:w.founders) assert(founder.health==1);
+    for(std::size_t i=0;i<child.personality.size();++i)
+        assert(child.personality[i]==garden::birth_personality(w.seed,child.id,static_cast<unsigned>(i)));
+    for(std::size_t i=0;i<child.diseases.size();++i)
+        assert(child.diseases[i].resistance==garden::birth_personality(w.seed,child.id,100u+static_cast<unsigned>(i)));
     // Independently verify deterministic dice bounds across many identities.
     for(std::uint64_t id=3;id<1003;++id) {
         const auto score=garden::birth_attribute(42,id,capability::strength_domain);
