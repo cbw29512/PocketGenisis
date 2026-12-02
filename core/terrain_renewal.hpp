@@ -11,6 +11,10 @@
 #endif
 #include "livestock_integration.hpp"
 
+#if defined(PG_WINTER_FORAGE_PROBE) && defined(PG_LUSH_FOUNDING_PROBE)
+#error "Lush rooted browse replaces winter human-edible forage"
+#endif
+
 namespace genesis::terrain_renewal {
 struct Policy {
     const terrain_probe::State& terrain;
