@@ -29,7 +29,7 @@ The aggregate does not read probe-only lab sinks, catalog tables, or live device
 
 ## Idempotence
 
-Recomputing from the same sealed inputs produces the same document. A death, birth, technology event, or catastrophe is included once. The inclusion key for an observatory event is its segment ordinal. The inclusion key for an imported death is (world UUID, death ordinal) and it must name the same citizen id on every recomputation. A second copy of the same ordinal is not a second event. Two different payloads for one ordinal are a conflict: the aggregate is not published, and no count is invented to paper over it.
+Recomputing from the same sealed inputs produces the same document. A death, birth, technology event, or catastrophe is included once. The inclusion key for an observatory event is its stable event ordinal within its world binding. Segment ordinals identify batches, not individual events. Deaths additionally reconcile across sources by (world UUID, citizen id): equivalent attested death facts count once; conflicting facts block publication. The inclusion key for an imported death is (world UUID, death ordinal) and it must name the same citizen id on every recomputation. A second copy of the same ordinal is not a second event. Two different payloads for one ordinal are a conflict: the aggregate is not published, and no count is invented to paper over it.
 
 ## Interrupted work
 
@@ -42,9 +42,15 @@ The document reports incomplete history, in words, when any of these are true:
 - The world UUID requirement above is unmet.
 - Observatory coverage is anything other than a continuous observation from founding, including `attached_after_founding`, `observation_interval`, and `birth_not_observed`.
 - A committed retired-death prefix is required by the binding and is missing, short, or checksum-invalid.
-- An ordinal or citizen id is duplicated across inputs.
+- An ordinal or citizen id has conflicting authoritative facts across inputs; identical re-delivery is not a coverage gap.
 
 An incomplete aggregate still shows the events that were attested. It does not fill a gap with a zero count, a synthetic death, a synthetic birth, or an apocalypse. `all_time` is false whenever the report is incomplete. A complete report is still not production certification.
+
+## Engine architecture review requirements
+
+A UUID in a checkpoint alone does not authenticate legacy PGHS segments. Require an authoritative, durable binding of the world UUID to the committed segment identities and contents, via a versioned archive format or committed manifest. Legacy seed-only segments without proven provenance remain unbound; do not silently migrate them. Validate this association before importing or aggregating. CRC is corruption detection, not authentication.
+
+These requirements are accepted for design; implementation and production certification remain pending.
 
 ## Out of scope
 
