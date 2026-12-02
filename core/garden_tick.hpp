@@ -23,17 +23,20 @@ struct GardenOldAge {
             ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
     }
 };
-// A recovery cohort is unnecessary while at least two mortal citizens
-// can reach or remain in reproductive adulthood. Temporary hunger is
-// not a reason to intervene in natural population decline.
-inline bool has_reproductive_future(const World& w) noexcept {
+// Mortals who can still reach or remain in reproductive adulthood.
+// Temporary hunger is not a reason to treat them as finished.
+inline std::size_t reproductive_candidates(const World& w) noexcept {
     std::size_t candidates=0;
     for(std::size_t i=0;i<w.descendant_count;++i) {
         const auto& c=w.descendants[i];
-        if(c.health&&life_stage(c,w.tick)<LifeStage::elder&&++candidates>=2)
-            return true;
+        if(c.health&&life_stage(c,w.tick)<LifeStage::elder) ++candidates;
     }
-    return false;
+    return candidates;
+}
+// A recovery cohort is unnecessary while at least two mortal citizens
+// can reach or remain in reproductive adulthood.
+inline bool has_reproductive_future(const World& w) noexcept {
+    return reproductive_candidates(w)>=2;
 }
 // The sanctuary is not an ordinary settlement or gathering location.
 inline void enforce_boundary(World& w,const founder_policy::Sanctuary& s) noexcept {
@@ -64,7 +67,11 @@ inline bool step(World& w,founder_policy::Sanctuary& s,Production& p,
     if(s.phase==founder_policy::Phase::observing&&!has_reproductive_future(w))
         s.phase=founder_policy::Phase::repopulating;
     if(s.phase!=founder_policy::Phase::observing) {
-        if(w.descendant_count>=cohort&&has_reproductive_future(w))s.phase=founder_policy::Phase::observing;
+        // The requested cohort completes founding or recovery. The pair
+        // threshold above only decides when an established world needs help,
+        // so a cohort of one is not held in founding after its birth.
+        const auto viable=reproductive_candidates(w);
+        if(w.descendant_count>=cohort&&viable>=cohort)s.phase=founder_policy::Phase::observing;
         else if(w.tick%600==0) {
             const auto result=schedule_founder_gestation(w,s);
             // Busy is normal while a Watcher pregnancy is underway.
