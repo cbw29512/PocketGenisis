@@ -1,0 +1,27 @@
+name: Qualification plan
+on:
+  workflow_call:
+    outputs:
+      mode:
+        description: Full, docs-only or draft; unknown inputs fail closed
+        value: ${{ jobs.classify.outputs.mode }}
+permissions:
+  contents: read
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.classify.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Classify changes conservatively
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ci_qualification.py

@@ -1,6 +1,7 @@
 name: NucBox simulation lab
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
     paths:
       - 'lab/**'
       - 'tools/lab_world.cpp'
@@ -19,6 +20,7 @@ permissions:
   contents: read
 jobs:
   smoke:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     # The deterministic lab image is a long cold Docker build. A slow runner
     # reached layer 75 of 105 when the 15-minute budget cancelled the job.
