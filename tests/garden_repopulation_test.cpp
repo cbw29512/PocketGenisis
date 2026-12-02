@@ -10,8 +10,14 @@ int main() {
     initialize(w,42);
     founder_policy::Sanctuary s{0,0,3,3,founder_policy::Phase::founding};
     assert(garden::schedule_founder_gestation(w,s)==ScheduleResult::invalid);
-    w.founders[0].x=0;w.founders[0].y=0;
-    w.founders[1].x=1;w.founders[1].y=0;
+    // Invalid creation must leave the existing world untouched.
+    auto invalid=s;invalid.x=1;
+    assert(!garden::initialize_garden_world(w,99,invalid));
+    assert(w.seed==42&&w.founders[0].x==width/2);
+    assert(garden::initialize_garden_world(w,42,s));
+    assert(valid_population(w));
+    for(const auto& founder:w.founders)
+        assert(founder_policy::contains(s,founder.x,founder.y));
     s.phase=founder_policy::Phase::observing;
     assert(garden::schedule_founder_gestation(w,s)==ScheduleResult::observing);
     s.phase=founder_policy::Phase::founding;
