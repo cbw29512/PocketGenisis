@@ -1,8 +1,9 @@
 #pragma once
 // Experimental host-side bridge. Call only after a successful simulation step.
 // Never advances, restores or mutates the authoritative world.
-#include "journal.hpp"
+// Select the integrated profile before any header defines Citizen.
 #include "../core/integrated_world.hpp"
+#include "journal.hpp"
 #include <iostream>
 #include <limits>
 #include <type_traits>
