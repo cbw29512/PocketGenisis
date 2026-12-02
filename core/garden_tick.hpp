@@ -59,9 +59,8 @@ inline bool step(World& w,founder_policy::Sanctuary& s,Production& p,
     for(const auto& f:w.founders)
         if(!founder_policy::contains(s,f.x,f.y))return false;
     enforce_boundary(w,s);
-    if(!detail::step_world_observed(w,p,valid_population,
-        [](TickPhase) noexcept {},NoDiscretionaryWork{},NoReserveFood{},
-        NoRecoveryBonus{},SanctuaryRenewal{s},GardenOldAge{},
+    const world_step::Rules laws=world_step::garden_rules();
+    if(!world_step::step(w,p,laws,SanctuaryRenewal{s},GardenOldAge{},
         founder_policy::MortalParentAdmission{},true))return false;
     enforce_boundary(w,s);
     if(s.phase==founder_policy::Phase::observing&&!has_reproductive_future(w))
