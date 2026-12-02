@@ -13,7 +13,7 @@ int main(){
         const auto tile=construction::location(p);
         auto& hut=state->sites.sites[construction::hut];
         hut={construction::Stage::complete,tile,0,40,1,41,41};
-        w.tick=41+25*infrastructure::wear_interval;state->cadence=60;
+        w.tick=41+25*infrastructure::wear_interval;state->cadence=60;state->laws=world_step::persistable_laws(state->cadence);
         check(infrastructure::sync_shelters(state->shelter_conditions,state->sites,w.tick),"age");
         auto& condition=state->shelter_conditions[construction::hut];
         check(condition.remaining==75,"wear");

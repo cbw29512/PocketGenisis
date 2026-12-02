@@ -15,7 +15,7 @@ int main(){
         const auto tile=construction::location(p);
         auto& hut=s->sites.sites[construction::hut];
         hut={construction::Stage::complete,tile,0,40,1,41,41};
-        w.tick=41+25*infrastructure::wear_interval;s->cadence=60;
+        w.tick=41+25*infrastructure::wear_interval;s->cadence=60;s->laws=world_step::persistable_laws(s->cadence);
         check(infrastructure::sync_shelters(s->shelter_conditions,s->sites,w.tick),"age");
         auto& c=s->shelter_conditions[construction::hut];
         auto& stock=w.tiles[tile];stock.wood=5;stock.stone=5;
