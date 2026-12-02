@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify CI qualification selection
+        run: python3 -m unittest discover -s tests -p test_ci_qualification.py
       - name: Compile and test portable simulation
         run: bash scripts/test-host.sh
   golden-horizon:
