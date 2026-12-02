@@ -42,8 +42,8 @@ inline ScheduleResult schedule_founder_gestation(
     std::size_t pos=w.pregnancy_count;
     while(pos>0) {
         const auto& previous=w.pregnancies[pos-1];
-        if(previous.due_tick<due||
-           (previous.due_tick==due&&previous.parent1<1))
+        // Watcher parent ID 1 precedes every valid mortal pair on ties.
+        if(previous.due_tick<due)
             break;
         w.pregnancies[pos]=previous;
         --pos;
