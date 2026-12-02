@@ -82,6 +82,17 @@ inline bool eligible(Mask known,Tech tech) noexcept {
     const auto& rule=rules[tech];
     return !(known&tech_bit(tech))&&(known&rule.prerequisites)==rule.prerequisites;
 }
+// Shared admission predicate for work reservation and actual material debit.
+inline bool research_eligible(const State& s,unsigned owner,Tech tech,std::uint64_t tick) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    const auto& annual=s.annual[owner][tech];
+    return (!annual.checked||annual.last_year<tick/normal_cadence)&&
+        annual.level<5&&(s.known[owner]&rules[tech].prerequisites)==rules[tech].prerequisites;
+#else
+    (void)tick;
+    return eligible(s.known[owner],tech);
+#endif
+}
 inline bool affordable(const Tile& tile,const Rule& rule) noexcept {
     return tile.wood>=rule.wood&&tile.stone>=rule.stone&&tile.food>=rule.food;
 }
@@ -181,16 +192,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             auto& c=w.founders[i];
             if(!available(c)) continue;
             for(unsigned k=0;k<tech_count;++k)
-#ifdef PG_D1000_RESEARCH_PROBE
-                // Reject duplicate annual attempts before spending any materials.
-                if((!s.annual[i][k].checked ||
-                    s.annual[i][k].last_year < w.tick/normal_cadence) &&
-                    s.annual[i][k].level<5 &&
-                    (s.known[i]&rules[k].prerequisites)==rules[k].prerequisites &&
-                    affordable(local(w,c),rules[k]))
-#else
-                if(eligible(s.known[i],static_cast<Tech>(k))&&affordable(local(w,c),rules[k]))
-#endif
+                if(research_eligible(s,i,static_cast<Tech>(k),w.tick)&&affordable(local(w,c),rules[k]))
                     candidates[count++]=static_cast<std::uint8_t>(i*tech_count+k);
         }
         if(count) {
