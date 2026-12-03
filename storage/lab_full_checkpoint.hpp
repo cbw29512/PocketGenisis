@@ -6,6 +6,8 @@
 #include "lab_research_state_component.hpp"
 #include "annual_event_component.hpp"
 #include <array>
+#include <cstddef>
+#include <limits>
 #include <memory>
 #include <utility>
 
