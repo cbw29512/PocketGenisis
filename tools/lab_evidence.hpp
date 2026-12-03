@@ -6,6 +6,9 @@
 #ifdef PG_LAB_DISEASE_EVIDENCE
 #include "lab_disease_evidence.hpp"
 #endif
+#ifdef PG_LAB_FAMILY_EVIDENCE
+#include "lab_family_evidence.hpp"
+#endif
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -63,6 +66,9 @@ class Evidence {
     EcologyEvidence ecology_;
 #ifdef PG_LAB_DISEASE_EVIDENCE
     DiseaseEvidence disease_;
+#endif
+#ifdef PG_LAB_FAMILY_EVIDENCE
+    FamilyEvidence family_;
 #endif
     std::size_t deaths_{};
     std::uint64_t next_id_{3};
@@ -128,6 +134,9 @@ public:
         buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),names_(s.world.seed),regional_(prefix),ecology_(prefix)
 #ifdef PG_LAB_DISEASE_EVIDENCE
         ,disease_(prefix)
+#endif
+#ifdef PG_LAB_FAMILY_EVIDENCE
+        ,family_(prefix)
 #endif
         {
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
@@ -222,6 +231,9 @@ public:
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.drain();
 #endif
+#ifdef PG_LAB_FAMILY_EVIDENCE
+        family_.drain();
+#endif
         const auto& s=sim.state();const auto& w=s.world;
         // Every new identity receives a birth record or a fatal-birth death
         // record even if no periodic sample occurs during its lifetime.
@@ -315,6 +327,9 @@ public:
         people_.flush();events_.flush();buildings_.flush();services_.flush();
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.flush();
+#endif
+#ifdef PG_LAB_FAMILY_EVIDENCE
+        family_.flush();
 #endif
     }
 };
