@@ -1,0 +1,64 @@
+name: Historical observatory
+on:
+  pull_request:
+    paths:
+      - 'observatory/**'
+      - 'tests/history_*'
+      - 'tests/regression/history_capture.cpp'
+      - 'tests/regression/history_identity.cpp'
+      - 'tests/regression/history_archive_view.cpp'
+      - 'core/**'
+      - 'storage/**'
+      - 'tools/**'
+      - '.github/workflows/history-observatory.yml'
+permissions:
+  contents: read
+concurrency:
+  group: history-observatory-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qualify history independently of unrelated host tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir=$(mktemp -d)
+          trap 'rm -rf -- "$build_dir"' EXIT
+          trap 'echo "History test failed at line $LINENO" >&2' ERR
+          # Same strict compiler and UBSan settings as the host suite.
+          # Do not replace the full host gate or change WP01 engine behavior.
+          for name in history_contract_test history_journal_test history_hall_test history_export_test history_durable_test history_index_test history_segment_test; do
+            echo "== $name =="
+            g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore "tests/$name.cpp" -o "$build_dir/$name"
+            "$build_dir/$name"
+          done
+      - name: Capture actual integrated engine observations
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir=$(mktemp -d)
+          trap 'rm -rf -- "$build_dir"' EXIT
+          # Match the integrated-world test's audited FastNoiseLite flags.
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/regression/history_capture.cpp -o "$build_dir/history_capture"
+          "$build_dir/history_capture"
+      - name: Verify checkpoint-bound world identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir=$(mktemp -d)
+          trap 'rm -rf -- "$build_dir"' EXIT
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/regression/history_identity.cpp -o "$build_dir/history_identity"
+          "$build_dir/history_identity"
+      - name: Verify committed retired death lookup
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir=$(mktemp -d)
+          trap 'rm -rf -- "$build_dir"' EXIT
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/regression/history_archive_view.cpp -o "$build_dir/history_archive_view"
+          "$build_dir/history_archive_view"
+      - name: Read-only site regression tests
+        run: python3 -m unittest discover -s observatory/site -p 'test_*.py'
