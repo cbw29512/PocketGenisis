@@ -60,6 +60,17 @@ int main(int argc,char** argv){
         }
         if(sim->state().world.tick>r.target)
             throw std::runtime_error("target precedes committed checkpoint");
+        // A previously committed capacity stop is not a successful completion.
+        const auto initial_room=genesis::admission_headroom(sim->state().world);
+        if(!initial_room.valid)throw std::runtime_error("invalid initial admission headroom");
+        if(!initial_room.active_remaining||!initial_room.history_remaining){
+            report(sim->state(),"capacity_stop");
+            return 3;
+        }
+        if(sim->state().world.tick==r.target){
+            report(sim->state(),"complete");
+            return 0;
+        }
         bool first=creating;
         // Bounded periodic state saves, not per-tick I/O. A restart may replay
         // uncommitted ticks; no observer histories are published by this tool.
@@ -77,7 +88,6 @@ int main(int argc,char** argv){
                 if(capped)return 3;
             }
         }
-        if(!creating)report(sim->state(),"complete");
         return 0;
     }catch(const std::exception& e){
         std::cerr<<"LAB FULL REPLAY FAILED "<<e.what()<<'\n';
