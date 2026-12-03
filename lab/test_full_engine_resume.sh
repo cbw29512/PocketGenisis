@@ -127,7 +127,7 @@ mechanics=$(sed -n 's/^mechanic_bits=//p' "$resumed/run.meta")
 revision=$(sed -n 's/^source_revision=//p' "$resumed/run.meta")
 mkdir "$resumed/segments/segment-240-360-8.segment"
 cat >"$resumed/segments/segment-240-360-8.segment/segment.meta" <<EOF
-schema=1
+schema=2
 requested_seed=47
 accepted_seed=47
 cadence=60
