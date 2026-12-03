@@ -299,6 +299,21 @@ inline std::uint64_t world_digest(const integrated::State& state) noexcept {
     return d.h;
 }
 
+inline void write_research_header(std::ostream& out) {
+    out<<"year,owner,mechanic,tech,level,attempts,configured_ppm,effective_ppm\n";
+}
+inline void write_research_rows(std::ostream& out,const integrated::State& state,std::uint64_t year) {
+    const auto& annual=state.knowledge.annual;
+    for(unsigned owner=0;owner<annual.size();++owner) {
+        for(unsigned tech=0;tech<annual[owner].size();++tech) {
+            const auto& record=annual[owner][tech];
+            out<<year<<','<<owner<<",annual_research,\""<<discovery::rules[tech].name<<"\","
+               <<unsigned(record.level)<<','<<record.attempts<<','
+               <<record.configured_ppm<<','<<record.effective_ppm<<'\n';
+        }
+    }
+}
+
 inline void write_csv_header(std::ostream& out) {
     out<<"requested_seed,accepted_seed,admission_attempts,year,tick,status,capacity_limit,cadence,"
          "living,peak,births,deaths,pregnancies,lost_gestations,archive_count,"

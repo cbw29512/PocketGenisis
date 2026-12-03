@@ -172,9 +172,14 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
 #endif
             job.active=false;
 #ifdef PG_D1000_RESEARCH_PROBE
+            // One application. The counterweight is this technology's retained
+            // level, not a penalty on any other roll. Contributors stay the
+            // founder who paid the work; there is no community census here.
+            const auto complexity=genesis::annual_research::research_complexity_modifier(
+                s.annual[job.owner][tech].level,5);
             const auto result=genesis::annual_research::resolve(s.annual[job.owner][tech],
                 w.tick/normal_cadence,5,
-                {static_cast<probability::BasisPoints>(chance(c,tech,w.tick)*100u),0,1,true,true},roll);
+                {static_cast<probability::BasisPoints>(chance(c,tech,w.tick)*100u),complexity,1,true,true},roll);
             if(result.outcome!=genesis::annual_research::Outcome::advanced) {
 #else
             if(!probability::succeeds(roll, probability::research_threshold(

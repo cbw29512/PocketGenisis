@@ -91,6 +91,14 @@ int main() {
               "annual outcomes do not match attempts");
         check(row.rules_id==genesis::world_step::persistable_rules_id,"rules id drifted");
         check(row.food+row.water+row.wood+row.stone>0,"founding stocks missing");
+        const auto streams=sim->state().world.streams;
+        std::ostringstream research_out;
+        genesis::lab::full_engine::write_research_rows(research_out,sim->state(),0);
+        check(research_out.str().find("annual_research")!=std::string::npos,
+              "research exposure was not recorded");
+        for(unsigned i=0;i<streams.size();++i)
+            check(sim->state().world.streams[i].state==streams[i].state,
+                  "statistics consumed the simulation RNG");
         check(row.admission_attempts==sim->state().founding.attempts,"admission attempts were not recorded");
         check(row.requested_seed==1&&row.accepted_seed==sim->state().world.seed,
               "year row hides the accepted seed");

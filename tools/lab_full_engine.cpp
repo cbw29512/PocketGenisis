@@ -62,9 +62,12 @@ int main(int argc,char** argv) {
         auto evidence=std::make_unique<genesis::lab::Evidence>(stem,sim->state(),"natural");
         std::ofstream csv(stem+".years.csv");
         std::ofstream json(stem+".years.json");
+        std::ofstream research(stem+".research.csv");
         csv.exceptions(std::ios::badbit|std::ios::failbit);
         json.exceptions(std::ios::badbit|std::ios::failbit);
+        research.exceptions(std::ios::badbit|std::ios::failbit);
         genesis::lab::full_engine::write_csv_header(csv);
+        genesis::lab::full_engine::write_research_header(research);
         json<<'[';
         bool first=true;
         std::size_t peak=2;
@@ -82,8 +85,10 @@ int main(int argc,char** argv) {
             if(!first) json<<',';
             first=false;
             genesis::lab::full_engine::write_json_row(json,row);
+            genesis::lab::full_engine::write_research_rows(research,state,year);
             csv.flush();
             json.flush();
+            research.flush();
             std::cerr<<"seed="<<seed<<" accepted="<<row.accepted_seed
                      <<" year="<<row.year<<" tick="<<row.tick<<" status="<<row.status
                      <<" living="<<row.living<<" births="<<row.births<<" deaths="<<row.deaths
