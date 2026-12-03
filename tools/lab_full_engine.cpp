@@ -58,6 +58,7 @@ int main(int argc,char** argv){
         }
         checkpoint::HostCheckpoint disk(checkpoint_dir.string());
         std::uint64_t peak=sim->state().world.descendant_count+2;
+        std::size_t segment_count=0;
         if(r.resume){
             const auto saved=disk.load(r.seed,r.cadence);
             if(!checkpoint::install(*sim,*saved))throw std::runtime_error("checkpoint restore rejected");
@@ -68,14 +69,21 @@ int main(int argc,char** argv){
             disk.save(sim->state(),true);
         }
         const auto meta=run::run_meta(r.seed,sim->state().world.seed,r.cadence);
-        run::immutable_text(run_dir/"run.meta",meta);
         std::ostringstream catalog,gaps;genesis::lab::full_engine::write_event_catalog(catalog);
         genesis::lab::full_engine::write_accounting_gaps(gaps);
-        run::immutable_text(run_dir/"event_catalog.csv",catalog.str());
-        run::immutable_text(run_dir/"accounting_gaps.csv",gaps.str());
+        auto root_text=[&](const fs::path& path,const std::string& content){
+            if(r.resume)run::verify_immutable_text(path,content);
+            else run::immutable_text(path,content);
+        };
+        // Resume must prove these files already exist and match. It must never
+        // silently reconstruct missing provenance or catalog evidence.
+        root_text(run_dir/"run.meta",meta);
+        root_text(run_dir/"event_catalog.csv",catalog.str());
+        root_text(run_dir/"accounting_gaps.csv",gaps.str());
         if(r.resume){
-            const auto ledger=run::reconcile_segments(segments_dir,sim->state().world.tick,r.seed,sim->state().world.seed,r.cadence);
-            peak=ledger.peak;
+            const auto ledger=run::reconcile_segments(segments_dir,sim->state().world.tick,
+                r.seed,sim->state().world.seed,r.cadence);
+            peak=ledger.peak;segment_count=ledger.committed.size();
         }else{
             run::reconcile_segments(segments_dir,0,r.seed,sim->state().world.seed,r.cadence);
         }
@@ -84,7 +92,26 @@ int main(int argc,char** argv){
         if(!initial_room.active_remaining||!initial_room.history_remaining){
             report(sim->state(),"capacity_stop");return 3;
         }
-        if(sim->state().world.tick==r.target){report(sim->state(),"complete");return 0;}
+        auto finalize=[&](const genesis::integrated::State& done){
+            const auto laws=genesis::world_step::persistable_laws(r.cadence);
+            const auto digest=genesis::lab::full_engine::world_digest(done);
+            std::ostringstream final;
+            final<<"schema=2\nrequested_seed="<<r.seed<<"\naccepted_seed="<<done.world.seed
+                 <<"\ntick="<<done.world.tick<<"\ncadence="<<r.cadence<<"\npeak="<<peak
+                 <<"\nsegments="<<segment_count<<"\nsource_revision="<<run::source_revision()
+                 <<"\nprofile_identity="<<checkpoint::profile_identity()
+                 <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
+                 <<"\ndigest="<<digest<<"\nstatus=complete\n";
+            run::immutable_text(run_dir/("final-"+std::to_string(done.world.tick)+".meta"),final.str());
+            return digest;
+        };
+        if(sim->state().world.tick==r.target){
+            const auto digest=finalize(sim->state());
+            std::cerr<<"summary requested="<<r.seed<<" accepted="<<sim->state().world.seed
+                     <<" tick="<<sim->state().world.tick<<" digest="<<digest<<" peak="<<peak
+                     <<" peak_rss_kb="<<genesis::lab::full_engine::peak_rss_kb()<<" wall_ms=0\n";
+            report(sim->state(),"complete");return 0;
+        }
         const auto began=std::chrono::steady_clock::now();
         while(sim->state().world.tick<r.target){
             const auto start=sim->state().world.tick;
@@ -93,22 +120,18 @@ int main(int argc,char** argv){
             const auto paths=run::new_segment_paths(segments_dir,start,end);
             fs::create_directory(paths.first);
             const auto result=genesis::lab::full_engine::run_segment(*sim,r.seed,r.cadence,end,peak,paths.first);
-            const auto meta=run::segment_meta(r.seed,sim->state().world.seed,r.cadence,start,result.end_tick,result.peak,result.status);
+            const auto meta=run::segment_meta(r.seed,sim->state().world.seed,r.cadence,
+                start,result.end_tick,result.peak,result.status,paths.first);
             run::write_atomic(paths.first/"segment.meta",meta);
             run::sync_segment_contents(paths.first);
             run::rename_synced(paths.first,paths.second);
             disk.save(sim->state());
-            peak=result.peak;
+            peak=result.peak;++segment_count;
             report(sim->state(),result.status.c_str());
             if(result.status=="capacity_stop")return 3;
         }
         const auto& done=sim->state();
-        const auto digest=genesis::lab::full_engine::world_digest(done);
-        std::ostringstream final;
-        final<<"schema=1\nrequested_seed="<<r.seed<<"\naccepted_seed="<<done.world.seed
-             <<"\ntick="<<done.world.tick<<"\ncadence="<<r.cadence<<"\npeak="<<peak
-             <<"\ndigest="<<digest<<"\nstatus=complete\n";
-        run::immutable_text(run_dir/("final-"+std::to_string(done.world.tick)+".meta"),final.str());
+        const auto digest=finalize(done);
         const auto wall_ms=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now()-began).count());
         std::cerr<<"summary requested="<<r.seed<<" accepted="<<done.world.seed
