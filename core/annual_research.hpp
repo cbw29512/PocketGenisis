@@ -45,6 +45,25 @@ constexpr probability::BasisPoints research_complexity_modifier(unsigned level,
     if(maximum!=5) return 0;
     return static_cast<probability::BasisPoints>(-probability::ordinary_level(level).counterweight);
 }
+// Shared state admission for resolution and the component codec.
+// Teaching may grant retained knowledge without a research attempt; do
+// not infer advances from level or historical maximum.
+constexpr bool valid(const AnnualState& s,unsigned maximum,std::uint64_t year) noexcept {
+    if((maximum!=5&&maximum!=100)||s.level>maximum||
+       s.historical_max>maximum||s.level>s.historical_max||
+       s.failures>s.attempts||s.advances!=s.attempts-s.failures||
+       (!s.checked&&(s.attempts||s.last_year))||
+       (s.checked&&(!s.attempts||s.last_year>year))||
+       !exposure_valid(s.configured_ppm,s.attempts)||
+       s.configured_ppm%100||s.effective_ppm%1000)return false;
+    // Each eligible native d1000 research roll has at most 999 winning
+    // faces. Use division rather than a potentially overflowing product.
+    constexpr std::uint64_t cap=999000;
+    if(s.effective_ppm/cap>s.attempts||
+       (s.effective_ppm/cap==s.attempts&&s.effective_ppm%cap))return false;
+    // Each recorded advance required at least one winning face.
+    return s.advances<=s.effective_ppm/1000;
+}
 enum class Outcome { invalid, ineligible, already_checked, complete, failed, advanced };
 struct AnnualResult {
     Outcome outcome{};
@@ -53,16 +72,8 @@ struct AnnualResult {
 inline AnnualResult resolve(AnnualState& state, std::uint64_t year,
     unsigned maximum, probability::ResearchInput input,
     std::uint32_t roll) noexcept {
-    if ((maximum!=5 && maximum!=100) || state.level>maximum ||
-        state.historical_max>maximum || state.level>state.historical_max ||
-        !exposure_valid(state.configured_ppm,state.attempts) ||
-        !exposure_valid(state.effective_ppm,state.attempts) ||
-        state.failures>state.attempts ||
-        state.advances!=state.attempts-state.failures ||
-        (!state.checked && (state.attempts!=0 || state.last_year!=0)) ||
-        (state.checked && state.attempts==0) ||
-        roll>=probability::faces ||
-        (state.checked && year<state.last_year)) return {Outcome::invalid,0};
+    if (!valid(state,maximum,year)||roll>=probability::faces)
+        return {Outcome::invalid,0};
     if (state.checked && year==state.last_year) return {Outcome::already_checked,0};
     if (state.level==maximum) return {Outcome::complete,0};
     if (!input.prerequisites_met || !input.work_paid ||
