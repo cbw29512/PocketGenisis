@@ -12,6 +12,8 @@ namespace genesis::observer {
 // therefore has 64 one-pixel citizen positions. This layout is transient,
 // deterministic observer state; it never changes Citizen coordinates.
 class PixelLayout {
+    static_assert(tile_px==8&&width*tile_px==800&&height*tile_px==480,
+                  "one-pixel layout requires the fixed 800x480 / 100x60 map");
     static constexpr std::size_t tile_count=std::size_t(width)*height;
     static constexpr std::uint8_t hidden=0xff;
     std::array<std::uint64_t,tile_count> occupied_{};
