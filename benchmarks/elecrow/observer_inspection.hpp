@@ -87,10 +87,13 @@ public:
         Serial.printf("INSPECT selected=%llu\n",static_cast<unsigned long long>(selected_));
         return true;
     }
-    void draw_overlay(GenesisPanel& lcd,const integrated::State& s) noexcept {
+    void draw_overlay(GenesisPanel& lcd,const integrated::State& s,
+                      const PixelLayout& layout) noexcept {
         count_=0;
         const auto add=[&](const Citizen& c) noexcept {
-            if(count_<marks_.size()) marks_[count_++]={c.id,int(c.x)*8+4,int(c.y)*8+4};
+            int x{},y{};
+            if(count_<marks_.size()&&layout.position(s.world,c,x,y))
+                marks_[count_++]={c.id,x,y};
         };
         for(const auto& c:s.world.founders) add(c);
         for(std::size_t i=0;i<s.world.descendant_count;++i) add(s.world.descendants[i]);
@@ -135,6 +138,15 @@ public:
             lcd.setCursor(8,98);lcd.printf("Wood %u  Stone %u",unsigned(stocks.wood),unsigned(stocks.stone));
             lcd.setCursor(8,114);lcd.printf("Wild animals %llu",animals);
             lcd.setCursor(8,130);lcd.printf("Fish %u",unsigned(s.fish.cells[i].fish));
+            unsigned residents=0;
+            for(const auto& founder:s.world.founders)
+                residents+=founder.x==i%width&&founder.y==i/width;
+            for(std::size_t n=0;n<s.world.descendant_count;++n){
+                const auto& resident=s.world.descendants[n];
+                residents+=resident.x==i%width&&resident.y==i/width;
+            }
+            lcd.setCursor(8,178);lcd.printf("Pixels %u  visible %u",residents,
+                std::min(residents,PixelLayout::pixels_per_tile));
             // Candidate climate projection is explicitly not active survival state.
             const int temperature=climate::ambient_at_tick(unsigned(i/width),height,unsigned(t.elevation),s.world.tick);
             const char* seasons[]={"Spring","Summer","Autumn","Winter"};
@@ -159,17 +171,29 @@ public:
                 lcd.setTextSize(1);
                 lcd.setCursor(8,34);lcd.printf("Position %u,%u  Health %u",unsigned(c->x),unsigned(c->y),unsigned(c->health));
                 lcd.setCursor(8,50);lcd.printf("Hunger %u  Thirst %u  Fatigue %u",unsigned(c->hunger),unsigned(c->thirst),unsigned(c->fatigue));
-                lcd.setCursor(8,66);lcd.printf("Life stage %u  Activity %u",unsigned(life_stage(*c,s.world.tick)),unsigned(c->action));
-                lcd.setCursor(8,82);lcd.printf("Parents %llu / %llu",static_cast<unsigned long long>(c->parent1),static_cast<unsigned long long>(c->parent2));
-                lcd.setCursor(8,98);lcd.printf("Purpose %u  Reproductive drive %u",unsigned(c->purpose),unsigned(c->reproductive_drive));
+                lcd.setCursor(8,66);lcd.printf("Status: %s",pixel_status_label(primary_pixel_status(*c)));
+                char condition_first[48]{},condition_second[48]{};
+                pixel_condition_lines(*c,condition_first,sizeof(condition_first),
+                                      condition_second,sizeof(condition_second));
+                lcd.setCursor(8,82);lcd.printf("Conditions: %s",condition_first);
+                lcd.setCursor(8,98);lcd.printf("Also: %s",condition_second[0]?condition_second:"none");
+                lcd.setCursor(8,114);lcd.printf("Parents %llu / %llu",
+                    static_cast<unsigned long long>(c->parent1),
+                    static_cast<unsigned long long>(c->parent2));
 #ifdef PG_ELECROW_GENESIS_TRIAL
-                lcd.setCursor(8,114);lcd.printf("Age: %llu years%s",(unsigned long long)((s.world.tick-c->birth_tick)/ticks_per_year),c->id<=2?" (immortal)":"");
+                const auto age=(s.world.tick-c->birth_tick)/ticks_per_year;
+                lcd.setCursor(8,130);lcd.printf("Age: %llu%s Stage %u Act %u Role %u",
+                    static_cast<unsigned long long>(age),c->id<=2?"y*":"y",
+                    unsigned(life_stage(*c,s.world.tick)),unsigned(c->action),unsigned(c->purpose));
+#else
+                lcd.setCursor(8,130);lcd.printf("Stage %u Act %u Role %u",
+                    unsigned(life_stage(*c,s.world.tick)),unsigned(c->action),unsigned(c->purpose));
 #endif
-                // Display exactly the same authoritative values a public profile will export.
+                // Birth/current attributes remain authoritative and read-only.
                 const auto stats=profile::attributes(*c,s.world.tick);
-                lcd.setCursor(8,130);lcd.print("Attribute            Birth / Current");
+                lcd.setCursor(8,146);lcd.print("Attribute            Birth / Current");
                 for(unsigned i=0;i<stats.size();++i){
-                    lcd.setCursor(8,146+int(i)*16);
+                    lcd.setCursor(8,162+int(i)*16);
                     const auto& stat=stats[i];
                     if(stat.available)lcd.printf("%-19s %3u / %3u",profile::attribute_names[i],stat.birth,stat.effective);
                     else lcd.printf("%-19s unavailable",profile::attribute_names[i]);
