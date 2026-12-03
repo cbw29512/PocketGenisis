@@ -82,6 +82,29 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
         if(a==live_capacity||b==live_capacity)return;
         busy[a]=busy[b]=true;
     }
+    // Transitional full-lab founding/recovery bridge. The integrated
+    // economy does not yet own a Sanctuary; keep the existing founder
+    // conception transaction only when fewer than two living mortals can
+    // reach reproductive adulthood. Never reset the world or grant births.
+    // A true Garden caller rejects both founders via its admission policy.
+    if(!busy[0]&&!busy[1]&&admit(w.founders[0])&&admit(w.founders[1])&&
+       eligible(w.founders[0],w.tick)&&eligible(w.founders[1],w.tick)&&
+       std::abs(int(w.founders[0].x)-int(w.founders[1].x))+
+       std::abs(int(w.founders[0].y)-int(w.founders[1].y))<=2){
+        unsigned future=0;
+        for(std::size_t i=0;i<w.descendant_count&&future<2;++i){
+            const auto& c=w.descendants[i];
+            if(c.health&&c.birth_tick<=w.tick&&life_stage(c,w.tick)<LifeStage::elder)++future;
+        }
+        if(future<2){
+            std::uint32_t value{};
+            if(w.streams[reproduction].bounded(4,value)&&value==0){
+                w.pregnancies[w.pregnancy_count++]={1,2,w.tick+gestation_ticks};
+                busy[0]=busy[1]=true;
+                if(!room())return;
+            }
+        }
+    }
     detail::ParentTiles index{};
     const auto year=year_at(w.tick);
     bool has_due=false;

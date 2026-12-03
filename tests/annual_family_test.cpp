@@ -50,9 +50,46 @@ int main(){
         w.descendants[1].health=1;w.descendants[73].x=50;
         attempt_conception(w);check(!w.pregnancy_count,"unhealthy or distant partners excluded");
         auto young=w.descendants[0],old=w.descendants[0];
-        old.birth_tick=w.tick-50*ticks_per_year;
-        check(a::chance(young,young,w.tick)>a::chance(young,old,w.tick)&&
-              a::chance(young,old,w.tick)>0,"age modifies actual d1000 threshold");
+        // A separate legal chronological fixture: age 50 cannot exist at
+        // world year 31. The old test underflowed the unsigned birth tick.
+        const auto age_tick=60*ticks_per_year+1;
+        young.birth_tick=age_tick-25*ticks_per_year;
+        old.birth_tick=age_tick-50*ticks_per_year;
+        check(a::chance(young,young,age_tick)==250&&a::chance(young,old,age_tick)==3,
+              "exact age-adjusted d1000 threshold");
+        old.birth_tick=age_tick-55*ticks_per_year;
+        check(!a::chance(young,old,age_tick),"no conception at excluded age");
+        // Real founding bridge: no injected mortal or artificial birth.
+        initialize(w,42);
+        w.founders[0].x=10;w.founders[0].y=10;
+        w.founders[1].x=11;w.founders[1].y=10;
+        for(std::uint64_t tick=600;tick<=ticks_per_year&&!w.pregnancy_count;tick+=600){
+            w.tick=tick;
+            attempt_conception(w);
+        }
+        check(w.pregnancy_count==1&&w.pregnancies[0].parent1==1&&
+              w.pregnancies[0].parent2==2,"founding can begin");
+        // A successful founder pregnancy follows the normal delivery path.
+        w.tick=w.pregnancies[0].due_tick;
+        update_lifecycle(w);
+        check(w.next_citizen_id==4&&w.descendant_count+w.archive_count==1&&
+              valid_population(w),"founding delivery preserves genealogy and history");
+        initialize(w,42);w.tick=600;
+        w.founders[0].x=10;w.founders[0].y=10;
+        w.founders[1].x=11;w.founders[1].y=10;
+        const auto before=w.streams[reproduction].state;
+        attempt_conception(w,founder_policy::MortalParentAdmission{});
+        check(!w.pregnancy_count&&w.streams[reproduction].state==before,
+              "explicit Garden admission still owns Watcher gestation");
+        // Founders stop once two mortals can reach reproductive adulthood.
+        w.descendant_count=2;w.next_citizen_id=5;
+        for(unsigned i=0;i<2;++i){
+            auto& c=w.descendants[i];c=Citizen{};c.id=i+3;
+            c.parent1=1;c.parent2=2;c.birth_tick=1;
+        }
+        for(w.tick=600;w.tick<=ticks_per_year;w.tick+=600)attempt_conception(w);
+        check(!w.pregnancy_count&&w.streams[reproduction].state==before,
+              "no founder population supplementation");
         std::cout<<"PASS annual mortal conception, independent families and local admission\n";return 0;
     }catch(const std::exception& ex){std::cerr<<"FAIL "<<ex.what()<<'\n';return 1;}
 }
