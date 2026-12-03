@@ -15,7 +15,6 @@ struct SegmentResult {std::uint64_t end_tick{},peak{};std::string status;};
 inline long peak_rss_kb(){rusage usage{};return getrusage(RUSAGE_SELF,&usage)==0?usage.ru_maxrss:-1;}
 inline SegmentResult run_segment(integrated::Simulation& sim,std::uint64_t requested_seed,
         std::uint64_t cadence,std::uint64_t target,std::uint64_t peak,const std::filesystem::path& directory){
-    const auto start=sim.state().world.tick;
     const auto prefix=(directory/("seed-"+std::to_string(requested_seed))).string();
     Evidence evidence(prefix,sim.state(),"natural");
     std::ofstream csv(prefix+".years.csv"),json(prefix+".years.json"),research(prefix+".research.csv");
