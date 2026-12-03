@@ -164,6 +164,7 @@ int main() {
               json.str().find("\"research_contributors\":")!=std::string::npos,
               "annual research contributor totals missing from statistics");
         const auto digest=genesis::lab::full_engine::world_digest(sim->state());
+        check(digest!=0,"complete persistent-state digest rejected a valid simulation");
         {
             auto again=std::make_unique<genesis::integrated::Simulation>();
             check(again->create(1),"replay founding rejected");
