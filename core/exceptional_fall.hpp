@@ -1,5 +1,8 @@
 #pragma once
 #include "world.hpp"
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+#include "annual_world_event.hpp"
+#endif
 #include <algorithm>
 #include <cstdlib>
 
@@ -17,6 +20,9 @@ struct State {
     // Separate finite surface material: never overwrite an existing ore seam.
     std::array<std::uint32_t,std::size_t(width)*height> meteoritic_iron{};
     std::uint64_t evaluated_year{},events{},delivered{},food_lost{},wood_lost{};
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    annual_world::Event scheduled{};
+#endif
 };
 // Provisional fictional frequency: exactly 1/1000 combined per annual
 // opportunity, one twentieth of those damaging. Not Earth-calibrated.
@@ -33,7 +39,15 @@ inline Event propose(std::uint64_t seed,std::uint64_t year) noexcept {
             static_cast<std::uint16_t>(tile),static_cast<std::uint16_t>(units+1),0,0};
 }
 inline bool valid(const State& state,std::uint64_t tick) noexcept {
-    if(state.evaluated_year!=tick/ticks_per_year||state.events>state.evaluated_year||
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    const auto year=annual_world::year_at(tick);
+    if(year&&(!annual_world::valid(state.scheduled)||state.scheduled.year!=year))return false;
+    if(!year&&state.scheduled.year)return false;
+    const auto expected=year?year-unsigned(tick<state.scheduled.tick):0;
+#else
+    const auto expected=tick/ticks_per_year;
+#endif
+    if(state.evaluated_year!=expected||state.events>state.evaluated_year||
        state.delivered<state.events||(state.delivered/8>state.events||
         (state.delivered/8==state.events&&state.delivered%8)))return false;
     std::uint64_t total=0;
@@ -43,10 +57,25 @@ inline bool valid(const State& state,std::uint64_t tick) noexcept {
 }
 inline bool advance(World& world,State& state,Event& event) noexcept {
     event={};
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    const auto year=annual_world::year_at(world.tick);
+    if(year==state.evaluated_year)return true;
+    if(year!=state.evaluated_year+1)return false;
+    if(state.scheduled.year!=year)state.scheduled=annual_world::schedule(world.seed,year);
+    if(!annual_world::valid(state.scheduled))return false;
+    if(world.tick<state.scheduled.tick)return true;
+    if(world.tick!=state.scheduled.tick)return false;
+    const auto& selected=state.scheduled;
+    Event candidate{};
+    if(selected.kind==annual_world::Kind::fragment||selected.kind==annual_world::Kind::damaging_fall)
+        candidate={selected.kind==annual_world::Kind::fragment?Kind::fragment:Kind::damaging_fall,
+                   selected.tick,selected.tile,selected.units,0,0};
+#else
     const auto year=world.tick/ticks_per_year;
     if(year==state.evaluated_year)return true;
     if(year!=state.evaluated_year+1||world.tick%ticks_per_year)return false;
     auto candidate=propose(world.seed,year);
+#endif
     if(candidate.kind==Kind::none){state.evaluated_year=year;return true;}
     auto& material=state.meteoritic_iron[candidate.tile];
     if(material>std::numeric_limits<std::uint32_t>::max()-candidate.delivered||

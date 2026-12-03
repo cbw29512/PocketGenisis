@@ -40,19 +40,33 @@ inline unsigned growth(unsigned base,unsigned percent,std::uint64_t tick,std::si
     const auto rate=base*percent;
     return ((phase+1)*rate)/100-(phase*rate)/100;
 }
+// Apply the anomaly to growth, not existing inventory. Preserve the
+// original arithmetic for normal years and use wide intermediate values.
+inline unsigned food_growth(unsigned base,unsigned percent,std::uint64_t tick,
+                            std::size_t i,unsigned annual_percent) noexcept {
+    if(annual_percent==100)return growth(base,percent,tick,i);
+    const auto phase=(tick/60%10000+i%10000)%10000;
+    const auto rate=std::uint64_t(base)*percent*annual_percent;
+    return static_cast<unsigned>(((phase+1)*rate)/10000-(phase*rate)/10000);
+}
 inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
                        unsigned food,unsigned water,unsigned wood,const Policy& policy) noexcept {
     const auto& profile=terrain_resources::profiles[static_cast<unsigned>(policy.terrain.cells[i].biome)];
     const auto conditions=policy.weather?
         regional_weather::rates[static_cast<unsigned>(policy.weather->at(tick,i))]:
         regional_weather::rates[0];
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    const auto annual_percent=policy.weather?policy.weather->annual_food_percent(tick):100u;
+#else
+    constexpr unsigned annual_percent=100;
+#endif
     // Natural caps constrain new production, never destroy transferred or
     // harvested stock already above a biome's natural carrying capacity.
 #ifdef PG_ROOTED_FORAGE_PROBE
     if(policy.forage_state&&policy.crops(i)&&!policy.wild.developed[i]){
         auto& stock=policy.forage_state->tiles[i].forage_stock;
         // Reuse current seasonal and weather-adjusted vegetation production.
-        auto amount=growth(food,regional_weather::modify(profile.food,conditions.food),tick,i);
+        auto amount=food_growth(food,regional_weather::modify(profile.food,conditions.food),tick,i,annual_percent);
 #ifdef PG_LUSH_FOUNDING_PROBE
         // Existing winter browse candidate, now applied to rooted plants
         // instead of creating human-edible food. Stock remains exhaustible.
@@ -60,7 +74,7 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
             using B=terrain_probe::Biome;
             const auto b=policy.terrain.cells[i].biome;
             const unsigned winter=b==B::forest?35:b==B::lowland?20:b==B::grassland?10:0;
-            amount=growth(1,regional_weather::modify(winter,conditions.food),tick,i);
+            amount=food_growth(1,regional_weather::modify(winter,conditions.food),tick,i,annual_percent);
         }
 #endif
         policy.forage_state->forage_grown+=wildlife::forage::renew(stock,profile.food,amount);
@@ -75,10 +89,10 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
             using B=terrain_probe::Biome;
             const auto b=policy.terrain.cells[i].biome;
             const unsigned winter_percent=b==B::forest?35:b==B::lowland?20:b==B::grassland?10:0;
-            p.food+=renew_stock(t.food,growth(1,regional_weather::modify(winter_percent,conditions.food),tick,i),profile.food);
+            p.food+=renew_stock(t.food,food_growth(1,regional_weather::modify(winter_percent,conditions.food),tick,i,annual_percent),profile.food);
         }else
 #endif
-        p.food+=renew_stock(t.food,growth(food,regional_weather::modify(profile.food,conditions.food),tick,i),profile.food);
+        p.food+=renew_stock(t.food,food_growth(food,regional_weather::modify(profile.food,conditions.food),tick,i,annual_percent),profile.food);
     }
 #ifdef PG_DIFFUSE_LAND_WATER_PROBE
     const auto supply=land_water::supply(policy.terrain.cells[i].moisture,

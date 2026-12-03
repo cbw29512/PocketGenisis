@@ -55,6 +55,9 @@ class Evidence {
     identity::Registry names_;
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     std::ofstream falls_;
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    std::ofstream world_events_;
+#endif
 #endif
     RegionalStatistics regional_;
     EcologyEvidence ecology_;
@@ -131,6 +134,11 @@ public:
         falls_.open(prefix+".falls.csv");
         falls_.exceptions(std::ios::badbit|std::ios::failbit);
         falls_<<"tick,kind,x,y,meteoritic_iron_delivered,food_lost,wood_lost\n";
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+        world_events_.open(prefix+".world-events.csv");
+        world_events_.exceptions(std::ios::badbit|std::ios::failbit);
+        world_events_<<"year,tick,event,roll,faces,natural_food_growth_percent\n";
+#endif
 #endif
         names_.rebuild(s.world);
         next_id_=s.world.next_citizen_id;deaths_=s.world.archive_count;
@@ -235,6 +243,14 @@ public:
         }
         next_id_=w.next_citizen_id;deaths_=w.archive_count;
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
+ #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+        const auto& annual=s.falls.scheduled;
+        if(annual.year&&annual.tick==w.tick&&s.falls.evaluated_year==annual.year){
+            world_events_<<annual.year<<','<<annual.tick<<','<<annual_world::name(annual.kind)
+                         <<','<<annual.roll<<",20000,"<<annual_world::food_percent(annual.kind)<<'\n';
+            world_events_.flush();
+        }
+#endif
         const auto& fall=sim.observation().fall;
         if(fall.kind!=exceptional::Kind::none){
             falls_<<fall.tick<<','<<unsigned(fall.kind)<<','<<fall.tile%width<<','<<fall.tile/width
