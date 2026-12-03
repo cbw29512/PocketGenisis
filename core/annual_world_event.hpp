@@ -32,6 +32,24 @@ inline constexpr const char* name(Kind k) noexcept {
     }
     return "invalid";
 }
+// Public storytelling is separate from mechanical selection. Derive a
+// repeatable headline from the event identity without touching world RNG.
+inline const char* headline(std::uint64_t seed,const Event& e) noexcept {
+    static constexpr const char* titles[][4]={
+        {"A Year Like Any Other","The Turning of the Seasons","An Ordinary Chapter","Life Goes On"},
+        {"A Gift from the Stars","The Wandering Star","Iron from the Heavens","A Celestial Arrival"},
+        {"The Fallen Star","The Day the Earth Shook","The Skyfire Impact","A Scar upon the Land"},
+        {"The Season of Plenty","The Green Fortune","The Gift of Growth","The Gentle Seasons"},
+        {"The Lean Season","The Withering Year","The Trial of the Fields","The Season of Scarcity"},
+        {"The Painted Sky","The Heavens in Color","A Canvas Above","The Sky's Quiet Wonder"}
+    };
+    const auto k=static_cast<unsigned>(e.kind);
+    if(k>=sizeof(titles)/sizeof(titles[0]))return "Unknown Event";
+    Rng presentation{seed^UINT64_C(0x4348524f4e49434c)};
+    Rng variant{presentation.next()^e.year^(std::uint64_t(k)<<32)};
+    std::uint32_t choice{};variant.bounded(4,choice);
+    return titles[k][choice];
+}
 inline Event schedule(std::uint64_t seed,std::uint64_t year) noexcept {
     if(!year||year>std::numeric_limits<std::uint64_t>::max()/ticks_per_year)return {};
     Rng identity{seed^UINT64_C(0x4d4554454f523031)};

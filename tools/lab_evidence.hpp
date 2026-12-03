@@ -137,7 +137,7 @@ public:
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
         world_events_.open(prefix+".world-events.csv");
         world_events_.exceptions(std::ios::badbit|std::ios::failbit);
-        world_events_<<"year,tick,event,roll,faces,natural_food_growth_percent\n";
+        world_events_<<"year,tick,event,roll,faces,natural_food_growth_percent,headline\n";
 #endif
 #endif
         names_.rebuild(s.world);
@@ -247,7 +247,8 @@ public:
         const auto& annual=s.falls.scheduled;
         if(annual.year&&annual.tick==w.tick&&s.falls.evaluated_year==annual.year){
             world_events_<<annual.year<<','<<annual.tick<<','<<annual_world::name(annual.kind)
-                         <<','<<annual.roll<<",20000,"<<annual_world::food_percent(annual.kind)<<'\n';
+                         <<','<<annual.roll<<",20000,"<<annual_world::food_percent(annual.kind)<<','
+                         <<annual_world::headline(w.seed,annual)<<'\n';
             world_events_.flush();
         }
 #endif

@@ -10,6 +10,8 @@
 #include <memory>
 #include <iostream>
 #include <stdexcept>
+#include <set>
+#include <string>
 using namespace genesis;
 namespace a=annual_world;
 static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
@@ -51,6 +53,20 @@ int main(){
                   weather.annual_food_percent(e.tick)==a::food_percent(kind),"active date modifier");
             check(weather.annual_food_percent(ticks_per_year+1)==
                   a::active_food_percent(a::schedule(w->seed,2),ticks_per_year+1),"next year resets");
+        }
+        // Names are deterministic, varied and read-only. Never change event
+        // probabilities or add a second gameplay draw for the Chronicle.
+        for(auto kind:{a::Kind::normal,a::Kind::sky_display,a::Kind::mild,
+                       a::Kind::harsh,a::Kind::fragment,a::Kind::damaging_fall}){
+            std::set<std::string> names;
+            for(std::uint64_t year=1;year<=128;++year){
+                a::Event e{};e.year=year;e.kind=kind;
+                const std::string first=a::headline(42,e);
+                check(!first.empty()&&first==a::headline(42,e),"headline replay");
+                check(first.find(',')==std::string::npos,"CSV-safe headline");
+                names.insert(first);
+            }
+            check(names.size()==4,"all headline variations reachable");
         }
         unsigned potential[3]{};
         for(unsigned j=0;j<3;++j){
