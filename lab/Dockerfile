@@ -112,6 +112,8 @@ COPY lab/test_full_resume.sh /tmp/test_full_resume.sh
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -Icore tools/lab_full_replay.cpp -o /usr/local/bin/lab-full-replay && bash /tmp/test_full_resume.sh /usr/local/bin/lab-full-replay && rm /tmp/test_full_resume.sh
 COPY lab/test_full_engine_resume.sh /tmp/test_full_engine_resume.sh
 RUN bash /tmp/test_full_engine_resume.sh /usr/local/bin/lab-full-engine && rm /tmp/test_full_engine_resume.sh
+COPY lab/test_full_engine_year_resume.sh /tmp/test_full_engine_year_resume.sh
+RUN bash /tmp/test_full_engine_year_resume.sh /usr/local/bin/lab-full-engine && rm /tmp/test_full_engine_year_resume.sh
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py
 COPY lab/audit_millennium.py lab/test_audit_millennium.py /opt/lab-audit/
