@@ -8,7 +8,35 @@ namespace genesis::storage::lab_research_state {
 inline constexpr std::uint32_t magic=0x53524750; // PGRS
 inline constexpr std::uint16_t version=1,rules=1;
 inline constexpr std::size_t annual_bytes=51;
-inline constexpr std::size_t fixed_bytes=192+std::size_t(discovery::tech_count)*16;
+inline constexpr std::size_t fixed_bytes=200+std::size_t(discovery::tech_count)*16;
+constexpr std::uint64_t mix_identity(std::uint64_t hash,std::uint64_t value) noexcept {
+    for(unsigned byte=0;byte<8;++byte) {
+        hash^=(value>>(byte*8))&0xFFu;
+        hash*=1099511628211ULL;
+    }
+    return hash;
+}
+inline constexpr std::uint64_t rule_identity() noexcept {
+    auto hash=1469598103934665603ULL;
+    hash=mix_identity(hash,width);hash=mix_identity(hash,height);
+    hash=mix_identity(hash,descendant_capacity);hash=mix_identity(hash,history_capacity);
+    hash=mix_identity(hash,discovery::tech_count);hash=mix_identity(hash,discovery::work_required);
+    hash=mix_identity(hash,discovery::normal_cadence);hash=mix_identity(hash,discovery::probe_cadence);
+    hash=mix_identity(hash,discovery::stall_limit);
+    hash=mix_identity(hash,probability::faces);hash=mix_identity(hash,probability::full);
+    hash=mix_identity(hash,annual_research::ppm_per_success);
+    for(const auto& rule:discovery::rules) {
+        hash=mix_identity(hash,rule.prerequisites);hash=mix_identity(hash,rule.wood);
+        hash=mix_identity(hash,rule.stone);hash=mix_identity(hash,rule.food);
+        hash=mix_identity(hash,rule.chance);
+    }
+    for(unsigned level=0;level<=5;++level)
+        hash=mix_identity(hash,static_cast<std::uint32_t>(
+            annual_research::research_complexity_modifier(level,5)));
+    for(std::uint32_t n=0;n<=descendant_capacity;++n)
+        hash=mix_identity(hash,probability::workforce_bonus_percent(n));
+    return hash;
+}
 inline constexpr std::size_t limit=fixed_bytes+std::size_t(descendant_capacity)*
     (8+std::size_t(discovery::tech_count)*annual_bytes+12+22);
 static_assert(descendant_capacity<0xFFFF&&history_capacity<0xFFFF,
@@ -90,7 +118,7 @@ inline Bytes encode(const World& w,const discovery::State& s) {
     out.field(static_cast<std::uint16_t>(history_capacity));
     out.field(static_cast<std::uint8_t>(discovery::tech_count));
     out.field(static_cast<std::uint8_t>(discovery::work_required));
-    out.field(discovery::normal_cadence);
+    out.field(discovery::normal_cadence);out.field(rule_identity());
     out.field(c.seed);out.field(c.tick);out.field(c.next_citizen_id);
     out.field(c.descendants);out.field(c.archive);
     fields(out,s);out.field(crc32(out.bytes,out.bytes.size()));
@@ -108,15 +136,17 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const World& w) {
     if(checksum!=crc32(bytes,end)) throw std::runtime_error("research-state CRC mismatch");
     Reader in{bytes,0,end};
     std::uint32_t m{};std::uint16_t v{},law{},x{},y{},active{},history{};
-    std::uint8_t technologies{},work{};std::uint64_t cadence{};Context stored{};
+    std::uint8_t technologies{},work{};
+    std::uint64_t cadence{},fingerprint{};Context stored{};
     in.field(m);in.field(v);in.field(law);in.field(x);in.field(y);
-    in.field(active);in.field(history);in.field(technologies);in.field(work);in.field(cadence);
+    in.field(active);in.field(history);in.field(technologies);in.field(work);
+    in.field(cadence);in.field(fingerprint);
     in.field(stored.seed);in.field(stored.tick);in.field(stored.next_citizen_id);
     in.field(stored.descendants);in.field(stored.archive);
     if(m!=magic||v!=version||law!=rules||x!=width||y!=height||
        active!=descendant_capacity||history!=history_capacity||
        technologies!=discovery::tech_count||work!=discovery::work_required||
-       cadence!=discovery::normal_cadence)
+       cadence!=discovery::normal_cadence||fingerprint!=rule_identity())
         throw std::runtime_error("unsupported research-state profile");
     const auto expected=world_context(w);
     if(stored.seed!=expected.seed||stored.tick!=expected.tick||
