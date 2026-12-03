@@ -1,0 +1,145 @@
+#pragma once
+#include "../core/integrated_world.hpp"
+#include "lab_world_component.hpp"
+#include "lab_economy_component.hpp"
+#include "lab_ecology_component.hpp"
+#include "lab_infrastructure_component.hpp"
+#include "lab_research_state_component.hpp"
+#include "annual_event_component.hpp"
+#include <array>
+#include <cstddef>
+#include <limits>
+#include <memory>
+#include <utility>
+
+namespace genesis::storage::lab_full_checkpoint {
+inline constexpr std::uint32_t magic=0x464c4750; // PGLF
+inline constexpr std::uint16_t version=1,rules=1;
+inline constexpr std::uint8_t component_count=6;
+inline constexpr std::size_t limit=16*1024*1024;
+struct Context {std::uint64_t seed{},tick{},cadence{};};
+struct Snapshot {
+    Context context{};
+    std::unique_ptr<integrated::State> state;
+};
+inline constexpr std::uint64_t mix(std::uint64_t h,std::uint64_t v) noexcept {
+    return (h^v)*UINT64_C(1099511628211);
+}
+inline constexpr std::uint64_t profile_identity() noexcept {
+    std::uint64_t h=UINT64_C(14695981039346656037);
+    h=mix(h,world_step::persistable_rules_id);
+    h=mix(h,lab_biology::magic);h=mix(h,lab_biology::version);h=mix(h,lab_biology::rules);
+    h=mix(h,lab_economy::magic);h=mix(h,lab_economy::version);h=mix(h,lab_economy::rules);
+    h=mix(h,lab_economy::rule_identity());
+    h=mix(h,lab_ecology::magic);h=mix(h,lab_ecology::version);h=mix(h,lab_ecology::rules);
+    h=mix(h,lab_infrastructure::magic);h=mix(h,lab_infrastructure::version);
+    h=mix(h,lab_infrastructure::rules);
+    h=mix(h,lab_research_state::magic);h=mix(h,lab_research_state::version);
+    h=mix(h,lab_research_state::rules);h=mix(h,lab_research_state::rule_identity());
+    h=mix(h,annual_event_component::magic);h=mix(h,annual_event_component::version);h=mix(h,annual_event_component::rules);
+    h=mix(h,width);h=mix(h,height);h=mix(h,descendant_capacity);h=mix(h,history_capacity);
+    return h;
+}
+inline bool valid(const Snapshot& snapshot) noexcept {
+    if(!snapshot.state)return false;
+    const auto& s=*snapshot.state;
+    return snapshot.context.seed==s.world.seed&&snapshot.context.tick==s.world.tick&&
+        snapshot.context.cadence==s.cadence&&integrated::valid(s)&&
+        world_step::compatible_persistable_laws(s.laws,s.cadence);
+}
+inline void append(Writer& out,const Bytes& part) {
+    if(part.size()>std::numeric_limits<std::uint32_t>::max())
+        throw std::runtime_error("full checkpoint component exceeds wire length");
+    out.field(static_cast<std::uint32_t>(part.size()));
+}
+inline Bytes take(Reader& in,std::uint32_t length) {
+    if(in.pos>in.limit||length>in.limit-in.pos)
+        throw std::runtime_error("truncated full checkpoint component");
+    const auto first=in.bytes.begin()+static_cast<std::ptrdiff_t>(in.pos);
+    in.pos+=length;
+    return Bytes(first,first+static_cast<std::ptrdiff_t>(length));
+}
+inline Bytes encode(const integrated::State& s) {
+    if(!integrated::valid(s)||!world_step::compatible_persistable_laws(s.laws,s.cadence))
+        throw std::runtime_error("invalid full-engine state");
+    const auto seed=s.world.seed,tick=s.world.tick,cadence=s.cadence;
+    const auto world=lab_biology::encode(s.world);
+    const auto economy=lab_economy::encode(s);
+    const auto ecology=lab_ecology::encode(s,{seed,tick,livestock::captures(s.animals),s.animals.meat_produced});
+    const auto infrastructure=lab_infrastructure::encode(s);
+    const auto research=lab_research_state::encode(s);
+    const auto events=annual_event_component::encode(s.falls,seed,tick);
+    const std::array<const Bytes*,component_count> parts={
+        &world,&economy,&ecology,&infrastructure,&research,&events};
+    Writer out;
+    out.bytes.reserve(512*1024);
+    out.field(magic);out.field(version);out.field(rules);
+    out.field(static_cast<std::uint16_t>(width));out.field(static_cast<std::uint16_t>(height));
+    out.field(static_cast<std::uint16_t>(descendant_capacity));
+    out.field(static_cast<std::uint16_t>(history_capacity));out.field(component_count);
+    out.field(seed);out.field(tick);out.field(cadence);out.field(profile_identity());
+    std::size_t payload_size=0;
+    for(const auto* part:parts) {
+        if(part->size()>limit-payload_size)throw std::runtime_error("full checkpoint payload too large");
+        payload_size+=part->size();
+        append(out,*part);
+    }
+    if(out.bytes.size()>limit-4||payload_size>limit-out.bytes.size()-4)
+        throw std::runtime_error("full checkpoint exceeds size limit");
+    for(const auto* part:parts)out.bytes.insert(out.bytes.end(),part->begin(),part->end());
+    out.field(crc32(out.bytes,out.bytes.size()));
+    if(out.bytes.size()>limit)throw std::runtime_error("full checkpoint exceeds size limit");
+    return std::move(out.bytes);
+}
+inline Bytes encode(const integrated::Simulation& sim){return encode(sim.state());}
+inline std::unique_ptr<Snapshot> decode(const Bytes& bytes) {
+    if(bytes.size()<77||bytes.size()>limit)throw std::runtime_error("invalid full checkpoint size");
+    const auto end=bytes.size()-4;
+    Reader tail{bytes,end,bytes.size()};std::uint32_t checksum{};tail.field(checksum);
+    if(checksum!=crc32(bytes,end))throw std::runtime_error("full checkpoint CRC mismatch");
+    Reader in{bytes,0,end};
+    std::uint32_t m{};std::uint16_t v{},law{},x{},y{},active{},history{};
+    std::uint8_t count{};Context context{};std::uint64_t identity{};
+    in.field(m);in.field(v);in.field(law);in.field(x);in.field(y);
+    in.field(active);in.field(history);in.field(count);
+    in.field(context.seed);in.field(context.tick);in.field(context.cadence);in.field(identity);
+    if(m!=magic||v!=version||law!=rules||x!=width||y!=height||
+       active!=descendant_capacity||history!=history_capacity||count!=component_count||
+       identity!=profile_identity())throw std::runtime_error("unsupported full checkpoint profile");
+    std::array<std::uint32_t,component_count> lengths{};
+    std::size_t total=0;
+    for(auto& length:lengths){
+        in.field(length);
+        if(length>limit-total)throw std::runtime_error("full checkpoint component length overflow");
+        total+=length;
+    }
+    if(total!=end-in.pos)throw std::runtime_error("full checkpoint component lengths mismatch");
+    std::array<Bytes,component_count> parts;
+    for(std::size_t i=0;i<parts.size();++i)parts[i]=take(in,lengths[i]);
+    if(in.pos!=end)throw std::runtime_error("trailing full checkpoint data");
+    auto world=lab_biology::decode(parts[0],context.seed,context.tick);
+    auto economy=lab_economy::decode(parts[1],*world);
+    if(economy->cadence!=context.cadence)throw std::runtime_error("full checkpoint cadence mismatch");
+    auto research=lab_research_state::decode(parts[4],*world,context.cadence);
+    const lab_ecology::Context ecology_context{
+        context.seed,context.tick,livestock::captures(economy->animals),economy->animals.meat_produced};
+    auto ecology=lab_ecology::decode(parts[2],ecology_context);
+    auto infrastructure=lab_infrastructure::decode(parts[3],*world,research->knowledge);
+    auto state=std::make_unique<integrated::State>();
+    state->world=*world;
+    lab_economy::install(*state,*economy);
+    lab_research_state::install(*state,*research);
+    lab_ecology::install(*state,*ecology);
+    lab_infrastructure::install(*state,*infrastructure);
+    annual_event_component::decode(parts[5],context.seed,context.tick,state->falls);
+    auto result=std::make_unique<Snapshot>();
+    result->context=context;result->state=std::move(state);
+    if(!valid(*result))throw std::runtime_error("full checkpoint failed integrated validation");
+    return result;
+}
+inline bool install(integrated::Simulation& sim,const Snapshot& snapshot) noexcept {
+    if(!valid(snapshot))return false;
+    integrated::Observation observation{};
+    return sim.restore(*snapshot.state,observation);
+}
+}

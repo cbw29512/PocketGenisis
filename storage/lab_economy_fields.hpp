@@ -1,0 +1,85 @@
+#pragma once
+// Initialize the authoritative integrated layout before validating its feature flags.
+#include "../core/integrated_world.hpp"
+#if !defined(PG_D1000_RESEARCH_PROBE) || !defined(PG_MORTAL_FARMING_PROBE) || \
+    !defined(PG_FARM_SEED_SUPPLY_PROBE) || !defined(PG_CROP_LOSS_PROBE) || \
+    !defined(PG_LIVESTOCK_PROBE) || !defined(PG_MANURE_PROBE) || \
+    !defined(PG_SOIL_FERTILITY_PROBE)
+#error "Laboratory economy persistence requires the complete full-engine economy profile"
+#endif
+#include "lab_ecology_fields.hpp"
+
+namespace genesis::storage::lab_economy {
+inline void flag(Writer& io,bool value){io.field(static_cast<std::uint8_t>(value));}
+inline void flag(Reader& io,bool& value){
+    std::uint8_t encoded{};io.field(encoded);
+    if(encoded>1)throw std::runtime_error("invalid economy boolean");
+    value=encoded!=0;
+}
+inline void tile_index(Writer& io,const std::size_t& value){
+    if(value>std::size_t(width)*height)throw std::runtime_error("economy tile index out of range");
+    io.field(static_cast<std::uint16_t>(value));
+}
+inline void tile_index(Reader& io,std::size_t& value){
+    std::uint16_t encoded{};io.field(encoded);
+    if(encoded>std::size_t(width)*height)throw std::runtime_error("economy tile index out of range");
+    value=encoded;
+}
+struct Context {std::uint64_t seed{},tick{},cadence{};};
+struct Snapshot {
+    Context context{};
+    multi_field::State farms{};
+    irrigation::State water{};
+    livestock::State animals{};
+    world_admission::Selection founding{};
+    std::uint64_t cadence{};
+    world_step::Rules laws{};
+};
+template<class IO,class Crop> inline void agriculture_fields(IO& io,Crop& c){
+    io.field(c.stage);
+    io.field(c.mortal_tasks);io.field(c.observed_lessons);
+    io.field(c.last_work);io.field(c.plants);io.field(c.tended);io.field(c.water);
+    io.field(c.harvests);io.field(c.food);io.field(c.seed_delivered);
+    io.field(c.nutrients.fertility);io.field(c.nutrients.spent);
+    io.field(c.nutrients.restored);io.field(c.nutrients.last_recovery);
+    io.field(c.nutrients.amended);
+    io.field(c.drought_losses);io.field(c.spoilage_losses);
+    io.field(c.lost_water);io.field(c.dry_since);io.field(c.distributed);
+}
+template<class IO,class S> inline void selection_fields(IO& io,S& s){
+    auto& selection=s.founding;
+    io.field(selection.requested_seed);io.field(selection.accepted_seed);
+    io.field(selection.attempts);flag(io,selection.accepted);
+    auto& report=selection.report;
+    for(auto& n:report.biomes)io.field(n);
+    for(auto& n:report.ore)io.field(n);
+    for(auto& n:report.groups)io.field(n);
+    for(auto& n:report.water_regions)io.field(n);
+    for(auto& n:report.fish_regions)io.field(n);
+    io.field(report.fish_tiles);io.field(report.founder_pairs);io.field(report.wet_sinks);
+    tile_index(io,report.spawn_a);
+    tile_index(io,report.spawn_b);
+    flag(io,report.valid_data);flag(io,report.accepted);
+}
+template<class IO,class S> inline void fields(IO& io,S& s){
+    for(auto& crop:s.farms.crops)agriculture_fields(io,crop);
+    io.field(s.water.last_transfer);io.field(s.water.transfers);io.field(s.water.water);
+    for(auto& group:s.animals.groups){
+        io.field(group.count);io.field(group.captured);io.field(group.births);
+        io.field(group.deaths);io.field(group.harvested);
+    }
+    lab_ecology::totals_fields(io,s.animals.resources);
+    io.field(s.animals.meat_produced);io.field(s.animals.last_pulse);
+    io.field(s.animals.supplied_food);io.field(s.animals.supplied_water);
+    io.field(s.animals.fodder.balance);io.field(s.animals.fodder.deposited);
+    io.field(s.animals.fodder.released);
+    io.field(s.animals.organic.balance);
+    for(auto& carried:s.animals.organic.carried)io.field(carried);
+    io.field(s.animals.organic.mortal_carried);io.field(s.animals.organic.carrier);
+    io.field(s.animals.organic.feed);io.field(s.animals.organic.produced);
+    io.field(s.animals.organic.applied);io.field(s.animals.organic.lost);
+    selection_fields(io,s);
+    io.field(s.cadence);
+    io.field(s.laws.id);io.field(s.laws.mechanic_bits);io.field(s.laws.cadence);
+}
+}
