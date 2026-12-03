@@ -1,0 +1,9 @@
+# Full mortal research-state persistence component
+
+The PGRS v1 component stores the complete disposable mortal-research subsystem at a completed tick: community identities, per-community annual technology records and probability exposure, holder knowledge, first-discovery attribution, active experiment slots and work progress, material-debit totals, abandonment/loss/teaching counters, and research scheduling cursors.
+
+The envelope uses explicit fixed-width fields, a CRC, and a profile identity bound to map dimensions, active/history capacities, technology count, work requirement, annual and active simulation cadence, the research rule fingerprint (technology prerequisites, material costs, base chances, complexity modifier, and workforce curve), world seed, tick, next citizen ID, living population count, and archive count. Decode occurs into a scratch snapshot and rejects malformed counts, booleans, annual records, stale holders, dead researchers, duplicate assignments, mismatched community/technology state, invalid accounting, foreign world context, and corrupted bytes before the snapshot can be installed.
+
+The compatibility `job` mirror is reconstructed from the first active experiment. The per-tick `excluded_worker` lease is intentionally not persisted and must be clear at the checkpoint boundary. The world/biological component must be decoded and validated first; this component binds to that world but does not serialize it.
+
+The test exercises two simultaneous experiments, a completed annual research record, exact round-trip, install, corruption and identity rejection, and 80 deterministic resumed research ticks against uninterrupted execution. This is a research-state building block, not yet the complete integrated-world checkpoint or save/recovery admission path.
