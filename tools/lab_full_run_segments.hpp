@@ -1,5 +1,5 @@
 #pragma once
-#include "lab_full_run_io.hpp"
+#include "lab_full_run_manifest.hpp"
 #include <algorithm>
 #include <filesystem>
 #include <stdexcept>
@@ -12,6 +12,7 @@ struct Ledger {std::uint64_t peak{2};std::vector<Segment> committed;};
 inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpoint_tick,
         std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
     Ledger ledger;
+    const auto laws=world_step::persistable_laws(cadence);
     for(const auto& entry:fs::directory_iterator(directory)){
         const auto status=entry.symlink_status();
         if(!fs::is_directory(status))throw std::runtime_error("unexpected non-directory in evidence segment directory");
@@ -26,15 +27,21 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         if(field(m,"schema")!=1||field(m,"requested_seed")!=seed||
            field(m,"accepted_seed")!=accepted||field(m,"cadence")!=cadence||
            m.at("source_revision")!=source_revision()||
-           field(m,"profile_identity")!=storage::lab_full_checkpoint::profile_identity())
+           field(m,"profile_identity")!=storage::lab_full_checkpoint::profile_identity()||
+           field(m,"rules_id")!=laws.id||field(m,"mechanic_bits")!=laws.mechanic_bits)
             throw std::runtime_error("evidence segment belongs to another experiment");
         const auto status_value=m.find("status");
         if(status_value==m.end()||(status_value->second!="year"&&
            status_value->second!="complete"&&status_value->second!="capacity_stop"))
             throw std::runtime_error("invalid evidence segment status");
+        if(m.at("metrics_scope")!="segment")
+            throw std::runtime_error("evidence segment metrics scope mismatch");
         Segment s{field(m,"start_tick"),field(m,"end_tick"),field(m,"peak")};
-        if(s.end<=s.start)throw std::runtime_error("invalid evidence segment tick range");
+        if(s.end<=s.start||s.peak<2)throw std::runtime_error("invalid evidence segment range or peak");
+        // A published segment beyond the checkpoint is an uncommitted attempt.
+        // Preserve it, but do not require its output manifest to be complete.
         if(s.end>checkpoint_tick){orphan(path);continue;}
+        verify_segment_file_manifest(path,m);
         ledger.committed.push_back(s);ledger.peak=std::max(ledger.peak,s.peak);
     }
     std::sort(ledger.committed.begin(),ledger.committed.end(),
@@ -57,13 +64,17 @@ inline std::pair<fs::path,fs::path> new_segment_paths(const fs::path& directory,
     }
 }
 inline std::string segment_meta(std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence,
-        std::uint64_t start,std::uint64_t end,std::uint64_t peak,const std::string& status){
+        std::uint64_t start,std::uint64_t end,std::uint64_t peak,const std::string& status,
+        const fs::path& directory){
+    const auto laws=world_step::persistable_laws(cadence);
     std::ostringstream out;
     out<<"schema=1\nrequested_seed="<<seed<<"\naccepted_seed="<<accepted
        <<"\ncadence="<<cadence<<"\nsource_revision="<<source_revision()
        <<"\nprofile_identity="<<storage::lab_full_checkpoint::profile_identity()
+       <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
        <<"\nstart_tick="<<start<<"\nend_tick="<<end<<"\npeak="<<peak
        <<"\nstatus="<<status<<"\nmetrics_scope=segment\n";
+    append_segment_file_manifest(out,directory);
     return out.str();
 }
 }
