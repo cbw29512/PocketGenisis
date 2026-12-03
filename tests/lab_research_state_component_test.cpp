@@ -136,6 +136,15 @@ int main(){
         malformed->known[0]=d::tech_bit(d::fire);
         rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},
                 "watcher founder retained mortal research knowledge");
+        malformed=std::make_unique<d::State>(*state);
+        malformed->communities[0].contributors_year=contributor_year+1;
+        rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},
+                "future contributor-year state was accepted");
+        malformed=std::make_unique<d::State>(*state);
+        malformed->communities[0].contributors=
+            genesis::descendant_capacity+genesis::history_capacity+1;
+        rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},
+                "contributor count exceeded world identity capacity");
         // Resume from the decoded component and compare every research decision.
         auto left_world=std::make_unique<World>(*world);
         auto right_world=std::make_unique<World>(*world);
