@@ -28,6 +28,11 @@ static void stock(World& w,std::uint16_t x,std::uint16_t y){
 static bool same_event(const d::Event& a,const d::Event& b){
     return a.kind==b.kind&&a.tech==b.tech&&a.founder==b.founder;
 }
+static void refresh_crc(storage::Bytes& bytes){
+    const auto checksum=storage::crc32(bytes,bytes.size()-4);
+    for(unsigned i=0;i<4;++i)
+        bytes[bytes.size()-4+i]=static_cast<std::uint8_t>(checksum>>(i*8));
+}
 int main(){
     try{
         auto world=std::make_unique<World>();
@@ -88,6 +93,8 @@ int main(){
         rejects([&]{(void)c::decode(damaged,*world);},"research CRC corruption accepted");
         damaged=bytes;damaged.pop_back();
         rejects([&]{(void)c::decode(damaged,*world);},"truncated research state accepted");
+        auto wrong_rules=bytes;wrong_rules[26]^=1;refresh_crc(wrong_rules);
+        rejects([&]{(void)c::decode(wrong_rules,*world);},"foreign research rule identity accepted");
         auto wrong_world=std::make_unique<World>(*world);
         ++wrong_world->tick;
         rejects([&]{(void)c::decode(bytes,*wrong_world);},"foreign world tick accepted");
