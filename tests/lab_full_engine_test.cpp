@@ -95,7 +95,7 @@ int main() {
               "current-year community contributors missing from the year summary");
         std::ostringstream contributor_rows;
         genesis::lab::full_engine::write_research_rows(contributor_rows,*contributor_sample,0);
-        check(contributor_rows.str().find(",1,3\\n")!=std::string::npos,
+        check(contributor_rows.str().find(",1,3\n")!=std::string::npos,
               "community contributor total missing from per-technology research output");
         const auto& w=sim->state().world;
         const auto& knowledge=sim->state().knowledge;
