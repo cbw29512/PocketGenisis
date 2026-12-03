@@ -75,7 +75,15 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
             using B=terrain_probe::Biome;
             const auto b=policy.terrain.cells[i].biome;
             const unsigned winter=b==B::forest?35:b==B::lowland?20:b==B::grassland?10:0;
-            amount=food_growth(1,regional_weather::modify(winter,conditions.food),tick,i,annual_percent);
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+            // Winter browse retains its ordinary cap and regional weather.
+            // Combine independent relative modifiers before rounding output.
+            const auto winter_rate=annual_percent+annual.winter_forage>=100?
+                annual_percent+annual.winter_forage-100:0u;
+#else
+            constexpr unsigned winter_rate=100;
+#endif
+            amount=food_growth(1,regional_weather::modify(winter,conditions.food),tick,i,winter_rate);
         }
 #endif
         policy.forage_state->forage_grown+=wildlife::forage::renew(stock,profile.food,amount);
@@ -90,7 +98,13 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
             using B=terrain_probe::Biome;
             const auto b=policy.terrain.cells[i].biome;
             const unsigned winter_percent=b==B::forest?35:b==B::lowland?20:b==B::grassland?10:0;
-            p.food+=renew_stock(t.food,food_growth(1,regional_weather::modify(winter_percent,conditions.food),tick,i,annual_percent),profile.food);
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+            const auto winter_rate=annual_percent+annual.winter_forage>=100?
+                annual_percent+annual.winter_forage-100:0u;
+#else
+            constexpr unsigned winter_rate=100;
+#endif
+            p.food+=renew_stock(t.food,food_growth(1,regional_weather::modify(winter_percent,conditions.food),tick,i,winter_rate),profile.food);
         }else
 #endif
         p.food+=renew_stock(t.food,food_growth(food,regional_weather::modify(profile.food,conditions.food),tick,i,annual_percent),profile.food);
@@ -102,7 +116,13 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
     // Existing weather index is a provisional proxy for dry-air losses,
     // not measured evapotranspiration. The transaction conserves units.
     const auto incoming=food_growth(water,regional_weather::modify(supply.recharge_percent,conditions.water),tick,i,water_percent);
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    const auto evaporation_percent=annual.summer_evaporation!=100&&
+        (tick%ticks_per_year)/(ticks_per_year/4)==1?annual.summer_evaporation:100u;
+    const auto evaporate=food_growth(1,100u-std::min(100u,conditions.water),tick,i,evaporation_percent);
+#else
     const auto evaporate=growth(1,100u-std::min(100u,conditions.water),tick,i);
+#endif
     const auto flux=water_budget::advance(t.water,supply.capacity,incoming,evaporate);
     p.water+=flux.stored;p.water_incoming+=flux.incoming;
     p.water_evaporated+=flux.evaporated;p.water_overflow+=flux.overflow;

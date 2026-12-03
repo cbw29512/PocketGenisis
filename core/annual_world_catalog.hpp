@@ -14,12 +14,13 @@ struct Definition {
     unsigned fish_births=100,wild_births=100;
     unsigned duration_years=0; // Zero means an instantaneous or neutral event.
     unsigned disease_exposure=100;
+    unsigned winter_forage=100,summer_evaporation=100;
 };
 // Reserved entries cannot claim effects or produce fictional disasters.
 // Their faces resolve to ordinary conditions until the real mechanic exists.
 inline constexpr std::array<Definition,62> catalog{{
     {"normal",604,Category::normal,"An Ordinary Chapter","Life Goes On",100,100,100,true},
-    {"mild_winter",12,Category::favorable,"The Gentle Winter","The Winter of Mercy",100,100,100,false},
+    {"mild_winter",12,Category::favorable,"The Gentle Winter","The Winter of Mercy",100,100,100,true,100,100,1,100,105,100},
     {"favorable_growth",12,Category::favorable,"The Season of Plenty","The Green Fortune",105,100,100,true,100,100,1},
     {"gentle_rainfall",10,Category::favorable,"The Gift of Rain","The Returning Waters",100,105,100,true,100,100,1},
     {"extended_autumn",10,Category::favorable,"The Lingering Autumn","The Golden Days",100,100,100,false},
@@ -39,8 +40,8 @@ inline constexpr std::array<Definition,62> catalog{{
     {"river_nutrients",3,Category::favorable,"The River's Gift","The Rich Banks",100,100,100,false},
     {"disease_decline",2,Category::favorable,"The Quiet Fever","The Breath of Relief",100,100,100,true,100,100,1,95},
     {"exposed_minerals",2,Category::favorable,"The Earth Reveals Its Secrets","The Opened Vein",100,100,100,false},
-    {"harsh_winter",15,Category::unfavorable,"The White Silence","The Long Cold",100,100,100,false},
-    {"hot_summer",14,Category::unfavorable,"The Burning Summer","The Sun's Wrath",100,100,100,false},
+    {"harsh_winter",15,Category::unfavorable,"The White Silence","The Long Cold",100,100,100,true,100,100,1,100,95,100},
+    {"hot_summer",14,Category::unfavorable,"The Burning Summer","The Sun's Wrath",100,100,100,true,100,100,1,100,100,105},
     {"poor_rainfall",12,Category::unfavorable,"The Silent Rains","The Thirsting",100,95,100,true,100,100,1},
     {"late_frost",12,Category::unfavorable,"The Frost's Return","The Bitter Spring",100,100,100,false},
     {"early_winter",10,Category::unfavorable,"Winter Comes Early","The Stolen Autumn",100,100,100,false},
@@ -90,7 +91,8 @@ inline constexpr unsigned max_duration_years() noexcept {
 inline constexpr bool valid_durations() noexcept {
     for(const auto& d:catalog){
         const bool modifies=d.food!=100||d.water!=100||d.wood!=100||
-                            d.fish_births!=100||d.wild_births!=100||d.disease_exposure!=100;
+                            d.fish_births!=100||d.wild_births!=100||d.disease_exposure!=100||
+                            d.winter_forage!=100||d.summer_evaporation!=100;
         if(modifies!=(d.enabled&&d.duration_years>0))return false;
         if(d.duration_years&&d.category!=Category::favorable&&d.category!=Category::unfavorable)return false;
     }
