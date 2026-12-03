@@ -13,16 +13,6 @@ inline constexpr std::size_t limit=fixed_bytes+std::size_t(descendant_capacity)*
     (8+std::size_t(discovery::tech_count)*annual_bytes+12+22);
 static_assert(descendant_capacity<0xFFFF&&history_capacity<0xFFFF,
               "research component counts require 16-bit capacity fields");
-struct Context {
-    std::uint64_t seed{},tick{},next_citizen_id{},cadence{};
-    std::uint32_t descendants{},archive{};
-};
-struct Snapshot {discovery::State knowledge{};};
-inline Context world_context(const World& w,std::uint64_t cadence) noexcept {
-    return {w.seed,w.tick,w.next_citizen_id,cadence,
-        static_cast<std::uint32_t>(w.descendant_count),
-        static_cast<std::uint32_t>(w.archive_count)};
-}
 inline bool same(const discovery::Experiment& a,const discovery::Experiment& b) noexcept {
     return a.owner==b.owner&&a.tech==b.tech&&a.work==b.work&&a.active==b.active&&
         a.last_work_tick==b.last_work_tick&&a.researcher==b.researcher&&
@@ -123,12 +113,10 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const World& w,std::u
        saved_cadence!=discovery::normal_cadence||fingerprint!=rule_identity())
         throw std::runtime_error("unsupported research-state profile");
     const auto expected=world_context(w,cadence);
-    if(stored.seed!=expected.seed||stored.tick!=expected.tick||
-       stored.next_citizen_id!=expected.next_citizen_id||
-       stored.descendants!=expected.descendants||stored.archive!=expected.archive||
-       stored.cadence!=expected.cadence)
+    if(!same_context(stored,expected))
         throw std::runtime_error("research-state world identity mismatch");
     auto result=std::make_unique<Snapshot>();
+    result->context=expected;
     fields(in,result->knowledge);
     discovery::mirror_experiment(result->knowledge);
     if(in.pos!=end||bytes.size()!=encoded_size(result->knowledge)||
@@ -138,6 +126,14 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const World& w,std::u
 inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const integrated::State& s){
     return decode(bytes,s.world,s.cadence);
 }
-inline void install(integrated::State& s,const Snapshot& x){s.knowledge=x.knowledge;}
-inline void install(integrated::State& s,Snapshot&& x){s.knowledge=std::move(x.knowledge);}
+inline void install(integrated::State& s,const Snapshot& x){
+    if(!matches_context(s.world,s.cadence,x.context))
+        throw std::runtime_error("research snapshot installed into a foreign world");
+    s.knowledge=x.knowledge;
+}
+inline void install(integrated::State& s,Snapshot&& x){
+    if(!matches_context(s.world,s.cadence,x.context))
+        throw std::runtime_error("research snapshot installed into a foreign world");
+    s.knowledge=std::move(x.knowledge);
+}
 }
