@@ -171,6 +171,33 @@ int main() {
             check(!shared,"two experiments share a community technology");
             check(s.experiments[0].tech==fire&&s.experiments[1].tech==fire,"communities researched different technologies");
         }
+        // A newcomer must inherit the admission limits of the community they would join.
+        {
+            auto w=std::make_unique<World>();
+            initialize(*w,31);
+            State s{};
+            w->tick=20*ticks_per_year;
+            w->descendants[0]=adult(3,0,0);
+            w->descendants[0].action=Action::move;
+            w->descendants[1]=adult(4,0,0);
+            w->descendant_count=2;
+            auto* resident=insert_holder(s,3);
+            check(resident&&ensure_community(*w,s,*resident,w->descendants[0]),"resident did not found a community");
+            auto& annual=s.communities[resident->community].annual[fire];
+            const auto year=w->tick/normal_cadence;
+            const auto result=annual_research::resolve(annual,year,5,{0,0,1,true,true},0);
+            check(result.outcome==annual_research::Outcome::failed,"community roll fixture did not record a failed roll");
+            stock(*w,0,0,rules[fire].wood,rules[fire].stone,0);
+            const auto before_rng=w->streams[research].state;
+            check(advance(*w,s,probe_cadence).kind==EventKind::none&&s.attempts==0&&s.experiment_count==0,
+                  "newcomer started a technology the community already rolled this year");
+            check(w->tiles[0].wood==rules[fire].wood&&w->tiles[0].stone==rules[fire].stone&&
+                  s.material_wood==0&&s.material_stone==0&&w->streams[research].state==before_rng,
+                  "rejected admission spent materials or changed the research stream");
+            w->tick=(year+1)*normal_cadence;
+            check(advance(*w,s,probe_cadence).kind==EventKind::started&&assigned(s,4)==1,
+                  "newcomer could not research the eligible technology next year");
+        }
         // Identical seeds reproduce the same assignments, stock, and stream.
         {
             auto run=[&](World& w,State& s) {
