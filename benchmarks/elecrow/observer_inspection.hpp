@@ -13,6 +13,11 @@ namespace genesis::observer {
 #ifdef PG_ELECROW_GENESIS_TRIAL
 inline const lab::identity::Registry* trial_names=nullptr;
 #endif
+inline void draw_status_key(GenesisPanel& lcd,int x,int y,PixelStatus status,
+                            const char* label) noexcept {
+    lcd.fillRect(x,y+1,6,6,pixel_status_color(status));
+    lcd.setCursor(x+9,y);lcd.print(label);
+}
 // Only observer state: selected stable ID and last rendered hit targets.
 // Never modify a Citizen or call a simulation tick from touch handling.
 class Inspection {
@@ -147,6 +152,15 @@ public:
             }
             lcd.setCursor(8,178);lcd.printf("Pixels %u  visible %u",residents,
                 std::min(residents,PixelLayout::pixels_per_tile));
+            // The tile panel is temporary, so the full status legend never
+            // obscures the always-visible world map.
+            draw_status_key(lcd,8,194,PixelStatus::healthy,"Healthy");
+            draw_status_key(lcd,88,194,PixelStatus::hungry,"Hungry");
+            draw_status_key(lcd,157,194,PixelStatus::dehydrated,"Dehydrated");
+            draw_status_key(lcd,8,210,PixelStatus::sick,"Sick");
+            draw_status_key(lcd,88,210,PixelStatus::exhausted,"Exhausted");
+            draw_status_key(lcd,157,210,PixelStatus::recovering,"Recovering");
+            draw_status_key(lcd,8,226,PixelStatus::critical,"Critical");
             // Candidate climate projection is explicitly not active survival state.
             const int temperature=climate::ambient_at_tick(unsigned(i/width),height,unsigned(t.elevation),s.world.tick);
             const char* seasons[]={"Spring","Summer","Autumn","Winter"};
@@ -171,7 +185,9 @@ public:
                 lcd.setTextSize(1);
                 lcd.setCursor(8,34);lcd.printf("Position %u,%u  Health %u",unsigned(c->x),unsigned(c->y),unsigned(c->health));
                 lcd.setCursor(8,50);lcd.printf("Hunger %u  Thirst %u  Fatigue %u",unsigned(c->hunger),unsigned(c->thirst),unsigned(c->fatigue));
-                lcd.setCursor(8,66);lcd.printf("Status: %s",pixel_status_label(primary_pixel_status(*c)));
+                const auto visible_status=primary_pixel_status(*c);
+                lcd.fillRect(8,67,6,6,pixel_status_color(visible_status));
+                lcd.setCursor(18,66);lcd.printf("Status: %s",pixel_status_label(visible_status));
                 char condition_first[48]{},condition_second[48]{};
                 pixel_condition_lines(*c,condition_first,sizeof(condition_first),
                                       condition_second,sizeof(condition_second));
