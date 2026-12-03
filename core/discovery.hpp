@@ -172,9 +172,14 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
 #endif
             job.active=false;
 #ifdef PG_D1000_RESEARCH_PROBE
+            // One application. The counterweight is this technology's retained
+            // level, not a penalty on any other roll. Contributors stay the
+            // founder who paid the work; there is no community census here.
+            const auto complexity=genesis::annual_research::research_complexity_modifier(
+                s.annual[job.owner][tech].level,5);
             const auto result=genesis::annual_research::resolve(s.annual[job.owner][tech],
                 w.tick/normal_cadence,5,
-                {static_cast<probability::BasisPoints>(chance(c,tech,w.tick)*100u),0,1,true,true},roll);
+                {static_cast<probability::BasisPoints>(chance(c,tech,w.tick)*100u),complexity,1,true,true},roll);
             if(result.outcome!=genesis::annual_research::Outcome::advanced) {
 #else
             if(!probability::succeeds(roll, probability::research_threshold(
@@ -218,5 +223,23 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
 }
 inline unsigned discovered(const State& s) noexcept {
     unsigned n=0;for(const auto& record:s.first) if(record.founder) ++n;return n;
+}
+// Levels above 1 are research upgrades. Teaching can set a level to 1 and
+// nothing in the world step lowers a level, so this is a readout of retained
+// state rather than a separate ledger.
+inline unsigned retained_upgrades(const State& s) noexcept {
+    unsigned n=0;
+#ifdef PG_D1000_RESEARCH_PROBE
+    for(const auto& owner:s.annual) for(const auto& tech:owner)
+        if(tech.level>1) n+=static_cast<unsigned>(tech.level-1);
+#else
+    (void)s;
+#endif
+    return n;
+}
+// Completed experiments each spend work_required available actions. Abandoned
+// partial progress is not retained, so it is not included.
+inline std::uint64_t completed_research_labor(const State& s) noexcept {
+    return (s.successes+s.failures)*work_required;
 }
 } // namespace genesis::discovery

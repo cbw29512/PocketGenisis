@@ -35,6 +35,7 @@ struct YearRow {
     std::uint64_t hunt_attempts{},hunt_successes{};
     std::uint16_t rules_id{};
     std::uint64_t mechanic_bits{};
+    std::uint64_t first_discoveries{},upgrades{},research_labor_completed{};
     const char* status{};
     const char* capacity_limit{};
 };
@@ -101,6 +102,9 @@ inline YearRow capture(const integrated::State& state,std::uint64_t requested,st
     row.wildlife=wildlife::population(state.wild);
     row.fish=freshwater::population(state.fish);
     row.discoveries=discovery::discovered(state.knowledge);
+    row.first_discoveries=row.discoveries;
+    row.upgrades=discovery::retained_upgrades(state.knowledge);
+    row.research_labor_completed=discovery::completed_research_labor(state.knowledge);
     row.research_attempts=state.knowledge.attempts;
     row.research_successes=state.knowledge.successes;
     row.research_failures=state.knowledge.failures;
@@ -299,6 +303,21 @@ inline std::uint64_t world_digest(const integrated::State& state) noexcept {
     return d.h;
 }
 
+inline void write_research_header(std::ostream& out) {
+    out<<"year,owner,mechanic,tech,level,attempts,configured_ppm,effective_ppm\n";
+}
+inline void write_research_rows(std::ostream& out,const integrated::State& state,std::uint64_t year) {
+    const auto& annual=state.knowledge.annual;
+    for(unsigned owner=0;owner<annual.size();++owner) {
+        for(unsigned tech=0;tech<annual[owner].size();++tech) {
+            const auto& record=annual[owner][tech];
+            out<<year<<','<<owner<<",annual_research,\""<<discovery::rules[tech].name<<"\","
+               <<unsigned(record.level)<<','<<record.attempts<<','
+               <<record.configured_ppm<<','<<record.effective_ppm<<'\n';
+        }
+    }
+}
+
 inline void write_csv_header(std::ostream& out) {
     out<<"requested_seed,accepted_seed,admission_attempts,year,tick,status,capacity_limit,cadence,"
          "living,peak,births,deaths,pregnancies,lost_gestations,archive_count,"
@@ -313,7 +332,7 @@ inline void write_csv_header(std::ostream& out) {
          "ecology_food,ecology_water,ecology_meals,ecology_hunted,ecology_predation,"
          "fish_births,fish_deaths,fish_caught,livestock_meat,crop_harvests,"
          "crop_drought_losses,crop_spoilage_losses,hunt_attempts,hunt_successes,"
-         "rules_id,mechanic_bits\n";
+         "rules_id,mechanic_bits,first_discoveries,upgrades,research_labor_completed\n";
 }
 
 inline void write_csv_row(std::ostream& out,const YearRow& row) {
@@ -340,7 +359,8 @@ inline void write_csv_row(std::ostream& out,const YearRow& row) {
        <<row.livestock_meat<<','<<row.crop_harvests<<','
        <<row.crop_drought_losses<<','<<row.crop_spoilage_losses<<','
        <<row.hunt_attempts<<','<<row.hunt_successes<<','
-       <<row.rules_id<<','<<row.mechanic_bits<<'\n';
+       <<row.rules_id<<','<<row.mechanic_bits<<','
+       <<row.first_discoveries<<','<<row.upgrades<<','<<row.research_labor_completed<<'\n';
 }
 
 inline void write_json_row(std::ostream& out,const YearRow& row) {
@@ -415,6 +435,20 @@ inline void write_json_row(std::ostream& out,const YearRow& row) {
        <<",\"hunt_successes\":"<<row.hunt_successes
        <<",\"rules_id\":"<<row.rules_id
        <<",\"mechanic_bits\":"<<row.mechanic_bits
+       <<",\"first_discoveries\":"<<row.first_discoveries
+       <<",\"upgrades\":"<<row.upgrades
+       <<",\"research_labor_completed\":"<<row.research_labor_completed
        <<"}";
+}
+
+// Categories with no engine state. These are names, not measured zeros.
+inline void write_accounting_gaps(std::ostream& out) {
+    out<<"category,reason\n"
+         "rediscoveries,no world step lowers a retained technology level\n"
+         "abandoned_research_labor,partial job progress is discarded when the job is replaced\n"
+         "research_materials,wood stone and food are debited from the tile at start and not accumulated\n"
+         "benefit_targets,no technology-to-mechanic mapping is defined\n"
+         "other_mechanic_probability,only annual_research stores configured_ppm and effective_ppm\n"
+         "mortal_inventors,discovery admits only founder ids 1 and 2\n";
 }
 } // namespace genesis::lab::full_engine
