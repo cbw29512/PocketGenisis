@@ -66,7 +66,8 @@ inline bool valid(const World& w,const discovery::State& s) noexcept {
         for(const auto& annual:s.communities[i].annual)
             if(!annual_research::valid(annual,5,year)) return false;
     for(const auto& first:s.first)
-        if((first.founder&&!founder_policy::is_mortal(first.founder))||
+        if((first.founder&&(!founder_policy::is_mortal(first.founder)||
+                           first.founder>=w.next_citizen_id))||
            first.tick>w.tick||bool(first.tick)!=bool(first.founder)) return false;
     auto remaining=s.attempts;
     if(s.successes>remaining) return false;
