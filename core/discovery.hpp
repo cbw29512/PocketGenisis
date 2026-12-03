@@ -5,6 +5,9 @@
 #ifdef PG_D1000_RESEARCH_PROBE
 #include "annual_research.hpp"
 #include <limits>
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+#include "research_event_evidence.hpp"
+#endif
 #endif
 #include <algorithm>
 #include <cstdlib>
@@ -266,6 +269,11 @@ inline bool mortal_eligible(const State& s,const Holder* holder,Tech tech,std::u
     const auto& annual=s.communities[holder->community].annual[tech];
     return (!annual.checked||annual.last_year<tick/normal_cadence)&&annual.level<5;
 }
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+inline std::uint64_t evidence_community(const State& s,std::uint16_t index) noexcept {
+    return index<s.community_count?s.communities[index].id:0;
+}
+#endif
 inline void mirror_experiment(State& s) noexcept {
     if(s.experiment_count) s.job=s.experiments[0];
     else s.job={};
@@ -346,6 +354,11 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
     adopt_experiment(s);
     for(std::uint32_t i=0;i<s.experiment_count;) {
         if(find_mortal(w,s.experiments[i].researcher)) { ++i; continue; }
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+        const auto& dropped=s.experiments[i];
+        observe_research({w.tick,dropped.researcher,evidence_community(s,dropped.community),
+                          EventKind::abandoned,dropped.tech,dropped.work});
+#endif
         add_sat(s.abandoned_labor,s.experiments[i].work);
         erase_experiment(s,i);
         ++s.abandoned;abandoned=true;
@@ -454,6 +467,10 @@ inline Event teach(const World& w,State& s) noexcept {
                         if(annual.historical_max<annual.level) annual.historical_max=annual.level;
                         learner.known=static_cast<Mask>(learner.known|tech_bit(tech));
                         s.last_teaching=w.tick;++s.teachings;
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+                        observe_research({w.tick,learner_c.id,evidence_community(s,learner.community),
+                                          EventKind::taught,static_cast<std::uint8_t>(k)});
+#endif
                         return {EventKind::taught,static_cast<std::uint8_t>(k),learner_c.id};
                     }
                 }
@@ -494,6 +511,10 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         if(!c||!founder_policy::is_mortal(c->id)) {
             if(notable.kind==EventKind::none)
                 notable={EventKind::abandoned,job.tech,job.researcher};
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+            observe_research({w.tick,job.researcher,evidence_community(s,job.community),
+                              EventKind::abandoned,job.tech,job.work});
+#endif
             add_sat(s.abandoned_labor,job.work);
             erase_experiment(s,i);++s.abandoned;continue;
         }
@@ -504,6 +525,10 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         else if(w.tick-job.last_work_tick>=stall_limit) {
             if(notable.kind==EventKind::none)
                 notable={EventKind::abandoned,job.tech,job.researcher};
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+            observe_research({w.tick,job.researcher,evidence_community(s,job.community),
+                              EventKind::abandoned,job.tech,job.work});
+#endif
             add_sat(s.abandoned_labor,job.work);
             erase_experiment(s,i);++s.abandoned;continue;
         }
@@ -513,6 +538,10 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         const auto tech_id=job.tech;
         std::uint32_t roll{};
         w.streams[research].bounded(probability::faces,roll);
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+        ResearchReceipt receipt{w.tick,id,evidence_community(s,job.community),
+                                EventKind::failed,tech_id,job.work,true,false,roll};
+#endif
         erase_experiment(s,i);
         auto* holder=insert_holder(s,id);
         Event done{EventKind::failed,tech_id,id};
@@ -532,9 +561,20 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
                     s.communities[holder->community].contributors,
                     std::numeric_limits<std::uint32_t>::max()))
                 : 1u;
+            const auto baseline=static_cast<probability::BasisPoints>(chance(*c,tech,w.tick)*100u);
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+            receipt.community=evidence_community(s,holder->community);
+            receipt.level_before=annual.level;
+#endif
             const auto result=genesis::annual_research::resolve(annual,w.tick/normal_cadence,5,
-                {static_cast<probability::BasisPoints>(chance(*c,tech,w.tick)*100u),
-                 complexity,contributors,true,true},roll);
+                {baseline,complexity,contributors,true,true},roll);
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+            receipt.admitted=result.outcome==genesis::annual_research::Outcome::advanced||
+                             result.outcome==genesis::annual_research::Outcome::failed;
+            receipt.winning_faces=result.winning_faces;
+            receipt.baseline_bp=baseline;receipt.complexity_bp=complexity;
+            receipt.contributors=contributors;receipt.level_after=annual.level;
+#endif
             if(result.outcome==genesis::annual_research::Outcome::advanced) {
                 ++s.successes;
                 holder->known=static_cast<Mask>(holder->known|tech_bit(tech));
@@ -544,6 +584,9 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
                 if(!first&&!held) ++s.rediscoveries;
             } else ++s.failures;
         } else ++s.failures;
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+        receipt.kind=done.kind;observe_research(receipt);
+#endif
         if(notable.kind==EventKind::none) notable=done;
     }
     if(notable.kind==EventKind::none) {
@@ -589,6 +632,9 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         job={};job.tech=k;job.active=true;job.last_work_tick=w.tick;job.researcher=c.id;
         job.community=row->community;
         ++s.attempts;started=true;
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+        observe_research({w.tick,c.id,evidence_community(s,row->community),EventKind::started,k});
+#endif
         if(notable.kind==EventKind::none)
             notable={EventKind::started,k,c.id};
     }

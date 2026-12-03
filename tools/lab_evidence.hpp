@@ -11,6 +11,7 @@
 #endif
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
 #include "lab_technology_tool_evidence.hpp"
+#include "lab_research_evidence.hpp"
 #endif
 #include <fstream>
 #include <iostream>
@@ -75,6 +76,7 @@ class Evidence {
 #endif
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
     TechnologyToolEvidence technology_tools_;
+    ResearchEvidence research_evidence_;
 #endif
     std::size_t deaths_{};
     std::uint64_t next_id_{3};
@@ -145,7 +147,7 @@ public:
         ,family_(prefix)
 #endif
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
-        ,technology_tools_(prefix)
+        ,technology_tools_(prefix),research_evidence_(prefix)
 #endif
         {
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
@@ -286,9 +288,13 @@ public:
             falls_.flush();
         }
 #endif
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+        research_evidence_.drain(events_,names_);
+#else
         const auto& e=sim.observation().discovery_event;
         if(e.kind!=discovery::EventKind::none)
             events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<','<<names_.display(e.founder)<<','<<discovery::rules.at(e.tech).name<<'\n';
+#endif
         const auto& b=sim.observation().construction_event;
         if(b.kind!=construction::EventKind::none)
             buildings_<<w.tick<<','<<unsigned(b.kind)<<','<<unsigned(b.type)<<','<<b.tile
@@ -345,6 +351,7 @@ public:
 #endif
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
         technology_tools_.flush();
+        research_evidence_.flush();
 #endif
     }
 };
