@@ -6,11 +6,11 @@
 
 namespace genesis::storage::lab_research_state {
 inline constexpr std::uint32_t magic=0x53524750; // PGRS
-inline constexpr std::uint16_t version=1,rules=1;
+inline constexpr std::uint16_t version=2,rules=2;
 inline constexpr std::size_t annual_bytes=51;
 inline constexpr std::size_t fixed_bytes=208+std::size_t(discovery::tech_count)*16;
 inline constexpr std::size_t limit=fixed_bytes+std::size_t(descendant_capacity)*
-    (8+std::size_t(discovery::tech_count)*annual_bytes+12+22);
+    (24+std::size_t(discovery::tech_count)*annual_bytes+20+22);
 static_assert(descendant_capacity<0xFFFF&&history_capacity<0xFFFF,
               "research component counts require 16-bit capacity fields");
 inline bool same(const discovery::Experiment& a,const discovery::Experiment& b) noexcept {
@@ -20,8 +20,8 @@ inline bool same(const discovery::Experiment& a,const discovery::Experiment& b) 
 }
 inline std::size_t encoded_size(const discovery::State& s) noexcept {
     return fixed_bytes+std::size_t(s.community_count)*
-        (8+std::size_t(discovery::tech_count)*annual_bytes)+
-        std::size_t(s.holder_count)*12+std::size_t(s.experiment_count)*22;
+        (24+std::size_t(discovery::tech_count)*annual_bytes)+
+        std::size_t(s.holder_count)*20+std::size_t(s.experiment_count)*22;
 }
 // This component is admitted only at a completed tick, after holder
 // reconciliation and after the caller has cleared its transient worker lease.
@@ -29,7 +29,8 @@ inline bool valid(const World& w,const discovery::State& s,std::uint64_t cadence
     if(!cadence||w.descendant_count>descendant_capacity||
        w.archive_count>history_capacity||w.next_citizen_id<3||
        s.excluded_worker||s.seen_archive!=w.archive_count||
-       s.last_opportunity>w.tick||s.last_teaching>w.tick||s.job.owner||
+       s.last_opportunity>w.tick||s.last_teaching>w.tick||
+       s.known[0]||s.known[1]||s.job.owner||
        !discovery::records_valid(w,s)) return false;
     if(!s.community_count) {
         if(s.next_community!=1) return false;
