@@ -15,6 +15,7 @@ struct Definition {
     unsigned duration_years=0; // Zero means an instantaneous or neutral event.
     unsigned disease_exposure=100;
     unsigned winter_forage=100,summer_evaporation=100;
+    unsigned livestock_births=100;
 };
 // Reserved entries cannot claim effects or produce fictional disasters.
 // Their faces resolve to ordinary conditions until the real mechanic exists.
@@ -53,7 +54,7 @@ inline constexpr std::array<Definition,62> catalog{{
     {"drought",7,Category::unfavorable,"The Thirsting Earth","The Year of Dust",95,95,100,true,100,100,1},
     {"wildfire",7,Category::unfavorable,"The Red Horizon","The Burning Woods",100,100,100,false},
     {"stagnant_air",6,Category::unfavorable,"The Heavy Air","The Stillness Above",100,100,100,false},
-    {"livestock_disease",6,Category::unfavorable,"The Ailing Herds","The Silent Pastures",100,100,100,false},
+    {"livestock_disease",6,Category::unfavorable,"The Ailing Herds","The Silent Pastures",100,100,100,true,100,100,1,100,100,100,95},
     {"ocean_storm",5,Category::unfavorable,"The Ocean's Fury","The Roaring Sea",100,100,100,false},
     {"landslide",5,Category::unfavorable,"The Falling Hills","The Moving Earth",100,100,100,false},
     {"dust_storm",4,Category::unfavorable,"The Veil of Dust","The Brown Horizon",100,100,100,false},
@@ -92,7 +93,7 @@ inline constexpr bool valid_durations() noexcept {
     for(const auto& d:catalog){
         const bool modifies=d.food!=100||d.water!=100||d.wood!=100||
                             d.fish_births!=100||d.wild_births!=100||d.disease_exposure!=100||
-                            d.winter_forage!=100||d.summer_evaporation!=100;
+                            d.winter_forage!=100||d.summer_evaporation!=100||d.livestock_births!=100;
         if(modifies!=(d.enabled&&d.duration_years>0))return false;
         if(d.duration_years&&d.category!=Category::favorable&&d.category!=Category::unfavorable)return false;
     }

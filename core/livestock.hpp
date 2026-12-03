@@ -137,6 +137,12 @@ inline void pulse(World& w,const construction::State& sites,State& s,
         return winter_reserve?feed_with_fodder(stock,n,s.fodder,s.resources):
                               wildlife::graze(stock,n,s.resources);
     };
+    const bool breeding=w.tick%cadence.breeding==0;
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    // Only look up annual rates at real breeding opportunities with a herd.
+    const auto birth_percent=breeding&&population(s)?
+        annual_world::rates_at(w.seed,w.tick).livestock_births:100u;
+#endif
     for(auto& g:s.groups) {
         // Existing wildlife graze debits food and water, no new resource system.
         const auto surviving=feed(g.count);
@@ -146,10 +152,20 @@ inline void pulse(World& w,const construction::State& sites,State& s,
         manure::record_feed(s.organic,surviving);
 #endif
         g.deaths+=g.count-surviving;g.count=static_cast<std::uint16_t>(surviving);
-        if(w.tick%cadence.breeding==0) {
+        if(breeding) {
             // Do not spend winter reserves on extra births while ordinary
             // food is scarce; preserve the breeding population first.
-            const auto wanted=wildlife::offspring_request(surviving,capacity);
+            const auto requested=wildlife::offspring_request(surviving,capacity);
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+            // Aggregate health pressure: lower potential recruitment, not a
+            // fabricated infected animal or an unconditional death. Use the
+            // same deterministic fractional helper as wild and aquatic births.
+            const auto wanted=std::min(capacity-surviving,annual_world::recruitment(
+                requested,birth_percent,w.tick,sites.sites[construction::enclosure].tile,
+                wildlife::species_count+1+std::size_t(&g-s.groups.data())));
+#else
+            const auto wanted=requested;
+#endif
             const auto born=wildlife::graze(stock,wanted,s.resources);
             g.count+=born;g.births+=born;
         }
