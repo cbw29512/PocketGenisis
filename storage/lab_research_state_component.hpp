@@ -133,8 +133,9 @@ inline void install(integrated::State& s,const Snapshot& x){
     s.knowledge=x.knowledge;
 }
 inline void install(integrated::State& s,Snapshot&& x){
-    if(!matches_context(s.world,s.cadence,x.context))
-        throw std::runtime_error("research snapshot installed into a foreign world");
+    if(!matches_context(s.world,s.cadence,x.context)||
+       !valid(s.world,x.knowledge,s.cadence))
+        throw std::runtime_error("invalid or foreign research snapshot install");
     s.knowledge=std::move(x.knowledge);
 }
 }
