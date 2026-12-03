@@ -1,9 +1,11 @@
-#include "lab_full_runner.hpp"
 #include "lab_full_run_storage.hpp"
+#include "lab_full_runner.hpp"
 #include "../storage/lab_full_host_checkpoint.hpp"
 #include "lab_horizon.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
+#include <sstream>
 #include <memory>
 #include <string>
 namespace fs=std::filesystem;
@@ -51,21 +53,27 @@ int main(int argc,char** argv){
         }else{
             if(fs::exists(run_dir))throw std::runtime_error("create refuses an existing experiment directory");
             if(!sim->create(r.seed))throw std::runtime_error("founding rejected");
+            if(!sim->configure_cadence(r.cadence))throw std::runtime_error("initial cadence binding failed");
             fs::create_directories(checkpoint_dir);fs::create_directories(segments_dir);
-            run::write_atomic(run_dir/"run.meta",run::run_meta(r.seed,sim->state().world.seed,r.cadence));
-            std::ostringstream catalog,gaps;genesis::lab::full_engine::write_event_catalog(catalog);
-            genesis::lab::full_engine::write_accounting_gaps(gaps);
-            run::write_atomic(run_dir/"event_catalog.csv",catalog.str());
-            run::write_atomic(run_dir/"accounting_gaps.csv",gaps.str());
         }
         checkpoint::HostCheckpoint disk(checkpoint_dir.string());
-        bool first_checkpoint=!r.resume;
         std::uint64_t peak=sim->state().world.descendant_count+2;
         if(r.resume){
             const auto saved=disk.load(r.seed,r.cadence);
             if(!checkpoint::install(*sim,*saved))throw std::runtime_error("checkpoint restore rejected");
-            run::verify_run_meta(run_dir/"run.meta",r.seed,sim->state().world.seed,r.cadence);
             if(sim->state().world.tick>r.target)throw std::runtime_error("target precedes committed checkpoint");
+        }else{
+            // Commit the initial state before any simulation work. Interrupted
+            // first-year runs can now resume without regenerating the world.
+            disk.save(sim->state(),true);
+        }
+        const auto meta=run::run_meta(r.seed,sim->state().world.seed,r.cadence);
+        run::immutable_text(run_dir/"run.meta",meta);
+        std::ostringstream catalog,gaps;genesis::lab::full_engine::write_event_catalog(catalog);
+        genesis::lab::full_engine::write_accounting_gaps(gaps);
+        run::immutable_text(run_dir/"event_catalog.csv",catalog.str());
+        run::immutable_text(run_dir/"accounting_gaps.csv",gaps.str());
+        if(r.resume){
             const auto ledger=run::reconcile_segments(segments_dir,sim->state().world.tick,r.seed,r.cadence);
             peak=ledger.peak;
         }else{
@@ -87,6 +95,7 @@ int main(int argc,char** argv){
             const auto result=genesis::lab::full_engine::run_segment(*sim,r.seed,r.cadence,end,peak,paths.first);
             const auto meta=run::segment_meta(r.seed,r.cadence,start,result.end_tick,result.peak,result.status);
             run::write_atomic(paths.first/"segment.meta",meta);
+            run::sync_segment_contents(paths.first);
             run::rename_synced(paths.first,paths.second);
             disk.save(sim->state(),first_checkpoint);first_checkpoint=false;
             peak=result.peak;
