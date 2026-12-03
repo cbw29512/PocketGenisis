@@ -5,7 +5,7 @@
 namespace genesis::storage {
 // Host POSIX adapter only. Caller serializes access in an isolated world directory.
 struct FileRead {Bytes bytes;bool missing{};};
-inline FileRead read_file(const std::string& path) {
+inline FileRead read_file(const std::string& path,std::size_t max_bytes=checkpoint_limit) {
     Fd fd(::open(path.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW|O_NONBLOCK));
     if(fd.value<0) {
         if(errno==ENOENT) return {{},true};
@@ -14,7 +14,7 @@ inline FileRead read_file(const std::string& path) {
     struct stat st{};
     if(::fstat(fd.value,&st)!=0) throw io_error("stat checkpoint");
     if(!S_ISREG(st.st_mode)) throw std::runtime_error("checkpoint is not a regular file");
-    if(st.st_size<0||static_cast<std::uint64_t>(st.st_size)>checkpoint_limit) return {{},false};
+    if(st.st_size<0||static_cast<std::uint64_t>(st.st_size)>max_bytes) return {{},false};
     Bytes bytes(static_cast<std::size_t>(st.st_size));
     std::size_t offset=0;
     while(offset<bytes.size()) {
@@ -33,7 +33,8 @@ inline FileRead read_file(const std::string& path) {
 inline std::string slot_path(const std::string& directory,int slot) {
     return directory+(slot==0?"/world-a.pgcp":"/world-b.pgcp");
 }
-inline void publish_file(const std::string& directory,int slot,const Bytes& bytes) {
+inline void publish_file_at(const std::string& directory,const std::string& target,
+                            const Bytes& bytes,std::size_t max_bytes) {
     Fd dir(::open(directory.c_str(),O_RDONLY|O_DIRECTORY|O_CLOEXEC));
     if(dir.value<0) throw io_error("open checkpoint directory");
     std::string temporary=directory+"/.checkpoint-XXXXXX";
@@ -49,9 +50,12 @@ inline void publish_file(const std::string& directory,int slot,const Bytes& byte
         }
         if(::fsync(fd.value)!=0) throw io_error("sync checkpoint");
         fd.close_checked();
-        if(read_file(temporary).bytes!=bytes) throw std::runtime_error("checkpoint readback differs");
-        if(::rename(temporary.c_str(),slot_path(directory,slot).c_str())!=0) throw io_error("publish checkpoint");
+        if(read_file(temporary,max_bytes).bytes!=bytes) throw std::runtime_error("checkpoint readback differs");
+        if(::rename(temporary.c_str(),target.c_str())!=0) throw io_error("publish checkpoint");
         if(::fsync(dir.value)!=0) throw io_error("sync checkpoint directory");
     } catch(...) {::unlink(temporary.c_str());throw;}
+}
+inline void publish_file(const std::string& directory,int slot,const Bytes& bytes) {
+    publish_file_at(directory,slot_path(directory,slot),bytes,checkpoint_limit);
 }
 }
