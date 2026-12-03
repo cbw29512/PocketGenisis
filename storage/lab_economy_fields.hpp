@@ -15,6 +15,15 @@ inline void flag(Reader& io,bool& value){
     if(encoded>1)throw std::runtime_error("invalid economy boolean");
     value=encoded!=0;
 }
+inline void tile_index(Writer& io,const std::size_t& value){
+    if(value>std::size_t(width)*height)throw std::runtime_error("economy tile index out of range");
+    io.field(static_cast<std::uint16_t>(value));
+}
+inline void tile_index(Reader& io,std::size_t& value){
+    std::uint16_t encoded{};io.field(encoded);
+    if(encoded>std::size_t(width)*height)throw std::runtime_error("economy tile index out of range");
+    value=encoded;
+}
 struct Context {std::uint64_t seed{},tick{},cadence{};};
 struct Snapshot {
     Context context{};
@@ -47,8 +56,8 @@ template<class IO,class S> inline void selection_fields(IO& io,S& s){
     for(auto& n:report.water_regions)io.field(n);
     for(auto& n:report.fish_regions)io.field(n);
     io.field(report.fish_tiles);io.field(report.founder_pairs);io.field(report.wet_sinks);
-    lab_ecology::tile_index(io,report.spawn_a);
-    lab_ecology::tile_index(io,report.spawn_b);
+    tile_index(io,report.spawn_a);
+    tile_index(io,report.spawn_b);
     flag(io,report.valid_data);flag(io,report.accepted);
 }
 template<class IO,class S> inline void fields(IO& io,S& s){
