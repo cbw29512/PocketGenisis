@@ -96,6 +96,10 @@ int main(){
         auto installed_snapshot=c::decode(bytes,*installed);
         check(c::encode(installed->world,installed_snapshot->knowledge,installed->cadence)==bytes,
               "integrated research decode changed state");
+        auto foreign_install=std::make_unique<integrated::State>();
+        foreign_install->world=*world;foreign_install->cadence=d::probe_cadence+1;
+        rejects([&]{c::install(*foreign_install,*restored);},
+                "research snapshot installed into a foreign cadence");
         auto damaged=bytes;damaged.back()^=1;
         rejects([&]{(void)c::decode(damaged,*world,d::probe_cadence);},"research CRC corruption accepted");
         damaged=bytes;damaged.pop_back();
