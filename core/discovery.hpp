@@ -574,7 +574,10 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         auto* row=insert_holder(s,c.id);
         if(!row||!ensure_community(w,s,*row,c)) continue;
         row=&s.holders[holder_index(s,c.id)];
-        if(!community_tech_open(s,row->community,tech)||!affordable(local(w,c),rules[k])) continue;
+        // Recheck after community assignment: a newcomer may have passed the
+        // prefilter with no holder, but inherit an already-used annual slot.
+        if(!mortal_eligible(s,row,tech,w.tick)||
+           !community_tech_open(s,row->community,tech)||!affordable(local(w,c),rules[k])) continue;
         auto& tile=local(w,c);const auto& rule=rules[k];
         tile.wood=static_cast<std::uint16_t>(tile.wood-rule.wood);
         tile.stone=static_cast<std::uint16_t>(tile.stone-rule.stone);
