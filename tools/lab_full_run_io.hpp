@@ -21,11 +21,10 @@
 namespace genesis::lab::full_engine::run_storage {
 namespace fs=std::filesystem;
 using Meta=std::map<std::string,std::string>;
-inline std::string source_revision(){
-    std::ifstream in("/opt/lab-source-revision");std::string value;
-    if(!in||!std::getline(in,value)||value.empty())return "unknown";
-    return value;
-}
+#ifndef PG_SOURCE_REV
+#define PG_SOURCE_REV "unknown"
+#endif
+inline std::string source_revision(){return PG_SOURCE_REV;}
 inline std::uint64_t number(const std::string& value,const char* name){
     if(value.empty()||value.find_first_not_of("0123456789")!=std::string::npos)
         throw std::runtime_error(std::string("invalid ")+name);
