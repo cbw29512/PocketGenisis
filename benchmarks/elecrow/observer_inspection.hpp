@@ -163,10 +163,11 @@ public:
                 if(kind==construction::hut) {
 #ifdef PG_SHELTER_CONDITION_PROBE
                     const auto& condition=s.shelter_conditions[slot];
-                    if(infrastructure::matches(condition,site))
+                    if(infrastructure::matches(condition,site)) {
                         lcd.setCursor(8,178);lcd.printf("Condition: %u%%",condition.remaining);
-                    else
+                    } else {
                         lcd.setCursor(8,178);lcd.print("Condition: not initialized");
+                    }
 #else
                     lcd.setCursor(8,178);lcd.print("Condition: unavailable");
 #endif
