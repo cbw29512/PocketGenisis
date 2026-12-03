@@ -74,10 +74,10 @@ int main(int argc,char** argv){
         run::immutable_text(run_dir/"event_catalog.csv",catalog.str());
         run::immutable_text(run_dir/"accounting_gaps.csv",gaps.str());
         if(r.resume){
-            const auto ledger=run::reconcile_segments(segments_dir,sim->state().world.tick,r.seed,r.cadence);
+            const auto ledger=run::reconcile_segments(segments_dir,sim->state().world.tick,r.seed,sim->state().world.seed,r.cadence);
             peak=ledger.peak;
         }else{
-            run::reconcile_segments(segments_dir,0,r.seed,r.cadence);
+            run::reconcile_segments(segments_dir,0,r.seed,sim->state().world.seed,r.cadence);
         }
         const auto initial_room=genesis::admission_headroom(sim->state().world);
         if(!initial_room.valid)throw std::runtime_error("invalid initial admission headroom");
@@ -93,7 +93,7 @@ int main(int argc,char** argv){
             const auto paths=run::new_segment_paths(segments_dir,start,end);
             fs::create_directory(paths.first);
             const auto result=genesis::lab::full_engine::run_segment(*sim,r.seed,r.cadence,end,peak,paths.first);
-            const auto meta=run::segment_meta(r.seed,r.cadence,start,result.end_tick,result.peak,result.status);
+            const auto meta=run::segment_meta(r.seed,sim->state().world.seed,r.cadence,start,result.end_tick,result.peak,result.status);
             run::write_atomic(paths.first/"segment.meta",meta);
             run::sync_segment_contents(paths.first);
             run::rename_synced(paths.first,paths.second);
