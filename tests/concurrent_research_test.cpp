@@ -171,6 +171,77 @@ int main() {
             check(!shared,"two experiments share a community technology");
             check(s.experiments[0].tech==fire&&s.experiments[1].tech==fire,"communities researched different technologies");
         }
+        // Distinct contributors are counted once per community-year, and
+        // every same-tick completion sees the same workforce count.
+        {
+            auto w=std::make_unique<World>();
+            initialize(*w,37);
+            State s{};
+            w->tick=20*ticks_per_year;
+            for(unsigned i=0;i<3;++i)
+                w->descendants[i]=adult(3+i,0,0);
+            w->descendant_count=3;
+            w->next_citizen_id=6;
+            s.community_count=1;
+            s.communities[0].id=1;
+            s.next_community=2;
+            s.holder_count=3;
+            const auto prerequisites=static_cast<Mask>(tech_bit(fire)|tech_bit(stone_tools));
+            const Tech technologies[3]={shelter,cooking,food_storage};
+            s.experiment_count=3;
+            for(unsigned i=0;i<3;++i) {
+                auto& holder=s.holders[i];
+                holder.id=3+i;
+                holder.known=prerequisites;
+                holder.community=0;
+                auto& experiment=s.experiments[i];
+                experiment.active=true;
+                experiment.tech=static_cast<std::uint8_t>(technologies[i]);
+                experiment.last_work_tick=w->tick;
+                experiment.researcher=3+i;
+                experiment.community=0;
+            }
+            s.job=s.experiments[0];
+            s.attempts=3;
+            s.last_opportunity=w->tick;
+            s.last_teaching=w->tick;
+            for(unsigned tick=0;tick<work_required;++tick) {
+                ++w->tick;
+                advance(*w,s,probe_cadence);
+                if(tick==0)
+                    check(s.communities[0].contributors==3,
+                          "same-tick workers were not all counted before resolution");
+            }
+            const auto year=w->tick/normal_cadence+1;
+            check(s.experiment_count==0&&s.successes+s.failures==3,
+                  "concurrent contributor experiments did not resolve");
+            check(s.communities[0].contributors_year==year&&
+                  s.communities[0].contributors==3,
+                  "community contributor total is not three unique mortals");
+            for(unsigned i=0;i<3;++i) {
+                const auto& holder=s.holders[i];
+                check(holder.contributed_year==year,
+                      "mortal contribution year was not persisted in holder state");
+                const auto tech=technologies[i];
+                const auto base=static_cast<probability::BasisPoints>(
+                    chance(w->descendants[i],tech,w->tick)*100u);
+                const auto winning=probability::annual_research_threshold(
+                    {base,annual_research::research_complexity_modifier(0,5),3,true,true});
+                check(s.communities[0].annual[tech].attempts==1&&
+                      s.communities[0].annual[tech].effective_ppm==
+                          annual_research::effective_probability_ppm(winning),
+                      "annual probability did not use the unique contributor count");
+                mark_contributor(s,s.holders[i],w->tick);
+                mark_contributor(s,s.holders[i],w->tick);
+            }
+            check(s.communities[0].contributors==3,
+                  "one mortal was counted twice after repeated research work");
+            w->tick+=normal_cadence;
+            for(unsigned i=0;i<3;++i) mark_contributor(s,s.holders[i],w->tick);
+            check(s.communities[0].contributors_year==w->tick/normal_cadence+1&&
+                  s.communities[0].contributors==3,
+                  "contributor totals did not roll forward to a new year");
+        }
         // Identical seeds reproduce the same assignments, stock, and stream.
         {
             auto run=[&](World& w,State& s) {
