@@ -2,9 +2,15 @@
 #include "livestock.hpp"
 namespace genesis::manure {
 inline constexpr unsigned amendment_threshold=40;
-inline bool qualified(const discovery::State& knowledge,const Citizen& c) noexcept {
+inline bool qualified(const World& w,const discovery::State& knowledge,const Citizen& c) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    return founder_policy::may_work(c,w.tick)&&discovery::available(c)&&
+           discovery::actor_knows(knowledge,c,discovery::soil_amendment);
+#else
+    (void)w;
     return is_founder(c)&&discovery::available(c)&&
            (knowledge.known[c.id-1]&discovery::tech_bit(discovery::soil_amendment));
+#endif
 }
 inline int target_field(const World& w,const construction::State& sites,
                         const multi_field::State& farms,const Citizen& c) noexcept {
@@ -26,13 +32,18 @@ enum class Task : std::uint8_t {none,collect,apply};
 inline bool seek(const World& w,const discovery::State& knowledge,
                  const construction::State& sites,const multi_field::State& farms,
                  const Store& s,Citizen& c,Task& task) noexcept {
-    if(!qualified(knowledge,c)) return false;
-    const auto owner=unsigned(c.id-1);
+    if(!qualified(w,knowledge,c)) return false;
     const auto field=target_field(w,sites,farms,c);
     if(field<0) return false;
     std::size_t destination{};
     Task intended{};
-    if(s.carried[owner]) {
+#ifdef PG_D1000_RESEARCH_PROBE
+    const auto held=c.id>=3?(s.carrier==c.id?s.mortal_carried:std::uint8_t{0}):
+        (c.id>=1&&c.id<=2?s.carried[unsigned(c.id-1)]:std::uint8_t{0});
+#else
+    const auto held=s.carried[unsigned(c.id-1)];
+#endif
+    if(held) {
         destination=sites.sites[construction::field_slot(unsigned(field))].tile;
         intended=Task::apply;
     } else {
@@ -46,21 +57,41 @@ inline bool seek(const World& w,const discovery::State& knowledge,
 inline bool work(const World& w,const discovery::State& knowledge,
                  const construction::State& sites,multi_field::State& farms,
                  Store& s,const Citizen& c,Task task) noexcept {
-    if(!qualified(knowledge,c)) return false;
-    const auto owner=unsigned(c.id-1);
+    if(!qualified(w,knowledge,c)) return false;
     const auto field=target_field(w,sites,farms,c);
     if(field<0) return false;
     if(task==Task::collect) {
         if(!livestock::ready_pen(w,sites)||
            construction::location(c)!=sites.sites[construction::enclosure].tile) return false;
-        return collect(s,owner);
+#ifdef PG_D1000_RESEARCH_PROBE
+        if(c.id>=3) {
+            if((s.carrier&&s.carrier!=c.id)||s.mortal_carried||!s.balance) return false;
+            const auto n=std::min<unsigned>(carry_capacity,s.balance);
+            s.balance=static_cast<std::uint16_t>(s.balance-n);
+            s.mortal_carried=static_cast<std::uint8_t>(n);s.carrier=c.id;return true;
+        }
+#endif
+        return collect(s,unsigned(c.id-1));
     }
-    if(task!=Task::apply||!s.carried[owner]) return false;
+#ifdef PG_D1000_RESEARCH_PROBE
+    const auto held=c.id>=3?(s.carrier==c.id?s.mortal_carried:std::uint8_t{0}):
+        (c.id>=1&&c.id<=2?s.carried[unsigned(c.id-1)]:std::uint8_t{0});
+#else
+    const auto held=c.id>=1&&c.id<=2?s.carried[unsigned(c.id-1)]:std::uint8_t{0};
+#endif
+    if(task!=Task::apply||!held) return false;
     const auto i=unsigned(field);
     if(construction::location(c)!=sites.sites[construction::field_slot(i)].tile) return false;
     auto& nutrients=farms.crops[i].nutrients;
     // A low-fertility target always has room for a full nutrient unit.
-    --s.carried[owner];++s.applied;
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(c.id>=3) {
+        --s.mortal_carried;
+        if(!s.mortal_carried) s.carrier=0;
+    } else
+#endif
+    --s.carried[unsigned(c.id-1)];
+    ++s.applied;
     nutrients.fertility+=nutrient_value;nutrients.amended+=nutrient_value;
     return true;
 }

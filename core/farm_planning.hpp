@@ -6,8 +6,13 @@ namespace genesis::farm_planning {
 // checks real location, materials, knowledge, need and unoccupied land.
 inline bool seek(World const& w,const discovery::State& research,
                  const construction::State& sites,Citizen& c) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(!founder_policy::may_work(c,w.tick+1)||!discovery::available(c)||c.hunger>8||c.thirst>8) return false;
+    const auto owner=0u;
+#else
     if(!is_founder(c)||!discovery::available(c)||c.hunger>8||c.thirst>8) return false;
     const auto owner=unsigned(c.id-1);
+#endif
     const auto active=construction::active(sites);
     if(active>=0) return construction::return_to_project(w,sites,c);
     if(research.job.active) return false;
@@ -30,7 +35,11 @@ inline bool seek(World const& w,const discovery::State& research,
 #endif
     // Only search for a needed first farm (or extra farm in a larger family).
     // Bounded scan around the existing settlement, not the entire world.
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(!discovery::actor_knows(research,c,discovery::farming)) return false;
+#else
     if(!(research.known[owner]&discovery::tech_bit(discovery::farming))) return false;
+#endif
     int wanted=-1;unsigned established=0;
     for(unsigned i=0;i<construction::field_count;++i) {
         const auto slot=construction::field_slot(i);

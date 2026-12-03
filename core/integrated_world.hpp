@@ -176,6 +176,13 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
         building+=site.stage==construction::Stage::building;
         if(site.stage==construction::Stage::building&&
            site.work>=construction::blueprints[construction::kind_at(i)].work) return false;
+#ifdef PG_D1000_RESEARCH_PROBE
+        if(site.builder&&(!founder_policy::is_mortal(site.builder)||
+           site.stage!=construction::Stage::building||!live_citizen(s.world,site.builder))) return false;
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+        if(!construction::tools::valid(site.implement)) return false;
+#endif
+#endif
     }
     if(building>1||s.water.last_transfer>tick||s.animals.last_pulse>tick||
        s.fish.last_pulse>tick) return false;

@@ -3,6 +3,7 @@
 #error "Agriculture is an isolated probe profile"
 #endif
 #include "settlement.hpp"
+#include "population.hpp"
 #ifdef PG_SOIL_FERTILITY_PROBE
 #include "soil_fertility.hpp"
 #endif
@@ -112,9 +113,15 @@ inline Task task(const World& w,const construction::State& sites,const State& s,
     if(s.stage==4) return stock.food<=stock_cap-expected_yield(s)?Task::harvest:Task::none;
     return !winter&&stock.water?Task::tend:Task::none;
 }
-inline bool farmer(const discovery::State& knowledge,const Citizen& c) noexcept {
+inline bool farmer(const discovery::State& knowledge,const Citizen& c,std::uint64_t tick=0) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    return founder_policy::may_work(c,tick)&&discovery::available(c)&&
+           discovery::actor_knows(knowledge,c,discovery::farming);
+#else
+    (void)tick;
     return is_founder(c)&&discovery::available(c)&&
            (knowledge.known[c.id-1]&discovery::tech_bit(discovery::farming));
+#endif
 }
 #ifdef PG_MORTAL_FARMING_PROBE
 inline bool trained_mortal(const World& w,const Citizen& c) noexcept {
@@ -122,7 +129,7 @@ inline bool trained_mortal(const World& w,const Citizen& c) noexcept {
         c.farming_lessons==7&&discovery::available(c);
 }
 inline bool eligible_worker(const World& w,const discovery::State& knowledge,const Citizen& c) noexcept {
-    return farmer(knowledge,c)||trained_mortal(w,c);
+    return farmer(knowledge,c,w.tick)||trained_mortal(w,c);
 }
 // One nearby available adult observes one completed operation. Learning is
 // tied to actual local work; neither a global tech unlock nor inherited skill.
@@ -138,8 +145,8 @@ inline void observe_lesson(World& w,State& crop,const Citizen& teacher,Task task
     }
 }
 #else
-inline bool eligible_worker(const World&,const discovery::State& knowledge,const Citizen& c) noexcept {
-    return farmer(knowledge,c);
+inline bool eligible_worker(const World& w,const discovery::State& knowledge,const Citizen& c) noexcept {
+    return farmer(knowledge,c,w.tick);
 }
 #endif
 inline Task work(World& w,const discovery::State& knowledge,const construction::State& sites,
@@ -251,7 +258,7 @@ struct Work {
 #ifdef PG_IRRIGATION_PROBE
         if(farm_planning::seek(w,research,sites,c)) return true;
 #endif
-        if(!chosen&&farmer(research,c)&&task(w,sites,farm,w.tick+1)!=Task::none) {
+        if(!chosen&&farmer(research,c,w.tick+1)&&task(w,sites,farm,w.tick+1)!=Task::none) {
             const auto& plot=sites.sites[construction::field];
             const int x=plot.tile%width,y=plot.tile/width;
             const int distance=std::abs(int(c.x)-x)+std::abs(int(c.y)-y);
@@ -262,7 +269,7 @@ struct Work {
         }
         // During a viable unfinished crop, nearby farmers tend to stay in
         // its vicinity between work opportunities, but never override needs.
-        if(farmer(research,c)&&c.hunger<=8&&c.thirst<=8&&
+        if(farmer(research,c,w.tick+1)&&c.hunger<=8&&c.thirst<=8&&
            viable_tending(w,sites,farm,w.tick+1)) {
             const auto tile=sites.sites[construction::field].tile;
             const int x=tile%width,y=tile/width;
@@ -286,7 +293,11 @@ inline bool step(World& w,discovery::State& research,construction::State& sites,
     if(policy.chosen&&!busy&&!research.job.active&&construction::active(sites)<0&&
         re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited) {
         const auto before=farm.food;
-        if(work(w,research,sites,farm,w.founders[policy.chosen-1])==Task::harvest) p.food+=farm.food-before;
+        const auto slot=live_slot(w,policy.chosen);
+        if(slot<live_capacity) {
+            auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
+            if(work(w,research,sites,farm,worker)==Task::harvest) p.food+=farm.food-before;
+        }
     }
     recover_soil(w,sites,farm,construction::field);
     return true;

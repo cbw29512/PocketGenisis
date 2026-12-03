@@ -18,8 +18,13 @@ struct MealPolicy {
     void after_food(World& w,Citizen& recipient,const Citizen& provider) const noexcept {
         const auto& fire=sites.sites[construction::campfire];
         // Knowledge belongs to the cook, not globally to the world.
+#ifdef PG_D1000_RESEARCH_PROBE
+        if(!founder_policy::may_work(provider,w.tick)||provider.health<50||
+           !discovery::actor_knows(research,provider,discovery::cooking)||
+#else
         if(provider.id<1||provider.id>2||provider.health<50||
            !(research.known[provider.id-1]&discovery::tech_bit(discovery::cooking))||
+#endif
            fire.stage!=construction::Stage::complete||fire.tile>=w.tiles.size()||
            recipient.action!=Action::eat||!recipient.hunger||
            distance_between(recipient,provider)>1) return;

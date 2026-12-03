@@ -209,6 +209,18 @@ inline bool ensure_community(const World& w,State& s,Holder& holder,const Citize
     holder.community=joined;
     return true;
 }
+// A mortal uses a technology they hold, or one their own community retains.
+// Another community's knowledge does not travel with them. Watchers are not holders.
+inline bool actor_knows(const State& s,const Citizen& c,Tech tech) noexcept {
+    if(!founder_policy::is_mortal(c.id)) return false;
+    const auto* holder=holder_at(s,c.id);
+    if(!holder) return false;
+    const auto bit=tech_bit(tech);
+    if(holder->known&bit) return true;
+    const auto community=holder->community;
+    return community!=no_community&&community<s.community_count&&
+        s.communities[community].annual[tech].level>=1;
+}
 inline bool mortal_eligible(const State& s,const Holder* holder,Tech tech,std::uint64_t tick) noexcept {
     const Mask known=holder?holder->known:0;
     if((known&rules[tech].prerequisites)!=rules[tech].prerequisites) return false;

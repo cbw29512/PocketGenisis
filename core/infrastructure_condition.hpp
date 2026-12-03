@@ -47,11 +47,22 @@ inline bool age(Condition& c,const construction::Site& site,std::uint64_t now) n
 inline bool qualified_repairer(const World& w,const discovery::State& knowledge,
                                 const Citizen& worker,unsigned slot) noexcept {
     if(slot>=construction::site_count||!worker.id)return false;
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(!founder_policy::is_mortal(worker.id)||
+       !discovery::actor_knows(knowledge,worker,construction::blueprints[construction::kind_at(slot)].knowledge))
+        return false;
+#else
     if(worker.id<=2)return &worker==&w.founders[worker.id-1]&&
         (knowledge.known[worker.id-1]&discovery::tech_bit(construction::blueprints[construction::kind_at(slot)].knowledge));
+#endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
+#ifdef PG_D1000_RESEARCH_PROBE
+    return construction::kind_at(slot)==construction::hut&&
+           life_stage(worker,w.tick)>=LifeStage::adult&&live_citizen(w,worker.id)==&worker;
+#else
     return construction::kind_at(slot)==construction::hut&&worker.maintenance_learned&&
            life_stage(worker,w.tick)>=LifeStage::adult&&live_citizen(w,worker.id)==&worker;
+#endif
 #else
     return false;
 #endif

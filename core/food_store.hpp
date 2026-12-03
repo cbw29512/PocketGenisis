@@ -10,7 +10,11 @@ inline bool can_deposit(const World& w,const construction::State& sites,const St
 #ifdef PG_RESERVE_GOAL_PROBE
         s.refilling&&s.balance+pending(s)<s.target&&
 #endif
+#ifdef PG_D1000_RESEARCH_PROBE
+        founder_policy::may_work(c,w.tick)&&discovery::available(c)&&nearby(sites,c)&&s.balance+pending(s)<capacity&&
+#else
         c.id>=1&&c.id<=2&&discovery::available(c)&&nearby(sites,c)&&s.balance+pending(s)<capacity&&
+#endif
         w.tiles[construction::location(c)].food>local_surplus;
 }
 inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& c,
@@ -20,10 +24,17 @@ inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& 
     if(!batches::room_in_time(w.tick,batches::fresh_life))return false;
 #endif
     if(!can_deposit(w,sites,s,c)) return false;
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(!knowledge||!discovery::actor_knows(*knowledge,c,discovery::food_storage)) return false;
+#endif
 #ifdef PG_FOOD_DRYING_PROBE
     const auto& fire=sites.sites[construction::campfire];
     const bool dry=knowledge&&!pending(s)&&
+#ifdef PG_D1000_RESEARCH_PROBE
+        discovery::actor_knows(*knowledge,c,discovery::heat_drying)&&
+#else
         (knowledge->known[c.id-1]&discovery::tech_bit(discovery::heat_drying))&&
+#endif
         fire.stage==construction::Stage::complete&&fire.tile<w.tiles.size()&&
         std::abs(int(c.x)-int(fire.tile%width))+std::abs(int(c.y)-int(fire.tile/width))<=1&&
         w.tiles[fire.tile].wood&&batches::room_in_time(w.tick,batches::drying_time+batches::dried_life);
@@ -93,7 +104,11 @@ struct ReserveWork {
     bool operator()(const World& w,const Citizen& c) const noexcept {
         if(construction::ReserveWork{research,sites,cadence}(w,c)) return true;
         if(research.job.active||construction::active(sites)>=0) return false;
-        return can_deposit(w,sites,reserve,c);
+        return can_deposit(w,sites,reserve,c)
+#ifdef PG_D1000_RESEARCH_PROBE
+            &&discovery::actor_knows(research,c,discovery::food_storage)
+#endif
+            ;
     }
 };
 template<class Food,class Recovery,class Work,class Renewal=NaturalFoodRenewal,class Validate=decltype(&valid_population),class OldAge=ExistingOldAge>
@@ -112,7 +127,12 @@ inline bool step_with_policies(World& w,discovery::State& research,construction:
     if(!busy&&!research.job.active&&construction::active(sites)<0&&
         re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none) {
         // One discretionary deposit per world tick; no overlapping research/build work.
+#ifdef PG_D1000_RESEARCH_PROBE
+        for(std::size_t i=0;i<w.descendant_count;++i)
+            if(deposit(w,sites,reserve,w.descendants[i],&research)) break;
+#else
         for(auto& c:w.founders) if(deposit(w,sites,reserve,c,&research)) break;
+#endif
     }
     spoil(w.tick,reserve);
 #ifdef PG_RESERVE_GOAL_PROBE
