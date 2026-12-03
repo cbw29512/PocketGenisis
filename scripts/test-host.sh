@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+# Keep the full-engine economy and composite checkpoint codecs in the host suite.
 # Use a temporary output directory so tests never leave binaries in the source tree.
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 build_dir=$(mktemp -d)
