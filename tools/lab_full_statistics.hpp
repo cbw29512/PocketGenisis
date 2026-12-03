@@ -64,7 +64,7 @@ inline const char* event_category_name(annual_world::Category category) noexcept
     return "invalid";
 }
 inline void write_event_catalog(std::ostream& out) {
-    out<<"record_type,id,faces,probability_ppm,category,enabled,effective_id,effective_category,duration_years,food_percent,water_percent,wood_percent,fish_births_percent,wild_births_percent,disease_exposure_percent,winter_forage_percent,summer_evaporation_percent,livestock_births_percent\\n";
+    out<<"record_type,id,faces,probability_ppm,category,enabled,effective_id,effective_category,duration_years,food_percent,water_percent,wood_percent,fish_births_percent,wild_births_percent,disease_exposure_percent,winter_forage_percent,summer_evaporation_percent,livestock_births_percent\n";
     unsigned first_face=0;
     for(const auto& selected:annual_world::catalog) {
         const auto& effective=annual_world::effective(first_face);
@@ -74,7 +74,7 @@ inline void write_event_catalog(std::ostream& out) {
            <<effective.duration_years<<','<<effective.food<<','<<effective.water<<','
            <<effective.wood<<','<<effective.fish_births<<','<<effective.wild_births<<','
            <<effective.disease_exposure<<','<<effective.winter_forage<<','
-           <<effective.summer_evaporation<<','<<effective.livestock_births<<'\\n';
+           <<effective.summer_evaporation<<','<<effective.livestock_births<<'\n';
         first_face+=selected.faces;
     }
     constexpr std::array<annual_world::Category,5> categories{{
@@ -86,7 +86,7 @@ inline void write_event_catalog(std::ostream& out) {
         for(unsigned roll=0;roll<annual_world::faces;++roll)
             if(annual_world::effective(roll).category==category)++faces;
         out<<"effective_category,"<<event_category_name(category)<<','<<faces<<','
-           <<faces*1000u<<','<<event_category_name(category)<<",1,,,,,,,,,,,,\\n";
+           <<faces*1000u<<','<<event_category_name(category)<<",1,,,,,,,,,,,,\n";
     }
 }
 inline const char* capacity_limit(const AdmissionHeadroom& headroom) noexcept {
