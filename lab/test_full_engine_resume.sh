@@ -47,7 +47,7 @@ profile_identity=$profile
 start_tick=240
 end_tick=360
 peak=2
-status=checkpoint
+status=year
 EOF
 mkdir "$resumed/segments/segment-240-360-9.pending"
 "$binary" --resume --seed 47 --target-tick 240 --cadence 60 --output "$scratch/resumed"
