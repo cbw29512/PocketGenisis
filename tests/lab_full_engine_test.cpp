@@ -74,6 +74,29 @@ int main() {
         check(genesis::integrated::valid(sim->state()),"state invariant failed");
         const auto row=genesis::lab::full_engine::capture(
             sim->state(),1,0,sim->state().world.descendant_count+2,cadence,"year");
+        // A current-year community contributor total must reach both the
+        // year summary and the per-technology research ledger.
+        auto contributor_sample=std::make_unique<genesis::integrated::State>(sim->state());
+        auto& community=contributor_sample->knowledge.communities[0];
+        community.id=1;
+        community.contributors_year=contributor_sample->world.tick/
+            genesis::discovery::normal_cadence+1;
+        community.contributors=3;
+        contributor_sample->knowledge.community_count=1;
+        auto& annual_fire=community.annual[genesis::discovery::fire];
+        annual_fire.checked=true;
+        annual_fire.attempts=1;
+        annual_fire.failures=1;
+        annual_fire.configured_ppm=700000;
+        annual_fire.effective_ppm=707000;
+        const auto contributor_row=genesis::lab::full_engine::capture(
+            *contributor_sample,1,0,contributor_sample->world.descendant_count+2,cadence,"year");
+        check(contributor_row.research_contributors==3,
+              "current-year community contributors missing from the year summary");
+        std::ostringstream contributor_rows;
+        genesis::lab::full_engine::write_research_rows(contributor_rows,*contributor_sample,0);
+        check(contributor_rows.str().find(",1,3\\n")!=std::string::npos,
+              "community contributor total missing from per-technology research output");
         const auto& w=sim->state().world;
         const auto& knowledge=sim->state().knowledge;
         check(row.accepted_seed==w.seed,"accepted seed drifted");
