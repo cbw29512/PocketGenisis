@@ -37,10 +37,13 @@ struct Cache {
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     // Same derived annual outcome, never a second independent event.
     mutable annual_world::Event annual{};
-    unsigned annual_food_percent(std::uint64_t tick) const noexcept {
+    const annual_world::Definition& annual_rates(std::uint64_t tick) const noexcept {
         const auto year=annual_world::year_at(tick);
         if(annual.year!=year)annual=annual_world::schedule(seed,year);
-        return annual_world::active_food_percent(annual,tick);
+        return annual_world::active(annual,tick);
+    }
+    unsigned annual_food_percent(std::uint64_t tick) const noexcept {
+        return annual_rates(tick).food;
     }
 #endif
     explicit Cache(std::uint64_t world_seed) noexcept:seed(world_seed){}

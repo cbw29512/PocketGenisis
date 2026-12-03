@@ -137,7 +137,7 @@ public:
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
         world_events_.open(prefix+".world-events.csv");
         world_events_.exceptions(std::ios::badbit|std::ios::failbit);
-        world_events_<<"year,tick,event,roll,faces,natural_food_growth_percent,headline\n";
+        world_events_<<"year,tick,event,roll,faces,natural_food_growth_percent,headline,selected_candidate,enabled,water_recharge_percent,wood_growth_percent,meteor_severity\n";
 #endif
 #endif
         names_.rebuild(s.world);
@@ -246,9 +246,12 @@ public:
  #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
         const auto& annual=s.falls.scheduled;
         if(annual.year&&annual.tick==w.tick&&s.falls.evaluated_year==annual.year){
-            world_events_<<annual.year<<','<<annual.tick<<','<<annual_world::name(annual.kind)
-                         <<','<<annual.roll<<",20000,"<<annual_world::food_percent(annual.kind)<<','
-                         <<annual_world::headline(w.seed,annual)<<'\n';
+            const auto& chosen=annual_world::selected(annual.roll);
+            const auto& applied=annual_world::effective(annual.roll);
+            world_events_<<annual.year<<','<<annual.tick<<','<<annual_world::name(annual)
+                         <<','<<annual.roll+1<<','<<annual_world::faces<<','<<applied.food<<','
+                         <<annual_world::headline(w.seed,annual)<<','<<chosen.id<<','<<chosen.enabled
+                         <<','<<applied.water<<','<<applied.wood<<','<<unsigned(annual.severity)<<'\n';
             world_events_.flush();
         }
 #endif
