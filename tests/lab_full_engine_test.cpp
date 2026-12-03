@@ -108,8 +108,9 @@ int main() {
         std::ostringstream research_header;
         genesis::lab::full_engine::write_research_header(research_header);
         check(research_header.str().find("configured_ppm")!=std::string::npos&&
-              research_header.str().find("effective_ppm")!=std::string::npos,
-              "research exposure columns were not recorded");
+              research_header.str().find("effective_ppm")!=std::string::npos&&
+              research_header.str().find("contributors")!=std::string::npos,
+              "research exposure or contributor columns were not recorded");
         std::ostringstream gaps;
         genesis::lab::full_engine::write_accounting_gaps(gaps);
         const auto gap_text=gaps.str();
@@ -136,6 +137,9 @@ int main() {
               "wall-clock time leaked into the deterministic record");
         check(csv.str().find("admission_attempts")!=std::string::npos,
               "admission attempts missing from the year record");
+        check(csv.str().find("research_contributors")!=std::string::npos&&
+              json.str().find("\\"research_contributors\\":")!=std::string::npos,
+              "annual research contributor totals missing from statistics");
         const auto digest=genesis::lab::full_engine::world_digest(sim->state());
         {
             auto again=std::make_unique<genesis::integrated::Simulation>();
