@@ -39,8 +39,7 @@ inline bool valid(const World& w,const discovery::State& s,std::uint64_t cadence
     if(!cadence||w.descendant_count>descendant_capacity||
        w.archive_count>history_capacity||w.next_citizen_id<3||
        s.excluded_worker||s.seen_archive!=w.archive_count||
-       s.last_opportunity>w.tick||s.last_teaching>w.tick||
-       s.known[0]||s.known[1]||s.job.owner||
+       s.last_opportunity>w.tick||s.last_teaching>w.tick||s.job.owner||
        !discovery::records_valid(w,s)) return false;
     if(!s.community_count) {
         if(s.next_community!=1) return false;
@@ -94,7 +93,7 @@ inline Bytes encode(const World& w,const discovery::State& s,std::uint64_t caden
     out.field(static_cast<std::uint8_t>(discovery::work_required));
     out.field(discovery::normal_cadence);out.field(rule_identity());
     out.field(c.seed);out.field(c.tick);out.field(c.next_citizen_id);
-    out.field(c.descendants);out.field(c.archive);
+    out.field(c.descendants);out.field(c.archive);out.field(c.cadence);
     fields(out,s);out.field(crc32(out.bytes,out.bytes.size()));
     if(out.bytes.size()!=encoded_size(s)||out.bytes.size()>limit)
         throw std::runtime_error("research-state schema size mismatch");
