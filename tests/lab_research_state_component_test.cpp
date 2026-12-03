@@ -77,6 +77,10 @@ int main(){
               "annual research counters were omitted");
         check(restored->knowledge.first[other].founder==first.researcher,
               "first-discovery attribution was omitted");
+        check(restored->knowledge.job.active&&
+              restored->knowledge.job.researcher==first.researcher&&
+              restored->knowledge.excluded_worker==0,
+              "compatibility mirror or transient lease restoration is incorrect");
         auto installed=std::make_unique<integrated::State>();
         c::install(*installed,*restored);
         check(c::encode(*world,installed->knowledge)==bytes,"integrated research install changed state");
@@ -91,6 +95,9 @@ int main(){
         malformed->experiments[0].researcher=1;
         malformed->job.researcher=1;
         rejects([&]{(void)c::encode(*world,*malformed);},"founder accepted as a mortal researcher");
+        malformed=std::make_unique<d::State>(*state);
+        malformed->excluded_worker=3;
+        rejects([&]{(void)c::encode(*world,*malformed);},"transient worker lease crossed checkpoint boundary");
         // Resume from the decoded component and compare every research decision.
         auto left_world=std::make_unique<World>(*world);
         auto right_world=std::make_unique<World>(*world);
