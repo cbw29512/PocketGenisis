@@ -220,6 +220,8 @@ int main() {
             check(s.communities[0].contributors_year==year&&
                   s.communities[0].contributors==3,
                   "community contributor total is not three unique mortals");
+            check(s.holders[3].contributed_year==0,
+                  "resident without paid research work was counted as a contributor");
             check(records_valid(*w,s),"research state invalid after contributor aggregation");
             for(unsigned i=0;i<3;++i) {
                 const auto& holder=s.holders[i];
