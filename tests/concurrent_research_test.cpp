@@ -176,7 +176,8 @@ int main() {
         {
             auto w=std::make_unique<World>();
             initialize(*w,37);
-            State s{};
+            auto state=std::make_unique<State>();
+            auto& s=*state;
             w->tick=20*ticks_per_year;
             for(unsigned i=0;i<3;++i)
                 w->descendants[i]=adult(3+i,0,0);
