@@ -69,10 +69,14 @@ inline bool valid(const World& w,const discovery::State& s) noexcept {
         if((first.founder&&!founder_policy::is_mortal(first.founder))||
            first.tick>w.tick||bool(first.tick)!=bool(first.founder)) return false;
     auto remaining=s.attempts;
-    if(s.successes>remaining) return false;remaining-=s.successes;
-    if(s.failures>remaining) return false;remaining-=s.failures;
-    if(s.abandoned>remaining) return false;remaining-=s.abandoned;
-    if(s.experiment_count>remaining) return false;remaining-=s.experiment_count;
+    if(s.successes>remaining) return false;
+    remaining-=s.successes;
+    if(s.failures>remaining) return false;
+    remaining-=s.failures;
+    if(s.abandoned>remaining) return false;
+    remaining-=s.abandoned;
+    if(s.experiment_count>remaining) return false;
+    remaining-=s.experiment_count;
     return remaining==0;
 }
 inline Bytes encode(const World& w,const discovery::State& s) {
