@@ -34,3 +34,13 @@ The official Elecrow alone authors its world. NucBox may run separate laboratory
 Acceptance: verify end-to-end actual engine event → durable archive → read-only projection → individual/structure/world UI, including death, restart, compaction, missed delivery and duplicate delivery. Compare observer-on/off deterministic engine state and measure CPU, RAM, SD writes and relay load. Neither a fixture nor a website demo qualifies live coverage.
 
 Implementation remains open until each affected requirement is traced to code, tests, persistence and actual evidence.
+
+## D. Elecrow one-pixel status map (owner-approved 2026-12-03)
+
+See [PIXEL_STATUS_RENDERING_CONTRACT.md](PIXEL_STATUS_RENDERING_CONTRACT.md). The fixed 800x480 Elecrow shows the full 100x60 world at once: 8x8 screen pixels per world tile, no zoom or pan. Each living Pixel is one screen pixel, deterministically assigned a unique subpixel slot inside its current tile. Each tile can display at most 64 individuals; higher occupancy is reported honestly in tile inspection and never caps or alters the simulation population.
+
+Status colors derive only from existing health/needs/disease/fatigue state: green healthy, orange hungry, blue dehydrated, yellow sick, purple exhausted, teal recovering, red critical. Critical uses existing full-deprivation health-loss boundary or health<=20 visual warning; it is not a new simulation rule. The primary color follows deterministic priority; inspection lists all simultaneous conditions. Founder identity does not override status color. Do not add an injury color until an actual independent injury state exists. Dead Pixels disappear from the living map but remain archived.
+
+Largest structures and monuments may claim a recognizable full 8x8 tile block; people draw as single status pixels over the map. Buildings, roads and bridges remain actual entity/infrastructure projections. Wildlife dots stay hidden. Elecrow is authoritative; the read-only website shares status semantics and source records.
+
+Acceptance: distinct RGB565 palette; exact threshold/priority tests; all-condition inspection; deterministic collision-free slots up to 64/tile; explicit overflow count; no world/RNG/checkpoint mutation; observer-on/off replay parity; touch selection; physical display performance and dense-city validation. Implementation currently has a host-tested status resolver/layout and renderer integration on a feature branch. Physical Elecrow compilation, screen/touch test, palette legend and full structure-block renderer remain pending; PG-G7 stays open.
