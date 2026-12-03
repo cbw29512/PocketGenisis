@@ -63,10 +63,6 @@ int main(int argc,char** argv){
             const auto saved=disk.load(r.seed,r.cadence);
             if(!checkpoint::install(*sim,*saved))throw std::runtime_error("checkpoint restore rejected");
             if(sim->state().world.tick>r.target)throw std::runtime_error("target precedes committed checkpoint");
-        }else{
-            // Commit the initial state before any simulation work. Interrupted
-            // first-year runs can now resume without regenerating the world.
-            disk.save(sim->state(),true);
         }
         const auto meta=run::run_meta(r.seed,sim->state().world.seed,r.cadence);
         std::ostringstream catalog,gaps;genesis::lab::full_engine::write_event_catalog(catalog);
@@ -80,6 +76,9 @@ int main(int argc,char** argv){
         root_text(run_dir/"run.meta",meta);
         root_text(run_dir/"event_catalog.csv",catalog.str());
         root_text(run_dir/"accounting_gaps.csv",gaps.str());
+        // Publish provenance before the tick-zero checkpoint. A committed
+        // state must never exist without its immutable experiment identity.
+        if(!r.resume)disk.save(sim->state(),true);
         if(r.resume){
             const auto ledger=run::reconcile_segments(segments_dir,sim->state().world.tick,
                 r.seed,sim->state().world.seed,r.cadence);
