@@ -118,7 +118,7 @@ int main(int argc,char** argv){
             const auto end=std::min(r.target,next_year);
             const auto paths=run::new_segment_paths(segments_dir,start,end);
             fs::create_directory(paths.first);
-            const auto result=genesis::lab::full_engine::run_segment(*sim,r.seed,r.cadence,end,peak,paths.first);
+            const auto result=genesis::lab::full_engine::run_segment(*sim,r.seed,r.cadence,end,r.target,peak,paths.first);
             const auto meta=run::segment_meta(r.seed,sim->state().world.seed,r.cadence,
                 start,result.end_tick,result.peak,result.status,paths.first);
             run::write_atomic(paths.first/"segment.meta",meta);
