@@ -7,6 +7,8 @@
 #include <cstdlib>
 
 namespace genesis {
+// Stable diagnostic categories; no additional simulation draws.
+enum class DiseaseRollKind { introduction_gate, introduction_exposure, contact_exposure, recovery_immunity };
 #ifdef PG_LAB_DISEASE_EVIDENCE
 // Lab-only observer: no saved state, new RNG, or decisions. The consumer
 // must not throw, allocate or modify the world inside the disease phase.
@@ -21,6 +23,18 @@ struct DiseaseEvent {
 using DiseaseSink=void(*)(void*,const DiseaseEvent&) noexcept;
 inline DiseaseSink disease_sink=nullptr;
 inline void* disease_sink_context=nullptr;
+// One record for each actual probability draw, including failures. Gate id 0
+// means no citizen has yet been selected. Chance is in ten-thousandths.
+struct DiseaseRollEvidence {
+    std::uint64_t tick,id;
+    std::size_t strain;
+    DiseaseRollKind kind;
+    unsigned chance;
+    bool success;
+};
+using DiseaseRollSink=void(*)(void*,const DiseaseRollEvidence&) noexcept;
+inline DiseaseRollSink disease_roll_sink=nullptr;
+inline void* disease_roll_sink_context=nullptr;
 inline void observe_disease(const World& w,const Citizen& c,std::size_t strain,
                             DiseaseEventKind kind,unsigned contacts=0) noexcept {
     if(disease_sink)disease_sink(disease_sink_context,{w.tick,c.id,strain,kind,
@@ -59,6 +73,17 @@ inline bool disease_roll(World& w,unsigned chance) noexcept {
     std::uint32_t roll{};w.streams[disease_events].bounded(10000,roll);
     return roll<chance;
 }
+inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
+                                  std::size_t strain,std::uint64_t id=0) noexcept {
+    // Preserve the original single draw, stream, threshold and order.
+    const bool success=disease_roll(w,chance);
+#ifdef PG_LAB_DISEASE_EVIDENCE
+    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,chance,success});
+#else
+    (void)kind;(void)strain;(void)id;
+#endif
+    return success;
+}
 inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
     if(w.tick%60) return;
     const auto n=w.descendant_count+2;
@@ -96,7 +121,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
                     continue;
                 }
                 if(--d.illness==0) {
-                    if(disease_roll(w,7500)) d.immunity=static_cast<std::uint16_t>(rule.immunity);
+                    if(observed_disease_roll(w,7500,DiseaseRollKind::recovery_immunity,k,c.id)) d.immunity=static_cast<std::uint16_t>(rule.immunity);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                     observe_disease(w,c,k,DiseaseEventKind::recovery);
 #endif
@@ -114,7 +139,8 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
                 // result and the original branch consumes no RNG draw.
                 if(contacts) {
                     const auto neighbors=alive.nearby(c,1)-1;
-                    if(disease_roll(w,crowded_exposure(exposure_risk(contacts,d.resistance),neighbors))) {
+                    if(observed_disease_roll(w,crowded_exposure(exposure_risk(contacts,d.resistance),neighbors),
+                                             DiseaseRollKind::contact_exposure,k,c.id)) {
                         d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                         observe_disease(w,c,k,DiseaseEventKind::transmission,contacts);
@@ -125,11 +151,12 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
             any=any||d.illness!=0;
         }
         // Independent low-frequency environmental introduction, not a forced outbreak.
-        if(!any&&(!protect_watchers||n>2)&&w.tick%3600==0&&disease_roll(w,5)) {
+        if(!any&&(!protect_watchers||n>2)&&w.tick%3600==0&&observed_disease_roll(w,5,DiseaseRollKind::introduction_gate,k)) {
             std::uint32_t selected{};w.streams[disease_events].bounded(static_cast<std::uint32_t>(n-(protect_watchers?2:0)),selected);
             if(protect_watchers) selected+=2;
             auto& c=disease_citizen(w,selected);auto& d=c.diseases[k];
-            if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&c.health&&!d.immunity&&!d.illness&&disease_roll(w,exposure_risk(1,d.resistance))) {
+            if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&c.health&&!d.immunity&&!d.illness&&observed_disease_roll(w,exposure_risk(1,d.resistance),
+                  DiseaseRollKind::introduction_exposure,k,c.id)) {
                 d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                 observe_disease(w,c,k,DiseaseEventKind::introduction);
