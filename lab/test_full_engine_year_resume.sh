@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+binary=${1:?supply the compiled lab-full-engine binary}
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+mkdir -p "$scratch/resumed" "$scratch/direct"
+
+# Stop cleanly at one year, then continue the same experiment to year two.
+"$binary" --seed 47 --years 1 --cadence 43200 --output "$scratch/resumed"
+"$binary" --resume --seed 47 --years 2 --cadence 43200 --output "$scratch/resumed"
+"$binary" --seed 47 --years 2 --cadence 43200 --output "$scratch/direct"
+
+resumed="$scratch/resumed/seed-47"
+direct="$scratch/direct/seed-47"
+cmp "$resumed/checkpoint/full-world.pglf" "$direct/checkpoint/full-world.pglf"
+cmp "$resumed/checkpoint/full-world.previous.pglf" "$direct/checkpoint/full-world.previous.pglf"
+for file in run.meta event_catalog.csv accounting_gaps.csv final-86400.meta; do
+    cmp "$resumed/$file" "$direct/$file"
+done
+
+# Both paths must produce the same two yearly evidence segments. Ignore only
+# invocation-specific status/timing fields in the annual runner summaries.
+python3 - "$resumed" "$direct" <<'PY'
+import csv
+import json
+import pathlib
+import sys
+
+resumed, direct = map(pathlib.Path, sys.argv[1:])
+volatile = {"status", "elapsed_ms", "peak_rss_kb", "wall_ms"}
+
+def strip_volatile(value):
+    if isinstance(value, dict):
+        return {key: strip_volatile(item) for key, item in value.items() if key not in volatile}
+    if isinstance(value, list):
+        return [strip_volatile(item) for item in value]
+    return value
+
+left = {path.name: path for path in (resumed / "segments").glob("*.segment")}
+right = {path.name: path for path in (direct / "segments").glob("*.segment")}
+if left.keys() != right.keys() or len(left) != 2:
+    raise SystemExit("normal-cadence runs did not produce the same two yearly segments")
+
+for segment_name in sorted(left):
+    a, b = left[segment_name], right[segment_name]
+    files_a = {path.name for path in a.iterdir() if path.is_file()}
+    files_b = {path.name for path in b.iterdir() if path.is_file()}
+    if files_a != files_b:
+        raise SystemExit(f"evidence file inventory differs in {segment_name}")
+    for name in sorted(files_a):
+        pa, pb = a / name, b / name
+        if name == "segment.meta":
+            continue  # The first segment's terminal status differs by invocation.
+        if name == "seed-47.years.csv":
+            def read_years(path):
+                with path.open(newline="", encoding="utf-8") as stream:
+                    rows = list(csv.DictReader(stream))
+                return [{k: v for k, v in row.items() if k not in volatile} for row in rows]
+            if read_years(pa) != read_years(pb):
+                raise SystemExit(f"stable annual statistics differ in {segment_name}")
+        elif name == "seed-47.years.json":
+            if strip_volatile(json.loads(pa.read_text())) != strip_volatile(json.loads(pb.read_text())):
+                raise SystemExit(f"stable annual JSON statistics differ in {segment_name}")
+        elif pa.read_bytes() != pb.read_bytes():
+            raise SystemExit(f"evidence differs in {segment_name}/{name}")
+PY
+
+# Reopening a completed two-year run must validate every manifest and its final digest.
+"$binary" --resume --seed 47 --years 2 --cadence 43200 --output "$scratch/resumed"
+"$binary" --resume --seed 47 --years 2 --cadence 43200 --output "$scratch/direct"
+echo "PASS two-year normal-cadence full-engine resume and statistical evidence equivalence"
