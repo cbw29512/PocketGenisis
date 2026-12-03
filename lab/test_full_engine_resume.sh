@@ -40,6 +40,7 @@ mkdir "$resumed/segments/segment-240-360-8.segment"
 cat > "$resumed/segments/segment-240-360-8.segment/segment.meta" <<EOF
 schema=1
 requested_seed=47
+accepted_seed=47
 cadence=60
 profile_identity=$profile
 start_tick=240
