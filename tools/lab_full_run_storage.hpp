@@ -1,5 +1,13 @@
 #pragma once
+#include "lab_full_profile.hpp"
 #include "../storage/lab_full_host_checkpoint.hpp"
+#include <cerrno>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <stdexcept>
+#include <string>
+#include <utility>
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -41,7 +49,7 @@ inline void write_atomic(const fs::path& target,const std::string& content){
     const auto parent=target.parent_path();
     std::string pattern=(parent/("."+target.filename().string()+".tmp-XXXXXX")).string();
     std::vector<char> name(pattern.begin(),pattern.end());name.push_back('\0');
-    const int fd=::mkstemp(name.data());if(fd<0)throw storage::io_error("create evidence metadata");
+    int fd=::mkstemp(name.data());if(fd<0)throw storage::io_error("create evidence metadata");
     try{
         std::size_t offset=0;
         while(offset<content.size()){
@@ -52,9 +60,10 @@ inline void write_atomic(const fs::path& target,const std::string& content){
         }
         if(::fsync(fd)!=0)throw storage::io_error("sync evidence metadata");
         if(::close(fd)!=0)throw storage::io_error("close evidence metadata");
+        fd=-1;
         if(::rename(name.data(),target.c_str())!=0)throw storage::io_error("publish evidence metadata");
         sync_directory(parent);
-    }catch(...){::close(fd);::unlink(name.data());throw;}
+    }catch(...){if(fd>=0)::close(fd);::unlink(name.data());throw;}
 }
 inline void immutable_text(const fs::path& path,const std::string& content){
     if(fs::exists(path)){
@@ -63,6 +72,20 @@ inline void immutable_text(const fs::path& path,const std::string& content){
         return;
     }
     write_atomic(path,content);
+}
+inline void sync_segment_contents(const fs::path& directory){
+    for(const auto& entry:fs::directory_iterator(directory)){
+        if(!entry.is_regular_file())throw std::runtime_error("unexpected non-file in pending evidence segment");
+        const int fd=::open(entry.path().c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
+        if(fd<0)throw storage::io_error("open evidence output for sync");
+        struct stat info{};
+        if(::fstat(fd,&info)!=0||!S_ISREG(info.st_mode)){
+            const int saved=errno;::close(fd);errno=saved;throw storage::io_error("validate evidence output");
+        }
+        if(::fsync(fd)!=0){const int saved=errno;::close(fd);errno=saved;throw storage::io_error("sync evidence output");}
+        if(::close(fd)!=0)throw storage::io_error("close evidence output");
+    }
+    sync_directory(directory);
 }
 inline void rename_synced(const fs::path& from,const fs::path& to){
     if(fs::exists(to))throw std::runtime_error("evidence segment destination already exists");
