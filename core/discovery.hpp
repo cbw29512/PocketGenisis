@@ -91,6 +91,7 @@ struct Holder {
     std::uint64_t contributed_year{};
 };
 inline constexpr std::uint16_t no_community=0xFFFF;
+inline constexpr std::uint16_t contributor_policy_version=1;
 inline constexpr unsigned knowledge_mask=(1u<<tech_count)-1u;
 #endif
 struct State {
