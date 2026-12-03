@@ -2,6 +2,9 @@
 #include "discovery.hpp"
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
 #include "construction_tools.hpp"
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+#include "technology_tool_evidence.hpp"
+#endif
 #endif
 
 namespace genesis::construction {
@@ -245,8 +248,22 @@ inline Event advance(World& w,const discovery::State& research,State& s) noexcep
             auto& tool=s.implements[site.owner];
             const bool stone=(research.known[site.owner]&discovery::tech_bit(discovery::stone_tools))!=0;
 #endif
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+            const auto work_before=site.work;
+            const auto stone_before=w.tiles[site.tile].stone;
+            const auto durability_before=tool.remaining;
+#endif
             const auto units=tools::work(tool,w.tiles[site.tile].stone,site.work,required,stone);
             site.work=static_cast<std::uint8_t>(site.work+units);
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+            if(technology_effects::tool_sink) {
+                const auto retained=technology_effects::retained(research,c,discovery::stone_tools);
+                technology_effects::tool_sink(technology_effects::tool_context,{
+                    w.tick,c.id,retained.community,site.tile,retained.level,work_before,
+                    site.work,stone_before,w.tiles[site.tile].stone,durability_before,
+                    tool.remaining,stone});
+            }
+#endif
             if(site.work==required) {
 #else
             if(++site.work==blueprints[kind_at(unsigned(k))].work) {
