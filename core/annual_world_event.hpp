@@ -63,8 +63,63 @@ inline bool valid(const Event& e) noexcept {
         return e.severity<20&&e.tile<width*height&&e.units>=1&&e.units<=8;
     return !e.tile&&!e.units&&!e.severity;
 }
+inline std::uint64_t duration_ticks(const Event& e) noexcept {
+    return std::uint64_t(effective(e.roll).duration_years)*ticks_per_year;
+}
+inline bool ongoing(const Event& e,std::uint64_t tick) noexcept {
+    return e.year&&tick>=e.tick&&tick-e.tick<duration_ticks(e);
+}
+inline std::uint64_t expiry_tick(const Event& e) noexcept {
+    const auto duration=duration_ticks(e);
+    if(!duration)return 0;
+    const auto limit=std::numeric_limits<std::uint64_t>::max();
+    return duration>limit-e.tick?limit:e.tick+duration;
+}
 inline const Definition& active(const Event& e,std::uint64_t tick) noexcept {
-    return e.year==year_at(tick)&&tick>=e.tick?effective(e.roll):catalog[0];
+    return ongoing(e,tick)?effective(e.roll):catalog[0];
+}
+struct Rates {unsigned food=100,water=100,wood=100,fish_births=100,wild_births=100;};
+// Combine signed percentage-point deviations from baseline, once per
+// active event. Opposite five-percent modifiers cancel exactly.
+inline Rates combine(const std::array<Event,max_duration_years()+1>& events,
+                     std::uint64_t tick) noexcept {
+    std::int64_t food=100,water=100,wood=100,fish=100,wild=100;
+    for(const auto& e:events){
+        if(!ongoing(e,tick))continue;
+        const auto& d=effective(e.roll);
+        food+=std::int64_t(d.food)-100;water+=std::int64_t(d.water)-100;
+        wood+=std::int64_t(d.wood)-100;fish+=std::int64_t(d.fish_births)-100;
+        wild+=std::int64_t(d.wild_births)-100;
+    }
+    const auto nonnegative=[](std::int64_t value) noexcept {
+        return static_cast<unsigned>(value>0?value:0);
+    };
+    return {nonnegative(food),nonnegative(water),nonnegative(wood),
+            nonnegative(fish),nonnegative(wild)};
+}
+// A derived cache, not a new RNG stream or persisted event ledger.
+// Rebuild after restart using immutable seed and calendar identity.
+struct RateCache {
+    std::uint64_t seed{},year{},tick=std::numeric_limits<std::uint64_t>::max();
+    std::array<Event,max_duration_years()+1> events{};
+    Rates rates{};
+    bool ready{};
+    Rates at(std::uint64_t world_seed,std::uint64_t now) noexcept {
+        const auto current=year_at(now);
+        if(!ready||seed!=world_seed||year!=current){
+            seed=world_seed;year=current;events={};
+            for(std::size_t i=0;i<events.size()&&i<current;++i)
+                events[i]=schedule(seed,current-i);
+            ready=false;
+        }
+        if(!ready||tick!=now){
+            rates=combine(events,now);tick=now;ready=true;
+        }
+        return rates;
+    }
+};
+inline Rates rates_at(std::uint64_t seed,std::uint64_t tick) noexcept {
+    RateCache cache{};return cache.at(seed,tick);
 }
 // Adjust recruitment requests only, before the caller applies actual food,
 // water, adult and habitat constraints. Fractional expected births use a

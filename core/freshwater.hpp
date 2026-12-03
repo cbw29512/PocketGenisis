@@ -159,8 +159,7 @@ inline void pulse(const World& w,State& s,bool balanced=false,
     const regional_weather::Cache weather{w.seed};
 #endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
-    const auto annual=annual_world::schedule(w.seed,annual_world::year_at(w.tick));
-    const auto annual_birth_percent=annual_world::active(annual,w.tick).fish_births;
+    const auto annual_birth_percent=annual_world::rates_at(w.seed,w.tick).fish_births;
 #endif
     for(std::size_t i=0;i<s.cells.size();++i) {
         auto& c=s.cells[i];if(!c.habitat) continue;

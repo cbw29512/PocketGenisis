@@ -56,7 +56,7 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
         regional_weather::rates[static_cast<unsigned>(policy.weather->at(tick,i))]:
         regional_weather::rates[0];
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
-    const auto& annual=policy.weather?policy.weather->annual_rates(tick):annual_world::catalog[0];
+    const auto annual=policy.weather?policy.weather->annual_rates(tick):annual_world::Rates{};
     const auto annual_percent=annual.food,water_percent=annual.water,wood_percent=annual.wood;
 #else
     constexpr unsigned annual_percent=100,water_percent=100,wood_percent=100;

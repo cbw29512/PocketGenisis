@@ -36,11 +36,9 @@ struct Cache {
     mutable std::array<Kind,columns*rows> regions{};
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     // Same derived annual outcome, never a second independent event.
-    mutable annual_world::Event annual{};
-    const annual_world::Definition& annual_rates(std::uint64_t tick) const noexcept {
-        const auto year=annual_world::year_at(tick);
-        if(annual.year!=year)annual=annual_world::schedule(seed,year);
-        return annual_world::active(annual,tick);
+    mutable annual_world::RateCache annual{};
+    annual_world::Rates annual_rates(std::uint64_t tick) const noexcept {
+        return annual.at(seed,tick);
     }
     unsigned annual_food_percent(std::uint64_t tick) const noexcept {
         return annual_rates(tick).food;

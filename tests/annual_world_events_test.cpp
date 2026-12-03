@@ -51,7 +51,7 @@ int main(){
             check(weather.annual_food_percent(e.tick-1)==100&&
                   weather.annual_food_percent(e.tick)==a::effective(e.roll).food,"active date modifier");
             check(weather.annual_food_percent(ticks_per_year+1)==
-                  a::active_food_percent(a::schedule(w->seed,2),ticks_per_year+1),"next year resets");
+                  a::rates_at(w->seed,ticks_per_year+1).food,"cross-year active modifiers agree");
         }
         std::array<unsigned,a::catalog.size()> counts{};
         for(unsigned roll=0;roll<a::faces;++roll)++counts[a::selection(roll)];
