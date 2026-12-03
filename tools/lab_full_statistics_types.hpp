@@ -49,6 +49,17 @@ struct YearRow {
     const char* capacity_limit{};
 };
 
+inline const char* event_category_name(annual_world::Category category) noexcept {
+    switch(category){
+    case annual_world::Category::normal:return "normal";
+    case annual_world::Category::favorable:return "favorable";
+    case annual_world::Category::unfavorable:return "unfavorable";
+    case annual_world::Category::neutral:return "neutral";
+    case annual_world::Category::exceptional:return "exceptional";
+    }
+    return "invalid";
+}
+
 inline const char* capacity_limit(const AdmissionHeadroom& headroom) noexcept {
     if(!headroom.valid) return "invalid";
     const bool active=!headroom.active_remaining;
