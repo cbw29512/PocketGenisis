@@ -68,7 +68,15 @@ inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
            w.supplies.gathered_food<std::numeric_limits<std::uint64_t>::max()){
             --t.food;++c.carried.food;++w.supplies.gathered_food;
         }
-        skills::award(c.skills,skills::Id::gathering,skills::learning_rate(c,w.tick));
+#endif
+#ifdef PG_SKILLS_PROBE
+        // Use-first restricts stock collection, not learning from paid work.
+        // Preserve one portion per action and award existing gathering XP
+        // only for the successful food debit, never a denied attempt.
+#if defined(PG_D1000_RESEARCH_PROBE)
+        if(c.id>=3)
+#endif
+            skills::award(c.skills,skills::Id::gathering,skills::learning_rate(c,w.tick));
 #endif
     }else return false;
     c.action=Action::gather;return true;
