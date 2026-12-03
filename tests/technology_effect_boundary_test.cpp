@@ -1,0 +1,83 @@
+#define PG_D1000_RESEARCH_PROBE
+#define PG_STONE_TOOL_BENEFIT_PROBE
+#define PG_LAB_TECHNOLOGY_EVIDENCE
+#include "../core/construction.hpp"
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+using namespace genesis;
+namespace te=technology_effects;
+static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+static void collect(void* context,const te::ToolReceipt& value) noexcept {
+    *static_cast<te::ToolReceipt*>(context)=value;
+}
+int main(){
+    try{
+        // d100 keeps sub-percent modifiers in basis points until the boundary.
+        const auto one=te::success_exposure(true,te::Die::d100,5000,50);
+        check(one.configured_bp==5050&&one.baseline_faces==50&&one.effective_faces==50,
+              "single level stack was rounded into a false d100 benefit");
+        check(te::success_exposure(true,te::Die::d100,5000,100).effective_faces==51,
+              "combined benefits were not applied at the final roll boundary");
+        check(te::success_exposure(true,te::Die::d1000,5000,50).effective_faces==505,
+              "d1000 resolution lost a valid benefit");
+        check(!te::success_exposure(false,te::Die::d100,5000,50).eligible,
+              "ineligible action received a roll");
+        check(!te::success_exposure(true,static_cast<te::Die>(10),5000,50).eligible,
+              "invalid die accepted");
+        check(te::success_exposure(true,te::Die::d100,9999,INT64_MAX).effective_faces==100,
+              "wide accumulated benefit did not saturate safely");
+        auto world=std::make_unique<World>();
+        initialize(*world,41);
+        auto state=std::make_unique<discovery::State>();
+        auto& w=*world;auto& knowledge=*state;
+        w.tick=20*ticks_per_year;
+        Citizen actor{};actor.id=3;actor.health=100;actor.birth_tick=1;actor.action=Action::idle;
+        actor.lifespan_years=70;
+        w.descendants[0]=actor;w.descendant_count=1;w.next_citizen_id=4;
+        knowledge.community_count=2;knowledge.communities[0].id=1;knowledge.communities[1].id=2;
+        knowledge.next_community=3;
+        auto* holder=discovery::insert_holder(knowledge,3);
+        check(holder!=nullptr,"holder allocation failed");
+        holder->community=0;holder->known=discovery::tech_bit(discovery::stone_tools);
+        auto& tech=knowledge.communities[0].annual[discovery::stone_tools];
+        tech.level=2;tech.historical_max=5;
+        knowledge.communities[1].annual[discovery::stone_tools].level=5;
+        check(te::retained(knowledge,actor,discovery::stone_tools).level==2,
+              "historical or unrelated community level leaked");
+        check(te::retained(knowledge,w.founders[0],discovery::stone_tools).level==0,
+              "Watcher granted a retained level");
+        construction::State sites{};
+        auto& site=sites.sites[construction::hut];
+        site.stage=construction::Stage::building;site.tile=0;site.builder=3;
+        site.work=3;site.started=w.tick-1;site.last_work=w.tick-1;
+        w.tiles[0].stone=2;
+        te::ToolReceipt observed{};
+        te::tool_context=&observed;te::tool_sink=collect;
+        const auto rng=w.streams[research].state;
+        construction::advance(w,knowledge,sites);
+        check(observed.actor==3&&observed.community==1&&observed.level==2&&
+              observed.work_before==3&&observed.work_after==3&&observed.stone_before==2&&
+              observed.stone_after==1&&observed.durability_before==0&&
+              observed.durability_after==construction::tools::durability,
+              "crafting evidence did not match actual paid work");
+        ++w.tick;
+        construction::advance(w,knowledge,sites);
+        check(observed.work_before==3&&observed.work_after==5&&observed.stone_after==1&&
+              observed.durability_after==construction::tools::durability-1,
+              "assisted work receipt did not conserve wear and stock");
+        check(w.streams[research].state==rng,"observer changed research RNG");
+        holder->known=0;tech.level=0;site.work=8;++w.tick;
+        construction::advance(w,knowledge,sites);
+        check(observed.level==0&&!observed.knowledge&&observed.work_after==9&&
+              observed.durability_before==observed.durability_after,
+              "lost knowledge still granted tool-assisted work");
+        te::tool_sink=nullptr;te::tool_context=nullptr;
+        std::cout<<"PASS technology level boundary and real stone-tool transaction evidence\n";
+        return 0;
+    }catch(const std::exception& e){
+        te::tool_sink=nullptr;te::tool_context=nullptr;
+        std::cerr<<"FAIL technology effect boundary: "<<e.what()<<'\n';
+        return 1;
+    }
+}

@@ -1,0 +1,7 @@
+# Technology effect integration: first operational evidence
+
+The current stone-tool work primitive is deterministic. It costs stone and a separate crafting action, consumes durability on assisted labor, and produces actual work units. This change records those transactions with tick, actor, community membership, tile, retained level, knowledge and before/after values. It does not add a probability roll or change tool yield. The full-engine lab CSV is read-only evidence, not official observatory telemetry.
+
+The reusable success threshold boundary uses integer basis points and explicit d100 or d1000 resolution. Relevant benefits are summed before quantization; ineligible actions have no threshold. Example: +50 bp on a 50% d100 check still wins 50 faces, but two such modifiers win 51. A d1000 check can represent +50 bp directly. Existing research complexity (-5 bp per ordinary retained level) is unchanged. The caller must establish the target is genuinely stochastic and pay physical operating costs.
+
+Remaining: qualify geographic knowledge access, connect an actual eligible stochastic work/thermal/foodborne mechanic using its approved baseline and exposure rules, compare matched seeds, and persist evidence across restarts. The existing catalog qualification gate stays fail-closed. Stone tools and all other level benefits remain unqualified. No claimed +0.1% work improvement until it is actually measured.

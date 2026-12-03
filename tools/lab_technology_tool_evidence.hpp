@@ -1,0 +1,40 @@
+#pragma once
+#include "../core/technology_tool_evidence.hpp"
+#include <fstream>
+#include <stdexcept>
+#include <string>
+namespace genesis::lab {
+// Construction admits at most one active build action per tick. The sink
+// stores exactly one receipt in bounded scratch; all I/O is outside the tick.
+class TechnologyToolEvidence {
+    technology_effects::ToolReceipt pending_{};
+    bool pending_valid_{},overflow_{};
+    std::ofstream out_;
+    static void collect(void* context,const technology_effects::ToolReceipt& event) noexcept {
+        auto& self=*static_cast<TechnologyToolEvidence*>(context);
+        if(self.pending_valid_){self.overflow_=true;return;}
+        self.pending_=event;self.pending_valid_=true;
+    }
+public:
+    explicit TechnologyToolEvidence(const std::string& prefix):out_(prefix+".technology-tool-work.csv"){
+        out_.exceptions(std::ios::badbit|std::ios::failbit);
+        out_<<"tick,actor_id,community_id,tile,technology,retained_level,knowledge,work_before,work_after,stone_before,stone_after,durability_before,durability_after,mechanic\n";
+        if(technology_effects::tool_sink)throw std::runtime_error("technology observer already installed");
+        technology_effects::tool_context=this;technology_effects::tool_sink=collect;
+    }
+    TechnologyToolEvidence(const TechnologyToolEvidence&)=delete;
+    TechnologyToolEvidence& operator=(const TechnologyToolEvidence&)=delete;
+    ~TechnologyToolEvidence(){technology_effects::tool_sink=nullptr;technology_effects::tool_context=nullptr;}
+    void drain(){
+        if(overflow_)throw std::runtime_error("technology tool evidence overflow");
+        if(!pending_valid_)return;
+        const auto& e=pending_;
+        out_<<e.tick<<','<<e.actor<<','<<e.community<<','<<e.tile<<",stone_tools,"
+            <<e.level<<','<<unsigned(e.knowledge)<<','<<e.work_before<<','<<e.work_after
+            <<','<<e.stone_before<<','<<e.stone_after<<','<<e.durability_before
+            <<','<<e.durability_after<<",deterministic_transaction\n";
+        pending_valid_=false;
+    }
+    void flush(){drain();out_.flush();}
+};
+}
