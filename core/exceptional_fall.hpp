@@ -55,6 +55,13 @@ inline bool valid(const State& state,std::uint64_t tick) noexcept {
     // No extraction yet. Require complete conservation of externally delivered stock.
     return total==state.delivered;
 }
+// Boundary validation for versioned persistence: a structurally legal
+// schedule from another seed, or an altered roll/date, is not this world.
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+inline bool valid_for_seed(const State& state,std::uint64_t seed,std::uint64_t tick) noexcept {
+    return valid(state,tick)&&annual_world::matches_seed(state.scheduled,seed,tick);
+}
+#endif
 inline bool advance(World& world,State& state,Event& event) noexcept {
     event={};
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
@@ -64,7 +71,11 @@ inline bool advance(World& world,State& state,Event& event) noexcept {
     if(state.scheduled.year!=year)state.scheduled=annual_world::schedule(world.seed,year);
     if(!annual_world::valid(state.scheduled))return false;
     if(world.tick<state.scheduled.tick)return true;
-    if(world.tick!=state.scheduled.tick)return false;
+    // Verify the deterministic schedule at execution before changing any
+    // stock. This costs a single isolated recomputation per evaluated year,
+    // not one additional gameplay draw or a per-tile operation.
+    if(world.tick!=state.scheduled.tick||
+       !annual_world::matches_seed(state.scheduled,world.seed,world.tick))return false;
     const auto& selected=state.scheduled;
     Event candidate{};
     if(selected.kind==annual_world::Kind::fragment||selected.kind==annual_world::Kind::damaging_fall)
