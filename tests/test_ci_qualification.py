@@ -3,7 +3,7 @@ import unittest
 
 from scripts.ci_qualification import classify
 # Keep the runtime/catalog reconciliation gate in the required host check.
-from lab.test_technology_qualification import TechnologyQualificationTest
+from lab.test_technology_qualification import TechnologyQualificationTest, TechnologyBalanceTest
 
 
 class QualificationTest(unittest.TestCase):

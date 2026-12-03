@@ -45,3 +45,33 @@ class TechnologyQualificationTest(unittest.TestCase):
         bad["runtime"][0]["qualification"]["operational_test"] = "unverified"
         with self.assertRaisesRegex(ValueError, "unverified qualification evidence"):
             audit(self.catalog, bad, self.source)
+
+
+class TechnologyBalanceTest(unittest.TestCase):
+    def setUp(self):
+        self.catalog = json.loads((ROOT / "lab/technology_catalog.json").read_text())
+        self.contract = json.loads((ROOT / "lab/technology_balance_contract.json").read_text())
+
+    def test_full_coverage(self):
+        from lab.technology_balance import validate_balance
+        result = validate_balance(self.catalog, self.contract)
+        self.assertEqual(result["design_contracts"], len(self.catalog["nodes"]))
+        self.assertEqual(result["runtime_qualified"], 0)
+
+    def test_missing_cost_or_dependency_fails(self):
+        from lab.technology_balance import validate_balance
+        for field, value, message in (
+            ("penalty", "", "missing causal penalty"),
+            ("requires", ["fire"], "prerequisite contract drift"),
+            ("status", "balanced", "runtime evidence required"),
+            ("max_level", 100, "level policy drift"),
+        ):
+            with self.subTest(field=field):
+                bad = copy.deepcopy(self.contract)
+                bad["technologies"][0][field] = value
+                with self.assertRaisesRegex(ValueError, message):
+                    validate_balance(self.catalog, bad)
+        bad = copy.deepcopy(self.contract)
+        bad["technologies"].pop()
+        with self.assertRaisesRegex(ValueError, "exactly one balance contract"):
+            validate_balance(self.catalog, bad)

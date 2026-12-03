@@ -1,0 +1,2041 @@
+{
+  "schema": 1,
+  "kind": "technology_balance_contract",
+  "policy": {
+    "ordinary": {
+      "max_level": 5,
+      "benefit_bp_per_level": 10,
+      "research_complexity_bp_per_level": 5,
+      "aggregation": "sum before quantization; apply only to existing eligible stochastic mechanics",
+      "physical_cost": "actual operating transaction; no automatic global penalty or arbitrary probability roll"
+    },
+    "ai": {
+      "max_level": 100,
+      "curve": "unqualified"
+    },
+    "qualification": "Operational, conservation, loss/recovery and matched-seed evidence required. Shared mechanic labels are design targets, not existing engine API claims."
+  },
+  "technologies": [
+    {
+      "id": "food_identification",
+      "mechanic": "foraging.safe_consumption",
+      "benefit": "Reduce unsafe food exposure",
+      "penalty": "search time and misidentification risk",
+      "requires": [],
+      "activation_evidence": "Repeated safe consumption and observed outcomes",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "water_sources",
+      "mechanic": "water.collection",
+      "benefit": "Improve source collection",
+      "penalty": "travel time and finite water depletion",
+      "requires": [],
+      "activation_evidence": "Actual successful local water collection across conditions",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "stone_tools",
+      "mechanic": "labor.tool_work",
+      "benefit": "Improve tool-assisted work success",
+      "penalty": "stone fabrication, wear and repair",
+      "requires": [],
+      "activation_evidence": "Manufacture and use cutting flakes from available stone",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "fire",
+      "mechanic": "thermal.cold_exposure",
+      "benefit": "Reduce cold exposure risk",
+      "penalty": "fuel and tending labor",
+      "requires": [],
+      "activation_evidence": "Sustain a hearth using real fuel and ignition",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "oral_teaching",
+      "mechanic": "knowledge.teaching",
+      "benefit": "Improve lesson success",
+      "penalty": "teacher and learner time",
+      "requires": [],
+      "activation_evidence": "One learner reproduces an observed task",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "shelter",
+      "mechanic": "thermal.exposure",
+      "benefit": "Reduce exposure injury risk",
+      "penalty": "construction, occupancy and maintenance",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation_evidence": "Construct a local shelter with measured protection",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "cooking",
+      "mechanic": "health.foodborne_exposure",
+      "benefit": "Reduce foodborne illness risk",
+      "penalty": "food, fuel and preparation time",
+      "requires": [
+        "fire"
+      ],
+      "activation_evidence": "Consume fuel and cook actual food",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "wound_care",
+      "mechanic": "health.injury_recovery",
+      "benefit": "Improve injury recovery",
+      "penalty": "dressings and caregiver time",
+      "requires": [
+        "food_identification"
+      ],
+      "activation_evidence": "Apply observed treatment and track recovery",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "pigments",
+      "mechanic": "culture.artifact_quality",
+      "benefit": "Improve marking durability",
+      "penalty": "pigment material and processing labor",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation_evidence": "Collect and process actual colored material",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "animal_tracking",
+      "mechanic": "hunting.encounter",
+      "benefit": "Improve detection of actual prey",
+      "penalty": "search time and travel energy",
+      "requires": [],
+      "activation_evidence": "Observe and follow actual animal signs",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "cordage",
+      "mechanic": "materials.binding_quality",
+      "benefit": "Improve binding reliability",
+      "penalty": "fiber, crafting and wear",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation_evidence": "Process fibers into durable binding",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "hafting",
+      "mechanic": "tools.durability",
+      "benefit": "Improve handled tool reliability",
+      "penalty": "handle and binding replacement",
+      "requires": [
+        "stone_tools",
+        "cordage"
+      ],
+      "activation_evidence": "Attach a worked head to a handle",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "cooperative_hunting",
+      "mechanic": "hunting.capture",
+      "benefit": "Improve coordinated capture",
+      "penalty": "shared yield and multiple hunters' labor",
+      "requires": [
+        "animal_tracking",
+        "oral_teaching"
+      ],
+      "activation_evidence": "Coordinate actual hunters against prey",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "fishing_hooks",
+      "mechanic": "fishing.capture",
+      "benefit": "Improve hook-assisted capture",
+      "penalty": "hooks, bait and fishing effort",
+      "requires": [
+        "stone_tools",
+        "cordage"
+      ],
+      "activation_evidence": "Manufacture hook and catch available fish",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "nets",
+      "mechanic": "fishing.capture",
+      "benefit": "Improve net capture throughput",
+      "penalty": "net upkeep and reduced fish stock",
+      "requires": [
+        "cordage"
+      ],
+      "activation_evidence": "Use woven equipment in an existing fish habitat",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "traps",
+      "mechanic": "hunting.capture",
+      "benefit": "Improve trap-assisted capture",
+      "penalty": "trap materials and servicing labor",
+      "requires": [
+        "cordage",
+        "animal_tracking"
+      ],
+      "activation_evidence": "Set and service a trap with local prey",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "hide_processing",
+      "mechanic": "materials.hide_yield",
+      "benefit": "Improve usable hide recovery",
+      "penalty": "actual hides, processing supplies and labor",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation_evidence": "Process actual animal hides",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "sewing",
+      "mechanic": "materials.join_quality",
+      "benefit": "Improve joined material durability",
+      "penalty": "needle, thread, time and seam wear",
+      "requires": [
+        "hide_processing",
+        "cordage"
+      ],
+      "activation_evidence": "Join materials with a manufactured needle",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "clothing",
+      "mechanic": "thermal.exposure",
+      "benefit": "Reduce cold exposure in worn clothes",
+      "penalty": "garment repair and replacement",
+      "requires": [
+        "sewing"
+      ],
+      "activation_evidence": "Wear garments that alter actual thermal exposure",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "drying",
+      "mechanic": "food.preservation",
+      "benefit": "Extend usable food life",
+      "penalty": "time, space and drying losses",
+      "requires": [
+        "food_identification"
+      ],
+      "activation_evidence": "Preserve food subject to humidity and spoilage",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "smoking",
+      "mechanic": "food.preservation",
+      "benefit": "Extend usable preserved food life",
+      "penalty": "fuel, processing and storage capacity",
+      "requires": [
+        "fire",
+        "drying"
+      ],
+      "activation_evidence": "Use fuel and time to preserve food",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "food_storage",
+      "mechanic": "food.spoilage",
+      "benefit": "Reduce stored-food spoilage",
+      "penalty": "capacity, upkeep and handling labor",
+      "requires": [
+        "cordage"
+      ],
+      "activation_evidence": "Deposit and retrieve real food with storage losses",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "carrying",
+      "mechanic": "transport.payload",
+      "benefit": "Increase usable carrying capacity",
+      "penalty": "load effort and container wear",
+      "requires": [
+        "cordage"
+      ],
+      "activation_evidence": "Move limited inventory through real travel",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "seasonal_observation",
+      "mechanic": "knowledge.forecast",
+      "benefit": "Improve seasonal task timing",
+      "penalty": "real elapsed seasons and observation labor",
+      "requires": [],
+      "activation_evidence": "Retain observations spanning actual seasons",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "migration_routes",
+      "mechanic": "transport.route_success",
+      "benefit": "Improve resource-following journeys",
+      "penalty": "food, water and travel time",
+      "requires": [
+        "seasonal_observation",
+        "water_sources"
+      ],
+      "activation_evidence": "Complete viable resource-following routes",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "storytelling",
+      "mechanic": "knowledge.retention",
+      "benefit": "Improve oral narrative retention",
+      "penalty": "speaker and listener time",
+      "requires": [
+        "oral_teaching"
+      ],
+      "activation_evidence": "Transmit remembered narratives locally",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "art",
+      "mechanic": "culture.artifact_output",
+      "benefit": "Enable durable cultural artifacts",
+      "penalty": "materials and artist labor",
+      "requires": [
+        "pigments"
+      ],
+      "activation_evidence": "Create durable cultural artifacts",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "music",
+      "mechanic": "culture.performance",
+      "benefit": "Enable musical practice and transmission",
+      "penalty": "practice time and instrument resources",
+      "requires": [
+        "oral_teaching"
+      ],
+      "activation_evidence": "Produce and transmit musical practices",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "exchange",
+      "mechanic": "economy.goods_access",
+      "benefit": "Improve access to delivered goods",
+      "penalty": "goods, negotiation and transport costs",
+      "requires": [
+        "carrying"
+      ],
+      "activation_evidence": "Transfer real goods between consenting holders",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "rafts",
+      "mechanic": "transport.water_access",
+      "benefit": "Enable water crossing",
+      "penalty": "flotation material, weather and upkeep",
+      "requires": [
+        "cordage"
+      ],
+      "activation_evidence": "Traverse suitable water with a crafted flotation device",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "boats",
+      "mechanic": "transport.water_payload",
+      "benefit": "Increase waterborne cargo capacity",
+      "penalty": "vessel construction, crew and maintenance",
+      "requires": [
+        "rafts",
+        "hafting"
+      ],
+      "activation_evidence": "Transport actual passengers and cargo",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "projectile_tools",
+      "mechanic": "hunting.capture",
+      "benefit": "Improve ranged hunting success",
+      "penalty": "projectile manufacture and recovery effort",
+      "requires": [
+        "hafting",
+        "animal_tracking"
+      ],
+      "activation_evidence": "Use a manufactured tool and track actual hunting outcomes",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "water_boiling",
+      "mechanic": "health.waterborne_exposure",
+      "benefit": "Reduce pathogen exposure in treated water",
+      "penalty": "fuel, heat-safe vessel and evaporation",
+      "requires": [
+        "fire"
+      ],
+      "activation_evidence": "Treat collected water in a suitable heat-safe vessel",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "pottery",
+      "mechanic": "storage.container_capacity",
+      "benefit": "Enable durable containers",
+      "penalty": "clay, fuel, breakage and labor",
+      "requires": [
+        "fire"
+      ],
+      "activation_evidence": "Form and fire suitable clay into a container",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "waste_separation",
+      "mechanic": "health.waste_exposure",
+      "benefit": "Reduce direct waste contact",
+      "penalty": "collection, land and disposal labor",
+      "requires": [
+        "water_sources"
+      ],
+      "activation_evidence": "Reduce measured contact with waste",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "landmark_maps",
+      "mechanic": "transport.route_success",
+      "benefit": "Improve navigation on observed routes",
+      "penalty": "survey time, recording materials and stale data",
+      "requires": [
+        "migration_routes"
+      ],
+      "activation_evidence": "Record and communicate observed routes",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "seed_recognition",
+      "mechanic": "agriculture.seed_identification",
+      "benefit": "Improve viable seed recognition",
+      "penalty": "sampling and observation time",
+      "requires": [
+        "seasonal_observation",
+        "food_identification"
+      ],
+      "activation_evidence": "Observe viable seed and plant reproduction",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "experimental_plots",
+      "mechanic": "agriculture.crop_evidence",
+      "benefit": "Enable measured growing trials",
+      "penalty": "land, seed, water and labor at risk",
+      "requires": [
+        "seed_recognition",
+        "stone_tools"
+      ],
+      "activation_evidence": "Plant actual seeds and observe growth through a season",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "seed_selection",
+      "mechanic": "agriculture.seed_quality",
+      "benefit": "Improve retained seed viability",
+      "penalty": "seed withheld from consumption",
+      "requires": [
+        "experimental_plots",
+        "food_storage"
+      ],
+      "activation_evidence": "Retain viable harvested seed across growing cycles",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "domesticated_crops",
+      "mechanic": "agriculture.crop_yield",
+      "benefit": "Improve inherited crop properties",
+      "penalty": "generational selection time and diversity loss risk",
+      "requires": [
+        "seed_selection"
+      ],
+      "activation_evidence": "Measure inherited crop changes across generations",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "farming",
+      "mechanic": "agriculture.crop_success",
+      "benefit": "Improve establishment and harvest",
+      "penalty": "seed, water, soil and labor",
+      "requires": [
+        "domesticated_crops"
+      ],
+      "activation_evidence": "Demonstrate recurring net edible harvest and retained seed",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "animal_taming",
+      "mechanic": "livestock.handling",
+      "benefit": "Improve actual animal handling",
+      "penalty": "feed, shelter and care labor",
+      "requires": [
+        "animal_tracking"
+      ],
+      "activation_evidence": "Manage actual living animals with food and shelter",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "husbandry",
+      "mechanic": "livestock.reproduction",
+      "benefit": "Improve viable herd reproduction",
+      "penalty": "feed, water, care and disease exposure",
+      "requires": [
+        "animal_taming"
+      ],
+      "activation_evidence": "Maintain viable breeding population under care",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "soil_observation",
+      "mechanic": "agriculture.soil_assessment",
+      "benefit": "Improve field choice",
+      "penalty": "sampling and observation labor",
+      "requires": [
+        "experimental_plots"
+      ],
+      "activation_evidence": "Observe yield differences in actual soil",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "soil_amendment",
+      "mechanic": "agriculture.poor_soil_failure",
+      "benefit": "Reduce poor-soil crop failure",
+      "penalty": "organic material and application labor",
+      "requires": [
+        "soil_observation"
+      ],
+      "activation_evidence": "Apply real organic matter and measure fertility",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "irrigation",
+      "mechanic": "agriculture.water_stress",
+      "benefit": "Reduce crop water-stress failure",
+      "penalty": "source depletion, conveyance losses and upkeep",
+      "requires": [
+        "experimental_plots",
+        "water_sources"
+      ],
+      "activation_evidence": "Move real water into fields under flow constraints",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "crop_rotation",
+      "mechanic": "agriculture.soil_fertility",
+      "benefit": "Improve sustained fertility",
+      "penalty": "rotation limits immediate crop choice",
+      "requires": [
+        "farming",
+        "soil_observation"
+      ],
+      "activation_evidence": "Compare actual crop cycles and fertility",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "granaries",
+      "mechanic": "storage.capacity",
+      "benefit": "Increase usable food storage",
+      "penalty": "materials, pests and maintenance",
+      "requires": [
+        "food_storage",
+        "shelter"
+      ],
+      "activation_evidence": "Build capacity-limited stores and measure spoilage",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "wells",
+      "mechanic": "water.collection",
+      "benefit": "Enable groundwater extraction",
+      "penalty": "finite groundwater and well upkeep",
+      "requires": [
+        "water_sources",
+        "hafting"
+      ],
+      "activation_evidence": "Extract available groundwater without creating water",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "masonry",
+      "mechanic": "construction.structural_quality",
+      "benefit": "Improve structure durability",
+      "penalty": "stone, transport and skilled labor",
+      "requires": [
+        "stone_tools",
+        "shelter"
+      ],
+      "activation_evidence": "Assemble load-bearing stone structures",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "drainage",
+      "mechanic": "health.waste_exposure",
+      "benefit": "Reduce standing waste exposure",
+      "penalty": "construction and downstream waste load",
+      "requires": [
+        "waste_separation",
+        "water_sources"
+      ],
+      "activation_evidence": "Route actual runoff and waste",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "weaving",
+      "mechanic": "materials.fabric_yield",
+      "benefit": "Enable repeatable fabric production",
+      "penalty": "fibers, equipment and labor",
+      "requires": [
+        "cordage"
+      ],
+      "activation_evidence": "Convert fibers into fabric with labor",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "roads",
+      "mechanic": "transport.travel_efficiency",
+      "benefit": "Improve travel on connected routes",
+      "penalty": "land, construction and maintenance",
+      "requires": [
+        "hafting"
+      ],
+      "activation_evidence": "Maintain actual connected travel segments",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "counting",
+      "mechanic": "economy.inventory_accuracy",
+      "benefit": "Improve stock reconciliation",
+      "penalty": "counting labor",
+      "requires": [
+        "oral_teaching"
+      ],
+      "activation_evidence": "Record and reconcile real inventories",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "accounting",
+      "mechanic": "economy.transaction_accuracy",
+      "benefit": "Improve obligation and stock records",
+      "penalty": "bookkeeping and correction time",
+      "requires": [
+        "counting"
+      ],
+      "activation_evidence": "Track exchange and obligations",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "writing",
+      "mechanic": "knowledge.record_retention",
+      "benefit": "Improve durable information retention",
+      "penalty": "writing material, literacy and preservation",
+      "requires": [
+        "accounting",
+        "pigments"
+      ],
+      "activation_evidence": "Encode and retrieve durable information",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "schools",
+      "mechanic": "knowledge.teaching",
+      "benefit": "Improve teaching throughput",
+      "penalty": "teachers, learners, space and supplies",
+      "requires": [
+        "oral_teaching"
+      ],
+      "activation_evidence": "Provide actual instruction to limited learners",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "libraries",
+      "mechanic": "knowledge.record_access",
+      "benefit": "Improve retained knowledge retrieval",
+      "penalty": "records, building, preservation and staff",
+      "requires": [
+        "writing"
+      ],
+      "activation_evidence": "Store and retrieve physical records",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "markets",
+      "mechanic": "economy.goods_access",
+      "benefit": "Improve supply and demand matching",
+      "penalty": "delivery, transaction and storage costs",
+      "requires": [
+        "exchange",
+        "accounting"
+      ],
+      "activation_evidence": "Match real supply and demand with delivery",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "collective_projects",
+      "mechanic": "labor.coordination",
+      "benefit": "Improve coordinated labor",
+      "penalty": "planning and supervision time",
+      "requires": [
+        "cooperative_hunting",
+        "accounting"
+      ],
+      "activation_evidence": "Coordinate paid labor and resources",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "bridges",
+      "mechanic": "transport.route_access",
+      "benefit": "Enable connected crossing",
+      "penalty": "materials, load limits and repair",
+      "requires": [
+        "masonry",
+        "roads"
+      ],
+      "activation_evidence": "Connect separated routes with maintained structures",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "sailing",
+      "mechanic": "transport.water_efficiency",
+      "benefit": "Improve wind-assisted cargo movement",
+      "penalty": "rigging wear, weather and crew",
+      "requires": [
+        "boats",
+        "weaving"
+      ],
+      "activation_evidence": "Use wind to move actual cargo",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "harbors",
+      "mechanic": "transport.port_capacity",
+      "benefit": "Improve vessel and cargo services",
+      "penalty": "structures, dredging and port labor",
+      "requires": [
+        "boats",
+        "masonry"
+      ],
+      "activation_evidence": "Provide capacity-limited vessel services",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "lighthouses",
+      "mechanic": "transport.navigation_risk",
+      "benefit": "Reduce local navigation risk",
+      "penalty": "signal energy, staff and repair",
+      "requires": [
+        "harbors",
+        "fire",
+        "masonry"
+      ],
+      "activation_evidence": "Maintain visible local navigation signals",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "ore_recognition",
+      "mechanic": "mining.deposit_detection",
+      "benefit": "Improve actual ore identification",
+      "penalty": "sampling effort and survey failures",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation_evidence": "Identify finite mineral deposits through sampling",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "mining",
+      "mechanic": "mining.extraction",
+      "benefit": "Improve finite extraction productivity",
+      "penalty": "depletion, tool wear and labor hazards",
+      "requires": [
+        "ore_recognition",
+        "hafting"
+      ],
+      "activation_evidence": "Extract actual finite deposits using labor and tools",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "charcoal",
+      "mechanic": "energy.fuel_quality",
+      "benefit": "Enable usable charcoal",
+      "penalty": "wood depletion, time and emissions",
+      "requires": [
+        "fire"
+      ],
+      "activation_evidence": "Convert wood and heat into fuel",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "kilns",
+      "mechanic": "materials.thermal_processing",
+      "benefit": "Improve controlled firing reliability",
+      "penalty": "fuel, refractory wear and labor",
+      "requires": [
+        "pottery",
+        "fire"
+      ],
+      "activation_evidence": "Maintain controlled heat and process material",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "copper_working",
+      "mechanic": "materials.copper_yield",
+      "benefit": "Enable usable native copper shaping",
+      "penalty": "finite copper, tools and labor",
+      "requires": [
+        "ore_recognition",
+        "stone_tools"
+      ],
+      "activation_evidence": "Shape available native copper",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "smelting",
+      "mechanic": "materials.metal_yield",
+      "benefit": "Enable recovery of metal from ore",
+      "penalty": "compatible ore, fuel, slag and losses",
+      "requires": [
+        "mining",
+        "charcoal",
+        "kilns"
+      ],
+      "activation_evidence": "Reduce compatible ores into usable metal with waste",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "bronze",
+      "mechanic": "materials.alloy_quality",
+      "benefit": "Improve qualified alloy properties",
+      "penalty": "compatible metal feedstocks and losses",
+      "requires": [
+        "smelting"
+      ],
+      "activation_evidence": "Produce actual compatible copper alloy inputs",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "iron",
+      "mechanic": "materials.iron_yield",
+      "benefit": "Enable useful iron production",
+      "penalty": "ore, heat, waste and labor",
+      "requires": [
+        "smelting"
+      ],
+      "activation_evidence": "Produce workable iron with suitable ore and heat",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "steel",
+      "mechanic": "materials.steel_quality",
+      "benefit": "Improve metal durability or strength",
+      "penalty": "iron, carbon, heat and conversion loss",
+      "requires": [
+        "iron",
+        "charcoal"
+      ],
+      "activation_evidence": "Control carbon and material properties",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "forging",
+      "mechanic": "tools.durability",
+      "benefit": "Improve forged tool quality",
+      "penalty": "metal, heat, tooling and labor",
+      "requires": [
+        "smelting",
+        "hafting"
+      ],
+      "activation_evidence": "Shape metal into usable tools",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "metal_workshops",
+      "mechanic": "materials.processing_capacity",
+      "benefit": "Increase staffed processing capacity",
+      "penalty": "staff, fuel, equipment and upkeep",
+      "requires": [
+        "forging",
+        "masonry"
+      ],
+      "activation_evidence": "Maintain staffed processing capacity",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "wheels",
+      "mechanic": "transport.rolling_efficiency",
+      "benefit": "Reduce load movement effort",
+      "penalty": "wheel material and repair",
+      "requires": [
+        "hafting"
+      ],
+      "activation_evidence": "Build working rolling components",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "carts",
+      "mechanic": "transport.payload",
+      "benefit": "Increase land cargo capacity",
+      "penalty": "traction, road condition and wear",
+      "requires": [
+        "wheels",
+        "roads"
+      ],
+      "activation_evidence": "Move physical cargo with load and travel costs",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "watchtowers",
+      "mechanic": "settlement.detection",
+      "benefit": "Improve staffed hazard detection",
+      "penalty": "guard labor, structure and upkeep",
+      "requires": [
+        "masonry"
+      ],
+      "activation_evidence": "Staff a structure providing actual line-of-sight",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "geometry",
+      "mechanic": "construction.measurement",
+      "benefit": "Improve measured design accuracy",
+      "penalty": "measurement and training time",
+      "requires": [
+        "counting"
+      ],
+      "activation_evidence": "Measure land and manufactured objects",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "astronomy",
+      "mechanic": "knowledge.forecast",
+      "benefit": "Improve verified celestial prediction",
+      "penalty": "repeated observations and records",
+      "requires": [
+        "seasonal_observation",
+        "counting"
+      ],
+      "activation_evidence": "Record repeated celestial observations",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "navigation",
+      "mechanic": "transport.route_success",
+      "benefit": "Improve route finding",
+      "penalty": "instruments, observations and navigator time",
+      "requires": [
+        "astronomy",
+        "landmark_maps"
+      ],
+      "activation_evidence": "Use observations to navigate actual journeys",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "medical_observation",
+      "mechanic": "health.diagnosis",
+      "benefit": "Improve evidence-based treatment choice",
+      "penalty": "observation, care and record labor",
+      "requires": [
+        "wound_care",
+        "writing"
+      ],
+      "activation_evidence": "Record treatment and illness outcomes",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "water_distribution",
+      "mechanic": "water.delivery",
+      "benefit": "Improve delivery of available water",
+      "penalty": "pumping, leakage and maintenance",
+      "requires": [
+        "wells",
+        "drainage",
+        "masonry"
+      ],
+      "activation_evidence": "Deliver finite clean water across connected infrastructure",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "watermills",
+      "mechanic": "energy.mechanical_output",
+      "benefit": "Enable flow-powered work",
+      "penalty": "flow variability, structures and upkeep",
+      "requires": [
+        "wheels",
+        "geometry"
+      ],
+      "activation_evidence": "Convert flowing water into mechanical work",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "windmills",
+      "mechanic": "energy.mechanical_output",
+      "benefit": "Enable wind-powered work",
+      "penalty": "wind variability and equipment wear",
+      "requires": [
+        "wheels",
+        "weaving",
+        "geometry"
+      ],
+      "activation_evidence": "Convert available wind into mechanical work",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "printing",
+      "mechanic": "knowledge.record_access",
+      "benefit": "Improve record reproduction throughput",
+      "penalty": "ink, paper, press wear and labor",
+      "requires": [
+        "writing",
+        "forging"
+      ],
+      "activation_evidence": "Reproduce physical records with consumable materials",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "experimental_method",
+      "mechanic": "knowledge.research_quality",
+      "benefit": "Improve reliable experimental inference",
+      "penalty": "replication, controls and failed trials",
+      "requires": [
+        "writing",
+        "counting"
+      ],
+      "activation_evidence": "Repeat measured comparisons and preserve failures",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "optics",
+      "mechanic": "knowledge.observation_quality",
+      "benefit": "Improve qualified optical observation",
+      "penalty": "precision materials, fabrication and upkeep",
+      "requires": [
+        "geometry",
+        "kilns"
+      ],
+      "activation_evidence": "Manufacture and test optical components",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "mechanics",
+      "mechanic": "engineering.design_reliability",
+      "benefit": "Improve mechanical design reliability",
+      "penalty": "measurement and failed prototypes",
+      "requires": [
+        "geometry",
+        "experimental_method"
+      ],
+      "activation_evidence": "Measure forces and motion in working devices",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "precision_tools",
+      "mechanic": "materials.part_quality",
+      "benefit": "Improve manufacturing tolerances",
+      "penalty": "high-grade inputs, calibration and wear",
+      "requires": [
+        "steel",
+        "mechanics",
+        "metal_workshops"
+      ],
+      "activation_evidence": "Manufacture parts meeting measured tolerances",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "steam_power",
+      "mechanic": "energy.mechanical_output",
+      "benefit": "Enable heat-driven mechanical power",
+      "penalty": "fuel, water, heat loss and maintenance",
+      "requires": [
+        "precision_tools",
+        "mechanics"
+      ],
+      "activation_evidence": "Convert heat and water into mechanical work",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "fuel_processing",
+      "mechanic": "energy.fuel_quality",
+      "benefit": "Improve usable fuel recovery",
+      "penalty": "feedstock, energy and waste",
+      "requires": [
+        "kilns",
+        "experimental_method"
+      ],
+      "activation_evidence": "Refine actual available fuel with losses",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "industrial_chemistry",
+      "mechanic": "materials.conversion_yield",
+      "benefit": "Improve qualified material conversions",
+      "penalty": "reagents, energy, waste and labor",
+      "requires": [
+        "experimental_method",
+        "kilns"
+      ],
+      "activation_evidence": "Demonstrate controlled material conversions",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "factories",
+      "mechanic": "industry.throughput",
+      "benefit": "Improve production throughput",
+      "penalty": "staff, machines, power, inputs and upkeep",
+      "requires": [
+        "precision_tools",
+        "collective_projects"
+      ],
+      "activation_evidence": "Operate staffed machinery with inputs and maintenance",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "rail",
+      "mechanic": "transport.freight_efficiency",
+      "benefit": "Improve connected freight throughput",
+      "penalty": "rails, vehicles, energy and maintenance",
+      "requires": [
+        "steel",
+        "steam_power",
+        "roads"
+      ],
+      "activation_evidence": "Move real cargo on connected maintained rails",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "germ_theory",
+      "mechanic": "health.exposure_assessment",
+      "benefit": "Improve infectious pathway identification",
+      "penalty": "testing, observation and record labor",
+      "requires": [
+        "optics",
+        "medical_observation",
+        "experimental_method"
+      ],
+      "activation_evidence": "Distinguish observed infectious transmission",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "sterilization",
+      "mechanic": "health.contamination",
+      "benefit": "Reduce contamination on treated items",
+      "penalty": "heat or supplies and labor",
+      "requires": [
+        "germ_theory",
+        "water_boiling"
+      ],
+      "activation_evidence": "Measure contamination reduction",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "vaccination",
+      "mechanic": "health.immunity",
+      "benefit": "Improve disease-specific immunity",
+      "penalty": "finite doses, distribution and care",
+      "requires": [
+        "germ_theory",
+        "experimental_method"
+      ],
+      "activation_evidence": "Demonstrate disease-specific immunity with actual doses",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "sewage_treatment",
+      "mechanic": "health.waste_exposure",
+      "benefit": "Reduce treated-waste exposure",
+      "penalty": "capacity, energy, sludge and upkeep",
+      "requires": [
+        "drainage",
+        "germ_theory"
+      ],
+      "activation_evidence": "Treat real waste streams with capacity limits",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "electricity",
+      "mechanic": "energy.electrical_service",
+      "benefit": "Enable measurable electrical service",
+      "penalty": "conductors, insulation and losses",
+      "requires": [
+        "experimental_method",
+        "industrial_chemistry"
+      ],
+      "activation_evidence": "Demonstrate measurable electrical effects",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "generators",
+      "mechanic": "energy.electrical_output",
+      "benefit": "Enable electrical energy conversion",
+      "penalty": "mechanical input, heat and wear",
+      "requires": [
+        "electricity",
+        "precision_tools"
+      ],
+      "activation_evidence": "Convert mechanical energy into electricity",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "power_grid",
+      "mechanic": "energy.delivery",
+      "benefit": "Improve delivered electricity access",
+      "penalty": "grid loss, capacity, outages and upkeep",
+      "requires": [
+        "generators",
+        "collective_projects"
+      ],
+      "activation_evidence": "Deliver energy with load and losses",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "batteries",
+      "mechanic": "energy.storage",
+      "benefit": "Enable finite electricity storage",
+      "penalty": "charge losses, degradation and materials",
+      "requires": [
+        "electricity",
+        "industrial_chemistry"
+      ],
+      "activation_evidence": "Store and discharge finite chemical energy",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "combustion_engines",
+      "mechanic": "energy.mechanical_output",
+      "benefit": "Enable fuel-driven mechanical work",
+      "penalty": "fuel, heat, emissions and upkeep",
+      "requires": [
+        "fuel_processing",
+        "precision_tools"
+      ],
+      "activation_evidence": "Convert fuel to controlled mechanical work",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "motor_transport",
+      "mechanic": "transport.freight_efficiency",
+      "benefit": "Improve road freight movement",
+      "penalty": "fuel, wear, road capacity and emissions",
+      "requires": [
+        "combustion_engines",
+        "wheels"
+      ],
+      "activation_evidence": "Transport actual cargo using fuel",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "flight",
+      "mechanic": "transport.air_access",
+      "benefit": "Enable qualified atmospheric transport",
+      "penalty": "energy, maintenance and weather risk",
+      "requires": [
+        "combustion_engines",
+        "mechanics",
+        "precision_tools"
+      ],
+      "activation_evidence": "Demonstrate controlled atmospheric flight",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "radio",
+      "mechanic": "communication.signal_delivery",
+      "benefit": "Improve remote message delivery",
+      "penalty": "power, equipment and interference",
+      "requires": [
+        "electricity",
+        "precision_tools"
+      ],
+      "activation_evidence": "Send and receive actual signals",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "antimicrobials",
+      "mechanic": "health.infection_recovery",
+      "benefit": "Improve recovery from susceptible infections",
+      "penalty": "finite treatment and resistance selection",
+      "requires": [
+        "germ_theory",
+        "industrial_chemistry"
+      ],
+      "activation_evidence": "Test specific treatments with finite supplies",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "refrigeration",
+      "mechanic": "food.preservation",
+      "benefit": "Reduce cold-stored spoilage",
+      "penalty": "power, heat rejection and upkeep",
+      "requires": [
+        "generators",
+        "industrial_chemistry"
+      ],
+      "activation_evidence": "Use energy to maintain cold storage",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "semiconductors",
+      "mechanic": "materials.electronics_yield",
+      "benefit": "Enable qualified electronic components",
+      "penalty": "purified inputs, energy, rejects and waste",
+      "requires": [
+        "industrial_chemistry",
+        "precision_tools",
+        "electricity"
+      ],
+      "activation_evidence": "Manufacture and test electronic components",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "computing",
+      "mechanic": "knowledge.computation",
+      "benefit": "Improve verified computation throughput",
+      "penalty": "hardware, power and upkeep",
+      "requires": [
+        "semiconductors",
+        "counting"
+      ],
+      "activation_evidence": "Execute verified computations on actual equipment",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "networks",
+      "mechanic": "communication.data_delivery",
+      "benefit": "Improve verified information transfer",
+      "penalty": "bandwidth, equipment, energy and failures",
+      "requires": [
+        "computing",
+        "radio"
+      ],
+      "activation_evidence": "Transfer real information between connected systems",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "automation",
+      "mechanic": "industry.throughput",
+      "benefit": "Improve controlled equipment throughput",
+      "penalty": "sensors, hardware, power and upkeep",
+      "requires": [
+        "computing",
+        "factories"
+      ],
+      "activation_evidence": "Control actual equipment with sensors and energy",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "advanced_materials",
+      "mechanic": "materials.performance",
+      "benefit": "Improve measured material properties",
+      "penalty": "specialized feedstocks, processing and testing",
+      "requires": [
+        "industrial_chemistry",
+        "precision_tools"
+      ],
+      "activation_evidence": "Test materials under specified loads and temperatures",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "renewables",
+      "mechanic": "energy.electrical_output",
+      "benefit": "Improve renewable-source power supply",
+      "penalty": "variable resource, equipment and maintenance",
+      "requires": [
+        "generators",
+        "semiconductors"
+      ],
+      "activation_evidence": "Generate measurable local power from renewable inputs",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "biotechnology",
+      "mechanic": "health.biological_process",
+      "benefit": "Enable qualified biological output",
+      "penalty": "feedstocks, containment, energy and failed batches",
+      "requires": [
+        "germ_theory",
+        "industrial_chemistry",
+        "computing"
+      ],
+      "activation_evidence": "Demonstrate controlled biological processes",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "orbital_mechanics",
+      "mechanic": "mission.trajectory_accuracy",
+      "benefit": "Improve validated trajectory predictions",
+      "penalty": "observation, calculation and verification",
+      "requires": [
+        "astronomy",
+        "mechanics",
+        "computing"
+      ],
+      "activation_evidence": "Predict and validate celestial trajectories",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "space_propulsion",
+      "mechanic": "mission.propulsion",
+      "benefit": "Enable qualified simulated propulsion",
+      "penalty": "energy, materials and test losses",
+      "requires": [
+        "advanced_materials",
+        "fuel_processing",
+        "precision_tools"
+      ],
+      "activation_evidence": "Demonstrate qualified propulsion hardware in simulation",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "guidance",
+      "mechanic": "mission.control_reliability",
+      "benefit": "Improve verified mission control",
+      "penalty": "sensors, computation, communications and power",
+      "requires": [
+        "computing",
+        "orbital_mechanics",
+        "radio"
+      ],
+      "activation_evidence": "Demonstrate measured navigation and control",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "thermal_protection",
+      "mechanic": "mission.thermal_reliability",
+      "benefit": "Improve qualified thermal protection",
+      "penalty": "material, mass, test and replacement costs",
+      "requires": [
+        "advanced_materials",
+        "experimental_method"
+      ],
+      "activation_evidence": "Demonstrate material performance under mission conditions",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "launch_facilities",
+      "mechanic": "mission.launch_capacity",
+      "benefit": "Enable staffed mission operations",
+      "penalty": "facilities, staff, supplies and energy",
+      "requires": [
+        "factories",
+        "collective_projects",
+        "space_propulsion"
+      ],
+      "activation_evidence": "Build and operate mission infrastructure",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "orbital_launch",
+      "mechanic": "mission.orbital_access",
+      "benefit": "Enable qualified simulated uncrewed mission",
+      "penalty": "vehicle, supplies, testing and failure loss",
+      "requires": [
+        "launch_facilities",
+        "guidance",
+        "orbital_mechanics"
+      ],
+      "activation_evidence": "Record actual uncrewed orbital mission",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "life_support",
+      "mechanic": "mission.life_support",
+      "benefit": "Improve bounded crew support reliability",
+      "penalty": "oxygen, water, food, power, waste and upkeep",
+      "requires": [
+        "water_distribution",
+        "industrial_chemistry",
+        "power_grid"
+      ],
+      "activation_evidence": "Maintain bounded oxygen water and waste services",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "mission_reliability",
+      "mechanic": "mission.success",
+      "benefit": "Improve repeatable qualified mission success",
+      "penalty": "verification, replacement and test losses",
+      "requires": [
+        "orbital_launch",
+        "thermal_protection"
+      ],
+      "activation_evidence": "Demonstrate repeatable mission and safe recovery capability",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "crewed_spaceflight",
+      "mechanic": "mission.crew_access",
+      "benefit": "Enable qualified mortal crew departure",
+      "penalty": "crew supplies, transport and recovery services",
+      "requires": [
+        "mission_reliability",
+        "life_support"
+      ],
+      "activation_evidence": "Admit and record actual mortal crew departure under mission rules",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "deep_space_probes",
+      "mechanic": "mission.probe_access",
+      "benefit": "Enable qualified probe departure and evidence",
+      "penalty": "vehicle, power, communications and upkeep",
+      "requires": [
+        "orbital_launch",
+        "radio",
+        "advanced_materials"
+      ],
+      "activation_evidence": "Record actual eligible uncrewed departure and received evidence",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "forest_management",
+      "mechanic": "ecology.forest_regrowth",
+      "benefit": "Improve sustainable biomass availability",
+      "penalty": "monitoring, land allocation and harvest restraint",
+      "requires": [
+        "seasonal_observation",
+        "stone_tools"
+      ],
+      "activation_evidence": "Measure standing biomass, sustainable harvest and regrowth",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "tree_nurseries",
+      "mechanic": "ecology.tree_establishment",
+      "benefit": "Improve tree establishment",
+      "penalty": "land, seed, water and labor",
+      "requires": [
+        "forest_management",
+        "seed_selection"
+      ],
+      "activation_evidence": "Raise trees using land, water, seed and labor",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "timber_processing",
+      "mechanic": "materials.lumber_yield",
+      "benefit": "Improve usable lumber recovery",
+      "penalty": "wood, energy, waste and wear",
+      "requires": [
+        "forest_management",
+        "metal_workshops"
+      ],
+      "activation_evidence": "Process harvested wood into lumber with recorded waste",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "mine_construction",
+      "mechanic": "mining.extraction_capacity",
+      "benefit": "Improve staffed extraction capacity",
+      "penalty": "structures, labor, tools and finite ore",
+      "requires": [
+        "mining",
+        "masonry"
+      ],
+      "activation_evidence": "Build a staffed mine on a confirmed deposit using real materials",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "ore_transport",
+      "mechanic": "transport.freight_efficiency",
+      "benefit": "Improve delivery of extracted ore",
+      "penalty": "vehicles, route, fuel or traction and loss",
+      "requires": [
+        "mining",
+        "carts"
+      ],
+      "activation_evidence": "Move extracted stock into a reachable inventory without duplication",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "petroleum_prospecting",
+      "mechanic": "mining.deposit_detection",
+      "benefit": "Improve detection of actual reserves",
+      "penalty": "survey energy, labor and failures",
+      "requires": [
+        "ore_recognition",
+        "experimental_method"
+      ],
+      "activation_evidence": "Confirm actual hidden hydrocarbon deposits without creating reserves",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "oil_drilling",
+      "mechanic": "mining.extraction",
+      "benefit": "Enable finite petroleum extraction",
+      "penalty": "equipment, energy, labor, spill risk and depletion",
+      "requires": [
+        "petroleum_prospecting",
+        "precision_tools"
+      ],
+      "activation_evidence": "Extract finite petroleum using staffed wells, equipment, labor and energy",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "natural_gas_extraction",
+      "mechanic": "mining.extraction",
+      "benefit": "Enable finite gas recovery",
+      "penalty": "containment, leakage, upkeep and depletion",
+      "requires": [
+        "petroleum_prospecting",
+        "precision_tools"
+      ],
+      "activation_evidence": "Extract and contain finite gas with leakage and operating costs",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "petroleum_refining",
+      "mechanic": "energy.fuel_quality",
+      "benefit": "Improve usable refined products",
+      "penalty": "crude feed, energy, waste and emissions",
+      "requires": [
+        "oil_drilling",
+        "fuel_processing",
+        "industrial_chemistry"
+      ],
+      "activation_evidence": "Refine delivered petroleum with heat, waste and conversion losses",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "uranium_processing",
+      "mechanic": "materials.ore_yield",
+      "benefit": "Enable qualified simulated material recovery",
+      "penalty": "ore, energy, containment and tracked waste",
+      "requires": [
+        "mining",
+        "industrial_chemistry",
+        "precision_tools"
+      ],
+      "activation_evidence": "Process delivered uranium ore with tracked waste and energy",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "lithium_processing",
+      "mechanic": "materials.ore_yield",
+      "benefit": "Improve usable lithium recovery",
+      "penalty": "ore, water, energy and waste",
+      "requires": [
+        "mining",
+        "industrial_chemistry"
+      ],
+      "activation_evidence": "Recover delivered lithium ore with water, energy and material losses",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "rare_earth_processing",
+      "mechanic": "materials.ore_yield",
+      "benefit": "Improve usable rare-earth recovery",
+      "penalty": "ore, energy, reagents and waste treatment",
+      "requires": [
+        "mining",
+        "industrial_chemistry"
+      ],
+      "activation_evidence": "Separate delivered rare-earth ores with energy and waste treatment",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "material_recycling",
+      "mechanic": "materials.recovery_yield",
+      "benefit": "Improve recovery from real waste",
+      "penalty": "sorting, processing losses, energy and upkeep",
+      "requires": [
+        "waste_separation",
+        "industrial_chemistry",
+        "factories"
+      ],
+      "activation_evidence": "Recover materials from recorded waste with finite recovery yields",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "pollution_monitoring",
+      "mechanic": "health.exposure_assessment",
+      "benefit": "Improve actual pollutant detection",
+      "penalty": "sampling, instruments and records",
+      "requires": [
+        "experimental_method",
+        "industrial_chemistry"
+      ],
+      "activation_evidence": "Measure actual local pollutant exposure",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "nuclear_energy",
+      "mechanic": "energy.electrical_output",
+      "benefit": "Enable qualified simulated generation",
+      "penalty": "finite fuel, cooling, waste and upkeep",
+      "requires": [
+        "uranium_processing",
+        "generators",
+        "power_grid"
+      ],
+      "activation_evidence": "Generate electricity from finite fuel with cooling, waste and maintenance",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "solar_power",
+      "mechanic": "energy.electrical_output",
+      "benefit": "Improve sunlight-derived power",
+      "penalty": "sunlight variability, equipment and replacement",
+      "requires": [
+        "semiconductors",
+        "generators",
+        "power_grid"
+      ],
+      "activation_evidence": "Generate electricity from sunlight and maintained equipment",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "closed_loop_cooling",
+      "mechanic": "industry.cooling_efficiency",
+      "benefit": "Reduce cooling-water makeup demand",
+      "penalty": "pumping, heat rejection and maintenance",
+      "requires": [
+        "water_distribution",
+        "refrigeration"
+      ],
+      "activation_evidence": "Recirculate cooling water with measured makeup demand and pump energy",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "dry_cooling",
+      "mechanic": "industry.cooling_efficiency",
+      "benefit": "Reduce evaporative cooling demand",
+      "penalty": "fan power, heat limits and upkeep",
+      "requires": [
+        "refrigeration",
+        "precision_tools"
+      ],
+      "activation_evidence": "Reject heat to air at climate-dependent energy and maintenance cost",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "data_centers",
+      "mechanic": "knowledge.computation",
+      "benefit": "Improve verified computing capacity",
+      "penalty": "power, cooling, hardware and upkeep",
+      "requires": [
+        "computing",
+        "power_grid",
+        "networks"
+      ],
+      "activation_evidence": "Operate computing infrastructure with actual power, cooling and hardware",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "robotics",
+      "mechanic": "labor.tool_work",
+      "benefit": "Improve automated physical task throughput",
+      "penalty": "power, equipment, repair and local access",
+      "requires": [
+        "automation",
+        "precision_tools"
+      ],
+      "activation_evidence": "Perform physical tasks with maintained equipment, power and local access",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified"
+    },
+    {
+      "id": "artificial_intelligence",
+      "mechanic": "knowledge.research_quality",
+      "benefit": "Improve verified task-specific inference",
+      "penalty": "compute, energy, cooling, validation and upkeep",
+      "requires": [
+        "data_centers",
+        "automation"
+      ],
+      "activation_evidence": "Demonstrate useful computation with paid energy, cooling and maintenance; future repeatable improvements are bounded in effectiveness",
+      "max_level": 100,
+      "level_rule": "ai_curve_unqualified",
+      "status": "design_unqualified"
+    }
+  ]
+}
