@@ -1,5 +1,7 @@
 #pragma once
-#include "../storage/food_batch_ledger.hpp"
+#include "../core/food_batch_ledger.hpp"
+#include <array>
+#include <cstdint>
 namespace genesis::lab::full_engine {
 struct FoodWatch {
     struct Lot {std::uint64_t expiry{};std::uint8_t kind{};};
@@ -21,13 +23,15 @@ struct FoodWatch {
         while(i<after.count||j<before.count){
             if(i<after.count&&j<before.count&&after.expiry[i]==before.expiry[j]){++i;++j;continue;}
             if(j>=before.count||(i<after.count&&after.expiry[i]<before.expiry[j])){
-                const auto expiry=after.expiry[i++],remain=expiry>tick?expiry-tick:0;
+                const auto expiry=after.expiry[i++];
+                const auto remain=expiry>tick?expiry-tick:0;
                 std::uint8_t kind=0;
                 if(remain==storage::batches::fresh_life){kind=1;++fresh_deposited;}
                 else if(remain==storage::batches::dried_life){kind=2;++dried_completed;}
                 remember(expiry,kind);
             }else{
-                const auto expiry=before.expiry[j++],kind=take(expiry);
+                const auto expiry=before.expiry[j++];
+                const auto kind=take(expiry);
                 if(expiry<=tick){if(kind==1)++fresh_spoiled;else if(kind==2)++dried_spoiled;else ++unknown_spoiled;}
                 else if(kind==1)++fresh_withdrawn;else if(kind==2)++dried_withdrawn;
             }
