@@ -1,4 +1,5 @@
 #include "../tools/lab_full_statistics.hpp"
+#include "lab_ecology_component_checks.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -60,6 +61,7 @@ int main(){
               "previous Pixel history preserved");
         check(integrated::valid(recovered->state()),"recovered full-lab state valid");
         std::cout<<"PASS full-lab controlled collapse and recovery tick="<<after.tick<<'\n';
+        lab::ecology_checks::qualify(*recovered);
         return 0;
     }catch(const std::exception& ex){std::cerr<<"FAIL "<<ex.what()<<'\n';return 1;}
 }
