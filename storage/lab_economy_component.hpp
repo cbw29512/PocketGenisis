@@ -70,7 +70,7 @@ inline bool valid(const World& w,const Snapshot& s,std::uint64_t cadence) noexce
            s.context.cadence==cadence&&valid_fields(w,s,cadence);
 }
 inline Bytes encode(const integrated::State& s) {
-    if(!valid(s))throw std::runtime_error("invalid laboratory economy state");
+    if(!::genesis::storage::lab_economy::valid(s))throw std::runtime_error("invalid laboratory economy state");
     Writer out;
     out.bytes.reserve(2048);
     out.field(magic);out.field(version);out.field(rules);
@@ -99,7 +99,7 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const World& w) {
     in.field(seed);in.field(tick);in.field(cadence);in.field(identity);
     if(m!=magic||v!=version||law!=rules||x!=width||y!=height||
        fields_count!=construction::field_count||species!=wildlife::species_count||
-       minerals!=terrain_resources::Mineral::count||identity!=rule_identity())
+       minerals!=static_cast<std::uint16_t>(terrain_resources::Mineral::count)||identity!=rule_identity())
         throw std::runtime_error("unsupported laboratory economy profile");
     if(seed!=w.seed||tick!=w.tick)throw std::runtime_error("laboratory economy world identity mismatch");
     auto result=std::make_unique<Snapshot>();
