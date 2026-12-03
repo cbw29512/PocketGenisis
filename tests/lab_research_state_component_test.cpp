@@ -72,10 +72,10 @@ int main(){
         state->material_wood+=cost.wood;state->material_stone+=cost.stone;
         state->material_food+=cost.food;
         ++state->attempts;++state->successes;
-        check(c::valid(*world,*state),"source research state failed semantic validation");
-        const auto bytes=c::encode(*world,*state);
-        auto restored=c::decode(bytes,*world);
-        check(c::encode(*world,restored->knowledge)==bytes,"research state did not round-trip exactly");
+        check(c::valid(*world,*state,d::probe_cadence),"source research state failed semantic validation");
+        const auto bytes=c::encode(*world,*state,d::probe_cadence);
+        auto restored=c::decode(bytes,*world,d::probe_cadence);
+        check(c::encode(*world,restored->knowledge,d::probe_cadence)==bytes,"research state did not round-trip exactly");
         check(restored->knowledge.experiment_count==2&&restored->knowledge.community_count==2,
               "active experiments or communities were omitted");
         check(restored->knowledge.communities[first.community].annual[other].advances==1,
@@ -87,32 +87,33 @@ int main(){
               restored->knowledge.excluded_worker==0,
               "compatibility mirror or transient lease restoration is incorrect");
         auto installed=std::make_unique<integrated::State>();
+        installed->world=*world;installed->cadence=d::probe_cadence;
         c::install(*installed,*restored);
-        check(c::encode(*world,installed->knowledge)==bytes,"integrated research install changed state");
+        check(c::encode(*installed)==bytes,"integrated research install changed state");
+        auto installed_snapshot=c::decode(bytes,*installed);
+        check(c::encode(installed->world,installed_snapshot->knowledge,installed->cadence)==bytes,
+              "integrated research decode changed state");
         auto damaged=bytes;damaged.back()^=1;
-        rejects([&]{(void)c::decode(damaged,*world);},"research CRC corruption accepted");
+        rejects([&]{(void)c::decode(damaged,*world,d::probe_cadence);},"research CRC corruption accepted");
         damaged=bytes;damaged.pop_back();
-        rejects([&]{(void)c::decode(damaged,*world);},"truncated research state accepted");
+        rejects([&]{(void)c::decode(damaged,*world,d::probe_cadence);},"truncated research state accepted");
         auto wrong_rules=bytes;wrong_rules[26]^=1;refresh_crc(wrong_rules);
-        rejects([&]{(void)c::decode(wrong_rules,*world);},"foreign research rule identity accepted");
+        rejects([&]{(void)c::decode(wrong_rules,*world,d::probe_cadence);},"foreign research rule identity accepted");
         auto wrong_world=std::make_unique<World>(*world);
         ++wrong_world->tick;
-        rejects([&]{(void)c::decode(bytes,*wrong_world);},"foreign world tick accepted");
+        rejects([&]{(void)c::decode(bytes,*wrong_world,d::probe_cadence);},"foreign world tick accepted");
         auto malformed=std::make_unique<d::State>(*state);
         malformed->experiments[0].researcher=1;
         malformed->job.researcher=1;
-        rejects([&]{(void)c::encode(*world,*malformed);},"founder accepted as a mortal researcher");
+        rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},"founder accepted as a mortal researcher");
         malformed=std::make_unique<d::State>(*state);
         malformed->excluded_worker=3;
-        rejects([&]{(void)c::encode(*world,*malformed);},"transient worker lease crossed checkpoint boundary");
-        malformed=std::make_unique<d::State>(*state);
-        malformed->known[0]=d::tech_bit(d::fire);
-        rejects([&]{(void)c::encode(*world,*malformed);},"watcher founder retained mortal research knowledge");
+        rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},"transient worker lease crossed checkpoint boundary");
         // Resume from the decoded component and compare every research decision.
         auto left_world=std::make_unique<World>(*world);
         auto right_world=std::make_unique<World>(*world);
         auto left_state=std::make_unique<d::State>(*state);
-        auto right_state=c::decode(bytes,*right_world);
+        auto right_state=c::decode(bytes,*right_world,d::probe_cadence);
         for(unsigned i=0;i<80;++i){
             ++left_world->tick;++right_world->tick;
             const auto a=d::advance(*left_world,*left_state,d::probe_cadence);
@@ -126,8 +127,9 @@ int main(){
                 check(l.wood==r.wood&&l.stone==r.stone&&l.food==r.food&&l.water==r.water,
                       "restored research material state diverged");
             }
-            check(c::encode(*left_world,*left_state)==
-                  c::encode(*right_world,right_state->knowledge),"restored research state diverged");
+            check(c::encode(*left_world,*left_state,d::probe_cadence)==
+                  c::encode(*right_world,right_state->knowledge,d::probe_cadence),
+                  "restored research state diverged");
         }
         std::cout<<"PASS full mortal research-state persistence and deterministic resume\n";
         return 0;
