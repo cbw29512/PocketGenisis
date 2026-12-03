@@ -9,6 +9,12 @@
 #include "lab_ecology_fields.hpp"
 
 namespace genesis::storage::lab_economy {
+inline void flag(Writer& io,bool value){io.field(static_cast<std::uint8_t>(value));}
+inline void flag(Reader& io,bool& value){
+    std::uint8_t encoded{};io.field(encoded);
+    if(encoded>1)throw std::runtime_error("invalid economy boolean");
+    value=encoded!=0;
+}
 struct Context {std::uint64_t seed{},tick{},cadence{};};
 struct Snapshot {
     Context context{};
@@ -19,7 +25,7 @@ struct Snapshot {
     std::uint64_t cadence{};
     world_step::Rules laws{};
 };
-template<class IO> inline void agriculture_fields(IO& io,agriculture::State& c){
+template<class IO,class Crop> inline void agriculture_fields(IO& io,Crop& c){
     io.field(c.stage);
     io.field(c.mortal_tasks);io.field(c.observed_lessons);
     io.field(c.last_work);io.field(c.plants);io.field(c.tended);io.field(c.water);
@@ -33,7 +39,7 @@ template<class IO> inline void agriculture_fields(IO& io,agriculture::State& c){
 template<class IO,class S> inline void selection_fields(IO& io,S& s){
     auto& selection=s.founding;
     io.field(selection.requested_seed);io.field(selection.accepted_seed);
-    io.field(selection.attempts);lab_ecology::flag(io,selection.accepted);
+    io.field(selection.attempts);flag(io,selection.accepted);
     auto& report=selection.report;
     for(auto& n:report.biomes)io.field(n);
     for(auto& n:report.ore)io.field(n);
@@ -43,7 +49,7 @@ template<class IO,class S> inline void selection_fields(IO& io,S& s){
     io.field(report.fish_tiles);io.field(report.founder_pairs);io.field(report.wet_sinks);
     lab_ecology::tile_index(io,report.spawn_a);
     lab_ecology::tile_index(io,report.spawn_b);
-    lab_ecology::flag(io,report.valid_data);lab_ecology::flag(io,report.accepted);
+    flag(io,report.valid_data);flag(io,report.accepted);
 }
 template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& crop:s.farms.crops)agriculture_fields(io,crop);
