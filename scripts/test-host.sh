@@ -34,3 +34,8 @@ done
 "${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
     -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tools/lab_full_replay.cpp -o "$build_dir/lab-full-replay"
 bash lab/test_full_resume.sh "$build_dir/lab-full-replay"
+
+# Qualify the integrated full-engine runner and its immutable evidence resume path.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-full-engine"
+bash lab/test_full_engine_resume.sh "$build_dir/lab-full-engine"
