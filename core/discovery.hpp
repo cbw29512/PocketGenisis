@@ -78,14 +78,20 @@ struct Experiment {
 // together. The table grows with admitted communities up to the active-world cap.
 struct Community {
     std::uint64_t id{};
+    // Distinct mortals who performed paid research work in this community
+    // during the current simulation year. Year zero is stored as one.
+    std::uint64_t contributors_year{},contributors{};
     std::array<genesis::annual_research::AnnualState,tech_count> annual{};
 };
 struct Holder {
     std::uint64_t id{};
     Mask known{};
     std::uint16_t community{0xFFFF};
+    // Prevent one mortal from being counted twice after multiple projects.
+    std::uint64_t contributed_year{};
 };
 inline constexpr std::uint16_t no_community=0xFFFF;
+inline constexpr std::uint16_t contributor_policy_version=1;
 inline constexpr unsigned knowledge_mask=(1u<<tech_count)-1u;
 #endif
 struct State {
@@ -227,6 +233,20 @@ inline bool ensure_community(const World& w,State& s,Holder& holder,const Citize
     holder.community=joined;
     return true;
 }
+// Count unique researchers who actually completed paid work, not all residents.
+// The +1 year encoding reserves zero as the uninitialized sentinel.
+inline void mark_contributor(State& s,Holder& holder,std::uint64_t tick) noexcept {
+    if(holder.community==no_community||holder.community>=s.community_count) return;
+    const auto year=tick/normal_cadence+1;
+    auto& community=s.communities[holder.community];
+    if(community.contributors_year!=year) {
+        community.contributors_year=year;
+        community.contributors=0;
+    }
+    if(holder.contributed_year==year) return;
+    holder.contributed_year=year;
+    add_sat(community.contributors,1);
+}
 // A mortal uses a technology they hold, or one their own community retains.
 // Another community's knowledge does not travel with them. Watchers are not holders.
 inline bool actor_knows(const State& s,const Citizen& c,Tech tech) noexcept {
@@ -345,24 +365,36 @@ inline bool records_valid(const World& w,const State& s) noexcept {
         const auto& e=s.experiments[i];
         if(!e.active||e.tech>=tech_count||e.work>work_required||!founder_policy::is_mortal(e.researcher)||
            !find_mortal(w,e.researcher)) return false;
-        if(e.community!=no_community&&e.community>=s.community_count) return false;
+        if(e.community!=no_community) {
+            if(e.community>=s.community_count) return false;
+            const auto* holder=holder_at(s,e.researcher);
+            if(!holder||holder->community!=e.community) return false;
+        }
         for(std::uint32_t j=0;j<i;++j) {
             if(s.experiments[j].researcher==e.researcher) return false;
             if(e.community!=no_community&&s.experiments[j].community==e.community&&
                s.experiments[j].tech==e.tech) return false;
         }
     }
+    const auto current_contributor_year=w.tick/normal_cadence+1;
     std::uint64_t previous=0;
     for(std::uint32_t i=0;i<s.holder_count;++i) {
         const auto& holder=s.holders[i];
         if(!founder_policy::is_mortal(holder.id)||holder.id<=previous) return false;
         if(holder.known&~knowledge_mask) return false;
-        if(holder.community==no_community) { if(holder.known) return false; }
-        else if(holder.community>=s.community_count) return false;
+        if(holder.community==no_community) {
+            if(holder.known||holder.contributed_year) return false;
+        } else if(holder.community>=s.community_count) return false;
+        if(holder.contributed_year>current_contributor_year||
+           (holder.contributed_year&&
+            s.communities[holder.community].contributors_year<holder.contributed_year)) return false;
         previous=holder.id;
     }
     for(std::uint32_t c=0;c<s.community_count;++c) {
-        if(!s.communities[c].id||(c&&s.communities[c].id<=s.communities[c-1].id)) return false;
+        const auto& community=s.communities[c];
+        if(!community.id||(c&&community.id<=s.communities[c-1].id)||
+           community.contributors_year>current_contributor_year||
+           (community.contributors_year==0)!=(community.contributors==0)) return false;
         for(unsigned k=0;k<tech_count;++k) {
             const auto& tech=s.communities[c].annual[k];
             if(tech.level>5||tech.historical_max>5||tech.level>tech.historical_max) return false;
@@ -442,6 +474,16 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
     const bool dropped=reconcile_holders(w,s);
     if(dropped&&s.experiment_count==0) { mirror_experiment(s);return dead; }
     Event notable=dropped?dead:Event{};
+    // Update the unique contributor set for every experiment before resolving
+    // any completion. This makes same-tick completions share one stable count.
+    for(std::uint32_t i=0;i<s.experiment_count;++i) {
+        const auto& job=s.experiments[i];
+        if(job.community==no_community||job.community>=s.community_count||
+           job.researcher==s.excluded_worker||w.tick<=job.last_work_tick) continue;
+        const auto* citizen=find_mortal(w,job.researcher);
+        if(!citizen||!available(*citizen)||!founder_policy::may_work(*citizen,w.tick)) continue;
+        if(auto* holder=insert_holder(s,job.researcher)) mark_contributor(s,*holder,w.tick);
+    }
     for(std::uint32_t i=0;i<s.experiment_count;) {
         auto& job=s.experiments[i];
         auto* c=find_mortal(w,job.researcher);
@@ -479,8 +521,16 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             const auto complexity=genesis::annual_research::research_complexity_modifier(annual.level,5);
             const bool held=world_holds(s,tech);
             const bool first=!s.first[tech].founder;
+            const auto contributor_year=w.tick/normal_cadence+1;
+            const auto contributors=holder->community<s.community_count&&
+                s.communities[holder->community].contributors_year==contributor_year
+                ? static_cast<std::uint32_t>(std::min<std::uint64_t>(
+                    s.communities[holder->community].contributors,
+                    std::numeric_limits<std::uint32_t>::max()))
+                : 1u;
             const auto result=genesis::annual_research::resolve(annual,w.tick/normal_cadence,5,
-                {static_cast<probability::BasisPoints>(chance(*c,tech,w.tick)*100u),complexity,1,true,true},roll);
+                {static_cast<probability::BasisPoints>(chance(*c,tech,w.tick)*100u),
+                 complexity,contributors,true,true},roll);
             if(result.outcome==genesis::annual_research::Outcome::advanced) {
                 ++s.successes;
                 holder->known=static_cast<Mask>(holder->known|tech_bit(tech));
