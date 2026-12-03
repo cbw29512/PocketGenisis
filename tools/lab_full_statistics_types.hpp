@@ -1,5 +1,6 @@
 #pragma once
 #include "lab_full_profile.hpp"
+#include "../core/integrated_world.hpp"
 #include "../core/admission_headroom.hpp"
 #include "../core/annual_world_event.hpp"
 #include <cstdint>
