@@ -78,24 +78,28 @@ inline std::uint64_t expiry_tick(const Event& e) noexcept {
 inline const Definition& active(const Event& e,std::uint64_t tick) noexcept {
     return ongoing(e,tick)?effective(e.roll):catalog[0];
 }
-struct Rates {unsigned food=100,water=100,wood=100,fish_births=100,wild_births=100,disease_exposure=100;};
+struct Rates {
+    unsigned food=100,water=100,wood=100,fish_births=100,wild_births=100,disease_exposure=100;
+    unsigned winter_forage=100,summer_evaporation=100;
+};
 // Combine signed percentage-point deviations from baseline, once per
 // active event. Opposite five-percent modifiers cancel exactly.
 inline Rates combine(const std::array<Event,max_duration_years()+1>& events,
                      std::uint64_t tick) noexcept {
-    std::int64_t food=100,water=100,wood=100,fish=100,wild=100,disease=100;
+    std::int64_t food=100,water=100,wood=100,fish=100,wild=100,disease=100,winter=100,summer=100;
     for(const auto& e:events){
         if(!ongoing(e,tick))continue;
         const auto& d=effective(e.roll);
         food+=std::int64_t(d.food)-100;water+=std::int64_t(d.water)-100;
         wood+=std::int64_t(d.wood)-100;fish+=std::int64_t(d.fish_births)-100;
         wild+=std::int64_t(d.wild_births)-100;disease+=std::int64_t(d.disease_exposure)-100;
+        winter+=std::int64_t(d.winter_forage)-100;summer+=std::int64_t(d.summer_evaporation)-100;
     }
     const auto nonnegative=[](std::int64_t value) noexcept {
         return static_cast<unsigned>(value>0?value:0);
     };
     return {nonnegative(food),nonnegative(water),nonnegative(wood),
-            nonnegative(fish),nonnegative(wild),nonnegative(disease)};
+            nonnegative(fish),nonnegative(wild),nonnegative(disease),nonnegative(winter),nonnegative(summer)};
 }
 // A derived cache, not a new RNG stream or persisted event ledger.
 // Rebuild after restart using immutable seed and calendar identity.

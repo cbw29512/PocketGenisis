@@ -137,7 +137,7 @@ public:
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
         world_events_.open(prefix+".world-events.csv");
         world_events_.exceptions(std::ios::badbit|std::ios::failbit);
-        world_events_<<"year,tick,event,roll,faces,natural_food_growth_percent,headline,selected_candidate,enabled,water_recharge_percent,wood_growth_percent,meteor_severity,fish_birth_request_percent,wildlife_birth_request_percent,duration_years,expires_tick,disease_exposure_percent\n";
+        world_events_<<"year,tick,event,roll,faces,natural_food_growth_percent,headline,selected_candidate,enabled,water_recharge_percent,wood_growth_percent,meteor_severity,fish_birth_request_percent,wildlife_birth_request_percent,duration_years,expires_tick,disease_exposure_percent,winter_forage_percent,summer_evaporation_percent\n";
 #endif
 #endif
         names_.rebuild(s.world);
@@ -251,7 +251,7 @@ public:
             world_events_<<annual.year<<','<<annual.tick<<','<<annual_world::name(annual)
                          <<','<<annual.roll+1<<','<<annual_world::faces<<','<<applied.food<<','
                          <<annual_world::headline(w.seed,annual)<<','<<chosen.id<<','<<chosen.enabled
-                         <<','<<applied.water<<','<<applied.wood<<','<<unsigned(annual.severity)<<','<<applied.fish_births<<','<<applied.wild_births<<','<<applied.duration_years<<','<<annual_world::expiry_tick(annual)<<','<<applied.disease_exposure<<'\n';
+                         <<','<<applied.water<<','<<applied.wood<<','<<unsigned(annual.severity)<<','<<applied.fish_births<<','<<applied.wild_births<<','<<applied.duration_years<<','<<annual_world::expiry_tick(annual)<<','<<applied.disease_exposure<<','<<applied.winter_forage<<','<<applied.summer_evaporation<<'\n';
             world_events_.flush();
         }
 #endif

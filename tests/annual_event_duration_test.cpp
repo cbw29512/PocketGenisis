@@ -51,7 +51,8 @@ int main(){
                 const auto rebuilt=a::combine(reference,now);
                 check(live.food==rebuilt.food&&live.water==rebuilt.water&&live.wood==rebuilt.wood&&
                       live.fish_births==rebuilt.fish_births&&live.wild_births==rebuilt.wild_births&&
-                      live.disease_exposure==rebuilt.disease_exposure,
+                      live.disease_exposure==rebuilt.disease_exposure&&
+                      live.winter_forage==rebuilt.winter_forage&&live.summer_evaporation==rebuilt.summer_evaporation,
                       "cached rates match independent reference");
                 const auto from=cache.valid_from,next=cache.next_change;
                 if(now+1<next){
@@ -70,6 +71,7 @@ int main(){
         check(changed.food==fresh.food&&changed.water==fresh.water&&
               changed.wood==fresh.wood&&changed.fish_births==fresh.fish_births&&
               changed.disease_exposure==fresh.disease_exposure&&
+              changed.winter_forage==fresh.winter_forage&&changed.summer_evaporation==fresh.summer_evaporation&&
               changed.wild_births==fresh.wild_births,"cache world isolation");
         std::cout<<"PASS whole-year expiration, overlap, neutrality, replay and interval cache\n";return 0;
     }catch(const std::exception& ex){std::cerr<<"FAIL "<<ex.what()<<'\n';return 1;}
