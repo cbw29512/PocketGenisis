@@ -1,0 +1,68 @@
+#pragma once
+
+#include "observer_map.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace genesis::observer {
+
+// The 800x480 map shows all 100x60 world tiles at once. Each 8x8 tile cell
+// therefore has 64 one-pixel citizen positions. This layout is transient,
+// deterministic observer state; it never changes Citizen coordinates.
+class PixelLayout {
+    static constexpr std::size_t tile_count=std::size_t(width)*height;
+    static constexpr std::uint8_t hidden=0xff;
+    std::array<std::uint64_t,tile_count> occupied_{};
+    std::array<std::uint8_t,live_capacity> slots_{};
+    std::size_t overflow_{};
+
+    void assign(const World& world,const Citizen& citizen) noexcept {
+        if(!citizen.health||citizen.x>=width||citizen.y>=height)return;
+        const auto live=live_slot(world,citizen.id);
+        if(live>=slots_.size())return;
+        const auto tile=std::size_t(citizen.y)*width+citizen.x;
+        auto& mask=occupied_[tile];
+        const unsigned preferred=static_cast<unsigned>(citizen.id&63u);
+        for(unsigned probe=0;probe<64;++probe) {
+            const unsigned slot=(preferred+probe)&63u;
+            const auto bit=std::uint64_t{1}<<slot;
+            if(mask&bit)continue;
+            mask|=bit;
+            slots_[live]=static_cast<std::uint8_t>(slot);
+            return;
+        }
+        // A single 8x8 tile cannot physically display more than 64 people.
+        // Keep the simulation population untouched and report visual overflow.
+        ++overflow_;
+    }
+
+public:
+    static constexpr unsigned pixels_per_tile=64;
+
+    void build(const World& world) noexcept {
+        occupied_.fill(0);
+        slots_.fill(hidden);
+        overflow_=0;
+        for(const auto& founder:world.founders)assign(world,founder);
+        const auto count=std::min(world.descendant_count,world.descendants.size());
+        for(std::size_t i=0;i<count;++i)assign(world,world.descendants[i]);
+    }
+
+    bool position(const World& world,const Citizen& citizen,int& screen_x,
+                  int& screen_y) const noexcept {
+        if(citizen.x>=width||citizen.y>=height)return false;
+        const auto live=live_slot(world,citizen.id);
+        if(live>=slots_.size())return false;
+        const auto slot=slots_[live];
+        if(slot==hidden)return false;
+        screen_x=int(citizen.x)*int(tile_px)+int(slot&7u);
+        screen_y=int(citizen.y)*int(tile_px)+int(slot>>3);
+        return true;
+    }
+
+    std::size_t overflow_count() const noexcept {return overflow_;}
+};
+
+} // namespace genesis::observer
