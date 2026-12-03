@@ -39,10 +39,9 @@ public:
         for(unsigned k=0;k<construction::site_count;++k){
             const auto& site=s.sites.sites[k];
             if(site.stage==construction::Stage::empty||site.tile>=count)continue;
-            const int x=(site.tile%width)*tile_px,y=(site.tile/width)*tile_px;
-            const auto color=site_color(construction::kind_at(k));
-            lcd.drawRect(x+1,y+1,6,6,color);
-            if(site.stage==construction::Stage::complete)lcd.fillRect(x+2,y+2,4,4,color);
+            const int x=int(site.tile%width)*int(tile_px);
+            const int y=int(site.tile/width)*int(tile_px);
+            draw_structure(lcd,site,k,x,y);
         }
         for(std::size_t i=0;i<s.world.descendant_count;++i)
             citizen(lcd,s.world,s.world.descendants[i],layout);
