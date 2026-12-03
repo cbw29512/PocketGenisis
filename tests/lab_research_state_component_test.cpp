@@ -59,10 +59,13 @@ int main(){
         const auto result=annual_research::resolve(
             annual,world->tick/d::normal_cadence,5,{5000,0,1,true,true},0);
         check(result.outcome==annual_research::Outcome::advanced,"annual research fixture failed");
-        auto* holder=d::holder_at(*state,first.researcher);
+        const auto holder_slot=d::holder_index(*state,first.researcher);
         const auto* researcher=d::find_mortal(*world,first.researcher);
-        check(holder&&researcher,"research holder fixture missing");
-        holder->known=static_cast<d::Mask>(holder->known|d::tech_bit(static_cast<d::Tech>(other)));
+        check(holder_slot<state->holder_count&&
+              state->holders[holder_slot].id==first.researcher&&researcher,
+              "research holder fixture missing");
+        auto& holder=state->holders[holder_slot];
+        holder.known=static_cast<d::Mask>(holder.known|d::tech_bit(static_cast<d::Tech>(other)));
         state->first[other]={world->tick,first.researcher};
         const auto& cost=d::rules[other];
         auto& tile=world->tiles[std::size_t(researcher->y)*width+researcher->x];
