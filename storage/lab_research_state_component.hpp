@@ -9,34 +9,6 @@ inline constexpr std::uint32_t magic=0x53524750; // PGRS
 inline constexpr std::uint16_t version=1,rules=1;
 inline constexpr std::size_t annual_bytes=51;
 inline constexpr std::size_t fixed_bytes=200+std::size_t(discovery::tech_count)*16;
-constexpr std::uint64_t mix_identity(std::uint64_t hash,std::uint64_t value) noexcept {
-    for(unsigned byte=0;byte<8;++byte) {
-        hash^=(value>>(byte*8))&0xFFu;
-        hash*=1099511628211ULL;
-    }
-    return hash;
-}
-inline constexpr std::uint64_t rule_identity() noexcept {
-    auto hash=1469598103934665603ULL;
-    hash=mix_identity(hash,width);hash=mix_identity(hash,height);
-    hash=mix_identity(hash,descendant_capacity);hash=mix_identity(hash,history_capacity);
-    hash=mix_identity(hash,discovery::tech_count);hash=mix_identity(hash,discovery::work_required);
-    hash=mix_identity(hash,discovery::normal_cadence);hash=mix_identity(hash,discovery::probe_cadence);
-    hash=mix_identity(hash,discovery::stall_limit);
-    hash=mix_identity(hash,probability::faces);hash=mix_identity(hash,probability::full);
-    hash=mix_identity(hash,annual_research::ppm_per_success);
-    for(const auto& rule:discovery::rules) {
-        hash=mix_identity(hash,rule.prerequisites);hash=mix_identity(hash,rule.wood);
-        hash=mix_identity(hash,rule.stone);hash=mix_identity(hash,rule.food);
-        hash=mix_identity(hash,rule.chance);
-    }
-    for(unsigned level=0;level<=5;++level)
-        hash=mix_identity(hash,static_cast<std::uint32_t>(
-            annual_research::research_complexity_modifier(level,5)));
-    for(std::uint32_t n=0;n<=descendant_capacity;++n)
-        hash=mix_identity(hash,probability::workforce_bonus_percent(n));
-    return hash;
-}
 inline constexpr std::size_t limit=fixed_bytes+std::size_t(descendant_capacity)*
     (8+std::size_t(discovery::tech_count)*annual_bytes+12+22);
 static_assert(descendant_capacity<0xFFFF&&history_capacity<0xFFFF,
