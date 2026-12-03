@@ -15,6 +15,9 @@
 #endif
 #include "age_fertility.hpp"
 #endif
+#ifdef PG_ANNUAL_FAMILY_PROBE
+#include "annual_family.hpp"
+#endif
 #include <algorithm>
 #include <cstdlib>
 
@@ -39,6 +42,9 @@ struct LegacyParentAdmission {
 };
 template<class Admission=LegacyParentAdmission>
 inline void attempt_conception(World& w,const Admission& admit={}) noexcept {
+#ifdef PG_ANNUAL_FAMILY_PROBE
+    annual_family::attempt(w,admit,eligible_parent);
+#else
     if(w.tick%600) return;
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     if(w.tick) reproductive_drive::advance(w);
@@ -101,6 +107,7 @@ inline void attempt_conception(World& w,const Admission& admit={}) noexcept {
         w.pregnancies[w.pregnancy_count++]={active_at(w,first).id,active_at(w,second).id,
                                            w.tick+gestation_ticks};
 #endif
+#endif // PG_ANNUAL_FAMILY_PROBE
 }
 // Explicit opt-in preserves legacy replay and checkpoint behavior.
 inline void deliver(World& w,Citizen& a,Citizen& b,bool garden_birth=false) noexcept {
@@ -233,7 +240,12 @@ inline void update_lifecycle(World& w,const Admission& admit={},bool garden_birt
     for(std::size_t i=write;i<w.pregnancy_count;++i) w.pregnancies[i]={};
     w.pregnancy_count=write;
     if(delivered) retire_parental_deaths(w);
-    // Keep the existing one-roll-per-opportunity budget, even with many families.
+#ifdef PG_ANNUAL_FAMILY_PROBE
+    // Delivery elsewhere must not erase another adult's annual opportunity.
+    if(!resolved||w.tick%600==0)attempt_conception(w,admit);
+#else
+    // Preserve the legacy world-wide opportunity in existing device profiles.
     if(!resolved) attempt_conception(w,admit);
+#endif
 }
 } // namespace genesis
