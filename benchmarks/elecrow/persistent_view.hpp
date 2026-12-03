@@ -70,7 +70,7 @@ public:
         if(overview){
             if(!overview_was_open_||force)inspection_.invalidate_summary();
             // Never draw the map under an open settings panel.
-            inspection_.draw_overlay(lcd_,state);
+            inspection_.draw_overlay(lcd_,state,pixel_layout_);
         }else{
             if(force||overview_was_open_||(citizen_was_open_&&!inspection_.citizen_open()))map_.invalidate();
             // Layout is derived once per rendered frame. It allocates no
