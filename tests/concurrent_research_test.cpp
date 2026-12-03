@@ -171,6 +171,56 @@ int main() {
             check(!shared,"two experiments share a community technology");
             check(s.experiments[0].tech==fire&&s.experiments[1].tech==fire,"communities researched different technologies");
         }
+        // A newcomer joining an existing community inherits its annual
+        // per-technology limit; a different community may still try the same tech.
+        {
+            auto w=std::make_unique<World>();
+            initialize(*w,31);
+            State s{};
+            w->tick=20*ticks_per_year;
+            w->descendants[0]=adult(3,0,0);
+            w->descendants[1]=adult(4,0,0);
+            w->descendants[2]=adult(5,2,0);
+            w->descendant_count=3;
+            w->next_citizen_id=6;
+            s.communities[0].id=1;
+            s.community_count=1;
+            s.next_community=2;
+            auto* incumbent=insert_holder(s,3);
+            check(incumbent!=nullptr,"incumbent holder allocation");
+            incumbent->community=0;
+            const auto prior=annual_research::resolve(
+                s.communities[0].annual[fire],w->tick/normal_cadence,5,
+                {5000,0,1,true,true},999);
+            check(prior.outcome==annual_research::Outcome::failed,"prior annual attempt fixture");
+            s.attempts=1;
+            s.failures=1;
+            s.material_wood=rules[fire].wood;
+            s.material_stone=rules[fire].stone;
+            stock(*w,0,0,rules[fire].wood,rules[fire].stone,0);
+            stock(*w,2,0,rules[fire].wood,rules[fire].stone,0);
+            const auto same_wood=w->tiles[0].wood;
+            const auto same_stone=w->tiles[0].stone;
+            const auto separate_wood=w->tiles[2].wood;
+            const auto separate_stone=w->tiles[2].stone;
+            const auto event=advance(*w,s,probe_cadence);
+            check(event.kind==EventKind::started&&event.founder==5,
+                  "newcomer bypassed the existing community's annual limit");
+            check(s.experiment_count==1&&s.experiments[0].researcher==5&&
+                  s.experiments[0].community==1,
+                  "the independent community did not retain its own experiment");
+            const auto* newcomer=holder_at(s,4);
+            check(newcomer&&newcomer->community==0,
+                  "newcomer was not assigned to the co-located community");
+            check(w->tiles[0].wood==same_wood&&w->tiles[0].stone==same_stone,
+                  "blocked newcomer consumed community materials");
+            check(w->tiles[2].wood==separate_wood-rules[fire].wood&&
+                  w->tiles[2].stone==separate_stone-rules[fire].stone,
+                  "independent community did not pay its own materials");
+            check(s.attempts==2&&s.failures==1,
+                  "annual limit rejection changed research accounting");
+            check(records_valid(*w,s),"post-admission research records invalid");
+        }
         // Identical seeds reproduce the same assignments, stock, and stream.
         {
             auto run=[&](World& w,State& s) {
