@@ -6,6 +6,25 @@
 #include "byte_codec.hpp"
 
 namespace genesis::storage::lab_research_state {
+struct Context {
+    std::uint64_t seed{},tick{},next_citizen_id{},cadence{};
+    std::uint32_t descendants{},archive{};
+};
+struct Snapshot {Context context{};discovery::State knowledge{};};
+inline Context world_context(const World& w,std::uint64_t cadence) noexcept {
+    return {w.seed,w.tick,w.next_citizen_id,cadence,
+        static_cast<std::uint32_t>(w.descendant_count),
+        static_cast<std::uint32_t>(w.archive_count)};
+}
+inline bool same_context(const Context& a,const Context& b) noexcept {
+    return a.seed==b.seed&&a.tick==b.tick&&a.next_citizen_id==b.next_citizen_id&&
+        a.cadence==b.cadence&&a.descendants==b.descendants&&a.archive==b.archive;
+}
+inline bool matches_context(const World& w,std::uint64_t cadence,const Context& expected) noexcept {
+    if(!cadence||w.descendant_count>descendant_capacity||
+       w.archive_count>history_capacity||w.next_citizen_id<3) return false;
+    return same_context(world_context(w,cadence),expected);
+}
 constexpr std::uint64_t mix_identity(std::uint64_t hash,std::uint64_t value) noexcept {
     for(unsigned byte=0;byte<8;++byte) {
         hash^=(value>>(byte*8))&0xFFu;
