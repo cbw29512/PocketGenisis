@@ -35,10 +35,11 @@ constexpr probability::BasisPoints ai_base_chance(unsigned level) noexcept {
     return level<100 ? static_cast<probability::BasisPoints>((100-level)*100) : 0;
 }
 // Research complexity for one ordinary technology. The approved counterweight
-// is 5 basis points per retained level (500 PPM). The matching benefit is not
-// added: no defined mapping names a mechanic that benefit applies to, and
-// adding it would make the next level easier. AI keeps ai_base_chance and
-// does not take this term as well. ordinary_level above 5 is already zero.
+// is 5 basis points per retained level (500 PPM). The matching benefit stays
+// off this threshold: the ten approved targets are deterministic transactions
+// or absent, and adding the benefit here would make the next level easier.
+// AI keeps ai_base_chance and does not take this term. ordinary_level above
+// 5 is already zero.
 constexpr probability::BasisPoints research_complexity_modifier(unsigned level,
                                                                unsigned maximum) noexcept {
     if(maximum!=5) return 0;
