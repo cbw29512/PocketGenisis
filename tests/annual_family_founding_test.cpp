@@ -1,5 +1,4 @@
-#include "../tools/lab_full_profile.hpp"
-#include "../core/integrated_world.hpp"
+#include "../tools/lab_full_statistics.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -13,7 +12,7 @@ int main(){
         // manufactured adult fixture. Stop after the first recorded birth.
         constexpr auto limit=2*ticks_per_year;
         while(sim->state().world.next_citizen_id==3&&sim->state().world.tick<limit)
-            check(world_step::step(*sim,ticks_per_year),"integrated founding tick");
+            check(world_step::step(*sim,lab::full_engine::default_cadence),"integrated founding tick");
         const auto& w=sim->state().world;
         check(w.next_citizen_id>3,"founder-only world must reach first delivery");
         check(w.descendant_count+w.archive_count==w.next_citizen_id-3,
