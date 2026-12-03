@@ -129,7 +129,9 @@ int main(){
             setup(w);w.tick=adult?19*ticks_per_year:3600;
             for(auto& f:w.founders) for(auto& disease:f.diseases) disease={};
             auto& target=w.descendants[0];target.health=100;
-            for(auto& disease:target.diseases) disease={};
+            // Value initialization restores resistance=50; this fixture deliberately
+            // uses zero resistance to exercise the exact 2000/10000 boundary.
+            for(auto& disease:target.diseases) {disease={};disease.resistance=0;}
             w.streams[disease_events].state=gate_seed;
         };
         for(bool adult:{false,true}){
@@ -150,6 +152,8 @@ int main(){
             check(!is_ill(observed.descendants[0])&&
                   observed.streams[disease_events].state==control.streams[disease_events].state,
                   "rejection observer preserves disease RNG and outcome");
+            check(exposure.chance==(adult?exposure_risk(1,observed.descendants[0].diseases[0].resistance):0u),
+                  "recorded odds match the actual fixture resistance");
         }
         std::cout<<"PASS: disease transition and roll evidence, locality and observer replay equivalence\n";
         return 0;
