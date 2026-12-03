@@ -482,7 +482,10 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
            job.researcher==s.excluded_worker||w.tick<=job.last_work_tick) continue;
         const auto* citizen=find_mortal(w,job.researcher);
         if(!citizen||!available(*citizen)||!founder_policy::may_work(*citizen,w.tick)) continue;
-        if(auto* holder=insert_holder(s,job.researcher)) mark_contributor(s,*holder,w.tick);
+        const auto slot=holder_index(s,job.researcher);
+        if(slot<s.holder_count&&s.holders[slot].id==job.researcher&&
+           s.holders[slot].community==job.community)
+            mark_contributor(s,s.holders[slot],w.tick);
     }
     for(std::uint32_t i=0;i<s.experiment_count;) {
         auto& job=s.experiments[i];
@@ -516,8 +519,8 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             holder=&s.holders[holder_index(s,id)];
             auto& annual=s.communities[holder->community].annual[tech];
             // One application. Counterweight is this community's retained level.
-            // The paid researcher is the contributor; the workforce curve still
-            // runs inside the threshold. No second draw and no benefit term.
+            // Workforce input is the number of distinct mortals who actually
+            // completed paid research work in this community during this year.
             const auto complexity=genesis::annual_research::research_complexity_modifier(annual.level,5);
             const bool held=world_holds(s,tech);
             const bool first=!s.first[tech].founder;
