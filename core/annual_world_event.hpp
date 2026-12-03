@@ -63,6 +63,15 @@ inline bool valid(const Event& e) noexcept {
         return e.severity<20&&e.tile<width*height&&e.units>=1&&e.units<=8;
     return !e.tile&&!e.units&&!e.severity;
 }
+// Compare explicit fields, not padding or a compiler-specific object image.
+inline constexpr bool same(const Event& a,const Event& b) noexcept {
+    return a.year==b.year&&a.tick==b.tick&&a.kind==b.kind&&
+           a.tile==b.tile&&a.units==b.units&&a.roll==b.roll&&a.severity==b.severity;
+}
+inline bool matches_seed(const Event& e,std::uint64_t seed,std::uint64_t tick) noexcept {
+    const auto year=year_at(tick);
+    return same(e,year?schedule(seed,year):Event{});
+}
 inline std::uint64_t duration_ticks(const Event& e) noexcept {
     return std::uint64_t(effective(e.roll).duration_years)*ticks_per_year;
 }
