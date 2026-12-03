@@ -1,6 +1,7 @@
 #include "../tools/lab_full_statistics.hpp"
 #include <iostream>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -69,7 +70,7 @@ int main() {
         }
         check(genesis::integrated::valid(sim->state()),"state invariant failed");
         const auto row=genesis::lab::full_engine::capture(
-            sim->state(),1,0,sim->state().world.descendant_count+2,cadence,0,"year");
+            sim->state(),1,0,sim->state().world.descendant_count+2,cadence,"year");
         const auto& w=sim->state().world;
         const auto& knowledge=sim->state().knowledge;
         check(row.accepted_seed==w.seed,"accepted seed drifted");
@@ -90,6 +91,67 @@ int main() {
               "annual outcomes do not match attempts");
         check(row.rules_id==genesis::world_step::persistable_rules_id,"rules id drifted");
         check(row.food+row.water+row.wood+row.stone>0,"founding stocks missing");
+        check(row.admission_attempts==sim->state().founding.attempts,"admission attempts were not recorded");
+        check(row.requested_seed==1&&row.accepted_seed==sim->state().world.seed,
+              "year row hides the accepted seed");
+        std::ostringstream csv;
+        genesis::lab::full_engine::write_csv_header(csv);
+        genesis::lab::full_engine::write_csv_row(csv,row);
+        std::ostringstream json;
+        genesis::lab::full_engine::write_json_row(json,row);
+        check(csv.str().find("elapsed_ms")==std::string::npos&&
+              json.str().find("elapsed_ms")==std::string::npos,
+              "wall-clock time leaked into the deterministic record");
+        check(csv.str().find("admission_attempts")!=std::string::npos,
+              "admission attempts missing from the year record");
+        const auto digest=genesis::lab::full_engine::world_digest(sim->state());
+        {
+            auto again=std::make_unique<genesis::integrated::Simulation>();
+            check(again->create(1),"replay founding rejected");
+            for(int i=0;i<600;++i)
+                check(genesis::world_step::step(*again,cadence),"replay step rejected");
+            check(genesis::lab::full_engine::world_digest(again->state())==digest,
+                  "same requested seed diverged");
+        }
+        namespace minerals=genesis::terrain_resources;
+        const auto gold=unsigned(minerals::Mineral::gold);
+        const auto silver=unsigned(minerals::Mineral::silver);
+        {
+            auto rejected=std::make_unique<genesis::integrated::Simulation>();
+            check(!rejected->create(1,1),"seed 1 met every founding minimum");
+            const auto& founding=rejected->state().founding;
+            check(founding.requested_seed==1&&founding.attempts==1&&!founding.accepted,
+                  "seed 1 was not judged as the first candidate");
+            check(rejected->state().world.seed==1,"rejected candidate was not seeded with the request");
+            check(founding.report.ore[gold]==0&&founding.report.ore[silver]==0,
+                  "seed 1 rejection is not the missing gold and silver minimum");
+        }
+        {
+            auto rejected=std::make_unique<genesis::integrated::Simulation>();
+            check(!rejected->create(2,1),"seed 2 met every founding minimum");
+            const auto& founding=rejected->state().founding;
+            check(founding.report.ore[silver]==0&&founding.report.ore[gold]>=genesis::world_admission::min_mineral_units,
+                  "seed 2 rejection is not the missing silver minimum");
+        }
+        auto expect=[&](std::uint64_t requested,std::uint64_t accepted,unsigned attempts,std::uint64_t terrain) {
+            auto founded=std::make_unique<genesis::integrated::Simulation>();
+            check(founded->create(requested),"full admission rejected");
+            const auto& founding=founded->state().founding;
+            check(founding.requested_seed==requested&&founding.accepted_seed==accepted&&
+                  founding.attempts==attempts&&founded->state().world.seed==accepted,
+                  "accepted seed is not the seed stored on the world");
+            check(genesis::terrain_probe::fingerprint(founded->state().terrain)==terrain,
+                  "accepted geography changed");
+            auto honored=std::make_unique<genesis::integrated::Simulation>();
+            check(honored->create(accepted),"replaying the accepted seed was rejected");
+            check(honored->state().founding.attempts==1&&
+                  honored->state().world.seed==accepted&&
+                  genesis::terrain_probe::fingerprint(honored->state().terrain)==terrain,
+                  "the accepted seed is not itself an admitted world");
+        };
+        expect(1,13853504234951665880ULL,2,2553105059996411476ULL);
+        expect(2,74980063061666180ULL,2,9242036582855576110ULL);
+        expect(3,3,1,12667776323945136346ULL);
         std::cout<<"PASS full engine profile and year accounting\n";
         return 0;
     } catch(const std::exception& e) {

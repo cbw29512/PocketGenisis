@@ -10,6 +10,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <sys/resource.h>
 #include <sys/stat.h>
 
 namespace {
@@ -21,6 +22,11 @@ std::uint64_t number(const std::string& value,const char* name) {
 void require_directory(const std::string& path) {
     if(mkdir(path.c_str(),0755)!=0&&errno!=EEXIST)
         throw std::runtime_error("cannot create output directory "+path+": "+std::strerror(errno));
+}
+long peak_rss_kb() {
+    rusage usage{};
+    if(getrusage(RUSAGE_SELF,&usage)!=0) return -1;
+    return usage.ru_maxrss;
 }
 }
 
@@ -63,14 +69,15 @@ int main(int argc,char** argv) {
         bool first=true;
         std::size_t peak=2;
         int stop=0;
-        auto year_began=std::chrono::steady_clock::now();
+        const auto run_began=std::chrono::steady_clock::now();
+        auto year_began=run_began;
         std::uint64_t year_elapsed=0;
         auto emit=[&](const char* status) {
             const auto& state=sim->state();
             const auto year=state.world.tick/genesis::ticks_per_year;
             peak=std::max(peak,state.world.descendant_count+2);
             const YearRow row=genesis::lab::full_engine::capture(
-                state,seed,year,peak,cadence,year_elapsed,status);
+                state,seed,year,peak,cadence,status);
             genesis::lab::full_engine::write_csv_row(csv,row);
             if(!first) json<<',';
             first=false;
@@ -86,7 +93,9 @@ int main(int argc,char** argv) {
                      <<" annual_attempts="<<row.annual_attempts
                      <<" annual_advances="<<row.annual_advances
                      <<" configured_ppm="<<row.configured_ppm
-                     <<" elapsed_ms="<<row.elapsed_ms;
+                     <<" admission_attempts="<<row.admission_attempts
+                     <<" elapsed_ms="<<year_elapsed
+                     <<" peak_rss_kb="<<peak_rss_kb();
             if(row.capacity_limit[0]) std::cerr<<" capacity="<<row.capacity_limit
                      <<" active_remaining="<<row.active_remaining
                      <<" history_remaining="<<row.history_remaining
@@ -124,6 +133,25 @@ int main(int argc,char** argv) {
             year_elapsed=0;
         }
         json<<"]\n";
+        const auto& done=sim->state();
+        const auto digest=genesis::lab::full_engine::world_digest(done);
+        const auto wall_ms=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now()-run_began).count());
+        {
+            std::ofstream manifest(stem+".manifest.csv");
+            std::ofstream fingerprint(stem+".digest");
+            manifest.exceptions(std::ios::badbit|std::ios::failbit);
+            fingerprint.exceptions(std::ios::badbit|std::ios::failbit);
+            manifest<<"requested_seed,accepted_seed,admission_attempts\n"
+                    <<seed<<','<<done.world.seed<<','<<done.founding.attempts<<'\n';
+            fingerprint<<digest<<'\n';
+        }
+        std::cerr<<"summary requested="<<seed
+                 <<" accepted="<<done.world.seed
+                 <<" attempts="<<done.founding.attempts
+                 <<" digest="<<digest
+                 <<" peak_rss_kb="<<peak_rss_kb()
+                 <<" wall_ms="<<wall_ms<<'\n';
         return stop;
     } catch(const std::exception& e) {
         std::cerr<<"LAB FULL ENGINE FAILED "<<e.what()<<'\n';
