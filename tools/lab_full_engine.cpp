@@ -12,7 +12,7 @@ namespace fs=std::filesystem;
 namespace run=genesis::lab::full_engine::run_storage;
 namespace checkpoint=genesis::storage::lab_full_checkpoint;
 namespace {
-struct Request{std::uint64_t seed{},target{},cadence{genesis::lab::full_engine::default_cadence};fs::path output;bool resume{};};
+struct Request{std::uint64_t seed{},target{},cadence{genesis::discovery::normal_cadence};fs::path output;bool resume{};};
 Request parse(int argc,char** argv){
     Request r{};bool seed=false,years=false,tick=false,out=false;
     for(int i=1;i<argc;++i){
@@ -97,7 +97,7 @@ int main(int argc,char** argv){
             run::write_atomic(paths.first/"segment.meta",meta);
             run::sync_segment_contents(paths.first);
             run::rename_synced(paths.first,paths.second);
-            disk.save(sim->state(),first_checkpoint);first_checkpoint=false;
+            disk.save(sim->state());
             peak=result.peak;
             report(sim->state(),result.status.c_str());
             if(result.status=="capacity_stop")return 3;
