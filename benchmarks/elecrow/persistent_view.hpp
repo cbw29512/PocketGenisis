@@ -13,6 +13,7 @@ class PersistentView {
 #endif
     Inspection inspection_;
     MapPainter map_;
+    PixelLayout pixel_layout_;
     bool ready_{};
     std::uint8_t applied_brightness_{128};
     std::uint32_t last_frame_{};
@@ -72,8 +73,11 @@ public:
             inspection_.draw_overlay(lcd_,state);
         }else{
             if(force||overview_was_open_||(citizen_was_open_&&!inspection_.citizen_open()))map_.invalidate();
-            map_.draw(lcd_,state);
-            inspection_.draw_overlay(lcd_,state);
+            // Layout is derived once per rendered frame. It allocates no
+            // world state and consumes no simulation RNG.
+            pixel_layout_.build(state.world);
+            map_.draw(lcd_,state,pixel_layout_);
+            inspection_.draw_overlay(lcd_,state,pixel_layout_);
         }
         overview_was_open_=overview;
         citizen_was_open_=inspection_.citizen_open();
