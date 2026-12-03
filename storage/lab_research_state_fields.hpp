@@ -50,7 +50,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     for(unsigned level=0;level<=5;++level)
         hash=mix_identity(hash,static_cast<std::uint32_t>(
             annual_research::research_complexity_modifier(level,5)));
-    for(std::uint32_t n=0;n<=descendant_capacity;++n)
+    for(std::uint32_t n=0;n<=descendant_capacity+history_capacity;++n)
         hash=mix_identity(hash,probability::workforce_bonus_percent(n));
     return hash;
 }
