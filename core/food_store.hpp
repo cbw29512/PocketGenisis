@@ -103,7 +103,7 @@ struct ReserveWork {
     std::uint64_t cadence;
     bool operator()(const World& w,const Citizen& c) const noexcept {
         if(construction::ReserveWork{research,sites,cadence}(w,c)) return true;
-        if(research.job.active||construction::active(sites)>=0) return false;
+        if(discovery::economy_paused(research)||construction::active(sites)>=0) return false;
         return can_deposit(w,sites,reserve,c)
 #ifdef PG_D1000_RESEARCH_PROBE
             &&discovery::actor_knows(research,c,discovery::food_storage)
@@ -121,10 +121,10 @@ inline bool step_with_policies(World& w,discovery::State& research,construction:
 #ifdef PG_RESERVE_GOAL_PROBE
     refresh_goal(w,sites,reserve);
 #endif
-    const bool busy=research.job.active||construction::active(sites)>=0;
+    const bool busy=discovery::economy_paused(research)||construction::active(sites)>=0;
     if(!construction::step_with_policy(w,research,sites,p,re,ce,cadence,
             work,food,recovery,renewal,validate,old_age)) return false;
-    if(!busy&&!research.job.active&&construction::active(sites)<0&&
+    if(!busy&&!discovery::economy_paused(research)&&construction::active(sites)<0&&
         re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none) {
         // One discretionary deposit per world tick; no overlapping research/build work.
 #ifdef PG_D1000_RESEARCH_PROBE

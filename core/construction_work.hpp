@@ -17,7 +17,7 @@ struct ReserveWork {
                 return job.builder==c.id&&discovery::available(c)&&job.tile==location(c);
             }
             if(discovery::ReserveWork{research,cadence}(w,c)) return true;
-            if(research.job.active) return false;
+            if(discovery::economy_paused(research)) return false;
             if(!founder_policy::may_work(c,w.tick+1)||!discovery::available(c)||sites.pending_builder) return false;
             if(!discovery::holder_at(research,c.id)) return false;
 #ifdef PG_LIVESTOCK_PROBE
@@ -36,7 +36,7 @@ struct ReserveWork {
         const auto k=active(sites);
         if(k>=0) return sites.sites[k].owner==owner&&sites.sites[k].tile==location(c);
         if(discovery::ReserveWork{research,cadence}(w,c)) return true;
-        if(research.job.active) return false;
+        if(discovery::economy_paused(research)) return false;
 #ifdef PG_LIVESTOCK_PROBE
         for(unsigned j=0;j<site_count;++j) if(can_resume_at(w,research,sites,owner,j,c)) return true;
 #endif
@@ -80,14 +80,22 @@ inline bool step_with_policy(World& w,discovery::State& research,State& sites,Pr
     const bool building=active(sites)>=0;
     if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
                                   work,reserve_food,recovery,renewal,old_age)) return false;
+#ifdef PG_D1000_RESEARCH_PROBE
+    research.excluded_worker=building?sites.sites[static_cast<unsigned>(active(sites))].builder:sites.pending_builder;
+    re=discovery::advance(w,research,cadence);
+    research.excluded_worker=0;
+    if(re.kind==discovery::EventKind::none) ce=advance(w,research,sites);
+    else discard_pending(sites);
+#else
     if(building) ce=advance(w,research,sites);
     else {
-        const bool researching=research.job.active;
+        const bool researching=discovery::economy_paused(research);
         re=discovery::advance(w,research,cadence);
-        if(!researching&&!research.job.active&&re.kind==discovery::EventKind::none)
+        if(!researching&&!discovery::economy_paused(research)&&re.kind==discovery::EventKind::none)
             ce=advance(w,research,sites);
         else discard_pending(sites);
     }
+#endif
     return true;
 }
 inline bool step(World& w,discovery::State& research,State& sites,Production& p,

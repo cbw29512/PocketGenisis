@@ -189,10 +189,10 @@ inline constexpr std::uint64_t resume_cooldown=600;
 inline bool can_resume_at(const World& w,const discovery::State& research,const State& s,
                           unsigned owner,unsigned k,const Citizen& c) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
-    if(!founder_policy::may_work(c,w.tick)||k>=site_count||active(s)>=0||research.job.active) return false;
+    if(!founder_policy::may_work(c,w.tick)||k>=site_count||active(s)>=0||discovery::economy_paused(research)) return false;
     (void)owner;
 #else
-    if(owner>=w.founders.size()||k>=site_count||active(s)>=0||research.job.active) return false;
+    if(owner>=w.founders.size()||k>=site_count||active(s)>=0||discovery::economy_paused(research)) return false;
 #endif
     const auto& site=s.sites[k];const auto& bp=blueprints[kind_at(k)];
     // Only genuine, unfinished paid projects may resume. Empty records,

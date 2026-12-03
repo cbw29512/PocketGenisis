@@ -157,7 +157,13 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        k.job.work>discovery::work_required||
        (k.job.active&&k.job.work>=discovery::work_required)||
        k.job.last_work_tick>tick||k.last_opportunity>tick||k.last_teaching>tick||
-       k.attempts!=k.successes+k.failures+k.abandoned+unsigned(k.job.active)) return false;
+       k.attempts!=k.successes+k.failures+k.abandoned+
+#ifdef PG_D1000_RESEARCH_PROBE
+       discovery::active_experiments(k)
+#else
+       unsigned(k.job.active)
+#endif
+       ) return false;
 #ifdef PG_D1000_RESEARCH_PROBE
     if(k.job.owner!=0||!discovery::records_valid(s.world,k)) return false;
     for(const auto& r:k.first)
