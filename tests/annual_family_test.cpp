@@ -2,6 +2,7 @@
 #define PG_AGE_FERTILITY_LAB_PROBE
 #define PG_ANNUAL_FAMILY_PROBE
 #include "../core/lifecycle.hpp"
+#include "../core/founder_policy.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
