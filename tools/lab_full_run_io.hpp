@@ -21,6 +21,11 @@
 namespace genesis::lab::full_engine::run_storage {
 namespace fs=std::filesystem;
 using Meta=std::map<std::string,std::string>;
+inline std::string source_revision(){
+    std::ifstream in("/opt/lab-source-revision");std::string value;
+    if(!in||!std::getline(in,value)||value.empty())return "unknown";
+    return value;
+}
 inline std::uint64_t number(const std::string& value,const char* name){
     if(value.empty()||value.find_first_not_of("0123456789")!=std::string::npos)
         throw std::runtime_error(std::string("invalid ")+name);
@@ -104,7 +109,8 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
     const auto laws=world_step::persistable_laws(cadence);
     std::ostringstream out;
     out<<"schema=1\nrequested_seed="<<seed<<"\naccepted_seed="<<accepted
-       <<"\ncadence="<<cadence<<"\nprofile_identity="<<storage::lab_full_checkpoint::profile_identity()
+       <<"\ncadence="<<cadence<<"\nsource_revision="<<source_revision()
+       <<"\nprofile_identity="<<storage::lab_full_checkpoint::profile_identity()
        <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
        <<"\nticks_per_year="<<ticks_per_year<<"\nmap_width="<<width<<"\nmap_height="<<height
        <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n";
@@ -113,7 +119,8 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
 inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
     const auto m=read_meta(path);
     if(field(m,"schema")!=1||field(m,"requested_seed")!=seed||field(m,"accepted_seed")!=accepted||
-       field(m,"cadence")!=cadence||field(m,"profile_identity")!=storage::lab_full_checkpoint::profile_identity()||
+       field(m,"cadence")!=cadence||m.at("source_revision")!=source_revision()||
+       field(m,"profile_identity")!=storage::lab_full_checkpoint::profile_identity()||
        field(m,"ticks_per_year")!=ticks_per_year||field(m,"map_width")!=width||field(m,"map_height")!=height||
        field(m,"active_capacity")!=descendant_capacity||field(m,"history_capacity")!=history_capacity)
         throw std::runtime_error("run metadata does not match seed, cadence or compiled profile");
