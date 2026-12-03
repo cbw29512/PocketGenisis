@@ -38,5 +38,4 @@ inline TileView view(const integrated::State& s,std::size_t i) noexcept {
             terrain.biome==terrain_probe::Biome::forest&&stocks.wood>=20};
 }
 
-}
-}
+
