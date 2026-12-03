@@ -56,7 +56,7 @@ Do not show an "injured" color until an independent injury condition actually ex
 - The Pixel panel shows its primary color status and every simultaneous active condition, plus existing authoritative identity, age, health, hunger, thirst, fatigue, family, role and available attributes.
 - Touching a tile reports actual living residents and the number of individual Pixel markers that fit in its 64 screen positions.
 - Selection highlighting must not replace the Pixel's status color.
-- The status palette must be discoverable from the inspection/settings UI; no permanent legend may obscure the full-world map.
+- The temporary tile-inspection panel displays the full status-color legend, and an individual Pixel panel shows its current status swatch and label. No permanent legend may obscure the full-world map.
 
 ## 5. Architecture and safety
 
