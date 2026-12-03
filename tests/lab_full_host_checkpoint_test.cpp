@@ -29,6 +29,7 @@ int main(){
             rejects([&]{disk.save(sim->state());},"implicit creation accepted");
             disk.save(sim->state(),true);
             disk.save(sim->state()); // idempotent
+            rejects([&]{(void)disk.load_previous(47,60);},"first save fabricated a backup");
             rejects([&]{(void)disk.load(48,60);},"foreign requested seed accepted");
             rejects([&]{(void)disk.load(47,61);},"different cadence accepted");
         }
@@ -44,6 +45,9 @@ int main(){
             }
             check(c::encode(resumed->state())==c::encode(sim->state()),"disk resume diverged");
             disk.save(resumed->state());
+            check(c::encode(*disk.load_previous(47,60)->state)==initial,
+                  "previous checkpoint did not preserve the first committed tick");
+            rejects([&]{(void)disk.load_previous(48,60);},"foreign recovery seed accepted");
             rejects([&]{disk.save(*saved->state);},"backward checkpoint accepted");
         }
         {
@@ -57,6 +61,21 @@ int main(){
             std::ifstream in(path,std::ios::binary);
             std::string value;std::getline(in,value);
             check(value=="torn data","failed recovery modified existing evidence");
+            check(c::encode(*disk.load_previous(47,60)->state)==initial,
+                  "corrupt primary prevented explicit previous-state recovery");
+            in.close();
+            std::filesystem::remove(path);
+            rejects([&]{disk.save(sim->state(),true);},
+                    "missing primary silently replaced a recoverable world");
+            // Explicitly restore to a new directory. Never rewrite the source
+            // evidence or silently continue from a rolled-back tick.
+            Directory recovery_dir;
+            c::HostCheckpoint recovery(recovery_dir.path);
+            const auto previous=disk.load_previous(47,60);
+            recovery.save(*previous->state,true);
+            check(c::encode(*recovery.load(47,60)->state)==initial,
+                  "explicit recovery into a new experiment diverged");
+            check(!std::filesystem::exists(path),"recovery rewrote source primary");
         }
         std::cout<<"PASS full-engine checked atomic file publication and disk replay\n";
         return 0;
