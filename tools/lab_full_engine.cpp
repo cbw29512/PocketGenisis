@@ -69,6 +69,11 @@ int main(int argc,char** argv) {
         genesis::lab::full_engine::write_csv_header(csv);
         genesis::lab::full_engine::write_research_header(research);
         {
+            std::ofstream events(stem+".event_catalog.csv");
+            events.exceptions(std::ios::badbit|std::ios::failbit);
+            genesis::lab::full_engine::write_event_catalog(events);
+        }
+        {
             std::ofstream gaps(stem+".gaps.csv");
             gaps.exceptions(std::ios::badbit|std::ios::failbit);
             genesis::lab::full_engine::write_accounting_gaps(gaps);
