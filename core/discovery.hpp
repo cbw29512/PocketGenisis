@@ -365,7 +365,11 @@ inline bool records_valid(const World& w,const State& s) noexcept {
         const auto& e=s.experiments[i];
         if(!e.active||e.tech>=tech_count||e.work>work_required||!founder_policy::is_mortal(e.researcher)||
            !find_mortal(w,e.researcher)) return false;
-        if(e.community!=no_community&&e.community>=s.community_count) return false;
+        if(e.community!=no_community) {
+            if(e.community>=s.community_count) return false;
+            const auto* holder=holder_at(s,e.researcher);
+            if(!holder||holder->community!=e.community) return false;
+        }
         for(std::uint32_t j=0;j<i;++j) {
             if(s.experiments[j].researcher==e.researcher) return false;
             if(e.community!=no_community&&s.experiments[j].community==e.community&&
