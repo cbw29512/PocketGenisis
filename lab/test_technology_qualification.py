@@ -57,6 +57,7 @@ class TechnologyBalanceTest(unittest.TestCase):
         result = validate_balance(self.catalog, self.contract)
         self.assertEqual(result["design_contracts"], len(self.catalog["nodes"]))
         self.assertEqual(result["runtime_qualified"], 0)
+        self.assertEqual(result["missing_effect_bindings"], 2 * len(self.catalog["nodes"]))
 
     def test_missing_cost_or_dependency_fails(self):
         from lab.technology_balance import validate_balance
@@ -74,4 +75,22 @@ class TechnologyBalanceTest(unittest.TestCase):
         bad = copy.deepcopy(self.contract)
         bad["technologies"].pop()
         with self.assertRaisesRegex(ValueError, "exactly one balance contract"):
+            validate_balance(self.catalog, bad)
+
+    def test_effects_cannot_use_invented_or_unattributed_stats(self):
+        from lab.technology_balance import validate_balance
+        for direction in ("benefit", "penalty"):
+            with self.subTest(direction=direction):
+                bad = copy.deepcopy(self.contract)
+                bad["technologies"][0]["measurements"][direction]["context_columns"] = ["fictional_stat"]
+                with self.assertRaisesRegex(ValueError, "unknown authoritative context column"):
+                    validate_balance(self.catalog, bad)
+                for binding in (0, "ecology_food"):
+                    bad = copy.deepcopy(self.contract)
+                    bad["technologies"][0]["measurements"][direction]["binding"] = binding
+                    with self.assertRaisesRegex(ValueError, "effect binding requires runtime qualification"):
+                        validate_balance(self.catalog, bad)
+        bad = copy.deepcopy(self.contract)
+        del bad["technologies"][0]["measurements"]["penalty"]
+        with self.assertRaisesRegex(ValueError, "both effect measurements required"):
             validate_balance(self.catalog, bad)

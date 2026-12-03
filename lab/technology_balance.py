@@ -1,6 +1,7 @@
 """Validate every catalog balance contract without granting runtime knowledge."""
 import json
 import logging
+import re
 from pathlib import Path
 from lab.validate_technology_catalog import validate
 
@@ -8,7 +9,12 @@ ROOT = Path(__file__).resolve().parents[1]
 LOG = logging.getLogger("technology-balance")
 
 
-def validate_balance(catalog, contract):
+def validate_balance(catalog, contract, statistics_source=None):
+    if statistics_source is None:
+        statistics_source = (ROOT / "tools/lab_full_statistics.hpp").read_text()
+    # Existing readouts are context only, not verified technology attribution.
+    observed = {before or after for before, after in re.findall(
+        r"(?:\+\+\s*row\.(\w+)|\brow\.(\w+)\s*(?:\+=|=(?!=)|\+\+))", statistics_source)}
     validate(catalog)
     if contract.get("schema") != 1 or contract.get("kind") != "technology_balance_contract":
         raise ValueError("unsupported balance contract")
@@ -23,6 +29,9 @@ def validate_balance(catalog, contract):
         raise ValueError("ordinary level policy changed")
     if contract["policy"]["ai"] != {"max_level": 100, "curve": "unqualified"}:
         raise ValueError("AI curve must remain separately unqualified")
+    if not observed:
+        raise ValueError("no authoritative year-stat producers found")
+    missing_effect_bindings = 0
     for ident, row in entries.items():
         if row["requires"] != nodes[ident]["requires"]:
             raise ValueError(f"prerequisite contract drift: {ident}")
@@ -35,15 +44,32 @@ def validate_balance(catalog, contract):
                     else (5, "ordinary_10bp_5bp"))
         if (row["max_level"], row["level_rule"]) != expected:
             raise ValueError(f"level policy drift: {ident}")
+        measurements = row["measurements"]
+        if set(measurements) != {"benefit", "penalty"}:
+            raise ValueError(f"both effect measurements required: {ident}")
+        for direction, measurement in measurements.items():
+            if set(measurement) != {"binding", "context_columns"}:
+                raise ValueError(f"invalid measurement contract: {ident}/{direction}")
+            columns = measurement["context_columns"]
+            if (not isinstance(columns, list)
+                    or any(not isinstance(c, str) or c not in observed for c in columns)
+                    or len(columns) != len(set(columns))):
+                raise ValueError(f"unknown authoritative context column: {ident}/{direction}")
+            # An aggregate, name or zero is not a verified effect binding.
+            if measurement["binding"] is not None:
+                raise ValueError(f"effect binding requires runtime qualification: {ident}/{direction}")
+            missing_effect_bindings += 1
         if row["status"] != "design_unqualified":
             raise ValueError(f"runtime evidence required for qualification: {ident}")
     return {"design_contracts": len(entries), "runtime_qualified": 0,
-            "affected_mechanics": len({r["mechanic"] for r in rows})}
+            "affected_mechanics": len({r["mechanic"] for r in rows}),
+            "missing_effect_bindings": missing_effect_bindings}
 
 
 def load_balance(root=ROOT):
     return validate_balance(json.loads((root / "lab/technology_catalog.json").read_text()),
-                            json.loads((root / "lab/technology_balance_contract.json").read_text()))
+                            json.loads((root / "lab/technology_balance_contract.json").read_text()),
+                            (root / "tools/lab_full_statistics.hpp").read_text())
 
 
 if __name__ == "__main__":
