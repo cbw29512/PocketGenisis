@@ -98,6 +98,9 @@ int main(){
         malformed=std::make_unique<d::State>(*state);
         malformed->excluded_worker=3;
         rejects([&]{(void)c::encode(*world,*malformed);},"transient worker lease crossed checkpoint boundary");
+        malformed=std::make_unique<d::State>(*state);
+        malformed->known[0]=d::tech_bit(d::fire);
+        rejects([&]{(void)c::encode(*world,*malformed);},"watcher founder retained mortal research knowledge");
         // Resume from the decoded component and compare every research decision.
         auto left_world=std::make_unique<World>(*world);
         auto right_world=std::make_unique<World>(*world);
