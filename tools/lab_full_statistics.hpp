@@ -25,6 +25,7 @@ struct YearRow {
     std::uint64_t wildlife{},fish{};
     std::uint64_t discoveries{},research_attempts{},research_successes{};
     std::uint64_t research_failures{},research_abandoned{},research_active{};
+    std::uint64_t research_contributors{};
     std::uint64_t research_active_max{},research_active_sum{};
     std::uint64_t annual_attempts{},annual_failures{},annual_advances{};
     std::uint64_t configured_ppm{},effective_ppm{};
@@ -181,8 +182,12 @@ inline YearRow capture(const integrated::State& state,std::uint64_t requested,st
     row.research_active=discovery::active_experiments(state.knowledge);
     row.research_active_max=active_max;
     row.research_active_sum=active_sum;
+    const auto contributor_year=w.tick/discovery::normal_cadence+1;
     for(std::uint32_t community=0;community<state.knowledge.community_count;++community) {
-        for(const auto& tech:state.knowledge.communities[community].annual) {
+        const auto& community_state=state.knowledge.communities[community];
+        if(community_state.contributors_year==contributor_year)
+            row.research_contributors+=community_state.contributors;
+        for(const auto& tech:community_state.annual) {
             if(!annual_research::exposure_valid(tech.configured_ppm,tech.attempts)||
                !annual_research::exposure_valid(tech.effective_ppm,tech.attempts)||
                tech.failures>tech.attempts||tech.advances!=tech.attempts-tech.failures)
@@ -389,10 +394,13 @@ inline std::uint64_t world_digest(const integrated::State& state) noexcept {
     for(std::uint32_t i=0;i<knowledge.holder_count;++i) {
         d.add(knowledge.holders[i].id); d.add(knowledge.holders[i].known);
         d.add(knowledge.holders[i].community);
+        d.add(knowledge.holders[i].contributed_year);
     }
 #ifdef PG_D1000_RESEARCH_PROBE
     for(std::uint32_t c=0;c<knowledge.community_count;++c) {
         d.add(knowledge.communities[c].id);
+        d.add(knowledge.communities[c].contributors_year);
+        d.add(knowledge.communities[c].contributors);
         for(const auto& tech:knowledge.communities[c].annual) {
         d.add(tech.last_year); d.add(tech.attempts); d.add(tech.failures); d.add(tech.advances);
         d.add(tech.level); d.add(tech.historical_max); d.add(tech.checked?1u:0u);
@@ -420,7 +428,7 @@ inline std::uint64_t world_digest(const integrated::State& state) noexcept {
 }
 
 inline void write_research_header(std::ostream& out) {
-    out<<"year,owner,mechanic,tech,level,attempts,configured_ppm,effective_ppm\n";
+    out<<"year,owner,mechanic,tech,level,attempts,configured_ppm,effective_ppm,contributors_year,contributors\n";
 }
 inline void write_research_rows(std::ostream& out,const integrated::State& state,std::uint64_t year) {
     const auto& knowledge=state.knowledge;
@@ -431,7 +439,8 @@ inline void write_research_rows(std::ostream& out,const integrated::State& state
             if(!record.attempts&&!record.level&&!record.historical_max) continue;
             out<<year<<','<<record_set.id<<",annual_research,\""<<discovery::rules[tech].name<<"\","
                <<unsigned(record.level)<<','<<record.attempts<<','
-               <<record.configured_ppm<<','<<record.effective_ppm<<'\n';
+               <<record.configured_ppm<<','<<record.effective_ppm<<','
+               <<record_set.contributors_year<<','<<record_set.contributors<<'\n';
         }
     }
 }
@@ -443,7 +452,7 @@ inline void write_csv_header(std::ostream& out) {
          "infants,children,adolescents,adults,elders,"
          "active_remaining,history_remaining,gestation_remaining,"
          "food,water,wood,stone,wildlife,fish,"
-         "discoveries,research_attempts,research_successes,research_failures,research_abandoned,research_active,"
+         "discoveries,research_attempts,research_successes,research_failures,research_abandoned,research_active,research_contributors,"
          "annual_attempts,annual_failures,annual_advances,configured_ppm,effective_ppm,"
          "portable_consumed_food,portable_consumed_water,portable_spoiled_food,"
          "meals,cooking_wood,stored_food,food_deposited,food_withdrawn,food_spoiled,"
@@ -474,6 +483,7 @@ inline void write_csv_row(std::ostream& out,const YearRow& row) {
        <<row.food<<','<<row.water<<','<<row.wood<<','<<row.stone<<','<<row.wildlife<<','<<row.fish<<','
        <<row.discoveries<<','<<row.research_attempts<<','<<row.research_successes<<','
        <<row.research_failures<<','<<row.research_abandoned<<','<<row.research_active<<','
+       <<row.research_contributors<<','
        <<row.annual_attempts<<','<<row.annual_failures<<','<<row.annual_advances<<','
        <<row.configured_ppm<<','<<row.effective_ppm<<','
        <<row.portable_consumed_food<<','<<row.portable_consumed_water<<','<<row.portable_spoiled_food<<','
@@ -548,6 +558,7 @@ inline void write_json_row(std::ostream& out,const YearRow& row) {
        <<",\"research_failures\":"<<row.research_failures
        <<",\"research_abandoned\":"<<row.research_abandoned
        <<",\"research_active\":"<<row.research_active
+       <<",\"research_contributors\":"<<row.research_contributors
        <<",\"annual_attempts\":"<<row.annual_attempts
        <<",\"annual_failures\":"<<row.annual_failures
        <<",\"annual_advances\":"<<row.annual_advances
