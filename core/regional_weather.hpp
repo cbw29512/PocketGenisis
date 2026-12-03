@@ -1,5 +1,8 @@
 #pragma once
 #include "world.hpp"
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+#include "annual_world_event.hpp"
+#endif
 
 namespace genesis::regional_weather {
 // A compact fictional climate candidate: 60 regions, each 10x10 tiles,
@@ -31,6 +34,16 @@ struct Cache {
     std::uint64_t seed{};
     mutable std::uint64_t epoch=std::numeric_limits<std::uint64_t>::max();
     mutable std::array<Kind,columns*rows> regions{};
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    // Same derived annual outcome, never a second independent event.
+    mutable annual_world::RateCache annual{};
+    annual_world::Rates annual_rates(std::uint64_t tick) const noexcept {
+        return annual.at(seed,tick);
+    }
+    unsigned annual_food_percent(std::uint64_t tick) const noexcept {
+        return annual_rates(tick).food;
+    }
+#endif
     explicit Cache(std::uint64_t world_seed) noexcept:seed(world_seed){}
     void refresh(std::uint64_t tick) const noexcept {
         const auto e=tick/interval;

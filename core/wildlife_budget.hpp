@@ -98,7 +98,11 @@ inline void debit_plant(WildlifeTile& t,Tile& r,Totals& out,std::size_t k,unsign
     }else debit(r,out,food,water);
 }
 #endif
-inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::size_t i) noexcept {
+inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::size_t i
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+                  ,unsigned annual_birth_percent=100
+#endif
+                  ) noexcept {
 #ifdef PG_WILDLIFE_CONDITION_PROBE
     // A ration is first spent on maintenance; real excess can rebuild
     // bounded body reserves. Both food and water are independently finite.
@@ -244,13 +248,16 @@ inline void pulse(WildlifeTile& t,Tile& r,Totals& out,std::uint64_t tick,std::si
         // the absence of an uncovered deficit on this feeding pulse.
         if(t.food_reserve[k]<n*weights[k]||t.water_reserve[k]<n*weights[k])continue;
 #endif
-        unsigned wanted=std::min(
+        unsigned requested=
 #ifdef PG_WILDLIFE_AGE_PROBE
-                                 age::recruits(age::adults(t,k),group_limit-n,k,tick,i),
+            age::recruits(age::adults(t,k),group_limit-n,k,tick,i);
 #else
-                                 candidate_offspring(n,group_limit,k),
+            candidate_offspring(n,group_limit,k);
 #endif
-                                 supported(r.water,k));
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+        requested=std::min(group_limit-n,annual_world::recruitment(requested,annual_birth_percent,tick,i,k));
+#endif
+        unsigned wanted=std::min(requested,supported(r.water,k));
         if(k<wolf)wanted=std::min(wanted,supported(
 #ifdef PG_ROOTED_FORAGE_PROBE
             forage::uses_forage(k)?t.forage_stock:r.food,
