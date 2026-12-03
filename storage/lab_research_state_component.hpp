@@ -39,7 +39,8 @@ inline bool valid(const World& w,const discovery::State& s) noexcept {
     if(w.descendant_count>descendant_capacity||w.archive_count>history_capacity||
        w.next_citizen_id<3||s.excluded_worker||s.seen_archive!=w.archive_count||
        s.last_opportunity>w.tick||s.last_teaching>w.tick||
-       s.job.owner||!discovery::records_valid(w,s)) return false;
+       s.known[0]||s.known[1]||s.job.owner||
+       !discovery::records_valid(w,s)) return false;
     if(!s.community_count) {
         if(s.next_community!=1) return false;
     } else {
