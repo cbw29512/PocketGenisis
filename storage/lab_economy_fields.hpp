@@ -9,7 +9,9 @@
 #include "lab_ecology_fields.hpp"
 
 namespace genesis::storage::lab_economy {
+struct Context {std::uint64_t seed{},tick{},cadence{};};
 struct Snapshot {
+    Context context{};
     multi_field::State farms{};
     irrigation::State water{};
     livestock::State animals{};
@@ -17,7 +19,7 @@ struct Snapshot {
     std::uint64_t cadence{};
     world_step::Rules laws{};
 };
-template<class IO,class S> inline void agriculture_fields(IO& io,agriculture::State& c){
+template<class IO> inline void agriculture_fields(IO& io,agriculture::State& c){
     io.field(c.stage);
     io.field(c.mortal_tasks);io.field(c.observed_lessons);
     io.field(c.last_work);io.field(c.plants);io.field(c.tended);io.field(c.water);
@@ -44,7 +46,7 @@ template<class IO,class S> inline void selection_fields(IO& io,S& s){
     lab_ecology::flag(io,report.valid_data);lab_ecology::flag(io,report.accepted);
 }
 template<class IO,class S> inline void fields(IO& io,S& s){
-    for(auto& crop:s.farms.crops)agriculture_fields<IO,S>(io,crop);
+    for(auto& crop:s.farms.crops)agriculture_fields(io,crop);
     io.field(s.water.last_transfer);io.field(s.water.transfers);io.field(s.water.water);
     for(auto& group:s.animals.groups){
         io.field(group.count);io.field(group.captured);io.field(group.births);
