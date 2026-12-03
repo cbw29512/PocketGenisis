@@ -224,4 +224,22 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
 inline unsigned discovered(const State& s) noexcept {
     unsigned n=0;for(const auto& record:s.first) if(record.founder) ++n;return n;
 }
+// Levels above 1 are research upgrades. Teaching can set a level to 1 and
+// nothing in the world step lowers a level, so this is a readout of retained
+// state rather than a separate ledger.
+inline unsigned retained_upgrades(const State& s) noexcept {
+    unsigned n=0;
+#ifdef PG_D1000_RESEARCH_PROBE
+    for(const auto& owner:s.annual) for(const auto& tech:owner)
+        if(tech.level>1) n+=static_cast<unsigned>(tech.level-1);
+#else
+    (void)s;
+#endif
+    return n;
+}
+// Completed experiments each spend work_required available actions. Abandoned
+// partial progress is not retained, so it is not included.
+inline std::uint64_t completed_research_labor(const State& s) noexcept {
+    return (s.successes+s.failures)*work_required;
+}
 } // namespace genesis::discovery

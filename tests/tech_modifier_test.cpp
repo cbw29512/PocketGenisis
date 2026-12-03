@@ -1,3 +1,4 @@
+#define PG_D1000_RESEARCH_PROBE
 #include "../core/annual_research.hpp"
 #include "../core/discovery.hpp"
 #include <cstdint>
@@ -79,6 +80,14 @@ int main() {
               "configured exposure must stay the pre-modifier chance");
         check(relevant.effective_ppm<unrelated.effective_ppm,"counterweight did not lower the relevant chance");
 
+        discovery::State levels{};
+        levels.annual[0][0].level=5;
+        levels.annual[1][0].level=1;
+        levels.annual[0][1].level=0;
+        check(discovery::retained_upgrades(levels)==4,"retained upgrades must count only levels above 1");
+        levels.successes=3;levels.failures=2;
+        check(discovery::completed_research_labor(levels)==5u*discovery::work_required,
+              "completed labor must be finished experiments times the work requirement");
         bool named_ai=false;
         for(const auto& rule:discovery::rules)
             if(std::string(rule.name)=="AI") named_ai=true;

@@ -91,6 +91,11 @@ int main() {
               "annual outcomes do not match attempts");
         check(row.rules_id==genesis::world_step::persistable_rules_id,"rules id drifted");
         check(row.food+row.water+row.wood+row.stone>0,"founding stocks missing");
+        check(row.first_discoveries==row.discoveries,"first discoveries are the existing discovery count");
+        check(row.research_labor_completed==(row.research_successes+row.research_failures)*genesis::discovery::work_required,
+              "completed research labor is not finished work");
+        check(row.upgrades==genesis::discovery::retained_upgrades(sim->state().knowledge),
+              "upgrades drifted from retained levels");
         const auto streams=sim->state().world.streams;
         std::ostringstream research_out;
         genesis::lab::full_engine::write_research_rows(research_out,sim->state(),0);

@@ -68,6 +68,11 @@ int main(int argc,char** argv) {
         research.exceptions(std::ios::badbit|std::ios::failbit);
         genesis::lab::full_engine::write_csv_header(csv);
         genesis::lab::full_engine::write_research_header(research);
+        {
+            std::ofstream gaps(stem+".gaps.csv");
+            gaps.exceptions(std::ios::badbit|std::ios::failbit);
+            genesis::lab::full_engine::write_accounting_gaps(gaps);
+        }
         json<<'[';
         bool first=true;
         std::size_t peak=2;
