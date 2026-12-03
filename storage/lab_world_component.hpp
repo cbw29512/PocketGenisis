@@ -7,7 +7,12 @@ namespace genesis::storage::lab_biology {
 // Private biological component only. It does not admit the integrated
 // terrain/economy checkpoint or the external-history storage profile.
 inline constexpr std::uint32_t magic=0x424c4750; // PGLB
-inline constexpr std::uint16_t version=1,rules=1;
+inline constexpr std::uint16_t version=1;
+#ifdef PG_LAB_PRIMITIVE_MORTALITY
+inline constexpr std::uint16_t rules=2;
+#else
+inline constexpr std::uint16_t rules=1;
+#endif
 inline constexpr std::size_t fixed_bytes=4+2+2+2+2+2+2+8*4+
     stream_count*8+std::size_t(width)*height*8+2*citizen_bytes+3*2+7*8+4;
 inline constexpr std::size_t limit=fixed_bytes+descendant_capacity*citizen_bytes+

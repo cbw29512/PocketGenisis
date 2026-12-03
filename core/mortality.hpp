@@ -1,5 +1,8 @@
 #pragma once
 #include "disease.hpp"
+#if defined(PG_LAB_PRIMITIVE_MORTALITY) && (!defined(PG_DISPOSABLE_SCALE_PROBE) || !defined(PG_ANNUAL_SENESCENCE_PROBE) || defined(PG_NATURAL_BALANCE_LAB_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL))
+#error "Primitive mortality selection is confined to the full disposable host profile"
+#endif
 #if defined(PG_NATURAL_BALANCE_LAB_PROBE)
 #if !defined(PG_DISPOSABLE_SCALE_PROBE) || defined(PG_ANNUAL_SENESCENCE_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
 #error "Natural balance lab mortality requires an isolated disposable host profile"
@@ -41,6 +44,12 @@ struct ExistingOldAge {
             ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
 #elif defined(PG_ELECROW_GENESIS_TRIAL)
         // Match the Garden primitive baseline in the disposable device trial.
+        return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
+            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
+#elif defined(PG_LAB_PRIMITIVE_MORTALITY)
+        // Same conditional birthday curve as the Garden and device trial.
+        // Until a real local longevity capability is bound, use the
+        // provisional primitive biological median, not a global era bonus.
         return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
             ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
 #elif defined(PG_ANNUAL_SENESCENCE_PROBE)

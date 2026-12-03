@@ -15,7 +15,10 @@ int main() {
 #error "full engine keeps annual senescence"
 #endif
 #ifdef PG_NATURAL_BALANCE_LAB_PROBE
-#error "natural balance mortality conflicts with annual senescence"
+#error "legacy isolated natural balance flag conflicts with annual senescence"
+#endif
+#ifndef PG_LAB_PRIMITIVE_MORTALITY
+#error "full engine must select the primitive mortality baseline"
 #endif
 #ifdef PG_WINTER_FORAGE_PROBE
 #error "winter human forage stays off; lush browse is the winter supply"
@@ -90,6 +93,8 @@ int main() {
         check(row.annual_attempts==row.annual_failures+row.annual_advances,
               "annual outcomes do not match attempts");
         check(row.rules_id==genesis::world_step::persistable_rules_id,"rules id drifted");
+        check((sim->state().laws.mechanic_bits&(std::uint64_t{1}<<10))!=0,
+              "primitive mortality rule identity missing");
         check(row.food+row.water+row.wood+row.stone>0,"founding stocks missing");
         check(row.first_discoveries==row.discoveries,"first discoveries are the existing discovery count");
         check(row.research_labor_completed==(row.research_successes+row.research_failures)*genesis::discovery::work_required,
