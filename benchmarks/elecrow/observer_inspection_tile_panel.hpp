@@ -62,17 +62,19 @@ inline void draw_tile_inspection_panel(GenesisPanel& lcd,
             const auto& condition=s.shelter_conditions[slot];
 #ifdef PG_HOUSING_OCCUPANCY_PROBE
             const auto beds=housing::occupied(s.residences,slot);
-            if(infrastructure::matches(condition,site))
+            if(infrastructure::matches(condition,site)) {
                 lcd.setCursor(8,178);lcd.printf("Condition: %u%%  Beds: %u/%u",
                     condition.remaining,beds,housing::beds_per_hut);
-            else
+            } else {
                 lcd.setCursor(8,178);lcd.printf("Condition: n/a  Beds: %u/%u",
                     beds,housing::beds_per_hut);
+            }
 #else
-            if(infrastructure::matches(condition,site))
+            if(infrastructure::matches(condition,site)) {
                 lcd.setCursor(8,178);lcd.printf("Condition: %u%%",condition.remaining);
-            else
+            } else {
                 lcd.setCursor(8,178);lcd.print("Condition: not initialized");
+            }
 #endif
 #else
             lcd.setCursor(8,178);lcd.print("Condition: unavailable");
