@@ -105,6 +105,7 @@ int main(){
         auto wrong_world=std::make_unique<World>(*world);
         ++wrong_world->tick;
         rejects([&]{(void)c::decode(bytes,*wrong_world,d::probe_cadence);},"foreign world tick accepted");
+        rejects([&]{(void)c::decode(bytes,*world,d::probe_cadence+1);},"foreign simulation cadence accepted");
         auto malformed=std::make_unique<d::State>(*state);
         malformed->experiments[0].researcher=1;
         malformed->job.researcher=1;
