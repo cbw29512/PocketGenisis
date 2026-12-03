@@ -1,5 +1,6 @@
 #pragma once
 #include "annual_family_policy.hpp"
+#include "founder_policy.hpp"
 #ifdef PG_LAB_FAMILY_EVIDENCE
 #include "annual_family_evidence.hpp"
 #endif
@@ -43,12 +44,7 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
     if(!busy[0]&&!busy[1]&&viable(w.founders[0])&&viable(w.founders[1])&&
        std::abs(int(w.founders[0].x)-int(w.founders[1].x))+
        std::abs(int(w.founders[0].y)-int(w.founders[1].y))<=2){
-        unsigned future=0;
-        for(std::size_t i=0;i<w.descendant_count&&future<2;++i){
-            const auto& c=w.descendants[i];
-            if(c.health&&c.birth_tick<=w.tick&&life_stage(c,w.tick)<LifeStage::elder)++future;
-        }
-        if(future<2){
+        if(!founder_policy::has_reproductive_future(w)){
             std::uint32_t value{};
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
             const auto faces=reproductive_drive::chance(w.founders[0],w.founders[1]);
