@@ -4,6 +4,7 @@
 #include "../core/admission_headroom.hpp"
 #include "../core/annual_world_event.hpp"
 #include <cstdint>
+#include <string>
 
 namespace genesis::lab::full_engine {
 inline constexpr std::uint64_t default_cadence=60;
