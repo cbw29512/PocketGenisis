@@ -105,6 +105,16 @@ int main() {
         check(research_header.str().find("configured_ppm")!=std::string::npos&&
               research_header.str().find("effective_ppm")!=std::string::npos,
               "research exposure columns were not recorded");
+        std::ostringstream gaps;
+        genesis::lab::full_engine::write_accounting_gaps(gaps);
+        const auto gap_text=gaps.str();
+        for(const char* row:{"benefit_fire,","benefit_stone_tools,","benefit_shelter,",
+                             "benefit_cooking,","benefit_food_storage,","benefit_farming,",
+                             "benefit_irrigation,","benefit_husbandry,","benefit_soil_amendment,",
+                             "benefit_heat_drying,"})
+            check(gap_text.find(row)!=std::string::npos,"approved benefit gap was dropped");
+        check(gap_text.find("no technology-to-mechanic mapping")==std::string::npos,
+              "the approved mappings are defined; the targets are not stochastic");
         for(unsigned i=0;i<streams.size();++i)
             check(sim->state().world.streams[i].state==streams[i].state,
                   "statistics consumed the simulation RNG");

@@ -473,9 +473,20 @@ inline void write_json_row(std::ostream& out,const YearRow& row) {
 }
 
 // Categories with no engine state. These are names, not measured zeros.
+// Each approved benefit names a real action. None of those actions rolls,
+// so none stores an eligible attempt or a configured/effective PPM pair.
 inline void write_accounting_gaps(std::ostream& out) {
     out<<"category,reason\n"
-         "benefit_targets,no technology-to-mechanic mapping is defined\n"
+         "benefit_fire,cold-exposure hazard is absent; deprivation injures hunger and thirst and does not read a hearth\n"
+         "benefit_stone_tools,tool work is deterministic throughput; it does not roll success and does not scale with level\n"
+         "benefit_shelter,occupant recovery and fabric wear are deterministic; no exposure-risk roll exists\n"
+         "benefit_cooking,a meal is a fuel and hunger transaction; disease has no foodborne roll\n"
+         "benefit_food_storage,stored food expires on its deadline; spoilage is not a roll\n"
+         "benefit_farming,planting tending and harvest always complete; yield is a formula\n"
+         "benefit_irrigation,delivered water is a counted transfer; drought is an elapsed dry timer\n"
+         "benefit_husbandry,herd births equal feed that remains after the adults eat; no reproductive roll\n"
+         "benefit_soil_amendment,poor soil changes the yield formula; there is no crop-failure roll\n"
+         "benefit_heat_drying,dried stock uses a longer deadline; spoilage and a full store are not rolls\n"
          "other_mechanic_probability,only annual_research stores configured_ppm and effective_ppm\n";
 }
 } // namespace genesis::lab::full_engine
