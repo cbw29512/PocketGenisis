@@ -1,11 +1,12 @@
 #pragma once
+// Initialize the authoritative integrated layout before validating its feature flags.
+#include "../core/integrated_world.hpp"
 #if !defined(PG_D1000_RESEARCH_PROBE) || !defined(PG_MORTAL_FARMING_PROBE) || \
     !defined(PG_FARM_SEED_SUPPLY_PROBE) || !defined(PG_CROP_LOSS_PROBE) || \
     !defined(PG_LIVESTOCK_PROBE) || !defined(PG_MANURE_PROBE) || \
     !defined(PG_SOIL_FERTILITY_PROBE)
 #error "Laboratory economy persistence requires the complete full-engine economy profile"
 #endif
-#include "../core/integrated_world.hpp"
 #include "lab_ecology_fields.hpp"
 
 namespace genesis::storage::lab_economy {
