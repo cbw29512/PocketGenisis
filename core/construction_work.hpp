@@ -8,6 +8,12 @@ struct ReserveWork {
     const State& sites;
     std::uint64_t cadence;
     bool operator()(const World& w,const Citizen& c) const noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+        // The founder chain below never sees mortals. Research still has to
+        // win the same discretionary-work slot, or the researcher also farms.
+        if(founder_policy::is_mortal(c.id))
+            return discovery::ReserveWork{research,cadence}(w,c);
+#endif
         if(c.id<1||c.id>2||!discovery::available(c)) return false;
         const unsigned owner=static_cast<unsigned>(c.id-1);
         const auto k=active(sites);

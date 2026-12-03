@@ -9,6 +9,13 @@ struct ReserveWork {
     const State& state;
     std::uint64_t cadence;
     bool operator()(const World& w,const Citizen& c) const noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+        // Only the mortal already doing the experiment is reserved. Eligible
+        // adults keep their other occupations until one of them is chosen.
+        if(!cadence||!founder_policy::is_mortal(c.id)||!available(c)) return false;
+        return state.job.active&&state.job.researcher==c.id&&
+            founder_policy::may_work(c,w.tick+1);
+#else
         if(c.id<1||c.id>2||!available(c)||!cadence) return false;
         const unsigned owner=static_cast<unsigned>(c.id-1);
         const auto next=w.tick+1; // caller checked clock exhaustion
@@ -33,6 +40,7 @@ struct ReserveWork {
         for(unsigned k=0;k<tech_count;++k)
             if(research_eligible(state,owner,static_cast<Tech>(k),next)&&affordable(tile,rules[k])) return true;
         return false;
+#endif
     }
 };
 inline bool step_with_research(World& w,State& s,Production& p,Event& event,
