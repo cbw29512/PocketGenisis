@@ -15,7 +15,7 @@ class MapPainter {
     }
 public:
     void invalidate() noexcept {initialized_=false;}
-    void draw(GenesisPanel& lcd,const integrated::State& s) noexcept {
+    void draw(GenesisPanel& lcd,const integrated::State& s,const PixelLayout& layout) noexcept {
         std::array<bool,count> marks{};
         const auto mark=[&](int x,int y){
             if(x>=0&&x<width&&y>=0&&y<height)marks[std::size_t(y)*width+x]=true;
@@ -44,8 +44,9 @@ public:
             lcd.drawRect(x+1,y+1,6,6,color);
             if(site.stage==construction::Stage::complete)lcd.fillRect(x+2,y+2,4,4,color);
         }
-        for(std::size_t i=0;i<s.world.descendant_count;++i)citizen(lcd,s.world.descendants[i],false);
-        for(const auto& c:s.world.founders)citizen(lcd,c,true);
+        for(std::size_t i=0;i<s.world.descendant_count;++i)
+            citizen(lcd,s.world,s.world.descendants[i],layout);
+        for(const auto& c:s.world.founders)citizen(lcd,s.world,c,layout);
         lcd.endWrite();initialized_=true;
     }
 };
