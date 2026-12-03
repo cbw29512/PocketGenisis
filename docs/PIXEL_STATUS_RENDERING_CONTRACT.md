@@ -45,9 +45,11 @@ Do not show an "injured" color until an independent injury condition actually ex
 
 - Terrain remains the 8x8 tile background.
 - People are single status-colored pixels, drawn over terrain and structures so their presence remains visible.
-- The largest buildings, monuments and other major structures may claim a full tile block and must have recognizable 8x8 silhouettes. Smaller structures use distinct, restrained tile markers; do not attempt to draw detailed houses or character sprites at this scale.
-- Settlements emerge as connected clusters of developed blocks. Village, town, city and metropolis appearance must reflect actual settlement, building and infrastructure records.
-- Roads and bridges use distinct simple connections between blocks and obey the authoritative geography/transport contract. No road or bridge may imply an invalid water crossing.
+- Every implemented construction kind has its own tested 8x8 pixel-art silhouette and primary/accent palette: campfire, shelter/hut, food store, prepared field, irrigation channel and livestock enclosure. Additional hut and field slots reuse the correct matching archetype through `construction::kind_at`; they do not invent new types.
+- Construction stage is visible: active work uses scaffold accents and an eight-pixel progress bar derived from actual `Site.work` and blueprint work; completed structures use their full type palette and completion bar; abandoned structures use a deterministic broken/ruin mask and retain their actual progress. No random draw or new world state is used.
+- Tile inspection reports the actual blueprint name, stage, work/required work, and shelter condition/bed occupancy when those records are present. Missing condition state is labelled unavailable/not initialized, not treated as zero condition.
+- Current one-tile construction records do not yet implement houses, workshops, mines, libraries, hospitals, factories, military bases, power plants, monuments, roads, bridges or railways. Do not draw any of these until the engine has authoritative records, location/footprint, lifecycle and (where applicable) transport connectivity. The requested future visual vocabulary remains an acceptance requirement, not a claim that those mechanics exist.
+- Settlements emerge as connected clusters only when actual construction and infrastructure records support them. Village, town, city and metropolis labels/art must reflect real implemented settlement state, not population-only guesswork.
 - Wildlife remains statistically simulated and is not drawn as individual wildlife dots on the default map.
 
 ## 4. Inspection and status visibility
