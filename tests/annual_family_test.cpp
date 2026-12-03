@@ -14,7 +14,12 @@ int main(){
         for(std::uint64_t id=3;id<150;++id){
             unsigned n=0;
             for(std::uint64_t tick=ticks_per_year+600;tick<=2*ticks_per_year;tick+=600)
-                n+=a::due(42,id,tick);
+                {
+                    const auto scheduled=a::due(42,id,tick);
+                    check(scheduled==(id%a::slots==a::due_residue(42,tick)),
+                          "precomputed residue matches original schedule");
+                    n+=scheduled;
+                }
             check(n==1,"one annual date per mortal");
         }
         check(!a::due(42,1,600)&&!a::due(42,2,600),"Watchers excluded");

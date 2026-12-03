@@ -1,80 +1,10 @@
 #pragma once
-#ifndef PG_AGE_FERTILITY_LAB_PROBE
-#error "Annual mortal conception requires age fertility"
-#endif
-#include "age_fertility.hpp"
-#include "parent_tiles.hpp"
-#ifdef PG_REPRODUCTIVE_DRIVE_PROBE
-#include "reproductive_drive.hpp"
+#include "annual_family_policy.hpp"
+#ifdef PG_LAB_FAMILY_EVIDENCE
+#include "annual_family_evidence.hpp"
 #endif
 
 namespace genesis::annual_family {
-inline constexpr std::uint64_t interval=600;
-inline constexpr unsigned slots=static_cast<unsigned>(ticks_per_year/interval);
-static_assert(ticks_per_year%interval==0&&slots>0);
-inline constexpr unsigned base_faces=250; // Provisional annual initiation odds.
-inline constexpr std::uint64_t year_at(std::uint64_t tick) noexcept {
-    return tick?(tick-1)/ticks_per_year+1:0;
-}
-// Stable dates stagger adults across existing biological pulses. No new
-// Citizen timer, random scheduling state or tick-by-tick decision draw.
-inline constexpr unsigned slot(std::uint64_t seed,std::uint64_t id,std::uint64_t year) noexcept {
-    return unsigned((seed%slots+id%slots+(year?year-1:0)%slots)%slots)+1;
-}
-inline constexpr bool due(std::uint64_t seed,std::uint64_t id,std::uint64_t tick) noexcept {
-    return id>=3&&tick&&tick%interval==0&&
-        unsigned((tick-1)%ticks_per_year/interval)+1==slot(seed,id,year_at(tick));
-}
-inline unsigned chance(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept {
-    const auto fertility=age_fertility::pair(
-        age_fertility::for_parent(a.id,a.birth_tick,tick,ticks_per_year),
-        age_fertility::for_parent(b.id,b.birth_tick,tick,ticks_per_year));
-    // Keep the existing motivation curve when that profile is enabled.
-    // A single d1000 draw combines local conditions and age, without
-    // a second fertility draw. The midpoint is the 250-face baseline.
-#ifdef PG_REPRODUCTIVE_DRIVE_PROBE
-    const auto base=reproductive_drive::chance(a,b)*10u;
-#else
-    constexpr auto base=base_faces;
-#endif
-    return (base*fertility+age_fertility::scale/2)/age_fertility::scale;
-}
-inline Rng local_rng(std::uint64_t seed,std::uint64_t id,std::uint64_t year,
-                     std::uint64_t domain) noexcept {
-    Rng source{seed^domain};Rng individual{source.next()^id};
-    return Rng{individual.next()^year};
-}
-inline unsigned roll(std::uint64_t seed,std::uint64_t id,std::uint64_t year) noexcept {
-    auto rng=local_rng(seed,id,year,UINT64_C(0x414e4e46414d3031));
-    std::uint32_t value{};rng.bounded(1000,value);return value;
-}
-// At most five clipped row ranges for the existing radius-two neighborhood.
-// Select a randomized starting candidate, then skip self or newly busy slots.
-// No all-world pair enumeration, rejection loop or extra map-sized storage.
-inline std::size_t partner(const detail::ParentTiles& index,const Citizen& c,
-                           std::size_t self,const std::array<bool,live_capacity>& busy,
-                           std::uint64_t seed,std::uint64_t year) noexcept {
-    struct Range{std::size_t start{},count{};};
-    std::array<Range,5> rows{};std::size_t count=0,total=0;
-    detail::local_rows(c,2,[&](std::uint16_t first,std::uint16_t last) noexcept {
-        const auto end=index.keys.begin()+index.count;
-        const auto lo=std::lower_bound(index.keys.begin(),end,std::uint32_t(first)<<16);
-        const auto hi=std::upper_bound(lo,end,(std::uint32_t(last)<<16)|0xffffu);
-        const auto n=std::size_t(hi-lo);
-        if(n){rows[count++]={std::size_t(lo-index.keys.begin()),n};total+=n;}
-    });
-    if(total<=1)return live_capacity;
-    auto rng=local_rng(seed,c.id,year,UINT64_C(0x414e4e5041495231));
-    std::uint32_t offset{};rng.bounded(static_cast<std::uint32_t>(total),offset);
-    std::size_t row=0,pos=offset;
-    while(pos>=rows[row].count){pos-=rows[row].count;++row;}
-    for(std::size_t visited=0;visited<total;++visited){
-        const auto candidate=std::size_t(index.keys[rows[row].start+pos]&0xffffu);
-        if(candidate!=self&&!busy[candidate])return candidate;
-        if(++pos==rows[row].count){pos=0;if(++row==count)row=0;}
-    }
-    return live_capacity;
-}
 template<class Admission,class Eligible>
 inline void attempt(World& w,const Admission& admit,const Eligible& eligible) noexcept {
     if(!w.tick||w.tick%interval||w.tick>std::numeric_limits<std::uint64_t>::max()-gestation_ticks)return;
@@ -121,10 +51,15 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
         if(future<2){
             std::uint32_t value{};
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
-            const bool success=w.streams[reproduction].bounded(100,value)&&
-                value<reproductive_drive::chance(w.founders[0],w.founders[1]);
+            const auto faces=reproductive_drive::chance(w.founders[0],w.founders[1]);
+            constexpr unsigned total=100;
 #else
-            const bool success=w.streams[reproduction].bounded(4,value)&&value==0;
+            constexpr unsigned faces=1,total=4;
+#endif
+            const bool success=w.streams[reproduction].bounded(total,value)&&value<faces;
+#ifdef PG_LAB_FAMILY_EVIDENCE
+            observe_roll({w.tick,year_at(w.tick),1,2,faces,age_fertility::scale,
+                          faces,value,total,success,true});
 #endif
             if(success){
                 w.pregnancies[w.pregnancy_count++]={1,2,w.tick+gestation_ticks};
@@ -139,6 +74,7 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
     }
     detail::ParentTiles index{};
     const auto year=year_at(w.tick);
+    const auto residue=due_residue(w.seed,w.tick);
     bool has_due=false;
     for(std::size_t i=0;i<w.descendant_count;++i){
         const auto& c=w.descendants[i];const auto s=i+2;
@@ -146,7 +82,7 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
            !age_fertility::for_parent(c.id,c.birth_tick,w.tick,ticks_per_year)){
             busy[s]=true;continue;
         }
-        index.add(c,s);has_due=has_due||due(w.seed,c.id,w.tick);
+        index.add(c,s);has_due=has_due||c.id%slots==residue;
     }
     if(!has_due||index.count<2)return;
     index.sort();
@@ -155,11 +91,18 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
     // The existing gestation transaction, not a population quota, limits births.
     for(std::size_t i=0;i<w.descendant_count&&room();++i){
         const auto& c=w.descendants[i];const auto s=i+2;
-        if(busy[s]||!due(w.seed,c.id,w.tick))continue;
+        if(busy[s]||c.id%slots!=residue)continue;
         const auto other=partner(index,c,s,busy,w.seed,year);
         if(other==live_capacity)continue;
         const auto& b=w.descendants[other-2];
-        if(roll(w.seed,c.id,year)>=chance(c,b,w.tick))continue;
+        const auto probability=odds(c,b,w.tick);
+        const auto value=roll(w.seed,c.id,year);
+        const bool success=value<probability.effective;
+#ifdef PG_LAB_FAMILY_EVIDENCE
+        observe_roll({w.tick,year,c.id,b.id,probability.base,probability.fertility,
+                      probability.effective,value,1000,success,false});
+#endif
+        if(!success)continue;
         w.pregnancies[w.pregnancy_count++]={std::min(c.id,b.id),std::max(c.id,b.id),
                                             w.tick+gestation_ticks};
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
