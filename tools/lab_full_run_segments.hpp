@@ -24,7 +24,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         if(name.size()<8||name.substr(name.size()-8)!=".segment")
             throw std::runtime_error("unknown evidence segment state");
         const auto m=read_meta(path/"segment.meta");
-        if(field(m,"schema")!=1||field(m,"requested_seed")!=seed||
+        if(field(m,"schema")!=2||field(m,"requested_seed")!=seed||
            field(m,"accepted_seed")!=accepted||field(m,"cadence")!=cadence||
            m.at("source_revision")!=source_revision()||
            field(m,"profile_identity")!=storage::lab_full_checkpoint::profile_identity()||
@@ -68,7 +68,7 @@ inline std::string segment_meta(std::uint64_t seed,std::uint64_t accepted,std::u
         const fs::path& directory){
     const auto laws=world_step::persistable_laws(cadence);
     std::ostringstream out;
-    out<<"schema=1\nrequested_seed="<<seed<<"\naccepted_seed="<<accepted
+    out<<"schema=2\nrequested_seed="<<seed<<"\naccepted_seed="<<accepted
        <<"\ncadence="<<cadence<<"\nsource_revision="<<source_revision()
        <<"\nprofile_identity="<<storage::lab_full_checkpoint::profile_identity()
        <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
