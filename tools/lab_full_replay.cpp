@@ -1,9 +1,10 @@
 // Disposable full-engine state replay diagnostic. Not an official world runner
 // and not a continuation of the historical CSV/website evidence stream.
 #include "lab_full_profile.hpp"
+// Initialize integrated layout flags before any header includes World.
+#include "../storage/lab_full_host_checkpoint.hpp"
 #include "lab_horizon.hpp"
 #include "../core/admission_headroom.hpp"
-#include "../storage/lab_full_host_checkpoint.hpp"
 #include <filesystem>
 #include <iostream>
 #include <memory>
