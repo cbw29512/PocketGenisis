@@ -1,18 +1,16 @@
 #pragma once
 #include "observer_map.hpp"
+#include "observer_pixel_layout.hpp"
+#include "observer_pixel_status.hpp"
 #include "panel_rgb.hpp"
 namespace genesis::observer {
-// Direct RGB framebuffer renderer: no separate full-screen sprite allocation.
-// A tile occupies exactly eight by eight display pixels. All drawing reads
-// const authoritative state, including the live citizen positions.
-inline void citizen(GenesisPanel& lcd,const Citizen& c,bool founder) noexcept {
-    if(c.x>=width||c.y>=height) return;
-    const int x=c.x*tile_px,y=c.y*tile_px;
-    lcd.fillRect(x+2,y+1,4,6,rgb(20,26,25));
-    lcd.fillRect(x+3,y+1,2,2,rgb(255,222,168));
-    lcd.fillRect(x+2,y+3,4,3,founder?(c.id==1?rgb(255,215,54):rgb(255,164,48)):rgb(242,240,216));
-    lcd.drawPixel(x+2,y+6,rgb(30,30,30));
-    lcd.drawPixel(x+5,y+6,rgb(30,30,30));
+// One screen pixel represents one living Pixel. The map remains fixed at
+// 800x480 and all 100x60 world tiles remain visible. Drawing is read-only.
+inline void citizen(GenesisPanel& lcd,const World& world,const Citizen& c,
+                    const PixelLayout& layout) noexcept {
+    int x{},y{};
+    if(!layout.position(world,c,x,y))return;
+    lcd.drawPixel(x,y,pixel_status_color(primary_pixel_status(c)));
 }
 inline void draw_tile(GenesisPanel& lcd,const integrated::State& s,std::size_t i) noexcept {
     const int x=int(i%width)*tile_px,y=int(i/width)*tile_px;
@@ -25,7 +23,8 @@ inline void draw_tile(GenesisPanel& lcd,const integrated::State& s,std::size_t i
     // Wildlife remains simulated; only the public map markers are hidden.
     // Keep terrain and vegetation as the backdrop for citizens and buildings.
 }
-inline void draw(GenesisPanel& lcd,const integrated::State& s) noexcept {
+inline void draw(GenesisPanel& lcd,const integrated::State& s,
+                  const PixelLayout& layout) noexcept {
     lcd.startWrite();
     for(std::size_t i=0;i<s.world.tiles.size();++i)draw_tile(lcd,s,i);
     for(unsigned k=0;k<construction::site_count;++k) {
@@ -36,8 +35,9 @@ inline void draw(GenesisPanel& lcd,const integrated::State& s) noexcept {
         lcd.drawRect(x+1,y+1,6,6,color);
         if(site.stage==construction::Stage::complete) lcd.fillRect(x+2,y+2,4,4,color);
     }
-    for(std::size_t i=0;i<s.world.descendant_count;++i) citizen(lcd,s.world.descendants[i],false);
-    for(const auto& founder:s.world.founders) citizen(lcd,founder,true);
+    for(std::size_t i=0;i<s.world.descendant_count;++i)
+        citizen(lcd,s.world,s.world.descendants[i],layout);
+    for(const auto& founder:s.world.founders)citizen(lcd,s.world,founder,layout);
     lcd.endWrite();
 }
 }
