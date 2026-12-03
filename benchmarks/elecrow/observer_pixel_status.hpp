@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 namespace genesis::observer {
 
@@ -128,10 +129,11 @@ inline void pixel_condition_lines(const Citizen& citizen,char* first,std::size_t
     const auto flags=pixel_conditions(citizen);
     const auto append=[&](std::uint8_t flag,const char* label) noexcept {
         if(!(flags&flag))return;
-        auto& output=first_used<28?first:second;
-        auto& used=first_used<36?first_used:second_used;
-        const auto capacity=first_used<36?first_capacity:second_capacity;
-        append_condition(output,capacity,used,label);
+        const auto extra=std::strlen(label)+(first_used?1u:0u);
+        if(first_used+extra<=28)
+            append_condition(first,first_capacity,first_used,label);
+        else
+            append_condition(second,second_capacity,second_used,label);
     };
     append(condition_critical,"critical");
     append(condition_dehydrated,"dehydrated");
