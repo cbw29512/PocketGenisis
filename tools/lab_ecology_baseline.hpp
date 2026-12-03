@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <limits>
+#include <initializer_list>
 namespace genesis::lab::ecology_evidence {
 inline bool add(std::uint64_t a,std::uint64_t b,std::uint64_t& out) noexcept {
     if(b>std::numeric_limits<std::uint64_t>::max()-a)return false;
