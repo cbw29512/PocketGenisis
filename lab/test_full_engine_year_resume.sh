@@ -41,6 +41,19 @@ right = {path.name: path for path in (direct / "segments").glob("*.segment")}
 if left.keys() != right.keys() or len(left) != 2:
     raise SystemExit("normal-cadence runs did not produce the same two yearly segments")
 
+def segment_status(path):
+    for line in (path / "segment.meta").read_text().splitlines():
+        if line.startswith("status="):
+            return line.split("=", 1)[1]
+    raise AssertionError(f"missing segment status in {path}")
+
+first = "segment-0-43200-0.segment"
+second = "segment-43200-86400-0.segment"
+if segment_status(left[first]) != "complete" or segment_status(right[first]) != "year":
+    raise SystemExit("intermediate-year status is not scoped to the experiment horizon")
+if segment_status(left[second]) != "complete" or segment_status(right[second]) != "complete":
+    raise SystemExit("final-year segment was not marked complete")
+
 for segment_name in sorted(left):
     a, b = left[segment_name], right[segment_name]
     files_a = {path.name for path in a.iterdir() if path.is_file()}
