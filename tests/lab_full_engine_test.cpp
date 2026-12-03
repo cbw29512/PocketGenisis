@@ -83,8 +83,8 @@ int main() {
         check(row.research_successes==knowledge.successes,"research successes drifted");
         check(row.research_failures==knowledge.failures,"research failures drifted");
         check(knowledge.attempts==knowledge.successes+knowledge.failures+knowledge.abandoned+
-              unsigned(knowledge.job.active),"research job accounting broke");
-        check(row.research_active==unsigned(knowledge.job.active),"active research job was dropped");
+              genesis::discovery::active_experiments(knowledge),"research job accounting broke");
+        check(row.research_active==genesis::discovery::active_experiments(knowledge),"active research job was dropped");
         check(row.research_attempts==row.research_successes+row.research_failures+
               row.research_abandoned+row.research_active,"year row drops a research outcome");
         check(row.annual_attempts==row.annual_failures+row.annual_advances,

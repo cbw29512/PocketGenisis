@@ -13,8 +13,7 @@ struct ReserveWork {
         // Only the mortal already doing the experiment is reserved. Eligible
         // adults keep their other occupations until one of them is chosen.
         if(!cadence||!founder_policy::is_mortal(c.id)||!available(c)) return false;
-        return state.job.active&&state.job.researcher==c.id&&
-            founder_policy::may_work(c,w.tick+1);
+        return is_researcher(state,c.id)&&founder_policy::may_work(c,w.tick+1);
 #else
         if(c.id<1||c.id>2||!available(c)||!cadence) return false;
         const unsigned owner=static_cast<unsigned>(c.id-1);

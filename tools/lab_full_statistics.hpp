@@ -25,6 +25,7 @@ struct YearRow {
     std::uint64_t wildlife{},fish{};
     std::uint64_t discoveries{},research_attempts{},research_successes{};
     std::uint64_t research_failures{},research_abandoned{},research_active{};
+    std::uint64_t research_active_max{},research_active_sum{};
     std::uint64_t annual_attempts{},annual_failures{},annual_advances{};
     std::uint64_t configured_ppm{},effective_ppm{};
     std::uint64_t portable_consumed_food{},portable_consumed_water{},portable_spoiled_food{};
@@ -38,6 +39,8 @@ struct YearRow {
     std::uint64_t first_discoveries{},upgrades{},research_labor_completed{};
     std::uint64_t rediscoveries{},losses{},teachings{},abandoned_labor{};
     std::uint64_t material_wood{},material_stone{},material_food{};
+    std::uint64_t crop_units{},dried_units{},drying_failed{};
+    std::uint64_t fresh_deposited{},dried_completed{},fresh_spoiled{},dried_spoiled{};
     const char* status{};
     const char* capacity_limit{};
 };
@@ -53,7 +56,10 @@ inline const char* capacity_limit(const AdmissionHeadroom& headroom) noexcept {
 }
 
 inline YearRow capture(const integrated::State& state,std::uint64_t requested,std::uint64_t year,
-                       std::uint64_t peak,std::uint64_t cadence,const char* status) {
+                       std::uint64_t peak,std::uint64_t cadence,const char* status,
+                       std::uint64_t active_max=0,std::uint64_t active_sum=0,
+                       std::uint64_t fresh_deposited=0,std::uint64_t dried_completed=0,
+                       std::uint64_t fresh_spoiled=0,std::uint64_t dried_spoiled=0) {
     const auto& w=state.world;
     YearRow row{};
     row.requested_seed=requested;
@@ -114,11 +120,20 @@ inline YearRow capture(const integrated::State& state,std::uint64_t requested,st
     row.material_wood=state.knowledge.material_wood;
     row.material_stone=state.knowledge.material_stone;
     row.material_food=state.knowledge.material_food;
+    for(const auto& crop:state.farms.crops) row.crop_units+=crop.food;
+    row.dried_units=state.reserve.dried;
+    row.drying_failed=state.reserve.drying_failed;
+    row.fresh_deposited=fresh_deposited;
+    row.dried_completed=dried_completed;
+    row.fresh_spoiled=fresh_spoiled;
+    row.dried_spoiled=dried_spoiled;
     row.research_attempts=state.knowledge.attempts;
     row.research_successes=state.knowledge.successes;
     row.research_failures=state.knowledge.failures;
     row.research_abandoned=state.knowledge.abandoned;
-    row.research_active=state.knowledge.job.active?1u:0u;
+    row.research_active=discovery::active_experiments(state.knowledge);
+    row.research_active_max=active_max;
+    row.research_active_sum=active_sum;
     for(std::uint32_t community=0;community<state.knowledge.community_count;++community) {
         for(const auto& tech:state.knowledge.communities[community].annual) {
             if(!annual_research::exposure_valid(tech.configured_ppm,tech.attempts)||
@@ -286,6 +301,14 @@ inline std::uint64_t world_digest(const integrated::State& state) noexcept {
     d.add(knowledge.abandoned); d.add(knowledge.known[0]); d.add(knowledge.known[1]);
     d.add(knowledge.job.active?1u:0u); d.add(knowledge.job.owner); d.add(knowledge.job.tech);
     d.add(knowledge.job.work); d.add(knowledge.job.researcher);
+#ifdef PG_D1000_RESEARCH_PROBE
+    d.add(knowledge.experiment_count);
+    for(std::uint32_t i=0;i<knowledge.experiment_count;++i) {
+        const auto& e=knowledge.experiments[i];
+        d.add(e.active?1u:0u); d.add(e.tech); d.add(e.work); d.add(e.researcher);
+        d.add(e.community); d.add(e.last_work_tick);
+    }
+#endif
     d.add(knowledge.rediscoveries); d.add(knowledge.losses); d.add(knowledge.teachings);
     d.add(knowledge.material_wood); d.add(knowledge.material_stone); d.add(knowledge.material_food);
     d.add(knowledge.abandoned_labor); d.add(knowledge.holder_count); d.add(knowledge.community_count);
@@ -354,7 +377,9 @@ inline void write_csv_header(std::ostream& out) {
          "fish_births,fish_deaths,fish_caught,livestock_meat,crop_harvests,"
          "crop_drought_losses,crop_spoilage_losses,hunt_attempts,hunt_successes,"
          "rules_id,mechanic_bits,first_discoveries,upgrades,research_labor_completed,"
-         "rediscoveries,losses,teachings,abandoned_labor,material_wood,material_stone,material_food\n";
+         "rediscoveries,losses,teachings,abandoned_labor,material_wood,material_stone,material_food,"
+         "research_active_max,research_active_sum,crop_units,dried_units,drying_failed,"
+         "fresh_deposited,dried_completed,fresh_spoiled,dried_spoiled\n";
 }
 
 inline void write_csv_row(std::ostream& out,const YearRow& row) {
@@ -384,7 +409,11 @@ inline void write_csv_row(std::ostream& out,const YearRow& row) {
        <<row.rules_id<<','<<row.mechanic_bits<<','
        <<row.first_discoveries<<','<<row.upgrades<<','<<row.research_labor_completed<<','
        <<row.rediscoveries<<','<<row.losses<<','<<row.teachings<<','<<row.abandoned_labor<<','
-       <<row.material_wood<<','<<row.material_stone<<','<<row.material_food<<'\n';
+       <<row.material_wood<<','<<row.material_stone<<','<<row.material_food<<','
+       <<row.research_active_max<<','<<row.research_active_sum<<','
+       <<row.crop_units<<','<<row.dried_units<<','<<row.drying_failed<<','
+       <<row.fresh_deposited<<','<<row.dried_completed<<','
+       <<row.fresh_spoiled<<','<<row.dried_spoiled<<'\n';
 }
 
 inline void write_json_row(std::ostream& out,const YearRow& row) {
@@ -469,6 +498,15 @@ inline void write_json_row(std::ostream& out,const YearRow& row) {
        <<",\"material_wood\":"<<row.material_wood
        <<",\"material_stone\":"<<row.material_stone
        <<",\"material_food\":"<<row.material_food
+       <<",\"research_active_max\":"<<row.research_active_max
+       <<",\"research_active_sum\":"<<row.research_active_sum
+       <<",\"crop_units\":"<<row.crop_units
+       <<",\"dried_units\":"<<row.dried_units
+       <<",\"drying_failed\":"<<row.drying_failed
+       <<",\"fresh_deposited\":"<<row.fresh_deposited
+       <<",\"dried_completed\":"<<row.dried_completed
+       <<",\"fresh_spoiled\":"<<row.fresh_spoiled
+       <<",\"dried_spoiled\":"<<row.dried_spoiled
        <<"}";
 }
 
