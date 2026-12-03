@@ -219,6 +219,7 @@ int main() {
             check(s.communities[0].contributors_year==year&&
                   s.communities[0].contributors==3,
                   "community contributor total is not three unique mortals");
+            check(records_valid(*w,s),"research state invalid after contributor aggregation");
             for(unsigned i=0;i<3;++i) {
                 const auto& holder=s.holders[i];
                 check(holder.contributed_year==year,
@@ -242,6 +243,7 @@ int main() {
             check(s.communities[0].contributors_year==w->tick/normal_cadence+1&&
                   s.communities[0].contributors==3,
                   "contributor totals did not roll forward to a new year");
+            check(records_valid(*w,s),"research state invalid after contributor-year rollover");
         }
         // Identical seeds reproduce the same assignments, stock, and stream.
         {
