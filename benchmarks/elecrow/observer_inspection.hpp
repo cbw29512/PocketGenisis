@@ -136,13 +136,53 @@ public:
             lcd.fillRect(0,0,panel_width,panel_height,black);lcd.drawRect(0,0,panel_width,panel_height,white);
             lcd.setCursor(8,8);lcd.printf("Tile %u,%u",unsigned(i%width),unsigned(i/width));
             lcd.setTextSize(1);
-            lcd.setCursor(8,34);lcd.printf("Biome: %s",biome);
-            lcd.setCursor(8,50);lcd.printf("Elevation %u  Moisture %u",unsigned(t.elevation),unsigned(t.moisture));
-            lcd.setCursor(8,66);lcd.printf("Wet habitat: %s",hydrology::wet(s.drainage.cells[i])?"yes":"no");
-            lcd.setCursor(8,82);lcd.printf("Food %u  Water %u",unsigned(stocks.food),unsigned(stocks.water));
-            lcd.setCursor(8,98);lcd.printf("Wood %u  Stone %u",unsigned(stocks.wood),unsigned(stocks.stone));
-            lcd.setCursor(8,114);lcd.printf("Wild animals %llu",animals);
-            lcd.setCursor(8,130);lcd.printf("Fish %u",unsigned(s.fish.cells[i].fish));
+            // Keep the inspection panel compact enough for the complete
+            // structure record, resident count and status legend.
+            lcd.setCursor(8,34);lcd.printf("Biome: %s  Elevation: %u",biome,unsigned(t.elevation));
+            lcd.setCursor(8,50);lcd.printf("Moisture: %u  Wet habitat: %s",unsigned(t.moisture),
+                hydrology::wet(s.drainage.cells[i])?"yes":"no");
+            lcd.setCursor(8,66);lcd.printf("Food %u  Water %u",unsigned(stocks.food),unsigned(stocks.water));
+            lcd.setCursor(8,82);lcd.printf("Wood %u  Stone %u",unsigned(stocks.wood),unsigned(stocks.stone));
+            lcd.setCursor(8,98);lcd.printf("Wild %llu  Fish %u",animals,unsigned(s.fish.cells[i].fish));
+            const int temperature=climate::ambient_at_tick(unsigned(i/width),height,unsigned(t.elevation),s.world.tick);
+            const char* seasons[]={"Spring","Summer","Autumn","Winter"};
+            lcd.setCursor(8,114);lcd.printf("Local season: %s (model)",
+                seasons[climate::local_season(s.world.tick,unsigned(i/width),height)]);
+            lcd.setCursor(8,130);lcd.printf("Model temperature: %s%d.%d C",
+                temperature<0?"-":"",climate::absolute(temperature)/10,climate::absolute(temperature)%10);
+
+            const int structure_slot=structure_slot_at(s,i);
+            if(structure_slot>=0) {
+                const auto slot=static_cast<unsigned>(structure_slot);
+                const auto& site=s.sites.sites[slot];
+                const auto kind=construction::kind_at(slot);
+                const auto& blueprint=construction::blueprints[kind];
+                lcd.setCursor(8,146);lcd.printf("Structure: %s",blueprint.name);
+                lcd.setCursor(8,162);lcd.printf("Stage: %s  Work: %u/%u",
+                    structure_stage_label(site.stage),unsigned(site.work),blueprint.work);
+                if(kind==construction::hut) {
+#ifdef PG_SHELTER_CONDITION_PROBE
+                    const auto& condition=s.shelter_conditions[slot];
+                    if(infrastructure::matches(condition,site))
+                        lcd.setCursor(8,178);lcd.printf("Condition: %u%%",condition.remaining);
+                    else
+                        lcd.setCursor(8,178);lcd.print("Condition: not initialized");
+#else
+                    lcd.setCursor(8,178);lcd.print("Condition: unavailable");
+#endif
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+                    lcd.setCursor(150,178);lcd.printf("Beds: %u/%u",
+                        housing::occupied(s.residences,slot),housing::beds_per_hut);
+#endif
+                } else {
+                    lcd.setCursor(8,178);lcd.print("Condition: not tracked for this type");
+                }
+            } else {
+                lcd.setCursor(8,146);lcd.print("Structure: none");
+                lcd.setCursor(8,162);lcd.print("No construction on this tile");
+                lcd.setCursor(8,178);lcd.print("Condition: not applicable");
+            }
+
             unsigned residents=0;
             for(const auto& founder:s.world.founders)
                 residents+=founder.x==i%width&&founder.y==i/width;
@@ -150,23 +190,17 @@ public:
                 const auto& resident=s.world.descendants[n];
                 residents+=resident.x==i%width&&resident.y==i/width;
             }
-            lcd.setCursor(8,178);lcd.printf("Pixels %u  visible %u",residents,
+            lcd.setCursor(8,194);lcd.printf("Pixels: %u  visible: %u",residents,
                 std::min(residents,PixelLayout::pixels_per_tile));
-            // The tile panel is temporary, so the full status legend never
-            // obscures the always-visible world map.
-            draw_status_key(lcd,8,194,PixelStatus::healthy,"Healthy");
-            draw_status_key(lcd,88,194,PixelStatus::hungry,"Hungry");
-            draw_status_key(lcd,157,194,PixelStatus::dehydrated,"Dehydrated");
-            draw_status_key(lcd,8,210,PixelStatus::sick,"Sick");
-            draw_status_key(lcd,88,210,PixelStatus::exhausted,"Exhausted");
-            draw_status_key(lcd,157,210,PixelStatus::recovering,"Recovering");
-            draw_status_key(lcd,8,226,PixelStatus::critical,"Critical");
-            // Candidate climate projection is explicitly not active survival state.
-            const int temperature=climate::ambient_at_tick(unsigned(i/width),height,unsigned(t.elevation),s.world.tick);
-            const char* seasons[]={"Spring","Summer","Autumn","Winter"};
-            lcd.setCursor(8,146);lcd.printf("Local season: %s (model)",seasons[climate::local_season(s.world.tick,unsigned(i/width),height)]);
-            lcd.setCursor(8,162);lcd.printf("Model temp: %s%d.%d C",temperature<0?"-":"",climate::absolute(temperature)/10,climate::absolute(temperature)%10);
-            lcd.setCursor(8,234);lcd.print("Tap this panel to close");
+            // The temporary tile panel contains the key; the full world stays visible.
+            draw_status_key(lcd,8,210,PixelStatus::healthy,"Healthy");
+            draw_status_key(lcd,80,210,PixelStatus::hungry,"Hungry");
+            draw_status_key(lcd,151,210,PixelStatus::sick,"Sick");
+            draw_status_key(lcd,220,210,PixelStatus::critical,"Critical");
+            draw_status_key(lcd,8,226,PixelStatus::dehydrated,"Dehydrated");
+            draw_status_key(lcd,105,226,PixelStatus::exhausted,"Exhausted");
+            draw_status_key(lcd,205,226,PixelStatus::recovering,"Recovering");
+            lcd.setCursor(8,238);lcd.print("Tap this panel to close");
         } else if(selected_) {
             const auto* c=live_citizen(s.world,selected_);
             lcd.fillRect(0,0,panel_width,panel_height,black);lcd.drawRect(0,0,panel_width,panel_height,white);
