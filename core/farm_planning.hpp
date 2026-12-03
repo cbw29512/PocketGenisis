@@ -15,7 +15,7 @@ inline bool seek(World const& w,const discovery::State& research,
 #endif
     const auto active=construction::active(sites);
     if(active>=0) return construction::return_to_project(w,sites,c);
-    if(research.job.active) return false;
+    if(discovery::economy_paused(research)) return false;
 #ifdef PG_LIVESTOCK_PROBE
     // Resume a known paid structure before surveying new land. Scan only
     // existing sites; movement is still a normal one-tile action.

@@ -248,7 +248,7 @@ struct Work {
     mutable std::uint64_t chosen{};
     bool operator()(const World& w,Citizen& c) const noexcept {
         if(storage::ReserveWork{research,sites,reserve,cadence}(w,c)) return true;
-        if(research.job.active||construction::active(sites)>=0) {
+        if(discovery::economy_paused(research)||construction::active(sites)>=0) {
 #ifdef PG_IRRIGATION_PROBE
             return farm_planning::seek(w,research,sites,c);
 #else
@@ -285,12 +285,12 @@ inline bool step(World& w,discovery::State& research,construction::State& sites,
                  storage::State& reserve,cooking::State& cooked,shelter::State& sheltered,
                  settlement::State& home,State& farm,Production& p,
                  discovery::Event& re,construction::Event& ce,std::uint64_t cadence) noexcept {
-    const bool busy=research.job.active||construction::active(sites)>=0;
+    const bool busy=discovery::economy_paused(research)||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
     const Work policy{research,sites,reserve,farm,home,cadence};
     if(!storage::step_with_policies(w,research,sites,reserve,p,re,ce,cadence,
         cooking::MealPolicy{research,sites,reserve,cooked},shelter::Recovery{sites,sheltered},policy,Renewal{sites})) return false;
-    if(policy.chosen&&!busy&&!research.job.active&&construction::active(sites)<0&&
+    if(policy.chosen&&!busy&&!discovery::economy_paused(research)&&construction::active(sites)<0&&
         re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited) {
         const auto before=farm.food;
         const auto slot=live_slot(w,policy.chosen);

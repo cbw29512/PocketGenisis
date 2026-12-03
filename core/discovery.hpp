@@ -67,6 +67,9 @@ struct Experiment {
 #ifdef PG_D1000_RESEARCH_PROBE
     // Stable mortal id. Founder slots are not research owners.
     std::uint64_t researcher{};
+    // Community that accepted this experiment. Annual eligibility is per
+    // community and technology, so a second experiment cannot share it.
+    std::uint16_t community{0xFFFF};
 #endif
 };
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -93,6 +96,11 @@ struct State {
     std::uint64_t next_community{1},seen_archive{};
     std::uint64_t rediscoveries{},losses{},teachings{};
     std::uint64_t material_wood{},material_stone{},material_food{},abandoned_labor{};
+    // One slot per living mortal. The cap is the population, not an invention limit.
+    std::array<Experiment,descendant_capacity> experiments{};
+    std::uint32_t experiment_count{};
+    // Set by the caller for a citizen already assigned to construction this tick.
+    std::uint64_t excluded_worker{};
 #endif
     // Founder masks stay addressable for construction and farming checks.
     // Mortal research does not write them: Watchers do not hold inventions.
@@ -105,6 +113,16 @@ enum class EventKind : std::uint8_t { none,started,failed,discovered,learned,tau
 struct Event {EventKind kind{};std::uint8_t tech{};std::uint64_t founder{};};
 inline bool available(const Citizen& c) noexcept {
     return c.health>=50&&c.hunger<12&&c.thirst<12&&c.action==Action::idle;
+}
+// One global experiment used to stop every other discretionary task.
+// Concurrent mortal experiments reserve only their own researcher.
+inline bool economy_paused(const State& s) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    (void)s;
+    return false;
+#else
+    return s.job.active;
+#endif
 }
 inline bool eligible(Mask known,Tech tech) noexcept {
     const auto& rule=rules[tech];
@@ -228,6 +246,42 @@ inline bool mortal_eligible(const State& s,const Holder* holder,Tech tech,std::u
     const auto& annual=s.communities[holder->community].annual[tech];
     return (!annual.checked||annual.last_year<tick/normal_cadence)&&annual.level<5;
 }
+inline void mirror_experiment(State& s) noexcept {
+    if(s.experiment_count) s.job=s.experiments[0];
+    else s.job={};
+}
+// Tests and the previous single slot write `job` directly. Adopt it once.
+inline void adopt_experiment(State& s) noexcept {
+    if(s.experiment_count||!s.job.active) return;
+    s.experiments[0]=s.job;
+    s.experiments[0].community=no_community;
+    if(const auto* holder=holder_at(s,s.job.researcher))
+        if(holder->community!=no_community) s.experiments[0].community=holder->community;
+    s.experiment_count=1;
+}
+inline bool is_researcher(const State& s,std::uint64_t id) noexcept {
+    if(!id) return false;
+    for(std::uint32_t i=0;i<s.experiment_count;++i)
+        if(s.experiments[i].active&&s.experiments[i].researcher==id) return true;
+    return s.experiment_count==0&&s.job.active&&s.job.researcher==id;
+}
+inline bool community_tech_open(const State& s,std::uint16_t community,Tech tech) noexcept {
+    if(community==no_community) return true;
+    const auto kind=static_cast<std::uint8_t>(tech);
+    for(std::uint32_t i=0;i<s.experiment_count;++i) {
+        const auto& e=s.experiments[i];
+        if(e.active&&e.community==community&&e.tech==kind) return false;
+    }
+    return true;
+}
+inline void erase_experiment(State& s,std::uint32_t index) noexcept {
+    s.experiments[index]=s.experiments[s.experiment_count-1];
+    s.experiments[s.experiment_count-1]={};
+    --s.experiment_count;
+}
+inline unsigned active_experiments(const State& s) noexcept {
+    return s.experiment_count?s.experiment_count:unsigned(s.job.active);
+}
 inline bool world_holds(const State& s,Tech tech) noexcept {
     const auto bit=tech_bit(tech);
     for(std::uint32_t i=0;i<s.holder_count;++i) if(s.holders[i].known&bit) return true;
@@ -236,8 +290,12 @@ inline bool world_holds(const State& s,Tech tech) noexcept {
 // Drop holders who are no longer alive. Knowledge nobody still holds is lost.
 // Called when the archive grows or the active researcher is already gone.
 inline bool reconcile_holders(World& w,State& s) noexcept {
-    const bool dirty=s.seen_archive!=w.archive_count||
-        (s.job.active&&find_mortal(w,s.job.researcher)==nullptr);
+    bool missing=false;
+    for(std::uint32_t i=0;i<s.experiment_count&&!missing;++i)
+        missing=find_mortal(w,s.experiments[i].researcher)==nullptr;
+    if(!missing&&s.experiment_count==0&&s.job.active)
+        missing=find_mortal(w,s.job.researcher)==nullptr;
+    const bool dirty=s.seen_archive!=w.archive_count||missing;
     if(!dirty) return false;
     Mask lost{};Mask surviving{};
     std::uint32_t write=0;
@@ -265,18 +323,35 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
         }
     }
     bool abandoned=false;
-    if(s.job.active&&find_mortal(w,s.job.researcher)==nullptr) {
-        add_sat(s.abandoned_labor,s.job.work);
-        s.job.active=false;s.job.researcher=0;++s.abandoned;abandoned=true;
+    adopt_experiment(s);
+    for(std::uint32_t i=0;i<s.experiment_count;) {
+        if(find_mortal(w,s.experiments[i].researcher)) { ++i; continue; }
+        add_sat(s.abandoned_labor,s.experiments[i].work);
+        erase_experiment(s,i);
+        ++s.abandoned;abandoned=true;
     }
     s.seen_archive=w.archive_count;
     return abandoned;
 }
 inline bool records_valid(const World& w,const State& s) noexcept {
     if(s.holder_count>descendant_capacity||s.community_count>descendant_capacity) return false;
-    if(s.job.active) {
-        if(!founder_policy::is_mortal(s.job.researcher)||!find_mortal(w,s.job.researcher)) return false;
-    } else if(s.job.researcher) return false;
+    if(s.experiment_count>descendant_capacity) return false;
+    if(s.experiment_count==0) {
+        if(s.job.active) {
+            if(!founder_policy::is_mortal(s.job.researcher)||!find_mortal(w,s.job.researcher)) return false;
+        } else if(s.job.researcher) return false;
+    }
+    for(std::uint32_t i=0;i<s.experiment_count;++i) {
+        const auto& e=s.experiments[i];
+        if(!e.active||e.tech>=tech_count||e.work>work_required||!founder_policy::is_mortal(e.researcher)||
+           !find_mortal(w,e.researcher)) return false;
+        if(e.community!=no_community&&e.community>=s.community_count) return false;
+        for(std::uint32_t j=0;j<i;++j) {
+            if(s.experiments[j].researcher==e.researcher) return false;
+            if(e.community!=no_community&&s.experiments[j].community==e.community&&
+               s.experiments[j].tech==e.tech) return false;
+        }
+    }
     std::uint64_t previous=0;
     for(std::uint32_t i=0;i<s.holder_count;++i) {
         const auto& holder=s.holders[i];
@@ -301,13 +376,13 @@ inline bool records_valid(const World& w,const State& s) noexcept {
 inline Event teach(const World& w,State& s) noexcept {
     // The existing 60-tick gap between teachings. A scan that finds nobody
     // waits the same gap; it draws no random number and adds no annual cap.
-    if(s.job.active||w.tick-s.last_teaching<60||w.descendant_count<2) return {};
+    if(w.tick-s.last_teaching<60||w.descendant_count<2) return {};
     struct Node {std::uint16_t citizen,tile;};
     std::array<Node,descendant_capacity> nodes;
     std::uint32_t count=0;
     for(std::size_t i=0;i<w.descendant_count&&count<nodes.size();++i) {
         const auto& c=w.descendants[i];
-        if(!founder_policy::may_work(c,w.tick)||!available(c)) continue;
+        if(!founder_policy::may_work(c,w.tick)||!available(c)||is_researcher(s,c.id)) continue;
         const auto tile=std::size_t(c.y)*width+c.x;
         if(tile>=std::size_t(width)*height) continue;
         nodes[count++]={static_cast<std::uint16_t>(i),static_cast<std::uint16_t>(tile)};
@@ -357,41 +432,45 @@ inline Event teach(const World& w,State& s) noexcept {
 }
 inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noexcept {
     if(!cadence||!w.tick) return {};
-    if(s.job.active) {
-        const auto dead_id=s.job.researcher;
-        const auto dead_tech=s.job.tech;
-        if(reconcile_holders(w,s)&&!s.job.active)
-            return {EventKind::abandoned,dead_tech,dead_id};
-    } else reconcile_holders(w,s);
-    if(s.job.active) {
-        auto& job=s.job;
+    adopt_experiment(s);
+    Event dead{};
+    for(std::uint32_t i=0;i<s.experiment_count&&dead.kind==EventKind::none;++i)
+        if(!find_mortal(w,s.experiments[i].researcher))
+            dead={EventKind::abandoned,s.experiments[i].tech,s.experiments[i].researcher};
+    if(s.experiment_count==0&&s.job.active&&!find_mortal(w,s.job.researcher))
+        dead={EventKind::abandoned,s.job.tech,s.job.researcher};
+    const bool dropped=reconcile_holders(w,s);
+    if(dropped&&s.experiment_count==0) { mirror_experiment(s);return dead; }
+    Event notable=dropped?dead:Event{};
+    for(std::uint32_t i=0;i<s.experiment_count;) {
+        auto& job=s.experiments[i];
         auto* c=find_mortal(w,job.researcher);
         if(!c||!founder_policy::is_mortal(c->id)) {
+            if(notable.kind==EventKind::none)
+                notable={EventKind::abandoned,job.tech,job.researcher};
             add_sat(s.abandoned_labor,job.work);
-            const auto id=job.researcher;const auto tech=job.tech;
-            job.active=false;job.researcher=0;++s.abandoned;
-            return {EventKind::abandoned,tech,id};
+            erase_experiment(s,i);++s.abandoned;continue;
         }
-        if(w.tick<=job.last_work_tick) return {};
-        if(available(*c)&&founder_policy::may_work(*c,w.tick)) {
-            job.last_work_tick=w.tick;++job.work;
-        } else if(w.tick-job.last_work_tick>=stall_limit) {
+        if(w.tick<=job.last_work_tick) { ++i; continue; }
+        const bool working=job.researcher!=s.excluded_worker&&available(*c)&&
+            founder_policy::may_work(*c,w.tick);
+        if(working) { job.last_work_tick=w.tick;++job.work; }
+        else if(w.tick-job.last_work_tick>=stall_limit) {
+            if(notable.kind==EventKind::none)
+                notable={EventKind::abandoned,job.tech,job.researcher};
             add_sat(s.abandoned_labor,job.work);
-            const auto id=job.researcher;const auto tech=job.tech;
-            job.active=false;job.researcher=0;++s.abandoned;
-            return {EventKind::abandoned,tech,id};
+            erase_experiment(s,i);++s.abandoned;continue;
         }
-        if(job.work==work_required) {
-            const auto tech=static_cast<Tech>(job.tech);
-            std::uint32_t roll{};
-            w.streams[research].bounded(probability::faces,roll);
-            const auto id=job.researcher;
-            job.active=false;job.researcher=0;
-            auto* holder=insert_holder(s,id);
-            if(!holder||!ensure_community(w,s,*holder,*c)) {
-                ++s.failures;return {EventKind::failed,job.tech,id};
-            }
-            // Re-find after insert_holder may have shifted the row.
+        if(job.work!=work_required) { ++i; continue; }
+        const auto tech=static_cast<Tech>(job.tech);
+        const auto id=job.researcher;
+        const auto tech_id=job.tech;
+        std::uint32_t roll{};
+        w.streams[research].bounded(probability::faces,roll);
+        erase_experiment(s,i);
+        auto* holder=insert_holder(s,id);
+        Event done{EventKind::failed,tech_id,id};
+        if(holder&&ensure_community(w,s,*holder,*c)) {
             holder=&s.holders[holder_index(s,id)];
             auto& annual=s.communities[holder->community].annual[tech];
             // One application. Counterweight is this community's retained level.
@@ -402,55 +481,63 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             const bool first=!s.first[tech].founder;
             const auto result=genesis::annual_research::resolve(annual,w.tick/normal_cadence,5,
                 {static_cast<probability::BasisPoints>(chance(*c,tech,w.tick)*100u),complexity,1,true,true},roll);
-            if(result.outcome!=genesis::annual_research::Outcome::advanced) {
-                ++s.failures;return {EventKind::failed,job.tech,id};
-            }
-            ++s.successes;
-            holder->known=static_cast<Mask>(holder->known|tech_bit(tech));
-            if(first) s.first[tech]={w.tick,id};
-            if(!first&&!held) { ++s.rediscoveries;return {EventKind::rediscovered,job.tech,id}; }
-            return {first?EventKind::discovered:EventKind::learned,job.tech,id};
-        }
-        return {};
+            if(result.outcome==genesis::annual_research::Outcome::advanced) {
+                ++s.successes;
+                holder->known=static_cast<Mask>(holder->known|tech_bit(tech));
+                if(first) s.first[tech]={w.tick,id};
+                done.kind=(!first&&!held)?EventKind::rediscovered:
+                    (first?EventKind::discovered:EventKind::learned);
+                if(!first&&!held) ++s.rediscoveries;
+            } else ++s.failures;
+        } else ++s.failures;
+        if(notable.kind==EventKind::none) notable=done;
     }
-    const auto shared=teach(w,s);
-    if(shared.kind!=EventKind::none) return shared;
-    if(w.tick-s.last_opportunity<cadence) return {};
-    std::uint32_t count=0;
-    for(std::size_t i=0;i<w.descendant_count;++i) {
-        const auto& c=w.descendants[i];
-        if(!founder_policy::may_work(c,w.tick)||!available(c)) continue;
-        const auto* holder=holder_at(s,c.id);
-        for(unsigned k=0;k<tech_count;++k)
-            if(mortal_eligible(s,holder,static_cast<Tech>(k),w.tick)&&affordable(local(w,c),rules[k]))
-                ++count;
-    }
-    if(!count) return {};
-    std::uint32_t pick{};w.streams[research].bounded(count,pick);
-    std::uint32_t seen=0;
+    if(notable.kind==EventKind::none) {
+        const auto shared=teach(w,s);
+        if(shared.kind!=EventKind::none) { mirror_experiment(s);return shared; }
+    } else { mirror_experiment(s);return notable; }
+    if(w.tick-s.last_opportunity<cadence) { mirror_experiment(s);return {}; }
+    bool started=false;
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(!founder_policy::may_work(c,w.tick)||!available(c)) continue;
+        if(!founder_policy::may_work(c,w.tick)||!available(c)||is_researcher(s,c.id)||
+           c.id==s.excluded_worker) continue;
         const auto* holder=holder_at(s,c.id);
+        const auto predicted=holder&&holder->community!=no_community?holder->community:community_on_tile(w,s,c);
+        std::uint8_t options[tech_count];
+        std::uint32_t n=0;
         for(unsigned k=0;k<tech_count;++k) {
-            if(!mortal_eligible(s,holder,static_cast<Tech>(k),w.tick)||!affordable(local(w,c),rules[k])) continue;
-            if(seen++!=pick) continue;
-            auto* row=insert_holder(s,c.id);
-            if(!row||!ensure_community(w,s,*row,c)) return {};
-            auto& tile=local(w,c);const auto& rule=rules[k];
-            tile.wood=static_cast<std::uint16_t>(tile.wood-rule.wood);
-            tile.stone=static_cast<std::uint16_t>(tile.stone-rule.stone);
-            tile.food=static_cast<std::uint16_t>(tile.food-rule.food);
-            add_sat(s.material_wood,rule.wood);
-            add_sat(s.material_stone,rule.stone);
-            add_sat(s.material_food,rule.food);
-            s.job={};s.job.tech=static_cast<std::uint8_t>(k);s.job.active=true;
-            s.job.last_work_tick=w.tick;s.job.researcher=c.id;
-            ++s.attempts;s.last_opportunity=w.tick;
-            return {EventKind::started,s.job.tech,c.id};
+            const auto tech=static_cast<Tech>(k);
+            if(!mortal_eligible(s,holder,tech,w.tick)||!affordable(local(w,c),rules[k])) continue;
+            if(!community_tech_open(s,predicted,tech)) continue;
+            options[n++]=static_cast<std::uint8_t>(k);
         }
+        if(!n||s.experiment_count>=descendant_capacity) continue;
+        std::uint32_t pick{};
+        w.streams[research].bounded(n,pick);
+        const auto k=options[pick];
+        const auto tech=static_cast<Tech>(k);
+        auto* row=insert_holder(s,c.id);
+        if(!row||!ensure_community(w,s,*row,c)) continue;
+        row=&s.holders[holder_index(s,c.id)];
+        if(!community_tech_open(s,row->community,tech)||!affordable(local(w,c),rules[k])) continue;
+        auto& tile=local(w,c);const auto& rule=rules[k];
+        tile.wood=static_cast<std::uint16_t>(tile.wood-rule.wood);
+        tile.stone=static_cast<std::uint16_t>(tile.stone-rule.stone);
+        tile.food=static_cast<std::uint16_t>(tile.food-rule.food);
+        add_sat(s.material_wood,rule.wood);
+        add_sat(s.material_stone,rule.stone);
+        add_sat(s.material_food,rule.food);
+        auto& job=s.experiments[s.experiment_count++];
+        job={};job.tech=k;job.active=true;job.last_work_tick=w.tick;job.researcher=c.id;
+        job.community=row->community;
+        ++s.attempts;started=true;
+        if(notable.kind==EventKind::none)
+            notable={EventKind::started,k,c.id};
     }
-    return {};
+    if(started) s.last_opportunity=w.tick;
+    mirror_experiment(s);
+    return notable;
 }
 #else
 inline Event teach(const World& w,State& s) noexcept {

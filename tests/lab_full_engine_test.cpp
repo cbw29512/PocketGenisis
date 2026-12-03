@@ -15,10 +15,7 @@ int main() {
 #error "full engine keeps annual senescence"
 #endif
 #ifdef PG_NATURAL_BALANCE_LAB_PROBE
-#error "legacy isolated natural balance flag conflicts with annual senescence"
-#endif
-#ifndef PG_LAB_PRIMITIVE_MORTALITY
-#error "full engine must select the primitive mortality baseline"
+#error "natural balance mortality conflicts with annual senescence"
 #endif
 #ifdef PG_WINTER_FORAGE_PROBE
 #error "winter human forage stays off; lush browse is the winter supply"
@@ -37,6 +34,9 @@ int main() {
 #endif
 #ifndef PG_D1000_RESEARCH_PROBE
 #error "full engine keeps annual research"
+#endif
+#ifndef PG_LAB_PRIMITIVE_MORTALITY
+#error "full engine must select the qualified primitive mortality baseline"
 #endif
         static_assert(genesis::descendant_capacity==4096,"lab profile uses the disposable 4096 living cap");
         static_assert(genesis::history_capacity==8192,"lab profile uses the disposable 8192 history cap");
@@ -86,14 +86,14 @@ int main() {
         check(row.research_successes==knowledge.successes,"research successes drifted");
         check(row.research_failures==knowledge.failures,"research failures drifted");
         check(knowledge.attempts==knowledge.successes+knowledge.failures+knowledge.abandoned+
-              unsigned(knowledge.job.active),"research job accounting broke");
-        check(row.research_active==unsigned(knowledge.job.active),"active research job was dropped");
+              genesis::discovery::active_experiments(knowledge),"research job accounting broke");
+        check(row.research_active==genesis::discovery::active_experiments(knowledge),"active research job was dropped");
         check(row.research_attempts==row.research_successes+row.research_failures+
               row.research_abandoned+row.research_active,"year row drops a research outcome");
         check(row.annual_attempts==row.annual_failures+row.annual_advances,
               "annual outcomes do not match attempts");
         check(row.rules_id==genesis::world_step::persistable_rules_id,"rules id drifted");
-        check((sim->state().laws.mechanic_bits&(std::uint64_t{1}<<10))!=0,
+        check((row.mechanic_bits&(std::uint64_t{1}<<10))!=0,
               "primitive mortality rule identity missing");
         check(row.food+row.water+row.wood+row.stone>0,"founding stocks missing");
         check(row.first_discoveries==row.discoveries,"first discoveries are the existing discovery count");

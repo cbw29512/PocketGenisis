@@ -139,7 +139,7 @@ int main() {
         check(advance(*w,s,probe_cadence).founder==5,"other community was blocked");
         check(w->tick/ticks_per_year==shared_year,"community check changed the year");
         // Elder still qualifies; a founder cannot be the paid researcher.
-        s.job.active=false;s.job.researcher=0;
+        s.job={};s.experiment_count=0;
         w->tick=61*ticks_per_year;
         w->descendants[0].birth_tick=1;
         check(founder_policy::may_work(w->descendants[0],w->tick),"elder excluded");
