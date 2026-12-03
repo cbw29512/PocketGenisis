@@ -57,6 +57,10 @@ inline Rules persistable_laws(std::uint64_t cadence) noexcept {
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     laws.mechanic_bits|=std::uint64_t{1}<<9;
 #endif
+#ifdef PG_LAB_PRIMITIVE_MORTALITY
+    // Private lab rule distinction; no admission to the legacy codec.
+    laws.mechanic_bits|=std::uint64_t{1}<<10;
+#endif
     return laws;
 }
 // Zero is the explicit legacy decoder sentinel. A populated record must
