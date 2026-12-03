@@ -75,13 +75,13 @@ A boat design declares which water classes it can safely navigate (river, lake, 
 - Do not draw roads across open water. Do not create bridges across oceans. Wide lakes and sea crossings use boats/ports unless a separately researched and constructed causeway is explicitly supported.
 - Bridges, roads and ports are real infrastructure with construction, repair, damage and abandonment history. A map line alone is not evidence that a route is usable.
 
-### Permanent water settlements
+### Permanent settlement and water boundaries
 
-- Pixels may live on ordinary land, including islands and coastlines.
-- Swimming and being aboard a boat are temporary transit states, not residential locations.
-- No ordinary home, farm or settlement may be placed on a river, lake or ocean tile.
-- A surface platform or offshore facility requires its own researched design, supports, materials, access, food/water and maintenance.
-- An underwater settlement (the Atlantis-style exception) requires explicit underwater-habitat technology and constructed pressure protection, air/life support, energy, food, water, access, repair and capacity. It is a special engineered habitat, never a normal ocean tile or automatic placement.
+- All permanent Pixel residence, homes, farms, workplaces, buildings and settlements must occupy land, including islands and coastlines.
+- Swimming and being aboard a boat are temporary transit states only; neither creates a residential location.
+- No homes, buildings, settlements, offshore platforms or underwater habitats may be constructed on river, lake or ocean tiles.
+- No underwater civilization or Atlantis-style exception exists. Technology does not unlock underwater settlement.
+- Ports and docks are land-based facilities that provide access to navigable water; boats remain vehicles, not floating settlements.
 
 ## 3. Deterministic state transitions
 
@@ -108,7 +108,7 @@ Recompute routes from versioned geography and actual infrastructure when possibl
 ## 5. Required validation and acceptance
 
 1. Terrain tests prove land, river, lake, ocean and coast classification; same seed and rules produce the same topology and connected water-body IDs. `Tile.water` and lowland biome never masquerade as physical water.
-2. Placement tests reject ordinary Pixel residence, buildings and settlements on water; accept islands/coastline; permit only explicitly supported marine/underwater facilities.
+2. Placement tests reject ordinary Pixel residence, buildings and settlements on water; accept islands/coastline; reject all permanent building or settlement placement on water; allow only land-based ports/docks adjacent to water.
 3. Route tests reject land paths through water, reject ocean bridges, and accept a bridge only when both land banks and the road connections are valid.
 4. Swimming tests show one-step movement, fatigue greater than equivalent land travel, safe-crossing admission, shore-seeking under fatigue, no safe-rest recovery while swimming and no partial/teleport movement.
 5. Boat tests require discovered design plus actual built boat, test class/water compatibility, connected water-body routes, capacity, boarding/disembarking, cargo conservation, condition, propulsion cost and restart while passengers are aboard.
@@ -123,7 +123,7 @@ Recompute routes from versioned geography and actual infrastructure when possibl
 3. Add shared route legality and land pathfinding; integrate roads and bridges as real links.
 4. Extend the existing fatigue primitive with activity-based exertion; qualify safe swimming and shore-seeking.
 5. Add boat construction, capacity, boarding, water-body navigation and propulsion.
-6. Add ports/docks and only then special offshore/underwater settlement capabilities.
+6. Add land-based ports/docks; permanent offshore and underwater habitation are out of scope and prohibited.
 7. Add renderer/website projections after authoritative state and event history are durable.
 
 **Current status:** requirements approved; not yet implemented in the authoritative full engine, canonical save codec, Elecrow firmware or website. Existing terrain_probe, hydrology, fatigue and construction sidecars are prototypes and do not close these gates. Do not claim water transport or ocean settlement support until the integrated tests and persistence/replay gates pass.
