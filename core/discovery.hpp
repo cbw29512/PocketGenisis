@@ -394,6 +394,7 @@ inline bool records_valid(const World& w,const State& s) noexcept {
         const auto& community=s.communities[c];
         if(!community.id||(c&&community.id<=s.communities[c-1].id)||
            community.contributors_year>current_contributor_year||
+           community.contributors>descendant_capacity+history_capacity||
            (community.contributors_year==0)!=(community.contributors==0)) return false;
         for(unsigned k=0;k<tech_count;++k) {
             const auto& tech=s.communities[c].annual[k];
