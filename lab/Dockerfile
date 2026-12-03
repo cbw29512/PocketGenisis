@@ -5,7 +5,7 @@ COPY core/ core/
 COPY storage/ storage/
 COPY tools/persistent_world.cpp tools/
 COPY third_party/ third_party/
-COPY tools/lab_world.cpp tools/lab_evidence.hpp tools/lab_regional_statistics.hpp tools/lab_disease_evidence.hpp tools/lab_ecology_evidence.hpp tools/lab_nature_control.hpp tools/lab_horizon.hpp tools/lab_pixel_identity.hpp tools/lab_hall.hpp tools/lab_full_profile.hpp tools/lab_full_statistics.hpp tools/lab_full_engine.cpp tools/
+COPY tools/lab_world.cpp tools/lab_evidence.hpp tools/lab_regional_statistics.hpp tools/lab_disease_evidence.hpp tools/lab_family_evidence.hpp tools/lab_ecology_evidence.hpp tools/lab_nature_control.hpp tools/lab_horizon.hpp tools/lab_pixel_identity.hpp tools/lab_hall.hpp tools/lab_full_profile.hpp tools/lab_full_statistics.hpp tools/lab_full_engine.cpp tools/
 COPY tools/lab_longevity_rules.hpp tools/
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world && \
     g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-care
