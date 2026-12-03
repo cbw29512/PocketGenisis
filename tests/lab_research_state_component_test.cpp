@@ -1,0 +1,121 @@
+#include "../tools/lab_full_profile.hpp"
+#include "../storage/lab_research_state_component.hpp"
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+using namespace genesis;
+namespace d=genesis::discovery;
+namespace c=genesis::storage::lab_research_state;
+static void check(bool ok,const char* why){
+    if(!ok)throw std::runtime_error(why);
+}
+template<class F> static void rejects(F f,const char* why){
+    try{f();}catch(const std::exception&){return;}
+    throw std::runtime_error(why);
+}
+static Citizen adult(std::uint64_t id,std::uint16_t x,std::uint16_t y){
+    Citizen citizen{};
+    citizen.id=id;citizen.x=x;citizen.y=y;citizen.health=100;
+    citizen.birth_tick=1;citizen.parent1=1;citizen.parent2=2;
+    citizen.action=Action::idle;citizen.personality[0]=citizen.personality[3]=50;
+    citizen.lifespan_years=70;
+    return citizen;
+}
+static void stock(World& w,std::uint16_t x,std::uint16_t y){
+    auto& tile=w.tiles[std::size_t(y)*width+x];
+    tile.wood=100;tile.stone=100;tile.food=100;
+}
+static bool same_event(const d::Event& a,const d::Event& b){
+    return a.kind==b.kind&&a.tech==b.tech&&a.founder==b.founder;
+}
+int main(){
+    try{
+        auto world=std::make_unique<World>();
+        initialize(*world,42);
+        world->tick=20*ticks_per_year;
+        world->descendants[0]=adult(3,0,0);
+        world->descendants[1]=adult(4,10,0);
+        world->descendant_count=2;
+        world->next_citizen_id=5;
+        stock(*world,0,0);stock(*world,10,0);
+        auto state=std::make_unique<d::State>();
+        const auto started=d::advance(*world,*state,d::probe_cadence);
+        check(started.kind==d::EventKind::started,"two-community research did not start");
+        check(state->experiment_count==2&&state->community_count==2&&state->holder_count==2,
+              "concurrent research state was not populated");
+        for(unsigned i=0;i<5;++i){
+            ++world->tick;
+            d::advance(*world,*state,d::probe_cadence);
+        }
+        // Add one completed annual result alongside the two active experiments.
+        const auto first=state->experiments[0];
+        const auto other=first.tech==d::fire?d::stone_tools:d::fire;
+        auto& annual=state->communities[first.community].annual[other];
+        const auto result=annual_research::resolve(
+            annual,world->tick/d::normal_cadence,5,{5000,0,1,true,true},0);
+        check(result.outcome==annual_research::Outcome::advanced,"annual research fixture failed");
+        auto* holder=d::holder_at(*state,first.researcher);
+        const auto* researcher=d::find_mortal(*world,first.researcher);
+        check(holder&&researcher,"research holder fixture missing");
+        holder->known=static_cast<d::Mask>(holder->known|d::tech_bit(static_cast<d::Tech>(other)));
+        state->first[other]={world->tick,first.researcher};
+        const auto& cost=d::rules[other];
+        auto& tile=world->tiles[std::size_t(researcher->y)*width+researcher->x];
+        tile.wood=static_cast<std::uint16_t>(tile.wood-cost.wood);
+        tile.stone=static_cast<std::uint16_t>(tile.stone-cost.stone);
+        tile.food=static_cast<std::uint16_t>(tile.food-cost.food);
+        state->material_wood+=cost.wood;state->material_stone+=cost.stone;
+        state->material_food+=cost.food;
+        ++state->attempts;++state->successes;
+        check(c::valid(*world,*state),"source research state failed semantic validation");
+        const auto bytes=c::encode(*world,*state);
+        auto restored=c::decode(bytes,*world);
+        check(c::encode(*world,restored->knowledge)==bytes,"research state did not round-trip exactly");
+        check(restored->knowledge.experiment_count==2&&restored->knowledge.community_count==2,
+              "active experiments or communities were omitted");
+        check(restored->knowledge.communities[first.community].annual[other].advances==1,
+              "annual research counters were omitted");
+        check(restored->knowledge.first[other].founder==first.researcher,
+              "first-discovery attribution was omitted");
+        integrated::State installed{};
+        c::install(installed,*restored);
+        check(c::encode(*world,installed.knowledge)==bytes,"integrated research install changed state");
+        auto damaged=bytes;damaged.back()^=1;
+        rejects([&]{(void)c::decode(damaged,*world);},"research CRC corruption accepted");
+        damaged=bytes;damaged.pop_back();
+        rejects([&]{(void)c::decode(damaged,*world);},"truncated research state accepted");
+        auto wrong_world=std::make_unique<World>(*world);
+        ++wrong_world->tick;
+        rejects([&]{(void)c::decode(bytes,*wrong_world);},"foreign world tick accepted");
+        auto malformed=std::make_unique<d::State>(*state);
+        malformed->experiments[0].researcher=1;
+        malformed->job.researcher=1;
+        rejects([&]{(void)c::encode(*world,*malformed);},"founder accepted as a mortal researcher");
+        // Resume from the decoded component and compare every research decision.
+        auto left_world=std::make_unique<World>(*world);
+        auto right_world=std::make_unique<World>(*world);
+        auto left_state=std::make_unique<d::State>(*state);
+        auto right_state=c::decode(bytes,*right_world);
+        for(unsigned i=0;i<80;++i){
+            ++left_world->tick;++right_world->tick;
+            const auto a=d::advance(*left_world,*left_state,d::probe_cadence);
+            const auto b=d::advance(*right_world,right_state->knowledge,d::probe_cadence);
+            check(same_event(a,b),"restored research event diverged");
+            check(left_world->streams[research].state==right_world->streams[research].state,
+                  "restored research RNG diverged");
+            for(std::size_t tile_index=0;tile_index<left_world->tiles.size();++tile_index){
+                const auto& l=left_world->tiles[tile_index];
+                const auto& r=right_world->tiles[tile_index];
+                check(l.wood==r.wood&&l.stone==r.stone&&l.food==r.food&&l.water==r.water,
+                      "restored research material state diverged");
+            }
+            check(c::encode(*left_world,*left_state)==
+                  c::encode(*right_world,right_state->knowledge),"restored research state diverged");
+        }
+        std::cout<<"PASS full mortal research-state persistence and deterministic resume\n";
+        return 0;
+    }catch(const std::exception& e){
+        std::cerr<<"FAIL research-state persistence: "<<e.what()<<'\n';
+        return 1;
+    }
+}
