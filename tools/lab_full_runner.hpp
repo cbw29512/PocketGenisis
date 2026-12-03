@@ -14,7 +14,8 @@ namespace genesis::lab::full_engine {
 struct SegmentResult {std::uint64_t end_tick{},peak{};std::string status;};
 inline long peak_rss_kb(){rusage usage{};return getrusage(RUSAGE_SELF,&usage)==0?usage.ru_maxrss:-1;}
 inline SegmentResult run_segment(integrated::Simulation& sim,std::uint64_t requested_seed,
-        std::uint64_t cadence,std::uint64_t target,std::uint64_t peak,const std::filesystem::path& directory){
+        std::uint64_t cadence,std::uint64_t segment_end,std::uint64_t experiment_target,
+        std::uint64_t peak,const std::filesystem::path& directory){
     const auto prefix=(directory/("seed-"+std::to_string(requested_seed))).string();
     Evidence evidence(prefix,sim.state(),"natural");
     std::ofstream csv(prefix+".years.csv"),json(prefix+".years.json"),research(prefix+".research.csv");
@@ -42,7 +43,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,std::uint64_t reque
     };
     json<<'[';emit("start");
     std::string status="checkpoint";
-    while(sim.state().world.tick<target){
+    while(sim.state().world.tick<segment_end){
         const auto lots_before=sim.state().reserve.lots;
         if(!world_step::step(sim,cadence))throw std::runtime_error("simulation step failed at "+std::to_string(sim.state().world.tick));
         evidence.step(sim);const auto& state=sim.state();
@@ -53,14 +54,14 @@ inline SegmentResult run_segment(integrated::Simulation& sim,std::uint64_t reque
         const auto headroom=admission_headroom(state.world);
         if(!headroom.valid)throw std::runtime_error("invalid capacity accounting");
         const bool capped=!headroom.active_remaining||!headroom.history_remaining;
-        const bool at_target=state.world.tick==target;
-        const bool year_end=state.world.tick%ticks_per_year==0;
-        if(!capped&&!at_target&&!year_end)continue;
+        const bool at_segment_end=state.world.tick==segment_end;
+        const bool at_experiment_target=state.world.tick==experiment_target;
+        if(!capped&&!at_segment_end)continue;
         if(!integrated::valid(state))throw std::runtime_error("segment boundary invariant failed");
         elapsed=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now()-year_began).count());
         evidence.snapshot(state);
-        status=capped?"capacity_stop":at_target?"complete":"year";
+        status=at_experiment_target?"complete":capped?"capacity_stop":"year";
         emit(status.c_str());break;
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
