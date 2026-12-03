@@ -41,7 +41,7 @@ struct Work {
 #endif
     bool productive(const World& w,Citizen& c) const noexcept {
         if(storage::ReserveWork{research,sites,reserve,cadence}(w,c)) return true;
-        if(research.job.active||construction::active(sites)>=0) {
+        if(discovery::economy_paused(research)||construction::active(sites)>=0) {
 #ifdef PG_IRRIGATION_PROBE
             return farm_planning::seek(w,research,sites,c);
 #else
@@ -106,7 +106,7 @@ struct Work {
     }
     bool operator()(const World& w,Citizen& c) const noexcept {
         if(productive(w,c)) return true;
-        if(research.job.active||construction::active(sites)>=0) return false;
+        if(discovery::economy_paused(research)||construction::active(sites)>=0) return false;
         return locality(w,c);
     }
 };
@@ -119,12 +119,12 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                  const Policy& policy,const Food& food,const Renewal& renewal,
                  const shelter::ServiceSlots* shelter_slots=nullptr,const Validate& validate=valid_population,
                   const OldAge& old_age={}) noexcept {
-    const bool busy=research.job.active||construction::active(sites)>=0;
+    const bool busy=discovery::economy_paused(research)||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
     if(!storage::step_with_policies(w,research,sites,reserve,p,re,ce,cadence,
         food,shelter::Recovery{sites,sheltered,{},shelter_slots},
         policy,renewal,validate,old_age)) return false;
-    if(policy.chosen&&!busy&&!research.job.active&&construction::active(sites)<0&&
+    if(policy.chosen&&!busy&&!discovery::economy_paused(research)&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited) {
         const auto i=policy.selected;
         const auto before=farms.crops[i].food;
