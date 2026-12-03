@@ -239,11 +239,13 @@ inline bool actor_knows(const State& s,const Citizen& c,Tech tech) noexcept {
     return community!=no_community&&community<s.community_count&&
         s.communities[community].annual[tech].level>=1;
 }
-inline bool mortal_eligible(const State& s,const Holder* holder,Tech tech,std::uint64_t tick) noexcept {
+inline bool mortal_eligible(const State& s,const Holder* holder,std::uint16_t community,
+                            Tech tech,std::uint64_t tick) noexcept {
     const Mask known=holder?holder->known:0;
     if((known&rules[tech].prerequisites)!=rules[tech].prerequisites) return false;
-    if(!holder||holder->community==no_community) return true;
-    const auto& annual=s.communities[holder->community].annual[tech];
+    if(community==no_community) return true;
+    if(community>=s.community_count) return false;
+    const auto& annual=s.communities[community].annual[tech];
     return (!annual.checked||annual.last_year<tick/normal_cadence)&&annual.level<5;
 }
 inline void mirror_experiment(State& s) noexcept {
@@ -508,7 +510,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         std::uint32_t n=0;
         for(unsigned k=0;k<tech_count;++k) {
             const auto tech=static_cast<Tech>(k);
-            if(!mortal_eligible(s,holder,tech,w.tick)||!affordable(local(w,c),rules[k])) continue;
+            if(!mortal_eligible(s,holder,predicted,tech,w.tick)||!affordable(local(w,c),rules[k])) continue;
             if(!community_tech_open(s,predicted,tech)) continue;
             options[n++]=static_cast<std::uint8_t>(k);
         }
@@ -520,7 +522,8 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         auto* row=insert_holder(s,c.id);
         if(!row||!ensure_community(w,s,*row,c)) continue;
         row=&s.holders[holder_index(s,c.id)];
-        if(!community_tech_open(s,row->community,tech)||!affordable(local(w,c),rules[k])) continue;
+        if(!mortal_eligible(s,row,row->community,tech,w.tick)||
+           !community_tech_open(s,row->community,tech)||!affordable(local(w,c),rules[k])) continue;
         auto& tile=local(w,c);const auto& rule=rules[k];
         tile.wood=static_cast<std::uint16_t>(tile.wood-rule.wood);
         tile.stone=static_cast<std::uint16_t>(tile.stone-rule.stone);
