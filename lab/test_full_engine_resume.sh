@@ -42,6 +42,7 @@ schema=1
 requested_seed=47
 accepted_seed=47
 cadence=60
+source_revision=$(sed -n 's/^source_revision=//p' "$resumed/run.meta")
 profile_identity=$profile
 start_tick=240
 end_tick=360
