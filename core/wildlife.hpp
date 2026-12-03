@@ -295,7 +295,9 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
     if(w.tick%cadence.feeding==0)access::drinking_excursions(w,state,out);
 #endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
-    const auto annual_birth_percent=annual_world::rates_at(w.seed,w.tick).wild_births;
+    // No breeding calculations on ordinary meat-spoilage/movement pulses.
+    const auto annual_birth_percent=w.tick%cadence.feeding==0?
+        annual_world::rates_at(w.seed,w.tick).wild_births:100u;
 #endif
     for(std::size_t i=0;i<state.tiles.size();++i) {
         auto& tile=state.tiles[i];

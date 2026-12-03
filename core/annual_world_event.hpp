@@ -100,20 +100,28 @@ inline Rates combine(const std::array<Event,max_duration_years()+1>& events,
 // A derived cache, not a new RNG stream or persisted event ledger.
 // Rebuild after restart using immutable seed and calendar identity.
 struct RateCache {
-    std::uint64_t seed{},year{},tick=std::numeric_limits<std::uint64_t>::max();
+    std::uint64_t seed{},year{},valid_from{},next_change{};
     std::array<Event,max_duration_years()+1> events{};
     Rates rates{};
     bool ready{};
-    Rates at(std::uint64_t world_seed,std::uint64_t now) noexcept {
+    const Rates& at(std::uint64_t world_seed,std::uint64_t now) noexcept {
+        // Hot path: reuse the exact rates until a start, expiry or new year.
+        // No division, catalog scan, RNG or allocation per tile.
+        if(ready&&seed==world_seed&&now>=valid_from&&now<next_change)return rates;
         const auto current=year_at(now);
         if(!ready||seed!=world_seed||year!=current){
             seed=world_seed;year=current;events={};
             for(std::size_t i=0;i<events.size()&&i<current;++i)
                 events[i]=schedule(seed,current-i);
-            ready=false;
         }
-        if(!ready||tick!=now){
-            rates=combine(events,now);tick=now;ready=true;
+        rates=combine(events,now);valid_from=now;ready=true;
+        const auto limit=std::numeric_limits<std::uint64_t>::max();
+        next_change=current>(limit-1)/ticks_per_year?limit:current*ticks_per_year+1;
+        for(const auto& e:events){
+            if(!e.year||!duration_ticks(e))continue;
+            if(e.tick>now&&e.tick<next_change)next_change=e.tick;
+            const auto expiry=expiry_tick(e);
+            if(expiry>now&&expiry<next_change)next_change=expiry;
         }
         return rates;
     }

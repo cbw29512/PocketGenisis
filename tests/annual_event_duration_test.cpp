@@ -41,12 +41,34 @@ int main(){
         for(std::uint64_t seed=0;seed<50;++seed){
             a::RateCache cache{};
             for(std::uint64_t now=0;now<3*ticks_per_year;now+=137){
-                const auto live=cache.at(seed,now),rebuilt=a::rates_at(seed,now);
+                const auto live=cache.at(seed,now);
+                // Independent uncached reference: derive schedules and combine
+                // without relying on the fast-path cache implementation.
+                std::array<a::Event,a::max_duration_years()+1> reference{};
+                const auto year=a::year_at(now);
+                for(std::size_t i=0;i<reference.size()&&i<year;++i)
+                    reference[i]=a::schedule(seed,year-i);
+                const auto rebuilt=a::combine(reference,now);
                 check(live.food==rebuilt.food&&live.water==rebuilt.water&&live.wood==rebuilt.wood&&
                       live.fish_births==rebuilt.fish_births&&live.wild_births==rebuilt.wild_births,
-                      "restart cache rebuild");
+                      "cached rates match independent reference");
+                const auto from=cache.valid_from,next=cache.next_change;
+                if(now+1<next){
+                    cache.at(seed,now+1);
+                    check(cache.valid_from==from&&cache.next_change==next,"reuse interval without rebuild");
+                }
             }
         }
-        std::cout<<"PASS whole-year expiration, overlap, neutrality and replay\n";return 0;
+        // The same cache must handle backward replay and switching worlds.
+        a::RateCache replay{};
+        replay.at(42,3*ticks_per_year);
+        const auto rewind=replay.at(42,0);
+        check(rewind.food==100&&rewind.water==100&&replay.valid_from==0,"rewind to founding");
+        const auto changed=replay.at(43,ticks_per_year+123);
+        const auto fresh=a::rates_at(43,ticks_per_year+123);
+        check(changed.food==fresh.food&&changed.water==fresh.water&&
+              changed.wood==fresh.wood&&changed.fish_births==fresh.fish_births&&
+              changed.wild_births==fresh.wild_births,"cache world isolation");
+        std::cout<<"PASS whole-year expiration, overlap, neutrality, replay and interval cache\n";return 0;
     }catch(const std::exception& ex){std::cerr<<"FAIL "<<ex.what()<<'\n';return 1;}
 }
