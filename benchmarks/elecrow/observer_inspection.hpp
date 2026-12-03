@@ -89,14 +89,6 @@ public:
     }
     void draw_overlay(GenesisPanel& lcd,const integrated::State& s,
                       const PixelLayout& layout) noexcept {
-        count_=0;
-        const auto add=[&](const Citizen& c) noexcept {
-            int x{},y{};
-            if(count_<marks_.size()&&layout.position(s.world,c,x,y))
-                marks_[count_++]={c.id,x,y};
-        };
-        for(const auto& c:s.world.founders) add(c);
-        for(std::size_t i=0;i<s.world.descendant_count;++i) add(s.world.descendants[i]);
 #ifdef PG_PERSISTENT_OBSERVER
         if(settings_.overview){
             settings_.sync_deaths(unsigned(death_pages(s.world.archive_count)));
@@ -109,6 +101,14 @@ public:
         }
         draw_world_button(lcd);
 #endif
+        count_=0;
+        const auto add=[&](const Citizen& c) noexcept {
+            int x{},y{};
+            if(count_<marks_.size()&&layout.position(s.world,c,x,y))
+                marks_[count_++]={c.id,x,y};
+        };
+        for(const auto& c:s.world.founders)add(c);
+        for(std::size_t i=0;i<s.world.descendant_count;++i)add(s.world.descendants[i]);
         // An unselected observer draws nothing over the civilization.
         if(!selected_&&!selected_tile_) return;
         const auto black=rgb(12,17,22),white=rgb(245,245,235);
