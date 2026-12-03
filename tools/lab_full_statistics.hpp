@@ -38,10 +38,57 @@ struct YearRow {
     std::uint64_t first_discoveries{},upgrades{},research_labor_completed{};
     std::uint64_t rediscoveries{},losses{},teachings{},abandoned_labor{};
     std::uint64_t material_wood{},material_stone{},material_food{};
+    std::uint32_t world_event_roll{};
+    std::uint64_t world_event_tick{};
+    unsigned world_event_duration_years{};
+    unsigned world_event_food_percent{100},world_event_water_percent{100},world_event_wood_percent{100};
+    unsigned world_event_fish_percent{100},world_event_wildlife_percent{100};
+    unsigned world_event_disease_percent{100},world_event_winter_percent{100};
+    unsigned world_event_summer_percent{100},world_event_livestock_percent{100};
+    bool world_event_evaluated{},world_event_enabled{};
+    const char* world_event_selected{};
+    const char* world_event_outcome{};
+    const char* world_event_category{};
     const char* status{};
     const char* capacity_limit{};
 };
 
+inline const char* event_category_name(annual_world::Category category) noexcept {
+    switch(category){
+    case annual_world::Category::normal:return "normal";
+    case annual_world::Category::favorable:return "favorable";
+    case annual_world::Category::unfavorable:return "unfavorable";
+    case annual_world::Category::neutral:return "neutral";
+    case annual_world::Category::exceptional:return "exceptional";
+    }
+    return "invalid";
+}
+inline void write_event_catalog(std::ostream& out) {
+    out<<"record_type,id,faces,probability_ppm,category,enabled,effective_id,effective_category,duration_years,food_percent,water_percent,wood_percent,fish_births_percent,wild_births_percent,disease_exposure_percent,winter_forage_percent,summer_evaporation_percent,livestock_births_percent\n";
+    unsigned first_face=0;
+    for(const auto& selected:annual_world::catalog) {
+        const auto& effective=annual_world::effective(first_face);
+        out<<"event,"<<selected.id<<','<<selected.faces<<','<<selected.faces*1000u<<','
+           <<event_category_name(selected.category)<<','<<(selected.enabled?1:0)<<','
+           <<effective.id<<','<<event_category_name(effective.category)<<','
+           <<effective.duration_years<<','<<effective.food<<','<<effective.water<<','
+           <<effective.wood<<','<<effective.fish_births<<','<<effective.wild_births<<','
+           <<effective.disease_exposure<<','<<effective.winter_forage<<','
+           <<effective.summer_evaporation<<','<<effective.livestock_births<<'\n';
+        first_face+=selected.faces;
+    }
+    constexpr std::array<annual_world::Category,5> categories{{
+        annual_world::Category::normal,annual_world::Category::favorable,
+        annual_world::Category::unfavorable,annual_world::Category::neutral,
+        annual_world::Category::exceptional}};
+    for(const auto category:categories) {
+        unsigned faces=0;
+        for(unsigned roll=0;roll<annual_world::faces;++roll)
+            if(annual_world::effective(roll).category==category)++faces;
+        out<<"effective_category,"<<event_category_name(category)<<','<<faces<<','
+           <<faces*1000u<<','<<event_category_name(category)<<",1,,,,,,,,,,,,\n";
+    }
+}
 inline const char* capacity_limit(const AdmissionHeadroom& headroom) noexcept {
     if(!headroom.valid) return "invalid";
     const bool active=!headroom.active_remaining;
@@ -159,6 +206,33 @@ inline YearRow capture(const integrated::State& state,std::uint64_t requested,st
     row.hunt_successes=state.ecology.hunt_successes;
     row.rules_id=state.laws.id;
     row.mechanic_bits=state.laws.mechanic_bits;
+    if(year) {
+        const auto& event=state.falls.scheduled;
+        if(event.year!=year||!annual_world::valid(event))
+            throw std::runtime_error("annual world-event schedule missing or invalid");
+        const auto& selected=annual_world::selected(event.roll);
+        const auto& effective=annual_world::effective(event.roll);
+        const auto active=annual_world::rates_at(w.seed,w.tick);
+        row.world_event_roll=event.roll;
+        row.world_event_tick=event.tick;
+        row.world_event_duration_years=effective.duration_years;
+        row.world_event_evaluated=state.falls.evaluated_year==year;
+        row.world_event_selected=selected.id;
+        row.world_event_outcome=annual_world::name(event);
+        row.world_event_category=event_category_name(effective.category);
+        row.world_event_enabled=selected.enabled;
+        row.world_event_food_percent=active.food;
+        row.world_event_water_percent=active.water;
+        row.world_event_wood_percent=active.wood;
+        row.world_event_fish_percent=active.fish_births;
+        row.world_event_wildlife_percent=active.wild_births;
+        row.world_event_disease_percent=active.disease_exposure;
+        row.world_event_winter_percent=active.winter_forage;
+        row.world_event_summer_percent=active.summer_evaporation;
+        row.world_event_livestock_percent=active.livestock_births;
+        if(!row.world_event_evaluated)
+            throw std::runtime_error("annual world event was not evaluated by year boundary");
+    }
     row.status=status;
     return row;
 }
@@ -354,7 +428,12 @@ inline void write_csv_header(std::ostream& out) {
          "fish_births,fish_deaths,fish_caught,livestock_meat,crop_harvests,"
          "crop_drought_losses,crop_spoilage_losses,hunt_attempts,hunt_successes,"
          "rules_id,mechanic_bits,first_discoveries,upgrades,research_labor_completed,"
-         "rediscoveries,losses,teachings,abandoned_labor,material_wood,material_stone,material_food\n";
+         "rediscoveries,losses,teachings,abandoned_labor,material_wood,material_stone,material_food,"
+         "world_event_roll,world_event_tick,world_event_selected,world_event_outcome,world_event_category,"
+         "world_event_enabled,world_event_evaluated,world_event_duration_years,"
+         "active_food_percent,active_water_percent,active_wood_percent,active_fish_births_percent,"
+         "active_wildlife_births_percent,active_disease_exposure_percent,active_winter_forage_percent,"
+         "active_summer_evaporation_percent,active_livestock_births_percent\n";
 }
 
 inline void write_csv_row(std::ostream& out,const YearRow& row) {
@@ -384,7 +463,18 @@ inline void write_csv_row(std::ostream& out,const YearRow& row) {
        <<row.rules_id<<','<<row.mechanic_bits<<','
        <<row.first_discoveries<<','<<row.upgrades<<','<<row.research_labor_completed<<','
        <<row.rediscoveries<<','<<row.losses<<','<<row.teachings<<','<<row.abandoned_labor<<','
-       <<row.material_wood<<','<<row.material_stone<<','<<row.material_food<<'\n';
+       <<row.material_wood<<','<<row.material_stone<<','<<row.material_food<<','
+       <<row.world_event_roll<<','<<row.world_event_tick<<','
+       <<(row.world_event_selected?row.world_event_selected:"")<<','
+       <<(row.world_event_outcome?row.world_event_outcome:"")<<','
+       <<(row.world_event_category?row.world_event_category:"")<<','
+       <<(row.world_event_enabled?1:0)<<','<<(row.world_event_evaluated?1:0)<<','
+       <<row.world_event_duration_years<<','
+       <<row.world_event_food_percent<<','<<row.world_event_water_percent<<','
+       <<row.world_event_wood_percent<<','<<row.world_event_fish_percent<<','
+       <<row.world_event_wildlife_percent<<','<<row.world_event_disease_percent<<','
+       <<row.world_event_winter_percent<<','<<row.world_event_summer_percent<<','
+       <<row.world_event_livestock_percent<<'\n';
 }
 
 inline void write_json_row(std::ostream& out,const YearRow& row) {
@@ -469,6 +559,23 @@ inline void write_json_row(std::ostream& out,const YearRow& row) {
        <<",\"material_wood\":"<<row.material_wood
        <<",\"material_stone\":"<<row.material_stone
        <<",\"material_food\":"<<row.material_food
+       <<",\"world_event_roll\":"<<row.world_event_roll
+       <<",\"world_event_tick\":"<<row.world_event_tick
+       <<",\"world_event_selected\":\""<<(row.world_event_selected?row.world_event_selected:"")<<"\""
+       <<",\"world_event_outcome\":\""<<(row.world_event_outcome?row.world_event_outcome:"")<<"\""
+       <<",\"world_event_category\":\""<<(row.world_event_category?row.world_event_category:"")<<"\""
+       <<",\"world_event_enabled\":"<<(row.world_event_enabled?"true":"false")
+       <<",\"world_event_evaluated\":"<<(row.world_event_evaluated?"true":"false")
+       <<",\"world_event_duration_years\":"<<row.world_event_duration_years
+       <<",\"active_food_percent\":"<<row.world_event_food_percent
+       <<",\"active_water_percent\":"<<row.world_event_water_percent
+       <<",\"active_wood_percent\":"<<row.world_event_wood_percent
+       <<",\"active_fish_births_percent\":"<<row.world_event_fish_percent
+       <<",\"active_wildlife_births_percent\":"<<row.world_event_wildlife_percent
+       <<",\"active_disease_exposure_percent\":"<<row.world_event_disease_percent
+       <<",\"active_winter_forage_percent\":"<<row.world_event_winter_percent
+       <<",\"active_summer_evaporation_percent\":"<<row.world_event_summer_percent
+       <<",\"active_livestock_births_percent\":"<<row.world_event_livestock_percent
        <<"}";
 }
 
