@@ -1,4 +1,5 @@
 #pragma once
+#include "../core/integrated_world.hpp"
 #include "lab_world_component.hpp"
 #include "lab_economy_component.hpp"
 #include "lab_ecology_component.hpp"
@@ -27,7 +28,7 @@ inline constexpr std::uint64_t mix(std::uint64_t h,std::uint64_t v) noexcept {
 inline constexpr std::uint64_t profile_identity() noexcept {
     std::uint64_t h=UINT64_C(14695981039346656037);
     h=mix(h,world_step::persistable_rules_id);
-    h=mix(h,lab_world::magic);h=mix(h,lab_world::version);h=mix(h,lab_world::rules);
+    h=mix(h,lab_biology::magic);h=mix(h,lab_biology::version);h=mix(h,lab_biology::rules);
     h=mix(h,lab_economy::magic);h=mix(h,lab_economy::version);h=mix(h,lab_economy::rules);
     h=mix(h,lab_economy::rule_identity());
     h=mix(h,lab_ecology::magic);h=mix(h,lab_ecology::version);h=mix(h,lab_ecology::rules);
@@ -35,7 +36,7 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,lab_infrastructure::rules);
     h=mix(h,lab_research_state::magic);h=mix(h,lab_research_state::version);
     h=mix(h,lab_research_state::rules);h=mix(h,lab_research_state::rule_identity());
-    h=mix(h,annual_event::magic);h=mix(h,annual_event::version);h=mix(h,annual_event::rules);
+    h=mix(h,annual_event_component::magic);h=mix(h,annual_event_component::version);h=mix(h,annual_event_component::rules);
     h=mix(h,width);h=mix(h,height);h=mix(h,descendant_capacity);h=mix(h,history_capacity);
     return h;
 }
@@ -62,12 +63,12 @@ inline Bytes encode(const integrated::State& s) {
     if(!integrated::valid(s)||!world_step::compatible_persistable_laws(s.laws,s.cadence))
         throw std::runtime_error("invalid full-engine state");
     const auto seed=s.world.seed,tick=s.world.tick,cadence=s.cadence;
-    const auto world=lab_world::encode(s.world);
+    const auto world=lab_biology::encode(s.world);
     const auto economy=lab_economy::encode(s);
     const auto ecology=lab_ecology::encode(s,{seed,tick,livestock::captures(s.animals),s.animals.meat_produced});
     const auto infrastructure=lab_infrastructure::encode(s);
     const auto research=lab_research_state::encode(s);
-    const auto events=annual_event::encode(s.falls,seed,tick);
+    const auto events=annual_event_component::encode(s.falls,seed,tick);
     const std::array<const Bytes*,component_count> parts={
         &world,&economy,&ecology,&infrastructure,&research,&events};
     Writer out;
@@ -116,7 +117,7 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes) {
     std::array<Bytes,component_count> parts;
     for(std::size_t i=0;i<parts.size();++i)parts[i]=take(in,lengths[i]);
     if(in.pos!=end)throw std::runtime_error("trailing full checkpoint data");
-    auto world=lab_world::decode(parts[0],context.seed,context.tick);
+    auto world=lab_biology::decode(parts[0],context.seed,context.tick);
     auto economy=lab_economy::decode(parts[1],*world);
     if(economy->cadence!=context.cadence)throw std::runtime_error("full checkpoint cadence mismatch");
     auto research=lab_research_state::decode(parts[4],*world,context.cadence);
@@ -130,7 +131,7 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes) {
     lab_research_state::install(*state,*research);
     lab_ecology::install(*state,*ecology);
     lab_infrastructure::install(*state,*infrastructure);
-    annual_event::decode(parts[5],context.seed,context.tick,state->falls);
+    annual_event_component::decode(parts[5],context.seed,context.tick,state->falls);
     auto result=std::make_unique<Snapshot>();
     result->context=context;result->state=std::move(state);
     if(!valid(*result))throw std::runtime_error("full checkpoint failed integrated validation");
