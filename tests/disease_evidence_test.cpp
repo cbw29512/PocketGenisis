@@ -115,6 +115,42 @@ int main(){
         advance_diseases(observed,true);
         disease_roll_sink=nullptr;disease_roll_sink_context=nullptr;
         check(capture.roll_size==0,"no environmental draw with only protected Watchers");
+        // A successful introduction gate can select a protected Garden child.
+        // The selection consumes its existing RNG draw, but no exposure roll.
+        std::uint64_t gate_seed=0;found=false;
+        for(std::uint64_t seed=0;seed<100000;++seed){
+            Rng rng{seed};std::uint32_t gate{},selected{},exposure{},next_gate{};
+            rng.bounded(10000,gate);rng.bounded(1,selected);
+            rng.bounded(10000,exposure);rng.bounded(10000,next_gate);
+            if(gate<5&&exposure>=2000&&next_gate>=5){gate_seed=seed;found=true;break;}
+        }
+        check(found,"missing successful gate fixture");
+        auto configure_gate=[&](World& w,bool adult){
+            setup(w);w.tick=adult?19*ticks_per_year:3600;
+            for(auto& f:w.founders) for(auto& disease:f.diseases) disease={};
+            auto& target=w.descendants[0];target.health=100;
+            for(auto& disease:target.diseases) disease={};
+            w.streams[disease_events].state=gate_seed;
+        };
+        for(bool adult:{false,true}){
+            configure_gate(observed,adult);configure_gate(control,adult);capture=Capture{};
+            disease_roll_sink_context=&capture;disease_roll_sink=Capture::receive_roll;
+            advance_diseases(observed,true);
+            disease_roll_sink=nullptr;disease_roll_sink_context=nullptr;
+            advance_diseases(control,true);
+            check(capture.roll_size==3&&!capture.overflow,"gate, selection outcome and second strain gate");
+            const auto& gate=capture.rolls[0];const auto& exposure=capture.rolls[1];
+            check(gate.kind==DiseaseRollKind::introduction_gate&&gate.success&&
+                  gate.skip==DiseaseSkipReason::none,"successful gate recorded");
+            check(exposure.kind==DiseaseRollKind::introduction_exposure&&exposure.id==3&&!exposure.success,
+                  "selected citizen exposure outcome");
+            check(adult?(exposure.skip==DiseaseSkipReason::none&&exposure.chance==2000):
+                  (exposure.skip==DiseaseSkipReason::protected_citizen&&exposure.chance==0),
+                  "failed real draw distinguished from protected target skip");
+            check(!is_ill(observed.descendants[0])&&
+                  observed.streams[disease_events].state==control.streams[disease_events].state,
+                  "rejection observer preserves disease RNG and outcome");
+        }
         std::cout<<"PASS: disease transition and roll evidence, locality and observer replay equivalence\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}

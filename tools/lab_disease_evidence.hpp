@@ -33,6 +33,16 @@ class DiseaseEvidence {
         }
         throw std::runtime_error("unknown disease roll");
     }
+    static const char* skip_name(DiseaseSkipReason reason) {
+        switch(reason){
+        case DiseaseSkipReason::none:return "";
+        case DiseaseSkipReason::protected_citizen:return "protected_citizen";
+        case DiseaseSkipReason::dead:return "dead";
+        case DiseaseSkipReason::immune:return "immune";
+        case DiseaseSkipReason::already_ill:return "already_ill";
+        }
+        throw std::runtime_error("unknown disease skip reason");
+    }
     static void collect(void* context,const DiseaseEvent& event) noexcept {
         auto& self=*static_cast<DiseaseEvidence*>(context);
         if(self.count_==capacity){self.overflow_=true;return;}
@@ -52,7 +62,7 @@ public:
     explicit DiseaseEvidence(const std::string& prefix):out_(prefix+".disease.csv"),
         roll_out_(prefix+".disease-rolls.csv"){
         roll_out_.exceptions(std::ios::badbit|std::ios::failbit);
-        roll_out_<<"tick,pixel_id,strain,roll_kind,winning_faces,total_faces,success\n";
+        roll_out_<<"tick,pixel_id,strain,roll_kind,winning_faces,total_faces,success,drawn,skip_reason\n";
         roll_out_.flush();
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,pixel_id,strain,event,x,y,immunity_pulses,infectious_contacts,health\n";
@@ -77,8 +87,10 @@ public:
         count_=0;
         for(std::size_t i=0;i<roll_count_;++i){
             const auto& r=rolls_[i];
-            roll_out_<<r.tick<<','<<r.id<<','<<r.strain<<','<<roll_name(r.kind)<<','
-                     <<r.chance<<",10000,"<<(r.success?1:0)<<'\n';
+            roll_out_<<r.tick<<','<<r.id<<','<<r.strain<<','<<roll_name(r.kind)<<',';
+            if(r.skip==DiseaseSkipReason::none)
+                roll_out_<<r.chance<<",10000,"<<(r.success?1:0)<<",1,\n";
+            else roll_out_<<",,,0,"<<skip_name(r.skip)<<'\n';
         }
         roll_count_=0;
     }

@@ -25,12 +25,15 @@ inline DiseaseSink disease_sink=nullptr;
 inline void* disease_sink_context=nullptr;
 // One record for each actual probability draw, including failures. Gate id 0
 // means no citizen has yet been selected. Chance is in ten-thousandths.
+enum class DiseaseSkipReason { none, protected_citizen, dead, immune, already_ill };
 struct DiseaseRollEvidence {
     std::uint64_t tick,id;
     std::size_t strain;
     DiseaseRollKind kind;
     unsigned chance;
     bool success;
+    // A selected but inadmissible citizen is not a probability draw.
+    DiseaseSkipReason skip{DiseaseSkipReason::none};
 };
 using DiseaseRollSink=void(*)(void*,const DiseaseRollEvidence&) noexcept;
 inline DiseaseRollSink disease_roll_sink=nullptr;
@@ -155,7 +158,17 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
             std::uint32_t selected{};w.streams[disease_events].bounded(static_cast<std::uint32_t>(n-(protect_watchers?2:0)),selected);
             if(protect_watchers) selected+=2;
             auto& c=disease_citizen(w,selected);auto& d=c.diseases[k];
-            if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&c.health&&!d.immunity&&!d.illness&&observed_disease_roll(w,exposure_risk(1,d.resistance),
+            const bool protected_target=founder_policy::protected_citizen(c,w.tick,protect_watchers);
+#ifdef PG_LAB_DISEASE_EVIDENCE
+            // Log the rejection at the actual selection point, not an invented roll.
+            const auto skip=protected_target?DiseaseSkipReason::protected_citizen:
+                !c.health?DiseaseSkipReason::dead:d.immunity?DiseaseSkipReason::immune:
+                d.illness?DiseaseSkipReason::already_ill:DiseaseSkipReason::none;
+            if(skip!=DiseaseSkipReason::none&&disease_roll_sink)
+                disease_roll_sink(disease_roll_sink_context,{w.tick,c.id,k,
+                    DiseaseRollKind::introduction_exposure,0,false,skip});
+#endif
+            if(!protected_target&&c.health&&!d.immunity&&!d.illness&&observed_disease_roll(w,exposure_risk(1,d.resistance),
                   DiseaseRollKind::introduction_exposure,k,c.id)) {
                 d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
