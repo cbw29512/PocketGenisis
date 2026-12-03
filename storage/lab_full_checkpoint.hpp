@@ -77,7 +77,14 @@ inline Bytes encode(const integrated::State& s) {
     out.field(static_cast<std::uint16_t>(descendant_capacity));
     out.field(static_cast<std::uint16_t>(history_capacity));out.field(component_count);
     out.field(seed);out.field(tick);out.field(cadence);out.field(profile_identity());
-    for(const auto* part:parts)append(out,*part);
+    std::size_t payload_size=0;
+    for(const auto* part:parts) {
+        if(part->size()>limit-payload_size)throw std::runtime_error("full checkpoint payload too large");
+        payload_size+=part->size();
+        append(out,*part);
+    }
+    if(out.bytes.size()>limit-4||payload_size>limit-out.bytes.size()-4)
+        throw std::runtime_error("full checkpoint exceeds size limit");
     for(const auto* part:parts)out.bytes.insert(out.bytes.end(),part->begin(),part->end());
     out.field(crc32(out.bytes,out.bytes.size()));
     if(out.bytes.size()>limit)throw std::runtime_error("full checkpoint exceeds size limit");
