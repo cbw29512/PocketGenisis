@@ -138,7 +138,7 @@ int main() {
         check(csv.str().find("admission_attempts")!=std::string::npos,
               "admission attempts missing from the year record");
         check(csv.str().find("research_contributors")!=std::string::npos&&
-              json.str().find("\\"research_contributors\\":")!=std::string::npos,
+              json.str().find("\"research_contributors\":")!=std::string::npos,
               "annual research contributor totals missing from statistics");
         const auto digest=genesis::lab::full_engine::world_digest(sim->state());
         {
