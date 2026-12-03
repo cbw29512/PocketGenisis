@@ -158,6 +158,10 @@ inline void pulse(const World& w,State& s,bool balanced=false,
 #ifdef PG_AQUATIC_HABITAT_PROBE
     const regional_weather::Cache weather{w.seed};
 #endif
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    const auto annual=annual_world::schedule(w.seed,annual_world::year_at(w.tick));
+    const auto annual_birth_percent=annual_world::active(annual,w.tick).fish_births;
+#endif
     for(std::size_t i=0;i<s.cells.size();++i) {
         auto& c=s.cells[i];if(!c.habitat) continue;
         // Drinking-water stock is a habitat proxy, not an extra debit.
@@ -178,8 +182,12 @@ inline void pulse(const World& w,State& s,bool balanced=false,
         c.forage-=eaten;s.forage_eaten+=eaten;
         // In the cold-season candidate breeding is dormant in winter.
         if(!cold&&w.tick%breeding==0) {
-            const auto born=std::min({wildlife::offspring_request(fed,fish_cap),
-                                     unsigned(c.forage),supported-fed});
+            auto requested=wildlife::offspring_request(fed,fish_cap);
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+            requested=std::min(fish_cap-fed,
+                annual_world::recruitment(requested,annual_birth_percent,w.tick,i,wildlife::species_count));
+#endif
+            const auto born=std::min({requested,unsigned(c.forage),supported-fed});
             c.fish+=born;c.forage-=born;s.births+=born;s.forage_eaten+=born;
         }
     }

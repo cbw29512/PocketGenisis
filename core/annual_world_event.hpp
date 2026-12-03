@@ -66,6 +66,18 @@ inline bool valid(const Event& e) noexcept {
 inline const Definition& active(const Event& e,std::uint64_t tick) noexcept {
     return e.year==year_at(tick)&&tick>=e.tick?effective(e.roll):catalog[0];
 }
+// Adjust recruitment requests only, before the caller applies actual food,
+// water, adult and habitat constraints. Fractional expected births use a
+// stable hashed remainder; no new annual event or shared RNG draw.
+inline unsigned recruitment(unsigned requested,unsigned percent,
+                            std::uint64_t tick,std::size_t tile,unsigned species) noexcept {
+    if(percent==100||!requested)return requested;
+    const auto scaled=std::uint64_t(requested)*percent;
+    Rng rounding{tick^((std::uint64_t(tile)+1)*UINT64_C(0x9e3779b97f4a7c15))^
+        ((std::uint64_t(species)+1)*UINT64_C(0xbf58476d1ce4e5b9))^UINT64_C(0x4252454544414e4e)};
+    std::uint32_t remainder{};rounding.bounded(100,remainder);
+    return static_cast<unsigned>(scaled/100+unsigned(remainder<scaled%100));
+}
 inline unsigned active_food_percent(const Event& e,std::uint64_t tick) noexcept {
     return active(e,tick).food;
 }

@@ -11,6 +11,7 @@ struct Definition {
     const char* alternate;
     unsigned food,water,wood;
     bool enabled;
+    unsigned fish_births=100,wild_births=100;
 };
 // Reserved entries cannot claim effects or produce fictional disasters.
 // Their faces resolve to ordinary conditions until the real mechanic exists.
@@ -22,8 +23,8 @@ inline constexpr std::array<Definition,62> catalog{{
     {"extended_autumn",10,Category::favorable,"The Lingering Autumn","The Golden Days",100,100,100,false},
     {"fertile_soil",9,Category::favorable,"The Generous Earth","The Richened Fields",100,100,100,false},
     {"wild_food_abundance",9,Category::favorable,"The Wild Bounty","The Green Harvest",105,100,100,true},
-    {"fish_breeding_boom",8,Category::favorable,"The Silver Waters","The Year of the Shoals",100,100,100,false},
-    {"wildlife_breeding_boom",8,Category::favorable,"The Great Awakening","The Growing Herds",100,100,100,false},
+    {"fish_breeding_boom",8,Category::favorable,"The Silver Waters","The Year of the Shoals",100,100,100,true,105,100},
+    {"wildlife_breeding_boom",8,Category::favorable,"The Great Awakening","The Growing Herds",100,100,100,true,100,105},
     {"favorable_winds",7,Category::favorable,"The Breath of the World","The Cleansing Wind",100,100,100,false},
     {"low_pests",7,Category::favorable,"The Quiet Fields","The Peaceful Harvest",100,100,100,false},
     {"groundwater_recharge",6,Category::favorable,"The Deep Waters Rise","The Gift Below",100,100,100,false},
@@ -42,8 +43,8 @@ inline constexpr std::array<Definition,62> catalog{{
     {"late_frost",12,Category::unfavorable,"The Frost's Return","The Bitter Spring",100,100,100,false},
     {"early_winter",10,Category::unfavorable,"Winter Comes Early","The Stolen Autumn",100,100,100,false},
     {"insect_infestation",10,Category::unfavorable,"The Hungry Swarm","The Crawling Tide",100,100,100,false},
-    {"poor_wildlife_breeding",9,Category::unfavorable,"The Empty Dens","The Quiet Wilds",100,100,100,false},
-    {"poor_fish_breeding",9,Category::unfavorable,"The Silent Shoals","The Empty Waters",100,100,100,false},
+    {"poor_wildlife_breeding",9,Category::unfavorable,"The Empty Dens","The Quiet Wilds",100,100,100,true,100,95},
+    {"poor_fish_breeding",9,Category::unfavorable,"The Silent Shoals","The Empty Waters",100,100,100,true,95,100},
     {"thunderstorms",8,Category::unfavorable,"The Sky's Fury","The Thunder March",100,100,100,false},
     {"flooding",8,Category::unfavorable,"The Rising Waters","The River Unbound",100,100,100,false},
     {"drought",7,Category::unfavorable,"The Thirsting Earth","The Year of Dust",95,95,100,true},

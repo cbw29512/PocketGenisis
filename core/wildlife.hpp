@@ -1,5 +1,8 @@
 #pragma once
 #include "world.hpp"
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+#include "annual_world_event.hpp"
+#endif
 #include "wildlife_breeding.hpp"
 #ifdef PG_WILDLIFE_CONDITION_PROBE
 #include "wildlife_condition.hpp"
@@ -161,10 +164,18 @@ namespace genesis::wildlife {
 // resources; predators may have a separate, slower reproduction interval.
 inline void pulse_species(WildlifeTile& tile,Tile& resources,bool breeding,
                           bool predator_breeding,Totals& out,
-                          std::uint64_t candidate_tick=0,std::size_t tile_index=0) noexcept {
+                          std::uint64_t candidate_tick=0,std::size_t tile_index=0
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+                          ,unsigned annual_birth_percent=100
+#endif
+                          ) noexcept {
     if(tile.meat) {--tile.meat;++out.spoiled;}
 #ifdef PG_WILDLIFE_BUDGET_PROBE
-    if(candidate_tick){budget::pulse(tile,resources,out,candidate_tick,tile_index);return;}
+    if(candidate_tick){budget::pulse(tile,resources,out,candidate_tick,tile_index
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+        ,annual_birth_percent
+#endif
+        );return;}
 #endif
     for(std::size_t k=0;k<species_count;++k) {
         const auto before=unsigned(tile.count[k]);
@@ -199,7 +210,13 @@ inline void pulse_species(WildlifeTile& tile,Tile& resources,bool breeding,
            ) {
             const auto requested=candidate_tick?candidate_offspring(surviving,group_limit,k):
                                  offspring_request(surviving,group_limit);
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+            const auto adjusted=std::min(group_limit-surviving,
+                annual_world::recruitment(requested,annual_birth_percent,candidate_tick,tile_index,k));
+            const auto born=feed(tile,resources,k,adjusted,out);
+#else
             const auto born=feed(tile,resources,k,requested,out);
+#endif
             tile.count[k]+=born;out.births+=born;
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
             out.by_species[k].births+=born;
@@ -277,6 +294,10 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
 #ifdef PG_WILDLIFE_ACCESS_PROBE
     if(w.tick%cadence.feeding==0)access::drinking_excursions(w,state,out);
 #endif
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    const auto annual=annual_world::schedule(w.seed,annual_world::year_at(w.tick));
+    const auto annual_birth_percent=annual_world::active(annual,w.tick).wild_births;
+#endif
     for(std::size_t i=0;i<state.tiles.size();++i) {
         auto& tile=state.tiles[i];
 #ifdef PG_HABITAT_ECOLOGY_PROBE
@@ -319,6 +340,11 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
                           w.tick%predator_interval==0,out
 #ifdef PG_WILDLIFE_BREEDING_PROBE
                           ,cadence.feeding==candidate_feeding_ticks?w.tick:0,i
+#elif defined(PG_ANNUAL_WORLD_EVENT_PROBE)
+                          ,0,i
+#endif
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+                          ,annual_birth_percent
 #endif
                           );
         } else if(tile.meat) {
