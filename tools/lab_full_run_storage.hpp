@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <sys/stat.h>
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -79,9 +80,8 @@ inline void sync_segment_contents(const fs::path& directory){
         const int fd=::open(entry.path().c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
         if(fd<0)throw storage::io_error("open evidence output for sync");
         struct stat info{};
-        if(::fstat(fd,&info)!=0||!S_ISREG(info.st_mode)){
-            const int saved=errno;::close(fd);errno=saved;throw storage::io_error("validate evidence output");
-        }
+        if(::fstat(fd,&info)!=0){const int saved=errno;::close(fd);errno=saved;throw storage::io_error("stat evidence output");}
+        if(!S_ISREG(info.st_mode)){::close(fd);throw std::runtime_error("evidence output is not a regular file");}
         if(::fsync(fd)!=0){const int saved=errno;::close(fd);errno=saved;throw storage::io_error("sync evidence output");}
         if(::close(fd)!=0)throw storage::io_error("close evidence output");
     }
