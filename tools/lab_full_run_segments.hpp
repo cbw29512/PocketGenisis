@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 namespace genesis::lab::full_engine::run_storage {
-namespace fs=std::filesystem;
 struct Segment {std::uint64_t start{},end{},peak{};};
 struct Ledger {std::uint64_t peak{2};std::vector<Segment> committed;};
 inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpoint_tick,
@@ -26,6 +25,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         const auto m=read_meta(path/"segment.meta");
         if(field(m,"schema")!=1||field(m,"requested_seed")!=seed||
            field(m,"accepted_seed")!=accepted||field(m,"cadence")!=cadence||
+           m.at("source_revision")!=source_revision()||
            field(m,"profile_identity")!=storage::lab_full_checkpoint::profile_identity())
             throw std::runtime_error("evidence segment belongs to another experiment");
         const auto status_value=m.find("status");
@@ -60,7 +60,8 @@ inline std::string segment_meta(std::uint64_t seed,std::uint64_t accepted,std::u
         std::uint64_t start,std::uint64_t end,std::uint64_t peak,const std::string& status){
     std::ostringstream out;
     out<<"schema=1\nrequested_seed="<<seed<<"\naccepted_seed="<<accepted
-       <<"\ncadence="<<cadence<<"\nprofile_identity="<<storage::lab_full_checkpoint::profile_identity()
+       <<"\ncadence="<<cadence<<"\nsource_revision="<<source_revision()
+       <<"\nprofile_identity="<<storage::lab_full_checkpoint::profile_identity()
        <<"\nstart_tick="<<start<<"\nend_tick="<<end<<"\npeak="<<peak
        <<"\nstatus="<<status<<"\nmetrics_scope=segment\n";
     return out.str();
