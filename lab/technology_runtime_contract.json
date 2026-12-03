@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "kind": "runtime_reconciliation",
+  "notes": "Current legacy rules, not new design prerequisites. No balance or runtime admission claims. All ten ordinary level benefits remain unwired.",
+  "runtime": [
+    {
+      "id": "fire",
+      "name": "Fire",
+      "catalog_id": "fire",
+      "requires": [],
+      "activation": "Fueled hearth in local reach",
+      "metric": "Cold exposure",
+      "counterweight": "Fuel and labor; thermal hazard missing",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "stone_tools",
+      "name": "Stone tools",
+      "catalog_id": "stone_tools",
+      "requires": [],
+      "activation": "Qualified worker uses a real tool",
+      "metric": "Work success",
+      "counterweight": "Material/tool production and wear; existing throughput is deterministic",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "shelter",
+      "name": "Basic shelter",
+      "catalog_id": "shelter",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation": "Occupancy of completed maintained shelter",
+      "metric": "Exposure injury",
+      "counterweight": "Construction and upkeep; exposure risk missing",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "cooking",
+      "name": "Cooking",
+      "catalog_id": "cooking",
+      "requires": [
+        "fire"
+      ],
+      "activation": "Cook actual food using local hearth and fuel",
+      "metric": "Foodborne illness",
+      "counterweight": "Food, fuel and labor; foodborne pathway missing",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "food_storage",
+      "name": "Food storage",
+      "catalog_id": "food_storage",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation": "Deposit into and withdraw from usable local store",
+      "metric": "Spoilage",
+      "counterweight": "Capacity, expiry and labor; catalog cordage route not reconciled",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "farming",
+      "name": "Farming",
+      "catalog_id": "farming",
+      "requires": [
+        "stone_tools",
+        "food_storage"
+      ],
+      "activation": "Actual planted, tended, harvested field",
+      "metric": "Crop establishment and harvest",
+      "counterweight": "Seed, water, soil and labor; domestication chain absent",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "irrigation",
+      "name": "Irrigation",
+      "catalog_id": "irrigation",
+      "requires": [
+        "farming"
+      ],
+      "activation": "Move conserved water through usable infrastructure",
+      "metric": "Water stress",
+      "counterweight": "Water source, flow and upkeep; existing drought calculation deterministic",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "husbandry",
+      "name": "Animal husbandry",
+      "catalog_id": "husbandry",
+      "requires": [
+        "farming"
+      ],
+      "activation": "Feed and maintain an actual local herd",
+      "metric": "Herd reproduction",
+      "counterweight": "Feed, water, labor and animal population; taming chain not reconciled",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "soil_amendment",
+      "name": "Soil amendment",
+      "catalog_id": "soil_amendment",
+      "requires": [
+        "farming",
+        "husbandry"
+      ],
+      "activation": "Apply actual organic matter to local field",
+      "metric": "Poor-soil crop failure",
+      "counterweight": "Material and labor; soil observation chain absent",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "heat_drying",
+      "name": "Heat-assisted drying",
+      "catalog_id": "drying",
+      "requires": [
+        "fire",
+        "food_storage"
+      ],
+      "activation": "Preserve real food using heat and fuel",
+      "metric": "Preserved-food spoilage",
+      "counterweight": "Fuel, capacity, time and expiry; related catalog capability not equivalent",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    }
+  ]
+}
