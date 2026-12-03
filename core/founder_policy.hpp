@@ -28,6 +28,21 @@ inline bool protected_child(const Citizen& c,std::uint64_t tick) noexcept {
 inline bool protected_citizen(const Citizen& c,std::uint64_t tick,bool enabled) noexcept {
     return enabled&&(is_founder(c.id)||protected_child(c,tick));
 }
+// Shared definition of reproductive future: temporary deprivation is
+// not extinction. Stop as soon as the requested threshold is reached.
+inline std::size_t reproductive_candidates(const World& w,
+        std::size_t limit=descendant_capacity) noexcept {
+    std::size_t count=0;
+    for(std::size_t i=0;i<w.descendant_count&&count<limit;++i){
+        const auto& c=w.descendants[i];
+        if(c.health&&c.birth_tick<=w.tick&&life_stage(c,w.tick)<LifeStage::elder)
+            ++count;
+    }
+    return count;
+}
+inline bool has_reproductive_future(const World& w) noexcept {
+    return reproductive_candidates(w,2)>=2;
+}
 enum class Phase : std::uint8_t { founding, observing, repopulating };
 // Explicit sanctuary state; footprint and viability thresholds are not
 // selected here. This is not yet a persistent codec or tick policy.
