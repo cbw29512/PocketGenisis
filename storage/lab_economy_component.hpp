@@ -15,6 +15,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,world_step::persistable_rules_id);
     h=identity_mix(h,agriculture::seed_cost);h=identity_mix(h,agriculture::harvest_yield);
     h=identity_mix(h,agriculture::stock_cap);h=identity_mix(h,agriculture::work_interval);
+    h=identity_mix(h,static_cast<unsigned>(agriculture::tending_radius));
     h=identity_mix(h,soil::capacity);h=identity_mix(h,soil::plant_cost);
     h=identity_mix(h,soil::minimum_to_plant);h=identity_mix(h,soil::recovery_interval);
     h=identity_mix(h,irrigation::rate);h=identity_mix(h,irrigation::interval);
@@ -22,6 +23,8 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,livestock::supply_target);h=identity_mix(h,livestock::supply_batch);
     h=identity_mix(h,livestock::supply_reserve);h=identity_mix(h,livestock::fodder_capacity);
     h=identity_mix(h,livestock::winter_feed_pulses);
+    h=identity_mix(h,static_cast<unsigned>(livestock::species[0]));
+    h=identity_mix(h,static_cast<unsigned>(livestock::species[1]));
     h=identity_mix(h,manure::capacity);h=identity_mix(h,manure::carry_capacity);
     h=identity_mix(h,manure::nutrient_value);
     h=identity_mix(h,world_admission::max_attempts);
@@ -29,6 +32,8 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,world_admission::min_mineral_units);
     h=identity_mix(h,world_admission::min_species_groups);
     h=identity_mix(h,world_admission::min_fish_tiles);
+    h=identity_mix(h,2); // founding region-grid dimension
+    h=identity_mix(h,8); // minimum occupied tiles per founding region
     h=identity_mix(h,construction::field_count);
     h=identity_mix(h,wildlife::species_count);
     h=identity_mix(h,static_cast<unsigned>(terrain_resources::Mineral::count));
