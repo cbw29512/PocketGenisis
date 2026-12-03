@@ -1,8 +1,13 @@
 #pragma once
+#include "lab_full_profile.hpp"
+#include "lab_full_run_storage.hpp"
 #include "lab_full_food_watch.hpp"
-#include "lab_evidence.hpp"
 #include "lab_full_statistics.hpp"
+#include "lab_evidence.hpp"
 #include <fstream>
+#include <filesystem>
+#include <sstream>
+#include <string>
 #include <chrono>
 #include <sys/resource.h>
 namespace genesis::lab::full_engine {
@@ -37,7 +42,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,std::uint64_t reque
                  <<" elapsed_ms="<<elapsed<<" peak_rss_kb="<<peak_rss_kb()<<'\n';
     };
     json<<'[';emit("start");
-    bool stopped=false;std::string status="checkpoint";
+    std::string status="checkpoint";
     while(sim.state().world.tick<target){
         const auto lots_before=sim.state().reserve.lots;
         if(!world_step::step(sim,cadence))throw std::runtime_error("simulation step failed at "+std::to_string(sim.state().world.tick));
@@ -57,7 +62,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,std::uint64_t reque
             std::chrono::steady_clock::now()-year_began).count());
         evidence.snapshot(state);
         status=capped?"capacity_stop":at_target?"complete":"year";
-        emit(status.c_str());stopped=capped;break;
+        emit(status.c_str());break;
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
     return {sim.state().world.tick,peak,status};
