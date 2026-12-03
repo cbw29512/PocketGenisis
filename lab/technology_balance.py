@@ -11,7 +11,7 @@ LOG = logging.getLogger("technology-balance")
 
 def validate_balance(catalog, contract, statistics_source=None):
     if statistics_source is None:
-        statistics_source = (ROOT / "tools/lab_full_statistics.hpp").read_text()
+        statistics_source = (ROOT / "tools/lab_full_statistics_capture_detail.hpp").read_text()
     # Existing readouts are context only, not verified technology attribution.
     observed = {before or after for before, after in re.findall(
         r"(?:\+\+\s*row\.(\w+)|\brow\.(\w+)\s*(?:\+=|=(?!=)|\+\+))", statistics_source)}
@@ -69,7 +69,7 @@ def validate_balance(catalog, contract, statistics_source=None):
 def load_balance(root=ROOT):
     return validate_balance(json.loads((root / "lab/technology_catalog.json").read_text()),
                             json.loads((root / "lab/technology_balance_contract.json").read_text()),
-                            (root / "tools/lab_full_statistics.hpp").read_text())
+                            (root / "tools/lab_full_statistics_capture_detail.hpp").read_text())
 
 
 if __name__ == "__main__":
