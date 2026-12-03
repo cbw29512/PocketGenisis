@@ -74,6 +74,29 @@ int main() {
         check(genesis::integrated::valid(sim->state()),"state invariant failed");
         const auto row=genesis::lab::full_engine::capture(
             sim->state(),1,0,sim->state().world.descendant_count+2,cadence,"year");
+        // A current-year community contributor total must reach both the
+        // year summary and the per-technology research ledger.
+        auto contributor_sample=std::make_unique<genesis::integrated::State>(sim->state());
+        auto& community=contributor_sample->knowledge.communities[0];
+        community.id=1;
+        community.contributors_year=contributor_sample->world.tick/
+            genesis::discovery::normal_cadence+1;
+        community.contributors=3;
+        contributor_sample->knowledge.community_count=1;
+        auto& annual_fire=community.annual[genesis::discovery::fire];
+        annual_fire.checked=true;
+        annual_fire.attempts=1;
+        annual_fire.failures=1;
+        annual_fire.configured_ppm=700000;
+        annual_fire.effective_ppm=707000;
+        const auto contributor_row=genesis::lab::full_engine::capture(
+            *contributor_sample,1,0,contributor_sample->world.descendant_count+2,cadence,"year");
+        check(contributor_row.research_contributors==3,
+              "current-year community contributors missing from the year summary");
+        std::ostringstream contributor_rows;
+        genesis::lab::full_engine::write_research_rows(contributor_rows,*contributor_sample,0);
+        check(contributor_rows.str().find(",1,3\n")!=std::string::npos,
+              "community contributor total missing from per-technology research output");
         const auto& w=sim->state().world;
         const auto& knowledge=sim->state().knowledge;
         check(row.accepted_seed==w.seed,"accepted seed drifted");
@@ -108,8 +131,9 @@ int main() {
         std::ostringstream research_header;
         genesis::lab::full_engine::write_research_header(research_header);
         check(research_header.str().find("configured_ppm")!=std::string::npos&&
-              research_header.str().find("effective_ppm")!=std::string::npos,
-              "research exposure columns were not recorded");
+              research_header.str().find("effective_ppm")!=std::string::npos&&
+              research_header.str().find("contributors")!=std::string::npos,
+              "research exposure or contributor columns were not recorded");
         std::ostringstream gaps;
         genesis::lab::full_engine::write_accounting_gaps(gaps);
         const auto gap_text=gaps.str();
@@ -136,6 +160,9 @@ int main() {
               "wall-clock time leaked into the deterministic record");
         check(csv.str().find("admission_attempts")!=std::string::npos,
               "admission attempts missing from the year record");
+        check(csv.str().find("research_contributors")!=std::string::npos&&
+              json.str().find("\"research_contributors\":")!=std::string::npos,
+              "annual research contributor totals missing from statistics");
         const auto digest=genesis::lab::full_engine::world_digest(sim->state());
         {
             auto again=std::make_unique<genesis::integrated::Simulation>();
