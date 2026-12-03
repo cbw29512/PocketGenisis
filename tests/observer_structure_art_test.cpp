@@ -1,6 +1,7 @@
 #include "../benchmarks/elecrow/observer_structure_art.hpp"
 #include <array>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -55,13 +56,32 @@ int main() {
         check(structure_progress_pixels(construction::Stage::building,20,0)==0,
               "invalid zero-work blueprints do not divide by zero");
 
-        unsigned ruin_gaps=0;
-        for(unsigned y=0;y<7;++y)for(unsigned x=0;x<8;++x) {
-            check(structure_ruin_gap(3,x,y)==structure_ruin_gap(3,x,y),
+        for(unsigned slot=0;slot<construction::site_count;++slot) {
+            const auto art=structure_art(construction::kind_at(slot));
+            unsigned original=0,surviving=0;
+            for(unsigned y=0;y<7;++y)for(unsigned x=0;x<8;++x) {
+                if(!structure_has_pixel(art,x,y))continue;
+                ++original;
+                if(!structure_ruin_gap(slot,x,y))++surviving;
+            }
+            check(structure_ruin_gap(slot,2,3)==structure_ruin_gap(slot,2,3),
                   "ruin damage is deterministic");
-            ruin_gaps+=structure_ruin_gap(3,x,y);
+            check(surviving>0&&surviving<original,
+                  "each abandoned structure retains a visibly broken silhouette");
         }
-        check(ruin_gaps>0&&ruin_gaps<56,"abandoned structure mask leaves visible ruins");
+
+        auto state=std::make_unique<integrated::State>();
+        state->sites.sites[0].stage=construction::Stage::complete;
+        state->sites.sites[0].tile=77;
+        state->sites.sites[1].stage=construction::Stage::abandoned;
+        state->sites.sites[1].tile=88;
+        check(structure_slot_at(*state,77)==0&&structure_slot_at(*state,88)==1,
+              "tile inspection resolves actual structure slots");
+        check(structure_slot_at(*state,99)==-1,
+              "tiles without construction do not invent a structure");
+        state->sites.sites[0].stage=construction::Stage::empty;
+        check(structure_slot_at(*state,77)==-1,
+              "empty construction slots are not rendered");
 
         check(std::string(structure_stage_label(construction::Stage::building))=="Building",
               "construction stage label is exposed");
