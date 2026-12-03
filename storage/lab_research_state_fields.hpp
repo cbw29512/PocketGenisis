@@ -22,6 +22,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     hash=mix_identity(hash,discovery::stall_limit);
     hash=mix_identity(hash,probability::faces);hash=mix_identity(hash,probability::full);
     hash=mix_identity(hash,annual_research::ppm_per_success);
+    hash=mix_identity(hash,discovery::contributor_policy_version);
     for(const auto& rule:discovery::rules) {
         hash=mix_identity(hash,rule.prerequisites);hash=mix_identity(hash,rule.wood);
         hash=mix_identity(hash,rule.stone);hash=mix_identity(hash,rule.food);
@@ -78,12 +79,15 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& first:s.first){io.field(first.tick);io.field(first.founder);}
     count(io,s.community_count);count(io,s.holder_count);count(io,s.experiment_count);
     for(std::uint32_t i=0;i<s.community_count;++i){
-        auto& community=s.communities[i];io.field(community.id);
+        auto& community=s.communities[i];
+        io.field(community.id);io.field(community.contributors_year);
+        io.field(community.contributors);
         for(auto& annual:community.annual)annual_fields(io,annual);
     }
     for(std::uint32_t i=0;i<s.holder_count;++i){
         auto& holder=s.holders[i];
         io.field(holder.id);io.field(holder.known);io.field(holder.community);
+        io.field(holder.contributed_year);
     }
     for(std::uint32_t i=0;i<s.experiment_count;++i)experiment_fields(io,s.experiments[i]);
 }
