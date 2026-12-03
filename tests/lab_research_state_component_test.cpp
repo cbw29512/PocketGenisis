@@ -52,6 +52,15 @@ int main(){
             ++world->tick;
             d::advance(*world,*state,d::probe_cadence);
         }
+        // Persist one distinct contributor in each cooperating community.
+        const auto contributor_year=world->tick/d::normal_cadence+1;
+        for(std::uint32_t i=0;i<state->holder_count;++i) {
+            auto& holder=state->holders[i];
+            holder.contributed_year=contributor_year;
+            auto& community=state->communities[holder.community];
+            community.contributors_year=contributor_year;
+            community.contributors=1;
+        }
         // Add one completed annual result alongside the two active experiments.
         const auto first=state->experiments[0];
         const auto other=first.tech==d::fire?d::stone_tools:d::fire;
@@ -81,6 +90,12 @@ int main(){
         check(c::encode(*world,restored->knowledge,d::probe_cadence)==bytes,"research state did not round-trip exactly");
         check(restored->knowledge.experiment_count==2&&restored->knowledge.community_count==2,
               "active experiments or communities were omitted");
+        for(std::uint32_t i=0;i<restored->knowledge.holder_count;++i) {
+            const auto& holder=restored->knowledge.holders[i];
+            check(holder.contributed_year==contributor_year&&
+                  restored->knowledge.communities[holder.community].contributors==1,
+                  "annual contributor identity or total was omitted");
+        }
         check(restored->knowledge.communities[first.community].annual[other].advances==1,
               "annual research counters were omitted");
         check(restored->knowledge.first[other].founder==first.researcher,
@@ -117,6 +132,10 @@ int main(){
         malformed=std::make_unique<d::State>(*state);
         malformed->excluded_worker=3;
         rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},"transient worker lease crossed checkpoint boundary");
+        malformed=std::make_unique<d::State>(*state);
+        malformed->known[0]=d::tech_bit(d::fire);
+        rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},
+                "watcher founder retained mortal research knowledge");
         // Resume from the decoded component and compare every research decision.
         auto left_world=std::make_unique<World>(*world);
         auto right_world=std::make_unique<World>(*world);
