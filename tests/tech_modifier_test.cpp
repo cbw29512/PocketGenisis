@@ -81,9 +81,12 @@ int main() {
         check(relevant.effective_ppm<unrelated.effective_ppm,"counterweight did not lower the relevant chance");
 
         discovery::State levels{};
-        levels.annual[0][0].level=5;
-        levels.annual[1][0].level=1;
-        levels.annual[0][1].level=0;
+        levels.community_count=2;
+        levels.communities[0].id=1;
+        levels.communities[1].id=2;
+        levels.communities[0].annual[0].level=5;
+        levels.communities[1].annual[0].level=1;
+        levels.communities[0].annual[1].level=0;
         check(discovery::retained_upgrades(levels)==4,"retained upgrades must count only levels above 1");
         levels.successes=3;levels.failures=2;
         check(discovery::completed_research_labor(levels)==5u*discovery::work_required,

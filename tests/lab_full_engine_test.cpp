@@ -99,8 +99,12 @@ int main() {
         const auto streams=sim->state().world.streams;
         std::ostringstream research_out;
         genesis::lab::full_engine::write_research_rows(research_out,sim->state(),0);
-        check(research_out.str().find("annual_research")!=std::string::npos,
-              "research exposure was not recorded");
+        check(research_out.str().empty(),"founding has no community research to record");
+        std::ostringstream research_header;
+        genesis::lab::full_engine::write_research_header(research_header);
+        check(research_header.str().find("configured_ppm")!=std::string::npos&&
+              research_header.str().find("effective_ppm")!=std::string::npos,
+              "research exposure columns were not recorded");
         for(unsigned i=0;i<streams.size();++i)
             check(sim->state().world.streams[i].state==streams[i].state,
                   "statistics consumed the simulation RNG");

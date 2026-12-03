@@ -7,8 +7,13 @@ namespace genesis::livestock {
 inline bool seek_work(const World& w,const discovery::State& knowledge,
                       const construction::State& sites,const wildlife::Wildlife& wild,
                       const State& s,Citizen& c,bool winter_reserve=false) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(!ready_pen(w,sites)||!founder_policy::may_work(c,w.tick+1)||!discovery::available(c)||
+       c.hunger>8||c.thirst>8||!discovery::actor_knows(knowledge,c,discovery::husbandry)) return false;
+#else
     if(!ready_pen(w,sites)||!is_founder(c)||!discovery::available(c)||
        c.hunger>8||c.thirst>8||!(knowledge.known[c.id-1]&discovery::tech_bit(discovery::husbandry))) return false;
+#endif
     const auto pen=sites.sites[construction::enclosure].tile;
     const int px=pen%width,py=pen/width;
     constexpr int dx[]={0,-1,1,0,0},dy[]={0,0,0,-1,1};

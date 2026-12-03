@@ -8,6 +8,29 @@ struct ReserveWork {
     const State& sites;
     std::uint64_t cadence;
     bool operator()(const World& w,const Citizen& c) const noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+        // Research and an admitted build share this citizen's one work action.
+        if(founder_policy::is_mortal(c.id)) {
+            const auto k=active(sites);
+            if(k>=0) {
+                const auto& job=sites.sites[unsigned(k)];
+                return job.builder==c.id&&discovery::available(c)&&job.tile==location(c);
+            }
+            if(discovery::ReserveWork{research,cadence}(w,c)) return true;
+            if(research.job.active) return false;
+            if(!founder_policy::may_work(c,w.tick+1)||!discovery::available(c)||sites.pending_builder) return false;
+            if(!discovery::holder_at(research,c.id)) return false;
+#ifdef PG_LIVESTOCK_PROBE
+            for(unsigned j=0;j<site_count;++j) if(can_resume_at(w,research,sites,0,j,c)) {
+                sites.pending_builder=c.id;sites.pending_slot=static_cast<std::uint16_t>(j);return true;
+            }
+#endif
+            for(unsigned j=0;j<site_count;++j) if(can_start_at(w,research,sites,0,j,c)) {
+                sites.pending_builder=c.id;sites.pending_slot=static_cast<std::uint16_t>(j);return true;
+            }
+            return false;
+        }
+#endif
         if(c.id<1||c.id>2||!discovery::available(c)) return false;
         const unsigned owner=static_cast<unsigned>(c.id-1);
         const auto k=active(sites);
@@ -25,11 +48,19 @@ struct ReserveWork {
 // Keep this shared between the direct construction tick and later economic
 // policies; neither may teleport a builder or increment labor while moving.
 inline bool return_to_project(const World& w,const State& sites,Citizen& c) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(!founder_policy::may_work(c,w.tick)||!discovery::available(c)||c.hunger>8||c.thirst>8) return false;
+#else
     if(!is_founder(c)||!discovery::available(c)||c.hunger>8||c.thirst>8) return false;
+#endif
     const auto k=active(sites);
     if(k<0) return false;
     const auto& job=sites.sites[unsigned(k)];
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(job.builder!=c.id||job.tile>=w.tiles.size()||job.tile==location(c)) return false;
+#else
     if(job.owner!=c.id-1||job.tile>=w.tiles.size()||job.tile==location(c)) return false;
+#endif
     move_toward(c,job.tile%width,job.tile/width);return true;
 }
 #ifdef PG_LIVESTOCK_PROBE
@@ -55,6 +86,7 @@ inline bool step_with_policy(World& w,discovery::State& research,State& sites,Pr
         re=discovery::advance(w,research,cadence);
         if(!researching&&!research.job.active&&re.kind==discovery::EventKind::none)
             ce=advance(w,research,sites);
+        else discard_pending(sites);
     }
     return true;
 }

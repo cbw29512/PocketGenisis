@@ -16,6 +16,7 @@
 #include "shelter_condition.hpp"
 #endif
 #include "world_step.hpp"
+#include "founder_policy.hpp"
 namespace genesis::integrated { class Simulation; }
 namespace genesis::world_step {
 template<class Validate>
@@ -152,12 +153,19 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     const auto& k=s.knowledge;
     constexpr unsigned mask=(1u<<discovery::tech_count)-1u;
     if((k.known[0]&~mask)||(k.known[1]&~mask)||
-       k.job.owner>=2||k.job.tech>=discovery::tech_count||
+       k.job.tech>=discovery::tech_count||
        k.job.work>discovery::work_required||
        (k.job.active&&k.job.work>=discovery::work_required)||
        k.job.last_work_tick>tick||k.last_opportunity>tick||k.last_teaching>tick||
        k.attempts!=k.successes+k.failures+k.abandoned+unsigned(k.job.active)) return false;
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(k.job.owner!=0||!discovery::records_valid(s.world,k)) return false;
+    for(const auto& r:k.first)
+        if((r.founder&&!founder_policy::is_mortal(r.founder))||r.tick>tick||bool(r.tick)!=bool(r.founder)) return false;
+#else
+    if(k.job.owner>=2) return false;
     for(const auto& r:k.first) if(r.founder>2||r.tick>tick||bool(r.tick)!=bool(r.founder)) return false;
+#endif
     unsigned building=0;
     for(unsigned i=0;i<construction::site_count;++i) {
         const auto& site=s.sites.sites[i];
@@ -168,6 +176,13 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
         building+=site.stage==construction::Stage::building;
         if(site.stage==construction::Stage::building&&
            site.work>=construction::blueprints[construction::kind_at(i)].work) return false;
+#ifdef PG_D1000_RESEARCH_PROBE
+        if(site.builder&&(!founder_policy::is_mortal(site.builder)||
+           site.stage!=construction::Stage::building||!live_citizen(s.world,site.builder))) return false;
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+        if(!construction::tools::valid(site.implement)) return false;
+#endif
+#endif
     }
     if(building>1||s.water.last_transfer>tick||s.animals.last_pulse>tick||
        s.fish.last_pulse>tick) return false;

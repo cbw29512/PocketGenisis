@@ -81,6 +81,9 @@ inline bool maintain(World& w,const discovery::State& knowledge,
     }
     if(!repair(w,knowledge,sites,slot,worker,conditions[slot]))return false;
     upkeep.last_worker[slot]=worker.id;
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(worker.id>=3) worker.maintenance_learned=1;
+#endif
     worker.action=Action::maintain;
     accept_responsibility(w,knowledge,sites,conditions,upkeep.roles,slot,worker);
     return true;

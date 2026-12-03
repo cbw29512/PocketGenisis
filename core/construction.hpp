@@ -37,6 +37,13 @@ struct Site {
     std::uint16_t tile{};
     std::uint8_t owner{},work{};
     std::uint64_t started{},finished{},last_work{};
+#ifdef PG_D1000_RESEARCH_PROBE
+    // The founder owner slot cannot store a mortal id. Empty means a founder job.
+    std::uint64_t builder{};
+#ifdef PG_STONE_TOOL_BENEFIT_PROBE
+    tools::Tool implement{};
+#endif
+#endif
 };
 // Isolated capacity extension: existing profiles retain their original layout.
 #ifdef PG_HOUSING_PROBE
@@ -66,6 +73,11 @@ struct State {
     std::array<Site,site_count> sites{};
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
     std::array<tools::Tool,2> implements{};
+#endif
+#ifdef PG_D1000_RESEARCH_PROBE
+    // Set by the occupation pass and consumed by advance on the same tick.
+    mutable std::uint64_t pending_builder{};
+    mutable std::uint16_t pending_slot{0xFFFF};
 #endif
 };
 inline unsigned completed_huts(const State& s) noexcept {
@@ -155,18 +167,33 @@ inline bool site_needed_at(const World& w,const State& s,unsigned k,const Citize
 // Evaluate the exact admission rule at a prospective location without moving a citizen.
 inline bool can_start_at(const World& w,const discovery::State& research,const State& s,
                          unsigned owner,unsigned k,const Citizen& c) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(!founder_policy::may_work(c,w.tick)||!site_needed_at(w,s,k,c)) return false;
+    (void)owner;
+#else
     if(owner>=w.founders.size()||!site_needed_at(w,s,k,c)) return false;
+#endif
     const auto& bp=blueprints[kind_at(k)];
     const auto tile=location(c);const auto& stock=w.tiles[tile];
     return s.sites[k].stage==Stage::empty&&!occupied(s,tile)&&
-        discovery::available(c)&&(research.known[owner]&discovery::tech_bit(bp.knowledge))&&
+        discovery::available(c)&&
+#ifdef PG_D1000_RESEARCH_PROBE
+        discovery::actor_knows(research,c,bp.knowledge)&&
+#else
+        (research.known[owner]&discovery::tech_bit(bp.knowledge))&&
+#endif
         stock.wood>=bp.wood&&stock.stone>=bp.stone;
 }
 #ifdef PG_LIVESTOCK_PROBE
 inline constexpr std::uint64_t resume_cooldown=600;
 inline bool can_resume_at(const World& w,const discovery::State& research,const State& s,
                           unsigned owner,unsigned k,const Citizen& c) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(!founder_policy::may_work(c,w.tick)||k>=site_count||active(s)>=0||research.job.active) return false;
+    (void)owner;
+#else
     if(owner>=w.founders.size()||k>=site_count||active(s)>=0||research.job.active) return false;
+#endif
     const auto& site=s.sites[k];const auto& bp=blueprints[kind_at(k)];
     // Only genuine, unfinished paid projects may resume. Empty records,
     // completed structures and abandoned test placeholders cannot qualify.
@@ -174,7 +201,11 @@ inline bool can_resume_at(const World& w,const discovery::State& research,const 
        site.finished<site.last_work||site.finished>w.tick||w.tick-site.finished<resume_cooldown||
        site.tile>=w.tiles.size()||site.work>=bp.work||c.x>=width||c.y>=height||
        location(c)!=site.tile||!discovery::available(c)||
+#ifdef PG_D1000_RESEARCH_PROBE
+       !discovery::actor_knows(research,c,bp.knowledge)) return false;
+#else
        !(research.known[owner]&discovery::tech_bit(bp.knowledge))) return false;
+#endif
     const auto& stock=w.tiles[site.tile];
     return stock.food>=12&&stock.water>=12&&site_needed_at(w,s,k,c);
 }
@@ -190,27 +221,56 @@ inline Event advance(World& w,const discovery::State& research,State& s) noexcep
     if(!w.tick) return {};
     const auto k=active(s);
     if(k>=0) {
-        auto& site=s.sites[k];const auto& c=w.founders[site.owner];
+        auto& site=s.sites[k];
+#ifdef PG_D1000_RESEARCH_PROBE
+        s.pending_builder=0;s.pending_slot=0xFFFF;
+        const Citizen* actor=site.builder?discovery::find_mortal(w,site.builder):&w.founders[site.owner];
+        if(!actor) {
+            site.stage=Stage::abandoned;site.finished=w.tick;site.builder=0;
+            return {EventKind::abandoned,static_cast<std::uint8_t>(kind_at(unsigned(k))),site.tile,0};
+        }
+        const auto& c=*actor;
+#else
+        const auto& c=w.founders[site.owner];
+#endif
         if(discovery::available(c)&&location(c)==site.tile) {
             site.last_work=w.tick;
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
             const auto required=blueprints[kind_at(unsigned(k))].work;
-            const auto units=tools::work(s.implements[site.owner],w.tiles[site.tile].stone,
-                site.work,required,(research.known[site.owner]&discovery::tech_bit(discovery::stone_tools))!=0);
+#ifdef PG_D1000_RESEARCH_PROBE
+            auto& tool=site.builder?site.implement:s.implements[site.owner];
+            const bool stone=site.builder?discovery::actor_knows(research,c,discovery::stone_tools)
+                :(research.known[site.owner]&discovery::tech_bit(discovery::stone_tools))!=0;
+#else
+            auto& tool=s.implements[site.owner];
+            const bool stone=(research.known[site.owner]&discovery::tech_bit(discovery::stone_tools))!=0;
+#endif
+            const auto units=tools::work(tool,w.tiles[site.tile].stone,site.work,required,stone);
             site.work=static_cast<std::uint8_t>(site.work+units);
             if(site.work==required) {
 #else
             if(++site.work==blueprints[kind_at(unsigned(k))].work) {
 #endif
                 site.stage=Stage::complete;site.finished=w.tick;
+#ifdef PG_D1000_RESEARCH_PROBE
+                site.builder=0;
+#endif
                 return {EventKind::completed,static_cast<std::uint8_t>(kind_at(unsigned(k))),site.tile,c.id};
             }
         } else if(w.tick-site.last_work>=600) {
             site.stage=Stage::abandoned;site.finished=w.tick;
+#ifdef PG_D1000_RESEARCH_PROBE
+            site.builder=0;
+#endif
             return {EventKind::abandoned,static_cast<std::uint8_t>(kind_at(unsigned(k))),site.tile,c.id};
         }
         return {};
     }
+#ifdef PG_D1000_RESEARCH_PROBE
+    const auto pending_id=s.pending_builder;
+    const auto pending_slot=s.pending_slot;
+    s.pending_builder=0;s.pending_slot=0xFFFF;
+#endif
 #ifdef PG_LIVESTOCK_PROBE
     // Prefer finishing paid work over starting a new project. A different
     // qualified local founder can take responsibility without buying it twice.
@@ -231,6 +291,35 @@ inline Event advance(World& w,const discovery::State& research,State& s) noexcep
         s.sites[j]={Stage::building,tile,static_cast<std::uint8_t>(i),0,w.tick,0,w.tick};
         return {EventKind::started,static_cast<std::uint8_t>(kind_at(j)),tile,w.founders[i].id};
     }
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(pending_id&&pending_slot<site_count) {
+        auto* mortal=discovery::find_mortal(w,pending_id);
+#ifdef PG_LIVESTOCK_PROBE
+        if(mortal&&can_resume_at(w,research,s,0,pending_slot,*mortal)) {
+            auto& site=s.sites[pending_slot];
+            site.owner=0;site.stage=Stage::building;site.finished=0;site.last_work=w.tick;
+            site.builder=pending_id;
+            return {EventKind::resumed,static_cast<std::uint8_t>(kind_at(pending_slot)),site.tile,pending_id};
+        }
+#endif
+        if(mortal&&can_start_at(w,research,s,0,pending_slot,*mortal)) {
+            const auto tile=location(*mortal);auto& stock=w.tiles[tile];
+            const auto& bp=blueprints[kind_at(pending_slot)];
+            stock.wood=static_cast<std::uint16_t>(stock.wood-bp.wood);
+            stock.stone=static_cast<std::uint16_t>(stock.stone-bp.stone);
+            s.sites[pending_slot]={Stage::building,tile,0,0,w.tick,0,w.tick};
+            s.sites[pending_slot].builder=pending_id;
+            return {EventKind::started,static_cast<std::uint8_t>(kind_at(pending_slot)),tile,pending_id};
+        }
+    }
+#endif
     return {};
+}
+inline void discard_pending(State& s) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    s.pending_builder=0;s.pending_slot=0xFFFF;
+#else
+    (void)s;
+#endif
 }
 }

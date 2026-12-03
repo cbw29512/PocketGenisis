@@ -114,10 +114,16 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         re=discovery::advance(w,research,cadence);
         if(!researching&&!research.job.active&&re.kind==discovery::EventKind::none)
             ce=construction::advance(w,research,sites);
+        else construction::discard_pending(sites);
     }
     if(!busy&&!research.job.active&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none) {
+#ifdef PG_D1000_RESEARCH_PROBE
+        for(std::size_t i=0;i<w.descendant_count;++i)
+            if(storage::deposit(w,sites,reserve,w.descendants[i],&research)) break;
+#else
         for(auto& founder:w.founders) if(storage::deposit(w,sites,reserve,founder,&research)) break;
+#endif
     }
     storage::spoil(w.tick,reserve);
 #ifdef PG_RESERVE_GOAL_PROBE
@@ -142,13 +148,18 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     mark_development(w,sites,wild);
     if(policy.handler&&!policy.chosen&&!busy&&!research.job.active&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)
-        work(w,research,sites,wild,animals,w.founders[policy.handler-1],true);
+        if(const auto slot=live_slot(w,policy.handler);slot<live_capacity) {
+            auto& handler=slot<2?w.founders[slot]:w.descendants[slot-2];
+            work(w,research,sites,wild,animals,handler,true);
+        }
 #ifdef PG_MANURE_PROBE
     if(policy.soil_worker&&!policy.handler&&!policy.chosen&&!busy&&
        !research.job.active&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)
-        manure::work(w,research,sites,farms,animals.organic,
-                     w.founders[policy.soil_worker-1],policy.soil_task);
+        if(const auto slot=live_slot(w,policy.soil_worker);slot<live_capacity) {
+            auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
+            manure::work(w,research,sites,farms,animals.organic,worker,policy.soil_task);
+        }
 #endif
     pulse(w,sites,animals,wildlife::sustainable_candidate,true);
     wildlife::advance(w,wild,ecology,wildlife::predator_candidate,false

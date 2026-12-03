@@ -60,8 +60,13 @@ enum class Task : std::uint8_t {none,capture,harvest,supply_food,supply_water,st
 struct Choice {Task task{};unsigned group{};};
 inline Choice choose(const World& w,const discovery::State& knowledge,const construction::State& sites,
                      const wildlife::Wildlife& wild,const State& s,const Citizen& c,bool winter_reserve=false) noexcept {
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(!ready_pen(w,sites)||!founder_policy::may_work(c,w.tick)||!discovery::available(c)||
+       !discovery::actor_knows(knowledge,c,discovery::husbandry)) return {};
+#else
     if(!ready_pen(w,sites)||!is_founder(c)||!discovery::available(c)||
        !(knowledge.known[c.id-1]&discovery::tech_bit(discovery::husbandry))) return {};
+#endif
     const auto pen=sites.sites[construction::enclosure].tile;
     const auto tile=construction::location(c);
     if(tile>=w.tiles.size()) return {};

@@ -36,6 +36,8 @@ struct YearRow {
     std::uint16_t rules_id{};
     std::uint64_t mechanic_bits{};
     std::uint64_t first_discoveries{},upgrades{},research_labor_completed{};
+    std::uint64_t rediscoveries{},losses{},teachings{},abandoned_labor{};
+    std::uint64_t material_wood{},material_stone{},material_food{};
     const char* status{};
     const char* capacity_limit{};
 };
@@ -105,13 +107,20 @@ inline YearRow capture(const integrated::State& state,std::uint64_t requested,st
     row.first_discoveries=row.discoveries;
     row.upgrades=discovery::retained_upgrades(state.knowledge);
     row.research_labor_completed=discovery::completed_research_labor(state.knowledge);
+    row.rediscoveries=state.knowledge.rediscoveries;
+    row.losses=state.knowledge.losses;
+    row.teachings=state.knowledge.teachings;
+    row.abandoned_labor=state.knowledge.abandoned_labor;
+    row.material_wood=state.knowledge.material_wood;
+    row.material_stone=state.knowledge.material_stone;
+    row.material_food=state.knowledge.material_food;
     row.research_attempts=state.knowledge.attempts;
     row.research_successes=state.knowledge.successes;
     row.research_failures=state.knowledge.failures;
     row.research_abandoned=state.knowledge.abandoned;
     row.research_active=state.knowledge.job.active?1u:0u;
-    for(const auto& owner:state.knowledge.annual) {
-        for(const auto& tech:owner) {
+    for(std::uint32_t community=0;community<state.knowledge.community_count;++community) {
+        for(const auto& tech:state.knowledge.communities[community].annual) {
             if(!annual_research::exposure_valid(tech.configured_ppm,tech.attempts)||
                !annual_research::exposure_valid(tech.effective_ppm,tech.attempts)||
                tech.failures>tech.attempts||tech.advances!=tech.attempts-tech.failures)
@@ -276,12 +285,22 @@ inline std::uint64_t world_digest(const integrated::State& state) noexcept {
     d.add(knowledge.attempts); d.add(knowledge.successes); d.add(knowledge.failures);
     d.add(knowledge.abandoned); d.add(knowledge.known[0]); d.add(knowledge.known[1]);
     d.add(knowledge.job.active?1u:0u); d.add(knowledge.job.owner); d.add(knowledge.job.tech);
-    d.add(knowledge.job.work);
+    d.add(knowledge.job.work); d.add(knowledge.job.researcher);
+    d.add(knowledge.rediscoveries); d.add(knowledge.losses); d.add(knowledge.teachings);
+    d.add(knowledge.material_wood); d.add(knowledge.material_stone); d.add(knowledge.material_food);
+    d.add(knowledge.abandoned_labor); d.add(knowledge.holder_count); d.add(knowledge.community_count);
+    for(std::uint32_t i=0;i<knowledge.holder_count;++i) {
+        d.add(knowledge.holders[i].id); d.add(knowledge.holders[i].known);
+        d.add(knowledge.holders[i].community);
+    }
 #ifdef PG_D1000_RESEARCH_PROBE
-    for(const auto& community:knowledge.annual) for(const auto& tech:community) {
+    for(std::uint32_t c=0;c<knowledge.community_count;++c) {
+        d.add(knowledge.communities[c].id);
+        for(const auto& tech:knowledge.communities[c].annual) {
         d.add(tech.last_year); d.add(tech.attempts); d.add(tech.failures); d.add(tech.advances);
         d.add(tech.level); d.add(tech.historical_max); d.add(tech.checked?1u:0u);
         d.add(tech.configured_ppm); d.add(tech.effective_ppm);
+        }
     }
 #endif
     const auto& ecology=state.ecology;
@@ -307,11 +326,13 @@ inline void write_research_header(std::ostream& out) {
     out<<"year,owner,mechanic,tech,level,attempts,configured_ppm,effective_ppm\n";
 }
 inline void write_research_rows(std::ostream& out,const integrated::State& state,std::uint64_t year) {
-    const auto& annual=state.knowledge.annual;
-    for(unsigned owner=0;owner<annual.size();++owner) {
-        for(unsigned tech=0;tech<annual[owner].size();++tech) {
-            const auto& record=annual[owner][tech];
-            out<<year<<','<<owner<<",annual_research,\""<<discovery::rules[tech].name<<"\","
+    const auto& knowledge=state.knowledge;
+    for(std::uint32_t community=0;community<knowledge.community_count;++community) {
+        const auto& record_set=knowledge.communities[community];
+        for(unsigned tech=0;tech<record_set.annual.size();++tech) {
+            const auto& record=record_set.annual[tech];
+            if(!record.attempts&&!record.level&&!record.historical_max) continue;
+            out<<year<<','<<record_set.id<<",annual_research,\""<<discovery::rules[tech].name<<"\","
                <<unsigned(record.level)<<','<<record.attempts<<','
                <<record.configured_ppm<<','<<record.effective_ppm<<'\n';
         }
@@ -332,7 +353,8 @@ inline void write_csv_header(std::ostream& out) {
          "ecology_food,ecology_water,ecology_meals,ecology_hunted,ecology_predation,"
          "fish_births,fish_deaths,fish_caught,livestock_meat,crop_harvests,"
          "crop_drought_losses,crop_spoilage_losses,hunt_attempts,hunt_successes,"
-         "rules_id,mechanic_bits,first_discoveries,upgrades,research_labor_completed\n";
+         "rules_id,mechanic_bits,first_discoveries,upgrades,research_labor_completed,"
+         "rediscoveries,losses,teachings,abandoned_labor,material_wood,material_stone,material_food\n";
 }
 
 inline void write_csv_row(std::ostream& out,const YearRow& row) {
@@ -360,7 +382,9 @@ inline void write_csv_row(std::ostream& out,const YearRow& row) {
        <<row.crop_drought_losses<<','<<row.crop_spoilage_losses<<','
        <<row.hunt_attempts<<','<<row.hunt_successes<<','
        <<row.rules_id<<','<<row.mechanic_bits<<','
-       <<row.first_discoveries<<','<<row.upgrades<<','<<row.research_labor_completed<<'\n';
+       <<row.first_discoveries<<','<<row.upgrades<<','<<row.research_labor_completed<<','
+       <<row.rediscoveries<<','<<row.losses<<','<<row.teachings<<','<<row.abandoned_labor<<','
+       <<row.material_wood<<','<<row.material_stone<<','<<row.material_food<<'\n';
 }
 
 inline void write_json_row(std::ostream& out,const YearRow& row) {
@@ -438,17 +462,20 @@ inline void write_json_row(std::ostream& out,const YearRow& row) {
        <<",\"first_discoveries\":"<<row.first_discoveries
        <<",\"upgrades\":"<<row.upgrades
        <<",\"research_labor_completed\":"<<row.research_labor_completed
+       <<",\"rediscoveries\":"<<row.rediscoveries
+       <<",\"losses\":"<<row.losses
+       <<",\"teachings\":"<<row.teachings
+       <<",\"abandoned_labor\":"<<row.abandoned_labor
+       <<",\"material_wood\":"<<row.material_wood
+       <<",\"material_stone\":"<<row.material_stone
+       <<",\"material_food\":"<<row.material_food
        <<"}";
 }
 
 // Categories with no engine state. These are names, not measured zeros.
 inline void write_accounting_gaps(std::ostream& out) {
     out<<"category,reason\n"
-         "rediscoveries,no world step lowers a retained technology level\n"
-         "abandoned_research_labor,partial job progress is discarded when the job is replaced\n"
-         "research_materials,wood stone and food are debited from the tile at start and not accumulated\n"
          "benefit_targets,no technology-to-mechanic mapping is defined\n"
-         "other_mechanic_probability,only annual_research stores configured_ppm and effective_ppm\n"
-         "mortal_inventors,discovery admits only founder ids 1 and 2\n";
+         "other_mechanic_probability,only annual_research stores configured_ppm and effective_ppm\n";
 }
 } // namespace genesis::lab::full_engine
