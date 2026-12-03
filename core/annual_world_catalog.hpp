@@ -13,6 +13,7 @@ struct Definition {
     bool enabled;
     unsigned fish_births=100,wild_births=100;
     unsigned duration_years=0; // Zero means an instantaneous or neutral event.
+    unsigned disease_exposure=100;
 };
 // Reserved entries cannot claim effects or produce fictional disasters.
 // Their faces resolve to ordinary conditions until the real mechanic exists.
@@ -36,7 +37,7 @@ inline constexpr std::array<Definition,62> catalog{{
     {"sunshine",4,Category::favorable,"The Golden Sun","The Days of Light",100,100,100,false},
     {"strong_winds",3,Category::favorable,"The Mighty Wind","The Turning Air",100,100,100,false},
     {"river_nutrients",3,Category::favorable,"The River's Gift","The Rich Banks",100,100,100,false},
-    {"disease_decline",2,Category::favorable,"The Quiet Fever","The Breath of Relief",100,100,100,false},
+    {"disease_decline",2,Category::favorable,"The Quiet Fever","The Breath of Relief",100,100,100,true,100,100,1,95},
     {"exposed_minerals",2,Category::favorable,"The Earth Reveals Its Secrets","The Opened Vein",100,100,100,false},
     {"harsh_winter",15,Category::unfavorable,"The White Silence","The Long Cold",100,100,100,false},
     {"hot_summer",14,Category::unfavorable,"The Burning Summer","The Sun's Wrath",100,100,100,false},
@@ -89,7 +90,7 @@ inline constexpr unsigned max_duration_years() noexcept {
 inline constexpr bool valid_durations() noexcept {
     for(const auto& d:catalog){
         const bool modifies=d.food!=100||d.water!=100||d.wood!=100||
-                            d.fish_births!=100||d.wild_births!=100;
+                            d.fish_births!=100||d.wild_births!=100||d.disease_exposure!=100;
         if(modifies!=(d.enabled&&d.duration_years>0))return false;
         if(d.duration_years&&d.category!=Category::favorable&&d.category!=Category::unfavorable)return false;
     }

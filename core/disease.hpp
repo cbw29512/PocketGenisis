@@ -3,6 +3,9 @@
 #include "founder_policy.hpp"
 #include "crowding.hpp"
 #include "spatial_lookup.hpp"
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+#include "annual_world_event.hpp"
+#endif
 #include <algorithm>
 #include <cstdlib>
 
@@ -34,6 +37,7 @@ struct DiseaseRollEvidence {
     bool success;
     // A selected but inadmissible citizen is not a probability draw.
     DiseaseSkipReason skip{DiseaseSkipReason::none};
+    unsigned base_chance{},modifier_percent{100};
 };
 using DiseaseRollSink=void(*)(void*,const DiseaseRollEvidence&) noexcept;
 inline DiseaseRollSink disease_roll_sink=nullptr;
@@ -77,11 +81,15 @@ inline bool disease_roll(World& w,unsigned chance) noexcept {
     return roll<chance;
 }
 inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
-                                  std::size_t strain,std::uint64_t id=0) noexcept {
-    // Preserve the original single draw, stream, threshold and order.
-    const bool success=disease_roll(w,chance);
+                                  std::size_t strain,std::uint64_t id=0,
+                                  unsigned modifier_percent=100) noexcept {
+    // Apply one relative modifier to the existing eligible draw. No new
+    // disease opportunity, forced recovery or artificial infection.
+    const auto effective=modifier_percent==100?chance:
+        static_cast<unsigned>(std::min<std::uint64_t>(10000,std::uint64_t(chance)*modifier_percent/100));
+    const bool success=disease_roll(w,effective);
 #ifdef PG_LAB_DISEASE_EVIDENCE
-    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,chance,success});
+    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,effective,success,DiseaseSkipReason::none,chance,modifier_percent});
 #else
     (void)kind;(void)strain;(void)id;
 #endif
@@ -106,6 +114,14 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
         if(source.count) {source.sort();has_any=true;}
     }
     if(has_any) alive.sort();
+#ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+    // Derive once per relevant pulse, not per citizen or strain. Normal
+    // pulses with no infectious source or introduction opportunity skip it.
+    const auto exposure_percent=has_any||w.tick%3600==0?
+        annual_world::rates_at(w.seed,w.tick).disease_exposure:100u;
+#else
+    constexpr unsigned exposure_percent=100;
+#endif
     for(std::size_t k=0;k<disease_count;++k) {
         const auto& rule=disease_rules[k];
         const bool has_source=infectious[k].count!=0;
@@ -143,7 +159,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
                 if(contacts) {
                     const auto neighbors=alive.nearby(c,1)-1;
                     if(observed_disease_roll(w,crowded_exposure(exposure_risk(contacts,d.resistance),neighbors),
-                                             DiseaseRollKind::contact_exposure,k,c.id)) {
+                                             DiseaseRollKind::contact_exposure,k,c.id,exposure_percent)) {
                         d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                         observe_disease(w,c,k,DiseaseEventKind::transmission,contacts);
@@ -169,7 +185,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
                     DiseaseRollKind::introduction_exposure,0,false,skip});
 #endif
             if(!protected_target&&c.health&&!d.immunity&&!d.illness&&observed_disease_roll(w,exposure_risk(1,d.resistance),
-                  DiseaseRollKind::introduction_exposure,k,c.id)) {
+                  DiseaseRollKind::introduction_exposure,k,c.id,exposure_percent)) {
                 d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                 observe_disease(w,c,k,DiseaseEventKind::introduction);
