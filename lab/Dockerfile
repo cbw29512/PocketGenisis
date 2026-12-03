@@ -106,6 +106,9 @@ RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off
 RUN lab-world-skills 42 43200 60 >/tmp/skills.csv && rm /tmp/skills.csv
 # One host binary with the compatible probe set. Flags live in tools/lab_full_profile.hpp.
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -Icore tools/lab_full_engine.cpp -o /usr/local/bin/lab-full-engine
+COPY tools/lab_full_replay.cpp tools/
+COPY lab/test_full_resume.sh /tmp/test_full_resume.sh
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -Icore tools/lab_full_replay.cpp -o /usr/local/bin/lab-full-replay && bash /tmp/test_full_resume.sh /usr/local/bin/lab-full-replay && rm /tmp/test_full_resume.sh
 ARG SOURCE_REV=unknown
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py

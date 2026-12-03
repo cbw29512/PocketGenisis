@@ -29,3 +29,8 @@ for name in probability annual_research; do
         -Icore "tests/regression/$name.cpp" -o "$build_dir/regression-$name"
     "$build_dir/regression-$name"
 done
+
+# Qualify the real multi-process state replay path before lab calibration.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tools/lab_full_replay.cpp -o "$build_dir/lab-full-replay"
+bash lab/test_full_resume.sh "$build_dir/lab-full-replay"
