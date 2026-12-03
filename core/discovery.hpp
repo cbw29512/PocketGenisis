@@ -371,6 +371,7 @@ inline bool records_valid(const World& w,const State& s) noexcept {
                s.experiments[j].tech==e.tech) return false;
         }
     }
+    const auto current_contributor_year=w.tick/normal_cadence+1;
     std::uint64_t previous=0;
     for(std::uint32_t i=0;i<s.holder_count;++i) {
         const auto& holder=s.holders[i];
@@ -384,7 +385,6 @@ inline bool records_valid(const World& w,const State& s) noexcept {
             s.communities[holder.community].contributors_year<holder.contributed_year)) return false;
         previous=holder.id;
     }
-    const auto current_contributor_year=w.tick/normal_cadence+1;
     for(std::uint32_t c=0;c<s.community_count;++c) {
         const auto& community=s.communities[c];
         if(!community.id||(c&&community.id<=s.communities[c-1].id)||
