@@ -4,6 +4,9 @@ on:
     paths:
       - 'core/world_event_spectrum.hpp'
       - 'core/world_event_spectrum_effects.hpp'
+      - 'core/world_event_spectrum_cache.hpp'
+      - 'core/livestock.hpp'
+      - 'tests/world_event_spectrum_cache_test.cpp'
       - 'core/terrain_renewal.hpp'
       - 'tests/world_event_spectrum_effects_test.cpp'
       - 'core/world_event_names.hpp'
@@ -26,3 +29,7 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_effects_test.cpp -o /tmp/spectrum-effects-test
           /tmp/spectrum-effects-test
+      - name: Qualify overlap, long-horizon cache and actual livestock recruitment
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_cache_test.cpp -o /tmp/spectrum-cache-test
+          /tmp/spectrum-cache-test

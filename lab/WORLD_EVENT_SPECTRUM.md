@@ -64,3 +64,13 @@ It checks expiry, production accounting, zero-input and developed-land
 constraints. Recruitment checks cover zero requests only, not actual births.
 Seasonal, herd and ecological rate consumers still need full candidate
 integration. No runtime spectrum activation or changed saved-world rules.
+
+## Overlap and livestock transaction qualification
+The candidate rate cache retains only two annual proposals; it recomputes
+at start/expiry/year boundaries and rebuilds deterministically from seed
+and time. One-year effects may overlap: deviations add relative to 100,
+with independent expiry and no per-Pixel timer. Tests include years 35040
+and 175200 and backward reads. The livestock producer accepts an explicit
+fixture rate under the disposable compile probe, preserving existing
+ordinary calls and all paid feeding/birth/capacity/duplicate guards.
+No automatic production schedule switch or checkpoint format change.
