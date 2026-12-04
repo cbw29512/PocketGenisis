@@ -70,7 +70,7 @@ struct Work {
                 if(!best) {chosen=c.id;selected=unsigned(ready);return true;}
                 if(c.hunger<=8&&c.thirst<=8) {
                     const auto tile=sites.sites[construction::field_slot(unsigned(ready))].tile;
-                    move_toward(c,tile%width,tile/width);return true;
+                    move_toward(w,c,tile%width,tile/width);return true;
                 }
             }
         }
@@ -99,7 +99,7 @@ struct Work {
             }
             if(near>=0&&best>=agriculture::tending_radius) {
                 const auto tile=sites.sites[construction::field_slot(unsigned(near))].tile;
-                move_toward(c,tile%width,tile/width);return true;
+                move_toward(w,c,tile%width,tile/width);return true;
             }
         }
         return settlement::return_home(w,sites,c,home);
