@@ -41,9 +41,16 @@ def building_history(event_path, sample_path, world_id, final_tick):
             raise ValueError("Invalid building occupancy sample")
         if (repair_tick is not None and repair_tick > tick) or (repair_tick and not repairer) or (repairer and not repair_tick):
             raise ValueError("Invalid building repair sample")
-        if (manager is None) != (manager_since is None) and manager is None:
-            if manager_since not in (None, 0):
-                raise ValueError("Manager timestamps lack an assigned manager")
+        role_values = (manager_since, manager_assignments, manager_vacancies)
+        if any(value is None for value in role_values) != all(value is None for value in role_values):
+            raise ValueError("Incomplete building responsibility sample")
+        if manager is None:
+            if manager_since not in (None, 0) or manager_assignments not in (None, 0) or manager_vacancies not in (None, 0):
+                raise ValueError("Manager counters lack an assigned manager")
+        elif (not manager_since or not manager_assignments or
+              manager_vacancies > manager_assignments or
+              manager_assignments - manager_vacancies != 1):
+            raise ValueError("Invalid building responsibility history")
         if key in final_rows:
             raise ValueError("Duplicate final building sample")
         final_rows[key] = {"building_id": f"{world_id}:building:{local}",
@@ -65,7 +72,8 @@ def building_history(event_path, sample_path, world_id, final_tick):
         raise ValueError("Final building samples do not cover the event history")
     for key, sample in final_rows.items():
         history = state[key]
-        if (sample["building_kind"] != history["kind"] or sample["tile"] != history["tile"] or
+        if (sample["building_kind"] != history["kind"] or
+                sample["site_slot"] != history["slot"] or sample["tile"] != history["tile"] or
                 sample["x"] != history["x"] or sample["y"] != history["y"] or
                 sample["stage"] != history["stage"] or
                 sample["finished_tick"] != (str(history["finished"]) if history["finished"] else None) or
