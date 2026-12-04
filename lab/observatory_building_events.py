@@ -47,7 +47,8 @@ def read_building_events(event_path, world_id, final_tick):
         if stage != expected_stage or (builder and repairer):
             raise ValueError("Building event actor or stage is inconsistent")
         if action == "started":
-            if old or tick != started or finished != 0 or not builder or work >= required:
+            if (old or any(item["slot"] == slot for item in state.values()) or
+                    tick != started or finished != 0 or not builder or work >= required):
                 raise ValueError("Invalid building start transition")
             old = {"kind": kind, "slot": slot, "tile": tile, "x": x, "y": y,
                    "started": started, "stage": "building", "work": work,
