@@ -31,7 +31,7 @@ def main():
         sample_rows = merged(resumed, ".building-samples.csv", samples)[1]
         for row in counts[1]:
             actual = sum(sample["tick"] == row["tick"] for sample in sample_rows)
-            if int(row["building_count"]) != actual:
+            if int(row["site_count"]) != actual:
                 raise SystemExit("building count does not match the tick-boundary sample")
         header, rows = merged(resumed, ".buildings.csv")
         required = {"tick", "event_kind", "building_local_id", "building_kind",
