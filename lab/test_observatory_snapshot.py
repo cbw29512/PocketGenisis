@@ -57,8 +57,10 @@ class SnapshotTest(unittest.TestCase):
                         "condition_percent", "repairer_id")
         self.building_events = [
             (100, "started", 100, "Shelter", 1, 64, 0, 1, 100, 0, 1, 0, 40, "building", "", ""),
-            (200, "completed", 100, "Shelter", 1, 64, 0, 1, 100, 200, 1, 40, 40, "complete", 100, ""),
-            (700, "repaired", 100, "Shelter", 1, 64, 0, 1, 100, 200, "", 40, 40, "complete", 90, 3),
+            (150, "abandoned", 100, "Shelter", 1, 64, 0, 1, 100, 150, 1, 10, 40, "abandoned", "", ""),
+            (200, "resumed", 100, "Shelter", 1, 64, 0, 1, 100, 0, 3, 10, 40, "building", "", ""),
+            (250, "completed", 100, "Shelter", 1, 64, 0, 1, 100, 250, 3, 40, 40, "complete", 100, ""),
+            (700, "repaired", 100, "Shelter", 1, 64, 0, 1, 100, 250, "", 40, 40, "complete", 90, 3),
         ]
         write(self.run / "world.buildings.csv", self.bfields, self.building_events)
         self.sfields = ("tick", "building_local_id", "building_kind", "site_slot",
@@ -68,7 +70,7 @@ class SnapshotTest(unittest.TestCase):
                         "manager_id", "manager_since", "manager_assignments",
                         "manager_vacancies", "occupied_beds", "bed_capacity")
         self.building_samples = [
-            (1000, 100, "Shelter", 1, 64, 0, 1, 100, 200, 200, "", "complete",
+            (1000, 100, "Shelter", 1, 64, 0, 1, 100, 250, 250, "", "complete",
              40, 40, 90, 700, 3, 3, 700, 1, 0, 1, 2)
         ]
         write(self.run / "world.building-samples.csv", self.sfields, self.building_samples)
@@ -89,8 +91,8 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(actual["buildings"][0]["building_id"], f"{WORLD_ID}:building:100")
         self.assertEqual(actual["buildings"][0]["condition_percent"], 90)
         self.assertEqual(actual["buildings"][0]["contributor_ids"], ["1", "3"])
-        self.assertEqual(len(actual["building_events"]), 3)
-        self.assertEqual(actual["building_events"][2]["event_id"],
+        self.assertEqual(len(actual["building_events"]), 5)
+        self.assertEqual(actual["building_events"][4]["event_id"],
                          f"{WORLD_ID}:building:100:700:repaired")
         self.assertNotIn(str(self.root), self.out.read_text())
 
