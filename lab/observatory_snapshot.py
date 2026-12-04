@@ -64,6 +64,9 @@ def build_snapshot(folder, world_id, revision=None):
             actor = building[field]
             if actor is not None and actor not in identities:
                 raise ValueError("Building sample references an unknown Pixel")
+            if field in ("active_builder_id", "manager_id") and actor is not None:
+                if people[actor]["death_tick"] is not None:
+                    raise ValueError("Living building responsibility references a deceased Pixel")
         if any(actor not in identities for actor in building["contributor_ids"]):
             raise ValueError("Building history references an unknown contributor")
     return {
