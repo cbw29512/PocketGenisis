@@ -1,6 +1,7 @@
 #include "../core/terrain_surface_build.hpp"
 #include <algorithm>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 
 using namespace genesis;
@@ -9,7 +10,6 @@ using namespace genesis::terrain_surface;
 static void check(bool ok,const char* message) {
     if(!ok)throw std::runtime_error(message);
 }
-
 static void synthetic(terrain_probe::State& terrain) {
     for(auto& cell:terrain.cells) {
         cell.elevation=150;cell.moisture=0;
@@ -17,7 +17,7 @@ static void synthetic(terrain_probe::State& terrain) {
     }
     for(unsigned x=0;x<width;++x) {
         auto& cell=terrain.cells[x];
-        cell.elevation=70;cell.biome=terrain_probe::classify(cell.elevation,cell.moisture);
+        cell.elevation=78;cell.biome=terrain_probe::classify(cell.elevation,cell.moisture);
     }
     for(unsigned step=0;step<15;++step) {
         auto& cell=terrain.cells[20*width+10+step];
@@ -42,51 +42,60 @@ int main() {
         check(terrain_probe::valid(terrain)&&hydrology::valid(drainage,terrain),
               "synthetic terrain and drainage must be valid");
 
-        State surface{};
-        check(generate(surface,terrain,drainage,80),"surface generation accepts valid terrain");
-        check(valid(surface,terrain,drainage),"generated surface validates");
-        check(surface.cells[0].kind==Kind::ocean,"boundary-connected low cells form ocean");
-        check(coastal_land(surface,width),"land beside ocean is coastline");
-        check(surface.cells[40*width+70].kind==Kind::land,
+        auto world=std::make_unique<World>();
+        world->seed=43;
+        world->tiles[0].water=17;
+        check(generate(*world,terrain,drainage),"surface generation accepts valid terrain");
+        check(valid(*world,terrain,drainage),"generated world surface validates");
+        check(world->surface_rules==rules_id&&world->sea_level==80,
+              "world stores its versioned, seeded sea level");
+        check(world->tiles[0].surface==Surface::ocean,"boundary-connected low cells form ocean");
+        check(coastal_land(*world,width),"land beside ocean is coastline");
+        check(world->tiles[40*width+70].surface==Surface::land,
               "interior lowland is not automatically ocean");
-        check(surface.cells[20*width+21].kind==Kind::river&&
-              surface.cells[20*width+24].kind==Kind::lake,
+        check(world->tiles[20*width+21].surface==Surface::river&&
+              world->tiles[20*width+24].surface==Surface::lake,
               "validated drainage distinguishes river from lake");
-        const auto river_body=surface.cells[20*width+21].water_body_id;
-        check(river_body&&river_body==surface.cells[20*width+24].water_body_id,
+        const auto river_body=world->tiles[20*width+21].water_body_id;
+        check(river_body&&river_body==world->tiles[20*width+24].water_body_id,
               "connected river and lake share one water-body identity");
-        const auto inland_lake=surface.cells[40*width+51].water_body_id;
-        check(surface.cells[40*width+51].kind==Kind::lake&&inland_lake&&
-              inland_lake!=river_body&&inland_lake!=surface.cells[0].water_body_id,
+        const auto inland_lake=world->tiles[40*width+51].water_body_id;
+        check(world->tiles[40*width+51].surface==Surface::lake&&inland_lake&&
+              inland_lake!=river_body&&inland_lake!=world->tiles[0].water_body_id,
               "disconnected lake receives a separate water-body identity");
-        check(surface.cells[40*width+70].water_body_id==no_water_body,
-              "land uses the explicit no-water-body sentinel");
+        check(world->tiles[40*width+70].water_body_id==no_water_body&&
+              world->tiles[0].water==17,
+              "land sentinel and independent water-resource stock are preserved");
 
-        State lower_sea{};
-        check(generate(lower_sea,terrain,drainage,69),"alternate sea level remains deterministic");
-        check(lower_sea.cells[0].kind==Kind::land&&!coastal_land(lower_sea,width),
-              "sea-level parameter controls the edge-connected ocean boundary");
+        auto lower=std::make_unique<World>();
+        lower->seed=42;
+        check(generate(*lower,terrain,drainage)&&valid(*lower,terrain,drainage),
+              "alternate seeded sea level validates");
+        check(lower->sea_level==76&&lower->tiles[0].surface==Surface::land&&
+              !coastal_land(*lower,width),
+              "seeded sea-level rule controls edge-connected ocean boundary");
 
-        auto corrupted=surface;
-        corrupted.cells[0].water_body_id=99;
-        check(!valid(corrupted,terrain,drainage),"invalid connected water-body ID is rejected");
+        const auto saved=world->tiles[0].water_body_id;
+        world->tiles[0].water_body_id=99;
+        check(!valid(*world,terrain,drainage),"corrupt water-body identity is rejected");
+        world->tiles[0].water_body_id=saved;
 
+        auto first=std::make_unique<World>();
+        auto second=std::make_unique<World>();
         terrain_probe::State first_terrain{},second_terrain{};
         hydrology::State first_drainage{},second_drainage{};
-        State first_surface{},second_surface{};
+        first->seed=second->seed=43;
         terrain_probe::generate(first_terrain,43);
         terrain_probe::generate(second_terrain,43);
         hydrology::generate(first_drainage,first_terrain);
         hydrology::generate(second_drainage,second_terrain);
-        check(generate_seeded(first_surface,first_terrain,first_drainage,43)&&
-              generate_seeded(second_surface,second_terrain,second_drainage,43),
-              "seeded terrain surface generation succeeds");
-        check(first_surface.sea_level==sea_level_for_seed(43)&&
-              first_surface.sea_level>=96&&first_surface.sea_level<=112,
-              "sea level is a deterministic, bounded function of world seed");
+        check(generate(*first,first_terrain,first_drainage)&&
+              generate(*second,second_terrain,second_drainage)&&
+              valid(*first,first_terrain,first_drainage)&&valid(*second,second_terrain,second_drainage),
+              "seeded world surface generation and validation succeed");
         check(terrain_probe::fingerprint(first_terrain)==terrain_probe::fingerprint(second_terrain)&&
-              fingerprint(first_surface)==fingerprint(second_surface),
-              "same seed and rules reproduce exact terrain and water topology");
+              fingerprint(*first)==fingerprint(*second),
+              "same seed and rules reproduce exact persisted water topology");
 
         unsigned ocean_min=static_cast<unsigned>(tile_count),ocean_max=0;
         unsigned water_min=static_cast<unsigned>(tile_count),water_max=0;
@@ -94,20 +103,20 @@ int main() {
         unsigned lake_min=static_cast<unsigned>(tile_count),lake_max=0;
         unsigned body_min=static_cast<unsigned>(tile_count),body_max=0;
         std::uint64_t ocean_total=0,water_total=0,river_total=0,lake_total=0,body_total=0;
+        auto audit=std::make_unique<World>();
         for(std::uint64_t seed=1;seed<=32;++seed) {
             terrain_probe::State t{};
             hydrology::State d{};
-            State s{};
+            audit->seed=seed;
             terrain_probe::generate(t,seed);
             hydrology::generate(d,t);
-            check(generate_seeded(s,t,d,seed)&&valid(s,t,d),
-                  "32-seed surface generation and validation");
+            check(generate(*audit,t,d)&&valid(*audit,t,d),"32-seed world surface generation and validation");
             unsigned ocean=0,river=0,lake=0,bodies=0;
-            for(const auto& cell:s.cells) {
-                ocean+=cell.kind==Kind::ocean;
-                river+=cell.kind==Kind::river;
-                lake+=cell.kind==Kind::lake;
-                bodies=std::max(bodies,unsigned(cell.water_body_id));
+            for(const auto& tile:audit->tiles) {
+                ocean+=tile.surface==Surface::ocean;
+                river+=tile.surface==Surface::river;
+                lake+=tile.surface==Surface::lake;
+                bodies=std::max(bodies,unsigned(tile.water_body_id));
             }
             const unsigned water=ocean+river+lake;
             ocean_min=std::min(ocean_min,ocean);ocean_max=std::max(ocean_max,ocean);
@@ -125,7 +134,7 @@ int main() {
                  <<" river_min="<<river_min<<" max="<<river_max<<" mean="<<(river_total/32)
                  <<" lake_min="<<lake_min<<" max="<<lake_max<<" mean="<<(lake_total/32)
                  <<" water_bodies_min="<<body_min<<" max="<<body_max<<" mean="<<(body_total/32)<<"\n";
-        std::cout<<"PASS physical surface classification, coast, connected water bodies and deterministic sea level\n";
+        std::cout<<"PASS persistent world surface classification, coast, connected water bodies and deterministic sea level\n";
         return 0;
     } catch(const std::exception& error) {
         std::cerr<<"FAIL "<<error.what()<<'\n';
