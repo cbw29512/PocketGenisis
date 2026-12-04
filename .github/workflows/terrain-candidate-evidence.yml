@@ -22,6 +22,26 @@ jobs:
         run: |
           set -euo pipefail
           for name in terrain_surface land_movement integrated_checkpoint annual_family_founding; do
-            g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/${name}_test.cpp -o /tmp/${name}
+            extra=()
+            if [[ "$name" == terrain_surface || "$name" == land_movement ]]; then
+              extra=(-DPG_PHYSICAL_SURFACE_PROBE)
+            fi
+            g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined "${extra[@]}" -Icore tests/${name}_test.cpp -o /tmp/${name}
             /tmp/${name}
           done
+  firmware-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [elecrow_s3_genesis_trial, elecrow_s3_persistent_observer]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-elecrow
+        with:
+          environment: ${{ matrix.environment }}
+      - name: Compile actual terrain candidate (no upload)
+        env:
+          PIO_ENV: ${{ matrix.environment }}
+        run: python -m platformio run -d benchmarks/elecrow -e "$PIO_ENV"
