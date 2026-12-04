@@ -42,7 +42,7 @@ public:
                    "finished_tick,last_work_tick,builder_id,stage,work,required_work,"
                    "condition_percent,last_repair_tick,last_repairer_id,manager_id,"
                    "manager_since,manager_last_near,manager_assignments,manager_vacancies,occupied_beds,bed_capacity\n";
-        counts_<<"tick,building_count\n";
+        counts_<<"tick,site_count\n";
         if(!valid_building_identities(initial))
             throw std::runtime_error("invalid initial building identity set");
 #ifdef PG_BUILDING_UPKEEP_PROBE
@@ -83,11 +83,11 @@ public:
     void snapshot(const integrated::State& s) {
         if(!valid_building_identities(s))
             throw std::runtime_error("invalid building identities at snapshot boundary");
-        unsigned building_count=0;
+        unsigned site_count=0;
         for(unsigned i=0;i<construction::site_count;++i) {
             const auto& site=s.sites.sites[i];
             if(site.stage==construction::Stage::empty)continue;
-            ++building_count;
+            ++site_count;
             const auto kind=construction::kind_at(i);
             const auto& blueprint=construction::blueprints[kind];
             const auto x=unsigned(site.tile%width),y=unsigned(site.tile/width);
@@ -137,7 +137,7 @@ public:
 #endif
             samples_<<'\n';
         }
-        counts_<<s.world.tick<<','<<building_count<<'\\n';
+        counts_<<s.world.tick<<','<<site_count<<'\\n';
         events_.flush();
         samples_.flush();
         counts_.flush();
