@@ -41,6 +41,7 @@ jobs:
           python3 lab/run_species_audit.py /tmp/building-repair-regression \
             --years 1 --seeds 43 --profiles lush --arms civilization --workers 1
           PYTHONPATH=lab python3 - <<'PY'
+          import csv
           import logging
           from pathlib import Path
           from observatory_buildings import building_history
@@ -55,8 +56,18 @@ jobs:
               repairs = [event for event in events if event["event_kind"] == "repaired"]
               if not repairs:
                   raise AssertionError("Regression did not exercise real maintenance")
-              if not any(event["tick"] == "38383" and event["repairer_id"] for event in repairs):
-                  raise AssertionError("Original repair action timestamp or worker was lost")
+              # Physical terrain changes the accepted seed and the actual
+              # repair date. Reconcile exact independently exported sample
+              # timestamps and actors rather than hard-coding the old world.
+              with (folder / "world.building-samples.csv").open(newline="") as stream:
+                  samples = list(csv.DictReader(stream))
+              paid = {(row["last_repair_tick"], row["last_repairer_id"])
+                      for row in samples
+                      if row["last_repair_tick"] and row["last_repairer_id"]}
+              recorded = {(event["tick"], event["repairer_id"]) for event in repairs}
+              if not paid or not paid.issubset(recorded):
+                  raise AssertionError("Actual sampled repair timestamp or worker was lost")
+              logging.info("Terrain candidate repair evidence: %s", sorted(recorded))
               logging.info("PASS: %s real buildings and %s attributable repairs", len(buildings), len(repairs))
           except Exception:
               logging.exception("Live building repair evidence regression failed")
