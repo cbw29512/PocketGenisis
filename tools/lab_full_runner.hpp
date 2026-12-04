@@ -74,7 +74,8 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         const bool at_segment_end=state.world.tick==segment_end;
         const bool at_experiment_target=state.world.tick==experiment_target;
         if(!capped&&!at_segment_end)continue;
-        if(!integrated::valid_with_population(state,lineage))
+        if(!integrated::valid_with_population(state,lineage)||
+           !lineage.validate_full(state.world))
             throw std::runtime_error("external-history segment boundary invariant failed");
         elapsed=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now()-year_began).count());
