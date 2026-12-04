@@ -30,7 +30,7 @@ int main(){
         std::uint64_t seed=1;
         // Select a deterministic fixture where neither actual die can
         // succeed, even at maximum drive. Failure must consume the draw.
-        while(seed<10000&&(a::roll(seed,3,year)<450||a::roll(seed,4,year)<450||
+        while(seed<10000&&(a::roll(seed,3,year)<500||a::roll(seed,4,year)<500||
               a::window_start(seed,3,year)>a::slots-f::opportunity_pulses))++seed;
         check(seed<10000,"failed-draw fixture");
         initialize(w,seed);
@@ -38,11 +38,40 @@ int main(){
         for(unsigned i=0;i<2;++i){
             auto& c=w.descendants[i];c=Citizen{};
             c.id=i+3;c.parent1=1;c.parent2=2;c.birth_tick=start-25*ticks_per_year;
-            c.x=10;c.y=10;c.health=100;c.purpose=Purpose::gatherer;
+            c.x=10;c.y=10;c.health=100;c.nutrition_condition=100;c.reproductive_drive=100;c.purpose=Purpose::gatherer;
         }
         auto& c=w.descendants[0];auto& other=w.descendants[1];
         w.tick=start+a::window_start(seed,c.id,year)*a::interval;
         check(a::window_open(seed,c,w.tick),"window start");
+        const auto full=a::odds(c,other,w.tick);
+        check(full.base==500&&full.fertility==10000&&full.health_bps==10000&&
+              full.nutrition_bps==10000&&full.motivation_bps==10000&&full.effective==500,
+              "equal 50 percent peak baseline");
+        auto stressed=c;stressed.health=50;
+        check(a::odds(stressed,other,w.tick).effective==250,"health halves conception odds");
+        stressed=c;stressed.nutrition_condition=0;
+        check(a::odds(stressed,other,w.tick).nutrition_bps==6000&&
+              a::odds(stressed,other,w.tick).effective==300,"chronic malnutrition reduces conception odds");
+        stressed=c;stressed.reproductive_drive=0;
+        check(a::odds(stressed,other,w.tick).effective==275,"motivation is separate from biology");
+        check(nutrition::disease_modifier_percent(100)==100&&
+              nutrition::disease_modifier_percent(0)==200&&
+              nutrition::disease_damage(8,0)==16,"malnutrition increases infection severity");
+        const auto healthy_birth_risk=birth_risk(c,other);
+        stressed=c;stressed.nutrition_condition=0;
+        check(birth_risk(stressed,other)>healthy_birth_risk,"parental nutrition affects birth risk");
+        auto nutrition_fixture=c;nutrition_fixture.hunger=72;
+        for(std::uint64_t tick=1;tick<=120;++tick)accrue_needs(nutrition_fixture,tick);
+        check(nutrition_fixture.nutrition_condition==98,"sustained hunger reduces nutrition condition");
+        nutrition_fixture.hunger=0;
+        for(std::uint64_t tick=121;tick<=240;++tick)accrue_needs(nutrition_fixture,tick);
+        check(nutrition_fixture.nutrition_condition==99,"adequate food gradually restores nutrition");
+        c.nutrition_condition=37;
+        const auto nutrition_saved=b::encode(w);
+        auto nutrition_loaded=b::decode(nutrition_saved,w.seed,w.tick);
+        check(nutrition_loaded->descendants[0].nutrition_condition==37&&
+              b::encode(*nutrition_loaded)==nutrition_saved,"nutrition state checkpoint roundtrip");
+        c.nutrition_condition=100;
         unsigned opportunities=0;
         for(auto tick=start+a::interval;tick<=start+ticks_per_year;tick+=a::interval)
             opportunities+=a::window_open(seed,c,tick);
