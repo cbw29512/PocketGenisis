@@ -132,19 +132,23 @@
       ],
       [
         40,
-        1500
+        3500
       ],
       [
         45,
-        100
+        1000
       ],
       [
         50,
+        100
+      ],
+      [
+        55,
         0
       ]
     ],
     "pair_health_factor": "minimum parental health / 100",
-    "pair_nutrition_factor_bps": "6000 + 40 * minimum parental nutrition_condition; range 6000..10000",
+    "pair_nutrition_factor_bps": "Odds multiplier: 9100 + 9 * minimum parental nutrition_condition; range 9100..10000 (0.91..1.00). Provisional low-certainty mapping of preconception underweight implantation odds, not a measured live-birth effect.",
     "pair_motivation_factor_bps": "1000 + 90 * mean parental reproductive_drive; range 1000..10000",
     "nutrition_condition": {
       "range": [
@@ -164,10 +168,11 @@
     "survival_modifiers": {
       "disease_exposure_and_damage_percent_at_nutrition_0": 200,
       "starvation_damage_percent_at_nutrition_0": 150,
-      "birth_risk_additional_basis_points_per_missing_nutrition_point": 5,
+      "birth_risk_additional_basis_points_per_missing_nutrition_point": 1,
       "status": "provisional_candidate_values_to_be_calibrated_against_cohort_survival"
     },
-    "technology_motivation": "No calendar-era switch. Future career, education and household-labor effects must modify motivation only when those capabilities are locally available and operational."
+    "technology_motivation": "No calendar-era switch. Future career, education and household-labor effects must modify motivation only when those capabilities are locally available and operational.",
+    "age_curve_note": "Candidate biological fecundity envelope, not a hard age of last birth. The observed mean last reproduction near 39 is a population outcome shaped by behavior, health, survival and birth spacing."
   },
   "unresolved_calibration": {
     "age_specific_childhood_mortality": "Not yet implemented in this candidate. The current 45-year primitive mortality median is not an accepted historical calibration and must not be presented as life expectancy.",
