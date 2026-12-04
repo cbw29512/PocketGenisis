@@ -1,6 +1,8 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../tools/lab_building_identity.hpp"
 #include <iostream>
+#include <memory>
+#include <string>
 #include <stdexcept>
 
 using namespace genesis;
@@ -12,16 +14,16 @@ static void check(bool ok,const char* message) {
 
 int main() {
     try {
-        integrated::State state{};
-        state.world.tick=100;
-        auto& campfire=state.sites.sites[0];
+        auto state=std::make_unique<integrated::State>();
+        state->world.tick=100;
+        auto& campfire=state->sites.sites[0];
         campfire.stage=construction::Stage::building;
         campfire.tile=17;
         campfire.work=7;
         campfire.started=80;
         campfire.last_work=100;
 
-        auto& shelter=state.sites.sites[1];
+        auto& shelter=state->sites.sites[1];
         shelter.stage=construction::Stage::complete;
         shelter.tile=18;
         shelter.work=construction::blueprints[construction::hut].work;
@@ -29,8 +31,8 @@ int main() {
         shelter.finished=99;
         shelter.last_work=99;
 
-        check(valid_building_identities(state),"distinct live sites have valid immutable start-tick identities");
-        check(building_site_for_event(state,{construction::EventKind::started,
+        check(valid_building_identities(*state),"distinct live sites have valid immutable start-tick identities");
+        check(building_site_for_event(*state,{construction::EventKind::started,
               static_cast<std::uint8_t>(construction::campfire),17,1})==0,
               "construction event resolves to its unique site");
         check(building_site_for_event(state,{construction::EventKind::completed,
@@ -51,7 +53,7 @@ int main() {
         campfire.work=construction::blueprints[construction::campfire].work;
         campfire.finished=101;
         campfire.last_work=101;
-        state.world.tick=101;
+        state->world.tick=101;
         check(valid_building_identities(state)&&campfire.started==identity,
               "completion retains original building identity");
 
