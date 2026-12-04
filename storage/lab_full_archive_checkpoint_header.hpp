@@ -60,7 +60,7 @@ template<class Index> inline bool valid(const Snapshot& snapshot,const Index& in
         h.next_id==state.world.next_citizen_id&&h.descendants==state.world.descendant_count&&
         h.archive==state.world.archive_count&&
         integrated::valid_with_population(state,[&](const World& world){
-            return valid_resident_history(world,index);
+            return lab_biology::valid_external(world,index);
         });
 }
 inline Header inspect(const Bytes& bytes) {
