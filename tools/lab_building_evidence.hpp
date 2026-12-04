@@ -8,7 +8,6 @@ namespace genesis::lab {
 class BuildingEvidence {
     std::ofstream events_,samples_,counts_;
     std::array<std::uint64_t,construction::site_count> last_repair_{};
-
     void event_row(const integrated::State& s,unsigned slot,const char* event,
                    std::uint64_t builder,std::uint64_t repairer) {
         const auto& site=s.sites.sites[slot];
@@ -29,7 +28,6 @@ class BuildingEvidence {
         if(repairer)events_<<repairer;
         events_<<'\n';
     }
-
 public:
     BuildingEvidence(const std::string& prefix,const integrated::State& initial):
         events_(prefix+".buildings.csv"),samples_(prefix+".building-samples.csv"),
@@ -52,7 +50,6 @@ public:
             last_repair_[i]=initial.shelter_conditions[i].last_repair;
 #endif
     }
-
     void step(const integrated::Simulation& sim) {
         const auto& s=sim.state();
         if(!valid_building_identities(s))
@@ -83,7 +80,6 @@ public:
         }
 #endif
     }
-
     void snapshot(const integrated::State& s) {
         if(!valid_building_identities(s))
             throw std::runtime_error("invalid building identities at snapshot boundary");
