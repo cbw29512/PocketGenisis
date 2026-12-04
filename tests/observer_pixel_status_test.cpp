@@ -117,6 +117,25 @@ int main(){
         check(layout.position(world,world.descendants[65],moved_x,moved_y)&&moved_x/8==6&&moved_y/8==5,
               "moved Pixel is rendered in its real tile");
 
+        world.descendant_count=63;
+        layout.build(world);
+        const auto tile=std::size_t(5)*width+5;
+        const auto residents=tile_residents(world,layout,tile);
+        check(residents.actual==65&&residents.visible==64,"tile reports 65 residents but only 64 visible");
+        int fx{},fy{};
+        check(layout.position(world,world.founders[0],fx,fy),"visible founder hit fixture");
+        const PixelMarker marks[]={{1,fx,fy}};
+        const auto tile_hit=pick_map(fx,fy,InspectMode::tile,marks,1);
+        check(!tile_hit.pixel&&tile_hit.tile_plus_one==tile+1,
+              "Tile mode opens occupied terrain and structures even on a visible Pixel");
+        const auto pixel_hit=pick_map(fx,fy,InspectMode::pixel,marks,1);
+        check(pixel_hit.pixel==1&&!pixel_hit.tile_plus_one,"Pixel mode still opens a visible Pixel");
+        const auto empty=pick_map(48,40,InspectMode::pixel,marks,1);
+        check(!empty.pixel&&empty.tile_plus_one==tile+2,"nearby Pixel cannot capture an empty neighbor");
+        check(tile_residents(world,layout,tile+1).actual==0,"empty neighbor is reported empty");
+        const auto outside=pick_map(800,480,InspectMode::tile,marks,1);
+        check(!outside.pixel&&!outside.tile_plus_one,"outside coordinates select nothing");
+
         const auto before_hunger=multi.hunger,before_thirst=multi.thirst;
         const auto before_health=multi.health,before_fatigue=multi.fatigue;
         (void)primary_pixel_status(multi);
