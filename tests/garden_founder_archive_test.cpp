@@ -55,10 +55,15 @@ int main(){
         const auto dead=world.descendants[0];
         world.archive[0]={dead,world.tick,DeathCause::disease};
         world.archive_count=1;world.descendant_count=0;
+        check(state.seen_archive==0&&world.archive_count==1,
+              "death fixture did not advance the archive cursor");
         (void)d::reconcile_holders(world,state); // false is normal when no active experiment was abandoned.
-        check(state.holder_count==0&&state.losses==1&&
-              state.founder_archive==d::tech_bit(d::fire)&&d::founder_archive_valid(state),
+        check(state.holder_count==0,"dead holder remained in the active holder table");
+        check(state.losses==1,"dead holder loss was not counted exactly once");
+        check(state.founder_archive==d::tech_bit(d::fire),
               "last-holder loss erased the permanent Founder archive");
+        check(d::founder_archive_valid(state),
+              "last-holder loss corrupted Founder archive consistency");
         check(!d::research_eligible(state,0,d::fire,world.tick),
               "Watcher founder was admitted as a research owner");
         d::research_sink=nullptr;d::research_context=nullptr;
