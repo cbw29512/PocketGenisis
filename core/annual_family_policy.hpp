@@ -9,6 +9,7 @@
 #error "Family window calibration requires the disposable full-engine host profile"
 #endif
 #include "family_eligibility.hpp"
+#include "age_nutrition.hpp"
 #endif
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
 #include "reproductive_drive.hpp"
@@ -18,7 +19,7 @@ namespace genesis::annual_family {
 inline constexpr std::uint64_t interval=600;
 inline constexpr unsigned slots=static_cast<unsigned>(ticks_per_year/interval);
 static_assert(ticks_per_year%interval==0&&slots>0);
-inline constexpr unsigned base_faces=250; // Provisional annual initiation odds.
+inline constexpr unsigned base_faces=250; // Legacy profile baseline.
 inline constexpr std::uint64_t year_at(std::uint64_t tick) noexcept {
     return tick?(tick-1)/ticks_per_year+1:0;
 }
@@ -49,20 +50,37 @@ inline bool window_open(std::uint64_t seed,const Citizen& c,std::uint64_t tick) 
 }
 #endif
 // Calculate and retain the exact inputs once for the real draw and its evidence.
-struct Odds {unsigned base{},fertility{},effective{};};
+struct Odds {unsigned base{},fertility{},health_bps{10000},nutrition_bps{10000},motivation_bps{10000},effective{};};
 inline Odds odds(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept {
     const auto fertility=age_fertility::pair(
         age_fertility::for_parent(a.id,a.birth_tick,tick,ticks_per_year),
         age_fertility::for_parent(b.id,b.birth_tick,tick,ticks_per_year));
-    // Keep the existing motivation curve when that profile is enabled.
-    // A single d1000 draw combines local conditions and age, without
-    // a second fertility draw. The midpoint is the 250-face baseline.
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    // Equal 50% peak/full-health baseline for every pair. Age, the weaker
+    // parent's health, chronic food adequacy and local motivation are separate.
+    constexpr auto base=family_rules::base_conception_faces;
+    const auto health=100u*std::min<unsigned>(a.health,b.health);
+    const auto nutrition=nutrition::conception_modifier_bps(
+        std::min<unsigned>(a.nutrition_condition,b.nutrition_condition));
+#ifdef PG_REPRODUCTIVE_DRIVE_PROBE
+    const auto motivation=reproductive_drive::motivation_bps(a,b);
+#else
+    constexpr unsigned motivation=10000;
+#endif
+    constexpr std::uint64_t denominator=std::uint64_t(age_fertility::scale)*
+        age_fertility::scale*age_fertility::scale*age_fertility::scale;
+    const auto numerator=std::uint64_t(base)*fertility*health*nutrition*motivation;
+    const auto effective=static_cast<unsigned>((numerator+denominator/2)/denominator);
+    return {base,fertility,health,nutrition,motivation,std::min(base,effective)};
+#else
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     const auto base=reproductive_drive::chance(a,b)*10u;
 #else
     constexpr auto base=base_faces;
 #endif
-    return {base,fertility,(base*fertility+age_fertility::scale/2)/age_fertility::scale};
+    const auto effective=(base*fertility+age_fertility::scale/2)/age_fertility::scale;
+    return {base,fertility,10000,10000,10000,effective};
+#endif
 }
 inline unsigned chance(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept {
     return odds(a,b,tick).effective;
