@@ -1,0 +1,51 @@
+name: Hydration full-engine comparison
+on:
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'storage/**'
+      - 'tools/lab_full_profile.hpp'
+      - 'tests/food_moisture_test.cpp'
+      - 'tests/horizon/full_profile_survival_evidence.cpp'
+      - '.github/workflows/hydration-comparison.yml'
+permissions:
+  contents: read
+concurrency:
+  group: hydration-comparison-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  paid-meals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise actual fish debit and hydration relief
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/food_moisture_test.cpp -o /tmp/food-moisture
+          /tmp/food-moisture
+  matched-worlds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 5, 42]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile same engine with distinct checkpoint rules
+        run: |
+          set -euo pipefail
+          flags=(-std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore)
+          source=tests/horizon/full_profile_survival_evidence.cpp
+          g++ "${flags[@]}" "$source" -o /tmp/hydration-control
+          g++ "${flags[@]}" -DPG_LAB_FOOD_MOISTURE_EXPERIMENT "$source" -o /tmp/hydration-candidate
+      - name: Compare 25 simulated years with annual restart
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          set -euo pipefail
+          /tmp/hydration-control "$SEED" 25 /tmp/control.pglf | tee /tmp/control.log
+          /tmp/hydration-candidate "$SEED" 25 /tmp/candidate.pglf | tee /tmp/candidate.log
+          /tmp/hydration-control --reject-foreign /tmp/candidate.pglf
+          /tmp/hydration-candidate --reject-foreign /tmp/control.pglf
+          grep 'FULL_SURVIVAL_YEAR.* year=25 ' /tmp/control.log /tmp/candidate.log

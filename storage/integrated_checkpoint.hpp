@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_FOOD_MOISTURE_PROBE
+#error "Food moisture requires its separately identified full-lab checkpoint profile"
+#endif
 #ifdef PG_D1000_RESEARCH_PROBE
 #error "Native d1000 research requires separately qualified persistent rules identity"
 #endif

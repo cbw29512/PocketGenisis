@@ -7,6 +7,7 @@ namespace genesis::hydration {
 // Only call after the existing paid meal transaction. Generic food,
 // stored meat and dried rations have unknown moisture and receive no
 // credit until their composition is represented by authoritative stock.
+inline constexpr unsigned food_moisture_rules_version=1;
 enum class MealSource : std::uint8_t { unknown, freshly_caught_fish, dried };
 inline constexpr unsigned moisture_points(MealSource source) noexcept {
     return source==MealSource::freshly_caught_fish?3u:0u;

@@ -4,6 +4,9 @@
 #include <array>
 #include <cstdlib>
 #include <iostream>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <memory>
 #include <stdexcept>
 using namespace genesis;
@@ -11,12 +14,28 @@ namespace codec=storage::lab_full_checkpoint;
 static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 int main(int argc,char** argv){
     try{
-        if(argc!=2)throw std::runtime_error("expected requested seed");
+        if(argc==3&&std::string(argv[1])=="--reject-foreign"){
+            std::ifstream file(argv[2],std::ios::binary);
+            if(!file)throw std::runtime_error("cannot read foreign checkpoint");
+            const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)),{});
+            if(bytes.empty())throw std::runtime_error("foreign checkpoint empty");
+            try{(void)codec::decode(bytes);}
+            catch(const std::runtime_error& ex){
+                check(std::string(ex.what())=="unsupported full checkpoint profile",
+                      "foreign checkpoint rejected for wrong reason");
+                std::cout<<"PASS foreign hydration rules rejected\n";
+                return 0;
+            }
+            throw std::runtime_error("foreign hydration rules accepted");
+        }
+        if(argc<2||argc>4)throw std::runtime_error("expected seed [years [checkpoint path]]");
         const auto seed=std::stoull(argv[1]);
+        const unsigned years=argc>=3?static_cast<unsigned>(std::stoul(argv[2])):2;
+        check(years>=1&&years<=100,"diagnostic horizon out of range");
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(seed),"full profile creation");
         std::size_t reported=0;
-        for(unsigned year=1;year<=2;++year){
+        for(unsigned year=1;year<=years;++year){
             const auto end=std::uint64_t(year)*ticks_per_year;
             while(sim->state().world.tick<end){
                 check(sim->step(60),"full profile tick");
@@ -49,7 +68,15 @@ int main(int argc,char** argv){
             auto restored=std::make_unique<integrated::Simulation>();
             check(snapshot&&codec::install(*restored,*snapshot),"full profile restore");
             check(codec::encode(restored->state())==bytes,"canonical full-profile checkpoint");
+            if(argc==4&&year==years){
+                std::ofstream file(argv[3],std::ios::binary);
+                file.exceptions(std::ios::badbit|std::ios::failbit);
+                file.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));
+            }
             const auto& w=sim->state().world;
+            unsigned adults=0;
+            for(std::size_t i=0;i<w.descendant_count;++i)
+                adults+=life_stage(w.descendants[i],w.tick)>=LifeStage::adult;
             std::array<unsigned,7> causes{};
             for(std::size_t i=0;i<w.archive_count;++i){
                 const auto cause=unsigned(w.archive[i].cause);
@@ -57,7 +84,9 @@ int main(int argc,char** argv){
                 ++causes[cause];
             }
             std::cout<<"FULL_SURVIVAL_YEAR seed="<<seed<<" accepted="<<w.seed<<" year="<<year
-                     <<" living_mortals="<<w.descendant_count<<" archive="<<w.archive_count
+                     <<" hydration_rules="<<codec::rules<<" living_mortals="<<w.descendant_count
+                     <<" adults="<<adults<<" fish_caught="<<sim->state().fish.caught
+                     <<" archive="<<w.archive_count
                      <<" starvation="<<causes[1]<<" dehydration="<<causes[2]
                      <<" old_age="<<causes[3]<<" childbirth="<<causes[4]
                      <<" disease="<<causes[5]<<" parental_childbirth="<<causes[6]
@@ -66,7 +95,7 @@ int main(int argc,char** argv){
             // under the same versioned profile, without an invented reset.
             sim=std::move(restored);
         }
-        std::cout<<"PASS full-profile two-year survival evidence and annual checkpoint restoration\n";
+        std::cout<<"PASS full-profile survival evidence and annual checkpoint restoration\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL full survival evidence: "<<e.what()<<'\n';return 1;}
 }
