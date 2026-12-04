@@ -1,6 +1,8 @@
 #include "../core/land_movement.hpp"
 #include "../core/construction.hpp"
 #include <stdexcept>
+#include <cstdlib>
+#include <iostream>
 
 using namespace genesis;
 
@@ -9,6 +11,7 @@ static void check(bool ok,const char* message) {
 }
 
 int main() {
+    try {
     World world{};
     world.surface_rules=physical_surface_rules_id;
     world.tiles[0].surface=Surface::land;
@@ -25,9 +28,19 @@ int main() {
           "buildings cannot be placed on ocean");
     world.tiles[1].surface=Surface::land;
     world.tiles[1].water_body_id=0;
-    check(move_toward(world,pixel,0,2)&&land_walkable(world,pixel.x,pixel.y),
-          "ordinary land movement routes around a river");
-
+    check(move_toward(world,pixel,0,2)&&pixel.x==1&&pixel.y==0&&
+          land_walkable(world,pixel.x,pixel.y),
+          "ordinary land movement takes the required first detour step");
+    for(unsigned step=0;step<4&&!(pixel.x==0&&pixel.y==2);++step){
+        const int x=pixel.x,y=pixel.y;
+        check(move_toward(world,pixel,0,2)&&land_walkable(world,pixel.x,pixel.y)&&
+              std::abs(int(pixel.x)-x)+std::abs(int(pixel.y)-y)==1,
+              "each detour move is one safe cardinal step");
+    }
+    check(pixel.x==0&&pixel.y==2,"detour actually reaches target");
+    // The next independent fixture starts at the origin, not where the
+    // preceding detour ended.
+    pixel.x=0;pixel.y=0;pixel.action=Action::idle;
     world.tiles[width].surface=Surface::land;
     world.tiles[width].water_body_id=0;
     check(move_toward(world,pixel,0,2)&&pixel.y==1&&pixel.action==Action::move,
@@ -42,7 +55,7 @@ int main() {
     world.tiles[width].water_body_id=0;
     world.surface_rules=0;
     pixel.x=0;pixel.y=0;pixel.action=Action::idle;
-    check(move_toward(world,pixel,2,0)&&pixel.x==1,
+    check(move_toward(world,pixel,2,2)&&pixel.x==1&&pixel.y==0,
           "legacy worlds retain their prior movement policy");
 
     // A longer river wall forces a real detour to its only land gap.
@@ -64,5 +77,7 @@ int main() {
           "unknown physical-surface rules fail closed");
     check(!construction::buildable_surface(world,0),
           "unknown physical-surface rules reject new construction");
+    std::cout<<"PASS land movement, complete detours and legacy compatibility\n";
     return 0;
+    }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }

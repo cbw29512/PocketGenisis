@@ -24,6 +24,7 @@ inline bool move_toward(const World& world,Citizen& citizen,int target_x,int tar
     const auto goal=static_cast<std::uint16_t>(target_y*width+target_x);
     if(start==goal)return false;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(world.surface_rules!=0){
     constexpr int radius=12;
     constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
     auto& queue=world.surface_queue;
@@ -77,7 +78,9 @@ inline bool move_toward(const World& world,Citizen& citizen,int target_x,int tar
     // Clear only touched entries; no full 6,000-cell reset per movement.
     for(std::size_t i=0;i<tail;++i)visited[queue[i]]=0;
     return moved;
-#else
+    }
+#endif
+    // Compiling the physical profile must not silently alter legacy worlds.
     int next_x=start_x,next_y=start_y;
     if(start_x!=target_x)next_x+=start_x<target_x?1:-1;
     else if(start_y!=target_y)next_y+=start_y<target_y?1:-1;
@@ -87,6 +90,5 @@ inline bool move_toward(const World& world,Citizen& citizen,int target_x,int tar
     citizen.y=static_cast<std::uint16_t>(next_y);
     citizen.action=Action::move;
     return true;
-#endif
 }
 }
