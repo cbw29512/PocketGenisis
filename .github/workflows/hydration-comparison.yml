@@ -14,6 +14,18 @@ concurrency:
   group: hydration-comparison-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  persistable-digest-refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Print versioned physical-surface checkpoint digests
+        run: |
+          set -euo pipefail
+          flags=(-std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore -DPG_PRINT_PERSISTABLE_DIGESTS)
+          g++ "${flags[@]}" tests/golden_persistable_test.cpp -o /tmp/persistable-golden
+          g++ "${flags[@]}" tests/horizon/persistable_horizon_test.cpp -o /tmp/persistable-horizon
+          /tmp/persistable-golden
+          /tmp/persistable-horizon
   paid-meals:
     runs-on: ubuntu-latest
     steps:

@@ -40,12 +40,17 @@ int main() {
             if(!recorded) continue;
             const auto bytes=storage::integrated_checkpoint::encode(*sim,1);
             const auto digest=fnv1a(bytes.data(),bytes.size());
-            const auto& sample=expected[n++];
+            [[maybe_unused]] const auto& sample=expected[n++];
+#ifdef PG_PRINT_PERSISTABLE_DIGESTS
+            std::printf("PERSISTABLE_HORIZON seed=%llu year=%u digest=0x%016llx\\n",
+                (unsigned long long)seed,year,(unsigned long long)digest);
+#else
             if(sample.seed!=seed||sample.year!=year||sample.digest!=digest) {
                 std::fprintf(stderr,"persistable horizon mismatch seed %llu year %u got 0x%016llx\n",
                     (unsigned long long)seed,year,(unsigned long long)digest);
                 return 1;
             }
+#endif
         }
     }
     if(n!=sizeof(expected)/sizeof(expected[0])){std::fputs("persistable horizon count\n",stderr);return 1;}
