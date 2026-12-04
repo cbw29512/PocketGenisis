@@ -67,4 +67,43 @@ public:
     std::size_t overflow_count() const noexcept {return overflow_;}
 };
 
+// The mode is observer-only and never changes the layout or simulation.
+enum class InspectMode { pixel, tile };
+struct PixelMarker {std::uint64_t id;int x,y;};
+struct MapSelection {std::uint64_t pixel{};std::size_t tile_plus_one{};};
+inline MapSelection pick_map(int x,int y,InspectMode mode,
+        const PixelMarker* marks,std::size_t count) noexcept {
+    if(x<0||y<0||x>=int(width*tile_px)||y>=int(height*tile_px))return {};
+    const int tx=x/int(tile_px),ty=y/int(tile_px);
+    if(mode==InspectMode::pixel){
+        int best=2*int(tile_px)*int(tile_px);
+        std::uint64_t chosen=0;
+        for(std::size_t i=0;i<count;++i){
+            const auto& m=marks[i];
+            if(m.x/int(tile_px)!=tx||m.y/int(tile_px)!=ty)continue;
+            const int dx=x-m.x,dy=y-m.y,d=dx*dx+dy*dy;
+            if(d<best){best=d;chosen=m.id;}
+        }
+        if(chosen)return {chosen,0};
+    }
+    return {0,1+std::size_t(ty)*width+std::size_t(tx)};
+}
+
+struct TileResidents {unsigned actual{},visible{};};
+inline TileResidents tile_residents(const World& world,const PixelLayout& layout,
+                                    std::size_t tile) noexcept {
+    TileResidents result{};
+    if(tile>=world.tiles.size())return result;
+    const auto add=[&](const Citizen& citizen) noexcept {
+        if(!citizen.health||citizen.x!=tile%width||citizen.y!=tile/width)return;
+        ++result.actual;
+        int x{},y{};
+        result.visible+=layout.position(world,citizen,x,y);
+    };
+    for(const auto& c:world.founders)add(c);
+    const auto count=std::min(world.descendant_count,world.descendants.size());
+    for(std::size_t i=0;i<count;++i)add(world.descendants[i]);
+    return result;
+}
+
 } // namespace genesis::observer
