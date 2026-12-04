@@ -12,13 +12,14 @@ struct Ledger {std::uint64_t peak{2};std::vector<Segment> committed;};
 inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpoint_tick,
         std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
     Ledger ledger;
+    std::vector<fs::path> uncommitted;
     const auto laws=world_step::persistable_laws(cadence);
     for(const auto& entry:fs::directory_iterator(directory)){
         const auto status=entry.symlink_status();
         if(!fs::is_directory(status))throw std::runtime_error("unexpected non-directory in evidence segment directory");
         const auto path=entry.path();
         const auto name=path.filename().string();
-        if(name.size()>=8&&name.substr(name.size()-8)==".pending"){orphan(path);continue;}
+        if(name.size()>=8&&name.substr(name.size()-8)==".pending"){uncommitted.push_back(path);continue;}
         if(name.size()>=9&&name.substr(name.size()-9)==".orphaned")continue;
         if(name.find(".orphaned.")!=std::string::npos)continue;
         if(name.size()<8||name.substr(name.size()-8)!=".segment")
@@ -40,7 +41,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         if(s.end<=s.start||s.peak<2)throw std::runtime_error("invalid evidence segment range or peak");
         // A published segment beyond the checkpoint is an uncommitted attempt.
         // Preserve it, but do not require its output manifest to be complete.
-        if(s.end>checkpoint_tick){orphan(path);continue;}
+        if(s.end>checkpoint_tick){uncommitted.push_back(path);continue;}
         verify_segment_file_manifest(path,m);
         ledger.committed.push_back(s);ledger.peak=std::max(ledger.peak,s.peak);
     }
@@ -53,6 +54,9 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
     }
     if(expected!=checkpoint_tick)
         throw std::runtime_error("checkpoint tick has no matching committed evidence prefix");
+    // Validate the complete committed prefix before any filesystem mutation.
+    std::sort(uncommitted.begin(),uncommitted.end());
+    for(const auto& path:uncommitted)orphan(path);
     return ledger;
 }
 inline std::pair<fs::path,fs::path> new_segment_paths(const fs::path& directory,
