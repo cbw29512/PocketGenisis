@@ -41,11 +41,11 @@ inline void capture_population(const integrated::State& state,YearRow& row,
         default:throw std::runtime_error("unknown resident death cause");
         }
     }
-    const auto causes=row.starvation+row.dehydration+row.old_age+row.childbirth+
-        row.disease+row.parental_childbirth;
-    if(causes!=row.deaths||external.external_causes[0]+external.external_causes[1]+
-       external.external_causes[2]+external.external_causes[3]+external.external_causes[4]+
-       external.external_causes[5]!=external.external_count)
+    std::uint64_t causes=0,external_total=0;
+    for(const auto value:{row.starvation,row.dehydration,row.old_age,row.childbirth,
+                          row.disease,row.parental_childbirth})add(causes,value);
+    for(const auto value:external.external_causes)add(external_total,value);
+    if(causes!=row.deaths||external_total!=external.external_count)
         throw std::runtime_error("cumulative death-cause accounting mismatch");
     for(std::size_t i=0;i<world.descendant_count;++i) {
         switch(life_stage(world.descendants[i],world.tick)) {
