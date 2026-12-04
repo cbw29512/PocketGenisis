@@ -5,13 +5,11 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 trap 'echo "Full-engine evidence resume test failed at line $LINENO" >&2' ERR
 mkdir -p "$scratch/resumed" "$scratch/direct"
-
 "$binary" --seed 47 --target-tick 120 --cadence 60 --output "$scratch/resumed"
 resumed="$scratch/resumed/seed-47"
 direct="$scratch/direct/seed-47"
 first="$resumed/segments/segment-0-120-0.segment"
 find "$first" -type f -print0 | sort -z | xargs -0 sha256sum >"$scratch/first-segment.sha256"
-
 "$binary" --resume --seed 47 --target-tick 240 --cadence 60 --output "$scratch/resumed"
 "$binary" --seed 47 --target-tick 240 --cadence 60 --output "$scratch/direct"
 cmp "$resumed/checkpoint/full-world.pglf" "$direct/checkpoint/full-world.pglf"
@@ -66,6 +64,8 @@ first_direct = segments(direct)[0] / "seed-47.land.csv"
 if first_resumed.read_bytes() != first_direct.read_bytes():
     raise SystemExit("seeded terrain/resource evidence changed after resume")
 PY
+
+python3 lab/check_building_resume_evidence.py "$resumed" "$direct"
 
 # A committed checkpoint without its final summary must be safely finalizable.
 final_meta="$resumed/final-240.meta"

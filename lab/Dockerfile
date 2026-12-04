@@ -111,6 +111,8 @@ COPY tools/lab_full_replay.cpp tools/
 COPY lab/test_full_resume.sh /tmp/test_full_resume.sh
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -Icore tools/lab_full_replay.cpp -o /usr/local/bin/lab-full-replay && bash /tmp/test_full_resume.sh /usr/local/bin/lab-full-replay && rm /tmp/test_full_resume.sh
 COPY lab/test_full_engine_resume.sh /tmp/test_full_engine_resume.sh
+# The resume regression invokes this evidence reconciler from /src/lab.
+COPY lab/check_building_resume_evidence.py /src/lab/check_building_resume_evidence.py
 RUN bash /tmp/test_full_engine_resume.sh /usr/local/bin/lab-full-engine && rm /tmp/test_full_engine_resume.sh
 COPY lab/test_full_engine_year_resume.sh /tmp/test_full_engine_year_resume.sh
 RUN bash /tmp/test_full_engine_year_resume.sh /usr/local/bin/lab-full-engine && rm /tmp/test_full_engine_year_resume.sh
