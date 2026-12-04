@@ -41,14 +41,26 @@ static std::unique_ptr<integrated::State> death_fixture(std::uint64_t seed,
     world.descendant_count=0;
     world.archive_count=deaths;
     world.next_citizen_id=3+deaths;
+    // This is a synthetic capacity fixture, not a demographic simulation.
+    // Founder-born minors cannot die in the sanctuary; use adult deaths
+    // on a reachable land tile outside it and retain the real validators.
+    const auto& sanctuary=state->garden.sanctuary;
+    int exit_x=-1,exit_y=-1;
+    for(unsigned d=0;d<4;++d) {
+        const int x=int(sanctuary.x)+garden::exit_dx[d];
+        const int y=int(sanctuary.y)+garden::exit_dy[d];
+        if(land_walkable(world,x,y)){exit_x=x;exit_y=y;break;}
+    }
+    check(exit_x>=0&&exit_y>=0,"retirement fixture has no legal Garden exit");
     for(std::size_t i=0;i<deaths;++i) {
         Citizen citizen{};
         citizen.id=3+i;citizen.parent1=1;citizen.parent2=2;
-        citizen.birth_tick=world.tick;
-        citizen.x=state->garden.sanctuary.x;citizen.y=state->garden.sanctuary.y;
+        citizen.birth_tick=1;
+        citizen.x=static_cast<std::uint16_t>(exit_x);
+        citizen.y=static_cast<std::uint16_t>(exit_y);
         citizen.health=0;citizen.thirst=100;citizen.lifespan_years=70;
-        citizen.action=Action::idle;citizen.birth_outcome=BirthOutcome::fatal;
-        world.archive[i]={citizen,world.tick,DeathCause::childbirth};
+        citizen.action=Action::idle;citizen.birth_outcome=BirthOutcome::normal;
+        world.archive[i]={citizen,world.tick,DeathCause::dehydration};
     }
     state->knowledge.seen_archive=static_cast<std::uint32_t>(deaths);
     check(garden::complete_integrated_tick(world,state->garden),
