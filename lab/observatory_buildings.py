@@ -1,10 +1,10 @@
 """Reconcile final building samples against their append-only event history."""
 from observatory_evidence import rows, uint
 from observatory_building_events import (
-    KINDS, MAX_U64, SAMPLE_FIELDS, optional_uint, read_building_events,
+    COUNT_FIELDS, KINDS, MAX_U64, SAMPLE_FIELDS, optional_uint, read_building_events,
 )
 
-def building_history(event_path, sample_path, world_id, final_tick):
+def building_history(event_path, sample_path, count_path, world_id, final_tick):
     state, events = read_building_events(event_path, world_id, final_tick)
     final_rows = {}
     for row in rows(sample_path, SAMPLE_FIELDS):
@@ -81,6 +81,10 @@ def building_history(event_path, sample_path, world_id, final_tick):
             "occupied_beds": occupied, "bed_capacity": capacity,
             "contributor_ids": []}
 
+    counts = [row for row in rows(count_path, COUNT_FIELDS)
+              if uint(row["tick"], "building count tick", MAX_U64) == final_tick]
+    if len(counts) != 1 or uint(counts[0]["building_count"], "building count") != len(final_rows):
+        raise ValueError("Final building count does not reconcile with the sample rows")
     if set(final_rows) != set(state):
         raise ValueError("Final building samples do not cover the event history")
     for key, sample in final_rows.items():
