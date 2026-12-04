@@ -14,7 +14,7 @@ int main(){
     try{
         static_assert(gestation_ticks==31500,"calibrated biological duration");
         namespace cp=storage::integrated_checkpoint;
-        static_assert(cp::version==9&&cp::rules==15,"isolated rules");
+        static_assert(cp::version==9&&cp::rules==19,"isolated physical-surface rules");
         auto initial=std::make_unique<integrated::Simulation>();
         check(initial->create(42),"create");
         auto s=std::make_unique<integrated::State>(initial->state());
@@ -37,7 +37,7 @@ int main(){
         const auto bytes=cp::encode(*fixture,1);
         auto restored=cp::decode(bytes);
         check(restored.simulation&&cp::encode(*restored.simulation,1)==bytes,"pregnancy checkpoint");
-        auto previous=bytes;previous[6]=14;previous[7]=0;
+        auto previous=bytes;previous[6]=18;previous[7]=0;
         const auto crc=storage::crc32(previous,previous.size()-4);
         for(unsigned i=0;i<4;++i)previous[previous.size()-4+i]=static_cast<std::uint8_t>(crc>>(8*i));
         check(!cp::decode(previous).simulation,"reject old rules");

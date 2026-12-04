@@ -25,10 +25,10 @@ struct Sample {std::uint64_t seed;unsigned year;std::uint64_t digest;};
 // Requalified after the land-only movement and marine-fish rule updates;
 // these are replay identity checks, not population calibration.
 constexpr Sample expected[]={
-    {1,1,0x128023104997fe84ull},{1,2,0x7a37f71c331e951dull},{1,3,0x92c5b3995df457fdull},
-    {2,1,0xe2dc16f0f9f0fe4dull},{2,2,0xe81f636e59405db7ull},{2,3,0xf1d7f51bbe1b4a4aull},
-    {5,1,0x7f4145ac06fbfbd9ull},{5,2,0x8d561ea38c9dcc3cull},{5,3,0xf37ca1cbf4facb99ull},
-    {42,1,0x6c486d90c2800b5dull},{42,2,0x9691ee3858899db9ull},{42,3,0x9f91647abe18f4aeull},
+    {1,1,0xb1d8316f183bb5bdull},{1,2,0xf41f9b3be0f7610cull},{1,3,0x76b9dd5db8bb4928ull},
+    {2,1,0xa2dc9381fbfd3cd7ull},{2,2,0x9c4aac1efa65577eull},{2,3,0xf03cfdcbfa4ac855ull},
+    {5,1,0x994135d3d4a82266ull},{5,2,0x1608493e64a07441ull},{5,3,0x8911a3c74feff398ull},
+    {42,1,0xc1b56f465b924e5full},{42,2,0xf9bbf843d5b00277ull},{42,3,0x1420ccd262fc149bull},
 };
 static_assert(genesis::storage::integrated_checkpoint::version==2,
               "physical surface candidate must use distinct checkpoint identity");
@@ -52,17 +52,12 @@ int main() {
             }
             const auto bytes=storage::integrated_checkpoint::encode(*sim,1);
             const auto digest=fnv1a(bytes.data(),bytes.size());
-            [[maybe_unused]] const auto& sample=expected[n++];
-#ifdef PG_PRINT_PERSISTABLE_DIGESTS
-            std::printf("PERSISTABLE seed=%llu year=%u digest=0x%016llx\\n",
-                (unsigned long long)seed,year,(unsigned long long)digest);
-#else
+            const auto& sample=expected[n++];
             if(sample.seed!=seed||sample.year!=year||sample.digest!=digest) {
-                std::fprintf(stderr,"persistable mismatch seed %llu year %u got 0x%016llx\n",
+                std::fprintf(stderr,"persistable mismatch seed %llu year %u got 0x%016llx\\n",
                     (unsigned long long)seed,year,(unsigned long long)digest);
                 return 1;
             }
-#endif
         }
     }
     if(n!=sizeof(expected)/sizeof(expected[0])){std::fputs("persistable sample count\n",stderr);return 1;}

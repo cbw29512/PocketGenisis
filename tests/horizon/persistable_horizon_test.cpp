@@ -8,10 +8,10 @@
 namespace {
 struct Sample {std::uint64_t seed;unsigned year;std::uint64_t digest;};
 constexpr Sample expected[]={
-    {1,1,0x128023104997fe84ull},{1,3,0x92c5b3995df457fdull},
-    {1,10,0xabbb2ad718a4bc89ull},{1,25,0x1a4e670359f5278bull},
-    {2,1,0xe2dc16f0f9f0fe4dull},{2,3,0xf1d7f51bbe1b4a4aull},
-    {2,10,0x2755f9920c6ec7d4ull},{2,25,0xe78188a980f6fc2dull},
+    {1,1,0xb1d8316f183bb5bdull},{1,3,0x76b9dd5db8bb4928ull},
+    {1,10,0x244f3e5229bb4583ull},{1,25,0x176cce208a492b2dull},
+    {2,1,0xa2dc9381fbfd3cd7ull},{2,3,0xf03cfdcbfa4ac855ull},
+    {2,10,0x1cd291005888d959ull},{2,25,0x4b87d2130494b2b5ull},
 };
 std::uint64_t fnv1a(const std::uint8_t* data,std::size_t size) noexcept {
     std::uint64_t hash=14695981039346656037ull;
@@ -40,17 +40,12 @@ int main() {
             if(!recorded) continue;
             const auto bytes=storage::integrated_checkpoint::encode(*sim,1);
             const auto digest=fnv1a(bytes.data(),bytes.size());
-            [[maybe_unused]] const auto& sample=expected[n++];
-#ifdef PG_PRINT_PERSISTABLE_DIGESTS
-            std::printf("PERSISTABLE_HORIZON seed=%llu year=%u digest=0x%016llx\\n",
-                (unsigned long long)seed,year,(unsigned long long)digest);
-#else
+            const auto& sample=expected[n++];
             if(sample.seed!=seed||sample.year!=year||sample.digest!=digest) {
-                std::fprintf(stderr,"persistable horizon mismatch seed %llu year %u got 0x%016llx\n",
+                std::fprintf(stderr,"persistable horizon mismatch seed %llu year %u got 0x%016llx\\n",
                     (unsigned long long)seed,year,(unsigned long long)digest);
                 return 1;
             }
-#endif
         }
     }
     if(n!=sizeof(expected)/sizeof(expected[0])){std::fputs("persistable horizon count\n",stderr);return 1;}
