@@ -3,19 +3,18 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
-#include <string>
 
 namespace genesis::lab {
 class BuildingEvidence {
     std::ofstream events_,samples_,counts_;
     std::array<std::uint64_t,construction::site_count> last_repair_{};
-    void event_row(const integrated::State& s,unsigned slot,const char* event,
-                   std::uint64_t builder,std::uint64_t repairer) {
+    void event_row(const integrated::State& s,unsigned slot,std::uint64_t event_tick,
+                   const char* event,std::uint64_t builder,std::uint64_t repairer) {
         const auto& site=s.sites.sites[slot];
         const auto kind=construction::kind_at(slot);
         const auto& blueprint=construction::blueprints[kind];
         const auto x=unsigned(site.tile%width),y=unsigned(site.tile/width);
-        events_<<s.world.tick<<','<<event<<','<<site.started<<','<<blueprint.name<<','
+        events_<<event_tick<<','<<event<<','<<site.started<<','<<blueprint.name<<','
                <<slot<<','<<site.tile<<','<<x<<','<<y<<','<<site.started<<','
                <<site.finished<<',';
         if(builder)events_<<builder;
@@ -62,7 +61,7 @@ public:
             if(event.kind==construction::EventKind::started&&
                s.sites.sites[unsigned(slot)].started!=s.world.tick)
                 throw std::runtime_error("building start event tick does not establish identity");
-            event_row(s,unsigned(slot),building_event_name(event.kind),event.builder,0);
+            event_row(s,unsigned(slot),s.world.tick,building_event_name(event.kind),event.builder,0);
         }
 #ifdef PG_BUILDING_UPKEEP_PROBE
         for(unsigned i=0;i<construction::site_count;++i) {
@@ -73,15 +72,13 @@ public:
             if(condition.last_repair<last_repair_[i])
                 throw std::runtime_error("building repair history moved backwards");
             if(condition.last_repair>last_repair_[i]) {
-                if(condition.last_repair!=s.world.tick)
-                    throw std::runtime_error("repair timestamp tick mismatch: slot="+std::to_string(i)+
-                        " repair_tick="+std::to_string(condition.last_repair)+
-                        " world_tick="+std::to_string(s.world.tick));
+                // Maintenance runs during the action phase, before advance_clock.
+                // The completed state is therefore one tick beyond the action timestamp.
+                if(!s.world.tick||condition.last_repair!=s.world.tick-1)
+                    throw std::runtime_error("repair timestamp is not from the just-completed tick");
                 if(!s.upkeep.last_worker[i])
-                    throw std::runtime_error("repair timestamp lacks worker provenance: slot="+
-                        std::to_string(i)+" repair_tick="+std::to_string(condition.last_repair)+
-                        " world_tick="+std::to_string(s.world.tick)+" worker=0");
-                event_row(s,i,"repaired",0,s.upkeep.last_worker[i]);
+                    throw std::runtime_error("repair timestamp lacks worker provenance");
+                event_row(s,i,condition.last_repair,"repaired",0,s.upkeep.last_worker[i]);
             }
             last_repair_[i]=condition.last_repair;
         }
