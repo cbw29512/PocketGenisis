@@ -5,7 +5,7 @@ namespace genesis::terrain_surface {
 inline bool generate(State& out,const terrain_probe::State& terrain,
                      const hydrology::State& drainage,std::uint8_t sea_level) noexcept {
     if(!terrain_probe::valid(terrain)||!hydrology::valid(drainage,terrain))return false;
-    out=State{};
+    out.cells.fill(Cell{});
     out.sea_level=sea_level;out.rules=rules_id;
     std::array<std::uint16_t,tile_count> queue{};
     std::size_t head=0,tail=0;
@@ -52,7 +52,9 @@ inline bool generate(State& out,const terrain_probe::State& terrain,
             });
         }
     }
-    return valid(out,terrain,drainage);
+    // Validation is an explicit caller step; do not nest its 18 KiB scratch
+    // arrays on top of generation's bounded queue/visited buffers.
+    return true;
 }
 
 inline bool generate_seeded(State& out,const terrain_probe::State& terrain,
