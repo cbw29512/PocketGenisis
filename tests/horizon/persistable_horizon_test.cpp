@@ -1,6 +1,7 @@
 // Longer-horizon digests of the physical-surface persistable profile with
-// checkpoint schema version 2 and aquatic/movement rules 4. Seeds 1 and 2
-// through 25 simulated years. Digest is FNV-1a 64 of the canonical checkpoint.
+// checkpoint schema version 3 and freshwater shoreline rules 7. Seeds 1 and 2
+// through 25 simulated years. Temporary diagnostic pass prints every changed
+// canonical checkpoint digest; restore strict comparisons after recording them.
 #include "../../storage/integrated_checkpoint.hpp"
 #include <cstdint>
 #include <cstdio>
@@ -24,6 +25,7 @@ int main() {
     constexpr unsigned years=25;
     constexpr std::uint64_t cadence=60;
     std::size_t n=0;
+    bool mismatch=false;
     for(auto seed: {1ull,2ull}) {
         auto sim=std::make_unique<integrated::Simulation>();
         if(!sim->create(seed)){std::fprintf(stderr,"create failed seed %llu\n",(unsigned long long)seed);return 1;}
@@ -42,13 +44,15 @@ int main() {
             const auto digest=fnv1a(bytes.data(),bytes.size());
             const auto& sample=expected[n++];
             if(sample.seed!=seed||sample.year!=year||sample.digest!=digest) {
-                std::fprintf(stderr,"persistable horizon mismatch seed %llu year %u got 0x%016llx\n",
-                    (unsigned long long)seed,year,(unsigned long long)digest);
-                return 1;
+                std::fprintf(stderr,"persistable horizon mismatch seed %llu year %u old=0x%016llx new=0x%016llx\n",
+                    (unsigned long long)seed,year,(unsigned long long)sample.digest,
+                    (unsigned long long)digest);
+                mismatch=true;
             }
         }
     }
     if(n!=sizeof(expected)/sizeof(expected[0])){std::fputs("persistable horizon count\n",stderr);return 1;}
+    if(mismatch)return 1;
     std::puts("PASS persistable horizon digests");
     return 0;
 }
