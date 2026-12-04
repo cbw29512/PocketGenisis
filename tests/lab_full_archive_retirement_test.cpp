@@ -66,6 +66,10 @@ int main() {
         auto index=history::DiskIndex::load(directory.path,state->world.seed,0,
             state->world.next_citizen_id,archive::profile_identity());
         auto lineage=storage::ReplayLineage::build(state->world,index);
+        check(lineage.valid(state->world)&&lineage.validate_full(state->world),
+              "initial replay lineage validation failed");
+        auto invalid_world=state->world;++invalid_world.next_citizen_id;
+        check(!lineage.valid(invalid_world),"constant-time lineage check missed identity drift");
         disk.save(*state,index,true);
 
         // Simulate a crash after immutable segment publication but before the
@@ -81,6 +85,8 @@ int main() {
         auto resumed_index=std::move(loaded.history);
         auto resumed_lineage=storage::ReplayLineage::build_verified(sim->state().world,resumed_index);
         lab::finish_pending_retirement(sim,resumed_index,resumed_lineage,disk,*loaded.pending);
+        check(resumed_lineage.validate_full(sim->state().world),
+              "replayed pending retirement failed full resident audit");
         lab::retire_completed_year(sim,resumed_index,resumed_lineage,disk);
         check(resumed_index.count()==904&&sim->state().world.archive_count==4096,
               "bounded retirement did not preserve the expected resident tail");
