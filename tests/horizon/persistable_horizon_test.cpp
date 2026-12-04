@@ -41,7 +41,7 @@ int main() {
             if(!recorded) continue;
             const auto bytes=storage::integrated_checkpoint::encode(*sim,1);
             const auto digest=fnv1a(bytes.data(),bytes.size());
-            const auto& sample=expected[n++];
+            [[maybe_unused]] const auto& sample=expected[n++];
             #ifdef PG_PRINT_PERSISTABLE_DIGESTS
             std::printf("PERSISTABLE_HORIZON seed=%llu year=%u digest=0x%016llx\n",
                 (unsigned long long)seed,year,(unsigned long long)digest);
