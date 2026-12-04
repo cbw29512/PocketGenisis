@@ -82,6 +82,7 @@
 #define PG_EXCEPTIONAL_FALL_PROBE
 #define PG_ANNUAL_WORLD_EVENT_PROBE
 #define PG_D1000_RESEARCH_PROBE
+#define PG_GARDEN_SANCTUARY_PROBE
 
 // Opt-in only: build with -DPG_LAB_FOOD_MOISTURE_EXPERIMENT to compare
 // actual full-world behavior. Ordinary lab and firmware rules stay intact.
