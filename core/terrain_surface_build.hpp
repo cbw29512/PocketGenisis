@@ -11,7 +11,9 @@ inline bool generate(World& world,const terrain_probe::State& terrain,
         tile.surface=Surface::land;
         tile.water_body_id=no_water_body;
     }
-    std::array<std::uint16_t,tile_count> queue{};
+    auto& queue=world.surface_queue;
+    auto& visited=world.surface_visited;
+    visited.fill(0);
     std::size_t head=0,tail=0;
     const auto enqueue_ocean=[&](std::size_t tile) noexcept {
         if(terrain.cells[tile].elevation>world.sea_level||
@@ -37,7 +39,7 @@ inline bool generate(World& world,const terrain_probe::State& terrain,
         if(hydrology::lake(drainage.cells[i]))tile.surface=Surface::lake;
         else if(hydrology::wet(drainage.cells[i]))tile.surface=Surface::river;
     }
-    std::array<std::uint8_t,tile_count> visited{};
+    visited.fill(0);
     head=tail=0;
     std::uint16_t body=0;
     for(std::size_t i=0;i<tile_count;++i) {
@@ -63,8 +65,9 @@ inline bool valid(const World& world,const terrain_probe::State& terrain,
     if(world.surface_rules!=rules_id||
        world.sea_level!=sea_level_for_seed(world.seed)||
        !terrain_probe::valid(terrain)||!hydrology::valid(drainage,terrain))return false;
-    std::array<std::uint8_t,tile_count> visited{};
-    std::array<std::uint16_t,tile_count> queue{};
+    auto& visited=world.surface_visited;
+    auto& queue=world.surface_queue;
+    visited.fill(0);
     std::size_t head=0,tail=0;
     const auto enqueue_ocean=[&](std::size_t tile) noexcept {
         if(terrain.cells[tile].elevation>world.sea_level||visited[tile])return;
