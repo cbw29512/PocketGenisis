@@ -129,7 +129,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\nfamily_minimum_drive_percent="<<family_rules::minimum_drive_chance
        <<"\nfamily_drive_span_percent="<<family_rules::drive_chance_span
        <<"\nfamily_base_conception_faces="<<family_rules::base_conception_faces
-       <<"\nfamily_nutrition_floor_bps="<<family_rules::nutrition_conception_floor_bps
+       <<"\nfamily_nutrition_odds_floor_bps="<<family_rules::nutrition_conception_odds_floor_bps
        <<"\nfamily_nutrition_disease_max_percent="<<family_rules::nutrition_disease_max_percent
        <<"\nfamily_nutrition_starvation_max_percent="<<family_rules::nutrition_starvation_max_percent
        <<"\nfamily_nutrition_initial=100"
