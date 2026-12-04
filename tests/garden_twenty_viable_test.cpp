@@ -47,12 +47,17 @@ int main(){
         garden::update_phase(*census,policy);
         check(policy.sanctuary.phase==founder_policy::Phase::repopulating,
               "nineteen viable mortals did not reopen the Garden");
+        check(garden::needs_replenishment(*census),"nineteen without gestation did not need replenishment");
+        // Counter-only admission fixture; pregnancy legality is independently
+        // enforced by the existing gestation transaction.
+        census->pregnancy_count=1;
+        check(!garden::needs_replenishment(*census),"nineteen plus pending delivery overscheduled");
+        census->pregnancy_count=0;
         ++census->descendant_count;
+        check(!garden::needs_replenishment(*census),"twenty viable mortals requested replenishment");
         garden::update_phase(*census,policy);
         check(policy.sanctuary.phase==founder_policy::Phase::observing,
               "twentieth viable mortal did not close the Garden");
-        // Existing pregnancy counts as a future delivery, not a living
-        // mortal. A one-child shortfall must not schedule an extra birth.
         const auto actual=sim->state().world.tick;
         check(actual<18*ticks_per_year,"founding cohort not ready before adulthood");
         std::cout<<"PASS census threshold and actual cohort tick="<<actual<<'\\n';
