@@ -41,7 +41,7 @@ public:
         samples_<<"tick,building_local_id,building_kind,site_slot,tile,x,y,started_tick,"
                    "finished_tick,last_work_tick,builder_id,stage,work,required_work,"
                    "condition_percent,last_repair_tick,last_repairer_id,manager_id,"
-                   "manager_since,manager_assignments,manager_vacancies,occupied_beds,bed_capacity\n";
+                   "manager_since,manager_last_near,manager_assignments,manager_vacancies,occupied_beds,bed_capacity\n";
         if(!valid_building_identities(initial))
             throw std::runtime_error("invalid initial building identity set");
 #ifdef PG_BUILDING_UPKEEP_PROBE
@@ -122,10 +122,10 @@ public:
             if(kind==construction::hut) {
                 const auto& role=s.upkeep.roles[i];
                 if(role.manager)samples_<<role.manager;
-                samples_<<','<<role.since<<','<<role.assignments<<','<<role.vacancies;
-            } else samples_<<",,,";
+                samples_<<','<<role.since<<','<<role.last_near<<','<<role.assignments<<','<<role.vacancies;
+            } else samples_<<",,,,";
 #else
-            samples_<<",,,";
+            samples_<<",,,,";
 #endif
 #ifdef PG_HOUSING_OCCUPANCY_PROBE
             if(kind==construction::hut) {
