@@ -58,3 +58,7 @@ A blank field means the compiled profile does not track that property; it is not
 - Segment manifests include both files and reject missing, changed or ahead-of-checkpoint evidence.
 - Public snapshot tests validate world-scoped IDs, event IDs, chronological transitions, final state, actual worker attribution and null/unavailable fields.
 - No simulation rules, RNG streams, checkpoints, official saves or Elecrow firmware are changed by this lab evidence increment.
+
+
+## Provenance validation
+A builder, repairer, active worker or manager reference is valid only when the same immutable world snapshot contains that Pixel identity in its living/deceased directory. The public adapter must reject dangling actors, duplicate local IDs, duplicate event IDs, unknown catalog kinds, malformed CSV field counts, incomplete segment prefixes and final sample/event disagreement. A blank actor means the engine recorded no actor for that transition; it must never be replaced with a guessed Pixel.
