@@ -81,7 +81,7 @@
 namespace genesis::storage::integrated_checkpoint {
 inline constexpr std::uint32_t magic=0x49434750; // PGCI, distinct from legacy PGCP
 #ifdef PG_PHYSICAL_SURFACE_PROBE
-inline constexpr std::uint16_t surface_version_bump=2;
+inline constexpr std::uint16_t surface_version_bump=1;
 #else
 inline constexpr std::uint16_t surface_version_bump=0;
 #endif
@@ -106,9 +106,9 @@ inline constexpr std::uint16_t version=1+surface_version_bump;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
 // Physical maps use the new deterministic land-only pathfinder. Reserve
 // rule IDs 1/2 for pre-pathfinder profiles so old saves fail closed.
-// Physical rules include surface identity, land-only movement, marine fish,
- // saltwater separation and shoreline freshwater drinking.
-inline constexpr std::uint16_t physical_rules_offset=5;
+// Physical rules include surface identity, land-only movement, marine fish
+// and saltwater separation.
+inline constexpr std::uint16_t physical_rules_offset=4;
 #else
 inline constexpr std::uint16_t physical_rules_offset=0;
 #endif
