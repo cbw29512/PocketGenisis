@@ -1,0 +1,79 @@
+#pragma once
+#include "../storage/lab_full_host_archive_checkpoint.hpp"
+
+namespace genesis::lab::full_engine {
+inline constexpr std::size_t history_retirement_batch=
+    storage::lab_full_history::segment_capacity;
+
+inline integrated::State retire_oldest(const integrated::State& source,std::size_t count) {
+    if(count!=history_retirement_batch||count>source.world.archive_count)
+        throw std::runtime_error("invalid full-engine history retirement size");
+    integrated::State candidate=source;
+    auto& world=candidate.world;
+    const auto remaining=world.archive_count-count;
+    for(std::size_t i=0;i<remaining;++i)world.archive[i]=world.archive[i+count];
+    for(std::size_t i=remaining;i<world.archive_count;++i)world.archive[i]={};
+    world.archive_count=remaining;
+    candidate.knowledge.seen_archive=remaining;
+    candidate.garden.archive_count_seen=static_cast<std::uint32_t>(remaining);
+    return candidate;
+}
+
+inline storage::lab_full_history::Segment oldest_history_segment(
+        const integrated::State& state,const storage::lab_full_history::DiskIndex& history) {
+    if(state.world.archive_count<history_retirement_batch)
+        throw std::runtime_error("resident death archive below retirement batch");
+    storage::lab_full_history::Segment segment{
+        storage::lab_full_archive_checkpoint::profile_identity(),state.world.seed,
+        history.count(),{}};
+    segment.records.assign(state.world.archive.begin(),
+        state.world.archive.begin()+static_cast<std::ptrdiff_t>(history_retirement_batch));
+    if(!storage::lab_full_history::valid_segment(segment))
+        throw std::runtime_error("oldest resident history batch is invalid");
+    return segment;
+}
+
+inline void apply_retirement(std::unique_ptr<integrated::Simulation>& sim,
+        storage::lab_full_history::DiskIndex& history,
+        storage::ReplayLineage& lineage,
+        storage::lab_full_archive_checkpoint::HostArchiveCheckpoint& disk,
+        const storage::lab_full_history::Segment& segment) {
+    if(!sim||segment.seed!=sim->state().world.seed||
+       segment.first!=history.count()||
+       segment.records.size()!=history_retirement_batch)
+        throw std::runtime_error("full-engine retirement transaction identity mismatch");
+    history.extend(sim->state().world.next_citizen_id);
+    history.append(segment);
+    auto candidate=retire_oldest(sim->state(),segment.records.size());
+    lineage.refresh(candidate.world,history);
+    if(!integrated::valid_with_population(candidate,[&](const World& world){
+        return lineage.valid(world);
+    }))throw std::runtime_error("retired full-engine candidate failed validation");
+    auto next=std::make_unique<integrated::Simulation>();
+    if(!next->restore_with_population(candidate,sim->observation(),[&](const World& world){
+        return lineage.valid(world);
+    }))throw std::runtime_error("retired full-engine candidate restore rejected");
+    disk.save(next->state(),history);
+    sim=std::move(next);
+}
+
+inline void finish_pending_retirement(std::unique_ptr<integrated::Simulation>& sim,
+        storage::lab_full_history::DiskIndex& history,
+        storage::ReplayLineage& lineage,
+        storage::lab_full_archive_checkpoint::HostArchiveCheckpoint& disk,
+        const storage::lab_full_history::Segment& pending) {
+    apply_retirement(sim,history,lineage,disk,pending);
+}
+
+inline void retire_completed_year(std::unique_ptr<integrated::Simulation>& sim,
+        storage::lab_full_history::DiskIndex& history,
+        storage::ReplayLineage& lineage,
+        storage::lab_full_archive_checkpoint::HostArchiveCheckpoint& disk) {
+    while(sim->state().world.archive_count>=history_retirement_batch) {
+        const auto segment=oldest_history_segment(sim->state(),history);
+        storage::lab_full_history::publish_segment(
+            disk_directory_placeholder,segment);
+        apply_retirement(sim,history,lineage,disk,segment);
+    }
+}
+}
