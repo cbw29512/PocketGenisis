@@ -34,7 +34,7 @@ public:
             events<<r.tick<<','<<unsigned(r.kind)<<','<<unsigned(r.tech)<<','<<r.actor
                   <<','<<names.display(r.actor)<<','<<discovery::rules.at(r.tech).name<<'\n';
             // Do not imply a skipped or unadmitted check is a measured chance.
-            rolls_<<r.tick<<','<<r.actor<<','<<r.community<<','<<unsigned(r.tech)<<','
+            rolls_<<r.tick<<','<<r.actor<<','<<r.teacher_id<<','<<r.community<<','<<unsigned(r.tech)<<','
                   <<unsigned(r.kind)<<','<<r.work<<','<<unsigned(r.drawn)<<','<<unsigned(r.admitted)<<',';
             if(r.drawn)rolls_<<r.roll<<','<<probability::faces;else rolls_<<',';
             rolls_<<',';
