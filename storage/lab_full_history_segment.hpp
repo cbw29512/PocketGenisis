@@ -1,5 +1,5 @@
 #pragma once
-#include "lab_citizen_fields.hpp"
+#include "lab_world_component.hpp"
 #include "../core/death_validation.hpp"
 #include <algorithm>
 #include <limits>
