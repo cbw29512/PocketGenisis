@@ -13,6 +13,7 @@ class PersistentView {
 #endif
     Inspection inspection_;
     MapPainter map_;
+    PixelLayout pixel_layout_;
     bool ready_{};
     std::uint8_t applied_brightness_{128};
     std::uint32_t last_frame_{};
@@ -69,18 +70,23 @@ public:
         if(overview){
             if(!overview_was_open_||force)inspection_.invalidate_summary();
             // Never draw the map under an open settings panel.
-            inspection_.draw_overlay(lcd_,state);
+            inspection_.draw_overlay(lcd_,state,pixel_layout_);
         }else{
             if(force||overview_was_open_||(citizen_was_open_&&!inspection_.citizen_open()))map_.invalidate();
-            map_.draw(lcd_,state);
-            inspection_.draw_overlay(lcd_,state);
+            // Layout is derived once per rendered frame. It allocates no
+            // world state and consumes no simulation RNG.
+            pixel_layout_.build(state);
+            map_.draw(lcd_,state,pixel_layout_);
+            inspection_.draw_overlay(lcd_,state,pixel_layout_);
         }
         overview_was_open_=overview;
         citizen_was_open_=inspection_.citizen_open();
         last_frame_=millis();
-        if(force)Serial.printf("WORLD_DISPLAY_FRAME tick=%llu us=%llu\n",
+        if(force)Serial.printf("WORLD_DISPLAY_FRAME tick=%llu us=%llu dirty_tiles=%u pixel_overflow=%u\n",
             static_cast<unsigned long long>(state.world.tick),
-            static_cast<unsigned long long>(esp_timer_get_time()-start));
+            static_cast<unsigned long long>(esp_timer_get_time()-start),
+            static_cast<unsigned>(overview?0:map_.last_redrawn_tiles()),
+            static_cast<unsigned>(overview?0:pixel_layout_.overflow_count()));
     }
 };
 }

@@ -37,16 +37,5 @@ inline TileView view(const integrated::State& s,std::size_t i) noexcept {
             animals[wildlife::wolf]!=0||animals[wildlife::bear]!=0,
             terrain.biome==terrain_probe::Biome::forest&&stocks.wood>=20};
 }
-// Visual marker colors are keyed to actual construction kinds, never hidden ore.
-inline constexpr std::uint16_t site_color(construction::Kind k) noexcept {
-    switch(k) {
-        case construction::campfire:return rgb(255,151,44);
-        case construction::hut:return rgb(190,125,64);
-        case construction::store:return rgb(224,186,116);
-        case construction::field:return rgb(206,200,65);
-        case construction::channel:return rgb(108,197,237);
-        case construction::enclosure:return rgb(155,108,71);
-        default:return rgb(180,180,180);
-    }
-}
-}
+
+} // namespace genesis::observer

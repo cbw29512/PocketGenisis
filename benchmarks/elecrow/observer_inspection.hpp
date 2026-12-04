@@ -1,18 +1,12 @@
 #pragma once
 #include "observer_render.hpp"
-#include "../../core/pixel_profile.hpp"
-#include "../../core/climate_projection.hpp"
+#include "observer_inspection_tile_panel.hpp"
+#include "observer_inspection_pixel_panel.hpp"
 #ifdef PG_PERSISTENT_OBSERVER
 #include "observer_summary.hpp"
 #endif
 #include <lgfx/v1/touch/Touch_GT911.hpp>
-#ifdef PG_ELECROW_GENESIS_TRIAL
-#include "../../tools/lab_pixel_identity.hpp"
-#endif
 namespace genesis::observer {
-#ifdef PG_ELECROW_GENESIS_TRIAL
-inline const lab::identity::Registry* trial_names=nullptr;
-#endif
 // Only observer state: selected stable ID and last rendered hit targets.
 // Never modify a Citizen or call a simulation tick from touch handling.
 class Inspection {
@@ -87,13 +81,8 @@ public:
         Serial.printf("INSPECT selected=%llu\n",static_cast<unsigned long long>(selected_));
         return true;
     }
-    void draw_overlay(GenesisPanel& lcd,const integrated::State& s) noexcept {
-        count_=0;
-        const auto add=[&](const Citizen& c) noexcept {
-            if(count_<marks_.size()) marks_[count_++]={c.id,int(c.x)*8+4,int(c.y)*8+4};
-        };
-        for(const auto& c:s.world.founders) add(c);
-        for(std::size_t i=0;i<s.world.descendant_count;++i) add(s.world.descendants[i]);
+    void draw_overlay(GenesisPanel& lcd,const integrated::State& s,
+                      const PixelLayout& layout) noexcept {
 #ifdef PG_PERSISTENT_OBSERVER
         if(settings_.overview){
             settings_.sync_deaths(unsigned(death_pages(s.world.archive_count)));
@@ -106,76 +95,23 @@ public:
         }
         draw_world_button(lcd);
 #endif
+        count_=0;
+        const auto add=[&](const Citizen& c) noexcept {
+            int x{},y{};
+            if(count_<marks_.size()&&layout.position(s.world,c,x,y))
+                marks_[count_++]={c.id,x,y};
+        };
+        for(const auto& c:s.world.founders)add(c);
+        for(std::size_t i=0;i<s.world.descendant_count;++i)add(s.world.descendants[i]);
         // An unselected observer draws nothing over the civilization.
         if(!selected_&&!selected_tile_) return;
         const auto black=rgb(12,17,22),white=rgb(245,245,235);
         lcd.startWrite();
         lcd.setTextSize(2);lcd.setTextColor(white,black);
         if(selected_tile_&&selected_tile_<=s.world.tiles.size()) {
-            const auto i=selected_tile_-1;
-            const auto& t=s.terrain.cells[i];
-            const auto& stocks=s.world.tiles[i];
-            const char* biome="Unknown";
-            switch(t.biome){
-                case terrain_probe::Biome::lowland:biome="Lowland";break;
-                case terrain_probe::Biome::grassland:biome="Grassland";break;
-                case terrain_probe::Biome::forest:biome="Forest";break;
-                case terrain_probe::Biome::dryland:biome="Dryland";break;
-                case terrain_probe::Biome::highland:biome="Highland";break;
-            }
-            unsigned long long animals=0;
-            for(const auto n:s.wild.tiles[i].count)animals+=n;
-            lcd.fillRect(0,0,panel_width,panel_height,black);lcd.drawRect(0,0,panel_width,panel_height,white);
-            lcd.setCursor(8,8);lcd.printf("Tile %u,%u",unsigned(i%width),unsigned(i/width));
-            lcd.setTextSize(1);
-            lcd.setCursor(8,34);lcd.printf("Biome: %s",biome);
-            lcd.setCursor(8,50);lcd.printf("Elevation %u  Moisture %u",unsigned(t.elevation),unsigned(t.moisture));
-            lcd.setCursor(8,66);lcd.printf("Wet habitat: %s",hydrology::wet(s.drainage.cells[i])?"yes":"no");
-            lcd.setCursor(8,82);lcd.printf("Food %u  Water %u",unsigned(stocks.food),unsigned(stocks.water));
-            lcd.setCursor(8,98);lcd.printf("Wood %u  Stone %u",unsigned(stocks.wood),unsigned(stocks.stone));
-            lcd.setCursor(8,114);lcd.printf("Wild animals %llu",animals);
-            lcd.setCursor(8,130);lcd.printf("Fish %u",unsigned(s.fish.cells[i].fish));
-            // Candidate climate projection is explicitly not active survival state.
-            const int temperature=climate::ambient_at_tick(unsigned(i/width),height,unsigned(t.elevation),s.world.tick);
-            const char* seasons[]={"Spring","Summer","Autumn","Winter"};
-            lcd.setCursor(8,146);lcd.printf("Local season: %s (model)",seasons[climate::local_season(s.world.tick,unsigned(i/width),height)]);
-            lcd.setCursor(8,162);lcd.printf("Model temp: %s%d.%d C",temperature<0?"-":"",climate::absolute(temperature)/10,climate::absolute(temperature)%10);
-            lcd.setCursor(8,234);lcd.print("Tap this panel to close");
+            draw_tile_inspection_panel(lcd,s,selected_tile_-1);
         } else if(selected_) {
-            const auto* c=live_citizen(s.world,selected_);
-            lcd.fillRect(0,0,panel_width,panel_height,black);lcd.drawRect(0,0,panel_width,panel_height,white);
-            lcd.setCursor(8,8);lcd.setTextColor(white,black);
-            if(!c) lcd.print("No longer living");
-            else {
-#ifdef PG_ELECROW_GENESIS_TRIAL
-                const auto* name=trial_names?trial_names->find(c->id):nullptr;
-                if(name)lcd.printf("%s%s #%llu",name->given.c_str(),name->namesake?" Jr.":"",(unsigned long long)c->id);
-                else lcd.printf("Pixel %llu",(unsigned long long)c->id);
-#else
-                if(c->id==1||c->id==2)
-                    lcd.printf("Founder %llu",static_cast<unsigned long long>(c->id));
-                else lcd.printf("Pixel %llu",static_cast<unsigned long long>(c->id));
-#endif
-                lcd.setTextSize(1);
-                lcd.setCursor(8,34);lcd.printf("Position %u,%u  Health %u",unsigned(c->x),unsigned(c->y),unsigned(c->health));
-                lcd.setCursor(8,50);lcd.printf("Hunger %u  Thirst %u  Fatigue %u",unsigned(c->hunger),unsigned(c->thirst),unsigned(c->fatigue));
-                lcd.setCursor(8,66);lcd.printf("Life stage %u  Activity %u",unsigned(life_stage(*c,s.world.tick)),unsigned(c->action));
-                lcd.setCursor(8,82);lcd.printf("Parents %llu / %llu",static_cast<unsigned long long>(c->parent1),static_cast<unsigned long long>(c->parent2));
-                lcd.setCursor(8,98);lcd.printf("Purpose %u  Reproductive drive %u",unsigned(c->purpose),unsigned(c->reproductive_drive));
-#ifdef PG_ELECROW_GENESIS_TRIAL
-                lcd.setCursor(8,114);lcd.printf("Age: %llu years%s",(unsigned long long)((s.world.tick-c->birth_tick)/ticks_per_year),c->id<=2?" (immortal)":"");
-#endif
-                // Display exactly the same authoritative values a public profile will export.
-                const auto stats=profile::attributes(*c,s.world.tick);
-                lcd.setCursor(8,130);lcd.print("Attribute            Birth / Current");
-                for(unsigned i=0;i<stats.size();++i){
-                    lcd.setCursor(8,146+int(i)*16);
-                    const auto& stat=stats[i];
-                    if(stat.available)lcd.printf("%-19s %3u / %3u",profile::attribute_names[i],stat.birth,stat.effective);
-                    else lcd.printf("%-19s unavailable",profile::attribute_names[i]);
-                }
-            }
-            lcd.setTextSize(1);lcd.setCursor(8,234);lcd.print("Tap this panel to close");
+            draw_pixel_inspection_panel(lcd,s,live_citizen(s.world,selected_));
         }
         lcd.endWrite();
     }
