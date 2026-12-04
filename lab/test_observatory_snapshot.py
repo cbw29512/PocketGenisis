@@ -68,7 +68,7 @@ class SnapshotTest(unittest.TestCase):
              40, 40, 90, 700, 3, 3, 700, 700, 1, 0, 1, 2)
         ]
         write(self.run / "world.building-samples.csv", self.sfields, self.building_samples)
-        write(self.run / "world.building-counts.csv", ("tick", "building_count"), [(1000, 1)])
+        write(self.run / "world.building-counts.csv", ("tick", "site_count"), [(1000, 1)])
     def build(self):
         return build_snapshot(self.run, WORLD_ID)
     def test_public_schema_and_identity(self):
@@ -131,7 +131,7 @@ class SnapshotTest(unittest.TestCase):
     def test_accept_empty_building_snapshot(self):
         write(self.run / "world.buildings.csv", self.bfields, [])
         write(self.run / "world.building-samples.csv", self.sfields, [])
-        write(self.run / "world.building-counts.csv", ("tick", "building_count"), [(1000, 0)])
+        write(self.run / "world.building-counts.csv", ("tick", "site_count"), [(1000, 0)])
         snapshot = self.build()
         self.assertEqual(snapshot["buildings"], [])
         self.assertEqual(snapshot["building_events"], [])
