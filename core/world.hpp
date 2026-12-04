@@ -234,6 +234,8 @@ struct World {
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     std::uint8_t sea_level{};
     std::uint16_t surface_rules{};
+    mutable std::array<std::uint16_t,std::size_t(width)*height> surface_queue{};
+    mutable std::array<std::uint8_t,std::size_t(width)*height> surface_visited{};
 #endif
     std::array<Rng, stream_count> streams{};
     std::array<Tile, width * height> tiles{};
