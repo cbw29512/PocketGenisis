@@ -29,7 +29,7 @@ def read_building_events(event_path, world_id, final_tick):
         slot, tile = uint(row["site_slot"], "site slot"), uint(row["tile"], "tile")
         x, y = uint(row["x"], "x"), uint(row["y"], "y")
         work, required = uint(row["work"], "work"), uint(row["required_work"], "required_work")
-        finished = optional_uint(row, "finished_tick")
+        finished = uint(row["finished_tick"], "finished_tick", MAX_U64)
         builder, repairer = optional_uint(row, "builder_id"), optional_uint(row, "repairer_id")
         condition = optional_uint(row, "condition_percent", 100)
         key = str(local)
@@ -47,11 +47,11 @@ def read_building_events(event_path, world_id, final_tick):
         if stage != expected_stage or (builder and repairer):
             raise ValueError("Building event actor or stage is inconsistent")
         if action == "started":
-            if old or tick != started or finished or not builder or work >= required:
+            if old or tick != started or finished != 0 or not builder or work >= required:
                 raise ValueError("Invalid building start transition")
             old = {"kind": kind, "slot": slot, "tile": tile, "x": x, "y": y,
                    "started": started, "stage": "building", "work": work,
-                   "required": required, "finished": None, "last_event": 0,
+                   "required": required, "finished": 0, "last_event": 0,
                    "active_builder": builder, "last_repair_tick": None,
                    "last_repairer": None, "contributors": set()}
             state[key] = old
@@ -66,14 +66,14 @@ def read_building_events(event_path, world_id, final_tick):
                        "repaired": old["stage"] == "complete" and kind == "Shelter" and condition is not None}
             if not allowed[action]:
                 raise ValueError("Impossible building lifecycle transition")
-            if action in ("resumed",) and (finished or not builder):
+            if action == "resumed" and (finished != 0 or not builder):
                 raise ValueError("Invalid building resume")
             if action in ("completed", "abandoned") and finished != tick:
                 raise ValueError("Terminal building event lacks its finish tick")
             if action == "repaired" and (finished != old["finished"] or not repairer):
                 raise ValueError("Repair event lacks completed shelter provenance")
             old["stage"], old["work"] = stage, work
-            old["finished"] = finished or None
+            old["finished"] = finished
             if action == "resumed":
                 old["active_builder"] = builder
             elif action in ("completed", "abandoned"):
