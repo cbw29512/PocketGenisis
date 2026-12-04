@@ -64,16 +64,21 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
     row.hunt_attempts=state.ecology.hunt_attempts;
     row.hunt_successes=state.ecology.hunt_successes;
     row.rules_id=state.laws.id;row.mechanic_bits=state.laws.mechanic_bits;
-    if(year) {
+    // The summary year counts completed years; a partial checkpoint can
+    // already be inside the next calendar year. Do not mislabel its event.
+    const auto event_year=annual_world::year_at(world.tick);
+    if(year!=world.tick/ticks_per_year)
+        throw std::runtime_error("annual summary year disagrees with world tick");
+    if(event_year) {
         const auto& event=state.falls.scheduled;
-        if(event.year!=year||!annual_world::valid(event))
+        if(event.year!=event_year||!annual_world::valid(event)||!annual_world::matches_seed(event,world.seed,world.tick))
             throw std::runtime_error("annual world-event schedule missing or invalid");
         const auto& selected=annual_world::selected(event.roll);
         const auto& effective=annual_world::effective(event.roll);
         const auto active=annual_world::rates_at(world.seed,world.tick);
         row.world_event_roll=event.roll;row.world_event_tick=event.tick;
         row.world_event_duration_years=effective.duration_years;
-        row.world_event_evaluated=state.falls.evaluated_year==year;
+        row.world_event_evaluated=state.falls.evaluated_year==event_year;
         row.world_event_selected=selected.id;row.world_event_outcome=annual_world::name(event);
         row.world_event_category=event_category_name(effective.category);
         row.world_event_enabled=selected.enabled;
@@ -84,8 +89,8 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
         row.world_event_winter_percent=active.winter_forage;
         row.world_event_summer_percent=active.summer_evaporation;
         row.world_event_livestock_percent=active.livestock_births;
-        if(!row.world_event_evaluated)
-            throw std::runtime_error("annual world event was not evaluated by year boundary");
+        if(row.world_event_evaluated!=(world.tick>=event.tick))
+            throw std::runtime_error("annual event execution disagrees with calendar position");
     }
 }
 }
