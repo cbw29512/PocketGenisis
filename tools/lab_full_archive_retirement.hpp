@@ -1,5 +1,6 @@
 #pragma once
 #include "../storage/lab_full_host_archive_checkpoint.hpp"
+#include "../core/admission_headroom.hpp"
 #include <algorithm>
 
 namespace genesis::lab::full_engine {
