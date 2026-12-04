@@ -76,6 +76,7 @@ int main(){
         auto& holder=state->holders[holder_slot];
         holder.known=static_cast<d::Mask>(holder.known|d::tech_bit(static_cast<d::Tech>(other)));
         state->first[other]={world->tick,first.researcher};
+        state->founder_archive=static_cast<d::Mask>(state->founder_archive|d::tech_bit(static_cast<d::Tech>(other)));
         const auto& cost=d::rules[other];
         auto& tile=world->tiles[std::size_t(researcher->y)*width+researcher->x];
         tile.wood=static_cast<std::uint16_t>(tile.wood-cost.wood);
@@ -100,6 +101,8 @@ int main(){
               "annual research counters were omitted");
         check(restored->knowledge.first[other].founder==first.researcher,
               "first-discovery attribution was omitted");
+        check(restored->knowledge.founder_archive==d::tech_bit(static_cast<d::Tech>(other)),
+              "Founder archive was omitted from the research checkpoint");
         check(restored->knowledge.job.active&&
               restored->knowledge.job.researcher==first.researcher&&
               restored->knowledge.excluded_worker==0,
@@ -136,6 +139,14 @@ int main(){
         malformed->known[0]=d::tech_bit(d::fire);
         rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},
                 "watcher founder retained mortal research knowledge");
+        malformed=std::make_unique<d::State>(*state);
+        malformed->founder_archive=0;
+        rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},
+                "Founder archive lost a first-discovered technology");
+        malformed=std::make_unique<d::State>(*state);
+        malformed->founder_archive=static_cast<d::Mask>(1u<<15);
+        rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},
+                "Founder archive accepted an unknown technology bit");
         malformed=std::make_unique<d::State>(*state);
         malformed->communities[0].contributors_year=contributor_year+1;
         rejects([&]{(void)c::encode(*world,*malformed,d::probe_cadence);},
