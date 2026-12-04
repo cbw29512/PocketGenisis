@@ -55,9 +55,16 @@ template<class IO,class W> inline void world_fields(IO& io,W& w) {
     io.field(supplies.shared_food);io.field(supplies.shared_water);io.field(supplies.spoiled_food);
 }
 inline bool valid(const World& world) noexcept {
+#ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
+    if(world.supplies.external_dead_food||world.supplies.external_dead_water)return false;
+#endif
     return valid_population(world)&&portable::valid_ledger(world);
 }
 template<class Index> inline bool valid_external(const World& world,const Index& history) {
+#ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
+    if(world.supplies.external_dead_food!=history.dead_food()||
+       world.supplies.external_dead_water!=history.dead_water())return false;
+#endif
     return valid_resident_history(world,history)&&portable::valid_ledger(world);
 }
 inline std::size_t encoded_size(const World& world) {
@@ -114,6 +121,10 @@ template<class Index> inline std::unique_ptr<World> decode_external(
     const auto payload=checked_payload(bytes);
     Reader in{payload,0,payload.size()};read_header(in);
     auto world=std::make_unique<World>();world_fields(in,*world);
+#ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
+    world->supplies.external_dead_food=history.dead_food();
+    world->supplies.external_dead_water=history.dead_water();
+#endif
     if(in.pos!=payload.size()||world->seed!=seed||world->tick!=tick||
        !valid_external(*world,history))
         throw std::runtime_error("invalid biological component payload or external identity");
