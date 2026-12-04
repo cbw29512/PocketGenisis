@@ -300,9 +300,9 @@ inline void pulse(const World& w,State& s,bool balanced=false,
     // Recruitment modifiers are needed only on actual breeding pulses.
     const auto annual_birth_percent=!cold&&w.tick%breeding==0?
 #ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
-        (spectrum_rates?spectrum_rates->fish_births:annual_world::rates_at(w.seed,w.tick).fish_births):100u;
+        (spectrum_rates?spectrum_rates->fish_births:annual_policy::rates_at(w.seed,w.tick).fish_births):100u;
 #else
-        annual_world::rates_at(w.seed,w.tick).fish_births:100u;
+        annual_policy::rates_at(w.seed,w.tick).fish_births:100u;
 #endif
 #endif
     for(std::size_t i=0;i<s.cells.size();++i) {

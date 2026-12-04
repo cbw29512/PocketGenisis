@@ -13,6 +13,26 @@ find "$first" -type f -print0 | sort -z | xargs -0 sha256sum >"$scratch/first-se
 "$binary" --resume --seed 47 --target-tick 240 --cadence 60 --output "$scratch/resumed"
 "$binary" --seed 47 --target-tick 240 --cadence 60 --output "$scratch/direct"
 cmp "$resumed/checkpoint/full-world.pglf" "$direct/checkpoint/full-world.pglf"
+cmp "$resumed/event_spectrum_proposals.csv" "$direct/event_spectrum_proposals.csv"
+python3 - "$resumed/event_spectrum_proposals.csv" <<'PY'
+import csv
+import collections
+import sys
+with open(sys.argv[1], newline="", encoding="utf-8") as stream:
+    rows = list(csv.DictReader(stream))
+assert len(rows) == 1000
+assert [int(r["face"]) for r in rows] == list(range(1, 1001))
+assert len({r["title"] for r in rows}) == 1000
+assert sum(int(r["probability_ppm"]) for r in rows) == 1_000_000
+assert collections.Counter(r["band"] for r in rows) == {
+    "catastrophic": 10, "adverse": 90, "neutral": 800,
+    "favorable": 89, "extraordinary": 11,
+}
+assert all(r["active_in_engine"] == "0" for r in rows)
+assert rows[593]["title"] == "Year of the Vorpal Bunny"
+assert rows[594]["title"] == "Soothing North Winds"
+assert rows[595]["title"] == "Bigfoot Discovered"
+PY
 sha256sum -c "$scratch/first-segment.sha256"
 test -f "$resumed/segments/segment-0-120-0.segment/seed-47.events.csv"
 test -f "$resumed/segments/segment-120-240-0.segment/seed-47.events.csv"
@@ -94,6 +114,14 @@ fi
 test ! -e "$resumed/event_catalog.csv"
 mv "$scratch/event_catalog.saved" "$resumed/event_catalog.csv"
 
+# The separately labeled proposal catalog must also remain immutable.
+mv "$resumed/event_spectrum_proposals.csv" "$scratch/spectrum.saved"
+if "$binary" --resume --seed 47 --target-tick 240 --cadence 60 --output "$scratch/resumed"; then
+    echo "missing spectrum proposal catalog was accepted" >&2; exit 1
+fi
+test ! -e "$resumed/event_spectrum_proposals.csv"
+mv "$scratch/spectrum.saved" "$resumed/event_spectrum_proposals.csv"
+
 mv "$event_file" "$scratch/events.saved"
 if "$binary" --resume --seed 47 --target-tick 240 --cadence 60 --output "$scratch/resumed"; then
     echo "missing committed event history was accepted" >&2; exit 1
@@ -101,11 +129,17 @@ fi
 test ! -e "$event_file"
 mv "$scratch/events.saved" "$event_file"
 
+# Pending evidence must not be moved during an otherwise rejected resume.
+pending_probe="$resumed/segments/segment-240-360-7.pending"
+mkdir "$pending_probe"
 cp "$event_file" "$scratch/events.backup"
 printf 'corruption\n' >>"$event_file"
 if "$binary" --resume --seed 47 --target-tick 240 --cadence 60 --output "$scratch/resumed"; then
     echo "corrupt committed event history was accepted" >&2; exit 1
 fi
+test -d "$pending_probe"
+test ! -e "$pending_probe.orphaned"
+rmdir "$pending_probe"
 mv "$scratch/events.backup" "$event_file"
 
 if "$binary" --resume --seed 47 --target-tick 100 --cadence 60 --output "$scratch/resumed"; then

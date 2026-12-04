@@ -1,7 +1,7 @@
 #pragma once
 #include "world.hpp"
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
-#include "annual_world_event.hpp"
+#include "annual_world_policy.hpp"
 #endif
 
 namespace genesis::regional_weather {
@@ -36,7 +36,7 @@ struct Cache {
     mutable std::array<Kind,columns*rows> regions{};
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     // Same derived annual outcome, never a second independent event.
-    mutable annual_world::RateCache annual{};
+    mutable annual_policy::Cache annual{};
     annual_world::Rates annual_rates(std::uint64_t tick) const noexcept {
         return annual.at(seed,tick);
     }

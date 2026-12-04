@@ -69,6 +69,9 @@ inline Rules persistable_laws(std::uint64_t cadence) noexcept {
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     laws.mechanic_bits|=std::uint64_t{1}<<12;
 #endif
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<13;
+#endif
     return laws;
 }
 // Zero is the explicit legacy decoder sentinel. A populated record must

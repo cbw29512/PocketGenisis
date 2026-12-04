@@ -61,6 +61,10 @@ struct PortableSupplies {
 struct SupplyLedger {
     std::uint64_t gathered_food{},gathered_water{},consumed_food{},consumed_water{};
     std::uint64_t shared_food{},shared_water{},spoiled_food{};
+#ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
+    // Derived from the verified immutable archive, never serialized as independent stock.
+    std::uint64_t external_dead_food{},external_dead_water{};
+#endif
 };
 #endif
 enum class Capability : std::uint8_t { endurance,perception,constitution,strength,intelligence,count };

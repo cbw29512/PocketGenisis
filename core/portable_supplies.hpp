@@ -117,10 +117,16 @@ inline Holdings holdings(const World& w) noexcept {
 inline bool valid_ledger(const World& w) noexcept {
     if(w.descendant_count>descendant_capacity||w.archive_count>history_capacity)return false;
     const auto h=holdings(w);const auto& s=w.supplies;
-    return s.shared_food<=s.consumed_food&&s.shared_water<=s.consumed_water&&
-           s.consumed_food<=s.gathered_food&&s.consumed_water<=s.gathered_water&&
-           s.spoiled_food<=s.gathered_food-s.consumed_food&&
-           s.gathered_food-s.consumed_food-s.spoiled_food==h.food+h.dead_food&&
-           s.gathered_water-s.consumed_water==h.water+h.dead_water;
+    if(s.shared_food>s.consumed_food||s.shared_water>s.consumed_water||
+       s.consumed_food>s.gathered_food||s.consumed_water>s.gathered_water||
+       s.spoiled_food>s.gathered_food-s.consumed_food)return false;
+    auto food=s.gathered_food-s.consumed_food-s.spoiled_food;
+    auto water=s.gathered_water-s.consumed_water;
+#ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
+    if(s.external_dead_food>food||s.external_dead_water>water)return false;
+    food-=s.external_dead_food;water-=s.external_dead_water;
+#endif
+    // Resident holdings are bounded by the physical population capacity.
+    return food==h.food+h.dead_food&&water==h.water+h.dead_water;
 }
 }

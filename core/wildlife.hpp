@@ -1,7 +1,7 @@
 #pragma once
 #include "world.hpp"
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
-#include "annual_world_event.hpp"
+#include "annual_world_policy.hpp"
 #endif
 #include "wildlife_breeding.hpp"
 #ifdef PG_WILDLIFE_CONDITION_PROBE
@@ -297,7 +297,7 @@ inline void advance(World& w,Wildlife& state,Totals& out,Cadence cadence=origina
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     // No breeding calculations on ordinary meat-spoilage/movement pulses.
     const auto annual_birth_percent=w.tick%cadence.feeding==0?
-        annual_world::rates_at(w.seed,w.tick).wild_births:100u;
+        annual_policy::rates_at(w.seed,w.tick).wild_births:100u;
 #endif
     for(std::size_t i=0;i<state.tiles.size();++i) {
         auto& tile=state.tiles[i];
