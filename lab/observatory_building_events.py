@@ -22,12 +22,8 @@ def optional_uint(row, field, maximum=MAX_U64):
 
 def read_building_events(event_path, world_id, final_tick):
     state, events, event_ids = {}, [], set()
-    last_tick = 0
     for row in rows(event_path, EVENT_FIELDS):
         tick = uint(row["tick"], "building event tick", MAX_U64)
-        if tick < last_tick:
-            raise ValueError("Building lifecycle events are not globally chronological")
-        last_tick = tick
         local = uint(row["building_local_id"], "building local id", MAX_U64)
         started = uint(row["started_tick"], "building start tick", MAX_U64)
         kind, action, stage = row["building_kind"], row["event_kind"], row["stage"]
