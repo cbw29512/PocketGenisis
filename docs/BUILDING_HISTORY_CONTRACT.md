@@ -31,7 +31,7 @@ Allowed event kinds are `started`, `resumed`, `completed`, `abandoned`, and `rep
 
 `tick,building_local_id,building_kind,site_slot,tile,x,y,started_tick,finished_tick,last_work_tick,builder_id,stage,work,required_work,condition_percent,last_repair_tick,last_repairer_id,manager_id,manager_since,manager_last_near,manager_assignments,manager_vacancies,occupied_beds,bed_capacity`
 
-A blank field means the compiled profile does not track that property; it is not zero. Condition, repair, responsibility and occupancy are populated only where their actual profile state exists. The sample is a point-in-time view, not a replacement for the append-only event history.
+A blank field means the compiled profile does not track that property; it is not zero. Condition, repair, responsibility and occupancy are populated only where their actual profile state exists. The sample is a point-in-time view, not a replacement for the append-only event history. A separate `world.building-counts.csv` row (`tick,building_count`) is emitted at every sample boundary, including a zero-building world; the count must equal the number of sample rows at that tick.
 
 ## State logic
 
