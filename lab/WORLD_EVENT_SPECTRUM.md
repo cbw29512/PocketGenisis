@@ -1,0 +1,39 @@
+# Annual world-event spectrum — isolated qualification candidate
+
+Owner-approved displayed d1000 bands: 1–10 catastrophe, 11–100 adverse,
+101–900 neutral/ordinary, 901–989 favorable, 990–1000 extraordinary.
+Native existing roll is zero-based; displayed face is raw + 1. This new
+selector is a shadow proposal only; it does not alter the active catalog,
+world state, old saves, engine event execution or public Chronicle.
+
+Conditional calibration proposal (not yet approved for live execution):
+for low-band proposals, conditional d1000 1–10 world-shattering, 11–100
+severe, 101–1000 civilization-threatening exposure-dependent event.
+The face selects the family. Face 1000 offers discovery; a conditional
+1–10 offers an alien artifact instead. These are deterministic proposals
+with no re-roll when a family is ineligible. Across 35,040 simulated years,
+expected low-band proposals 350.4, severe 31.536, world-shattering 3.504,
+extraordinary 385.44, alien artifact 0.3504. No claim that these events
+actually execute or produce these losses.
+
+The four owner severity references remain 33% influenza, 50% Black Death,
+70% conqueror, 99% asteroid across broadly exposed unmitigated mortals
+over an entire catastrophe, never a forced quota or repeated annual roll.
+A candidate must pass exposure, actual mechanics and capability checks.
+Each implemented family needs a versioned state transition and attributable
+casualties, injury, material/building/ecology effects, knowledge loss and
+recovery history; no new source-specific duplicate mortality. Existing
+Founders remain immortal.
+
+High rolls create temporary opportunities, not people or stock. Actual
+production, learning, recovery and reproduction must pay ordinary resource,
+labor and eligibility requirements. Alien artifact/contact is fictional;
+discover a local evidence record, then study, interpret and reproduce
+using actual prerequisites. No free resource or technology unlock.
+No duration/bonus magnitude is implemented or claimed here.
+
+Before enabling: complete missing effects, approve conditional coefficients,
+version schedule and checkpoint identity, implement real outcomes, record
+actual effective and rejected proposals, test conservation and severity
+fixtures, qualify restart and long matched-seed engine runs. Preserve old
+goldens; do not present shadow proposals as live historical events.

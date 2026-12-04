@@ -1,0 +1,19 @@
+name: World event spectrum
+on:
+  pull_request:
+    paths:
+      - 'core/world_event_spectrum.hpp'
+      - 'core/annual_world_event.hpp'
+      - 'tests/world_event_spectrum_test.cpp'
+      - '.github/workflows/world-event-spectrum.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exact d1000 bands and 350400-year seeded proposal audit
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_test.cpp -o /tmp/spectrum-test
+          /tmp/spectrum-test
