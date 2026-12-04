@@ -36,6 +36,33 @@ class HostArchiveCheckpoint {
             history.matches_prefix(header.history.count,header.history.fingerprint,
                                    header.history.causes);
     }
+    static bool same_tick_retirement(const Header& before,const Header& after,
+                                     const lab_full_history::DiskIndex& history) noexcept {
+        if(before.context.seed!=after.context.seed||
+           before.context.tick!=after.context.tick||
+           before.context.cadence!=after.context.cadence||
+           before.history.requested_seed!=after.history.requested_seed||
+           before.history.next_id!=after.history.next_id||
+           before.history.descendants!=after.history.descendants||
+           before.history.archive<after.history.archive||
+           before.history.count>after.history.count||
+           after.history.count!=history.count()||
+           after.history.next_id!=history.next_id())return false;
+        const auto retired=std::uint64_t(before.history.archive-after.history.archive);
+        if(!retired||after.history.count-before.history.count!=retired||
+           !history.matches_prefix(before.history.count,before.history.fingerprint,
+                                   before.history.causes)||
+           !history.matches_prefix(after.history.count,after.history.fingerprint,
+                                   after.history.causes))return false;
+        std::uint64_t cause_delta=0;
+        for(std::size_t i=0;i<after.history.causes.size();++i) {
+            if(after.history.causes[i]<before.history.causes[i])return false;
+            const auto delta=after.history.causes[i]-before.history.causes[i];
+            if(delta>std::numeric_limits<std::uint64_t>::max()-cause_delta)return false;
+            cause_delta+=delta;
+        }
+        return cause_delta==retired;
+    }
 public:
     explicit HostArchiveCheckpoint(std::string directory):
         directory_(std::move(directory)),
@@ -78,6 +105,7 @@ public:
     void save(const integrated::State& state,lab_full_history::DiskIndex& history,
               bool allow_create=false) const {
         const auto bytes=encode(state,history);
+        const auto current=inspect(bytes);
         const auto prior=read_file(path(),lab_full_checkpoint::limit);
         const auto backup=read_file(previous_path(),lab_full_checkpoint::limit);
         if(prior.missing) {
@@ -95,12 +123,14 @@ public:
                    older.context.tick>previous.context.tick||
                    older.history.count>previous.history.count||
                    !history.matches_prefix(older.history.count,older.history.fingerprint,older.history.causes)||
-                   (older.context.tick==previous.context.tick&&backup.bytes!=prior.bytes))
+                   (older.context.tick==previous.context.tick&&backup.bytes!=prior.bytes&&
+                    !same_tick_retirement(older,previous,history)))
                     throw std::runtime_error("previous full archive checkpoint conflicts with primary");
             }
             if(previous.context.tick==state.world.tick) {
-                if(prior.bytes!=bytes)throw std::runtime_error("different full archive state at same tick");
-                return;
+                if(prior.bytes==bytes)return;
+                if(!same_tick_retirement(previous,current,history))
+                    throw std::runtime_error("same-tick checkpoint change is not a history retirement");
             }
             if(backup.missing||backup.bytes!=prior.bytes)publish_checked(previous_path(),prior.bytes);
         }
