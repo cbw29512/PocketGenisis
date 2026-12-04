@@ -53,7 +53,7 @@ inline bool window_open(std::uint64_t seed,const Citizen& c,std::uint64_t tick) 
 }
 #endif
 // Calculate and retain the exact inputs once for the real draw and its evidence.
-struct Odds {unsigned base{},fertility{},health_bps{10000},nutrition_bps{10000},motivation_bps{10000},effective{};};
+struct Odds {unsigned base{},fertility{},health_bps{10000},nutrition_odds_bps{10000},motivation_bps{10000},effective{};};
 inline Odds odds(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept {
     const auto fertility=age_fertility::pair(
         age_fertility::for_parent(a.id,a.birth_tick,tick,ticks_per_year),
@@ -63,7 +63,7 @@ inline Odds odds(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept 
     // parent's health, chronic food adequacy and local motivation are separate.
     constexpr auto base=family_rules::base_conception_faces;
     const auto health=100u*std::min<unsigned>(a.health,b.health);
-    const auto nutrition=nutrition::conception_modifier_bps(
+    const auto nutrition_odds=nutrition::conception_odds_multiplier_bps(
         std::min<unsigned>(a.nutrition_condition,b.nutrition_condition));
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     const auto motivation=reproductive_drive::motivation_bps(a,b);
@@ -71,10 +71,16 @@ inline Odds odds(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept 
     constexpr unsigned motivation=10000;
 #endif
     constexpr std::uint64_t denominator=std::uint64_t(age_fertility::scale)*
-        age_fertility::scale*age_fertility::scale*age_fertility::scale;
-    const auto numerator=std::uint64_t(base)*fertility*health*nutrition*motivation;
-    const auto effective=static_cast<unsigned>((numerator+denominator/2)/denominator);
-    return {base,fertility,health,nutrition,motivation,std::min(base,effective)};
+        age_fertility::scale*age_fertility::scale;
+    const auto pre_nutrition=static_cast<unsigned>(
+        (std::uint64_t(base)*fertility*health*motivation+denominator/2)/denominator);
+    // The published 0.91 is an odds ratio, not a 9% probability reduction.
+    const auto odds_denominator=std::uint64_t(family_rules::dice_faces-pre_nutrition)*10000u+
+        std::uint64_t(pre_nutrition)*nutrition_odds;
+    const auto odds_numerator=std::uint64_t(family_rules::dice_faces)*
+        pre_nutrition*nutrition_odds;
+    const auto effective=static_cast<unsigned>((odds_numerator+odds_denominator/2)/odds_denominator);
+    return {base,fertility,health,nutrition_odds,motivation,std::min(base,effective)};
 #else
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     const auto base=reproductive_drive::chance(a,b)*10u;
