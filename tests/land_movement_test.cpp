@@ -23,8 +23,8 @@ int main() {
           "ordinary walking cannot enter ocean");
     check(!construction::buildable_surface(world,1),
           "buildings cannot be placed on ocean");
-    check(!move_toward(world,pixel,0,2)&&pixel.x==0&&pixel.y==0,
-          "ordinary walking cannot enter rivers");
+    check(move_toward(world,pixel,0,2)&&land_walkable(world,pixel.x,pixel.y),
+          "ordinary land movement routes around a river");
 
     world.tiles[width].surface=Surface::land;
     world.tiles[width].water_body_id=0;
@@ -32,8 +32,8 @@ int main() {
           "ordinary movement advances one land tile");
     world.tiles[width].surface=Surface::ocean;
     world.tiles[width].water_body_id=3;
-    pixel.action=Action::idle;
-    check(!move_toward(world,pixel,0,2)&&pixel.y==1,
+    pixel.x=0;pixel.y=0;pixel.action=Action::idle;
+    check(!move_toward(world,pixel,0,1)&&pixel.x==0&&pixel.y==0,
           "ordinary walking cannot step from shore into water");
 
     world.tiles[width].surface=Surface::land;
@@ -42,6 +42,19 @@ int main() {
     pixel.x=0;pixel.y=0;pixel.action=Action::idle;
     check(move_toward(world,pixel,2,0)&&pixel.x==1,
           "legacy worlds retain their prior movement policy");
+
+    // A longer river wall forces a real detour to its only land gap.
+    World detour{};
+    detour.surface_rules=physical_surface_rules_id;
+    for(int y=0;y<height;++y)if(y!=12){
+        auto& tile=detour.tiles[std::size_t(y)*width+5];
+        tile.surface=Surface::river;tile.water_body_id=1;
+    }
+    Citizen walker{};walker.x=4;walker.y=10;
+    for(unsigned step=0;step<12&&!(walker.x==6&&walker.y==10);++step)
+        check(move_toward(detour,walker,6,10),"bounded pathfinder finds the land gap");
+    check(walker.x==6&&walker.y==10&&land_walkable(detour,walker.x,walker.y),
+          "Pixel reaches destination without entering water");
 
     world.surface_rules=2;
     pixel.x=0;pixel.y=0;pixel.action=Action::idle;
