@@ -127,10 +127,9 @@ int main(int argc,char** argv){
               "checkpoint preserves marine catch, freshwater debit and hydration result");
         std::cout<<"PASS ocean fish and freshwater shore seed="<<seed
                  <<" fish_tile="<<ocean<<" marine_tiles="<<marine_tiles
-                 <<" thirst="<<unsigned(fish_meal_thirst)
+                 <<" thirst="<<unsigned(fish_meal_thirst)<<" rules="<<codec::rules
                  <<" freshwater_tile="<<freshwater_source<<" freshwater_stock="<<freshwater_after
-                 <<" post_drink_thirst="<<unsigned(pixel.thirst)
-                 <<" rules="<<codec::rules<<"\n";
+                 <<" post_drink_thirst="<<unsigned(pixel.thirst)<<"\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL ocean shoreline rules: "<<e.what()<<'\n';return 1;}
 }
