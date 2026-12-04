@@ -78,7 +78,6 @@ int main(){
         auto recovered=std::make_unique<integrated::Simulation>();
         check(recovered->restore(*damaged,sim->observation()),
               "valid controlled adult-collapse state admitted");
-        damaged.reset();
         const auto collapse_deadline=controlled.tick+120;
         while(recovered->state().world.descendant_count==2&&
               recovered->state().world.tick<collapse_deadline)
