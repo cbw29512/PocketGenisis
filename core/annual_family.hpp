@@ -1,6 +1,9 @@
 #pragma once
 #include "annual_family_policy.hpp"
 #include "founder_policy.hpp"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "annual_family_window.hpp"
+#endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
 #include "annual_family_evidence.hpp"
 #endif
@@ -28,7 +31,12 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
                w.descendant_count+w.pregnancy_count<descendant_capacity&&
                w.descendant_count+w.archive_count+w.pregnancy_count<history_capacity;
     };
-    if(!room())return;
+    if(!room()){
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        capacity_rejections(w);
+#endif
+        return;
+    }
     std::array<bool,live_capacity> busy{};
     for(std::size_t i=0;i<w.pregnancy_count;++i){
         const auto& p=w.pregnancies[i];
@@ -68,6 +76,9 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
             }
         }
     }
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    attempt_window(w,admit,eligible,room,busy);
+#else
     detail::ParentTiles index{};
     const auto year=year_at(w.tick);
     const auto residue=due_residue(w.seed,w.tick);
@@ -107,5 +118,6 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
 #endif
         busy[s]=busy[other]=true;
     }
+#endif
 }
 }
