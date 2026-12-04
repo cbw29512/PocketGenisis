@@ -32,7 +32,7 @@ inline std::uint64_t profile_identity() noexcept {
     return h;
 }
 inline bool valid_history(const History& h) noexcept {
-    if(h.next_id<3||h.count>h.next_id-3||h.count%lab_full_history::segment_capacity||
+    if(h.next_id<3||h.count>h.next_id-3||
        h.next_id-3-h.count!=std::uint64_t(h.descendants)+h.archive||
        h.descendants>descendant_capacity||h.archive>history_capacity||
        std::uint64_t(h.descendants)+h.archive>history_capacity)return false;
@@ -54,7 +54,9 @@ template<class Index> inline bool valid(const Snapshot& snapshot,const Index& in
     if(!matches(snapshot,index))return false;
     const auto& state=*snapshot.state;const auto& h=snapshot.history;
     return snapshot.context.seed==state.world.seed&&snapshot.context.tick==state.world.tick&&
-        snapshot.context.cadence==state.cadence&&h.requested_seed==state.founding.requested_seed&&
+        snapshot.context.cadence==state.cadence&&
+        world_step::compatible_persistable_laws(state.laws,state.cadence)&&
+        h.requested_seed==state.founding.requested_seed&&
         h.next_id==state.world.next_citizen_id&&h.descendants==state.world.descendant_count&&
         h.archive==state.world.archive_count&&
         integrated::valid_with_population(state,[&](const World& world){
