@@ -24,10 +24,11 @@ inline integrated::State retire_oldest(const integrated::State& source,std::size
 }
 
 inline storage::lab_full_history::Segment oldest_history_segment(
-        const integrated::State& state,const storage::lab_full_history::DiskIndex& history) {
-    if(!state.world.archive_count)
-        throw std::runtime_error("resident death archive is empty");
-    const auto count=std::min(history_retirement_batch,state.world.archive_count);
+        const integrated::State& state,const storage::lab_full_history::DiskIndex& history,
+        std::size_t maximum_count=history_retirement_batch) {
+    if(!state.world.archive_count||!maximum_count||maximum_count>history_retirement_batch)
+        throw std::runtime_error("invalid resident death archive retirement size");
+    const auto count=std::min(maximum_count,state.world.archive_count);
     storage::lab_full_history::Segment segment{
         storage::lab_full_archive_checkpoint::profile_identity(),state.world.seed,
         history.count(),{}};
@@ -80,7 +81,9 @@ inline void retire_completed_year(std::unique_ptr<integrated::Simulation>& sim,
         if(headroom.history_remaining>=descendant_capacity)return;
         if(!sim->state().world.archive_count)
             throw std::runtime_error("history headroom exhausted without retireable deaths");
-        const auto segment=oldest_history_segment(sim->state(),history);
+        const auto needed=static_cast<std::size_t>(descendant_capacity-headroom.history_remaining);
+        const auto count=std::min({needed,history_retirement_batch,sim->state().world.archive_count});
+        const auto segment=oldest_history_segment(sim->state(),history,count);
         disk.publish_history_segment(segment);
         apply_retirement(sim,history,lineage,disk,segment);
     }
