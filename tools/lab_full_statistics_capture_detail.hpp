@@ -3,6 +3,9 @@
 #include "lab_full_statistics_population.hpp"
 #include "../core/integrated_world.hpp"
 #include "../core/annual_research.hpp"
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+#include "lab_spectrum_catalog.hpp"
+#endif
 #include <stdexcept>
 
 namespace genesis::lab::full_engine {
@@ -73,15 +76,29 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
         const auto& event=state.falls.scheduled;
         if(event.year!=event_year||!annual_world::valid(event)||!annual_world::matches_seed(event,world.seed,world.tick))
             throw std::runtime_error("annual world-event schedule missing or invalid");
+        const auto active=annual_policy::rates_at(world.seed,world.tick);
+        row.world_event_tick=event.tick;
+        row.world_event_evaluated=state.falls.evaluated_year==event_year;
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+        const auto proposal=event_spectrum::schedule(world.seed,event_year);
+        const auto m=event_spectrum::modifier(proposal.face);
+        using E=event_spectrum::Effect;
+        row.world_event_roll=proposal.face; // Displayed 1..1000 in spectrum profile.
+        row.world_event_duration_years=m.duration_years;
+        row.world_event_selected=event_spectrum::title(proposal.face).data();
+        row.world_event_outcome=m.effect==E::reserved?"reserved_no_effect":
+            m.effect==E::neutral?"neutral":row.world_event_evaluated?"mapped_rate":"scheduled_rate";
+        row.world_event_category=spectrum_band_name(proposal.band);
+        row.world_event_enabled=m.effect!=E::reserved;
+#else
         const auto& selected=annual_world::selected(event.roll);
         const auto& effective=annual_world::effective(event.roll);
-        const auto active=annual_world::rates_at(world.seed,world.tick);
-        row.world_event_roll=event.roll;row.world_event_tick=event.tick;
+        row.world_event_roll=event.roll;
         row.world_event_duration_years=effective.duration_years;
-        row.world_event_evaluated=state.falls.evaluated_year==event_year;
         row.world_event_selected=selected.id;row.world_event_outcome=annual_world::name(event);
         row.world_event_category=event_category_name(effective.category);
         row.world_event_enabled=selected.enabled;
+#endif
         row.world_event_food_percent=active.food;row.world_event_water_percent=active.water;
         row.world_event_wood_percent=active.wood;row.world_event_fish_percent=active.fish_births;
         row.world_event_wildlife_percent=active.wild_births;
