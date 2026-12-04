@@ -53,6 +53,11 @@ static std::unique_ptr<integrated::State> death_fixture(std::uint64_t seed,
     state->knowledge.seen_archive=static_cast<std::uint32_t>(deaths);
     check(garden::complete_integrated_tick(world,state->garden),
           "Garden could not reconcile resident death history");
+    check(valid_population(world),"synthetic resident population validation failed");
+    check(garden::valid_for_world(world,state->garden),"synthetic Garden validation failed");
+    check(discovery::records_valid(world,state->knowledge),"synthetic research archive validation failed");
+    check(discovery::founder_archive_valid(state->knowledge),"synthetic founder archive validation failed");
+    check(exceptional::valid(state->falls,world.tick),"synthetic annual-event validation failed");
     check(integrated::valid(*state),"synthetic resident death history is invalid");
     return state;
 }
