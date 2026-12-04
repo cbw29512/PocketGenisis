@@ -23,6 +23,9 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
         started = uint(row["started_tick"], "building start tick", MAX_U64)
         tile, x, y = (uint(row["tile"], "tile"), uint(row["x"], "x"),
                       uint(row["y"], "y"))
+        if (tile >= WORLD_WIDTH * WORLD_HEIGHT or
+                x != tile % WORLD_WIDTH or y != tile // WORLD_WIDTH):
+            raise ValueError("Building sample coordinates do not match tile")
         slot = uint(row["site_slot"], "site slot")
         key = str(local)
         history = state.get(key)
@@ -37,9 +40,6 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
         sample_counts[tick] = sample_counts.get(tick, 0) + 1
         if tick != final_tick:
             continue
-        if (tile >= WORLD_WIDTH * WORLD_HEIGHT or
-                x != tile % WORLD_WIDTH or y != tile // WORLD_WIDTH):
-            raise ValueError("Building sample coordinates do not match tile")
         kind, stage = row["building_kind"], row["stage"]
         work, required = uint(row["work"], "work"), uint(row["required_work"], "required_work")
         finished = uint(row["finished_tick"], "finished_tick", MAX_U64)
