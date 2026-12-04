@@ -36,7 +36,7 @@ class BuildingIdentityTest(unittest.TestCase):
                 writer = csv.writer(stream)
                 writer.writerow(EVENT_FIELDS)
                 writer.writerows(rows)
-            with self.assertRaisesRegex(ValueError, "globally chronological"):
+            with self.assertRaisesRegex(ValueError, "Out-of-order evidence"):
                 read_building_events(event_path,
                                      "11111111-1111-4111-8111-111111111111", 300)
 
