@@ -1,9 +1,15 @@
 #pragma once
 #include "lab_full_statistics_types.hpp"
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+#include "lab_spectrum_catalog.hpp"
+#endif
 #include <ostream>
 
 namespace genesis::lab::full_engine {
 inline void write_event_catalog(std::ostream& out) {
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+    write_spectrum_catalog(out,true);
+#else
     out<<"record_type,id,faces,probability_ppm,category,enabled,effective_id,effective_category,duration_years,food_percent,water_percent,wood_percent,fish_births_percent,wild_births_percent,disease_exposure_percent,winter_forage_percent,summer_evaporation_percent,livestock_births_percent\n";
     unsigned first_face=0;
     for(const auto& selected:annual_world::catalog) {
@@ -28,6 +34,7 @@ inline void write_event_catalog(std::ostream& out) {
         out<<"effective_category,"<<event_category_name(category)<<','<<faces<<','
            <<faces*1000u<<','<<event_category_name(category)<<",1,,,,,,,,,,,,\n";
     }
+#endif
 }
 
 inline void write_accounting_gaps(std::ostream& out) {
