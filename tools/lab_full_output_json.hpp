@@ -32,6 +32,16 @@ inline void write_json_row(std::ostream& out,const YearRow& row) {
        <<",\"adolescents\":"<<row.adolescents
        <<",\"adults\":"<<row.adults
        <<",\"elders\":"<<row.elders
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+       <<",\"nutrition_count\":"<<row.nutrition_count
+       <<",\"nutrition_mean\":"<<row.nutrition_mean
+       <<",\"nutrition_p10\":"<<row.nutrition_p10
+       <<",\"nutrition_median\":"<<row.nutrition_median
+       <<",\"nutrition_p90\":"<<row.nutrition_p90
+       <<",\"nutrition_under70\":"<<row.nutrition_under70
+       <<",\"nutrition_under40\":"<<row.nutrition_under40
+       <<",\"nutrition_under20\":"<<row.nutrition_under20
+#endif
        <<",\"active_remaining\":"<<row.active_remaining
        <<",\"history_remaining\":"<<row.history_remaining
        <<",\"gestation_remaining\":"<<row.gestation_remaining
