@@ -119,6 +119,7 @@ struct State {
     Experiment job{};
     std::uint64_t attempts{},successes{},failures{},abandoned{},last_opportunity{},last_teaching{};
 };
+#ifdef PG_D1000_RESEARCH_PROBE
 inline constexpr std::uint16_t founder_archive_version=1;
 inline Mask first_discovery_archive(const State& s) noexcept {
     Mask archive{};
@@ -130,6 +131,7 @@ inline bool founder_archive_valid(const State& s) noexcept {
     return !(s.founder_archive&static_cast<Mask>(~knowledge_mask))&&
            s.founder_archive==first_discovery_archive(s);
 }
+#endif
 enum class EventKind : std::uint8_t { none,started,failed,discovered,learned,taught,abandoned,rediscovered };
 struct Event {EventKind kind{};std::uint8_t tech{};std::uint64_t founder{};};
 inline bool available(const Citizen& c) noexcept {
