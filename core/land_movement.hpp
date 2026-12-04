@@ -15,7 +15,7 @@ inline bool land_walkable(const World& world,int x,int y) noexcept {
 }
 // One cardinal step only. Ordinary walking cannot enter or cross a water tile;
 // future boat/swim actions will use a separate, fatigue-aware travel contract.
-inline bool move_toward(World& world,Citizen& citizen,int x,int y) noexcept {
+inline bool move_toward(const World& world,Citizen& citizen,int x,int y) noexcept {
     if(!land_walkable(world,citizen.x,citizen.y))return false;
     int next_x=citizen.x,next_y=citizen.y;
     if(citizen.x!=x)next_x+=citizen.x<x?1:-1;
