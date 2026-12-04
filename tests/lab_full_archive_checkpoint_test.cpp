@@ -41,7 +41,7 @@ int main() {
         auto resumed=std::make_unique<integrated::Simulation>();
         check(archive::install(*resumed,*loaded.snapshot,loaded.history),
               "external archive checkpoint restore failed");
-        auto resumed_lineage=storage::ReplayLineage::build(resumed->state().world,loaded.history);
+        auto resumed_lineage=storage::ReplayLineage::build_verified(resumed->state().world,loaded.history);
         check(resumed->step_with_population(cadence,resumed_lineage),
               "restored external-history simulation could not advance");
         check(integrated::valid_with_population(resumed->state(),resumed_lineage),
