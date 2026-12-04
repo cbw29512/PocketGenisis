@@ -6,7 +6,8 @@ namespace genesis::world_step {
 // compile-time; this record is what a later codec can refuse on mismatch.
 // It is not part of either checkpoint, so existing saves keep their bytes.
 inline constexpr std::uint16_t legacy_rules_id=17;
-inline constexpr std::uint16_t persistable_rules_id=1;
+// Version 2 includes the land-only bounded pathfinder and deterministic detours.
+inline constexpr std::uint16_t persistable_rules_id=2;
 // Runtime profile only. Integrated codecs use 1-4 and 9-15, and the legacy
 // codec uses 17. 16 is not written into either checkpoint (WP02 / P0-8).
 inline constexpr std::uint16_t garden_rules_id=16;
