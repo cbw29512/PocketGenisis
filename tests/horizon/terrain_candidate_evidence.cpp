@@ -21,9 +21,46 @@ int main(){
         for(auto seed:{1ull,2ull,5ull,42ull}){
             auto sim=std::make_unique<integrated::Simulation>();
             check(sim->create(seed),"create candidate");
+            std::size_t reported=0;
+            const auto observe_deaths=[&](){
+                const auto& world=sim->state().world;
+                while(reported<world.archive_count){
+                    const auto& record=world.archive[reported++];
+                    const auto& child=record.citizen;
+                    const auto age=record.death_tick-child.birth_tick;
+                    const auto index=std::size_t(child.y)*width+child.x;
+                    check(index<world.tiles.size(),"death location in bounds");
+                    const auto& tile=world.tiles[index];
+                    unsigned local_water=0;
+                    for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){
+                        if(std::abs(dx)+std::abs(dy)>1)continue;
+                        const int x=int(child.x)+dx,y=int(child.y)+dy;
+                        if(land_walkable(world,x,y))
+                            local_water+=world.tiles[std::size_t(y)*width+x].water;
+                    }
+                    unsigned parents_alive=0,parents_near=0;
+                    for(auto id:{child.parent1,child.parent2}){
+                        const auto* parent=live_citizen(world,id);
+                        if(parent){
+                            ++parents_alive;
+                            parents_near+=distance_between(*parent,child)<=1;
+                        }
+                    }
+                    std::cout<<"TERRAIN_DEATH seed="<<seed<<" rules="<<codec::rules
+                             <<" id="<<child.id<<" tick="<<record.death_tick
+                             <<" age_ticks="<<age<<" stage="<<unsigned(life_stage(child,record.death_tick))
+                             <<" cause="<<unsigned(record.cause)<<" thirst="<<unsigned(child.thirst)
+                             <<" hunger="<<unsigned(child.hunger)<<" tile_water="<<tile.water
+                             <<" adjacent_land_water="<<local_water<<" living_parents="<<parents_alive
+                             <<" nearby_parents="<<parents_near<<"\n";
+                }
+            };
             for(unsigned year=1;year<=3;++year){
                 const auto end=std::uint64_t(year)*ticks_per_year;
-                while(sim->state().world.tick<end)check(world_step::step(*sim,60),"world step");
+                while(sim->state().world.tick<end){
+                    check(world_step::step(*sim,60),"world step");
+                    observe_deaths();
+                }
                 const auto bytes=codec::encode(*sim,1);
                 check(!bytes.empty(),"checkpoint encoded");
                 auto restored=codec::decode(bytes);
@@ -39,7 +76,7 @@ int main(){
                     ++deaths[cause];
                 }
                 std::cout<<"TERRAIN_CANDIDATE seed="<<seed<<" year="<<year
-                         <<" digest=0x"<<std::hex<<digest(bytes)<<std::dec
+                         <<" rules="<<codec::rules<<" digest=0x"<<std::hex<<digest(bytes)<<std::dec
                          <<" living="<<world.descendant_count<<" archive="<<world.archive_count
                          <<" food="<<food<<" water="<<water<<" bytes="<<bytes.size()
                          <<" starvation="<<deaths[1]<<" dehydration="<<deaths[2]
@@ -49,6 +86,7 @@ int main(){
                 for(unsigned i=0;i<60;++i){
                     check(world_step::step(*sim,60)&&world_step::step(*restored.simulation,60),
                           "restart continuation");
+                    observe_deaths();
                 }
                 check(codec::encode(*sim,2)==codec::encode(*restored.simulation,2),
                       "exact restored continuation");

@@ -18,6 +18,11 @@ jobs:
           set -euo pipefail
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/horizon/terrain_candidate_evidence.cpp -o /tmp/terrain-evidence
           /tmp/terrain-evidence
+      - name: Matched-seed diagnostic with existing infant-care policy
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -DPG_INFANT_CARE_PROBE -Icore tests/horizon/terrain_candidate_evidence.cpp -o /tmp/terrain-infant-care
+          /tmp/terrain-infant-care
       - name: Qualify actual physical terrain, movement and admission
         run: |
           set -euo pipefail
