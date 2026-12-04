@@ -114,19 +114,19 @@ int main(){
         const auto empty_neighbor=5u*width+6u;
         const auto crowded_signature=layout.tile_signature(crowded_tile);
         const auto empty_signature=layout.tile_signature(empty_neighbor);
-        world.descendants[65].x=6;
+        world.descendants[0].x=6;
         layout.build(world);
         check(layout.overflow_count()==3,"moving a resident frees a visual slot without changing population");
         check(layout.tile_signature(crowded_tile)!=crowded_signature&&
               layout.tile_signature(empty_neighbor)!=empty_signature,
               "moving a Pixel invalidates both its old and new tile backgrounds");
         const auto status_signature=layout.tile_signature(empty_neighbor);
-        world.descendants[65].hunger=12;
+        world.descendants[0].hunger=12;
         layout.build(world);
         check(layout.tile_signature(empty_neighbor)!=status_signature,
               "a status-color change invalidates only its affected tile signature");
         int moved_x{},moved_y{};
-        check(layout.position(world,world.descendants[65],moved_x,moved_y)&&moved_x/8==6&&moved_y/8==5,
+        check(layout.position(world,world.descendants[0],moved_x,moved_y)&&moved_x/8==6&&moved_y/8==5,
               "moved Pixel is rendered in its real tile");
 
         const auto before_hunger=multi.hunger,before_thirst=multi.thirst;
