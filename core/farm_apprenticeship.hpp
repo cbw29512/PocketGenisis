@@ -42,7 +42,7 @@ inline bool seek(const World& w,Citizen& c,const discovery::State& research,
     if(best>local_radius)return false;
     // One ordinary step or idle observation. Knowledge is awarded only
     // by agriculture::observe_lesson after a successful crop transaction.
-    if(best>1)move_toward(c,destination%width,destination/width);
+    if(best>1)move_toward(w,c,destination%width,destination/width);
     return true;
 }
 }
