@@ -12,4 +12,6 @@ inline constexpr unsigned maximum_fatigue=71,minimum_stock=12;
 inline constexpr unsigned minimum_carried=1;
 inline constexpr unsigned minimum_drive_chance=5,drive_chance_span=40;
 inline constexpr unsigned dice_faces=1000;
+static_assert(opportunity_pulses>0&&meeting_radius>0&&search_radius>=meeting_radius&&resource_radius>0);
+static_assert(minimum_drive_chance+drive_chance_span<=100&&minimum_health<=100&&maximum_need<=100&&maximum_fatigue<=100);
 }
