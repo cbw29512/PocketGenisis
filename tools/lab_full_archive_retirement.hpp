@@ -18,7 +18,6 @@ inline integrated::State retire_oldest(const integrated::State& source,std::size
     candidate.garden.archive_count_seen=static_cast<std::uint32_t>(remaining);
     return candidate;
 }
-
 inline storage::lab_full_history::Segment oldest_history_segment(
         const integrated::State& state,const storage::lab_full_history::DiskIndex& history) {
     if(state.world.archive_count<history_retirement_batch)
@@ -32,18 +31,14 @@ inline storage::lab_full_history::Segment oldest_history_segment(
         throw std::runtime_error("oldest resident history batch is invalid");
     return segment;
 }
-
 inline void apply_retirement(std::unique_ptr<integrated::Simulation>& sim,
-        storage::lab_full_history::DiskIndex& history,
-        storage::ReplayLineage& lineage,
+        storage::lab_full_history::DiskIndex& history,storage::ReplayLineage& lineage,
         storage::lab_full_archive_checkpoint::HostArchiveCheckpoint& disk,
         const storage::lab_full_history::Segment& segment) {
-    if(!sim||segment.seed!=sim->state().world.seed||
-       segment.first!=history.count()||
+    if(!sim||segment.seed!=sim->state().world.seed||segment.first!=history.count()||
        segment.records.size()!=history_retirement_batch)
         throw std::runtime_error("full-engine retirement transaction identity mismatch");
-    history.extend(sim->state().world.next_citizen_id);
-    history.append(segment);
+    history.extend(sim->state().world.next_citizen_id);history.append(segment);
     auto candidate=retire_oldest(sim->state(),segment.records.size());
     lineage.refresh(candidate.world,history);
     if(!integrated::valid_with_population(candidate,[&](const World& world){
@@ -56,23 +51,18 @@ inline void apply_retirement(std::unique_ptr<integrated::Simulation>& sim,
     disk.save(next->state(),history);
     sim=std::move(next);
 }
-
 inline void finish_pending_retirement(std::unique_ptr<integrated::Simulation>& sim,
-        storage::lab_full_history::DiskIndex& history,
-        storage::ReplayLineage& lineage,
+        storage::lab_full_history::DiskIndex& history,storage::ReplayLineage& lineage,
         storage::lab_full_archive_checkpoint::HostArchiveCheckpoint& disk,
         const storage::lab_full_history::Segment& pending) {
     apply_retirement(sim,history,lineage,disk,pending);
 }
-
 inline void retire_completed_year(std::unique_ptr<integrated::Simulation>& sim,
-        storage::lab_full_history::DiskIndex& history,
-        storage::ReplayLineage& lineage,
+        storage::lab_full_history::DiskIndex& history,storage::ReplayLineage& lineage,
         storage::lab_full_archive_checkpoint::HostArchiveCheckpoint& disk) {
     while(sim->state().world.archive_count>=history_retirement_batch) {
         const auto segment=oldest_history_segment(sim->state(),history);
-        storage::lab_full_history::publish_segment(
-            disk_directory_placeholder,segment);
+        disk.publish_history_segment(segment);
         apply_retirement(sim,history,lineage,disk,segment);
     }
 }
