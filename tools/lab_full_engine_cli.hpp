@@ -65,10 +65,15 @@ inline void report(const integrated::State& state,const history::DiskIndex& arch
     if(!std::cout)throw std::runtime_error("status output failed");
 }
 inline std::uint64_t finalize(const Request& request,const fs::path& run_dir,
-        const integrated::State& state,const history::DiskIndex& archive,
+        const integrated::State& state,history::DiskIndex& archive,
         std::uint64_t peak,std::size_t segment_count) {
     const auto laws=world_step::persistable_laws(request.cadence);
-    const auto digest=world_digest(state);
+    // Bind the final digest to the canonical external-history checkpoint,
+    // including its immutable prefix fingerprint. Never silently emit zero
+    // when the resident-only legacy codec cannot encode retired identities.
+    const auto bytes=checkpoint::encode(state,archive);
+    std::uint64_t digest=UINT64_C(14695981039346656037);
+    for(const auto byte:bytes){digest^=byte;digest*=UINT64_C(1099511628211);}
     std::ostringstream final;
     final<<"schema=3\nrequested_seed="<<request.seed<<"\naccepted_seed="<<state.world.seed
          <<"\ntick="<<state.world.tick<<"\ncadence="<<request.cadence<<"\npeak="<<peak
