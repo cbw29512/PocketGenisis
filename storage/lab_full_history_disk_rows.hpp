@@ -2,10 +2,11 @@
 #include "lab_full_history_segment.hpp"
 #include "posix_io.hpp"
 #include <algorithm>
-#include <vector>
 #include <cerrno>
+#include <limits>
 #include <sys/types.h>
 #include <unistd.h>
+#include <vector>
 
 namespace genesis::storage::lab_full_history {
 inline Bytes disk_row(const DeathRecord& death) {
@@ -16,25 +17,6 @@ inline Bytes disk_row(const DeathRecord& death) {
     out.field(death.death_tick);out.field(death.cause);
     out.field(crc32(out.bytes,out.bytes.size()));
     return std::move(out.bytes);
-
-template<class Visit> inline bool visit_disk_rows(int fd,
-        const std::vector<std::uint64_t>& ids,std::uint64_t count,const Visit& visitor) {
-    if(ids.size()!=count)throw std::runtime_error("full-lab history ID directory count mismatch");
-    auto ordered=ids;
-    std::sort(ordered.begin(),ordered.end());
-    if(std::adjacent_find(ordered.begin(),ordered.end())!=ordered.end())
-        throw std::runtime_error("duplicate full-lab history ID directory entry");
-    std::uint64_t visited=0;
-    for(const auto id:ordered) {
-        DeathRecord row{};
-        if(!read_disk_row(fd,id,row))
-            throw std::runtime_error("full-lab history ID directory points to an empty row");
-        ++visited;
-        if(!visitor(row))return false;
-    }
-    if(visited!=count)throw std::runtime_error("full-lab history scratch count mismatch");
-    return true;
-}
 }
 inline std::size_t disk_row_size() {
     static const auto size=disk_row(DeathRecord{
@@ -45,9 +27,9 @@ inline std::size_t disk_row_size() {
     return size;
 }
 inline off_t disk_row_offset(std::uint64_t id) {
-    const auto size=disk_row_size();
+    const auto size=static_cast<std::uint64_t>(disk_row_size());
     const auto maximum=static_cast<std::uint64_t>(std::numeric_limits<off_t>::max());
-    if(id<3||size==0||(id-3)>maximum/size-1)
+    if(id<3||!size||size>maximum||(id-3)>(maximum-size)/size)
         throw std::runtime_error("full-lab disk history offset exhausted");
     return static_cast<off_t>((id-3)*size);
 }
@@ -86,6 +68,24 @@ inline bool read_disk_row(int fd,std::uint64_t id,DeathRecord& result) {
     if(in.pos!=end||candidate.citizen.id!=id||!valid_record(candidate))
         throw std::runtime_error("invalid full-lab history scratch identity");
     result=candidate;
+    return true;
+}
+template<class Visit> inline bool visit_disk_rows(int fd,
+        const std::vector<std::uint64_t>& ids,std::uint64_t count,const Visit& visitor) {
+    if(ids.size()!=count)throw std::runtime_error("full-lab history ID directory count mismatch");
+    auto ordered=ids;
+    std::sort(ordered.begin(),ordered.end());
+    if(std::adjacent_find(ordered.begin(),ordered.end())!=ordered.end())
+        throw std::runtime_error("duplicate full-lab history ID directory entry");
+    std::uint64_t visited=0;
+    for(const auto id:ordered) {
+        DeathRecord row{};
+        if(!read_disk_row(fd,id,row))
+            throw std::runtime_error("full-lab history ID directory points to an empty row");
+        ++visited;
+        if(!visitor(row))return false;
+    }
+    if(visited!=count)throw std::runtime_error("full-lab history scratch count mismatch");
     return true;
 }
 }
