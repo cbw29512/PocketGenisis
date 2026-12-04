@@ -51,6 +51,27 @@ class SnapshotTest(unittest.TestCase):
                      (1000, "oldest_living_mortal", 3, "Toren #3", 1000, 800, "Oldest living mortal"),
                      (1000, "longest_completed_lifespan", 4, "Mira Jr. #4", 800, 700, "Longest completed mortal lifespan")]
         write(self.run / "world.hall.csv", self.hfields, self.hall)
+        self.bfields = ("tick", "event_kind", "building_local_id", "building_kind",
+                        "site_slot", "tile", "x", "y", "started_tick", "finished_tick",
+                        "builder_id", "work", "required_work", "stage",
+                        "condition_percent", "repairer_id")
+        self.building_events = [
+            (100, "started", 100, "Shelter", 1, 64, 0, 1, 100, 0, 1, 0, 40, "building", "", ""),
+            (200, "completed", 100, "Shelter", 1, 64, 0, 1, 100, 200, 1, 40, 40, "complete", 100, ""),
+            (700, "repaired", 100, "Shelter", 1, 64, 0, 1, 100, 200, "", 40, 40, "complete", 90, 3),
+        ]
+        write(self.run / "world.buildings.csv", self.bfields, self.building_events)
+        self.sfields = ("tick", "building_local_id", "building_kind", "site_slot",
+                        "tile", "x", "y", "started_tick", "finished_tick",
+                        "last_work_tick", "builder_id", "stage", "work", "required_work",
+                        "condition_percent", "last_repair_tick", "last_repairer_id",
+                        "manager_id", "manager_since", "manager_assignments",
+                        "manager_vacancies", "occupied_beds", "bed_capacity")
+        self.building_samples = [
+            (1000, 100, "Shelter", 1, 64, 0, 1, 100, 200, 200, "", "complete",
+             40, 40, 90, 700, 3, 3, 700, 1, 0, 1, 2)
+        ]
+        write(self.run / "world.building-samples.csv", self.sfields, self.building_samples)
 
     def build(self):
         return build_snapshot(self.run, WORLD_ID)
@@ -65,6 +86,12 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(actual["pixels"][3]["death_tick"], 800)
         self.assertIsNone(actual["economy"]["mortal_farm_tasks"])
         self.assertEqual(len(actual["hall_of_fame"]), 3)
+        self.assertEqual(actual["buildings"][0]["building_id"], f"{WORLD_ID}:building:100")
+        self.assertEqual(actual["buildings"][0]["condition_percent"], 90)
+        self.assertEqual(actual["buildings"][0]["contributor_ids"], ["1", "3"])
+        self.assertEqual(len(actual["building_events"]), 3)
+        self.assertEqual(actual["building_events"][2]["event_id"],
+                         f"{WORLD_ID}:building:100:700:repaired")
         self.assertNotIn(str(self.root), self.out.read_text())
 
     def test_reject_mixed_tick_and_preserve_publication(self):
@@ -84,6 +111,25 @@ class SnapshotTest(unittest.TestCase):
 
     def test_reject_incomplete_pixel_history(self):
         write(self.run / "world.pixels.csv", self.pfields, self.people[1:])
+        with self.assertRaises(ValueError):
+            self.build()
+
+    def test_reject_unknown_building_contributor(self):
+        self.building_events[0] = (*self.building_events[0][:10], 99,
+                                   *self.building_events[0][11:])
+        write(self.run / "world.buildings.csv", self.bfields, self.building_events)
+        with self.assertRaises(ValueError):
+            self.build()
+
+    def test_reject_missing_building_sample(self):
+        write(self.run / "world.building-samples.csv", self.sfields, [])
+        with self.assertRaises(ValueError):
+            self.build()
+
+    def test_reject_impossible_building_transition(self):
+        self.building_events[1] = (*self.building_events[1][:1], "resumed",
+                                   *self.building_events[1][2:])
+        write(self.run / "world.buildings.csv", self.bfields, self.building_events)
         with self.assertRaises(ValueError):
             self.build()
 
