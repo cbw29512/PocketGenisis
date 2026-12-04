@@ -25,8 +25,14 @@ def main():
         samples = lambda row: row["tick"] in ("0", "240")
         if merged(resumed, ".building-samples.csv", samples) != merged(direct, ".building-samples.csv", samples):
             raise SystemExit("building samples differ after process resume")
-        if merged(resumed, ".building-counts.csv", samples) != merged(direct, ".building-counts.csv", samples):
+        counts = merged(resumed, ".building-counts.csv", samples)
+        if counts != merged(direct, ".building-counts.csv", samples):
             raise SystemExit("building count snapshots differ after process resume")
+        sample_rows = merged(resumed, ".building-samples.csv", samples)[1]
+        for row in counts[1]:
+            actual = sum(sample["tick"] == row["tick"] for sample in sample_rows)
+            if int(row["building_count"]) != actual:
+                raise SystemExit("building count does not match the tick-boundary sample")
         header, rows = merged(resumed, ".buildings.csv")
         required = {"tick", "event_kind", "building_local_id", "building_kind",
                     "site_slot", "tile", "started_tick", "builder_id", "repairer_id"}
