@@ -8,7 +8,7 @@ inline constexpr std::uint16_t version=3;
 using Context=lab_full_checkpoint::Context;
 using Causes=std::array<std::uint64_t,6>;
 struct History {
-    std::uint64_t count{},fingerprint{},next_id{};
+    std::uint64_t requested_seed{},count{},fingerprint{},next_id{};
     std::uint32_t descendants{},archive{};
     Causes causes{};
 };
@@ -47,22 +47,22 @@ template<class Index> inline bool matches(const Snapshot& snapshot,const Index& 
     const auto& h=snapshot.history;
     return snapshot.state&&valid_history(h)&&index.seed()==snapshot.context.seed&&
         index.count()==h.count&&index.next_id()==h.next_id&&
-        index.profile_identity()==profile_identity()&&
-        index.fingerprint()==h.fingerprint&&index.causes()==h.causes&&
-        index.matches_prefix(h.count,h.fingerprint,h.causes);
+        index.profile_identity()==profile_identity()&&index.fingerprint()==h.fingerprint&&
+        index.causes()==h.causes&&index.matches_prefix(h.count,h.fingerprint,h.causes);
 }
 template<class Index> inline bool valid(const Snapshot& snapshot,const Index& index) {
     if(!matches(snapshot,index))return false;
     const auto& state=*snapshot.state;const auto& h=snapshot.history;
     return snapshot.context.seed==state.world.seed&&snapshot.context.tick==state.world.tick&&
-        snapshot.context.cadence==state.cadence&&h.next_id==state.world.next_citizen_id&&
-        h.descendants==state.world.descendant_count&&h.archive==state.world.archive_count&&
+        snapshot.context.cadence==state.cadence&&h.requested_seed==state.founding.requested_seed&&
+        h.next_id==state.world.next_citizen_id&&h.descendants==state.world.descendant_count&&
+        h.archive==state.world.archive_count&&
         integrated::valid_with_population(state,[&](const World& world){
             return valid_resident_history(world,index);
         });
 }
 inline Header inspect(const Bytes& bytes) {
-    if(bytes.size()<161||bytes.size()>lab_full_checkpoint::limit)
+    if(bytes.size()<169||bytes.size()>lab_full_checkpoint::limit)
         throw std::runtime_error("invalid full archive checkpoint size");
     const auto end=bytes.size()-4;
     Reader tail{bytes,end,bytes.size()};std::uint32_t checksum{};tail.field(checksum);
@@ -75,7 +75,7 @@ inline Header inspect(const Bytes& bytes) {
     in.field(header.context.seed);in.field(header.context.tick);in.field(header.context.cadence);
     in.field(identity);
     auto& h=header.history;
-    in.field(h.count);in.field(h.fingerprint);in.field(h.next_id);
+    in.field(h.requested_seed);in.field(h.count);in.field(h.fingerprint);in.field(h.next_id);
     in.field(h.descendants);in.field(h.archive);
     for(auto& cause:h.causes)in.field(cause);
     if(m!=lab_full_checkpoint::magic||v!=version||law!=lab_full_checkpoint::rules||
