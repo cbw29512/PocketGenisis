@@ -53,7 +53,7 @@ def build_snapshot(folder, world_id, revision=None):
     hall = hall_of_fame(folder / "world.hall.csv", tick, people, summary["discoveries"])
     buildings, building_events = building_history(
         folder / "world.buildings.csv", folder / "world.building-samples.csv",
-        folder / "world.building-counts.csv", world_id, tick)
+        folder / "world.building-counts.csv", world_id, tick, people=people)
     for event in building_events:
         event_tick = int(event["tick"])  # The event parser has already validated this uint64.
         for field in ("builder_id", "repairer_id"):
