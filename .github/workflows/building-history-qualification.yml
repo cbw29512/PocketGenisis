@@ -33,3 +33,32 @@ jobs:
           /tmp/lab-building-evidence
       - name: Validate public observatory building snapshots
         run: python3 -m unittest discover -s lab -p 'test_observatory*.py'
+      - name: Reproduce actual shelter maintenance and reconcile history
+        run: |
+          set -euo pipefail
+          # Seed 43 in the lush civilization profile previously failed at
+          # world tick 38384, after the action at tick 38383.
+          python3 lab/run_species_audit.py /tmp/building-repair-regression \
+            --years 1 --seeds 43 --profiles lush --arms civilization --workers 1
+          PYTHONPATH=lab python3 - <<'PY'
+          import logging
+          from pathlib import Path
+          from observatory_buildings import building_history
+
+          logging.basicConfig(level=logging.INFO)
+          try:
+              folder = Path("/tmp/building-repair-regression/seed-43/lab-world-lush-civilization")
+              buildings, events = building_history(
+                  folder / "world.buildings.csv", folder / "world.building-samples.csv",
+                  folder / "world.building-counts.csv",
+                  "11111111-1111-4111-8111-111111111111", 43200)
+              repairs = [event for event in events if event["event_kind"] == "repaired"]
+              if not repairs:
+                  raise AssertionError("Regression did not exercise real maintenance")
+              if not any(event["tick"] == "38383" and event["repairer_id"] for event in repairs):
+                  raise AssertionError("Original repair action timestamp or worker was lost")
+              logging.info("PASS: %s real buildings and %s attributable repairs", len(buildings), len(repairs))
+          except Exception:
+              logging.exception("Live building repair evidence regression failed")
+              raise
+          PY
