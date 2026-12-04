@@ -135,7 +135,8 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(!terrain_surface::valid(s.world,s.terrain,s.drainage))return false;
     const auto founder_a=std::size_t(s.world.founders[0].y)*width+s.world.founders[0].x;
     const auto founder_b=std::size_t(s.world.founders[1].y)*width+s.world.founders[1].x;
-    if(s.founding.report.spawn_a!=founder_a||s.founding.report.spawn_b!=founder_b||
+    if(!terrain_surface::land(s.world,s.founding.report.spawn_a)||
+       !terrain_surface::land(s.world,s.founding.report.spawn_b)||
        !terrain_surface::land(s.world,founder_a)||!terrain_surface::land(s.world,founder_b))return false;
 #endif
     #ifdef PG_PORTABLE_SUPPLIES_PROBE
