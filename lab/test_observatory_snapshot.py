@@ -119,6 +119,27 @@ class SnapshotTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.build()
 
+    def test_reject_building_actor_before_birth(self):
+        self.building_events[0] = (*self.building_events[0][:10], 3,
+                                   *self.building_events[0][11:])
+        write(self.run / "world.buildings.csv", self.bfields, self.building_events)
+        with self.assertRaisesRegex(ValueError, "before birth"):
+            self.build()
+
+    def test_reject_repairer_after_death(self):
+        repaired = list(self.building_events[4])
+        repaired[0] = 850
+        repaired[15] = 4
+        self.building_events[4] = tuple(repaired)
+        write(self.run / "world.buildings.csv", self.bfields, self.building_events)
+        sample = list(self.building_samples[0])
+        sample[15] = 850
+        sample[16] = 4
+        self.building_samples[0] = tuple(sample)
+        write(self.run / "world.building-samples.csv", self.sfields, self.building_samples)
+        with self.assertRaisesRegex(ValueError, "after death"):
+            self.build()
+
     def test_reject_missing_building_sample(self):
         write(self.run / "world.building-samples.csv", self.sfields, [])
         with self.assertRaises(ValueError):
