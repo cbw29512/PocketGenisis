@@ -28,6 +28,13 @@ int main() {
         std::filesystem::create_directories(directory);
         auto state=std::make_unique<integrated::State>();
         state->world.tick=100;
+        auto& campfire=state->sites.sites[0];
+        campfire.stage=construction::Stage::complete;
+        campfire.tile=18;
+        campfire.work=construction::blueprints[construction::campfire].work;
+        campfire.started=70;
+        campfire.finished=90;
+        campfire.last_work=90;
         auto& hut=state->sites.sites[1];
         hut.stage=construction::Stage::complete;
         hut.tile=17;
@@ -43,11 +50,14 @@ int main() {
         std::ifstream samples(prefix+".building-samples.csv");
         std::string header,row;
         check(bool(std::getline(samples,header)),"building sample header exists");
-        check(bool(std::getline(samples,row)),"completed hut sample exists");
+        check(bool(std::getline(samples,row)),"completed campfire sample exists");
         check(columns(header)==23&&columns(row)==23,
               "building sample schema has a stable 23-column shape");
-        check(row.find("80")!=std::string::npos&&row.find("Shelter")!=std::string::npos,
-              "sample contains actual building identity and catalog type");
+        std::string hut_row;
+        check(bool(std::getline(samples,hut_row)),"completed hut sample exists");
+        check(columns(hut_row)==23&&hut_row.find("80")!=std::string::npos&&
+              hut_row.find("Shelter")!=std::string::npos,
+              "hut sample contains actual identity and catalog type");
         std::ifstream events(prefix+".buildings.csv");
         check(bool(std::getline(events,header))&&columns(header)==16,
               "building event schema has a stable 16-column shape");
