@@ -32,9 +32,9 @@ inline unsigned increment(unsigned quarters,std::uint64_t tick,std::uint64_t id)
     #endif
 }
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
-inline unsigned conception_modifier_bps(unsigned condition) noexcept {
+inline unsigned conception_odds_multiplier_bps(unsigned condition) noexcept {
     const auto value=std::min(100u,condition);
-    return family_rules::nutrition_conception_floor_bps+
+    return family_rules::nutrition_conception_odds_floor_bps+
         (10000u-family_rules::nutrition_conception_floor_bps)*value/100u;
 }
 inline unsigned disease_modifier_percent(unsigned condition) noexcept {
