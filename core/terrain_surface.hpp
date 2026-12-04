@@ -11,15 +11,18 @@ namespace genesis::terrain_surface {
 inline constexpr std::size_t tile_count=std::size_t(width)*height;
 inline constexpr std::uint16_t rules_id=physical_surface_rules_id;
 inline constexpr std::uint16_t no_water_body=0;
-inline constexpr std::uint8_t default_sea_level=104;
+inline constexpr std::uint8_t min_sea_level=96,max_sea_level=112;
+inline constexpr std::uint8_t default_sea_level=(min_sea_level+max_sea_level)/2;
+inline constexpr std::uint64_t seed_domain=0x5345414c4556454cULL;
 
 // Domain-separated SplitMix64: stable per world seed, independent of simulation RNG.
 inline std::uint8_t sea_level_for_seed(std::uint64_t seed) noexcept {
-    std::uint64_t value=seed^0x5345414c4556454cULL;
+    std::uint64_t value=seed^seed_domain;
     value=(value^(value>>30))*0xbf58476d1ce4e5b9ULL;
     value=(value^(value>>27))*0x94d049bb133111ebULL;
     value^=value>>31;
-    return static_cast<std::uint8_t>(96+value%17);
+    return static_cast<std::uint8_t>(min_sea_level+
+        value%(std::uint64_t(max_sea_level)-min_sea_level+1));
 }
 inline bool water(Surface surface) noexcept {return surface!=Surface::land;}
 inline bool land(const World& world,std::size_t tile) noexcept {
