@@ -1,5 +1,6 @@
 #define PG_PHYSICAL_SURFACE_PROBE
 #define PG_REALISTIC_GESTATION_PROBE
+#include "../core/ecology.hpp"
 #include "../core/garden_runtime.hpp"
 #include <iostream>
 #include <stdexcept>
@@ -111,6 +112,53 @@ int main(){
               "two living older descendants did not move the Garden into repopulation");
         check(g::valid_for_world(elders,elder_state),
               "repopulating phase with no reproductive future failed validation");
+
+        // An adult Founder child is no longer protected. Its death is archived,
+        // then the repopulating Garden schedules the Founders' next gestation.
+        auto adult_world=land_world(44);g::State adult_state{};
+        check(g::initialize_integrated_sanctuary(adult_world,adult_state),
+              "adult mortality Garden initialization failed");
+        adult_world.tick=18*ticks_per_year+1;
+        auto adult_child=child(3,1,3,0);
+        adult_child.health=1;
+        adult_child.diseases[0].illness=6;
+        adult_child.diseases[0].immunity=0;
+        adult_child.diseases[0].resistance=0;
+        adult_world.descendants[0]=adult_child;
+        adult_world.descendant_count=1;adult_world.next_citizen_id=4;
+        adult_state.next_birth_id=4;
+        adult_state.sanctuary.phase=founder_policy::Phase::repopulating;
+        adult_world.tiles[3].food=100;adult_world.tiles[3].water=100;
+        check(g::valid_for_world(adult_world,adult_state),
+              "adult Founder child fixture failed Garden validation");
+        bool stepped=false;
+        for(unsigned i=0;i<600&&adult_world.descendant_count;++i) {
+            Production produced{};
+            stepped=detail::step_world_observed(adult_world,produced,valid_population,
+                [](TickPhase) noexcept {},NoDiscretionaryWork{},NoReserveFood{},
+                NoRecoveryBonus{},NaturalFoodRenewal{},ExistingOldAge{},
+                founder_policy::MortalParentAdmission{},true);
+            check(stepped,"adult mortality world tick failed");
+        }
+        check(!adult_world.descendant_count&&adult_world.archive_count==1&&
+              adult_world.archive[0].citizen.id==3&&
+              adult_world.archive[0].cause==DeathCause::disease,
+              "adult Founder descendant did not die and enter the archive");
+        check(g::complete_integrated_tick(adult_world,adult_state),
+              "adult death was not reconciled with Garden state");
+        check(adult_state.sanctuary.phase==founder_policy::Phase::repopulating&&
+              adult_state.archive_count_seen==adult_world.archive_count,
+              "adult death did not trigger Garden repopulation");
+        if(!adult_world.pregnancy_count) {
+            const auto next_schedule=((adult_world.tick+599)/600)*600;
+            adult_world.tick=next_schedule;
+            check(g::complete_integrated_tick(adult_world,adult_state),
+                  "repopulating Garden did not schedule Founder gestation");
+        }
+        check(adult_world.pregnancy_count==1&&
+              adult_world.pregnancies[0].parent1==1&&adult_world.pregnancies[0].parent2==2&&
+              valid_population(adult_world)&&g::valid_for_world(adult_world,adult_state),
+              "repopulating Garden did not retain one valid Founder pregnancy");
 
         std::cout<<"PASS Garden site, gestation, protected childhood, adult departure and phase transitions\n";
         return 0;
