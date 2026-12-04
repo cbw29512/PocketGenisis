@@ -30,6 +30,18 @@ int main() {
         auto state=death_fixture(seed,cadence,5000);
         auto index=history::DiskIndex::load(directory.path,state->world.seed,0,
             state->world.next_citizen_id,archive::profile_identity());
+        // Synthetic first discovery at the adult's final observed tick.
+        // Preserve its original attribution even after the discoverer retires.
+        auto& first_discovery=state->knowledge.first[discovery::fire];
+        first_discovery={state->world.tick,3};
+        state->knowledge.founder_archive=discovery::tech_bit(discovery::fire);
+        ++state->knowledge.attempts;++state->knowledge.successes;
+        check(archive::valid_discovery_provenance(*state,index),
+              "resident adult discovery provenance rejected");
+        first_discovery.tick=1;
+        check(!archive::valid_discovery_provenance(*state,index),
+              "infant discovery provenance accepted");
+        first_discovery.tick=state->world.tick;
         auto lineage=storage::ReplayLineage::build(state->world,index);
         check(lineage.valid(state->world)&&lineage.validate_full(state->world),
               "initial replay lineage validation failed");
@@ -102,6 +114,15 @@ int main() {
               verified.history.dead_food()==2&&verified.history.dead_water()==2&&
               portable::valid_ledger(verified.snapshot->state->world),
               "explicit previous-state replay did not reproduce the committed retirement");
+        check(verified.snapshot->state->knowledge.first[discovery::fire].founder==3&&
+              verified.snapshot->state->knowledge.first[discovery::fire].tick==state->world.tick&&
+              archive::valid_discovery_provenance(*verified.snapshot->state,verified.history),
+              "permanent discovery provenance lost after retirement and recovery");
+        auto& restored_first=verified.snapshot->state->knowledge.first[discovery::fire];
+        restored_first.tick=1;
+        check(!archive::valid(*verified.snapshot,verified.history),
+              "archived infant discovery passed checkpoint validation");
+        restored_first.tick=state->world.tick;
         full_engine::YearRow before_row{},after_row{};
         full_engine::capture_population(*state,before_row);
         const full_engine::HistorySummary summary{verified.history.count(),verified.history.causes()};
