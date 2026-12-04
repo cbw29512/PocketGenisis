@@ -80,22 +80,16 @@ int main(int argc,char** argv){
 #endif
         const auto fish_meal_thirst=pixel.thirst;
 
-        // Find a real, stocked mapped freshwater tile with an adjacent land bank.
+        // Select a real stocked freshwater bank using the exact same
+        // deterministic source selector as the consumption transaction.
         std::size_t freshwater_bank=world.tiles.size(),freshwater_source=world.tiles.size();
-        for(std::size_t i=0;i<world.tiles.size()&&freshwater_bank==world.tiles.size();++i){
+        for(std::size_t i=0;i<world.tiles.size();++i){
             const auto& bank=world.tiles[i];
-            if(bank.surface!=Surface::land||bank.water_body_id)continue;
-            const int x=static_cast<int>(i%width),y=static_cast<int>(i/width);
-            for(unsigned d=0;d<4;++d){
-                const int nx=x+dx[d],ny=y+dy[d];
-                if(nx<0||nx>=width||ny<0||ny>=height)continue;
-                const auto j=static_cast<std::size_t>(ny)*width+static_cast<std::size_t>(nx);
-                const auto& source=world.tiles[j];
-                if((source.surface==Surface::river||source.surface==Surface::lake)&&
-                   source.water_body_id&&source.water){
-                    freshwater_bank=i;freshwater_source=j;break;
-                }
-            }
+            if(bank.surface!=Surface::land||bank.water_body_id||
+               !freshwater_access::available_from_shore(world,i))continue;
+            freshwater_bank=i;
+            freshwater_source=freshwater_access::source_from_shore(world,i);
+            break;
         }
         check(freshwater_bank<world.tiles.size()&&freshwater_source<world.tiles.size(),
               "generated world has stocked freshwater accessible from land");
@@ -124,7 +118,7 @@ int main(int argc,char** argv){
               restored.state().world.tiles[freshwater_source].water==freshwater_after,
               "checkpoint preserves marine catch, freshwater debit and hydration result");
         std::cout<<"PASS ocean fish and freshwater shore seed="<<seed
-                 <<" fish_tile="<<ocean<<" fish_thirst="<<unsigned(fish_meal_thirst)
+                 <<" fish_tile="<<ocean<<" thirst="<<unsigned(fish_meal_thirst)
                  <<" freshwater_tile="<<freshwater_source<<" freshwater_stock="<<freshwater_after
                  <<" post_drink_thirst="<<unsigned(pixel.thirst)
                  <<" rules="<<codec::rules<<"\n";
