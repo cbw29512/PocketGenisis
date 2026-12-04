@@ -1,6 +1,9 @@
 #pragma once
 #include "population.hpp"
 #include "spatial_lookup.hpp"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "family_eligibility.hpp"
+#endif
 
 namespace genesis::reproductive_drive {
 // This is motivation, not a global population target or birth quota.
@@ -8,6 +11,9 @@ namespace genesis::reproductive_drive {
 inline constexpr unsigned radius=2,minimum_stock=12;
 inline constexpr unsigned sparse_max=2,crowded_min=6;
 inline bool viable(const World& w,const Citizen& c) noexcept {
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    if(c.id>=3)return family_rules::eligibility(w,c)==family_rules::Rejection::none;
+#endif
     if(life_stage(c,w.tick)!=LifeStage::adult||c.health<50||
        c.hunger>24||c.thirst>24||c.x>=width||c.y>=height) return false;
 #ifdef PG_FATIGUE_PROBE
