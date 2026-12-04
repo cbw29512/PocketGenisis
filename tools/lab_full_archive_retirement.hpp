@@ -54,6 +54,8 @@ inline void apply_retirement(std::unique_ptr<integrated::Simulation>& sim,
     history.extend(sim->state().world.next_citizen_id);
     history.append(segment);
     auto candidate=retire_oldest(sim->state(),segment.records.size());
+    candidate.world.supplies.external_dead_food=history.dead_food();
+    candidate.world.supplies.external_dead_water=history.dead_water();
     lineage.refresh(candidate.world,history);
     if(!integrated::valid_with_population(candidate,[&](const World& world){
         return lineage.valid(world);
