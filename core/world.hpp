@@ -112,6 +112,10 @@ struct Citizen {
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     std::uint8_t reproductive_drive{};
 #endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    // Absolute tick of the last actual initiation draw; follows the identity.
+    std::uint64_t last_conception_tick{};
+#endif
 #ifdef PG_MORTAL_FARMING_PROBE
     // Observed plant/tend/harvest lessons; no inherited or global knowledge.
     std::uint8_t farming_lessons{};

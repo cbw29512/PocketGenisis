@@ -1,5 +1,8 @@
 #pragma once
 #include "lab_citizen_fields.hpp"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "../core/family_rules.hpp"
+#endif
 #include "history_validation.hpp"
 #include <memory>
 #include <utility>
@@ -13,7 +16,9 @@ inline constexpr std::size_t surface_bytes=3+std::size_t(width)*height*3;
 inline constexpr std::uint16_t version=1;
 inline constexpr std::size_t surface_bytes=0;
 #endif
-#ifdef PG_LAB_PRIMITIVE_MORTALITY
+#if defined(PG_LAB_FAMILY_WINDOW_EXPERIMENT)
+inline constexpr std::uint16_t rules=100+family_rules::version;
+#elif defined(PG_LAB_PRIMITIVE_MORTALITY)
 inline constexpr std::uint16_t rules=2;
 #else
 inline constexpr std::uint16_t rules=1;

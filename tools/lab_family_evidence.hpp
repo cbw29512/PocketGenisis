@@ -15,6 +15,16 @@ class FamilyEvidence {
     std::size_t count_{};
     bool overflow_{};
     std::ofstream out_;
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    std::array<annual_family::RejectionEvidence,capacity> rejections_{};
+    std::size_t rejected_{};
+    std::ofstream rejection_out_;
+    static void collect_rejection(void* context,const annual_family::RejectionEvidence& event) noexcept {
+        auto& self=*static_cast<FamilyEvidence*>(context);
+        if(self.rejected_==capacity){self.overflow_=true;return;}
+        self.rejections_[self.rejected_++]=event;
+    }
+#endif
     static void collect(void* context,const annual_family::RollEvidence& event) noexcept {
         auto& self=*static_cast<FamilyEvidence*>(context);
         if(self.count_==capacity){self.overflow_=true;return;}
@@ -28,20 +38,49 @@ public:
            <<e.base_faces<<','<<e.fertility_bps<<','<<e.winning_faces<<','
            <<e.total_faces<<','<<e.roll<<','<<unsigned(e.success)<<'\n';
     }
-    explicit FamilyEvidence(const std::string& prefix):out_(prefix+".conception-rolls.csv"){
+    explicit FamilyEvidence(const std::string& prefix):out_(prefix+".conception-rolls.csv")
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        ,rejection_out_(prefix+".conception-rejections.csv")
+#endif
+    {
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<header;out_.flush();
         if(annual_family::roll_sink)throw std::runtime_error("family observer already installed");
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        if(annual_family::rejection_sink)throw std::runtime_error("family rejection observer already installed");
+        rejection_out_.exceptions(std::ios::badbit|std::ios::failbit);
+        rejection_out_<<"tick,year,initiator_id,reason\n";
+        annual_family::rejection_context=this;
+        annual_family::rejection_sink=collect_rejection;
+#endif
         annual_family::roll_context=this;annual_family::roll_sink=collect;
     }
     FamilyEvidence(const FamilyEvidence&)=delete;
     FamilyEvidence& operator=(const FamilyEvidence&)=delete;
-    ~FamilyEvidence(){annual_family::roll_sink=nullptr;annual_family::roll_context=nullptr;}
+    ~FamilyEvidence(){
+        annual_family::roll_sink=nullptr;annual_family::roll_context=nullptr;
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        annual_family::rejection_sink=nullptr;annual_family::rejection_context=nullptr;
+#endif
+    }
     void drain(){
         if(overflow_)throw std::runtime_error("family evidence overflow");
         for(std::size_t i=0;i<count_;++i)write(out_,pending_[i]);
         count_=0;
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        for(std::size_t i=0;i<rejected_;++i){
+            const auto& r=rejections_[i];
+            rejection_out_<<r.tick<<','<<r.year<<','<<r.initiator<<','
+                          <<family_rules::name(r.reason)<<'\n';
+        }
+        rejected_=0;
+#endif
     }
-    void flush(){drain();out_.flush();}
+    void flush(){
+        drain();out_.flush();
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        rejection_out_.flush();
+#endif
+    }
 };
 }

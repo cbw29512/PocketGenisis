@@ -40,6 +40,10 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,annual_policy::version);
     h=mix(h,event_spectrum::title_catalog_version);
 #endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    // Parameter changes define a new experiment, not a compatible resume.
+    for(const auto value:family_rules::identity_parameters)h=mix(h,value);
+#endif
     h=mix(h,freshwater::rules_version);
     h=mix(h,lab_biology::magic);h=mix(h,lab_biology::version);h=mix(h,lab_biology::rules);
     h=mix(h,lab_economy::magic);h=mix(h,lab_economy::version);h=mix(h,lab_economy::rules);

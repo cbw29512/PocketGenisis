@@ -2,6 +2,9 @@
 #include "founder_recovery.hpp"
 #include "land_movement.hpp"
 #include "resource_search.hpp"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "family_partner_seek.hpp"
+#endif
 #ifdef PG_RESOURCE_MEMORY_PROBE
 #include "resource_memory.hpp"
 #endif
@@ -157,6 +160,11 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
             return;
         }
     }
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    // Reproductive movement is discretionary; needs, caregiving and rest
+    // have already consumed their action if necessary.
+    if(travel&&annual_family::seek_partner(w,f))return;
+#endif
     // Reserve a free action for productive work instead of random wandering.
     // Survival, care and founder reunion have already had priority.
     if(work(w,f)) return;

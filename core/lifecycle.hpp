@@ -23,6 +23,11 @@
 
 namespace genesis {
 inline bool eligible_parent(const Citizen& c,std::uint64_t tick) noexcept {
+ #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    if(c.id>=3)return life_stage(c,tick)==LifeStage::adult&&
+        c.health>=family_rules::minimum_health&&c.hunger<=family_rules::maximum_need&&
+        c.thirst<=family_rules::maximum_need;
+#endif
     return life_stage(c,tick)==LifeStage::adult&&c.health>=50&&c.hunger<=24&&c.thirst<=24;
 }
 inline const Citizen& active_at(const World& w,std::size_t i) noexcept {

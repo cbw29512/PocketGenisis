@@ -86,6 +86,8 @@
 #define PG_D1000_RESEARCH_PROBE
 #define PG_GARDEN_SANCTUARY_PROBE
 
+// PG_LAB_FAMILY_WINDOW_EXPERIMENT is an opt-in host calibration profile.
+// Its persistent conception stamp changes checkpoint and history identity.
 // PG_LAB_SPECTRUM_EXPERIMENT is a separate host-only candidate. Its
 // checkpoint identity differs; catastrophic/reserved faces remain no-effect.
 // It is deliberately not enabled by default.
