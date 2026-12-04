@@ -8,9 +8,9 @@ namespace genesis::age_fertility {
 // Fixed provisional anchors for the abstract two-parent biological model.
 inline constexpr unsigned scale=10000;
 struct Anchor {unsigned age,bps;};
-inline constexpr std::array<Anchor,8> curve{{
+inline constexpr std::array<Anchor,9> curve{{
     {18,8000},{20,9500},{25,10000},{30,9000},{35,6500},
-    {40,1500},{45,100},{50,0}
+    {40,3500},{45,1000},{50,100},{55,0}
 }};
 // Only a qualified, locally accessible reproductive-aging capability can
 // provide this input. Observed life expectancy, clean water, historical
