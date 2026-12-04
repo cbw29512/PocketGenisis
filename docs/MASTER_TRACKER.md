@@ -641,3 +641,38 @@ Implementation order: (1) authoritative deterministic terrain topology and sea l
 See [PIXEL_STATUS_RENDERING_CONTRACT.md](PIXEL_STATUS_RENDERING_CONTRACT.md). Elecrow remains fixed at full 100x60 world / 800x480 view with 8x8 screen pixels per tile and no zoom/pan. Each living Pixel is a single screen pixel colored from actual condition state (healthy green, hungry orange, dehydrated blue, sick yellow, exhausted purple, recovering teal, critical red). The top-priority condition supplies the pixel color; touch inspection lists all simultaneous conditions. Founder identity never masks status. Dead Pixels leave the living map but remain archived.
 
 Implemented on `chatgpt/pixel-status-rendering`: read-only status resolver, deterministic per-tile pixel-slot layout, one-pixel renderer integration, touch marker positions from the same layout, tile inspection population/visible count, and host regression coverage. Each tile has 64 distinct marker slots; overflow is explicitly reported in tile inspection and is never a simulation population cap. The host test and Elecrow compile are pending. The temporary tile-inspection panel now shows the palette legend and Pixel inspection shows the active color swatch. Each implemented construction type now has distinct 8x8 pixel art, a real-work progress bar, stage-specific completed/building/abandoned treatment, and tile inspection of actual blueprint/stage/work plus shelter condition and occupancy where supported. The structure-art host regression and Elecrow smoke compile are pending. Physical screen/touch/performance qualification and future unimplemented structures, monuments and transport graphics remain open. No firmware flash, official-world mutation or new simulation rules.
+
+## Statistical and integration audit — 2026-12-04
+
+Exact reviewed candidate: PR #96, `chatgpt/reachable-survival-resources`, base `lab/full-engine`, head `f5140f1e0f55e4b32f0c738cdedd9e97250e71ab`. This entry records remaining acceptance debt; it does not close release gates.
+
+### Current exact-head evidence
+
+- World-event spectrum passed; building-history qualification passed; hydration full-engine comparison passed; Elecrow renderer smoke build passed.
+- Terrain candidate evidence: all four full-profile survival seed jobs (1, 2, 5, 42) passed; two firmware-compile jobs were still running at review.
+- Host core: 25-year golden-horizon passed; full host test job was still running after the stale stone-tool rules assertion was changed to compare against the compiled `integrated_checkpoint::rules`. Do not claim Host Core until terminal.
+- No physical Elecrow screen/touch test, firmware upload, official-world initialization, or migration was performed.
+
+### Statistics acceptance debt
+
+1. **World-event mapping/catalog:** `core/annual_world_catalog.hpp` currently contains 62 named definitions, not 1,000 individually named outcomes. The 1,000 faces are weighted across categories; 146 reserved faces resolve to the ordinary definition. Selection order currently places ordinary outcomes at the low end and the single exceptional meteor-impact face at the high end. This does not implement the owner requirement for catastrophic outcomes on rolls 1–10 and exceptionally beneficial years on 990–1000, nor the requirement that every roll have its own named event. Probability arithmetic passing is not catalog acceptance. Reconcile the range table, all 1,000 stable names, category, effect/no-effect status, duration, source and tests before calling complete. Do not invent people, resources or permanent buffs.
+
+2. **Pixel attribute projection:** `core/pixel_profile.hpp` currently exposes five capability fields (Endurance, Perception, Constitution, Strength, Intelligence), with birth and effective values and founder absence. The wider data schema also describes six traditional ability scores (STR/DEX/CON/INT/WIS/CHA) on a 0–100 scale. The six-score representation, the five implemented capabilities, and the experimental raw 3d6 aptitude evidence are not yet reconciled into one canonical export. Do not silently convert raw 3–18 values or report unsupported scores as zero. Each admitted stat needs an actual bounded mechanic and a documented 0–100 projection.
+
+3. **Lifetime/world totals:** live Elecrow telemetry v1 explicitly declares `history_scope=resident`. It counts the resident archive and resident descendants, not an unlimited lifetime history. Full lifetime population, event and Pixel profiles require the external archive/index and atomic checkpoint integration. Keep the scope visible; never relabel resident totals as lifetime totals.
+
+4. **World/economic units:** food, water and material stocks remain abstract integer units. The 1 km² tile decision is approved, but sustainable edible yield, potable water, intake, carrying, storage, movement and labor are not yet fully physically calibrated. Distinguish stock, production, harvest, transfer, consumption, spoilage, loss and cumulative totals; publish units, time window and denominators.
+
+5. **Observatory coverage:** lab CSV evidence covers Pixel, event, regional, ecology, service, building and land observations. The public JSON exporter is for completed bounded experimental runs. Live relay, durable public event index, all-time archive queries, and finished website UI remain open. The existing Netlify deploy has no linked source repository or retained source package; do not replace it blindly.
+
+6. **Geography/transport:** current candidate adds explicit land/river/lake/ocean surface identity, land-only Pixel placement/movement, connected water-body fish habitat, shoreline fishing and saltwater rejection. Swimming, boats, roads and bridges still require their own authoritative mechanics, costs, persistence and qualification; do not render them as if implemented.
+
+### Next statistical exit gates
+
+- Lock the owner-approved d100/d1000 and 0–100 field semantics in one versioned schema.
+- Build explicit 1–1000 event-to-name/category/effect mapping and exhaustive face tests; test exact endpoints and seeded replay.
+- Reconcile every Pixel birth/death/sample record with the shared profile projection, normalized scores, age stage, raw/effective provenance and unavailable fields.
+- Reconcile world summary totals against underlying Pixel, death, ecology, resource-flow, research, building and event ledgers at the same committed tick.
+- Run at least 32 paired ecological seeds under the nature-only and civilization contracts; preserve all extinctions, capacity stops and failed seeds.
+- Complete lifetime archive and observer-on/off parity before advertising lifetime statistics.
+- Qualify exact-head Host, NucBox, checkpoint and Elecrow software builds; then perform separate physical screen/touch/storage tests. No flash or official-world changes before approval.
