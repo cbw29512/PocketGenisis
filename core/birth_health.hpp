@@ -1,5 +1,8 @@
 #pragma once
 #include "mortality.hpp"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "family_rules.hpp"
+#endif
 #include <algorithm>
 
 namespace genesis {
@@ -7,7 +10,14 @@ namespace genesis {
 inline unsigned birth_risk(const Citizen& a,const Citizen& b) noexcept {
     const int health=std::min(a.health,b.health);
     const int need=std::max({a.hunger,a.thirst,b.hunger,b.thirst});
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    const int nutrition=std::min(a.nutrition_condition,b.nutrition_condition);
+    const int nutrition_penalty=int(family_rules::nutrition_birth_risk_per_missing_point)*(100-nutrition);
+    return static_cast<unsigned>(std::min(2000,100+10*(100-health)+
+        5*std::max(0,need-24)+nutrition_penalty));
+#else
     return static_cast<unsigned>(std::min(1500,100+10*(100-health)+5*std::max(0,need-24)));
+#endif
 }
 inline void apply_birth_health(World& w,Citizen& child,const Citizen& a,const Citizen& b) noexcept {
     const auto risk=birth_risk(a,b);
