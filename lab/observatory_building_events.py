@@ -2,6 +2,7 @@
 from observatory_evidence import rows, uint
 
 MAX_U64 = (1 << 64) - 1
+WORLD_WIDTH, WORLD_HEIGHT = 100, 60
 KINDS = {"Campfire", "Shelter", "Food store", "Prepared field",
          "Irrigation channel", "Livestock enclosure"}
 EVENT_FIELDS = ("tick", "event_kind", "building_local_id", "building_kind",
@@ -29,6 +30,9 @@ def read_building_events(event_path, world_id, final_tick):
         kind, action, stage = row["building_kind"], row["event_kind"], row["stage"]
         slot, tile = uint(row["site_slot"], "site slot"), uint(row["tile"], "tile")
         x, y = uint(row["x"], "x"), uint(row["y"], "y")
+        if (tile >= WORLD_WIDTH * WORLD_HEIGHT or
+                x != tile % WORLD_WIDTH or y != tile // WORLD_WIDTH):
+            raise ValueError("Building event coordinates do not match tile")
         work, required = uint(row["work"], "work"), uint(row["required_work"], "required_work")
         finished = uint(row["finished_tick"], "finished_tick", MAX_U64)
         builder, repairer = optional_uint(row, "builder_id"), optional_uint(row, "repairer_id")
