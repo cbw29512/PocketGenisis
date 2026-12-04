@@ -64,3 +64,4 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
         }
         counts<<s.world.tick<<','<<site_count<<'\n';
 }
+}
