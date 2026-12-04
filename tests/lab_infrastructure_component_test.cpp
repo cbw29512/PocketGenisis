@@ -24,8 +24,21 @@ int main(){
             check(world_step::step(*sim,60),"real initial world tick");
         *state=sim->state();
         auto& f=state->reserve;
-        auto& tile=state->world.tiles[0];
-        check(tile.food>=2,"fixture resource available");
+        // Select a real remaining land-food stock after the 600-tick run.
+        // Tile zero is not guaranteed to retain food: it may be ocean or
+        // may have been consumed by the simulation. Do not fabricate stock.
+        std::size_t stock_tile=state->world.tiles.size();
+        for(std::size_t i=0;i<state->world.tiles.size();++i) {
+            const auto& candidate=state->world.tiles[i];
+            if(candidate.surface==Surface::land&&candidate.water_body_id==0&&
+               candidate.food>=2) {
+                stock_tile=i;
+                break;
+            }
+        }
+        check(stock_tile<state->world.tiles.size(),
+              "fixture has no remaining land food stock for a real deposit");
+        auto& tile=state->world.tiles[stock_tile];
         tile.food-=2;f.deposited=2;f.balance=1;f.target=12;f.refilling=true;
         check(storage::batches::add(f.lots,840),"real food batch");
         f.drying_ready=660;f.drying_fuel=1;
