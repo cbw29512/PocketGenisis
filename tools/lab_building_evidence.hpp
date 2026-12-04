@@ -137,7 +137,7 @@ public:
 #endif
             samples_<<'\n';
         }
-        counts_<<s.world.tick<<','<<site_count<<'\\n';
+        counts_<<s.world.tick<<','<<site_count<<'\n';
         events_.flush();
         samples_.flush();
         counts_.flush();
