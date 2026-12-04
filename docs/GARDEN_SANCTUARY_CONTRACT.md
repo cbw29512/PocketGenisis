@@ -10,11 +10,11 @@ This is an integration of existing primitives, not a second simulation engine. D
 
 ## Canonical state schema
 
-1. `integrated::State::sanctuary` stores the existing `founder_policy::Sanctuary`:
-   - `x,y`: top-left world-tile coordinate.
-   - `columns,rows`: fixed at 1x1 for the MVP; persisted explicitly.
-   - `phase`: `founding`, `observing`, or `repopulating`.
-   - No resident-count cap and no mutable copy of occupancy.
+1. `integrated::State::garden` stores a dedicated Garden runtime state:
+   - Existing `founder_policy::Sanctuary`: `x,y`, fixed 1x1 `columns,rows`, and `phase` (`founding`, `observing`, `repopulating`).
+   - A bounded pending-child queue of stable Pixel IDs and adulthood ticks. Its capacity is derived from the approved 18-year childhood and the active gestation duration; it is not a population cap.
+   - `next_birth_id` and `archive_count_seen` cursors, both required to equal the authoritative World counters at a committed tick.
+   - No resident-count counter and no mutable copy of occupancy.
 2. `discovery::State::founder_archive` is a `discovery::Mask` bitset. A bit is added only when a mortal successfully makes the first recorded discovery of that technology. It is monotonic and is not cleared when the last mortal holder dies.
 3. Existing `World::founders`, `World::descendants`, pregnancies, death archive, and `discovery::State::holders/communities/first` remain authoritative. Do not duplicate people, parentage, active knowledge, or history in Garden state.
 4. The observation is derived at render time: actual Founders in the footprint, living mortal descendants in the footprint, their sum, current phase, and the names represented by `founder_archive`. Occupancy is never persisted as a counter.
@@ -30,8 +30,9 @@ This is an integration of existing primitives, not a second simulation engine. D
 
 - Use the existing integrated tick exactly once. Pass the existing Watcher protection path and `MortalParentAdmission` into `detail::step_world_observed`; do not add a second clock, RNG stream, or population loop.
 - Founders are protected from survival actions, disease, mortality and ordinary work. They never conduct research. Ordinary reproduction admits mortals only.
-- A child whose parents are Founder IDs 1 and 2 remains in the sanctuary and receives the existing protected-child treatment until the authoritative life-stage calculation reaches adulthood.
-- On the first adult tick while still in the sanctuary, move the Pixel one legal land step outside the footprint using the existing movement primitive. No teleport, water placement, forced death, or deletion. If no legal exit exists, fail the tick closed.
+- Detect newly issued Pixel IDs using `next_birth_id`; register only actual living children of Founder IDs 1 and 2 in the bounded pending queue. Do not scan the entire population each tick.
+- On the first adult tick while still in the sanctuary, move the Pixel one legal land step outside the footprint using the existing movement primitive, then remove its queue entry. No teleport, water placement, forced death, or deletion. If no legal exit exists, fail the tick closed.
+- Run the full reproductive-candidate census only after a birth, death, or simulated-year boundary. This avoids a population-wide scan on every tick while retaining the existing eligibility definition.
 - Existing integrated mortality policy remains authoritative for mortal descendants; do not substitute the standalone Garden's provisional mortality policy.
 - Sanctuary stock renewal is suppressed through the existing terrain-renewal policy. Do not create food, water, materials, or free care.
 
@@ -52,7 +53,7 @@ This is an integration of existing primitives, not a second simulation engine. D
 
 ## Persistence and rules identity
 
-- Add a dedicated, fixed-width Garden checkpoint component with magic, component version/rules, world seed/tick context, sanctuary coordinates/footprint/phase, exact-length validation and CRC.
+- Add a dedicated, fixed-width Garden checkpoint component with magic, component version/rules, world seed/tick context, sanctuary coordinates/footprint/phase, pending-child IDs/adulthood ticks, both World cursors, exact-length validation and CRC.
 - Add `founder_archive` to the explicit research-state codec and bump that component's version/rules and identity.
 - Include the Garden component identity and Garden mechanic bit in the full checkpoint profile/rules identity. Old full checkpoints must fail closed as unsupported; never reset or silently migrate an existing world.
 - Decode into scratch, validate the entire integrated state, then install atomically. Checkpoint/restart must preserve sanctuary, phase and archive exactly.
