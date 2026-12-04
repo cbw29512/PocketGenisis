@@ -31,13 +31,20 @@ class FamilyEvidence {
         self.pending_[self.count_++]=event;
     }
 public:
-    static constexpr const char* header="tick,year,initiator_id,partner_id,kind,base_winning_faces,fertility_bps,health_bps,nutrition_odds_bps,motivation_bps,winning_faces,total_faces,roll_zero_based,success\n";
+    static constexpr const char* header=
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        "tick,year,initiator_id,partner_id,kind,base_winning_faces,fertility_bps,health_bps,nutrition_odds_bps,motivation_bps,winning_faces,total_faces,roll_zero_based,success\n";
+#else
+        "tick,year,initiator_id,partner_id,kind,base_winning_faces,fertility_bps,winning_faces,total_faces,roll_zero_based,success\n";
+#endif
     static void write(std::ostream& out,const annual_family::RollEvidence& e){
         out<<e.tick<<','<<e.year<<','<<e.initiator<<','<<e.partner<<','
            <<(e.founder_bridge?"founder_bridge":"mortal_annual")<<','
-           <<e.base_faces<<','<<e.fertility_bps<<','<<e.health_bps<<','
-           <<e.nutrition_odds_bps<<','<<e.motivation_bps<<','<<e.winning_faces<<','
-           <<e.total_faces<<','<<e.roll<<','<<unsigned(e.success)<<'\n';
+           <<e.base_faces<<','<<e.fertility_bps<<','
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+           <<e.health_bps<<','<<e.nutrition_odds_bps<<','<<e.motivation_bps<<','
+#endif
+           <<e.winning_faces<<','<<e.total_faces<<','<<e.roll<<','<<unsigned(e.success)<<'\n';
     }
     explicit FamilyEvidence(const std::string& prefix):out_(prefix+".conception-rolls.csv")
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
