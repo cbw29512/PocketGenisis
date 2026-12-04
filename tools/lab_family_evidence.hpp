@@ -31,11 +31,12 @@ class FamilyEvidence {
         self.pending_[self.count_++]=event;
     }
 public:
-    static constexpr const char* header="tick,year,initiator_id,partner_id,kind,base_winning_faces,fertility_bps,winning_faces,total_faces,roll_zero_based,success\n";
+    static constexpr const char* header="tick,year,initiator_id,partner_id,kind,base_winning_faces,fertility_bps,health_bps,nutrition_bps,motivation_bps,winning_faces,total_faces,roll_zero_based,success\n";
     static void write(std::ostream& out,const annual_family::RollEvidence& e){
         out<<e.tick<<','<<e.year<<','<<e.initiator<<','<<e.partner<<','
            <<(e.founder_bridge?"founder_bridge":"mortal_annual")<<','
-           <<e.base_faces<<','<<e.fertility_bps<<','<<e.health_bps<<','\n           <<e.nutrition_bps<<','<<e.motivation_bps<<','<<e.winning_faces<<','
+           <<e.base_faces<<','<<e.fertility_bps<<','<<e.health_bps<<','
+           <<e.nutrition_bps<<','<<e.motivation_bps<<','<<e.winning_faces<<','
            <<e.total_faces<<','<<e.roll<<','<<unsigned(e.success)<<'\n';
     }
     explicit FamilyEvidence(const std::string& prefix):out_(prefix+".conception-rolls.csv")
