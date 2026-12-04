@@ -10,24 +10,32 @@ static void checksum(storage::Bytes& bytes){
     const auto crc=storage::crc32(bytes,bytes.size()-4);
     for(unsigned n=0;n<4;++n)bytes[bytes.size()-4+n]=static_cast<std::uint8_t>(crc>>(8*n));
 }
-// Reheader a current payload as the immediately preceding surface-less
-// profile. This is a rejection fixture, not a fabricated migration source.
-static storage::Bytes prior_surface(storage::Bytes bytes){
+// The preceding physical profile had marine fish and saltwater separation,
+// but did not permit drinking from adjacent freshwater shorelines.
+static storage::Bytes prior_physical(storage::Bytes bytes){
     const auto version=static_cast<std::uint16_t>(c::version-1);
     bytes[4]=static_cast<std::uint8_t>(version);
     bytes[5]=static_cast<std::uint8_t>(version>>8);
-    bytes[6]=2;bytes[7]=0;
+    bytes[6]=6;bytes[7]=0;
     checksum(bytes);return bytes;
 }
-static storage::Bytes prior_surface_envelope(storage::Bytes bytes){
+static storage::Bytes prior_physical_envelope(storage::Bytes bytes){
     constexpr unsigned payload=35;
     const auto version=static_cast<std::uint16_t>(c::version-1);
     bytes[payload+4]=static_cast<std::uint8_t>(version);
     bytes[payload+5]=static_cast<std::uint8_t>(version>>8);
-    bytes[payload+6]=2;bytes[payload+7]=0;
+    bytes[payload+6]=6;bytes[payload+7]=0;
     storage::Bytes inner(bytes.begin()+payload,bytes.end()-4);
     checksum(inner);
     std::copy(inner.begin(),inner.end(),bytes.begin()+payload);
+    checksum(bytes);return bytes;
+}
+// The older pre-surface profile is also rejected, not reinterpreted.
+static storage::Bytes prior_nonphysical(storage::Bytes bytes){
+    const auto version=static_cast<std::uint16_t>(c::version-2);
+    bytes[4]=static_cast<std::uint8_t>(version);
+    bytes[5]=static_cast<std::uint8_t>(version>>8);
+    bytes[6]=2;bytes[7]=0;
     checksum(bytes);return bytes;
 }
 struct Slots{
@@ -37,7 +45,7 @@ struct Slots{
 };
 int main(){
     try{
-        static_assert(c::rules==6,"physical-surface profile identity");
+        static_assert(c::rules==7,"freshwater shoreline profile identity");
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(42),"create");
         w::Uuid entropy{};entropy[0]=1;const auto id=w::make(entropy,0,false);
@@ -46,17 +54,22 @@ int main(){
         const auto current=c::encode(*sim,1);
         auto current_decoded=c::decode(current);
         check(current_decoded.simulation&&current_decoded.source_rules==c::rules,
-              "current physical-surface rules restore");
+              "current shoreline freshwater rules restore");
 
-        const auto old=prior_surface(current);
-        check(c::unsupported(old),"pre-surface checkpoint is unsupported");
-        check(!c::decode(old).simulation,"pre-surface checkpoint cannot silently resume");
+        const auto old_physical=prior_physical(current);
+        check(c::unsupported(old_physical),"prior physical water rules require migration");
+        check(!c::decode(old_physical).simulation,
+              "prior physical checkpoint cannot silently resume");
+        const auto old_nonphysical=prior_nonphysical(current);
+        check(c::unsupported(old_nonphysical),"pre-surface checkpoint requires migration");
+        check(!c::decode(old_nonphysical).simulation,
+              "pre-surface checkpoint cannot silently resume");
 
         Slots old_slots{};
-        old_slots.data[0]=prior_surface_envelope(i::encode(id,*sim,1));
+        old_slots.data[0]=prior_physical_envelope(i::encode(id,*sim,1));
         const auto old_envelope=i::decode(old_slots.data[0]);
         check(!old_envelope.valid&&old_envelope.unsupported,
-              "identified envelope marks old physical rules for migration");
+              "identified envelope marks prior physical water rules for migration");
         const auto old_load=i::load(old_slots,id);
         check(!old_load.checkpoint.state.simulation&&old_load.checkpoint.migration_required,
               "old identified save requires explicit migration");
@@ -79,7 +92,7 @@ int main(){
               recovered.checkpoint.state.generation==2&&w::equal(recovered.identity,id),
               "current-profile slot recovery");
 
-        auto later=prior_surface(c::encode(*sim,3));
+        auto later=prior_physical(c::encode(*sim,3));
         check(!c::recover(c::encode(*sim,2),later).state.simulation,
               "reject higher-generation incompatible rules");
         auto future=current;future[6]=3;future[7]=0;checksum(future);
@@ -94,10 +107,10 @@ int main(){
               fallback.checkpoint.state.source_rules==c::rules&&
               fallback.checkpoint.state.generation==1,
               "torn new save retains previous current-profile world");
-        std::cout<<"PASS physical-surface checkpoint rejection, current rules, slot recovery and rollback refusal\n";
+        std::cout<<"PASS freshwater shoreline checkpoint identity, old-profile rejection, slot recovery and rollback refusal\n";
         return 0;
     }catch(const std::exception& e){
-        std::cerr<<"FAIL physical-surface checkpoint compatibility: "<<e.what()<<'\n';
+        std::cerr<<"FAIL freshwater shoreline checkpoint compatibility: "<<e.what()<<'\n';
         return 1;
     }
 }
