@@ -35,7 +35,7 @@ public:
     static void write(std::ostream& out,const annual_family::RollEvidence& e){
         out<<e.tick<<','<<e.year<<','<<e.initiator<<','<<e.partner<<','
            <<(e.founder_bridge?"founder_bridge":"mortal_annual")<<','
-           <<e.base_faces<<','<<e.fertility_bps<<','<<e.winning_faces<<','
+           <<e.base_faces<<','<<e.fertility_bps<<','<<e.health_bps<<','\n           <<e.nutrition_bps<<','<<e.motivation_bps<<','<<e.winning_faces<<','
            <<e.total_faces<<','<<e.roll<<','<<unsigned(e.success)<<'\n';
     }
     explicit FamilyEvidence(const std::string& prefix):out_(prefix+".conception-rolls.csv")
