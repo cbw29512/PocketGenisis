@@ -37,49 +37,44 @@ int main(){
         check(find_distant_resource(w,f.x,f.y,true).found,"longer reachable path admitted");
         for(auto v:w.surface_visited)check(!v,"scratch cleared between queries");
 
-        // A Pixel can reach a mapped river by standing on its adjacent land bank.
+        // Raw mapped freshwater is not automatically potable. Until a
+        // qualified water-quality/treatment state exists, Pixels cannot drink it.
         for(auto& t:w.tiles){t.water=0;t.food=0;t.surface=Surface::land;t.water_body_id=0;}
         auto& river=w.tiles[20*width+20];
         river.surface=Surface::river;river.water_body_id=2;river.water=9;
-        f.x=20;f.y=18;f.hunger=0;f.thirst=12;f.action=Action::idle;
-        target=find_resource(w,f,true);
-        check(target.found&&target.x==20&&target.y==19,
-              "drinking search returns the reachable land bank, not the river tile");
-        act_survival(w,f);
-        check(f.x==20&&f.y==19&&f.action==Action::move&&river.water==9,
-              "Pixel walks to the river bank without entering water");
-        act_survival(w,f);
-        check(f.action==Action::drink&&river.water==8,
-              "one freshwater river unit is debited from the actual source");
+        f.x=20;f.y=19;f.hunger=0;f.thirst=12;f.action=Action::idle;
+        const auto river_thirst=f.thirst;
+        check(!find_resource(w,f,true).found,"raw river water is not a potable search result");
+        check(!consume_resource(w,f,20,19,true)&&river.water==9&&f.thirst==river_thirst,
+              "raw river water cannot satisfy thirst from the bank");
+        check(!consume_resource(w,f,20,20,true)&&river.water==9,
+              "Pixel cannot consume directly from a river tile");
 
-        // Lake and pond-like sinks use the same freshwater shore transaction.
         auto& lake=w.tiles[40*width+40];
         lake.surface=Surface::lake;lake.water_body_id=3;lake.water=6;
-        f.x=40;f.y=38;f.hunger=0;f.thirst=12;f.action=Action::idle;
-        target=find_resource(w,f,true);
-        check(target.found&&target.x==40&&target.y==39,
-              "lake search selects adjacent land shoreline");
-        act_survival(w,f);
-        check(f.x==40&&f.y==39&&f.action==Action::move&&lake.water==6,
-              "Pixel remains on land beside the lake");
-        act_survival(w,f);
-        check(f.action==Action::drink&&lake.water==5,
-              "one freshwater lake unit is debited from the actual source");
+        f.x=40;f.y=39;f.thirst=12;f.action=Action::idle;
+        check(!find_resource(w,f,true).found,"raw lake water is not a potable search result");
+        check(!consume_resource(w,f,40,39,true)&&lake.water==6&&f.thirst==12,
+              "raw lake water cannot satisfy thirst from the bank");
+        check(!consume_resource(w,f,40,40,true)&&lake.water==6,
+              "Pixel cannot consume directly from a lake tile");
 
-        // Even an adversarial positive stock value on an ocean tile is saltwater.
+        // An adversarial positive stock value on an ocean tile remains saltwater.
         auto& ocean=w.tiles[50*width+50];
         ocean.surface=Surface::ocean;ocean.water_body_id=4;ocean.water=7;
-        f.x=50;f.y=48;f.hunger=0;f.thirst=12;f.action=Action::idle;
-        check(!find_resource(w,f,true).found,
-              "drinking search never treats adjacent ocean as freshwater");
-        f.x=50;f.y=49;
-        const auto thirst_before=f.thirst;
-        check(!consume_resource(w,f,50,49,true)&&ocean.water==7&&f.thirst==thirst_before,
+        f.x=50;f.y=49;f.thirst=12;f.action=Action::idle;
+        check(!find_resource(w,f,true).found,"ocean is never a potable search result");
+        check(!consume_resource(w,f,50,49,true)&&ocean.water==7&&f.thirst==12,
               "ocean shoreline cannot debit saltwater or relieve thirst");
         check(!consume_resource(w,f,50,50,true)&&ocean.water==7,
               "Pixel cannot drink by targeting the ocean tile directly");
 
-        std::cout<<"PASS reachable land water, river/lake shoreline drinking, ocean rejection and scratch reset\n";
+        // Existing local land-water stock remains the current simplified supply.
+        auto& local=w.tiles[30*width+30];local.water=2;
+        f.x=30;f.y=30;f.thirst=12;f.action=Action::idle;
+        check(consume_resource(w,f,30,30,true)&&local.water==1&&f.thirst==0,
+              "existing land-water stock remains consumable");
+        std::cout<<"PASS reachable land water, raw freshwater safety gate, ocean rejection and scratch reset\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }
