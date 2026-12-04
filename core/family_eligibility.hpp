@@ -40,7 +40,7 @@ inline bool accessible_stock(const World& w,const Citizen& c,bool water) noexcep
         return (water?t.water:t.food)>=minimum_stock;
     };
     if(resource_accessible(w,tile)&&enough(tile,w.tiles[tile]))return true;
-    return find_local_resource(w,c.x,c.y,enough,resource_radius).found;
+    return find_local_resource(w,c.x,c.y,enough,std::min(resource_radius,awareness_radius(c,w.tick))).found;
 }
 inline Rejection eligibility(const World& w,const Citizen& c) noexcept {
     if(c.birth_tick>w.tick||life_stage(c,w.tick)!=LifeStage::adult)return Rejection::age;
