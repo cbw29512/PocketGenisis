@@ -107,8 +107,15 @@ int main() {
         w->descendants[1]=adult(4,0,0,1);
         w->descendant_count=2;
         const auto attempts=s.attempts;
+        // A failed teaching scan in the preceding research ticks starts the
+        // shared 60-tick teaching cooldown. Verify that it is respected, then
+        // advance one full interval before testing the actual knowledge transfer.
+        check(teach(*w,s).kind==EventKind::none&&s.attempts==attempts,
+              "teaching ignored the shared cooldown or spent research");
+        w->tick+=60;
         const auto taught=teach(*w,s);
-        check(taught.kind==EventKind::taught&&taught.founder==4&&s.attempts==attempts,"teach spent research");
+        check(taught.kind==EventKind::taught&&taught.founder==4&&s.attempts==attempts,
+              "teaching failed after cooldown or spent research");
         check(holder_at(s,4)&&(holder_at(s,4)->known&tech_bit(fire)),"learner did not hold fire");
         // Last holder of stone tools dies; fire remains with the other adult.
         w->descendants[0]=w->descendants[1];

@@ -5,6 +5,7 @@
 #include "lab_ecology_component.hpp"
 #include "lab_infrastructure_component.hpp"
 #include "lab_research_state_component.hpp"
+#include "lab_garden_component.hpp"
 #include "annual_event_component.hpp"
 #include <array>
 #include <cstddef>
@@ -14,7 +15,7 @@
 
 namespace genesis::storage::lab_full_checkpoint {
 inline constexpr std::uint32_t magic=0x464c4750; // PGLF
-inline constexpr std::uint16_t version=1;
+inline constexpr std::uint16_t version=2;
 #ifdef PG_FOOD_MOISTURE_PROBE
 // Same layout, different law. A control save must never silently resume
 // under a new consumption policy, even with an otherwise valid CRC.
@@ -22,7 +23,7 @@ inline constexpr std::uint16_t rules=2;
 #else
 inline constexpr std::uint16_t rules=1;
 #endif
-inline constexpr std::uint8_t component_count=6;
+inline constexpr std::uint8_t component_count=7;
 inline constexpr std::size_t limit=16*1024*1024;
 struct Context {std::uint64_t seed{},tick{},cadence{};};
 struct Snapshot {
@@ -45,6 +46,7 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,lab_research_state::magic);h=mix(h,lab_research_state::version);
     h=mix(h,lab_research_state::rules);h=mix(h,lab_research_state::rule_identity());
     h=mix(h,annual_event_component::magic);h=mix(h,annual_event_component::version);h=mix(h,annual_event_component::rules);
+    h=mix(h,lab_garden::magic);h=mix(h,lab_garden::version);h=mix(h,lab_garden::rules);
 #ifdef PG_FOOD_MOISTURE_PROBE
     h=mix(h,hydration::food_moisture_rules_version);
     h=mix(h,hydration::moisture_points(hydration::MealSource::freshly_caught_fish));
@@ -81,8 +83,9 @@ inline Bytes encode(const integrated::State& s) {
     const auto infrastructure=lab_infrastructure::encode(s);
     const auto research=lab_research_state::encode(s);
     const auto events=annual_event_component::encode(s.falls,seed,tick);
+    const auto garden=lab_garden::encode(s.world,s.garden);
     const std::array<const Bytes*,component_count> parts={
-        &world,&economy,&ecology,&infrastructure,&research,&events};
+        &world,&economy,&ecology,&infrastructure,&research,&events,&garden};
     Writer out;
     out.bytes.reserve(512*1024);
     out.field(magic);out.field(version);out.field(rules);
@@ -133,6 +136,7 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes) {
     auto economy=lab_economy::decode(parts[1],*world);
     if(economy->cadence!=context.cadence)throw std::runtime_error("full checkpoint cadence mismatch");
     auto research=lab_research_state::decode(parts[4],*world,context.cadence);
+    auto garden=lab_garden::decode(parts[6],*world);
     const lab_ecology::Context ecology_context{
         context.seed,context.tick,livestock::captures(economy->animals),economy->animals.meat_produced};
     auto ecology=lab_ecology::decode(parts[2],ecology_context);
@@ -143,6 +147,7 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes) {
     lab_research_state::install(*state,*research);
     lab_ecology::install(*state,*ecology);
     lab_infrastructure::install(*state,*infrastructure);
+    lab_garden::install(*state,*garden);
     annual_event_component::decode(parts[5],context.seed,context.tick,state->falls);
     auto result=std::make_unique<Snapshot>();
     result->context=context;result->state=std::move(state);

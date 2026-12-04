@@ -59,6 +59,8 @@ int main(){
             successes+=success;
         }
         check(s.successes==successes&&s.failures==2-successes,"receipt totals disagree with state");
+        check(s.founder_archive==d::first_discovery_archive(s),
+              "Founder archive differs from successful first-discovery records");
         d::research_sink=nullptr;d::research_context=nullptr;
         std::cout<<"PASS every concurrent research event and actual roll preserved\n";
         return 0;

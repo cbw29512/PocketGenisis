@@ -1,0 +1,73 @@
+# Garden of Eden runtime and persistence contract
+
+Status: implementation contract for the isolated `lab/full-engine` and Elecrow Genesis Trial profiles. No live world is changed by this work.
+
+## Objective
+
+Integrate the existing Garden policy into the authoritative integrated tick. The Garden is a small, visible sanctuary at the upper-left edge of the map. The two Founders remain there as immortal Watchers; their mortal offspring are protected until adulthood, then leave through an actual legal land move. The Garden records knowledge first discovered by mortals without making the Founders researchers or active knowledge holders.
+
+This is an integration of existing primitives, not a second simulation engine. Do not call `garden::step(World&)` from the integrated tick: it advances a separate World tick and omits the integrated economy, ecology, construction and research sequence.
+
+## Canonical state schema
+
+1. `integrated::State::garden` stores a dedicated Garden runtime state:
+   - Existing `founder_policy::Sanctuary`: `x,y`, fixed 1x1 `columns,rows`, and `phase` (`founding`, `observing`, `repopulating`).
+   - A bounded pending-child queue of stable Pixel IDs and adulthood ticks. Its capacity is derived from the approved 18-year childhood and the active gestation duration; it is not a population cap.
+   - `next_birth_id` and `archive_count_seen` cursors, both required to equal the authoritative World counters at a committed tick.
+   - No resident-count counter and no mutable copy of occupancy.
+2. `discovery::State::founder_archive` is a `discovery::Mask` bitset. A bit is added only when a mortal successfully makes the first recorded discovery of that technology. It is monotonic and is not cleared when the last mortal holder dies.
+3. Existing `World::founders`, `World::descendants`, pregnancies, death archive, and `discovery::State::holders/communities/first` remain authoritative. Do not duplicate people, parentage, active knowledge, or history in Garden state.
+4. The observation is derived at render time: actual Founders in the footprint, living mortal descendants in the footprint, their sum, current phase, and the names represented by `founder_archive`. Occupancy is never persisted as a counter.
+
+## Creation and geography
+
+- On accepted world creation, choose the row-major first land tile at the upper-left edge that has at least one adjacent walkable land exit. The selection is deterministic, uses no RNG, and fails creation if no valid site exists.
+- Set the sanctuary to that 1x1 tile and place both Founders there. Clear its initial extractable stocks and suppress future natural renewal there. It is not a resource source, settlement, or building.
+- The tile must be land under the active physical-surface rules. Do not place a Pixel on river, lake, or ocean.
+- Existing map geometry and all other founding resources remain unchanged.
+
+## Authoritative tick behavior
+
+- Use the existing integrated tick exactly once. Pass the existing Watcher protection path and `MortalParentAdmission` into `detail::step_world_observed`; do not add a second clock, RNG stream, or population loop.
+- Founders are protected from survival actions, disease, mortality and ordinary work. They never conduct research. Ordinary reproduction admits mortals only.
+- Detect newly issued Pixel IDs using `next_birth_id`; register only actual living children of Founder IDs 1 and 2 in the bounded pending queue. Do not scan the entire population each tick.
+- On the first adult tick while still in the sanctuary, move the Pixel one legal land step outside the footprint using the existing movement primitive, then remove its queue entry. No teleport, water placement, forced death, or deletion. If no legal exit exists, fail the tick closed.
+- Run the full reproductive-candidate census only after a birth, death, or simulated-year boundary. This avoids a population-wide scan on every tick while retaining the existing eligibility definition.
+- Existing integrated mortality policy remains authoritative for mortal descendants; do not substitute the standalone Garden's provisional mortality policy.
+- Sanctuary stock renewal is suppressed through the existing terrain-renewal policy. Do not create food, water, materials, or free care.
+
+## Garden phases and Founder gestation
+
+- `founding` becomes `observing` once at least two living mortal descendants exist. This is a transition threshold, not a population cap.
+- `observing` becomes `repopulating` when fewer than two living mortal descendants remain eligible to reach or remain in reproductive adulthood, using the existing `founder_policy::has_reproductive_future` definition.
+- While `founding` or `repopulating`, use the existing deterministic 600-tick Founder-gestation opportunity and existing pregnancy-capacity checks. Never schedule a second Founder pregnancy while one is active.
+- Do not schedule Founder pregnancies in `observing`. Existing pregnancies resolve through the normal lifecycle path.
+- Preserve all mortal births, deaths, descendants and archive records. There is no forced minimum population, replacement quota, or hard cohort limit.
+
+## Founder knowledge archive
+
+- Add the archive bit only after a successful mortal first-discovery transaction. Failed attempts, teaching, rendering and event titles do not create archive entries.
+- Archive bits survive holder loss and rediscovery. They are historical memory, not active research ownership, a global unlock, or an automatic technology benefit.
+- A later teaching transaction may transfer an archived technology to an eligible nearby mortal at its existing entry level, subject to prerequisites and the existing teaching cadence. The Founder remains a teacher/archivist, never a researcher. Record the learner and teaching source in research evidence.
+- The Eden panel reads this explicit archive mask, not a guessed union of current holders or a generic world discovery counter.
+
+## Persistence and rules identity
+
+- Add a dedicated, fixed-width Garden checkpoint component with magic, component version/rules, world seed/tick context, sanctuary coordinates/footprint/phase, pending-child IDs/adulthood ticks, both World cursors, exact-length validation and CRC.
+- Add `founder_archive` to the explicit research-state codec and bump that component's version/rules and identity.
+- Include the Garden component identity and Garden mechanic bit in the full checkpoint profile/rules identity. Old full checkpoints must fail closed as unsupported; never reset or silently migrate an existing world.
+- Decode into scratch, validate the entire integrated state, then install atomically. Checkpoint/restart must preserve sanctuary, phase and archive exactly.
+
+## Validation and acceptance
+
+- Deterministic site selection, land/exit validation, no RNG consumption, stock clearing and no sanctuary renewal.
+- Founder protection and location across survival, disease, mortality, economy and research; no Founder discovery or work.
+- Founder offspring remain protected through childhood; adult departure is one legal land step and never enters water.
+- Founding/observing/repopulating transitions, 600-tick scheduling, no duplicate pregnancy, capacity refusal and restart parity.
+- Archive is added only by first successful mortal discovery, remains after holder loss, rejects invalid mask bits, and does not make a Founder an active holder.
+- Garden panel and map marker are read-only, show actual occupancy and archived names, and do not change tick/RNG/state.
+- Full host suite, golden/replay, full checkpoint round-trip and corruption rejection, exact-head Elecrow compile. No firmware upload or official-world mutation as part of this branch.
+
+## Boundaries
+
+The one-tile footprint and two-descendant transition threshold are MVP presentation/phase rules, not carrying capacity. No new technology catalog, world-event probabilities, mortality coefficients, population target, or calendar-based era effects are introduced here. The separate public lifetime archive/website remains governed by issue #11 and PB-05.

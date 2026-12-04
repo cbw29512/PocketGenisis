@@ -26,7 +26,7 @@ int main(){
         check(s.touch(420,264)&&s.death_page==1,"newer records");
         s.sync_deaths(1);check(!s.death_page,"clamp shrinking record count");
         check(s.touch(402,376)&&s.page==StatsPage::progress,"progress tab");
-        check(s.touch(520,376)&&s.page==StatsPage::settings,"settings tab");
+        check(s.touch(620,376)&&s.page==StatsPage::settings,"settings tab after Garden tab");
         check(s.touch(48,198)&&s.brightness==64,"dim");
         check(!s.touch(216,198)&&!s.touch(48,242),"brightness bounds");
         check(s.touch(232,198)&&s.brightness==128,"normal");
@@ -41,7 +41,7 @@ int main(){
         check(s.touch(450,376)&&s.reset_stage==0&&!s.take_reset(),"repeat tap cancels");
         check(s.touch(48,264)&&s.touch(450,376)&&s.touch(48,376),"two confirmations");
         check(s.take_reset()&&!s.take_reset(),"consume once");
-        check(s.touch(751,419)&&!s.overview&&s.page==StatsPage::world,"close resets view");
+        check(s.touch(700,390)&&!s.overview&&s.page==StatsPage::world,"close resets view at button center");
         TickPacer p;p.arm(0,12);
         check(!p.due(83332,12)&&p.due(83333,12),"pace boundary");
         check(!p.due(100000,3)&&!p.due(433332,3)&&p.due(433333,3),"rate change");

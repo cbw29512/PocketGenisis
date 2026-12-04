@@ -10,6 +10,9 @@
 #endif
 #endif
 #include "livestock_integration.hpp"
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+#include "founder_policy.hpp"
+#endif
 
 #if defined(PG_WORLD_EVENT_SPECTRUM_PROBE) && !defined(PG_ANNUAL_WORLD_EVENT_PROBE)
 #error "Spectrum fixture requires the existing annual world rate contract"
@@ -35,6 +38,9 @@ struct Policy {
     // Explicit disposable fixture input; production never enables this probe.
     const annual_world::Rates* spectrum_rates=nullptr;
 #endif
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    const founder_policy::Sanctuary* sanctuary=nullptr;
+#endif
 };
  #ifdef PG_HABITAT_ECOLOGY_PROBE
 inline wildlife::TerrainHabitat habitat_for(const Policy& p) noexcept {return {p.terrain};}
@@ -59,6 +65,10 @@ inline unsigned food_growth(unsigned base,unsigned percent,std::uint64_t tick,
 }
 inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
                        unsigned food,unsigned water,unsigned wood,const Policy& policy) noexcept {
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    if(policy.sanctuary&&founder_policy::contains(*policy.sanctuary,
+        static_cast<std::uint16_t>(i%width),static_cast<std::uint16_t>(i/width)))return;
+#endif
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     // Ocean water is saltwater, not a renewable freshwater stock. Terrestrial
     // food and wood also cannot regrow on ocean tiles; marine forage is separate.

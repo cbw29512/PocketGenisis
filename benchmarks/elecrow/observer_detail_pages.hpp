@@ -2,6 +2,9 @@
 #include "observer_population.hpp"
 #include "../../core/admission_headroom.hpp"
 #include "../../core/integrated_world.hpp"
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+#include "../../core/garden_observer.hpp"
+#endif
 namespace genesis::observer {
 // Text projections are kept apart from LCD painting and simulation logic.
 // Each page uses the same cached row writer as the world overview.
@@ -88,6 +91,41 @@ void death_detail(const World& world,std::uint64_t id,const Line& line){
     for(const auto& disease:c.diseases)active+=disease.illness!=0;
     line(13,420,210,27,"Active illnesses: %u",active);
     line(14,420,234,27,"Snapshot, not full history");
+}
+template<class Line>
+void garden_page(const integrated::State& state,const Line& line){
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    const auto& sanctuary=state.garden.sanctuary;
+    const auto view=garden::inspect(state.world,sanctuary,sanctuary.x,sanctuary.y,
+                                     state.knowledge.founder_archive);
+    const char* phase=sanctuary.phase==founder_policy::Phase::founding?"Founding":
+        sanctuary.phase==founder_policy::Phase::observing?"Observing":"Repopulating";
+    unsigned archived=0;
+    for(unsigned k=0;k<discovery::tech_count;++k)
+        archived+=(view.archived&discovery::tech_bit(static_cast<discovery::Tech>(k)))!=0;
+    line(0,48,90,30,"Garden of Eden");
+    if(!view.available){line(1,48,116,30,"Garden view unavailable");return;}
+    line(1,48,116,30,"Phase: %s",phase);
+    line(2,48,140,30,"Founders: %u",unsigned(view.founders));
+    line(3,48,164,30,"Mortal residents: %u",unsigned(view.mortals));
+    line(4,48,188,30,"Total occupancy: %u",unsigned(view.total()));
+    line(5,48,212,30,"Sanctuary tile: %u,%u",unsigned(sanctuary.x),unsigned(sanctuary.y));
+    line(6,48,236,30,"Archived technologies: %u",archived);
+    line(7,420,90,27,"Founder archive");
+    unsigned row=0;
+    for(unsigned k=0;k<discovery::tech_count;++k)
+        if(view.archived&discovery::tech_bit(static_cast<discovery::Tech>(k))){
+            const unsigned index=row++;
+            line(8+index,420,116+int(index)*18,27,"%s",discovery::rules[k].name);
+        }
+    if(!archived) {
+        line(8,420,116,27,"None recorded");
+    }
+    line(20,420,306,27,"Archive is not an active unlock");
+#else
+    (void)state;
+    line(0,48,90,30,"Garden not enabled in this firmware");
+#endif
 }
 template<class Line>
 void progress_page(const integrated::State& state,const Line& line){

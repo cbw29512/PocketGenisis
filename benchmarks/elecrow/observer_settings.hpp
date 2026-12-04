@@ -5,7 +5,7 @@ namespace genesis::observer {
 // Presentation and pacing are separate from the deterministic world.
 inline constexpr unsigned rates[]={1,3,12,24,48};
 inline constexpr const char* rate_labels[]={"12h/year","4h/year","1h/year","30m/year","15m/year"};
-enum class StatsPage : std::uint8_t { world, people, deaths, progress, settings };
+enum class StatsPage : std::uint8_t { world, people, deaths, progress, garden, settings };
 struct DisplaySettings {
     StatsPage page{StatsPage::world};
     unsigned death_page{},death_page_count{1};
@@ -32,12 +32,12 @@ struct DisplaySettings {
         }
         if(y>=44&&y<88&&x>=400&&x<456){if(speed>0)--speed;return true;}
         if(y>=44&&y<88&&x>=696&&x<752){if(speed<4)++speed;return true;}
-        // Six large navigation targets. Reset is available on Settings only.
+        // Seven large navigation targets. Reset is available on Settings only.
         if(y>=376&&y<420&&x>=48&&x<752){
-            const unsigned col=unsigned(x-48)/118;
-            if(col>=6||unsigned(x-48)%118>=114)return false;
+            const unsigned col=unsigned(x-48)/100;
+            if(col>=7||unsigned(x-48)%100>=96)return false;
             selected_death=0;visible_deaths.fill(0);
-            if(col==5){overview=false;page=StatsPage::world;death_page=0;}
+            if(col==6){overview=false;page=StatsPage::world;death_page=0;}
             else {page=static_cast<StatsPage>(col);}
             return true;
         }

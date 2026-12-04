@@ -73,6 +73,7 @@
 #define PG_LUSH_FOUNDING_PROBE
 #define PG_DIFFUSE_LAND_WATER_PROBE
 #define PG_LAND_WATER_BUDGET_PROBE
+#define PG_PHYSICAL_SURFACE_PROBE
 #define PG_WILDLIFE_ACCESS_PROBE
 #define PG_WILDLIFE_ESCAPE_PROBE
 #define PG_WILDLIFE_AGE_PROBE
@@ -82,6 +83,7 @@
 #define PG_EXCEPTIONAL_FALL_PROBE
 #define PG_ANNUAL_WORLD_EVENT_PROBE
 #define PG_D1000_RESEARCH_PROBE
+#define PG_GARDEN_SANCTUARY_PROBE
 
 // Opt-in only: build with -DPG_LAB_FOOD_MOISTURE_EXPERIMENT to compare
 // actual full-world behavior. Ordinary lab and firmware rules stay intact.

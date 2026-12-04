@@ -42,6 +42,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     hash=mix_identity(hash,probability::faces);hash=mix_identity(hash,probability::full);
     hash=mix_identity(hash,annual_research::ppm_per_success);
     hash=mix_identity(hash,discovery::contributor_policy_version);
+    hash=mix_identity(hash,discovery::founder_archive_version);
     for(const auto& rule:discovery::rules) {
         hash=mix_identity(hash,rule.prerequisites);hash=mix_identity(hash,rule.wood);
         hash=mix_identity(hash,rule.stone);hash=mix_identity(hash,rule.food);
@@ -88,7 +89,7 @@ inline void experiment_fields(Reader& io,discovery::Experiment& e){
 // Explicit scalar fields only. The compatibility job mirror is reconstructed
 // from experiments; excluded_worker is transient and must be zero at a boundary.
 template<class IO,class S> inline void fields(IO& io,S& s){
-    io.field(s.next_community);io.field(s.seen_archive);
+    io.field(s.next_community);io.field(s.seen_archive);io.field(s.founder_archive);
     io.field(s.rediscoveries);io.field(s.losses);io.field(s.teachings);
     io.field(s.material_wood);io.field(s.material_stone);io.field(s.material_food);
     io.field(s.abandoned_labor);io.field(s.attempts);io.field(s.successes);

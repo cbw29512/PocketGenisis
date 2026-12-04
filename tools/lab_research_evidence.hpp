@@ -21,7 +21,7 @@ public:
     explicit ResearchEvidence(const std::string& prefix):rolls_(prefix+".research-rolls.csv"){
         if(discovery::research_sink)throw std::runtime_error("research observer already installed");
         rolls_.exceptions(std::ios::badbit|std::ios::failbit);
-        rolls_<<"tick,pixel_id,community_id,technology,event_kind,work,drawn,admitted,roll_zero_based,faces,winning_faces,baseline_bp,complexity_bp,contributors,level_before,level_after\n";
+        rolls_<<"tick,pixel_id,teacher_id,community_id,technology,event_kind,work,drawn,admitted,roll_zero_based,faces,winning_faces,baseline_bp,complexity_bp,contributors,level_before,level_after\n";
         discovery::research_context=this;discovery::research_sink=collect;
     }
     ResearchEvidence(const ResearchEvidence&)=delete;
@@ -34,7 +34,7 @@ public:
             events<<r.tick<<','<<unsigned(r.kind)<<','<<unsigned(r.tech)<<','<<r.actor
                   <<','<<names.display(r.actor)<<','<<discovery::rules.at(r.tech).name<<'\n';
             // Do not imply a skipped or unadmitted check is a measured chance.
-            rolls_<<r.tick<<','<<r.actor<<','<<r.community<<','<<unsigned(r.tech)<<','
+            rolls_<<r.tick<<','<<r.actor<<','<<r.teacher_id<<','<<r.community<<','<<unsigned(r.tech)<<','
                   <<unsigned(r.kind)<<','<<r.work<<','<<unsigned(r.drawn)<<','<<unsigned(r.admitted)<<',';
             if(r.drawn)rolls_<<r.roll<<','<<probability::faces;else rolls_<<',';
             rolls_<<',';

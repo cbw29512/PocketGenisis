@@ -17,6 +17,9 @@
 #endif
 #include "world_step.hpp"
 #include "founder_policy.hpp"
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+#include "garden_runtime.hpp"
+#endif
 namespace genesis::integrated { class Simulation; }
 namespace genesis::world_step {
 template<class Validate>
@@ -60,6 +63,12 @@ inline Rules persistable_laws(std::uint64_t cadence) noexcept {
 #ifdef PG_LAB_PRIMITIVE_MORTALITY
     laws.mechanic_bits|=std::uint64_t{1}<<10;
 #endif
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<11;
+#endif
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    laws.mechanic_bits|=std::uint64_t{1}<<12;
+#endif
     return laws;
 }
 // Zero is the explicit legacy decoder sentinel. A populated record must
@@ -76,6 +85,9 @@ namespace genesis::integrated {
 // This is the disposable integration candidate, not a save format.
 struct State {
     World world{};
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    garden::State garden{};
+#endif
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     exceptional::State falls{};
 #endif
@@ -139,6 +151,9 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        !terrain_surface::land(s.world,s.founding.report.spawn_b)||
        !terrain_surface::land(s.world,founder_a)||!terrain_surface::land(s.world,founder_b))return false;
 #endif
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    if(!garden::valid_for_world(s.world,s.garden))return false;
+#endif
     #ifdef PG_PORTABLE_SUPPLIES_PROBE
     if(!portable::valid_ledger(s.world))return false;
     #endif
@@ -176,7 +191,8 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
 #endif
        ) return false;
 #ifdef PG_D1000_RESEARCH_PROBE
-    if(k.job.owner!=0||!discovery::records_valid(s.world,k)) return false;
+    if(k.job.owner!=0||!discovery::records_valid(s.world,k)||
+       !discovery::founder_archive_valid(k)) return false;
     for(const auto& r:k.first)
         if((r.founder&&!founder_policy::is_mortal(r.founder))||r.tick>tick||bool(r.tick)!=bool(r.founder)) return false;
 #else
@@ -249,6 +265,9 @@ public:
         s.founding=world_admission::generate_candidate(s.world,s.terrain,s.minerals,s.wild,
                       s.fish,seed,attempts,&s.drainage);
         if(!s.founding.accepted) return false;
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+        if(!garden::initialize_integrated_sanctuary(s.world,s.garden))return false;
+#endif
         s.initial_wild=wildlife::population(s.wild);
         climate_=regional_weather::Cache{s.world.seed};
         ready_=valid(s);
@@ -317,6 +336,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     auto& s=sim.state_;
     if(!compatible_persistable_laws(s.laws,s.cadence)) return false;
     if(s.cadence&&s.cadence!=cadence) return false;
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    if(!garden::valid_before_tick(s.world,s.garden)){sim.ready_=false;return false;}
+#endif
     s.cadence=cadence;
     s.laws=persistable_laws(cadence);
     const shelter::ServiceSlots* shelter_budget=nullptr;
@@ -328,7 +350,7 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
         const auto slots=infrastructure::shelter_slots(s.shelter_conditions,s.world.tick+1);
         shelter_budget=&slots;
 #endif
-        const terrain_renewal::Policy policy{s.terrain,{s.sites},s.wild,&sim.climate_
+        terrain_renewal::Policy policy{s.terrain,{s.sites},s.wild,&sim.climate_
 #ifdef PG_ROOTED_FORAGE_PROBE
             ,&s.wild
 #endif
@@ -336,6 +358,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
             ,&s.drainage
 #endif
         };
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+        policy.sanctuary=&s.garden.sanctuary;
+#endif
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
              sim.observation_.production,sim.observation_.discovery_event,sim.observation_.construction_event,
@@ -366,6 +391,11 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #endif
 #endif
         #endif
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    if(!garden::complete_integrated_tick(s.world,s.garden)){
+        sim.ready_=false;return false;
+    }
+#endif
     return true;
 }
 }

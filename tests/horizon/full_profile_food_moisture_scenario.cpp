@@ -128,6 +128,11 @@ int main(int argc,char** argv){
         pixel.y=static_cast<std::uint16_t>(shore/width);
         pixel.hunger=0;pixel.thirst=fish_meal_thirst;pixel.action=fish_meal_action;
 
+        // The fixture temporarily relocates a Founder to exercise shoreline
+        // resource debits. Restore the Watcher to the canonical Garden tile
+        // before validating or checkpointing the integrated world.
+        pixel.x=state.garden.sanctuary.x;
+        pixel.y=state.garden.sanctuary.y;
         check(freshwater::valid_for_world(state.fish,world,state.drainage),
               "marine and freshwater habitat ledgers remain valid");
         check(sim.configure_cadence(60),"bind full-engine checkpoint cadence");

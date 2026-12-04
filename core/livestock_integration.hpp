@@ -1,5 +1,8 @@
 #pragma once
 #include "livestock_planning.hpp"
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+#include "founder_policy.hpp"
+#endif
 #include "wildlife_food.hpp"
 #ifdef PG_BUILDING_UPKEEP_PROBE
 #include "building_upkeep.hpp"
@@ -106,8 +109,14 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     shelter::Recovery recovery{sites,sheltered,{},shelter_slots};
     re={};ce={};
     const bool building=construction::active(sites)>=0;
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
+            policy,food,recovery,renewal,old_age,
+            founder_policy::MortalParentAdmission{},true)) return false;
+#else
     if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
             policy,food,recovery,renewal,old_age)) return false;
+#endif
 #ifdef PG_D1000_RESEARCH_PROBE
     research.excluded_worker=building?sites.sites[static_cast<unsigned>(construction::active(sites))].builder:sites.pending_builder;
     re=discovery::advance(w,research,cadence);

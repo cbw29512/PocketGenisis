@@ -103,6 +103,7 @@ struct State {
     std::array<Holder,descendant_capacity> holders{};
     std::uint32_t community_count{},holder_count{};
     std::uint64_t next_community{1},seen_archive{};
+    Mask founder_archive{};
     std::uint64_t rediscoveries{},losses{},teachings{};
     std::uint64_t material_wood{},material_stone{},material_food{},abandoned_labor{};
     // One slot per living mortal. The cap is the population, not an invention limit.
@@ -118,6 +119,19 @@ struct State {
     Experiment job{};
     std::uint64_t attempts{},successes{},failures{},abandoned{},last_opportunity{},last_teaching{};
 };
+#ifdef PG_D1000_RESEARCH_PROBE
+inline constexpr std::uint16_t founder_archive_version=1;
+inline Mask first_discovery_archive(const State& s) noexcept {
+    Mask archive{};
+    for(unsigned k=0;k<tech_count;++k)
+        if(s.first[k].founder)archive=static_cast<Mask>(archive|tech_bit(static_cast<Tech>(k)));
+    return archive;
+}
+inline bool founder_archive_valid(const State& s) noexcept {
+    return !(s.founder_archive&static_cast<Mask>(~knowledge_mask))&&
+           s.founder_archive==first_discovery_archive(s);
+}
+#endif
 enum class EventKind : std::uint8_t { none,started,failed,discovered,learned,taught,abandoned,rediscovered };
 struct Event {EventKind kind{};std::uint8_t tech{};std::uint64_t founder{};};
 inline bool available(const Citizen& c) noexcept {
@@ -420,9 +434,52 @@ inline bool records_valid(const World& w,const State& s) noexcept {
     return true;
 }
 inline Event teach(const World& w,State& s) noexcept {
-    // The existing 60-tick gap between teachings. A scan that finds nobody
-    // waits the same gap; it draws no random number and adds no annual cap.
-    if(w.tick-s.last_teaching<60||w.descendant_count<2) return {};
+    // One local Founder-archive teaching opportunity precedes mortal-to-mortal
+    // teaching. The archive is not a holder and grants no global unlock.
+    if(w.tick-s.last_teaching<60) return {};
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    for(std::size_t i=0;i<w.descendant_count;++i) {
+        const auto& learner_c=w.descendants[i];
+        if(!founder_policy::may_work(learner_c,w.tick)||!available(learner_c)||
+           is_researcher(s,learner_c.id))continue;
+        bool near_founder=false;
+        for(const auto& founder:w.founders) {
+            const int distance=std::abs(int(learner_c.x)-int(founder.x))+
+                               std::abs(int(learner_c.y)-int(founder.y));
+            near_founder=near_founder||(founder_policy::is_founder(founder.id)&&distance<=1);
+        }
+        if(!near_founder)continue;
+        const auto* prior=holder_at(s,learner_c.id);
+        const Mask known=prior?prior->known:0;
+        for(unsigned k=0;k<tech_count;++k) {
+            const auto tech=static_cast<Tech>(k);
+            const auto bit=tech_bit(tech);
+            if(!(s.founder_archive&bit)||!eligible(known,tech)||
+               actor_knows(s,learner_c,tech))continue;
+            auto* learner=insert_holder(s,learner_c.id);
+            if(!learner||!ensure_community(w,s,*learner,learner_c))continue;
+            learner=&s.holders[holder_index(s,learner_c.id)];
+            if(learner->community==no_community||learner->community>=s.community_count)continue;
+            auto& annual=s.communities[learner->community].annual[k];
+            if(annual.level>=1)continue;
+            annual.level=1;
+            if(annual.historical_max<1)annual.historical_max=1;
+            learner->known=static_cast<Mask>(learner->known|bit);
+            s.last_teaching=w.tick;++s.teachings;
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+            ResearchReceipt receipt{};
+            receipt.tick=w.tick;receipt.actor=learner_c.id;
+            receipt.community=evidence_community(s,learner->community);
+            receipt.kind=EventKind::taught;receipt.tech=static_cast<std::uint8_t>(k);
+            receipt.teacher_id=w.founders[0].id;
+            observe_research(receipt);
+#endif
+            return {EventKind::taught,static_cast<std::uint8_t>(k),learner_c.id};
+        }
+    }
+#endif
+    if(w.descendant_count<2) {s.last_teaching=w.tick;return {};}
+    // A scan that finds nobody waits the same gap; it draws no random number.
     struct Node {std::uint16_t citizen,tile;};
     std::array<Node,descendant_capacity> nodes;
     std::uint32_t count=0;
@@ -468,8 +525,12 @@ inline Event teach(const World& w,State& s) noexcept {
                         learner.known=static_cast<Mask>(learner.known|tech_bit(tech));
                         s.last_teaching=w.tick;++s.teachings;
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
-                        observe_research({w.tick,learner_c.id,evidence_community(s,learner.community),
-                                          EventKind::taught,static_cast<std::uint8_t>(k)});
+                        ResearchReceipt receipt{};
+                        receipt.tick=w.tick;receipt.actor=learner_c.id;
+                        receipt.community=evidence_community(s,learner.community);
+                        receipt.kind=EventKind::taught;receipt.tech=static_cast<std::uint8_t>(k);
+                        receipt.teacher_id=teacher_c.id;
+                        observe_research(receipt);
 #endif
                         return {EventKind::taught,static_cast<std::uint8_t>(k),learner_c.id};
                     }
@@ -578,7 +639,10 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             if(result.outcome==genesis::annual_research::Outcome::advanced) {
                 ++s.successes;
                 holder->known=static_cast<Mask>(holder->known|tech_bit(tech));
-                if(first) s.first[tech]={w.tick,id};
+                if(first) {
+                    s.first[tech]={w.tick,id};
+                    s.founder_archive=static_cast<Mask>(s.founder_archive|tech_bit(tech));
+                }
                 done.kind=(!first&&!held)?EventKind::rediscovered:
                     (first?EventKind::discovered:EventKind::learned);
                 if(!first&&!held) ++s.rediscoveries;

@@ -9,14 +9,19 @@ inline constexpr std::uint16_t rgb(unsigned r,unsigned g,unsigned b) noexcept {
 }
 struct TileView {
     std::uint16_t ground;
-    bool water,fish,prey,predator,tree;
+    bool water,fish,prey,predator,tree,sanctuary;
 };
 inline TileView view(const integrated::State& s,std::size_t i) noexcept {
-    if(i>=s.world.tiles.size()) return {0,false,false,false,false,false};
+    if(i>=s.world.tiles.size()) return {0,false,false,false,false,false,false};
     const auto& terrain=s.terrain.cells[i];
     const auto& stocks=s.world.tiles[i];
     const auto& animals=s.wild.tiles[i].count;
     const bool wet=hydrology::wet(s.drainage.cells[i]);
+    bool sanctuary=false;
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    sanctuary=founder_policy::contains(s.garden.sanctuary,
+        static_cast<std::uint16_t>(i%width),static_cast<std::uint16_t>(i/width));
+#endif
     std::uint16_t color=rgb(86,133,63);
     switch(terrain.biome) {
         case terrain_probe::Biome::lowland:color=rgb(89,141,76);break;
@@ -35,7 +40,7 @@ inline TileView view(const integrated::State& s,std::size_t i) noexcept {
     for(std::size_t k=0;k<wildlife::wolf;++k) prey=prey||animals[k]!=0;
     return {color,wet,s.fish.cells[i].fish!=0,prey,
             animals[wildlife::wolf]!=0||animals[wildlife::bear]!=0,
-            terrain.biome==terrain_probe::Biome::forest&&stocks.wood>=20};
+            terrain.biome==terrain_probe::Biome::forest&&stocks.wood>=20,sanctuary};
 }
 
 } // namespace genesis::observer
