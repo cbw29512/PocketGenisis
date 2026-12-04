@@ -8,7 +8,7 @@
 #include "freshwater_habitat.hpp"
 #endif
 namespace genesis::freshwater {
-// Accessible freshwater shoreline proxy, not an impassable water tile.
+// Aquatic habitat and shoreline harvest; water tiles remain impassable to Pixels.
 inline constexpr unsigned fish_cap=8,forage_cap=32;
 // Version 2 adds independently supported marine habitat and shoreline catch.
 inline constexpr std::uint16_t rules_version=2;
@@ -111,10 +111,9 @@ inline bool catch_one(State& s,std::size_t i) noexcept {
     if(!available(s,i)) return false;
     --s.cells[i].fish;++s.caught;return true;
 }
-// On physical maps fish inhabit river/lake water tiles, where Pixels cannot
-// stand. A land Pixel can harvest one fish from an immediately adjacent
-// freshwater tile. Legacy non-surface fixtures retain their original
-// same-tile proxy so existing callers and tests remain compatible.
+// On physical maps fish inhabit river, lake and ocean tiles, where Pixels
+// cannot stand. A land Pixel harvests one fish from an adjacent water tile.
+// Legacy non-surface fixtures retain their original same-tile proxy.
 inline bool available_from_shore([[maybe_unused]] const World& w,const State& s,std::size_t shore) noexcept {
     if(shore>=s.cells.size())return false;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
@@ -302,8 +301,8 @@ inline void pulse(const World& w,State& s,bool balanced=false,
 #endif
     for(std::size_t i=0;i<s.cells.size();++i) {
         auto& c=s.cells[i];if(!c.habitat) continue;
-        // Drinking-water stock is a habitat proxy, not an extra debit.
-        // Fish consume actual separately tracked aquatic forage.
+        // Freshwater habitat support uses the existing local water proxy; ocean
+        // capacity is independent of the human drinking-water inventory.
         const auto supported=water_support(w,i,network
 #ifdef PG_AQUATIC_HABITAT_PROBE
                                           ,&weather
