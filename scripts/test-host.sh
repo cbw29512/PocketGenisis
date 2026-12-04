@@ -17,6 +17,7 @@ for source in tests/*_test.cpp; do
         extra=(-fwrapv -ffp-contract=off)
     fi
     if [[ "$name" == terrain_surface_test || "$name" == land_movement_test ]]; then extra+=(-DPG_PHYSICAL_SURFACE_PROBE); fi
+    if [[ "$name" == lab_full_spectrum_policy_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
     "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic "${extra[@]}" \
         -fsanitize=undefined -fno-sanitize-recover=undefined -Icore "$source" -o "$build_dir/$name"
     "$build_dir/$name"
