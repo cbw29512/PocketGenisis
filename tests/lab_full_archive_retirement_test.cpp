@@ -1,0 +1,110 @@
+#include "../tools/lab_full_profile.hpp"
+#include "../tools/lab_full_archive_retirement.hpp"
+#include <filesystem>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+using namespace genesis;
+namespace archive=storage::lab_full_archive_checkpoint;
+namespace history=storage::lab_full_history;
+namespace lab=lab::full_engine;
+
+static void check(bool ok,const char* message) {
+    if(!ok)throw std::runtime_error(message);
+}
+struct Directory {
+    std::string path="/tmp/pg-full-retirement-XXXXXX";
+    Directory(){if(!::mkdtemp(path.data()))throw std::runtime_error("mkdtemp failed");}
+    ~Directory(){std::error_code error;std::filesystem::remove_all(path,error);}
+};
+static std::unique_ptr<integrated::State> death_fixture(std::uint64_t seed,
+                                                        std::uint64_t cadence,
+                                                        std::size_t deaths) {
+    auto source=std::make_unique<integrated::Simulation>();
+    check(source->create(seed)&&source->configure_cadence(cadence),
+          "retirement fixture founding or cadence failed");
+    auto state=std::make_unique<integrated::State>(source->state());
+    auto& world=state->world;
+    for(std::uint64_t year=1;year<=18;++year) {
+        world.tick=(year-1)*ticks_per_year+1;
+        exceptional::Event event{};
+        check(exceptional::advance(world,state->falls,event),"annual event scheduling failed");
+        world.tick=state->falls.scheduled.tick;
+        check(exceptional::advance(world,state->falls,event),"annual event execution failed");
+    }
+    world.tick=18*ticks_per_year+1;
+    exceptional::Event current{};
+    check(exceptional::advance(world,state->falls,current),"year-19 event scheduling failed");
+    check(exceptional::valid(state->falls,world.tick),"year-19 event state invalid");
+    world.descendant_count=0;
+    world.archive_count=deaths;
+    world.next_citizen_id=3+deaths;
+    for(std::size_t i=0;i<deaths;++i) {
+        Citizen citizen{};
+        citizen.id=3+i;citizen.parent1=1;citizen.parent2=2;
+        citizen.birth_tick=world.tick;citizen.health=0;citizen.thirst=100;
+        citizen.lifespan_years=70;citizen.birth_outcome=BirthOutcome::fatal;
+        world.archive[i]={citizen,world.tick,DeathCause::childbirth};
+    }
+    state->knowledge.seen_archive=static_cast<std::uint32_t>(deaths);
+    check(garden::complete_integrated_tick(world,state->garden),
+          "Garden could not reconcile resident death history");
+    check(integrated::valid(*state),"synthetic resident death history is invalid");
+    return state;
+}
+
+int main() {
+    try {
+        constexpr std::uint64_t seed=73,cadence=60;
+        Directory directory;
+        archive::HostArchiveCheckpoint disk(directory.path);
+        auto state=death_fixture(seed,cadence,5000);
+        auto index=history::DiskIndex::load(directory.path,state->world.seed,0,
+            state->world.next_citizen_id,archive::profile_identity());
+        auto lineage=storage::ReplayLineage::build(state->world,index);
+        disk.save(*state,index,true);
+
+        // Simulate a crash after immutable segment publication but before the
+        // checkpoint/index retirement transaction commits.
+        auto first=lab::oldest_history_segment(*state,index);
+        disk.publish_history_segment(first);
+        auto loaded=disk.load(seed,cadence);
+        check(loaded.pending&&loaded.pending->records.size()==64&&
+              loaded.snapshot->history.count==0,"published retirement was not recovered as pending");
+        auto sim=std::make_unique<integrated::Simulation>();
+        check(archive::install(*sim,*loaded.snapshot,loaded.history),
+              "pending retirement checkpoint restore failed");
+        auto resumed_index=std::move(loaded.history);
+        auto resumed_lineage=storage::ReplayLineage::build(sim->state().world,resumed_index);
+        lab::finish_pending_retirement(sim,resumed_index,resumed_lineage,disk,*loaded.pending);
+        lab::retire_completed_year(sim,resumed_index,resumed_lineage,disk);
+        check(resumed_index.count()==904&&sim->state().world.archive_count==4096,
+              "bounded retirement did not preserve the expected resident tail");
+
+        auto current=disk.load(seed,cadence);
+        check(current.snapshot->history.count==904&&
+              current.snapshot->state->world.archive_count==4096&&!current.pending,
+              "latest retirement checkpoint failed to reload");
+        auto previous=disk.load_previous(seed,cadence);
+        check(previous.snapshot->history.count==896&&previous.pending&&
+              previous.pending->records.size()==8,
+              "previous checkpoint did not expose the final partial retirement");
+        auto recovery=std::make_unique<integrated::Simulation>();
+        check(archive::install(*recovery,*previous.snapshot,previous.history),
+              "previous retirement checkpoint restore failed");
+        auto previous_index=std::move(previous.history);
+        auto previous_lineage=storage::ReplayLineage::build(recovery->state().world,previous_index);
+        lab::finish_pending_retirement(recovery,previous_index,previous_lineage,disk,*previous.pending);
+        auto verified=disk.load(seed,cadence);
+        check(verified.snapshot->history.count==904&&
+              verified.snapshot->state->world.archive_count==4096,
+              "explicit previous-state replay did not reproduce the committed retirement");
+        std::cout<<"PASS crash-safe external history retirement, partial batches and previous recovery\n";
+        return 0;
+    } catch(const std::exception& error) {
+        std::cerr<<"FAIL full archive retirement: "<<error.what()<<'\n';
+        return 1;
+    }
+}
