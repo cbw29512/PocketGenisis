@@ -50,8 +50,8 @@ inline bool drinkable_water_location([[maybe_unused]] const World& w,int x,int y
     if(w.surface_rules) {
         if(w.surface_rules!=physical_surface_rules_id)return false;
         const auto& tile=w.tiles[static_cast<std::size_t>(y)*width+static_cast<std::size_t>(x)];
-        // A Pixel must stand on land. Adjacent mapped freshwater is debited
-        // separately; no actor ever consumes from an ocean or water tile.
+        // A Pixel must stand on land. Raw river/lake and ocean tiles are
+        // not drinking locations; surface water needs a qualified potable path.
         return tile.surface==Surface::land&&tile.water_body_id==0;
     }
 #endif
