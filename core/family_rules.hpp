@@ -4,7 +4,7 @@
 namespace genesis::family_rules {
 // Versioned host experiment. All thresholds are integer parameters.
 // No new probability draws are introduced by a rejected opportunity.
-inline constexpr std::uint16_t version=2;
+inline constexpr std::uint16_t version=3;
 inline constexpr unsigned opportunity_pulses=12; // 1/6 of a simulated year
 inline constexpr int resource_radius=8,meeting_radius=2,search_radius=8;
 inline constexpr unsigned minimum_health=50,maximum_need=24;
