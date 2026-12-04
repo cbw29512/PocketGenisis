@@ -3,8 +3,8 @@
 
 namespace genesis::storage::lab_full_archive_checkpoint {
 inline History history_of(const integrated::State& state,const lab_full_history::DiskIndex& index) {
-    return {index.count(),index.fingerprint(),state.world.next_citizen_id,
-        static_cast<std::uint32_t>(state.world.descendant_count),
+    return {state.founding.requested_seed,index.count(),index.fingerprint(),
+        state.world.next_citizen_id,static_cast<std::uint32_t>(state.world.descendant_count),
         static_cast<std::uint32_t>(state.world.archive_count),index.causes()};
 }
 inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& index) {
@@ -28,8 +28,8 @@ inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& 
     out.field(static_cast<std::uint16_t>(history_capacity));
     out.field(lab_full_checkpoint::component_count);
     out.field(seed);out.field(tick);out.field(cadence);out.field(profile_identity());
-    out.field(history.count);out.field(history.fingerprint);out.field(history.next_id);
-    out.field(history.descendants);out.field(history.archive);
+    out.field(history.requested_seed);out.field(history.count);out.field(history.fingerprint);
+    out.field(history.next_id);out.field(history.descendants);out.field(history.archive);
     for(const auto cause:history.causes)out.field(cause);
     for(const auto& part:parts)lab_full_checkpoint::append(out,part);
     for(const auto& part:parts)out.bytes.insert(out.bytes.end(),part.begin(),part.end());
