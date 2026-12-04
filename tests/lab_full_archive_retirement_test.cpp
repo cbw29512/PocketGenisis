@@ -79,7 +79,7 @@ int main() {
         check(archive::install(*sim,*loaded.snapshot,loaded.history),
               "pending retirement checkpoint restore failed");
         auto resumed_index=std::move(loaded.history);
-        auto resumed_lineage=storage::ReplayLineage::build(sim->state().world,resumed_index);
+        auto resumed_lineage=storage::ReplayLineage::build_verified(sim->state().world,resumed_index);
         lab::finish_pending_retirement(sim,resumed_index,resumed_lineage,disk,*loaded.pending);
         lab::retire_completed_year(sim,resumed_index,resumed_lineage,disk);
         check(resumed_index.count()==904&&sim->state().world.archive_count==4096,
@@ -97,7 +97,7 @@ int main() {
         check(archive::install(*recovery,*previous.snapshot,previous.history),
               "previous retirement checkpoint restore failed");
         auto previous_index=std::move(previous.history);
-        auto previous_lineage=storage::ReplayLineage::build(recovery->state().world,previous_index);
+        auto previous_lineage=storage::ReplayLineage::build_verified(recovery->state().world,previous_index);
         lab::finish_pending_retirement(recovery,previous_index,previous_lineage,disk,*previous.pending);
         auto verified=disk.load(seed,cadence);
         check(verified.snapshot->history.count==904&&
