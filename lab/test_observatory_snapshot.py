@@ -50,11 +50,11 @@ class SnapshotTest(unittest.TestCase):
                         "builder_id", "work", "required_work", "stage",
                         "condition_percent", "repairer_id")
         self.building_events = [
-            (100, "started", 100, "Shelter", 1, 64, 0, 1, 100, 0, 1, 0, 40, "building", "", ""),
-            (150, "abandoned", 100, "Shelter", 1, 64, 0, 1, 100, 150, 1, 10, 40, "abandoned", "", ""),
-            (200, "resumed", 100, "Shelter", 1, 64, 0, 1, 100, 0, 3, 10, 40, "building", "", ""),
-            (250, "completed", 100, "Shelter", 1, 64, 0, 1, 100, 250, 3, 40, 40, "complete", 100, ""),
-            (700, "repaired", 100, "Shelter", 1, 64, 0, 1, 100, 250, "", 40, 40, "complete", 90, 3),
+            (100, "started", 100, "Shelter", 1, 64, 64, 0, 100, 0, 1, 0, 40, "building", "", ""),
+            (150, "abandoned", 100, "Shelter", 1, 64, 64, 0, 100, 150, 1, 10, 40, "abandoned", "", ""),
+            (200, "resumed", 100, "Shelter", 1, 64, 64, 0, 100, 0, 3, 10, 40, "building", "", ""),
+            (250, "completed", 100, "Shelter", 1, 64, 64, 0, 100, 250, 3, 40, 40, "complete", 100, ""),
+            (700, "repaired", 100, "Shelter", 1, 64, 64, 0, 100, 250, "", 40, 40, "complete", 90, 3),
         ]
         write(self.run / "world.buildings.csv", self.bfields, self.building_events)
         self.sfields = ("tick", "building_local_id", "building_kind", "site_slot",
@@ -64,7 +64,7 @@ class SnapshotTest(unittest.TestCase):
                         "manager_id", "manager_since", "manager_last_near", "manager_assignments",
                         "manager_vacancies", "occupied_beds", "bed_capacity")
         self.building_samples = [
-            (1000, 100, "Shelter", 1, 64, 0, 1, 100, 250, 250, "", "complete",
+            (1000, 100, "Shelter", 1, 64, 64, 0, 100, 250, 250, "", "complete",
              40, 40, 90, 700, 3, 3, 700, 700, 1, 0, 1, 2)
         ]
         write(self.run / "world.building-samples.csv", self.sfields, self.building_samples)
@@ -117,6 +117,14 @@ class SnapshotTest(unittest.TestCase):
                                    *self.building_events[0][11:])
         write(self.run / "world.buildings.csv", self.bfields, self.building_events)
         with self.assertRaises(ValueError):
+            self.build()
+
+    def test_reject_building_sample_with_wrong_coordinates(self):
+        sample = list(self.building_samples[0])
+        sample[5], sample[6] = 0, 1
+        self.building_samples[0] = tuple(sample)
+        write(self.run / "world.building-samples.csv", self.sfields, self.building_samples)
+        with self.assertRaisesRegex(ValueError, "coordinates do not match tile"):
             self.build()
 
     def test_reject_building_actor_before_birth(self):
