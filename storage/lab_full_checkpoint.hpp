@@ -14,7 +14,14 @@
 
 namespace genesis::storage::lab_full_checkpoint {
 inline constexpr std::uint32_t magic=0x464c4750; // PGLF
-inline constexpr std::uint16_t version=1,rules=1;
+inline constexpr std::uint16_t version=1;
+#ifdef PG_FOOD_MOISTURE_PROBE
+// Same layout, different law. A control save must never silently resume
+// under a new consumption policy, even with an otherwise valid CRC.
+inline constexpr std::uint16_t rules=2;
+#else
+inline constexpr std::uint16_t rules=1;
+#endif
 inline constexpr std::uint8_t component_count=6;
 inline constexpr std::size_t limit=16*1024*1024;
 struct Context {std::uint64_t seed{},tick{},cadence{};};
@@ -28,6 +35,7 @@ inline constexpr std::uint64_t mix(std::uint64_t h,std::uint64_t v) noexcept {
 inline constexpr std::uint64_t profile_identity() noexcept {
     std::uint64_t h=UINT64_C(14695981039346656037);
     h=mix(h,world_step::persistable_rules_id);
+    h=mix(h,freshwater::rules_version);
     h=mix(h,lab_biology::magic);h=mix(h,lab_biology::version);h=mix(h,lab_biology::rules);
     h=mix(h,lab_economy::magic);h=mix(h,lab_economy::version);h=mix(h,lab_economy::rules);
     h=mix(h,lab_economy::rule_identity());
@@ -37,6 +45,10 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,lab_research_state::magic);h=mix(h,lab_research_state::version);
     h=mix(h,lab_research_state::rules);h=mix(h,lab_research_state::rule_identity());
     h=mix(h,annual_event_component::magic);h=mix(h,annual_event_component::version);h=mix(h,annual_event_component::rules);
+#ifdef PG_FOOD_MOISTURE_PROBE
+    h=mix(h,hydration::food_moisture_rules_version);
+    h=mix(h,hydration::moisture_points(hydration::MealSource::freshly_caught_fish));
+#endif
     h=mix(h,width);h=mix(h,height);h=mix(h,descendant_capacity);h=mix(h,history_capacity);
     return h;
 }

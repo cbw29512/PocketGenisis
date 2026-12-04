@@ -11,7 +11,7 @@ struct Context {
     std::uint64_t seed{},tick{},captures{},managed_meat{};
 };
 inline constexpr std::uint32_t magic=0x43454750; // PGEC
-inline constexpr std::uint16_t version=1,rules=1;
+inline constexpr std::uint16_t version=1,rules=2;
 inline constexpr std::size_t size=46+
     std::size_t(width)*height*(21+8*wildlife::species_count)+
     8*(31+8*wildlife::species_count)+4;
@@ -35,7 +35,6 @@ template<class S> inline bool valid(const S& s,const Context& c) noexcept {
        !freshwater::valid(s.fish)||s.fish.last_pulse>c.tick)return false;
     std::uint64_t meat=0,forage=0;
     for(std::size_t i=0;i<s.wild.tiles.size();++i){
-        if(bool(s.fish.cells[i].habitat)!=hydrology::wet(s.drainage.cells[i]))return false;
         meat+=s.wild.tiles[i].meat;forage+=s.fish.cells[i].forage;
     }
     const auto& f=s.fish;

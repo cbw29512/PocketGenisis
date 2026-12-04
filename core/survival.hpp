@@ -69,29 +69,33 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
 #endif
         if(consume_with_reserve(w,f,f,water,reserve_food)) return;
         auto target=water?find_resource(w,f,true):seek_food(w,f,reserve_food);
-        if(target.found&&travel) { move_toward(w,f,target.x,target.y);return; }
+        if(target.found&&travel&&move_toward(w,f,target.x,target.y))return;
         // A missing primary resource must not prevent meeting another urgent need.
         const bool secondary_urgent=(water?f.hunger:f.thirst)>=12;
         if(secondary_urgent) {
             if(consume_with_reserve(w,f,f,!water,reserve_food)) return;
             target=!water?find_resource(w,f,true):seek_food(w,f,reserve_food);
-            if(target.found&&travel) { move_toward(w,f,target.x,target.y);return; }
+            if(target.found&&travel&&move_toward(w,f,target.x,target.y))return;
         }
 #ifdef PG_RESOURCE_MEMORY_PROBE
         if(travel){
             target=resource_memory::recall(f,water);
             if(!target.found&&secondary_urgent)target=resource_memory::recall(f,!water);
-            if(target.found){move_toward(w,f,target.x,target.y);return;}
+            if(target.found&&move_toward(w,f,target.x,target.y))return;
         }
 #endif
         if(founder&&travel) {
             target=find_distant_resource(w,f.x,f.y,water);
             if(!target.found&&secondary_urgent)
                 target=find_distant_resource(w,f.x,f.y,!water);
-            if(target.found) move_toward(w,f,target.x,target.y);
+            if(target.found&&move_toward(w,f,target.x,target.y))return;
         }
 #ifdef PG_SCARCITY_EXPLORATION_PROBE
-        else if(!founder&&travel) {
+        if(travel&&(!founder
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+                   ||w.surface_rules
+#endif
+                   )) {
             const auto step=scarcity::explore(w,f);
             if(step.found)move_toward(w,f,step.x,step.y);
         }
@@ -119,8 +123,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
         auto target=water_needed?find_resource(w,f,true):seek_food(w,f,reserve_food);
         if(!target.found&&(water_needed?dependent->hunger:dependent->thirst)>=12)
             target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f,true);
-        if(target.found){
-            move_toward(w,f,target.x,target.y);
+        if(target.found&&move_toward(w,f,target.x,target.y)){
             // One adjacent transport step, no teleport or extra consumption.
             dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
             return;
@@ -128,8 +131,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
 #ifdef PG_SCARCITY_EXPLORATION_PROBE
         // No perceived supply: search unfamiliar terrain together.
         const auto step=scarcity::explore(w,f);
-        if(step.found){
-            move_toward(w,f,step.x,step.y);
+        if(step.found&&move_toward(w,f,step.x,step.y)){
             dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
         }
 #endif
@@ -164,7 +166,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
 #ifdef PG_RESOURCE_MEMORY_PROBE
     if(travel){
         const auto target=resource_memory::prepare(w,f);
-        if(target.found){move_toward(w,f,target.x,target.y);return;}
+        if(target.found&&move_toward(w,f,target.x,target.y))return;
     }
 #endif
     constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
@@ -172,7 +174,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     std::size_t count=0;
     for(int i=0;i<4;++i) {
         const int x=f.x+dx[i],y=f.y+dy[i];
-        if(x>=0&&x<width&&y>=0&&y<height) candidates[count++]=i;
+        if(land_walkable(w,x,y)) candidates[count++]=i;
     }
     if(count) {
         std::uint32_t roll{};

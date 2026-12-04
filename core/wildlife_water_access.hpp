@@ -29,6 +29,9 @@ inline void drinking_excursions(World& w,const Wildlife& wild,Totals& out) noexc
     for(std::size_t step=0;step<w.tiles.size();++step){
         const auto i=static_cast<std::size_t>((step+phase)%w.tiles.size());
         if(wild.developed[i])continue;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+        if(w.surface_rules==physical_surface_rules_id&&w.tiles[i].surface==Surface::ocean)continue;
+#endif
         const auto need=urgent(wild.tiles[i]);
         auto& receiver=w.tiles[i];
         if(receiver.water>=need)continue;
@@ -38,6 +41,9 @@ inline void drinking_excursions(World& w,const Wildlife& wild,Totals& out) noexc
         for(unsigned j=0;j<4&&receiver.water<need;++j){
             const auto donor=neighbors[(j+phase)%4];
             if(donor==i||wild.developed[donor])continue;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+            if(w.surface_rules==physical_surface_rules_id&&w.tiles[donor].surface==Surface::ocean)continue;
+#endif
             out.water_excursion+=draw(receiver,w.tiles[donor],need-receiver.water,
                                       maintenance(wild.tiles[donor]));
         }
