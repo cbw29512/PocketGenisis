@@ -72,6 +72,10 @@ def read_building_events(event_path, world_id, final_tick):
                        "repaired": old["stage"] == "complete" and kind == "Shelter" and condition is not None}
             if not allowed[action]:
                 raise ValueError("Impossible building lifecycle transition")
+            if action == "completed" and builder != old["active_builder"]:
+                raise ValueError("Completion builder differs from active builder")
+            if action == "abandoned" and builder is not None and builder != old["active_builder"]:
+                raise ValueError("Abandonment builder differs from active builder")
             if action == "resumed" and (finished != 0 or not builder):
                 raise ValueError("Invalid building resume")
             if action in ("completed", "abandoned") and finished != tick:
