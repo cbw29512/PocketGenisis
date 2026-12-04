@@ -84,6 +84,23 @@ int main() {
               "pending retirement checkpoint restore failed");
         auto resumed_index=std::move(loaded.history);
         auto resumed_lineage=storage::ReplayLineage::build_verified(sim->state().world,resumed_index);
+        // A structurally valid segment with modified Citizen data must not
+        // alter the resident tail or the external index before it is rejected.
+        auto mismatched=*loaded.pending;
+        mismatched.records.front().citizen.lifespan_years=71;
+        check(history::valid_segment(mismatched),"altered retirement fixture must remain structurally valid");
+        const auto prior_fingerprint=resumed_index.fingerprint();
+        bool mismatch_rejected=false;
+        try {
+            full_engine::finish_pending_retirement(sim,resumed_index,resumed_lineage,disk,mismatched);
+        } catch(const std::runtime_error& error) {
+            mismatch_rejected=std::string(error.what())==
+                "full-engine retirement differs from resident death prefix";
+        }
+        check(mismatch_rejected&&resumed_index.count()==0&&
+              resumed_index.fingerprint()==prior_fingerprint&&sim->state().world.archive_count==5000&&
+              resumed_lineage.validate_full(sim->state().world),
+              "mismatched retirement must fail before altering history or lineage");
         full_engine::finish_pending_retirement(sim,resumed_index,resumed_lineage,disk,*loaded.pending);
         check(resumed_lineage.validate_full(sim->state().world),
               "replayed pending retirement failed full resident audit");
