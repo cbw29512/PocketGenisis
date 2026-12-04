@@ -13,9 +13,11 @@ CATALOG = json.loads((ROOT / "lab/technology_catalog.json").read_text())
 def candidate_probability(age_bps, health, nutrition, motivation):
     base = 500
     health_bps = min(health, 100) * 100
-    nutrition_bps = 6000 + 40 * min(nutrition, 100)
+    nutrition_odds_bps = 9100 + 9 * min(nutrition, 100)
     motivation_bps = 1000 + 90 * min(motivation, 100)
-    return base * age_bps * health_bps * nutrition_bps * motivation_bps / 10000**4
+    pre_nutrition = base * age_bps * health_bps * motivation_bps / 10000**3
+    odds = pre_nutrition / (1000 - pre_nutrition) * nutrition_odds_bps / 10000
+    return 1000 * odds / (1 + odds)
 
 
 class DemographicCalibrationTests(unittest.TestCase):
@@ -53,10 +55,10 @@ class DemographicCalibrationTests(unittest.TestCase):
     def test_candidate_probability_factors(self):
         self.assertAlmostEqual(candidate_probability(10000, 100, 100, 100), 500)
         self.assertAlmostEqual(candidate_probability(10000, 50, 100, 100), 250)
-        self.assertAlmostEqual(candidate_probability(10000, 100, 0, 100), 300)
+        self.assertAlmostEqual(candidate_probability(10000, 100, 0, 100), 476)
         self.assertAlmostEqual(candidate_probability(10000, 100, 100, 0), 50)
-        self.assertAlmostEqual(candidate_probability(1500, 100, 100, 100), 75)
-        self.assertAlmostEqual(candidate_probability(100, 100, 100, 100), 5)
+        self.assertAlmostEqual(candidate_probability(3500, 100, 100, 100), 175)
+        self.assertAlmostEqual(candidate_probability(1000, 100, 100, 100), 50)
 
     def test_age_curve_matches_code(self):
         expected = [tuple(item) for item in REFERENCE["candidate_model"]["pair_age_factor_bps"]]
