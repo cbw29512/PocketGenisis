@@ -2,7 +2,7 @@
 #include "world.hpp"
 
 namespace genesis {
-inline bool land_walkable(const World& world,int x,int y) noexcept {
+inline bool land_walkable([[maybe_unused]] const World& world,int x,int y) noexcept {
     if(x<0||x>=width||y<0||y>=height)return false;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(world.surface_rules) {
