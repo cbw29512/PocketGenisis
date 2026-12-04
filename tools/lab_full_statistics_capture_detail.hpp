@@ -89,4 +89,3 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
     }
 }
 }
-}
