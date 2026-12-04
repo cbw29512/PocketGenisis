@@ -22,7 +22,7 @@ inline void spectrum_csv_text(std::ostream& out,std::string_view value) {
     for(const char c:value){if(c=='"')out<<'"';out<<c;}
     out<<'"';
 }
-inline void write_spectrum_catalog(std::ostream& out) {
+inline void write_spectrum_catalog(std::ostream& out,bool active_policy=false) {
     using E=event_spectrum::Effect;
     out<<"catalog_version,face,title,band,probability_ppm,proposal_status,active_in_engine,"
          "candidate_duration_years,food_percent,water_percent,wood_percent,fish_births_percent,"
@@ -34,7 +34,7 @@ inline void write_spectrum_catalog(std::ostream& out) {
         spectrum_csv_text(out,event_spectrum::title(face));
         out<<','<<spectrum_band_name(event_spectrum::band(face))<<",1000,"
            <<(m.effect==E::reserved?"reserved":m.effect==E::neutral?"neutral":"mapped_candidate")
-           <<",0,"<<m.duration_years<<','<<m.rates.food<<','<<m.rates.water<<','
+           <<','<<(active_policy&&m.effect!=E::reserved?1:0)<<','<<m.duration_years<<','<<m.rates.food<<','<<m.rates.water<<','
            <<m.rates.wood<<','<<m.rates.fish_births<<','<<m.rates.wild_births<<','
            <<m.rates.disease_exposure<<','<<m.rates.winter_forage<<','
            <<m.rates.summer_evaporation<<','<<m.rates.livestock_births<<'\n';
