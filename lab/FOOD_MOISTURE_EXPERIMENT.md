@@ -55,22 +55,25 @@ The current full-engine matched-world workflow completed 25 years for requested
 seeds 1, 2, 5 and 42, with annual checkpoint reloads. Cumulative fish catches
 at year 25 were:
 
-| Seed | Control catches | Moisture-candidate catches | Control living | Candidate living |
-|---:|---:|---:|---:|---:|
-| 1 | 75 | 32 | 2 | 2 |
-| 2 | 17 | 12 | 3 | 2 |
-| 5 | 16 | 14 | 2 | 2 |
-| 42 | 201 | 215 | 2 | 2 |
+| Seed | Control catches | Candidate catches | Control mortal descendants | Candidate mortal descendants | Control total Pixels | Candidate total Pixels |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 75 | 32 | 2 | 2 | 4 | 4 |
+| 2 | 17 | 12 | 3 | 2 | 5 | 4 |
+| 5 | 16 | 14 | 2 | 2 | 4 | 4 |
+| 42 | 201 | 215 | 2 | 2 | 4 | 4 |
 
-All eight year-25 outcomes reported zero starvation deaths and zero dehydration
-deaths; all four matched-world jobs passed annual checkpoint restoration. The
-candidate did not consistently increase fishing: it caught fewer fish in seeds
-1, 2 and 5, and more in seed 42. Fish catches are behavior/exposure evidence,
-not a direct measurement of moisture relief or proof of improved survival.
-Populations remained very small (two or three living Pixels), so these four
-worlds are functional regression evidence, not sufficient population or
-dehydration calibration. Keep the moisture rule isolated and opt-in pending
-broader multi-seed and longer-horizon review.
+The two immortal Founders are separate from `living_mortals`; total Pixels
+equals mortal descendants plus those two Founders. The evidence logger now
+prints both counts and labels adult descendants separately. All eight year-25
+outcomes reported zero starvation deaths and zero dehydration deaths; all four
+matched-world jobs passed annual checkpoint restoration. The candidate did not
+consistently increase fishing: it caught fewer fish in seeds 1, 2 and 5, and
+more in seed 42. Fish catches are behavior/exposure evidence, not a direct
+measurement of moisture relief or proof of improved survival. Total populations
+remained very small (four or five Pixels), so these four worlds are functional
+regression evidence, not sufficient population or dehydration calibration.
+Keep the moisture rule isolated and opt-in pending broader multi-seed and
+longer-horizon review.
 
 ## 2026-12-04 — Potable-water safety gate
 Raw river, lake and pond-like Surface::lake inventory is not automatically
