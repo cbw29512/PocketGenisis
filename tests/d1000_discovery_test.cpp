@@ -63,7 +63,11 @@ int main() {
         check(s.attempts==5&&s.successes==5&&s.material_wood==10&&s.material_stone==5,"accounting");
         auto& learner=w->descendants[1];
         learner.id=4;learner.health=100;learner.birth_tick=1;learner.parent1=1;learner.parent2=2;
-        learner.x=a.x;learner.y=a.y;learner.action=Action::idle;
+        // Adjacent to the Founder, but not co-located with the existing
+        // researcher: the learner must open a separate community to exercise
+        // Founder-archive teaching rather than inherit community knowledge.
+        learner.x=static_cast<std::uint16_t>(a.x+1);learner.y=a.y;
+        learner.action=Action::idle;
         w->descendant_count=2;
         const auto taught=teach(*w,s);
         check(taught.kind==EventKind::taught&&taught.founder==4,"local mortal teaching");
