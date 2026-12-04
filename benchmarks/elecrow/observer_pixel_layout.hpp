@@ -72,6 +72,23 @@ public:
         for(std::size_t i=0;i<count;++i)hash_resident(world.descendants[i]);
     }
 
+    // Add actual construction state in one site-count pass, not one
+    // site scan per map tile. The resulting signature stays in tile_state_.
+    void build(const integrated::State& state) noexcept {
+        build(state.world);
+        constexpr std::uint64_t prime=1099511628211ULL;
+        for(unsigned slot=0;slot<construction::site_count;++slot) {
+            const auto& site=state.sites.sites[slot];
+            if(site.stage==construction::Stage::empty||site.tile>=tile_count)continue;
+            auto& hash=tile_state_[site.tile];
+            hash^=UINT64_C(0x5354525543545552);hash*=prime;
+            hash^=slot;hash*=prime;
+            hash^=static_cast<std::uint8_t>(construction::kind_at(slot));hash*=prime;
+            hash^=static_cast<std::uint8_t>(site.stage);hash*=prime;
+            hash^=site.work;hash*=prime;
+        }
+    }
+
     std::uint64_t tile_signature(std::size_t tile) const noexcept {
         return tile<tile_count?tile_state_[tile]:0;
     }

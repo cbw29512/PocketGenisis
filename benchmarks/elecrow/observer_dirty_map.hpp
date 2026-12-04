@@ -20,14 +20,6 @@ class MapPainter {
         const auto residents=layout.tile_signature(tile);
         hash=mix(hash,static_cast<std::uint32_t>(residents));
         hash=mix(hash,static_cast<std::uint32_t>(residents>>32));
-        const int slot=structure_slot_at(s,tile);
-        hash=mix(hash,static_cast<std::uint32_t>(slot+1));
-        if(slot>=0) {
-            const auto& site=s.sites.sites[unsigned(slot)];
-            hash=mix(hash,static_cast<std::uint32_t>(construction::kind_at(unsigned(slot))));
-            hash=mix(hash,static_cast<std::uint32_t>(site.stage));
-            hash=mix(hash,site.work);
-        }
         return hash;
     }
 public:

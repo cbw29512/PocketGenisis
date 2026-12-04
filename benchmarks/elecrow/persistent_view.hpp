@@ -75,7 +75,7 @@ public:
             if(force||overview_was_open_||(citizen_was_open_&&!inspection_.citizen_open()))map_.invalidate();
             // Layout is derived once per rendered frame. It allocates no
             // world state and consumes no simulation RNG.
-            pixel_layout_.build(state.world);
+            pixel_layout_.build(state);
             map_.draw(lcd_,state,pixel_layout_);
             inspection_.draw_overlay(lcd_,state,pixel_layout_);
         }
