@@ -4,14 +4,14 @@
 #include <array>
 #include <memory>
 #include <sys/statvfs.h>
+#include <vector>
 
 namespace genesis::storage::lab_full_history {
 inline std::uint64_t scratch_bytes(std::uint64_t next_id) {
     if(next_id<3)throw std::runtime_error("invalid full-lab history identity bound");
     const auto rows=next_id-3,size=static_cast<std::uint64_t>(disk_row_size());
     const auto maximum=static_cast<std::uint64_t>(std::numeric_limits<off_t>::max());
-    if(rows&&size>maximum/rows)
-        throw std::runtime_error("full-lab history scratch offset exhausted");
+    if(rows&&size>maximum/rows)throw std::runtime_error("full-lab history scratch offset exhausted");
     return rows*size;
 }
 inline void require_scratch_space(const std::string& directory,std::uint64_t next_id) {
@@ -23,18 +23,22 @@ inline void require_scratch_space(const std::string& directory,std::uint64_t nex
     if(block&&available>std::numeric_limits<std::uint64_t>::max()/block)
         throw std::runtime_error("full-lab history free-space value overflow");
     const auto free_bytes=available*block,needed=scratch_bytes(next_id);
-    if(needed>std::numeric_limits<std::uint64_t>::max()-block||
-       free_bytes<needed+block)
+    if(needed>std::numeric_limits<std::uint64_t>::max()-block||free_bytes<needed+block)
         throw std::runtime_error("insufficient storage for full-lab history validation");
 }
 
 class DiskIndex {
+    struct PrefixState {
+        std::uint64_t count{},fingerprint{};
+        std::array<std::uint64_t,6> causes{};
+    };
     std::unique_ptr<Fd> fd_;
     std::uint64_t seed_{},count_{},next_id_{},profile_identity_{};
     std::uint64_t fingerprint_{UINT64_C(14695981039346656037)};
     DeathRecord last_{};
     mutable DeathRecord lookup_{};
     std::array<std::uint64_t,6> causes_{};
+    std::vector<PrefixState> prefixes_;
     DiskIndex()=default;
 
     void hash_record(const DeathRecord& death) {
@@ -45,6 +49,9 @@ class DiskIndex {
             fingerprint_^=byte;
             fingerprint_*=UINT64_C(1099511628211);
         }
+    }
+    void save_prefix_state() {
+        prefixes_.push_back({count_,fingerprint_,causes_});
     }
 public:
     DiskIndex(const DiskIndex&)=delete;
@@ -68,6 +75,7 @@ public:
         if(::unlink(temporary.c_str())!=0)throw io_error("unlink full-lab history scratch index");
         if(::ftruncate(index.fd_->value,static_cast<off_t>(scratch_bytes(next_id)))!=0)
             throw io_error("size full-lab history scratch index");
+        index.save_prefix_state();
         while(index.count_<prefix) {
             auto segment=load_segment(directory,seed,index.count_,profile_identity);
             if(segment.records.size()>prefix-index.count_)
@@ -107,11 +115,18 @@ public:
         for(const auto& death:segment.records) {
             hash_record(death);
             ++causes_[static_cast<unsigned>(death.cause)-1];
-            last_=death;
-            ++count_;
+            last_=death;++count_;
         }
+        save_prefix_state();
     }
 
+    bool matches_prefix(std::uint64_t count,std::uint64_t fingerprint,
+                        const std::array<std::uint64_t,6>& causes) const noexcept {
+        const auto found=std::lower_bound(prefixes_.begin(),prefixes_.end(),count,
+            [](const PrefixState& row,std::uint64_t key){return row.count<key;});
+        return found!=prefixes_.end()&&found->count==count&&
+            found->fingerprint==fingerprint&&found->causes==causes;
+    }
     std::uint64_t seed() const noexcept{return seed_;}
     std::uint64_t count() const noexcept{return count_;}
     std::uint64_t next_id() const noexcept{return next_id_;}
