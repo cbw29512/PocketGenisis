@@ -58,7 +58,7 @@ class HostArchiveCheckpoint {
         auto pending=lab_full_history::load_segment(directory_,snapshot.context.seed,
                                                      prefix,profile_identity());
         const auto& world=snapshot.state->world;
-        if(pending.records.size()!=lab_full_history::segment_capacity||
+        if(pending.records.empty()||pending.records.size()>lab_full_history::segment_capacity||
            pending.records.size()>world.archive_count)
             throw std::runtime_error("pending full-lab retirement exceeds resident archive");
         lab_full_history::Segment expected{profile_identity(),world.seed,prefix,{}};
@@ -94,6 +94,21 @@ public:
         const auto header=inspect(stored.bytes);
         if(header.history.requested_seed!=requested_seed||header.context.cadence!=cadence)
             throw std::runtime_error("full archive checkpoint request mismatch");
+        auto history=lab_full_history::DiskIndex::load(directory_,header.context.seed,
+            header.history.count,header.history.next_id,profile_identity());
+        auto snapshot=decode(stored.bytes,history);
+        require_context(*snapshot,requested_seed,cadence);
+        auto pending=pending_segment(*snapshot,history);
+        return {std::move(snapshot),std::move(history),std::move(pending)};
+    }
+    // Explicit recovery only. The caller must decide whether to resume from
+    // the older committed state; load() never silently falls back.
+    Loaded load_previous(std::uint64_t requested_seed,std::uint64_t cadence) const {
+        const auto stored=read_file(previous_path(),lab_full_checkpoint::limit);
+        if(stored.missing)throw std::runtime_error("previous full archive checkpoint missing");
+        const auto header=inspect(stored.bytes);
+        if(header.history.requested_seed!=requested_seed||header.context.cadence!=cadence)
+            throw std::runtime_error("previous full archive checkpoint request mismatch");
         auto history=lab_full_history::DiskIndex::load(directory_,header.context.seed,
             header.history.count,header.history.next_id,profile_identity());
         auto snapshot=decode(stored.bytes,history);
