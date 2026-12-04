@@ -35,7 +35,7 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     io.field(c.carried.food_until);io.field(c.carried.food);io.field(c.carried.water);
     io.field(c.fatigue);io.field(c.rest_intent);io.field(c.reproductive_drive);
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
-    io.field(c.last_conception_tick);io.field(c.nutrition_condition);
+    io.field(c.last_reproductive_draw_tick);io.field(c.nutrition_condition);
 #endif
     io.field(c.farming_lessons);io.field(c.maintenance_learned);io.field(c.action);
     io.field(c.parent1);io.field(c.parent2);io.field(c.birth_tick);
