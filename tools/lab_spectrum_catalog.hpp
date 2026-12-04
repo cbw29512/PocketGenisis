@@ -1,5 +1,5 @@
 #pragma once
-#include "../core/world_event_spectrum_effects.hpp"
+#include "../core/world_event_spectrum_cache.hpp"
 #include <ostream>
 #include <string_view>
 
@@ -27,7 +27,7 @@ inline void write_spectrum_catalog(std::ostream& out,bool active_policy=false) {
     out<<"catalog_version,face,title,band,probability_ppm,proposal_status,active_in_engine,"
          "candidate_duration_years,food_percent,water_percent,wood_percent,fish_births_percent,"
          "wild_births_percent,disease_exposure_percent,winter_forage_percent,"
-         "summer_evaporation_percent,livestock_births_percent\n";
+         "summer_evaporation_percent,livestock_births_percent,effect_policy_version\n";
     for(unsigned face=1;face<=1000;++face) {
         const auto m=event_spectrum::modifier(face);
         out<<event_spectrum::title_catalog_version<<','<<face<<',';
@@ -37,7 +37,7 @@ inline void write_spectrum_catalog(std::ostream& out,bool active_policy=false) {
            <<','<<(active_policy&&m.effect!=E::reserved?1:0)<<','<<m.duration_years<<','<<m.rates.food<<','<<m.rates.water<<','
            <<m.rates.wood<<','<<m.rates.fish_births<<','<<m.rates.wild_births<<','
            <<m.rates.disease_exposure<<','<<m.rates.winter_forage<<','
-           <<m.rates.summer_evaporation<<','<<m.rates.livestock_births<<'\n';
+           <<m.rates.summer_evaporation<<','<<m.rates.livestock_births<<','<<event_spectrum::rules_version<<'\n';
     }
 }
 }
