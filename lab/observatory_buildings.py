@@ -80,5 +80,13 @@ def building_history(event_path, sample_path, world_id, final_tick):
                 sample["work"]["required"] != history["required"] or
                 (sample["stage"] != "building" and sample["work"]["completed"] != history["work"])):
             raise ValueError("Final building sample conflicts with lifecycle events")
+        if sample["active_builder_id"] != (str(history["active_builder"]) if history["active_builder"] else None):
+            raise ValueError("Final active builder conflicts with lifecycle events")
+        if history["last_repair_tick"] is not None:
+            if (sample["last_repair_tick"] != str(history["last_repair_tick"]) or
+                    sample["last_repairer_id"] != str(history["last_repairer"])):
+                raise ValueError("Final repair provenance conflicts with lifecycle events")
+        elif sample["last_repair_tick"] not in (None, "0") or sample["last_repairer_id"] is not None:
+            raise ValueError("Final repair sample has no matching repair event")
         sample["contributor_ids"] = sorted(history["contributors"], key=int)
     return sorted(final_rows.values(), key=lambda b: int(b["started_tick"])), events
