@@ -82,6 +82,9 @@ class SnapshotTest(unittest.TestCase):
         self.assertIsNone(actual["economy"]["mortal_farm_tasks"])
         self.assertEqual(len(actual["hall_of_fame"]), 3)
         self.assertEqual(actual["buildings"][0]["building_id"], f"{WORLD_ID}:building:100")
+        self.assertEqual(actual["summary"]["construction_sites"]["total"], 1)
+        self.assertEqual(actual["summary"]["construction_sites"]["by_stage"]["complete"], 1)
+        self.assertEqual(actual["summary"]["construction_sites"]["by_kind"]["Shelter"], 1)
         self.assertEqual(actual["buildings"][0]["condition_percent"], 90)
         self.assertEqual(actual["buildings"][0]["contributor_ids"], ["1", "3"])
         self.assertEqual(len(actual["building_events"]), 5)
@@ -135,6 +138,7 @@ class SnapshotTest(unittest.TestCase):
         snapshot = self.build()
         self.assertEqual(snapshot["buildings"], [])
         self.assertEqual(snapshot["building_events"], [])
+        self.assertEqual(snapshot["summary"]["construction_sites"]["total"], 0)
 
     def test_reject_different_world(self):
         snapshot = self.build()
