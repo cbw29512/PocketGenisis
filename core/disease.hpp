@@ -4,7 +4,7 @@
 #include "crowding.hpp"
 #include "spatial_lookup.hpp"
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
-#include "annual_world_event.hpp"
+#include "annual_world_policy.hpp"
 #endif
 #include <algorithm>
 #include <cstdlib>
@@ -118,7 +118,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
     // Derive once per relevant pulse, not per citizen or strain. Normal
     // pulses with no infectious source or introduction opportunity skip it.
     const auto exposure_percent=has_any||w.tick%3600==0?
-        annual_world::rates_at(w.seed,w.tick).disease_exposure:100u;
+        annual_policy::rates_at(w.seed,w.tick).disease_exposure:100u;
 #else
     constexpr unsigned exposure_percent=100;
 #endif
