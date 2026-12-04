@@ -45,12 +45,12 @@ int main(){
         check(a::window_open(seed,c,w.tick),"window start");
         const auto full=a::odds(c,other,w.tick);
         check(full.base==500&&full.fertility==10000&&full.health_bps==10000&&
-              full.nutrition_bps==10000&&full.motivation_bps==10000&&full.effective==500,
+              full.nutrition_odds_bps==10000&&full.motivation_bps==10000&&full.effective==500,
               "equal 50 percent peak baseline");
         auto stressed=c;stressed.health=50;
         check(a::odds(stressed,other,w.tick).effective==250,"health halves conception odds");
         stressed=c;stressed.nutrition_condition=0;
-        check(a::odds(stressed,other,w.tick).nutrition_bps==6000&&
+        check(a::odds(stressed,other,w.tick).nutrition_odds_bps==6000&&
               a::odds(stressed,other,w.tick).effective==300,"chronic malnutrition reduces conception odds");
         stressed=c;stressed.reproductive_drive=0;
         check(a::odds(stressed,other,w.tick).effective==275,"motivation is separate from biology");
