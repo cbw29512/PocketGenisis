@@ -26,7 +26,7 @@ int main(){
         check(s.touch(420,264)&&s.death_page==1,"newer records");
         s.sync_deaths(1);check(!s.death_page,"clamp shrinking record count");
         check(s.touch(402,376)&&s.page==StatsPage::progress,"progress tab");
-        check(s.touch(520,376)&&s.page==StatsPage::settings,"settings tab");
+        check(s.touch(620,376)&&s.page==StatsPage::settings,"settings tab after Garden tab");
         check(s.touch(48,198)&&s.brightness==64,"dim");
         check(!s.touch(216,198)&&!s.touch(48,242),"brightness bounds");
         check(s.touch(232,198)&&s.brightness==128,"normal");
