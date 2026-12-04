@@ -9,7 +9,7 @@
 using namespace genesis;
 namespace archive=storage::lab_full_archive_checkpoint;
 namespace history=storage::lab_full_history;
-namespace full_engine=genesis::full_engine::full_engine;
+namespace full_engine=::genesis::lab::full_engine;
 
 static void check(bool ok,const char* message) {
     if(!ok)throw std::runtime_error(message);
