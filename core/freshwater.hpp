@@ -95,11 +95,7 @@ inline unsigned support(const World& w,const State& s,std::size_t i,bool cold,
                                   ),forage);
 }
 inline void migrate(const World& w,State& s,bool cold,
-                    const hydrology::State* network=nullptr
-#ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
-                  ,const annual_world::Rates* spectrum_rates=nullptr
-#endif
-                  ) noexcept {
+                    const hydrology::State* network=nullptr) noexcept {
 #ifdef PG_AQUATIC_HABITAT_PROBE
     const regional_weather::Cache weather{w.seed};
 #endif
@@ -152,7 +148,11 @@ inline void migrate(const World& w,State& s,bool cold,
     }
 }
 inline void pulse(const World& w,State& s,bool balanced=false,
-                  const hydrology::State* network=nullptr) noexcept {
+                  const hydrology::State* network=nullptr
+#ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
+                  ,const annual_world::Rates* spectrum_rates=nullptr
+#endif
+                  ) noexcept {
     constexpr std::uint64_t feeding=600,breeding=3600;
     if(!w.tick||w.tick%feeding||w.tick<=s.last_pulse) return;
     s.last_pulse=w.tick;
