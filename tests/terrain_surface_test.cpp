@@ -117,6 +117,8 @@ int main() {
             body_min=std::min(body_min,bodies);body_max=std::max(body_max,bodies);
             ocean_total+=ocean;water_total+=water;river_total+=river;lake_total+=lake;body_total+=bodies;
         }
+        check(water_min>0&&water_max<tile_count&&river_min>0&&lake_min>0&&body_min>0,
+              "seeded maps retain land, ocean, river and lake features");
         std::cout<<"SURFACE_SEEDS count=32 sea_level=96..112 ocean_min="
                  <<ocean_min<<" max="<<ocean_max<<" mean="<<(ocean_total/32)
                  <<" total_water_min="<<water_min<<" max="<<water_max<<" mean="<<(water_total/32)
