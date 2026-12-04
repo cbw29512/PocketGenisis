@@ -9,7 +9,7 @@
 #include <stdexcept>
 using namespace genesis;
 namespace codec=storage::integrated_checkpoint;
-static_assert(codec::version==3,"physical surface and freshwater shoreline checkpoint identity");
+static_assert(codec::version==2,"physical surface candidate checkpoint identity");
 static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 static std::uint64_t digest(const std::vector<std::uint8_t>& bytes) noexcept {
     std::uint64_t hash=14695981039346656037ull;
