@@ -1,4 +1,5 @@
 #define PG_D1000_RESEARCH_PROBE
+#define PG_GARDEN_SANCTUARY_PROBE
 #include "../core/discovery.hpp"
 #include <iostream>
 #include <memory>
