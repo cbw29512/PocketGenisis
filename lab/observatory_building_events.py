@@ -52,10 +52,11 @@ def read_building_events(event_path, world_id, final_tick):
             old = {"kind": kind, "slot": slot, "tile": tile, "x": x, "y": y,
                    "started": started, "stage": "building", "work": work,
                    "required": required, "finished": None, "last_event": 0,
-                   "contributors": set()}
+                   "active_builder": builder, "last_repair_tick": None,
+                   "last_repairer": None, "contributors": set()}
             state[key] = old
         else:
-            if not old or (old["kind"], old["tile"], old["x"], old["y"], old["started"]) != (kind, tile, x, y, started):
+            if not old or (old["kind"], old["slot"], old["tile"], old["x"], old["y"], old["started"]) != (kind, slot, tile, x, y, started):
                 raise ValueError("Building event references an unknown or changed identity")
             if tick <= old["last_event"] or work < old["work"] or required != old["required"]:
                 raise ValueError("Building event chronology or work regressed")
@@ -73,6 +74,12 @@ def read_building_events(event_path, world_id, final_tick):
                 raise ValueError("Repair event lacks completed shelter provenance")
             old["stage"], old["work"] = stage, work
             old["finished"] = finished or None
+            if action == "resumed":
+                old["active_builder"] = builder
+            elif action in ("completed", "abandoned"):
+                old["active_builder"] = None
+            elif action == "repaired":
+                old["last_repair_tick"], old["last_repairer"] = tick, repairer
         if action in ("started", "resumed", "completed") and not builder:
             raise ValueError("Construction work lacks a builder")
         if action == "repaired" and (builder or not repairer):
