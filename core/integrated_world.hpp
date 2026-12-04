@@ -256,6 +256,14 @@ public:
         if(ready_) s.laws=world_step::persistable_laws(0);
         return ready_;
     }
+    // Bind the experiment cadence before the first tick so the initial world
+    // can be checkpointed without advancing RNG or simulation state.
+    bool configure_cadence(std::uint64_t cadence) noexcept {
+        if(!ready_||!cadence||state_.world.tick||state_.cadence||external_history_)return false;
+        state_.cadence=cadence;
+        state_.laws=world_step::persistable_laws(cadence);
+        return world_step::compatible_persistable_laws(state_.laws,cadence)&&valid(state_);
+    }
     // Restore only into a fresh owner after full decoded-state validation.
     // Never regenerate terrain, reset a ready world or re-seed its streams.
     bool restore(const State& s,const Observation& o) noexcept {
