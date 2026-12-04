@@ -1,0 +1,20 @@
+name: Demographic evidence
+on:
+  pull_request:
+    paths:
+      - 'lab/age_exposure.py'
+      - 'lab/test_age_exposure.py'
+      - 'lab/report_demographics.py'
+      - 'lab/demographic_cohorts.py'
+      - 'lab/longevity_statistics.py'
+      - 'lab/test_report_demographics.py'
+      - '.github/workflows/demographic-evidence.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate age exposure and aligned demographic reporting
+        run: python3 -m unittest -v lab.test_age_exposure lab.test_report_demographics

@@ -1,4 +1,7 @@
 #pragma once
+#if defined(PG_WORLD_EVENT_SPECTRUM_PROBE) && !defined(PG_ANNUAL_WORLD_EVENT_PROBE)
+#error "Spectrum fixture requires annual world rate contract"
+#endif
 #ifndef PG_LIVESTOCK_PROBE
 #error "Livestock requires its isolated probe profile"
 #endif
@@ -128,7 +131,11 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
     return choice.task;
 }
 inline void pulse(World& w,const construction::State& sites,State& s,
-                  wildlife::Cadence cadence=wildlife::original_cadence,bool winter_reserve=false) noexcept {
+                  wildlife::Cadence cadence=wildlife::original_cadence,bool winter_reserve=false
+#ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
+                  ,const annual_world::Rates* spectrum_rates=nullptr
+#endif
+                  ) noexcept {
     if(!wildlife::valid_cadence(cadence)||!w.tick||w.tick%cadence.feeding||
        w.tick<=s.last_pulse||!ready_pen(w,sites)) return;
     auto& stock=w.tiles[sites.sites[construction::enclosure].tile];
@@ -141,7 +148,11 @@ inline void pulse(World& w,const construction::State& sites,State& s,
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     // Only look up annual rates at real breeding opportunities with a herd.
     const auto birth_percent=breeding&&population(s)?
+#ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
+        (spectrum_rates?spectrum_rates->livestock_births:annual_world::rates_at(w.seed,w.tick).livestock_births):100u;
+#else
         annual_world::rates_at(w.seed,w.tick).livestock_births:100u;
+#endif
 #endif
     for(auto& g:s.groups) {
         // Existing wildlife graze debits food and water, no new resource system.

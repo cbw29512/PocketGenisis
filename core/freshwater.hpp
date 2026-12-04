@@ -1,4 +1,7 @@
 #pragma once
+#if defined(PG_WORLD_EVENT_SPECTRUM_PROBE) && !defined(PG_ANNUAL_WORLD_EVENT_PROBE)
+#error "Spectrum fixture requires annual world rate contract"
+#endif
 #include "wildlife.hpp"
 #include "hydrology.hpp"
 #ifdef PG_AQUATIC_HABITAT_PROBE
@@ -145,7 +148,11 @@ inline void migrate(const World& w,State& s,bool cold,
     }
 }
 inline void pulse(const World& w,State& s,bool balanced=false,
-                  const hydrology::State* network=nullptr) noexcept {
+                  const hydrology::State* network=nullptr
+#ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
+                  ,const annual_world::Rates* spectrum_rates=nullptr
+#endif
+                  ) noexcept {
     constexpr std::uint64_t feeding=600,breeding=3600;
     if(!w.tick||w.tick%feeding||w.tick<=s.last_pulse) return;
     s.last_pulse=w.tick;
@@ -161,7 +168,11 @@ inline void pulse(const World& w,State& s,bool balanced=false,
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     // Recruitment modifiers are needed only on actual breeding pulses.
     const auto annual_birth_percent=!cold&&w.tick%breeding==0?
+#ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
+        (spectrum_rates?spectrum_rates->fish_births:annual_world::rates_at(w.seed,w.tick).fish_births):100u;
+#else
         annual_world::rates_at(w.seed,w.tick).fish_births:100u;
+#endif
 #endif
     for(std::size_t i=0;i<s.cells.size();++i) {
         auto& c=s.cells[i];if(!c.habitat) continue;

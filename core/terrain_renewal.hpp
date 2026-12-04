@@ -11,6 +11,10 @@
 #endif
 #include "livestock_integration.hpp"
 
+#if defined(PG_WORLD_EVENT_SPECTRUM_PROBE) && !defined(PG_ANNUAL_WORLD_EVENT_PROBE)
+#error "Spectrum fixture requires the existing annual world rate contract"
+#endif
+
 #if defined(PG_WINTER_FORAGE_PROBE) && defined(PG_LUSH_FOUNDING_PROBE)
 #error "Lush rooted browse replaces winter human-edible forage"
 #endif
@@ -26,6 +30,10 @@ struct Policy {
 #endif
 #ifdef PG_DIFFUSE_LAND_WATER_PROBE
     const hydrology::State* drainage=nullptr;
+#endif
+#ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
+    // Explicit disposable fixture input; production never enables this probe.
+    const annual_world::Rates* spectrum_rates=nullptr;
 #endif
 };
  #ifdef PG_HABITAT_ECOLOGY_PROBE
@@ -56,7 +64,12 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
         regional_weather::rates[static_cast<unsigned>(policy.weather->at(tick,i))]:
         regional_weather::rates[0];
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+#ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
+    const auto annual=policy.spectrum_rates?*policy.spectrum_rates:
+        (policy.weather?policy.weather->annual_rates(tick):annual_world::Rates{});
+#else
     const auto annual=policy.weather?policy.weather->annual_rates(tick):annual_world::Rates{};
+#endif
     const auto annual_percent=annual.food,water_percent=annual.water,wood_percent=annual.wood;
 #else
     constexpr unsigned annual_percent=100,water_percent=100,wood_percent=100;
