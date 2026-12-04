@@ -2,17 +2,21 @@
 #include "terrain_surface.hpp"
 
 namespace genesis::terrain_surface {
-inline bool generate(State& out,const terrain_probe::State& terrain,
-                     const hydrology::State& drainage,std::uint8_t sea_level) noexcept {
+inline bool generate(World& world,const terrain_probe::State& terrain,
+                     const hydrology::State& drainage) noexcept {
     if(!terrain_probe::valid(terrain)||!hydrology::valid(drainage,terrain))return false;
-    out.cells.fill(Cell{});
-    out.sea_level=sea_level;out.rules=rules_id;
+    world.sea_level=sea_level_for_seed(world.seed);
+    world.surface_rules=rules_id;
+    for(auto& tile:world.tiles) {
+        tile.surface=Surface::land;
+        tile.water_body_id=no_water_body;
+    }
     std::array<std::uint16_t,tile_count> queue{};
     std::size_t head=0,tail=0;
     const auto enqueue_ocean=[&](std::size_t tile) noexcept {
-        if(terrain.cells[tile].elevation>sea_level||
-           out.cells[tile].kind==Kind::ocean)return;
-        out.cells[tile].kind=Kind::ocean;
+        if(terrain.cells[tile].elevation>world.sea_level||
+           world.tiles[tile].surface==Surface::ocean)return;
+        world.tiles[tile].surface=Surface::ocean;
         queue[tail++]=static_cast<std::uint16_t>(tile);
     };
     for(unsigned x=0;x<width;++x) {
@@ -28,49 +32,42 @@ inline bool generate(State& out,const terrain_probe::State& terrain,
         hydrology::neighbors(tile,[&](std::size_t next){enqueue_ocean(next);});
     }
     for(std::size_t i=0;i<tile_count;++i) {
-        auto& cell=out.cells[i];
-        if(cell.kind==Kind::ocean)continue;
-        if(hydrology::lake(drainage.cells[i]))cell.kind=Kind::lake;
-        else if(hydrology::wet(drainage.cells[i]))cell.kind=Kind::river;
+        auto& tile=world.tiles[i];
+        if(tile.surface==Surface::ocean)continue;
+        if(hydrology::lake(drainage.cells[i]))tile.surface=Surface::lake;
+        else if(hydrology::wet(drainage.cells[i]))tile.surface=Surface::river;
     }
     std::array<std::uint8_t,tile_count> visited{};
     head=tail=0;
     std::uint16_t body=0;
     for(std::size_t i=0;i<tile_count;++i) {
-        if(!water(out.cells[i].kind)||visited[i])continue;
-        if(body==tile_count)return false;
+        if(!water(world.tiles[i].surface)||visited[i])continue;
         ++body;head=tail=0;queue[tail++]=static_cast<std::uint16_t>(i);
         visited[i]=1;
         while(head<tail) {
             const auto tile=queue[head++];
-            out.cells[tile].water_body_id=body;
+            world.tiles[tile].water_body_id=body;
             hydrology::neighbors(tile,[&](std::size_t next){
-                if(water(out.cells[next].kind)&&!visited[next]) {
+                if(water(world.tiles[next].surface)&&!visited[next]) {
                     visited[next]=1;
                     queue[tail++]=static_cast<std::uint16_t>(next);
                 }
             });
         }
     }
-    // Validation is an explicit caller step; do not nest its 18 KiB scratch
-    // arrays on top of generation's bounded queue/visited buffers.
     return true;
 }
 
-inline bool generate_seeded(State& out,const terrain_probe::State& terrain,
-                            const hydrology::State& drainage,std::uint64_t seed) noexcept {
-    return generate(out,terrain,drainage,sea_level_for_seed(seed));
-}
-
-inline bool valid(const State& state,const terrain_probe::State& terrain,
+inline bool valid(const World& world,const terrain_probe::State& terrain,
                   const hydrology::State& drainage) noexcept {
-    if(state.rules!=rules_id||!terrain_probe::valid(terrain)||
-       !hydrology::valid(drainage,terrain))return false;
+    if(world.surface_rules!=rules_id||
+       world.sea_level!=sea_level_for_seed(world.seed)||
+       !terrain_probe::valid(terrain)||!hydrology::valid(drainage,terrain))return false;
     std::array<std::uint8_t,tile_count> visited{};
     std::array<std::uint16_t,tile_count> queue{};
     std::size_t head=0,tail=0;
     const auto enqueue_ocean=[&](std::size_t tile) noexcept {
-        if(terrain.cells[tile].elevation>state.sea_level||visited[tile])return;
+        if(terrain.cells[tile].elevation>world.sea_level||visited[tile])return;
         visited[tile]=1;queue[tail++]=static_cast<std::uint16_t>(tile);
     };
     for(unsigned x=0;x<width;++x) {
@@ -86,26 +83,26 @@ inline bool valid(const State& state,const terrain_probe::State& terrain,
         hydrology::neighbors(tile,[&](std::size_t next){enqueue_ocean(next);});
     }
     for(std::size_t i=0;i<tile_count;++i) {
-        const auto expected=visited[i]?Kind::ocean:
-            hydrology::lake(drainage.cells[i])?Kind::lake:
-            hydrology::wet(drainage.cells[i])?Kind::river:Kind::land;
-        if(state.cells[i].kind!=expected||
-           (water(expected)?!state.cells[i].water_body_id:
-                            state.cells[i].water_body_id!=no_water_body))return false;
+        const auto expected=visited[i]?Surface::ocean:
+            hydrology::lake(drainage.cells[i])?Surface::lake:
+            hydrology::wet(drainage.cells[i])?Surface::river:Surface::land;
+        const auto& tile=world.tiles[i];
+        if(tile.surface!=expected||
+           (water(expected)?!tile.water_body_id:tile.water_body_id!=no_water_body))return false;
     }
     visited.fill(0);
     std::uint16_t body=0;
     for(std::size_t i=0;i<tile_count;++i) {
-        if(!water(state.cells[i].kind)||visited[i])continue;
+        if(!water(world.tiles[i].surface)||visited[i])continue;
         ++body;
-        if(state.cells[i].water_body_id!=body)return false;
+        if(world.tiles[i].water_body_id!=body)return false;
         head=tail=0;queue[tail++]=static_cast<std::uint16_t>(i);visited[i]=1;
         while(head<tail) {
             const auto tile=queue[head++];
             bool mismatch=false;
             hydrology::neighbors(tile,[&](std::size_t next){
-                if(!water(state.cells[next].kind))return;
-                if(state.cells[next].water_body_id!=body){mismatch=true;return;}
+                if(!water(world.tiles[next].surface))return;
+                if(world.tiles[next].water_body_id!=body){mismatch=true;return;}
                 if(!visited[next]) {
                     visited[next]=1;
                     queue[tail++]=static_cast<std::uint16_t>(next);
