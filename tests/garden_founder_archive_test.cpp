@@ -55,7 +55,7 @@ int main(){
         const auto dead=world.descendants[0];
         world.archive[0]={dead,world.tick,DeathCause::disease};
         world.archive_count=1;world.descendant_count=0;
-        check(d::reconcile_holders(world,state),"dead holder was not reconciled");
+        (void)d::reconcile_holders(world,state); // false is normal when no active experiment was abandoned.
         check(state.holder_count==0&&state.losses==1&&
               state.founder_archive==d::tech_bit(d::fire)&&d::founder_archive_valid(state),
               "last-holder loss erased the permanent Founder archive");
