@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include "impact_stock.hpp"
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
 #include "annual_world_event.hpp"
 #endif
@@ -94,26 +95,12 @@ inline bool advance(World& world,State& state,Event& event) noexcept {
     // The current candidate damages only standing food and wood stocks.
     // No implicit casualty, crater, climate, wildlife or building simulation.
     if(candidate.kind==Kind::damaging_fall){
-        const int cx=candidate.tile%width,cy=candidate.tile/width;
-        for(int y=std::max(0,cy-2);y<=std::min(int(height)-1,cy+2);++y)
-            for(int x=std::max(0,cx-2);x<=std::min(int(width)-1,cx+2);++x){
-                if(std::abs(x-cx)+std::abs(y-cy)>2)continue;
-                const auto& stock=world.tiles[y*width+x];
-                candidate.food_lost+=stock.food/2;
-                candidate.wood_lost+=stock.wood/2;
-            }
-        if(state.food_lost>std::numeric_limits<std::uint64_t>::max()-candidate.food_lost||
-           state.wood_lost>std::numeric_limits<std::uint64_t>::max()-candidate.wood_lost)return false;
-        for(int y=std::max(0,cy-2);y<=std::min(int(height)-1,cy+2);++y)
-            for(int x=std::max(0,cx-2);x<=std::min(int(width)-1,cx+2);++x){
-                if(std::abs(x-cx)+std::abs(y-cy)>2)continue;
-                auto& stock=world.tiles[y*width+x];
-                stock.food-=stock.food/2;stock.wood-=stock.wood/2;
-            }
+        impact_stock::Loss loss{};
+        if(!impact_stock::apply(world,{candidate.tile,2,50},state.food_lost,state.wood_lost,loss))return false;
+        candidate.food_lost=loss.food;candidate.wood_lost=loss.wood;
     }
     material+=candidate.delivered;state.delivered+=candidate.delivered;
     ++state.events;state.evaluated_year=year;
-    state.food_lost+=candidate.food_lost;state.wood_lost+=candidate.wood_lost;
     event=candidate;return true;
 }
 }

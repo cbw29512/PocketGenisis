@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'core/world_event_spectrum.hpp'
+      - 'core/impact_stock.hpp'
+      - 'core/exceptional_fall.hpp'
+      - 'tests/impact_stock_test.cpp'
+      - 'tests/exceptional_fall_test.cpp'
       - 'core/world_event_spectrum_effects.hpp'
       - 'core/world_event_spectrum_cache.hpp'
       - 'core/livestock.hpp'
@@ -45,3 +49,9 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_seasons_test.cpp -o /tmp/spectrum-seasons-test
           /tmp/spectrum-seasons-test
+      - name: Qualify shared physical impact transaction and unchanged legacy meteor behavior
+        run: |
+          for name in impact_stock exceptional_fall; do
+            g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/${name}_test.cpp -o /tmp/${name}-test
+            /tmp/${name}-test
+          done

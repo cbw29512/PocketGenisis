@@ -91,3 +91,14 @@ rates. It verifies actual forage production, no winter human-food grant,
 actual evaporation debits and zero-stock protection. These are matched
 controlled producer fixtures, not a simulated civilization or proof that
 all 56 mapped faces have been activated in the production scheduler.
+
+## Shared physical impact damage primitive
+The existing meteor's radius-two, half-food/wood transaction is now a
+shared parameterized footprint primitive. Existing meteor probability,
+footprint, integer rounding, external material delivery and once-only
+annual scheduling remain unchanged. Preflight both cumulative loss counters
+before touching stocks. The fixture tests center/edge/map-wide geometry,
+conservation and rejection without mutation. Map-wide geometry is not a
+qualified extinction event. Population, building, wildlife and climate
+consequences still require their own existing causal transactions and
+versioned attribution before the new spectrum asteroid can activate.
