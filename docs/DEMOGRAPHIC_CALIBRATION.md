@@ -42,7 +42,7 @@ All factors are integer fixed-point values in basis points:
 - Nutrition factor: 60% at nutrition condition zero, increasing linearly to 100% at condition 100. This is a conservative tunable assumption because direct human conception evidence is weak.
 - Motivation factor: current local reproductive-drive score, from 10% to 100%. This is separate from biological fertility. Career, education and household opportunity costs can later feed this factor when those systems are operational.
 
-The 50% baseline applies only to a peak-age, full-health, well-nourished pair at maximum motivation. It is not a guaranteed annual birth rate. The existing D1000 roll, pair eligibility, gestation and two-parent inheritance remain in place.
+The 50% baseline applies only to a peak-age, full-health, well-nourished pair at maximum motivation. It is not a guaranteed annual birth rate. The existing D1000 roll, pair eligibility, gestation and two-parent inheritance remain in place. One actual draw consumes the annual initiation for both participants, whether it succeeds or fails; eligibility rejections do not. A participant cannot be selected for a second pair later that same year.
 
 ## Nutrition and survival
 
