@@ -1,0 +1,27 @@
+name: Terrain candidate evidence
+on:
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'storage/**'
+      - 'tests/horizon/terrain_candidate_evidence.cpp'
+      - '.github/workflows/terrain-candidate-evidence.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect separate versioned digest evidence with checkpoint replay
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/horizon/terrain_candidate_evidence.cpp -o /tmp/terrain-evidence
+          /tmp/terrain-evidence
+      - name: Qualify actual physical terrain, movement and admission
+        run: |
+          set -euo pipefail
+          for name in terrain_surface land_movement integrated_checkpoint annual_family_founding; do
+            g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/${name}_test.cpp -o /tmp/${name}
+            /tmp/${name}
+          done
