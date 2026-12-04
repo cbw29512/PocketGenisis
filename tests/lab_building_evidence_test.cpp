@@ -1,12 +1,12 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../tools/lab_building_evidence.hpp"
 #include <filesystem>
+#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <unistd.h>
 
 using namespace genesis;
 using namespace genesis::lab;
@@ -22,7 +22,8 @@ static void check(bool ok,const char* message) {
 
 int main() {
     const auto directory=std::filesystem::temp_directory_path()/
-        ("pg-building-evidence-"+std::to_string(::getpid()));
+        ("pg-building-evidence-"+std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()));
     try {
         std::filesystem::remove_all(directory);
         std::filesystem::create_directories(directory);
