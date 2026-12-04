@@ -12,10 +12,18 @@
 namespace genesis {
 inline constexpr std::uint16_t width = 100, height = 60;
 inline constexpr std::uint64_t ticks_per_year = 43200; // 1 tick/real second
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+enum class Surface : std::uint8_t { land,river,lake,ocean };
+inline constexpr std::uint16_t physical_surface_rules_id=1;
+#endif
 // Stable numeric stream order is part of the versioned replay contract.
 enum Stream : std::size_t { terrain, traits, environment, decisions, reproduction, research, health_events, immunity_traits, disease_events, parental_health_events, stream_count };
 struct Tile {
     std::uint16_t food{}, wood{}, water{}, stone{};
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    Surface surface{Surface::land};
+    std::uint16_t water_body_id{};
+#endif
 };
 enum class Action : std::uint8_t { idle, move, eat, drink, care
 #ifdef PG_FATIGUE_PROBE
@@ -223,6 +231,10 @@ struct World {
     __attribute__((noinline)) World() noexcept {}
 #endif
     std::uint64_t seed{}, tick{};
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    std::uint8_t sea_level{};
+    std::uint16_t surface_rules{};
+#endif
     std::array<Rng, stream_count> streams{};
     std::array<Tile, width * height> tiles{};
     std::array<Founder, 2> founders{};
@@ -250,6 +262,10 @@ struct World {
 // Call only for explicit creation of a disposable world. Never on load failure.
 inline void initialize(World& w, std::uint64_t seed) noexcept {
     w.seed = seed;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    w.sea_level=0;
+    w.surface_rules=0;
+#endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
     w.supplies={};
 #endif
@@ -271,6 +287,10 @@ inline void initialize(World& w, std::uint64_t seed) noexcept {
         map.bounded(41, v); t.wood = static_cast<std::uint16_t>(60 + v);
         map.bounded(41, v); t.water = static_cast<std::uint16_t>(60 + v);
         map.bounded(41, v); t.stone = static_cast<std::uint16_t>(20 + v);
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+        t.surface=Surface::land;
+        t.water_body_id=0;
+#endif
     }
     for (std::size_t i = 0; i < w.founders.size(); ++i) {
         auto& f = w.founders[i];
