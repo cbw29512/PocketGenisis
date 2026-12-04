@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "research_date": "2026-12-04",
+  "interpretation": "Empirical reference ranges for calibration, not universal historical constants. Cohorts differ by ecology, subsistence, settlement, disease burden, and resource access.",
+  "sources": [
+    {
+      "id": "kaplan_hill_lancaster_hurtado_2000",
+      "title": "A Theory of Human Life History Evolution: Diet, Intelligence, and Longevity",
+      "doi": "10.1111/j.1525-142X.2000.tb00001.x",
+      "url": "https://www.unm.edu/~jlancas/KaplanHillLancasterHurtado_2000_LHEvolution.pdf"
+    },
+    {
+      "id": "page_agta_2016",
+      "title": "Reproductive trade-offs in extant hunter-gatherers suggest adaptive mechanism for the Neolithic expansion",
+      "doi": "10.1073/pnas.1524031113",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4855554/"
+    },
+    {
+      "id": "herva_northern_finland_2014",
+      "title": "Evolutionary demography of agricultural expansion in preindustrial northern Finland",
+      "doi": "10.1098/rspb.2014.1472",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4211450/"
+    },
+    {
+      "id": "olofin_2013",
+      "title": "Associations of Suboptimal Growth with All-Cause and Cause-Specific Mortality in Children under Five Years",
+      "doi": "10.1371/journal.pone.0064636",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3667136/"
+    },
+    {
+      "id": "nutrition_reproductive_potential_2025",
+      "title": "Nutrition and reproductive potential of women in low- and middle-income countries: a systematic review and meta-analysis",
+      "doi": "10.1136/bmjgh-2024-015713",
+      "url": "https://gh.bmj.com/content/10/Suppl_1/e015713"
+    },
+    {
+      "id": "rickard_2010",
+      "title": "Food availability at birth limited reproductive success in historical humans",
+      "doi": "10.1890/10-0019.1",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/21302824/"
+    },
+    {
+      "id": "hacker_roberts_2019",
+      "title": "Fertility decline in the United States, 1850-1930: New evidence from complete-count datasets",
+      "doi": "10.3917/adh.138.0143",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9255892/"
+    }
+  ],
+  "benchmarks": {
+    "forager_reference": {
+      "survival_to_age_15": 0.6,
+      "expected_age_at_death_for_person_surviving_to_15_years": 54.1,
+      "additional_life_expectancy_at_age_15_years": 39,
+      "mean_age_first_reproduction_years": 19.7,
+      "mean_age_last_reproduction_years": 39,
+      "mean_interbirth_interval_months": 41.3,
+      "survival_to_age_70": "greater_than_0.15",
+      "notes": "Equal-weight mean across the forager populations tabulated by Kaplan et al.; the paper also reports more than 15% surviving to age 70. Mean interbirth interval is following a surviving infant."
+    },
+    "agta_child_survival": {
+      "live_births": 520,
+      "deaths_before_age_1_fraction_of_live_births": 0.19,
+      "deaths_age_1_to_5_fraction_of_live_births": 0.139,
+      "deaths_age_5_to_15_fraction_of_live_births": 0.06,
+      "survival_to_age_15": 0.611,
+      "permanent_settlement_child_mortality_rate_increase": 0.632,
+      "notes": "The reported age-band death fractions sum to 38.9% of live births, leaving 61.1% surviving to age 15. Settled camps had higher infection burden and child mortality; cultivation and sedentarization were also associated with higher fertility and reproductive success."
+    },
+    "preindustrial_northern_finland": {
+      "traditional_sami": {
+        "mean_births": 3.82,
+        "offspring_survival_percent": 77,
+        "mean_interbirth_interval_years": 2.11
+      },
+      "agricultural_sami": {
+        "mean_births": 4.04,
+        "offspring_survival_percent": 82.7,
+        "mean_interbirth_interval_years": 1.83
+      },
+      "traditional_finns": {
+        "mean_births": 3.58,
+        "offspring_survival_percent": 75.9,
+        "mean_interbirth_interval_years": 1.95
+      },
+      "agricultural_finns": {
+        "mean_births": 4.07,
+        "offspring_survival_percent": 82,
+        "mean_interbirth_interval_years": 1.71
+      },
+      "agricultural_finns_population_growth_advantage_percent": 6.2,
+      "notes": "One historical northern-Finland comparison. Agriculture-based families had higher lifetime fecundity, faster birth spacing and lower maternal mortality; do not generalize this as a universal agriculture coefficient."
+    },
+    "undernutrition": {
+      "under_five_mortality_hazard_ratio_mild_underweight": 1.52,
+      "under_five_mortality_hazard_ratio_moderate_underweight": 2.63,
+      "under_five_mortality_hazard_ratio_severe_underweight": 9.4,
+      "under_five_mortality_hazard_ratio_severe_wasting": 11.63,
+      "preconception_underweight_implantation_odds_ratio": 0.91,
+      "preconception_underweight_live_birth_effect": "uncertain",
+      "preconception_evidence_certainty": "very_low",
+      "notes": "Hazard ratios are relative hazards in under-five cohorts, not annual probabilities. The implantation result is not a demonstrated 9% reduction in live births. PocketGenesis' 0-100 food-adequacy proxy is not a clinical anthropometric Z-score."
+    },
+    "us_fertility_transition": {
+      "total_fertility_rate_1835": 7,
+      "total_fertility_rate_1935": 2.1,
+      "notes": "Hacker and Roberts find occupational structure and urbanization made the most consistent and substantive contributions, with cultural attitudes also important. These are observed historical endpoints, not coefficients to hardcode into a technology level."
+    }
+  },
+  "candidate_model": {
+    "peak_pair_conception_probability_percent": 50,
+    "pair_age_factor_bps": [
+      [
+        18,
+        8000
+      ],
+      [
+        20,
+        9500
+      ],
+      [
+        25,
+        10000
+      ],
+      [
+        30,
+        9000
+      ],
+      [
+        35,
+        6500
+      ],
+      [
+        40,
+        1500
+      ],
+      [
+        45,
+        100
+      ],
+      [
+        50,
+        0
+      ]
+    ],
+    "pair_health_factor": "minimum parental health / 100",
+    "pair_nutrition_factor_bps": "6000 + 40 * minimum parental nutrition_condition; range 6000..10000",
+    "pair_motivation_factor_bps": "1000 + 90 * mean parental reproductive_drive; range 1000..10000",
+    "nutrition_condition": {
+      "range": [
+        0,
+        100
+      ],
+      "initial": 100,
+      "updates_per_simulated_year": 360,
+      "severe_hunger_threshold": 72,
+      "severe_loss_per_day": 2,
+      "mild_hunger_threshold": 48,
+      "mild_loss_per_day": 1,
+      "recovery_hunger_threshold": 24,
+      "recovery_gain_per_day": 1,
+      "interpretation": "Slow reversible food-adequacy proxy derived from persistent hunger, not diet diversity, micronutrient status, or body-mass measurement."
+    },
+    "survival_modifiers": {
+      "disease_exposure_and_damage_percent_at_nutrition_0": 200,
+      "starvation_damage_percent_at_nutrition_0": 150,
+      "birth_risk_additional_basis_points_per_missing_nutrition_point": 5,
+      "status": "provisional_candidate_values_to_be_calibrated_against_cohort_survival"
+    },
+    "technology_motivation": "No calendar-era switch. Future career, education and household-labor effects must modify motivation only when those capabilities are locally available and operational."
+  },
+  "unresolved_calibration": {
+    "age_specific_childhood_mortality": "Not yet implemented in this candidate. The current 45-year primitive mortality median is not an accepted historical calibration and must not be presented as life expectancy.",
+    "adult_mortality": "Needs a separate age-specific senescence and cause-specific disease/accident calibration.",
+    "agriculture": "No universal fertility bonus or mortality penalty. Let food security, child-labor value, settlement density and infectious exposure determine the net result.",
+    "technology_runtime": "Technology catalog effects remain unqualified; demographic technology modifiers are design-only until the runtime capability is connected."
+  }
+}
