@@ -34,8 +34,10 @@ inline constexpr bool due(std::uint64_t seed,std::uint64_t id,std::uint64_t tick
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
 static_assert(family_rules::opportunity_pulses>0&&family_rules::opportunity_pulses<=slots);
 inline constexpr unsigned window_start(std::uint64_t seed,std::uint64_t id,std::uint64_t year) noexcept {
-    // Fit every window into its own calendar year. No wrapped or shortened windows.
-    return 1+(slot(seed,id,year)-1)%(slots-family_rules::opportunity_pulses+1);
+    // Distribute starts directly across the valid start slots, rather than
+    // folding a 72-slot draw onto a smaller range (which biases early slots).
+    const auto starts=slots-family_rules::opportunity_pulses+1;
+    return 1+unsigned((seed%starts+id%starts+(year?year-1:0)%starts)%starts);
 }
 inline bool window_open(std::uint64_t seed,const Citizen& c,std::uint64_t tick) noexcept {
     if(c.id<3||!tick||tick%interval)return false;
