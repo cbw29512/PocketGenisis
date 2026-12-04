@@ -10,7 +10,7 @@ struct RollEvidence {
     std::uint64_t tick{},year{},initiator{},partner{};
     unsigned base_faces{},fertility_bps{},winning_faces{},roll{},total_faces{};
     bool success{},founder_bridge{};
-    unsigned health_bps{10000},nutrition_bps{10000},motivation_bps{10000};
+    unsigned health_bps{10000},nutrition_odds_bps{10000},motivation_bps{10000};
 };
 using RollSink=void(*)(void*,const RollEvidence&) noexcept;
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
