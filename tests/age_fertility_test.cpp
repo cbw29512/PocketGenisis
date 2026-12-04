@@ -34,7 +34,7 @@ int main(){
     try{
         for(const auto a:af::curve)check(af::relative(a.age)==a.bps,"curve anchor");
         check(af::relative(17)==0&&af::relative(18)==8000&&
-            af::relative(49)==20&&af::relative(50)==0&&af::relative(150)==0,
+            af::relative(54)==20&&af::relative(55)==0&&af::relative(150)==0,
             "fertility age limits");
         for(unsigned age=26;age<=150;++age)
             check(af::relative(age)<=af::relative(age-1),"decline after peak");
@@ -52,7 +52,7 @@ int main(){
         for(std::uint64_t seed=1;seed<=8192;++seed){
             const bool peak=attempt(*w,seed,25);
             const auto state=w->streams[reproduction].state;
-            const bool late=attempt(*w,seed,45);
+            const bool late=attempt(*w,seed,50);
             check(!late||peak,"age only suppresses an eligible conception");
             check(state==w->streams[reproduction].state,"no extra shared RNG draw");
             check(af::passes(seed,w->tick,3,4,100)==af::passes(seed,w->tick,4,3,100),
@@ -61,7 +61,7 @@ int main(){
         }
         check(young>500&&older>0&&older*30<young,"lower but nonzero late fertility");
         check(!attempt(*w,43,55),"elder cannot conceive");
-        std::cout<<"PASS age fertility: peak="<<young<<" age45="<<older<<'\n';
+        std::cout<<"PASS age fertility: peak="<<young<<" age50="<<older<<'\n';
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}
 }
