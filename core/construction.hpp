@@ -168,6 +168,15 @@ inline bool site_needed_at(const World& w,const State& s,unsigned k,const Citize
     return true;
 }
 // Evaluate the exact admission rule at a prospective location without moving a citizen.
+inline bool buildable_surface(const World& w,std::size_t tile) noexcept {
+    if(tile>=w.tiles.size())return false;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(w.surface_rules)
+        return w.surface_rules==physical_surface_rules_id&&
+               w.tiles[tile].surface==Surface::land&&w.tiles[tile].water_body_id==0;
+#endif
+    return true;
+}
 inline bool can_start_at(const World& w,const discovery::State& research,const State& s,
                          unsigned owner,unsigned k,const Citizen& c) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -177,7 +186,9 @@ inline bool can_start_at(const World& w,const discovery::State& research,const S
     if(owner>=w.founders.size()||!site_needed_at(w,s,k,c)) return false;
 #endif
     const auto& bp=blueprints[kind_at(k)];
-    const auto tile=location(c);const auto& stock=w.tiles[tile];
+    const auto tile=location(c);
+    if(!buildable_surface(w,tile))return false;
+    const auto& stock=w.tiles[tile];
     return s.sites[k].stage==Stage::empty&&!occupied(s,tile)&&
         discovery::available(c)&&
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -202,7 +213,8 @@ inline bool can_resume_at(const World& w,const discovery::State& research,const 
     // completed structures and abandoned test placeholders cannot qualify.
     if(site.stage!=Stage::abandoned||!site.started||site.last_work<site.started||
        site.finished<site.last_work||site.finished>w.tick||w.tick-site.finished<resume_cooldown||
-       site.tile>=w.tiles.size()||site.work>=bp.work||c.x>=width||c.y>=height||
+       site.tile>=w.tiles.size()||!buildable_surface(w,site.tile)||
+       site.work>=bp.work||c.x>=width||c.y>=height||
        location(c)!=site.tile||!discovery::available(c)||
 #ifdef PG_D1000_RESEARCH_PROBE
        !discovery::actor_knows(research,c,bp.knowledge)) return false;
