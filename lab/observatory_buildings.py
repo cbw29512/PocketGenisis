@@ -2,9 +2,9 @@
 from bisect import bisect_right
 from observatory_evidence import rows, uint
 from observatory_building_events import COUNT_FIELDS, MAX_U64, SAMPLE_FIELDS, read_building_events
-from observatory_building_samples import validate_building_sample
+from observatory_building_samples import validate_building_sample, validate_building_sample_actors
 
-def building_history(event_path, sample_path, count_path, world_id, final_tick):
+def building_history(event_path, sample_path, count_path, world_id, final_tick, people=None):
     state, events = read_building_events(event_path, world_id, final_tick)
     final_rows, sample_counts = {}, {}
     started_ticks = sorted(item["started"] for item in state.values())
@@ -12,6 +12,7 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
     for event in events:
         event_history.setdefault(event["building_id"], []).append(event)
     seen_tick, seen_ids = None, set()
+    previous_samples = {}
     for row in rows(sample_path, SAMPLE_FIELDS):
         tick = uint(row["tick"], "building sample tick", MAX_U64)
         if tick > final_tick:
@@ -25,7 +26,15 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
         history = state.get(key)
         prior_events = [event for event in event_history.get(
             f"{world_id}:building:{local}", []) if int(event["tick"]) <= tick]
-        sample = validate_building_sample(row, history, prior_events, world_id, tick)
+        previous = previous_samples.get(key)
+        sample = validate_building_sample(
+            row, history, prior_events, world_id, tick, previous)
+        previous_samples[key] = {
+            "work": sample["work"]["completed"],
+            "last_work_tick": int(sample["last_work_tick"]),
+        }
+        if people is not None:
+            validate_building_sample_actors(sample, people, tick)
         if key in seen_ids:
             raise ValueError("Duplicate building identity at snapshot boundary")
         seen_ids.add(key)
