@@ -10,8 +10,8 @@
 namespace genesis::freshwater {
 // Aquatic habitat and shoreline harvest; water tiles remain impassable to Pixels.
 inline constexpr unsigned fish_cap=8,forage_cap=32;
-// Version 4 adds land-shore access to mapped freshwater drinking stocks.
-inline constexpr std::uint16_t rules_version=4;
+// Version 3 adds marine habitat, shoreline catch and strict saltwater separation.
+inline constexpr std::uint16_t rules_version=3;
 inline constexpr std::uint8_t no_habitat=0,freshwater_habitat=1,marine_habitat=2;
 struct Cell {std::uint8_t habitat{},fish{},forage{};};
 static_assert(sizeof(Cell)==3,"compact aquatic cells");
