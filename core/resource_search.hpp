@@ -21,7 +21,7 @@ struct ResourceTarget {
     int x{}, y{};
     bool found{};
 };
-inline bool resource_accessible(const World& world,std::size_t tile) noexcept {
+inline bool resource_accessible([[maybe_unused]] const World& world,[[maybe_unused]] std::size_t tile) noexcept {
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(world.surface_rules)
         return world.surface_rules==physical_surface_rules_id&&
