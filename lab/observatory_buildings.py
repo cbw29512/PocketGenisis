@@ -40,8 +40,14 @@ def building_history(event_path, sample_path, world_id, final_tick):
             raise ValueError("Invalid final building sample")
         if (occupied is None) != (capacity is None) or (capacity is not None and occupied > capacity):
             raise ValueError("Invalid building occupancy sample")
-        if (repair_tick is not None and repair_tick > tick) or (repair_tick and not repairer) or (repairer and not repair_tick):
+        if ((condition is None) != (repair_tick is None) or
+                (repair_tick is not None and repair_tick > tick) or
+                (repair_tick and not repairer) or (repairer and not repair_tick)):
             raise ValueError("Invalid building repair sample")
+        tracked_hut_state = any(value is not None for value in
+                                (condition, repair_tick, repairer, manager, occupied, capacity))
+        if tracked_hut_state and (kind != "Shelter" or stage != "complete"):
+            raise ValueError("Shelter-only state is attached to a non-completed shelter")
         role_values = (manager_since, manager_last_near, manager_assignments, manager_vacancies)
         if any(value is None for value in role_values) != all(value is None for value in role_values):
             raise ValueError("Incomplete building responsibility sample")
@@ -50,9 +56,10 @@ def building_history(event_path, sample_path, world_id, final_tick):
                     manager_assignments is not None and manager_vacancies is not None and
                     manager_assignments != manager_vacancies):
                 raise ValueError("Manager counters lack an assigned manager")
-        elif (not manager_since or not manager_last_near or not manager_assignments or
-              manager_since > manager_last_near or manager_last_near > tick or
-              manager_vacancies > manager_assignments or
+        elif (kind != "Shelter" or stage != "complete" or not finished or
+              not manager_since or not manager_last_near or not manager_assignments or
+              manager_since < finished or manager_since > manager_last_near or
+              manager_last_near > tick or manager_vacancies > manager_assignments or
               manager_assignments - manager_vacancies != 1):
             raise ValueError("Invalid building responsibility history")
         if key in final_rows:
