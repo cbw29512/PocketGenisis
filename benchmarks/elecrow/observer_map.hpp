@@ -9,10 +9,10 @@ inline constexpr std::uint16_t rgb(unsigned r,unsigned g,unsigned b) noexcept {
 }
 struct TileView {
     std::uint16_t ground;
-    bool water,fish,prey,predator,tree;
+    bool water,fish,prey,predator,tree,sanctuary;
 };
 inline TileView view(const integrated::State& s,std::size_t i) noexcept {
-    if(i>=s.world.tiles.size()) return {0,false,false,false,false,false};
+    if(i>=s.world.tiles.size()) return {0,false,false,false,false,false,false};
     const auto& terrain=s.terrain.cells[i];
     const auto& stocks=s.world.tiles[i];
     const auto& animals=s.wild.tiles[i].count;
