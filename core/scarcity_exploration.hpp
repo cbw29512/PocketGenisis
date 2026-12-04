@@ -1,5 +1,5 @@
 #pragma once
-#include "world.hpp"
+#include "land_movement.hpp"
 #include <array>
 
 namespace genesis::scarcity {
@@ -19,7 +19,7 @@ inline Step explore(const World& w,const Citizen& c) noexcept {
     for(unsigned offset=0;offset<4;++offset){
         const auto i=(heading+offset)%4;
         const int x=int(c.x)+dx[i],y=int(c.y)+dy[i];
-        if(x>=0&&x<width&&y>=0&&y<height)return {x,y,true};
+        if(land_walkable(w,x,y))return {x,y,true};
     }
     return {};
 }

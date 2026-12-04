@@ -29,10 +29,19 @@ inline bool resource_accessible([[maybe_unused]] const World& world,[[maybe_unus
 #endif
     return true;
 }
-// Open terrain only: impassable tiles will require a pathfinding contract.
+} // namespace genesis
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+#include "reachable_resource.hpp"
+#endif
+namespace genesis {
+// Nearest reachable stock on physical maps; legacy profiles retain the existing ring search.
 template<class Available>
 inline ResourceTarget find_local_resource(const World& w,int x,int y,const Available& available,int radius=search_radius) noexcept {
     if(x<0 || x>=width || y<0 || y>=height) return {};
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(w.surface_rules)return find_reachable_resource(w,x,y,available,
+        radius<maximum_search_radius?radius:maximum_search_radius);
+#endif
     // Nearest nonempty tile wins; stable row-major order breaks ties.
     // Searching successive rings also allows crossing a depleted local tile.
     for(int distance=1;distance<=radius&&distance<=maximum_search_radius;++distance) {
@@ -61,6 +70,10 @@ inline ResourceTarget find_resource(const World& w,const Citizen& c,bool water) 
 // Only desperate founders use this bounded fallback after local search fails.
 inline ResourceTarget find_distant_resource(const World& w,int x,int y,bool water) noexcept {
     if(x<0||x>=width||y<0||y>=height) return {};
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(w.surface_rules)return find_reachable_resource(w,x,y,
+        [water](std::size_t,const Tile& t) noexcept {return (water?t.water:t.food)>0;},12);
+#endif
     ResourceTarget best{};
     int best_distance=width+height;
     for(int yy=0;yy<height;++yy) {
