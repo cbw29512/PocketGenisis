@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'core/world_event_spectrum.hpp'
+      - 'core/world_event_spectrum_effects.hpp'
+      - 'core/terrain_renewal.hpp'
+      - 'tests/world_event_spectrum_effects_test.cpp'
       - 'core/world_event_names.hpp'
       - 'core/event_names/**'
       - 'core/annual_world_event.hpp'
@@ -19,3 +22,7 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_test.cpp -o /tmp/spectrum-test
           /tmp/spectrum-test
+      - name: Qualify supported effect mappings against actual renewal transactions
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_effects_test.cpp -o /tmp/spectrum-effects-test
+          /tmp/spectrum-effects-test

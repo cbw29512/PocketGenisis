@@ -51,3 +51,16 @@ casualty, artifact or physical claim follows from the title. Face 1000
 uses a shared title for either conditional discovery proposal. Persist
 catalog version and face in future authoritative event/history schema;
 never reinterpret historical titles. No production integration yet.
+
+## First mechanical effect fixtures
+56 faces have explicit partial mappings to existing rate inputs; 800 neutral
+faces have no effect and 144 are reserved. Reuse the existing provisional
+relative ±5% coefficients, one-year duration. 993 combines several weather
+rates; 997 combines natural food and wildlife recruitment opportunities.
+No crop harvest, dry well, disease, artifact, disaster, research or other
+unimplemented effect is inferred from a title. The disposable renewal
+fixture uses the real producer through an explicit compile-time test probe.
+It checks expiry, production accounting, zero-input and developed-land
+constraints. Recruitment checks cover zero requests only, not actual births.
+Seasonal, herd and ecological rate consumers still need full candidate
+integration. No runtime spectrum activation or changed saved-world rules.
