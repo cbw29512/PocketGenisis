@@ -46,11 +46,25 @@ budget. Ocean fish remain part of the conserved fish ledger, reproduce and
 migrate only within connected mapped water bodies, and can be caught from an
 adjacent land shoreline. Pixels never occupy water to fish.
 The drinking-water transaction rejects ocean tiles even if a test or corrupted
-state places a nonzero Tile.water stock there. Ordinary drinking search also
-remains land-accessible only. Freshwater channel drinking is not inferred from
-hydrology alone: a real accessible stock and water-quality/safety rule must be
-modeled before river/lake water can satisfy thirst. Fish food moisture is a
-food effect, not permission to drink saltwater.
+state places a nonzero Tile.water stock there. Ordinary drinking search returns
+reachable land banks only. Fish food moisture is a food effect, not permission
+to drink saltwater.
+
+## 2026-12-04 — Freshwater drinking from shore
+A Pixel may now drink from a mapped river or lake while remaining on adjacent
+land. The search returns the reachable bank, and the paid consumption transaction
+debits exactly one unit from the selected freshwater tile only when its existing
+Tile.water stock is positive. If the bank itself has local freshwater stock,
+that local stock is consumed first. Ocean tiles are never eligible, including
+when an adversarial test inserts a nonzero water value.
+
+The current eligibility rule is mapped freshwater classification plus positive
+stock. Water quality, pollution and contamination are not yet represented, so
+this does not prove that every river or lake is safe. A future water-quality
+mechanic must gate the same source-selection and debit boundary. Pond-like sinks
+currently use the existing Surface::lake classification. The freshwater and
+integrated checkpoint identities were advanced so earlier saves cannot silently
+resume under the new drinking rule.
 
 
 ## Saltwater is not freshwater inventory
