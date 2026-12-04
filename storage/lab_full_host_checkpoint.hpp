@@ -49,8 +49,8 @@ public:
         return snapshot;
     }
     void save(const integrated::State& state,bool allow_create=false) const {
-        // Require a configured cadence; a zero-tick founding snapshot is not yet
-        // a resumable experiment under this state-only checkpoint contract.
+        // The lab runner binds cadence before saving, so even the founding
+        // state is a valid, resumable checkpoint at tick zero.
         if(!state.cadence)throw std::runtime_error("cannot save an unconfigured full-engine experiment");
         const auto bytes=encode(state);
         const auto prior=read_file(path(),limit);
