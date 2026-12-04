@@ -54,16 +54,9 @@ public:
         const auto& s=sim.state();
         if(!valid_building_identities(s))
             throw std::runtime_error("building identity invariant failed during evidence capture");
-        const auto& event=sim.observation().construction_event;
-        if(event.kind!=construction::EventKind::none) {
-            const int slot=building_site_for_event(s,event);
-            if(slot<0)throw std::runtime_error("construction event has no unique site identity");
-            if(event.kind==construction::EventKind::started&&
-               s.sites.sites[unsigned(slot)].started!=s.world.tick)
-                throw std::runtime_error("building start event tick does not establish identity");
-            event_row(s,unsigned(slot),s.world.tick,building_event_name(event.kind),event.builder,0);
-        }
 #ifdef PG_BUILDING_UPKEEP_PROBE
+        // Repairs occur during the action phase and use world.tick - 1.
+        // Emit them before any construction event created after clock advance.
         for(unsigned i=0;i<construction::site_count;++i) {
             const auto& site=s.sites.sites[i];
             if(construction::kind_at(i)!=construction::hut||
@@ -72,8 +65,6 @@ public:
             if(condition.last_repair<last_repair_[i])
                 throw std::runtime_error("building repair history moved backwards");
             if(condition.last_repair>last_repair_[i]) {
-                // Maintenance runs during the action phase, before advance_clock.
-                // The completed state is therefore one tick beyond the action timestamp.
                 if(!s.world.tick||condition.last_repair!=s.world.tick-1)
                     throw std::runtime_error("repair timestamp is not from the just-completed tick");
                 if(!s.upkeep.last_worker[i])
@@ -83,6 +74,15 @@ public:
             last_repair_[i]=condition.last_repair;
         }
 #endif
+        const auto& event=sim.observation().construction_event;
+        if(event.kind!=construction::EventKind::none) {
+            const int slot=building_site_for_event(s,event);
+            if(slot<0)throw std::runtime_error("construction event has no unique site identity");
+            if(event.kind==construction::EventKind::started&&
+               s.sites.sites[unsigned(slot)].started!=s.world.tick)
+                throw std::runtime_error("building start event tick does not establish identity");
+            event_row(s,unsigned(slot),s.world.tick,building_event_name(event.kind),event.builder,0);
+        }
     }
     void snapshot(const integrated::State& s) {
         if(!valid_building_identities(s))
