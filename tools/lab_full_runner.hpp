@@ -4,18 +4,26 @@
 #include "lab_full_food_watch.hpp"
 #include "lab_full_statistics.hpp"
 #include "lab_evidence.hpp"
+#include "../storage/lab_full_history_index.hpp"
+#include "../storage/replay_lineage.hpp"
 #include <fstream>
 #include <filesystem>
 #include <sstream>
 #include <string>
 #include <chrono>
 #include <sys/resource.h>
+
 namespace genesis::lab::full_engine {
 struct SegmentResult {std::uint64_t end_tick{},peak{};std::string status;};
-inline long peak_rss_kb(){rusage usage{};return getrusage(RUSAGE_SELF,&usage)==0?usage.ru_maxrss:-1;}
-inline SegmentResult run_segment(integrated::Simulation& sim,std::uint64_t requested_seed,
+inline long peak_rss_kb() {
+    rusage usage{};
+    return getrusage(RUSAGE_SELF,&usage)==0?usage.ru_maxrss:-1;
+}
+inline SegmentResult run_segment(integrated::Simulation& sim,
+        const storage::lab_full_history::DiskIndex& history,
+        const storage::ReplayLineage& lineage,std::uint64_t requested_seed,
         std::uint64_t cadence,std::uint64_t segment_end,std::uint64_t experiment_target,
-        std::uint64_t peak,const std::filesystem::path& directory){
+        std::uint64_t peak,const std::filesystem::path& directory) {
     const auto prefix=(directory/("seed-"+std::to_string(requested_seed))).string();
     Evidence evidence(prefix,sim.state(),"natural");
     std::ofstream csv(prefix+".years.csv"),json(prefix+".years.json"),research(prefix+".research.csv");
@@ -24,13 +32,16 @@ inline SegmentResult run_segment(integrated::Simulation& sim,std::uint64_t reque
     std::ostringstream catalog,gaps;write_event_catalog(catalog);write_accounting_gaps(gaps);
     run_storage::immutable_text(directory/"event_catalog.csv",catalog.str());
     run_storage::immutable_text(directory/"accounting_gaps.csv",gaps.str());
+    const HistorySummary history_summary{history.count(),history.causes()};
     bool first=true;FoodWatch food;std::uint64_t active_max=0,active_sum=0;
-    const auto began=std::chrono::steady_clock::now();auto year_began=began;std::uint64_t elapsed=0;
-    auto emit=[&](const char* status){
+    const auto began=std::chrono::steady_clock::now();auto year_began=began;
+    std::uint64_t elapsed=0;
+    auto emit=[&](const char* status) {
         const auto& state=sim.state();const auto year=state.world.tick/ticks_per_year;
         peak=std::max(peak,state.world.descendant_count+2);
         const auto row=capture(state,requested_seed,year,peak,cadence,status,active_max,active_sum,
-            food.fresh_deposited,food.dried_completed,food.fresh_spoiled,food.dried_spoiled);
+            food.fresh_deposited,food.dried_completed,food.fresh_spoiled,food.dried_spoiled,
+            &history_summary);
         write_csv_row(csv,row);if(!first)json<<',';first=false;write_json_row(json,row);
         write_research_rows(research,state,year);csv.flush();json.flush();research.flush();
         std::cerr<<"seed="<<requested_seed<<" accepted="<<row.accepted_seed<<" year="<<row.year
@@ -43,9 +54,11 @@ inline SegmentResult run_segment(integrated::Simulation& sim,std::uint64_t reque
     };
     json<<'[';emit("start");
     std::string status="checkpoint";
-    while(sim.state().world.tick<segment_end){
+    while(sim.state().world.tick<segment_end) {
         const auto lots_before=sim.state().reserve.lots;
-        if(!world_step::step(sim,cadence))throw std::runtime_error("simulation step failed at "+std::to_string(sim.state().world.tick));
+        if(!sim.step_with_population(cadence,lineage))
+            throw std::runtime_error("external-history simulation step failed at "+
+                                     std::to_string(sim.state().world.tick));
         evidence.step(sim);const auto& state=sim.state();
         food.account(lots_before,state.reserve.lots,state.world.tick);
         const auto active=discovery::active_experiments(state.knowledge);
@@ -57,7 +70,8 @@ inline SegmentResult run_segment(integrated::Simulation& sim,std::uint64_t reque
         const bool at_segment_end=state.world.tick==segment_end;
         const bool at_experiment_target=state.world.tick==experiment_target;
         if(!capped&&!at_segment_end)continue;
-        if(!integrated::valid(state))throw std::runtime_error("segment boundary invariant failed");
+        if(!integrated::valid_with_population(state,lineage))
+            throw std::runtime_error("external-history segment boundary invariant failed");
         elapsed=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now()-year_began).count());
         evidence.snapshot(state);
