@@ -1,4 +1,5 @@
 #define PG_PHYSICAL_SURFACE_PROBE
+#include "reachable_resource.hpp" // must compile without an incidental include order
 #include "survival.hpp"
 #include <iostream>
 #include <memory>

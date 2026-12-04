@@ -3,6 +3,7 @@
 // candidate record only after validating the actual checkpoint and replay.
 #include "../../storage/integrated_checkpoint.hpp"
 #include <cstdint>
+#include <array>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -31,10 +32,19 @@ int main(){
                 const auto& world=sim->state().world;
                 std::uint64_t food=0,water=0;
                 for(const auto& tile:world.tiles){food+=tile.food;water+=tile.water;}
+                std::array<std::uint64_t,7> deaths{};
+                for(std::size_t j=0;j<world.archive_count;++j){
+                    const auto cause=static_cast<unsigned>(world.archive[j].cause);
+                    check(cause>0&&cause<deaths.size(),"archive cause valid");
+                    ++deaths[cause];
+                }
                 std::cout<<"TERRAIN_CANDIDATE seed="<<seed<<" year="<<year
                          <<" digest=0x"<<std::hex<<digest(bytes)<<std::dec
                          <<" living="<<world.descendant_count<<" archive="<<world.archive_count
-                         <<" food="<<food<<" water="<<water<<" bytes="<<bytes.size()<<"\n";
+                         <<" food="<<food<<" water="<<water<<" bytes="<<bytes.size()
+                         <<" starvation="<<deaths[1]<<" dehydration="<<deaths[2]
+                         <<" old_age="<<deaths[3]<<" childbirth="<<deaths[4]
+                         <<" disease="<<deaths[5]<<" parental_childbirth="<<deaths[6]<<"\n";
                 // Compare actual continuation, not just decoded bytes.
                 for(unsigned i=0;i<60;++i){
                     check(world_step::step(*sim,60)&&world_step::step(*restored.simulation,60),

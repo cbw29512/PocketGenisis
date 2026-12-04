@@ -1,5 +1,9 @@
 #pragma once
 #include "land_movement.hpp"
+#include "resource_target.hpp"
+#ifndef PG_PHYSICAL_SURFACE_PROBE
+#error "Reachable resource search requires physical surface scratch state"
+#endif
 
 namespace genesis {
 // Search a bounded land component by actual walk distance, not geometric

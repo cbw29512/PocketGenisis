@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include "resource_target.hpp"
 #include <cstdlib>
 
 namespace genesis {
@@ -17,10 +18,7 @@ inline int awareness_radius(const Citizen& c,std::uint64_t tick=0) noexcept {
     (void)c;(void)tick;return search_radius;
 #endif
 }
-struct ResourceTarget {
-    int x{}, y{};
-    bool found{};
-};
+
 inline bool resource_accessible([[maybe_unused]] const World& world,[[maybe_unused]] std::size_t tile) noexcept {
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(world.surface_rules)

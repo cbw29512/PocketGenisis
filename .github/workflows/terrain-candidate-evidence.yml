@@ -21,7 +21,7 @@ jobs:
       - name: Qualify actual physical terrain, movement and admission
         run: |
           set -euo pipefail
-          for name in terrain_surface land_movement integrated_checkpoint annual_family_founding; do
+          for name in terrain_surface land_movement reachable_resource integrated_checkpoint annual_family_founding; do
             extra=()
             if [[ "$name" == terrain_surface || "$name" == land_movement ]]; then
               extra=(-DPG_PHYSICAL_SURFACE_PROBE)
