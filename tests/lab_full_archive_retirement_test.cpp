@@ -60,6 +60,11 @@ static std::unique_ptr<integrated::State> death_fixture(std::uint64_t seed,
         citizen.y=static_cast<std::uint16_t>(exit_y);
         citizen.health=0;citizen.thirst=100;citizen.lifespan_years=70;
         citizen.action=Action::idle;citizen.birth_outcome=BirthOutcome::normal;
+        // Exercise both the first segment and the final partial retirement.
+        if(i==0||i==903) {
+            citizen.carried={world.tick+1,1,1};
+            ++world.supplies.gathered_food;++world.supplies.gathered_water;
+        }
         world.archive[i]={citizen,world.tick,DeathCause::dehydration};
     }
     state->knowledge.seen_archive=static_cast<std::uint32_t>(deaths);
@@ -121,6 +126,8 @@ int main() {
         full_engine::finish_pending_retirement(sim,resumed_index,resumed_lineage,disk,*loaded.pending);
         check(resumed_lineage.validate_full(sim->state().world),
               "replayed pending retirement failed full resident audit");
+        check(resumed_index.dead_food()==1&&resumed_index.dead_water()==1&&
+              portable::valid_ledger(sim->state().world),"first retirement lost carried supplies");
         full_engine::retire_completed_year(sim,resumed_index,resumed_lineage,disk);
         check(resumed_index.count()==904&&sim->state().world.archive_count==4096,
               "bounded retirement did not preserve the expected resident tail");
@@ -129,6 +136,13 @@ int main() {
         check(current.snapshot->history.count==904&&
               current.snapshot->state->world.archive_count==4096&&!current.pending,
               "latest retirement checkpoint failed to reload");
+        check(current.history.dead_food()==2&&current.history.dead_water()==2&&
+              portable::valid_ledger(current.snapshot->state->world),"reloaded archive lost supplies");
+        // A locally balanced but forged derived cache must still be rejected.
+        auto& supplies=current.snapshot->state->world.supplies;
+        ++supplies.external_dead_food;++supplies.gathered_food;
+        check(portable::valid_ledger(current.snapshot->state->world)&&
+              !archive::valid(*current.snapshot,current.history),"forged archive supply cache accepted");
         auto previous=disk.load_previous(seed,cadence);
         check(previous.snapshot->history.count==896&&previous.pending&&
               previous.pending->records.size()==8,
@@ -141,7 +155,9 @@ int main() {
         full_engine::finish_pending_retirement(recovery,previous_index,previous_lineage,disk,*previous.pending);
         auto verified=disk.load(seed,cadence);
         check(verified.snapshot->history.count==904&&
-              verified.snapshot->state->world.archive_count==4096,
+              verified.snapshot->state->world.archive_count==4096&&
+              verified.history.dead_food()==2&&verified.history.dead_water()==2&&
+              portable::valid_ledger(verified.snapshot->state->world),
               "explicit previous-state replay did not reproduce the committed retirement");
         std::cout<<"PASS crash-safe external history retirement, partial batches and previous recovery\n";
         return 0;
