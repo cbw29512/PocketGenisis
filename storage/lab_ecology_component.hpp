@@ -32,10 +32,9 @@ inline bool conserved(std::initializer_list<std::uint64_t> input,
 template<class S> inline bool valid(const S& s,const Context& c) noexcept {
     if(!terrain_probe::valid(s.terrain)||!terrain_resources::valid(s.minerals)||
        !hydrology::valid(s.drainage,s.terrain)||!wildlife::valid(s.wild)||
-       !freshwater::valid(s.fish)||s.fish.last_pulse>c.tick)return false;
+       !freshwater::valid_for_world(s.fish,s.world,s.drainage)||s.fish.last_pulse>c.tick)return false;
     std::uint64_t meat=0,forage=0;
     for(std::size_t i=0;i<s.wild.tiles.size();++i){
-        if(bool(s.fish.cells[i].habitat)!=hydrology::wet(s.drainage.cells[i]))return false;
         meat+=s.wild.tiles[i].meat;forage+=s.fish.cells[i].forage;
     }
     const auto& f=s.fish;
