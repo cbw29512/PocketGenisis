@@ -3,6 +3,9 @@
 #include "land_movement.hpp"
 #include "founder_policy.hpp"
 #include "survival_priority.hpp"
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+#include "freshwater_access.hpp"
+#endif
 #ifdef PG_AGE_NUTRITION_PROBE
 #include "age_nutrition.hpp"
 #endif
@@ -49,9 +52,10 @@ inline bool drinkable_water_location([[maybe_unused]] const World& w,int x,int y
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(w.surface_rules) {
         if(w.surface_rules!=physical_surface_rules_id)return false;
-        // The mapped ocean is saltwater, never a drinking source.
-        if(w.tiles[static_cast<std::size_t>(y)*width+static_cast<std::size_t>(x)].surface==Surface::ocean)
-            return false;
+        const auto& tile=w.tiles[static_cast<std::size_t>(y)*width+static_cast<std::size_t>(x)];
+        // A Pixel must stand on land. Adjacent mapped freshwater is debited
+        // separately; no actor ever consumes from an ocean or water tile.
+        return tile.surface==Surface::land&&tile.water_body_id==0;
     }
 #endif
     return true;
@@ -59,8 +63,17 @@ inline bool drinkable_water_location([[maybe_unused]] const World& w,int x,int y
 inline bool consume_resource(World& w,Citizen& recipient,int x,int y,bool water) noexcept {
     if(x<0||x>=width||y<0||y>=height||(water&&!drinkable_water_location(w,x,y)))return false;
     auto& stock=resource_stock(w,x,y,water);
-    if(!stock) return false;
-    --stock;
+    if(stock) {
+        --stock;
+    }else {
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+        if(!water||w.surface_rules!=physical_surface_rules_id||
+           !freshwater_access::debit_from_shore(w,static_cast<std::size_t>(y)*width+static_cast<std::size_t>(x)))
+            return false;
+#else
+        return false;
+#endif
+    }
     satisfy_need(recipient,water);
     return true;
 }
