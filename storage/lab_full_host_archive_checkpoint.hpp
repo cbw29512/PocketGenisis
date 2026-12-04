@@ -32,27 +32,24 @@ class HostArchiveCheckpoint {
         constexpr const char* prefix="lab-history-";
         constexpr const char* suffix=".pglh";
         if(name.rfind(prefix,0)!=0)return std::nullopt;
-        if(name.size()<=std::char_traits<char>::length(prefix)+
-                       std::char_traits<char>::length(suffix)||
-           name.compare(name.size()-std::char_traits<char>::length(suffix),
-                        std::char_traits<char>::length(suffix),suffix)!=0)
+        const auto prefix_size=std::char_traits<char>::length(prefix);
+        const auto suffix_size=std::char_traits<char>::length(suffix);
+        if(name.size()<=prefix_size+suffix_size||
+           name.compare(name.size()-suffix_size,suffix_size,suffix)!=0)
             throw std::runtime_error("malformed full-lab history filename");
-        const auto first=name.data()+std::char_traits<char>::length(prefix);
-        const auto last=name.data()+name.size()-std::char_traits<char>::length(suffix);
-        std::uint64_t value{};
-        const auto parsed=std::from_chars(first,last,value);
+        const auto first=name.data()+prefix_size;
+        const auto last=name.data()+name.size()-suffix_size;
+        std::uint64_t value{};const auto parsed=std::from_chars(first,last,value);
         if(parsed.ec!=std::errc{}||parsed.ptr!=last)
             throw std::runtime_error("invalid full-lab history segment ordinal");
         return value;
     }
     std::optional<lab_full_history::Segment> pending_segment(
             const Snapshot& snapshot,const lab_full_history::DiskIndex& history) const {
-        const auto prefix=history.count();
-        bool found=false;
+        const auto prefix=history.count();bool found=false;
         for(const auto& entry:std::filesystem::directory_iterator(directory_)) {
             const auto first=segment_first(entry.path().filename().string());
-            if(!first)continue;
-            if(*first<prefix)continue;
+            if(!first||*first<prefix)continue;
             if(*first>prefix||found)
                 throw std::runtime_error("unexpected future full-lab history segment");
             found=true;
@@ -71,13 +68,14 @@ class HostArchiveCheckpoint {
             throw std::runtime_error("pending full-lab retirement differs from checkpoint tail");
         return pending;
     }
-    bool header_matches(const Header& h,const integrated::State& state,
+    bool header_matches(const Header& header,const integrated::State& state,
                         const lab_full_history::DiskIndex& history) const noexcept {
-        return h.context.seed==state.world.seed&&h.context.cadence==state.cadence&&
-            h.history.requested_seed==state.founding.requested_seed&&
-            h.context.tick<=state.world.tick&&h.history.count<=history.count()&&
-            h.history.next_id<=history.next_id()&&
-            history.matches_prefix(h.history.count,h.history.fingerprint,h.history.causes);
+        return header.context.seed==state.world.seed&&header.context.cadence==state.cadence&&
+            header.history.requested_seed==state.founding.requested_seed&&
+            header.context.tick<=state.world.tick&&header.history.count<=history.count()&&
+            header.history.next_id<=history.next_id()&&
+            history.matches_prefix(header.history.count,header.history.fingerprint,
+                                   header.history.causes);
     }
 public:
     explicit HostArchiveCheckpoint(std::string directory):
@@ -86,6 +84,9 @@ public:
         if(lock_.value<0)throw io_error("open full archive experiment directory");
         if(::flock(lock_.value,LOCK_EX|LOCK_NB)!=0)
             throw io_error("lock full archive experiment directory");
+    }
+    void publish_history_segment(const lab_full_history::Segment& segment) const {
+        lab_full_history::publish_segment(directory_,segment);
     }
     Loaded load(std::uint64_t requested_seed,std::uint64_t cadence) const {
         const auto stored=read_file(path(),lab_full_checkpoint::limit);
