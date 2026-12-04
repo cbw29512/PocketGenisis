@@ -21,7 +21,7 @@ static std::uint64_t seed_for(unsigned face){
 int main(){
     try{
         static_assert(!annual_policy::legacy_meteor_enabled);
-        static_assert(storage::annual_event_component::rules==2);
+        static_assert(storage::annual_event_component::rules==1+annual_policy::version);
         static_assert(annual_policy::version==spectrum::rules_version);
         // The production weather cache and ecology consumers use the same
         // policy as the statistics, including starts and expiry boundaries.
