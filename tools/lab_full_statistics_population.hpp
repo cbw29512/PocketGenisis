@@ -71,6 +71,23 @@ inline void capture_population(const integrated::State& state,YearRow& row,
         case LifeStage::elder:++row.elders;break;
         }
     }
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    if(row.nutrition_count){
+        row.nutrition_mean=row.nutrition_sum/row.nutrition_count;
+        const auto percentile=[&](unsigned p) {
+            const auto rank=(row.nutrition_count-1)*p/100;
+            std::uint64_t seen=0;
+            for(unsigned value=0;value<=100;++value){
+                seen+=nutrition_histogram[value];
+                if(seen>rank)return std::uint64_t(value);
+            }
+            return std::uint64_t(100);
+        };
+        row.nutrition_p10=percentile(10);
+        row.nutrition_median=percentile(50);
+        row.nutrition_p90=percentile(90);
+    }
+#endif
     const auto headroom=admission_headroom(world);
     row.active_remaining=headroom.active_remaining;
     row.history_remaining=headroom.history_remaining;
