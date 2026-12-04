@@ -6,7 +6,7 @@
 
 namespace genesis::lab {
 class BuildingEvidence {
-    std::ofstream events_,samples_;
+    std::ofstream events_,samples_,counts_;
     std::array<std::uint64_t,construction::site_count> last_repair_{};
 
     void event_row(const integrated::State& s,unsigned slot,const char* event,
@@ -32,9 +32,11 @@ class BuildingEvidence {
 
 public:
     BuildingEvidence(const std::string& prefix,const integrated::State& initial):
-        events_(prefix+".buildings.csv"),samples_(prefix+".building-samples.csv") {
+        events_(prefix+".buildings.csv"),samples_(prefix+".building-samples.csv"),
+        counts_(prefix+".building-counts.csv") {
         events_.exceptions(std::ios::badbit|std::ios::failbit);
         samples_.exceptions(std::ios::badbit|std::ios::failbit);
+        counts_.exceptions(std::ios::badbit|std::ios::failbit);
         events_<<"tick,event_kind,building_local_id,building_kind,site_slot,tile,x,y,"
                  "started_tick,finished_tick,builder_id,work,required_work,stage,"
                  "condition_percent,repairer_id\n";
@@ -42,6 +44,7 @@ public:
                    "finished_tick,last_work_tick,builder_id,stage,work,required_work,"
                    "condition_percent,last_repair_tick,last_repairer_id,manager_id,"
                    "manager_since,manager_last_near,manager_assignments,manager_vacancies,occupied_beds,bed_capacity\n";
+        counts_<<"tick,building_count\n";
         if(!valid_building_identities(initial))
             throw std::runtime_error("invalid initial building identity set");
 #ifdef PG_BUILDING_UPKEEP_PROBE
@@ -84,9 +87,11 @@ public:
     void snapshot(const integrated::State& s) {
         if(!valid_building_identities(s))
             throw std::runtime_error("invalid building identities at snapshot boundary");
+        unsigned building_count=0;
         for(unsigned i=0;i<construction::site_count;++i) {
             const auto& site=s.sites.sites[i];
             if(site.stage==construction::Stage::empty)continue;
+            ++building_count;
             const auto kind=construction::kind_at(i);
             const auto& blueprint=construction::blueprints[kind];
             const auto x=unsigned(site.tile%width),y=unsigned(site.tile/width);
@@ -136,9 +141,11 @@ public:
 #endif
             samples_<<'\n';
         }
+        counts_<<s.world.tick<<','<<building_count<<'\\n';
         events_.flush();
         samples_.flush();
-        if(!events_||!samples_)throw std::runtime_error("building evidence flush failed");
+        counts_.flush();
+        if(!events_||!samples_||!counts_)throw std::runtime_error("building evidence flush failed");
     }
 };
 
