@@ -1,5 +1,6 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../tools/lab_full_archive_retirement.hpp"
+#include "../tools/lab_full_statistics_population.hpp"
 #include <filesystem>
 #include <iostream>
 #include <memory>
@@ -101,6 +102,23 @@ int main() {
               verified.history.dead_food()==2&&verified.history.dead_water()==2&&
               portable::valid_ledger(verified.snapshot->state->world),
               "explicit previous-state replay did not reproduce the committed retirement");
+        full_engine::YearRow before_row{},after_row{};
+        full_engine::capture_population(*state,before_row);
+        const full_engine::HistorySummary summary{verified.history.count(),verified.history.causes()};
+        full_engine::capture_population(*verified.snapshot->state,after_row,&summary);
+        check(before_row.births==after_row.births&&after_row.births==5000&&
+              before_row.deaths==after_row.deaths&&after_row.deaths==5000&&
+              before_row.living==after_row.living&&after_row.living==2&&
+              before_row.dehydration==after_row.dehydration,
+              "archive retirement changed lifetime population statistics");
+        bool missing_summary_rejected=false;
+        try {
+            full_engine::YearRow invalid{};
+            full_engine::capture_population(*verified.snapshot->state,invalid);
+        } catch(const std::runtime_error& error) {
+            missing_summary_rejected=std::string(error.what())=="lifetime population accounting mismatch";
+        }
+        check(missing_summary_rejected,"statistics accepted missing external history");
         std::cout<<"PASS crash-safe external history retirement, partial batches and previous recovery\n";
         return 0;
     } catch(const std::exception& error) {
