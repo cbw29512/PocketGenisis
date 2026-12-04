@@ -3,6 +3,7 @@
 #include "lab_regional_statistics.hpp"
 #include "lab_ecology_evidence.hpp"
 #include "lab_hall.hpp"
+#include "lab_building_evidence.hpp"
 #ifdef PG_LAB_DISEASE_EVIDENCE
 #include "lab_disease_evidence.hpp"
 #endif
@@ -58,7 +59,8 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 }
 
 class Evidence {
-    std::ofstream people_,events_,land_,buildings_,services_,hall_;
+    std::ofstream people_,events_,land_,services_,hall_;
+    BuildingEvidence building_evidence_;
     identity::Registry names_;
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     std::ofstream falls_;
@@ -139,7 +141,7 @@ class Evidence {
 public:
     Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
-        buildings_(prefix+".buildings.csv"),services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),names_(s.world.seed),regional_(prefix),ecology_(prefix)
+        services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),building_evidence_(prefix,s),names_(s.world.seed),regional_(prefix),ecology_(prefix)
 #ifdef PG_LAB_DISEASE_EVIDENCE
         ,disease_(prefix)
 #endif
@@ -162,7 +164,7 @@ public:
 #endif
         names_.rebuild(s.world);
         next_id_=s.world.next_citizen_id;deaths_=s.world.archive_count;
-        for(auto* f:{&people_,&events_,&land_,&buildings_,&services_,&hall_})f->exceptions(std::ios::badbit|std::ios::failbit);
+        for(auto* f:{&people_,&events_,&land_,&services_,&hall_})f->exceptions(std::ios::badbit|std::ios::failbit);
         people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance";
 #ifdef PG_INHERITED_ENDURANCE_PROBE
         people_<<",endurance";
@@ -206,7 +208,6 @@ public:
         people_<<",name_v1,namesake_parent_id\n";
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
         hall_<<hall::header;
-        buildings_<<"tick,event_kind,building_kind,tile,x,y,builder_id\n";
         services_<<"tick,completed_sites,huts,fields,cooked_meals,cooking_fuel,cooking_relief,shelter_extra_health,stored_food,food_deposited,food_withdrawn,food_spoiled,care_withdrawals,crop_harvests,crop_food,crop_water,crop_distributed,irrigation_water,managed_animals,livestock_meat,fodder_balance,manure_applied";
 #ifdef PG_MORTAL_FARMING_PROBE
         services_<<",mortal_farm_tasks,observed_farm_lessons";
@@ -295,13 +296,11 @@ public:
         if(e.kind!=discovery::EventKind::none)
             events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<','<<names_.display(e.founder)<<','<<discovery::rules.at(e.tech).name<<'\n';
 #endif
-        const auto& b=sim.observation().construction_event;
-        if(b.kind!=construction::EventKind::none)
-            buildings_<<w.tick<<','<<unsigned(b.kind)<<','<<unsigned(b.type)<<','<<b.tile
-                      <<','<<b.tile%width<<','<<b.tile/width<<','<<b.builder<<'\n';
+        building_evidence_.step(sim);
     }
     void snapshot(const integrated::State& s){
         hall::snapshot(hall_,s.world,s.knowledge,names_);hall_.flush();
+        building_evidence_.snapshot(s);
         regional_.sample(s);
         ecology_.sample(s);
         for(const auto& c:s.world.founders)person(people_,s,c,"sample");
@@ -342,7 +341,7 @@ public:
         services_<<','<<seed_delivered;
 #endif
         services_<<'\n';
-        people_.flush();events_.flush();buildings_.flush();services_.flush();
+        people_.flush();events_.flush();services_.flush();
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.flush();
 #endif

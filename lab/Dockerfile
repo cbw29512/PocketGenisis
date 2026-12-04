@@ -105,11 +105,17 @@ RUN lab-world-aging 42 43200 60 >/tmp/aging.csv && rm /tmp/aging.csv
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_DISPOSABLE_SCALE_PROBE -DPG_DISPOSABLE_4096_PROBE -DPG_INFANT_CARE_PROBE -DPG_SHELTER_CONDITION_PROBE -DPG_BUILDING_UPKEEP_PROBE -DPG_HOUSING_OCCUPANCY_PROBE -DPG_STONE_TOOL_BENEFIT_PROBE -DPG_REALISTIC_GESTATION_PROBE -DPG_SCARCITY_EXPLORATION_PROBE -DPG_CARE_TRIAGE_PROBE -DPG_AGE_NUTRITION_PROBE -DPG_RESOURCE_MEMORY_PROBE -DPG_FAMILY_PROVISIONING_PROBE -DPG_PORTABLE_SUPPLIES_PROBE -DPG_DEPRIVATION_CLOCK_PROBE -DPG_INHERITED_ENDURANCE_PROBE -DPG_INHERITED_PERCEPTION_PROBE -DPG_INHERITED_CONSTITUTION_PROBE -DPG_INHERITED_STRENGTH_PROBE -DPG_INHERITED_INTELLIGENCE_PROBE -DPG_RPG_BIRTH_ROLL_PROBE -DPG_RPG_MATURATION_PROBE -DPG_PARENTAL_DEVELOPMENT_PROBE -DPG_RPG_AGING_PROBE -DPG_SKILLS_PROBE -Icore tools/lab_world.cpp -o /usr/local/bin/lab-world-skills
 RUN lab-world-skills 42 43200 60 >/tmp/skills.csv && rm /tmp/skills.csv
 # One host binary with the compatible probe set. Flags live in tools/lab_full_profile.hpp.
-RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -Icore tools/lab_full_engine.cpp -o /usr/local/bin/lab-full-engine
+ARG SOURCE_REV=unknown
+RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -DPG_SOURCE_REV=\"${SOURCE_REV}\" -Icore tools/lab_full_engine.cpp -o /usr/local/bin/lab-full-engine
 COPY tools/lab_full_replay.cpp tools/
 COPY lab/test_full_resume.sh /tmp/test_full_resume.sh
 RUN g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -Icore tools/lab_full_replay.cpp -o /usr/local/bin/lab-full-replay && bash /tmp/test_full_resume.sh /usr/local/bin/lab-full-replay && rm /tmp/test_full_resume.sh
-ARG SOURCE_REV=unknown
+COPY lab/test_full_engine_resume.sh /tmp/test_full_engine_resume.sh
+# The resume regression invokes this evidence reconciler from /src/lab.
+COPY lab/check_building_resume_evidence.py /src/lab/check_building_resume_evidence.py
+RUN bash /tmp/test_full_engine_resume.sh /usr/local/bin/lab-full-engine && rm /tmp/test_full_engine_resume.sh
+COPY lab/test_full_engine_year_resume.sh /tmp/test_full_engine_year_resume.sh
+RUN bash /tmp/test_full_engine_year_resume.sh /usr/local/bin/lab-full-engine && rm /tmp/test_full_engine_year_resume.sh
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py
 COPY lab/audit_millennium.py lab/test_audit_millennium.py /opt/lab-audit/

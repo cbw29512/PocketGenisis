@@ -68,6 +68,18 @@ jobs:
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_condition_test.cpp -o /tmp/wildlife-condition-test && /tmp/wildlife-condition-test
       - name: Verify lush founding and cohort accounting
         run: python3 lab/run_species_audit.py /tmp/lush-evidence --years 1 --seeds 43 --profiles condition lush --arms nature civilization --workers 4
+      - name: Print diagnostics for a failed lush founding audit
+        if: failure()
+        run: |
+          for base in /tmp/lush-evidence/seed-43/lab-world-condition-civilization /tmp/lush-evidence/seed-43/lab-world-lush-civilization; do
+            for name in world.log world.csv; do
+              file="$base/$name"
+              if [ -f "$file" ]; then
+                echo "===== $file (last 80 lines) ====="
+                tail -n 80 "$file"
+              fi
+            done
+          done
       - name: Verify wildlife drinking and maintenance priority
         run: g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_water_access_test.cpp -o /tmp/wildlife-access-test && /tmp/wildlife-access-test
       - name: Verify integrated local water access
