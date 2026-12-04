@@ -71,7 +71,7 @@ def build_snapshot(folder, world_id, revision=None):
     for building in buildings:
         for field in ("active_builder_id", "last_repairer_id", "manager_id"):
             actor = building[field]
-            if actor is not None and actor not in identities:
+            if actor is not None and actor not in people:
                 raise ValueError("Building sample references an unknown Pixel")
             if field in ("active_builder_id", "manager_id") and actor is not None:
                 if people[actor]["death_tick"] is not None:
