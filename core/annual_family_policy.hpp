@@ -43,7 +43,7 @@ inline constexpr unsigned window_start(std::uint64_t seed,std::uint64_t id,std::
 inline bool window_open(std::uint64_t seed,const Citizen& c,std::uint64_t tick) noexcept {
     if(c.id<3||!tick||tick%interval)return false;
     const auto year=year_at(tick);
-    if(c.last_conception_tick&&year_at(c.last_conception_tick)==year)return false;
+    if(c.last_reproductive_draw_tick&&year_at(c.last_reproductive_draw_tick)==year)return false;
     const auto pulse=unsigned((tick-1)%ticks_per_year/interval)+1;
     const auto first=window_start(seed,c.id,year);
     return pulse>=first&&pulse-first<family_rules::opportunity_pulses;
