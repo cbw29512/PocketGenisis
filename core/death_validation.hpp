@@ -6,7 +6,7 @@ namespace genesis {
 inline bool valid_death_outcome(const DeathRecord& d) noexcept {
     const auto& c=d.citizen;
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
-    if(c.last_conception_tick>d.death_tick)return false;
+    if(c.last_reproductive_draw_tick>d.death_tick)return false;
 #endif
     if(c.id<3||d.death_tick<c.birth_tick||
        static_cast<unsigned>(d.cause)<1||
