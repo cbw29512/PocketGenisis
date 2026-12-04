@@ -53,6 +53,12 @@ inline void update_phase(const World& world,State& state) noexcept {
             candidates>=observing_descendants)
         state.sanctuary.phase=founder_policy::Phase::observing;
 }
+// Count gestations only as future deliveries, not as living descendants.
+inline bool needs_replenishment(const World& world) noexcept {
+    const auto candidates=founder_policy::reproductive_candidates(world,observing_descendants);
+    return candidates<observing_descendants&&
+           world.pregnancy_count<observing_descendants-candidates;
+}
 inline bool complete_integrated_tick(World& world,State& state) noexcept {
     if(!valid_geometry(world,state)||world.descendant_count>world.descendants.size()||
        state.pending_count>state.pending.size()||
@@ -70,9 +76,7 @@ inline bool complete_integrated_tick(World& world,State& state) noexcept {
     if(state.sanctuary.phase!=founder_policy::Phase::observing&&world.tick%600==0) {
         // Existing mortal pregnancies may satisfy the remaining shortfall.
         // Count only scheduled deliveries, never manufacture a living Pixel.
-        const auto candidates=founder_policy::reproductive_candidates(world,observing_descendants);
-        if(candidates+world.pregnancy_count>=observing_descendants)
-            return valid_before_tick(world,state);
+        if(!needs_replenishment(world))return valid_before_tick(world,state);
         const auto result=schedule_founder_gestation(world,state.sanctuary);
         if(result!=ScheduleResult::scheduled&&result!=ScheduleResult::busy)return false;
     }
