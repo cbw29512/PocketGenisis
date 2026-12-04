@@ -57,6 +57,20 @@ int main(){
         check(nutrition::disease_modifier_percent(100)==100&&
               nutrition::disease_modifier_percent(0)==200&&
               nutrition::disease_damage(8,0)==16,"malnutrition increases infection severity");
+        auto well_fed=c,malnourished=c;
+        well_fed.hunger=malnourished.hunger=100;
+        well_fed.food_exposure=malnourished.food_exposure=5850;
+        malnourished.nutrition_condition=0;
+        deprivation::update(well_fed,false,1,false);
+        deprivation::update(malnourished,false,1,false);
+        check(well_fed.health==100&&malnourished.health==99,
+              "chronic malnutrition increases acute starvation damage");
+        auto birth_world=std::make_unique<World>();initialize(*birth_world,93);
+        auto birth_parent_a=c,birth_parent_b=other;
+        birth_parent_a.nutrition_condition=20;birth_parent_b.nutrition_condition=60;
+        Citizen newborn{};
+        apply_birth_health(*birth_world,newborn,birth_parent_a,birth_parent_b);
+        check(newborn.nutrition_condition==40,"newborn starts from parental nutritional condition");
         const auto healthy_birth_risk=birth_risk(c,other);
         stressed=c;stressed.nutrition_condition=0;
         check(birth_risk(stressed,other)>healthy_birth_risk,"parental nutrition affects birth risk");
