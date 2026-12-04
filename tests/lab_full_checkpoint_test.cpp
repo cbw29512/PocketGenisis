@@ -19,7 +19,23 @@ static void pending_garden_checkpoint(){
     auto state=std::make_unique<integrated::State>(created->state());
     auto& world=state->world;
     // Genealogy requires mortal birth at or after parental adulthood.
+    // Replay the annual event scheduler at its own deterministic dates too;
+    // jumping only the world clock would leave the event checkpoint at year 0.
+    for(std::uint64_t year=1;year<=18;++year){
+        world.tick=(year-1)*ticks_per_year+1;
+        exceptional::Event event{};
+        check(exceptional::advance(world,state->falls,event),
+              "annual world-event schedule did not initialize");
+        world.tick=state->falls.scheduled.tick;
+        check(exceptional::advance(world,state->falls,event),
+              "annual world-event schedule did not execute");
+    }
     world.tick=18*ticks_per_year+1;
+    exceptional::Event current_year_event{};
+    check(exceptional::advance(world,state->falls,current_year_event),
+          "year-19 world-event schedule did not bind");
+    check(exceptional::valid(state->falls,world.tick),
+          "annual world-event state is inconsistent at the checkpoint tick");
     const auto sanctuary_x=state->garden.sanctuary.x;
     const auto sanctuary_y=state->garden.sanctuary.y;
     Citizen minor_child{};
