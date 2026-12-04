@@ -2,7 +2,7 @@
 #if !defined(PG_GARDEN_SANCTUARY_PROBE) || !defined(PG_D1000_RESEARCH_PROBE)
 #error "Garden persistence requires the full mortal-research Garden profile"
 #endif
-#include "../core/garden_runtime.hpp"
+#include "../core/integrated_world.hpp"
 #include "byte_codec.hpp"
 #include <memory>
 #include <utility>

@@ -49,7 +49,7 @@ int main(){
         auto bad_crc=bytes;bad_crc[20]^=0x40;
         rejects([&]{(void)c::decode(bad_crc,world);},
                 "Garden component accepted a corrupt checksum");
-        rejects([&]{(void)c::decode(Bytes(bytes.begin(),bytes.end()-1),world);},
+        rejects([&]{(void)c::decode(storage::Bytes(bytes.begin(),bytes.end()-1),world);},
                 "Garden component accepted a truncated payload");
         std::cout<<"PASS Garden checkpoint context, queue, phase and corruption validation\n";
         return 0;
