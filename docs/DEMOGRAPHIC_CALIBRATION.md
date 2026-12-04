@@ -33,13 +33,13 @@ The nutrition field is a slow reversible proxy derived from hunger history. It i
 
 ## Candidate conception logic
 
-`P = 0.50 × age_factor × health_factor × nutrition_factor × motivation_factor`
+`P₀ = 0.50 × age_factor × health_factor × motivation_factor`; then apply the nutrition odds multiplier to `P₀` in odds space.
 
 All factors are integer fixed-point values in basis points:
 
-- Age factor: the lower of the two parents' age-fertility factors. The declining side is shortened to reflect the observed mean last-reproduction age near 39; fertility is very low at 45 and zero at 50 in this candidate.
+- Age factor: the lower of the two parents' age-fertility factors. The candidate biological curve declines gradually through age 55. The observed mean last-reproduction age near 39 is an outcome shaped by behavior, health, survival and birth spacing; it is not a biological cutoff.
 - Health factor: the lower parental health divided by 100.
-- Nutrition factor: 60% at nutrition condition zero, increasing linearly to 100% at condition 100. This is a conservative tunable assumption because direct human conception evidence is weak.
+- Nutrition odds multiplier: 0.91 at nutrition condition zero, increasing linearly to 1.00 at condition 100. This is a low-certainty proxy for the reported 0.91 implantation odds ratio; it is applied in odds space, not as a 9% probability subtraction, and is not a demonstrated live-birth effect.
 - Motivation factor: current local reproductive-drive score, from 10% to 100%. This is separate from biological fertility. Career, education and household opportunity costs can later feed this factor when those systems are operational.
 
 The 50% baseline applies only to a peak-age, full-health, well-nourished pair at maximum motivation. It is not a guaranteed annual birth rate. The existing D1000 roll, pair eligibility, gestation and two-parent inheritance remain in place. One actual draw consumes the annual initiation for both participants, whether it succeeds or fails; eligibility rejections do not. A participant cannot be selected for a second pair later that same year.
