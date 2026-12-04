@@ -15,12 +15,27 @@ std::uint64_t fnv1a(const std::uint8_t* data,std::size_t size) noexcept {
     return hash;
 }
 struct Sample {std::uint64_t seed;unsigned year;std::uint64_t digest;};
-constexpr Sample expected[]={
+// Historical checkpoint-v1 reference retained. Physical-surface worlds
+// intentionally have a different schema and geography, not a bug fix
+// that should reproduce these old bytes.
+[[maybe_unused]] constexpr Sample legacy_v1[]={
     {1,1,0xe299fbd145699271ull},{1,2,0xe0d37f80431dcf8aull},{1,3,0x003183dc4484f2abull},
     {2,1,0xfc2dd1f61b7edd4dull},{2,2,0x86f482be51a55713ull},{2,3,0xe8a5c5c2cf1b353dull},
     {5,1,0x83549437542993adull},{5,2,0x9e166d74457f4391ull},{5,3,0x77e8a142c3543a00ull},
     {42,1,0x8f48a0ae43624f94ull},{42,2,0xeb2fcd69210929ccull},{42,3,0x372f0ef11ae90715ull},
 };
+// Independently measured by terrain-candidate-evidence run 47264880887:
+// 12 exact checkpoint roundtrips and 60-tick resumed continuations passed.
+// Four shared samples also match the existing 25-year horizon table.
+// These values are not population calibration or a new production baseline.
+constexpr Sample expected[]={
+    {1,1,0x6cccb6a31c8c4e19ull},{1,2,0xf9d97272c4dad036ull},{1,3,0x5c66c14771e29910ull},
+    {2,1,0x07ce2e08e8e7e509ull},{2,2,0x9dd6543e5c2ce840ull},{2,3,0xda58c5a8010296a4ull},
+    {5,1,0x6fe3f8ce26d9e52aull},{5,2,0x9cfbb55eb4e34e4full},{5,3,0x3e7283d694f58a00ull},
+    {42,1,0x1804df5f160cf1b8ull},{42,2,0x1819aae31442a9fdull},{42,3,0x4574040323235ea1ull},
+};
+static_assert(genesis::storage::integrated_checkpoint::version==2,
+              "physical surface candidate must use distinct checkpoint identity");
 }
 int main() {
     using namespace genesis;

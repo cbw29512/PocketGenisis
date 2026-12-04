@@ -1,0 +1,50 @@
+// Diagnostic evidence for the intentionally changed physical-surface profile.
+// Never replace golden expectations in this program: it emits a separate
+// candidate record only after validating the actual checkpoint and replay.
+#include "../../storage/integrated_checkpoint.hpp"
+#include <cstdint>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+using namespace genesis;
+namespace codec=storage::integrated_checkpoint;
+static_assert(codec::version==2,"physical surface candidate checkpoint identity");
+static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+static std::uint64_t digest(const std::vector<std::uint8_t>& bytes) noexcept {
+    std::uint64_t hash=14695981039346656037ull;
+    for(auto b:bytes){hash^=b;hash*=1099511628211ull;}
+    return hash;
+}
+int main(){
+    try{
+        for(auto seed:{1ull,2ull,5ull,42ull}){
+            auto sim=std::make_unique<integrated::Simulation>();
+            check(sim->create(seed),"create candidate");
+            for(unsigned year=1;year<=3;++year){
+                const auto end=std::uint64_t(year)*ticks_per_year;
+                while(sim->state().world.tick<end)check(world_step::step(*sim,60),"world step");
+                const auto bytes=codec::encode(*sim,1);
+                check(!bytes.empty(),"checkpoint encoded");
+                auto restored=codec::decode(bytes);
+                check(restored.simulation&&restored.generation==1,"candidate checkpoint admitted");
+                check(codec::encode(*restored.simulation,1)==bytes,"exact checkpoint roundtrip");
+                const auto& world=sim->state().world;
+                std::uint64_t food=0,water=0;
+                for(const auto& tile:world.tiles){food+=tile.food;water+=tile.water;}
+                std::cout<<"TERRAIN_CANDIDATE seed="<<seed<<" year="<<year
+                         <<" digest=0x"<<std::hex<<digest(bytes)<<std::dec
+                         <<" living="<<world.descendant_count<<" archive="<<world.archive_count
+                         <<" food="<<food<<" water="<<water<<" bytes="<<bytes.size()<<"\n";
+                // Compare actual continuation, not just decoded bytes.
+                for(unsigned i=0;i<60;++i){
+                    check(world_step::step(*sim,60)&&world_step::step(*restored.simulation,60),
+                          "restart continuation");
+                }
+                check(codec::encode(*sim,2)==codec::encode(*restored.simulation,2),
+                      "exact restored continuation");
+            }
+        }
+        std::cout<<"PASS 12 physical-surface candidate checkpoints and continuations\n";
+        return 0;
+    }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
+}

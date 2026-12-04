@@ -61,7 +61,7 @@ inline bool return_to_project(const World& w,const State& sites,Citizen& c) noex
 #else
     if(job.owner!=c.id-1||job.tile>=w.tiles.size()||job.tile==location(c)) return false;
 #endif
-    move_toward(c,job.tile%width,job.tile/width);return true;
+    move_toward(w,c,job.tile%width,job.tile/width);return true;
 }
 #ifdef PG_LIVESTOCK_PROBE
 struct ProjectWork {

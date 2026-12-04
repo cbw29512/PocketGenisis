@@ -77,7 +77,7 @@ inline bool maintain(World& w,const discovery::State& knowledge,
     const auto tile=sites.sites[slot].tile;
     if(construction::location(worker)!=tile){
         if(worker.hunger>8||worker.thirst>8)return false;
-        move_toward(worker,tile%width,tile/width);return true;
+        move_toward(w,worker,tile%width,tile/width);return true;
     }
     if(!repair(w,knowledge,sites,slot,worker,conditions[slot]))return false;
     upkeep.last_worker[slot]=worker.id;

@@ -1,25 +1,24 @@
-// Longer-horizon digests of the default persistable profile, captured from
-// commit bb5b9de (integrated::Simulation::step, before world_step). Seeds 1
-// and 2, through 25 simulated years. Digest is FNV-1a 64 of integrated
-// checkpoint rules 1, generation fixed at 1. Years 1 and 3 match the
-// three-year golden table.
+// Longer-horizon digests of the persistable profile with physical-surface
+// checkpoint version 2. Seeds 1 and 2 through 25 simulated years. Digest is
+// FNV-1a 64 of the integrated checkpoint; years 1 and 3 also match the
+// shorter golden horizon.
 #include "../../storage/integrated_checkpoint.hpp"
 #include <cstdint>
 #include <cstdio>
 #include <memory>
 namespace {
+struct Sample {std::uint64_t seed;unsigned year;std::uint64_t digest;};
+constexpr Sample expected[]={
+    {1,1,0x6cccb6a31c8c4e19ull},{1,3,0x5c66c14771e29910ull},
+    {1,10,0xfc89111ad8ce7578ull},{1,25,0xe162706c59a1c41dull},
+    {2,1,0x07ce2e08e8e7e509ull},{2,3,0xda58c5a8010296a4ull},
+    {2,10,0x5f3cdcddd0bb9e05ull},{2,25,0x893c56f3932d0f52ull},
+};
 std::uint64_t fnv1a(const std::uint8_t* data,std::size_t size) noexcept {
     std::uint64_t hash=14695981039346656037ull;
     for(std::size_t i=0;i<size;++i){hash^=data[i];hash*=1099511628211ull;}
     return hash;
 }
-struct Sample {std::uint64_t seed;unsigned year;std::uint64_t digest;};
-constexpr Sample expected[]={
-    {1,1,0xe299fbd145699271ull},{1,3,0x003183dc4484f2abull},
-    {1,10,0x422b5d652012ce50ull},{1,25,0xba5e79d9d232ed50ull},
-    {2,1,0xfc2dd1f61b7edd4dull},{2,3,0xe8a5c5c2cf1b353dull},
-    {2,10,0xfbe6c8fb41e0e0f9ull},{2,25,0xdc7f1df78f929434ull},
-};
 }
 int main() {
     using namespace genesis;

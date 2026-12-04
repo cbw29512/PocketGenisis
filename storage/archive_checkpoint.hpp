@@ -5,7 +5,11 @@
 namespace genesis::storage {
 // Distinct host prototype format, never silently opened by the legacy loader.
 inline constexpr std::uint32_t archive_checkpoint_magic=0x57414750; // PGAW
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+inline constexpr std::uint16_t archive_checkpoint_version=2;
+#else
 inline constexpr std::uint16_t archive_checkpoint_version=1;
+#endif
 struct ArchiveState {
     std::unique_ptr<World> world;
     std::unique_ptr<DiskHistoryIndex> history;

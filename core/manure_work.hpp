@@ -52,7 +52,7 @@ inline bool seek(const World& w,const discovery::State& knowledge,
     }
     if(construction::location(c)==destination) {task=intended;return true;}
     if(c.hunger>8||c.thirst>8) return false;
-    move_toward(c,destination%width,destination/width);return true;
+    move_toward(w,c,destination%width,destination/width);return true;
 }
 inline bool work(const World& w,const discovery::State& knowledge,
                  const construction::State& sites,multi_field::State& farms,

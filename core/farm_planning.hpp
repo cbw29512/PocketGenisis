@@ -30,7 +30,7 @@ inline bool seek(World const& w,const discovery::State& research,
     }
     if(resume_distance<width+height) {
         if(!resume_distance) return false; // Local ReserveWork handles admission.
-        move_toward(c,resume_tile%width,resume_tile/width);return true;
+        move_toward(w,c,resume_tile%width,resume_tile/width);return true;
     }
 #endif
     // Only search for a needed first farm (or extra farm in a larger family).
@@ -69,6 +69,6 @@ inline bool seek(World const& w,const discovery::State& research,
         }
     }
     if(!found||!best) return false;
-    move_toward(c,target%width,target/width);return true;
+    move_toward(w,c,target%width,target/width);return true;
 }
 }

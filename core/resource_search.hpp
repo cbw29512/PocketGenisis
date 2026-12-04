@@ -21,6 +21,14 @@ struct ResourceTarget {
     int x{}, y{};
     bool found{};
 };
+inline bool resource_accessible([[maybe_unused]] const World& world,[[maybe_unused]] std::size_t tile) noexcept {
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(world.surface_rules)
+        return world.surface_rules==physical_surface_rules_id&&
+               world.tiles[tile].surface==Surface::land&&world.tiles[tile].water_body_id==0;
+#endif
+    return true;
+}
 // Open terrain only: impassable tiles will require a pathfinding contract.
 template<class Available>
 inline ResourceTarget find_local_resource(const World& w,int x,int y,const Available& available,int radius=search_radius) noexcept {
@@ -36,7 +44,7 @@ inline ResourceTarget find_local_resource(const World& w,int x,int y,const Avail
                 const int xx=x+(side==0?-dx:dx);
                 if(xx<0 || xx>=width) continue;
                 const auto i=static_cast<std::size_t>(yy)*width+static_cast<std::size_t>(xx);
-                if(available(i,w.tiles[i])) return {xx,yy,true};
+                if(resource_accessible(w,i)&&available(i,w.tiles[i])) return {xx,yy,true};
             }
         }
     }
@@ -57,9 +65,10 @@ inline ResourceTarget find_distant_resource(const World& w,int x,int y,bool wate
     int best_distance=width+height;
     for(int yy=0;yy<height;++yy) {
         for(int xx=0;xx<width;++xx) {
-            const auto& t=w.tiles[static_cast<std::size_t>(yy)*width+static_cast<std::size_t>(xx)];
+            const auto tile=static_cast<std::size_t>(yy)*width+static_cast<std::size_t>(xx);
+            const auto& t=w.tiles[tile];
             const int distance=std::abs(xx-x)+std::abs(yy-y);
-            if((water?t.water:t.food)>0&&distance<best_distance) {
+            if(resource_accessible(w,tile)&&(water?t.water:t.food)>0&&distance<best_distance) {
                 best={xx,yy,true};
                 best_distance=distance;
             }

@@ -34,6 +34,6 @@ inline bool seek_work(const World& w,const discovery::State& knowledge,
         }
     }
     if(priority==4) return false;
-    move_toward(c,target%width,target/width);return true;
+    move_toward(w,c,target%width,target/width);return true;
 }
 }
