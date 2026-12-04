@@ -92,7 +92,6 @@ void death_detail(const World& world,std::uint64_t id,const Line& line){
     line(13,420,210,27,"Active illnesses: %u",active);
     line(14,420,234,27,"Snapshot, not full history");
 }
-
 template<class Line>
 void garden_page(const integrated::State& state,const Line& line){
 #ifdef PG_GARDEN_SANCTUARY_PROBE
@@ -115,8 +114,10 @@ void garden_page(const integrated::State& state,const Line& line){
     line(7,420,90,27,"Founder archive");
     unsigned row=0;
     for(unsigned k=0;k<discovery::tech_count;++k)
-        if(view.archived&discovery::tech_bit(static_cast<discovery::Tech>(k)))
-            line(8+row,420,116+int(row++)*18,27,"%s",discovery::rules[k].name);
+        if(view.archived&discovery::tech_bit(static_cast<discovery::Tech>(k))){
+            const unsigned index=row++;
+            line(8+index,420,116+int(index)*18,27,"%s",discovery::rules[k].name);
+        }
     if(!archived)line(8,420,116,27,"None recorded");
     line(20,420,306,27,"Archive is not an active unlock");
 #else
