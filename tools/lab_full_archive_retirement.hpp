@@ -46,6 +46,11 @@ inline void apply_retirement(std::unique_ptr<integrated::Simulation>& sim,
     if(!sim||segment.seed!=sim->state().world.seed||segment.first!=history.count()||
        segment.records.empty()||segment.records.size()>history_retirement_batch)
         throw std::runtime_error("full-engine retirement transaction identity mismatch");
+    // Check the complete canonical records before mutating the scratch index.
+    // A valid segment with matching IDs but altered Citizen fields is not a retirement.
+    const auto expected=oldest_history_segment(sim->state(),history,segment.records.size());
+    if(storage::lab_full_history::encode(expected)!=storage::lab_full_history::encode(segment))
+        throw std::runtime_error("full-engine retirement differs from resident death prefix");
     history.extend(sim->state().world.next_citizen_id);
     history.append(segment);
     auto candidate=retire_oldest(sim->state(),segment.records.size());
