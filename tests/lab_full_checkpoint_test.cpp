@@ -35,6 +35,34 @@ static void pending_garden_checkpoint(){
           state->garden.pending[0].adulthood_tick==world.tick+garden::adulthood_age_ticks&&
           state->garden.sanctuary.phase==founder_policy::Phase::founding,
           "Garden did not retain the minor child and adulthood boundary");
+    const auto& pending=*state;
+    check(pending.founding.accepted&&pending.founding.report.accepted&&
+          pending.founding.report.valid_data,"pending Garden fixture lost founding admission");
+    check(pending.world.seed==pending.founding.accepted_seed,
+          "pending Garden fixture seed differs from founding admission");
+    check(valid_population(world),"pending Garden fixture population is invalid");
+    check(terrain_probe::valid(pending.terrain),"pending Garden terrain state is invalid");
+    check(hydrology::valid(pending.drainage,pending.terrain),
+          "pending Garden hydrology state is invalid");
+    check(terrain_resources::valid(pending.minerals),
+          "pending Garden mineral state is invalid");
+    check(wildlife::valid(pending.wild),"pending Garden wildlife state is invalid");
+    check(freshwater::valid_for_world(pending.fish,world,pending.drainage),
+          "pending Garden freshwater state is invalid");
+    check(multi_field::valid(pending.farms),"pending Garden farm state is invalid");
+    check(livestock::valid(pending.animals),"pending Garden livestock state is invalid");
+    check(terrain_surface::valid(world,pending.terrain,pending.drainage),
+          "pending Garden physical surface state is invalid");
+    check(garden::valid_for_world(world,pending.garden),
+          "pending Garden sanctuary state is invalid");
+    check(storage::valid(pending.reserve),"pending Garden reserve state is invalid");
+    check(cooking::valid(pending.cooked),"pending Garden cooking state is invalid");
+    check(settlement::valid(pending.home),"pending Garden settlement state is invalid");
+    check(irrigation::valid(pending.water),"pending Garden irrigation state is invalid");
+    check(discovery::records_valid(world,pending.knowledge),
+          "pending Garden discovery records are invalid");
+    check(discovery::founder_archive_valid(pending.knowledge),
+          "pending Garden Founder archive is invalid");
     check(integrated::valid(*state),"pending Garden state failed integration validation");
 
     auto source=std::make_unique<integrated::Simulation>();
