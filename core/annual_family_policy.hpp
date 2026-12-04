@@ -5,6 +5,9 @@
 #include "age_fertility.hpp"
 #include "parent_tiles.hpp"
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#if !defined(PG_LAB_PRIMITIVE_MORTALITY) || defined(ARDUINO) || defined(ESP_PLATFORM)
+#error "Family window calibration requires the disposable full-engine host profile"
+#endif
 #include "family_eligibility.hpp"
 #endif
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
@@ -78,7 +81,13 @@ inline Rng local_rng(std::uint64_t seed,std::uint64_t id,std::uint64_t year,
 }
 inline unsigned roll(std::uint64_t seed,std::uint64_t id,std::uint64_t year) noexcept {
     auto rng=local_rng(seed,id,year,UINT64_C(0x414e4e46414d3031));
-    std::uint32_t value{};rng.bounded(1000,value);return value;
+    std::uint32_t value{};
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    rng.bounded(family_rules::dice_faces,value);
+#else
+    rng.bounded(1000,value);
+#endif
+    return value;
 }
 // At most five clipped row ranges for the existing radius-two neighborhood.
 // Select a randomized starting candidate, then skip self or newly busy slots.
@@ -91,8 +100,14 @@ inline std::size_t partner(const detail::ParentTiles& index,const Citizen& c,
 #endif
                            ) noexcept {
     struct Range{std::size_t start{},count{};};
-    std::array<Range,5> rows{};std::size_t count=0,total=0;
-    detail::local_rows(c,2,[&](std::uint16_t first,std::uint16_t last) noexcept {
+    constexpr int radius=
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        family_rules::meeting_radius;
+#else
+        2;
+#endif
+    std::array<Range,2*radius+1> rows{};std::size_t count=0,total=0;
+    detail::local_rows(c,radius,[&](std::uint16_t first,std::uint16_t last) noexcept {
         const auto end=index.keys.begin()+index.count;
         const auto lo=std::lower_bound(index.keys.begin(),end,std::uint32_t(first)<<16);
         const auto hi=std::upper_bound(lo,end,(std::uint32_t(last)<<16)|0xffffu);
