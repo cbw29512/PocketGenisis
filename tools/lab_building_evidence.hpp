@@ -128,7 +128,7 @@ public:
             samples_<<",,,,";
 #endif
 #ifdef PG_HOUSING_OCCUPANCY_PROBE
-            if(kind==construction::hut) {
+            if(kind==construction::hut&&site.stage==construction::Stage::complete) {
                 samples_<<','<<housing::occupied(s.residences,i)<<','<<housing::beds_per_hut;
             } else samples_<<",,";
 #else
