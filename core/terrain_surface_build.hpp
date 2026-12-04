@@ -102,7 +102,7 @@ inline bool valid(const World& world,const terrain_probe::State& terrain,
         const auto& tile=world.tiles[i];
         if(tile.surface!=expected||
            (water(expected)?!tile.water_body_id:tile.water_body_id!=no_water_body))return false;
-        if(expected==Surface::ocean&&(tile.food||tile.wood||tile.water||tile.stone))return false;
+        if(expected==Surface::ocean&&tile.water)return false;
     }
     visited.fill(0);
     std::uint16_t body=0;
