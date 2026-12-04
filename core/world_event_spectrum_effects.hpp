@@ -9,7 +9,8 @@ enum class Effect : std::uint8_t {
     reserved, neutral, winter_forage_down, herd_recruitment_down,
     summer_evaporation_up, winter_forage_up, rain_recharge_up,
     herd_recruitment_up, natural_food_up, summer_evaporation_down,
-    forest_growth_up, broad_weather, ecological_opportunity
+    forest_growth_up, broad_weather, ecological_opportunity,
+    rain_recharge_down, fish_recruitment_down
 };
 struct Modifier {
     Effect effect{Effect::reserved};
@@ -22,9 +23,9 @@ constexpr Effect effect_for_face(unsigned face) noexcept {
     case Band::adverse:{
         // Explicit catalog slot mapping, not a parser of English titles.
         constexpr Effect slots[]{
-            Effect::winter_forage_down,Effect::reserved,Effect::reserved,
+            Effect::winter_forage_down,Effect::rain_recharge_down,Effect::reserved,
             Effect::reserved,Effect::reserved,Effect::herd_recruitment_down,
-            Effect::reserved,Effect::reserved,Effect::reserved,Effect::reserved,
+            Effect::fish_recruitment_down,Effect::reserved,Effect::reserved,Effect::reserved,
             Effect::summer_evaporation_up,Effect::reserved,Effect::reserved,
             Effect::reserved,Effect::reserved};
         return slots[(face-11)%15];
@@ -49,6 +50,10 @@ constexpr Modifier modifier(unsigned face) noexcept {
     switch(m.effect){
     case Effect::reserved:case Effect::neutral:return m;
     case Effect::winter_forage_down:m.rates.winter_forage=95;break;
+    // Dry-well and empty-net proposals only affect the existing recharge
+    // and recruitment budgets. No direct well failure or catch penalty.
+    case Effect::rain_recharge_down:m.rates.water=95;break;
+    case Effect::fish_recruitment_down:m.rates.fish_births=95;break;
     case Effect::herd_recruitment_down:m.rates.livestock_births=95;break;
     case Effect::summer_evaporation_up:m.rates.summer_evaporation=105;break;
     case Effect::winter_forage_up:m.rates.winter_forage=105;break;
