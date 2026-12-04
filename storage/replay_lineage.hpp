@@ -48,6 +48,8 @@ public:
     // complete external prefix and resident world.
     template<class Index> static ReplayLineage build_verified(const World& w,const Index& history) {
         if(w.seed!=history.seed()||w.next_citizen_id<3||
+           w.descendant_count>descendant_capacity||w.archive_count>history_capacity||
+           w.descendant_count+w.archive_count>history_capacity||
            history.count()>w.next_citizen_id-3||
            w.next_citizen_id-3-history.count()!=w.descendant_count+w.archive_count)
             throw std::runtime_error("unverified replay lineage checkpoint context");
