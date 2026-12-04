@@ -92,7 +92,8 @@ int main() {
         unsigned water_min=static_cast<unsigned>(tile_count),water_max=0;
         unsigned river_min=static_cast<unsigned>(tile_count),river_max=0;
         unsigned lake_min=static_cast<unsigned>(tile_count),lake_max=0;
-        std::uint64_t ocean_total=0,water_total=0,river_total=0,lake_total=0;
+        unsigned body_min=static_cast<unsigned>(tile_count),body_max=0;
+        std::uint64_t ocean_total=0,water_total=0,river_total=0,lake_total=0,body_total=0;
         for(std::uint64_t seed=1;seed<=32;++seed) {
             terrain_probe::State t{};
             hydrology::State d{};
@@ -113,13 +114,15 @@ int main() {
             water_min=std::min(water_min,water);water_max=std::max(water_max,water);
             river_min=std::min(river_min,river);river_max=std::max(river_max,river);
             lake_min=std::min(lake_min,lake);lake_max=std::max(lake_max,lake);
-            ocean_total+=ocean;water_total+=water;river_total+=river;lake_total+=lake;
+            body_min=std::min(body_min,bodies);body_max=std::max(body_max,bodies);
+            ocean_total+=ocean;water_total+=water;river_total+=river;lake_total+=lake;body_total+=bodies;
         }
         std::cout<<"SURFACE_SEEDS count=32 sea_level=96..112 ocean_min="
                  <<ocean_min<<" max="<<ocean_max<<" mean="<<(ocean_total/32)
                  <<" total_water_min="<<water_min<<" max="<<water_max<<" mean="<<(water_total/32)
                  <<" river_min="<<river_min<<" max="<<river_max<<" mean="<<(river_total/32)
-                 <<" lake_min="<<lake_min<<" max="<<lake_max<<" mean="<<(lake_total/32)<<"\n";
+                 <<" lake_min="<<lake_min<<" max="<<lake_max<<" mean="<<(lake_total/32)
+                 <<" water_bodies_min="<<body_min<<" max="<<body_max<<" mean="<<(body_total/32)<<"\n";
         std::cout<<"PASS physical surface classification, coast, connected water bodies and deterministic sea level\n";
         return 0;
     } catch(const std::exception& error) {
