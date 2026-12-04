@@ -87,7 +87,7 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
         at = uint(row["tick"], "building count tick", MAX_U64)
         if at > final_tick or at in counts:
             raise ValueError("Future or duplicate building count boundary")
-        counts[at] = uint(row["building_count"], "building count")
+        counts[at] = uint(row["site_count"], "building count")
     if final_tick not in counts or set(sample_counts) - set(counts):
         raise ValueError("Missing building count boundary")
     if any(counts[at] != sample_counts.get(at, 0) for at in counts):
