@@ -35,10 +35,15 @@ int main(int argc,char** argv){
         check(shore<world.tiles.size()&&ocean<world.tiles.size(),
               "seed has a land-accessible ocean fishing bank");
         std::uint64_t marine_stock=0,freshwater_stock=0;
+        unsigned marine_tiles=0;
         for(const auto& cell:state.fish.cells) {
-            if(cell.habitat==freshwater::marine_habitat)marine_stock+=cell.fish;
-            else if(cell.habitat==freshwater::freshwater_habitat)freshwater_stock+=cell.fish;
+            if(cell.habitat==freshwater::marine_habitat) {
+                ++marine_tiles;
+                check(cell.fish>=6&&cell.fish<=8,"each ocean habitat starts with 6-8 fish");
+                marine_stock+=cell.fish;
+            }else if(cell.habitat==freshwater::freshwater_habitat)freshwater_stock+=cell.fish;
         }
+        check(marine_tiles>0,"world has marine habitat tiles");
         check(marine_stock>freshwater_stock&&freshwater_stock>0,
               "ocean starts with more fish than populated freshwater habitats");
         check(state.fish.cells[ocean].habitat==freshwater::marine_habitat,
@@ -73,6 +78,9 @@ int main(int argc,char** argv){
               "one ocean fish is caught and consumed from shore");
         check(state.fish.caught==before_caught+1&&pixel.action==Action::eat&&
               pixel.hunger==0,"paid ocean fish meal satisfies hunger once");
+        check(pixel.x==shore%width&&pixel.y==shore/width&&
+              world.tiles[shore].surface==Surface::land&&world.tiles[shore].water_body_id==0,
+              "Pixel remains on its land bank while fishing");
 #ifdef PG_FOOD_MOISTURE_PROBE
         check(pixel.thirst==7,"candidate fish meal applies intrinsic food moisture");
 #else
@@ -118,7 +126,8 @@ int main(int argc,char** argv){
               restored.state().world.tiles[freshwater_source].water==freshwater_after,
               "checkpoint preserves marine catch, freshwater debit and hydration result");
         std::cout<<"PASS ocean fish and freshwater shore seed="<<seed
-                 <<" fish_tile="<<ocean<<" thirst="<<unsigned(fish_meal_thirst)
+                 <<" fish_tile="<<ocean<<" marine_tiles="<<marine_tiles
+                 <<" thirst="<<unsigned(fish_meal_thirst)
                  <<" freshwater_tile="<<freshwater_source<<" freshwater_stock="<<freshwater_after
                  <<" post_drink_thirst="<<unsigned(pixel.thirst)
                  <<" rules="<<codec::rules<<"\n";
