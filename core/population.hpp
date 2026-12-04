@@ -162,6 +162,19 @@ inline bool valid_population(const World& w) noexcept {
         slot=entry; return true;
     };
     if(!valid_founders(w)) return false;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(w.surface_rules) {
+        if(w.surface_rules!=physical_surface_rules_id)return false;
+        const auto on_land=[&](const Citizen& c) noexcept {
+            const auto tile=std::size_t(c.y)*width+c.x;
+            return tile<w.tiles.size()&&w.tiles[tile].surface==Surface::land&&
+                   w.tiles[tile].water_body_id==0;
+        };
+        for(const auto& founder:w.founders)if(!on_land(founder))return false;
+        for(std::size_t i=0;i<w.descendant_count;++i)
+            if(!on_land(w.descendants[i]))return false;
+    }
+#endif
     std::uint64_t last_id=2;
     for(std::size_t i=0;i<w.descendant_count;++i) {
         const auto& c=w.descendants[i];
