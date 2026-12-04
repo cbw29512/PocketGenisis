@@ -14,7 +14,7 @@ int main(){
     try{
         static_assert(gestation_ticks==31500,"calibrated biological duration");
         namespace cp=storage::integrated_checkpoint;
-        static_assert(cp::version==10&&cp::rules==20,"shoreline freshwater physical-surface rules");
+        static_assert(cp::version==9&&cp::rules==19,"physical-surface rules");
         auto initial=std::make_unique<integrated::Simulation>();
         check(initial->create(42),"create");
         auto s=std::make_unique<integrated::State>(initial->state());
