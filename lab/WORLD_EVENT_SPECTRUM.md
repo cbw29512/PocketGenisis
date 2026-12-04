@@ -83,3 +83,11 @@ retain original behavior. Births consume actual forage and water/habitat
 limits remain authoritative. The wildlife fixture calls the existing
 budget primitive directly. Neither fixture claims a new active world
 policy or demonstrates whole-world ecological equilibrium.
+
+## Seasonal effects through actual resource budgets
+The isolated seasonal fixture exercises existing rooted winter browse and
+summer water-budget transactions under adverse, baseline, and favorable
+rates. It verifies actual forage production, no winter human-food grant,
+actual evaporation debits and zero-stock protection. These are matched
+controlled producer fixtures, not a simulated civilization or proof that
+all 56 mapped faces have been activated in the production scheduler.
