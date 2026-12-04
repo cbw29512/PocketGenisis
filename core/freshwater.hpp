@@ -10,6 +10,8 @@
 namespace genesis::freshwater {
 // Accessible freshwater shoreline proxy, not an impassable water tile.
 inline constexpr unsigned fish_cap=8,forage_cap=32;
+// Version 2 adds independently supported marine habitat and shoreline catch.
+inline constexpr std::uint16_t rules_version=2;
 struct Cell {std::uint8_t habitat{},fish{},forage{};};
 static_assert(sizeof(Cell)==3,"compact aquatic cells");
 struct State {
@@ -33,8 +35,24 @@ inline void initialize(State& s,const Terrain& terrain) noexcept {
 // on mapped wet channels and terminal lake cells with local water support.
 inline void initialize(State& s,const World& w,const hydrology::State& network) noexcept {
     s=State{};
+    if(w.surface_rules&&w.surface_rules!=physical_surface_rules_id)return;
     for(std::size_t i=0;i<s.cells.size();++i) {
-        if(!hydrology::wet(network.cells[i])) continue;
+        const auto surface=w.tiles[i].surface;
+        // Marine fish have their own saltwater habitat and larger natural
+        // stock. Saltwater never enters the human drinking-water inventory.
+        if(w.surface_rules==physical_surface_rules_id&&surface==Surface::ocean) {
+            if(!w.tiles[i].water_body_id)continue;
+            const auto variation=static_cast<unsigned>(
+                (w.seed+17u*static_cast<std::uint64_t>(i)+(i>>3))%3u);
+            auto& c=s.cells[i];
+            c={1,static_cast<std::uint8_t>(6u+variation),
+                 static_cast<std::uint8_t>(forage_cap)};
+            s.initial+=c.fish;s.forage_initial+=c.forage;
+            continue;
+        }
+        if(!hydrology::wet(network.cells[i]))continue;
+        if(w.surface_rules==physical_surface_rules_id&&
+           ((surface!=Surface::river&&surface!=Surface::lake)||!w.tiles[i].water_body_id))continue;
         auto& c=s.cells[i];c.habitat=1;c.forage=16;
         c.fish=static_cast<std::uint8_t>(std::min({4u,unsigned(w.tiles[i].water)/4,
                                    2u+unsigned(network.cells[i].runoff)%3}));
@@ -55,6 +73,24 @@ inline bool valid(const State& s) noexcept {
            s.deaths==s.water_deaths+s.food_deaths&&
            s.forage_initial+s.forage_grown==forage+s.forage_eaten;
 }
+inline bool valid_for_world(const State& s,const World& w,
+                           const hydrology::State& network) noexcept {
+    if(!valid(s))return false;
+    if(w.surface_rules==0) {
+        for(std::size_t i=0;i<s.cells.size();++i)
+            if(bool(s.cells[i].habitat)!=hydrology::wet(network.cells[i]))return false;
+        return true;
+    }
+    if(w.surface_rules!=physical_surface_rules_id)return false;
+    for(std::size_t i=0;i<s.cells.size();++i) {
+        const auto surface=w.tiles[i].surface;
+        const bool marine=surface==Surface::ocean&&w.tiles[i].water_body_id;
+        const bool freshwater=(surface==Surface::river||surface==Surface::lake)&&
+                              w.tiles[i].water_body_id&&hydrology::wet(network.cells[i]);
+        if(bool(s.cells[i].habitat)!=bool(marine||freshwater))return false;
+    }
+    return true;
+}
 inline bool available(const State& s,std::size_t i) noexcept {
     return i<s.cells.size()&&s.cells[i].habitat&&s.cells[i].fish;
 }
@@ -67,7 +103,7 @@ inline bool catch_one(State& s,std::size_t i) noexcept {
 // stand. A land Pixel can harvest one fish from an immediately adjacent
 // freshwater tile. Legacy non-surface fixtures retain their original
 // same-tile proxy so existing callers and tests remain compatible.
-inline bool available_from_shore(const World& w,const State& s,std::size_t shore) noexcept {
+inline bool available_from_shore([[maybe_unused]] const World& w,const State& s,std::size_t shore) noexcept {
     if(shore>=s.cells.size())return false;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(w.surface_rules) {
@@ -81,7 +117,7 @@ inline bool available_from_shore(const World& w,const State& s,std::size_t shore
             if(nx<0||nx>=width||ny<0||ny>=height)continue;
             const auto water=static_cast<std::size_t>(ny)*width+static_cast<std::size_t>(nx);
             const auto surface=w.tiles[water].surface;
-            if((surface==Surface::river||surface==Surface::lake)&&
+            if((surface==Surface::river||surface==Surface::lake||surface==Surface::ocean)&&
                w.tiles[water].water_body_id&&available(s,water))return true;
         }
         return false;
@@ -89,7 +125,7 @@ inline bool available_from_shore(const World& w,const State& s,std::size_t shore
 #endif
     return available(s,shore);
 }
-inline bool catch_from_shore(const World& w,State& s,std::size_t shore) noexcept {
+inline bool catch_from_shore([[maybe_unused]] const World& w,State& s,std::size_t shore) noexcept {
     if(shore>=s.cells.size())return false;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(w.surface_rules) {
@@ -105,7 +141,7 @@ inline bool catch_from_shore(const World& w,State& s,std::size_t shore) noexcept
             if(nx<0||nx>=width||ny<0||ny>=height)continue;
             const auto water=static_cast<std::size_t>(ny)*width+static_cast<std::size_t>(nx);
             const auto surface=w.tiles[water].surface;
-            if((surface!=Surface::river&&surface!=Surface::lake)||
+            if((surface!=Surface::river&&surface!=Surface::lake&&surface!=Surface::ocean)||
                !w.tiles[water].water_body_id||!available(s,water))continue;
             const auto stock=unsigned(s.cells[water].fish);
             if(stock>best_stock){best=water;best_stock=stock;}
@@ -124,6 +160,15 @@ inline unsigned water_support(const World& w,std::size_t i,
                               ,const regional_weather::Cache* weather=nullptr
 #endif
                               ) noexcept {
+    if(i>=std::size_t(width)*height)return 0;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(w.surface_rules) {
+        if(w.surface_rules!=physical_surface_rules_id)return 0;
+        const auto surface=w.tiles[i].surface;
+        if(surface==Surface::ocean)return w.tiles[i].water_body_id?fish_cap:0;
+        if(surface!=Surface::river&&surface!=Surface::lake)return 0;
+    }
+#endif
 #ifdef PG_AQUATIC_HABITAT_PROBE
     if(network&&weather)return habitat::capacity(network->cells[i],weather->at(w.tick,i));
 #else
@@ -145,6 +190,22 @@ inline unsigned support(const World& w,const State& s,std::size_t i,bool cold,
                                   ,weather
 #endif
                                   ),forage);
+}
+inline bool connected_habitat(const World& w,const hydrology::State& network,
+                               std::size_t i,std::size_t j) noexcept {
+    if(i>=w.tiles.size()||j>=w.tiles.size())return false;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(w.surface_rules) {
+        if(w.surface_rules!=physical_surface_rules_id)return false;
+        const auto& a=w.tiles[i];const auto& b=w.tiles[j];
+        const auto aquatic=[](Surface surface) noexcept {
+            return surface==Surface::river||surface==Surface::lake||surface==Surface::ocean;
+        };
+        return aquatic(a.surface)&&aquatic(b.surface)&&a.water_body_id&&
+               a.water_body_id==b.water_body_id;
+    }
+#endif
+    return hydrology::connected(network,i,j);
 }
 inline void migrate(const World& w,State& s,bool cold,
                     const hydrology::State* network=nullptr) noexcept {
@@ -179,7 +240,7 @@ inline void migrate(const World& w,State& s,bool cold,
         if(from.fish<=supported&&!recolonize&&!join) continue;
         std::size_t best=i;unsigned room=0;
         const auto consider=[&](std::size_t j) noexcept {
-            if(network&&!hydrology::connected(*network,i,j)) return;
+            if(network&&!connected_habitat(w,*network,i,j)) return;
             if((recolonize&&s.cells[j].fish)||(join&&!s.cells[j].fish)) return;
             const auto limit=support(w,s,j,cold,network
 #ifdef PG_AQUATIC_HABITAT_PROBE
@@ -208,7 +269,8 @@ inline void pulse(const World& w,State& s,bool balanced=false,
     constexpr std::uint64_t feeding=600,breeding=3600;
     if(!w.tick||w.tick%feeding||w.tick<=s.last_pulse) return;
     s.last_pulse=w.tick;
-    constexpr unsigned rates[]{8,8,4,1};
+    constexpr unsigned freshwater_rates[]{8,8,4,1};
+    constexpr unsigned marine_rates[]{16,16,12,8};
     const bool cold=balanced&&season(w)==3;
     // Cold-season candidate: lower feeding demand, not free food.
     // One forage unit supports up to three fish per pulse in winter.
@@ -235,8 +297,10 @@ inline void pulse(const World& w,State& s,bool balanced=false,
                                           ,&weather
 #endif
                                           );
-        const auto added=std::min<unsigned>(forage_cap-c.forage,
-                                           supported>=3?rates[season(w)]:0);
+        const bool marine=w.surface_rules==physical_surface_rules_id&&
+                          w.tiles[i].surface==Surface::ocean;
+        const auto added=std::min<unsigned>(forage_cap-c.forage,supported>=3?
+            (marine?marine_rates[season(w)]:freshwater_rates[season(w)]):0);
         c.forage+=added;s.forage_grown+=added;
         const auto wet=std::min(unsigned(c.fish),supported);
         const auto fed=std::min(wet,unsigned(c.forage)*per_unit);

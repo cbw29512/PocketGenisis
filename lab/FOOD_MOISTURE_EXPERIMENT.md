@@ -37,3 +37,17 @@ versus 8 in the moisture candidate. It also round-trips the resulting full
 checkpoint. Natural-world 25-year trials remain necessary to measure how often
 the AI discovers and uses this option; the seeded scenario proves mechanics,
 not population-level benefit.
+
+
+## 2026-12-04 — Marine fishing and saltwater separation
+Physical ocean tiles now initialize a separate marine fish habitat with a
+higher starting fish density than rivers/lakes and an independent forage
+budget. Ocean fish remain part of the conserved fish ledger, reproduce and
+migrate only within connected mapped water bodies, and can be caught from an
+adjacent land shoreline. Pixels never occupy water to fish.
+The drinking-water transaction rejects ocean tiles even if a test or corrupted
+state places a nonzero Tile.water stock there. Ordinary drinking search also
+remains land-accessible only. Freshwater channel drinking is not inferred from
+hydrology alone: a real accessible stock and water-quality/safety rule must be
+modeled before river/lake water can satisfy thirst. Fish food moisture is a
+food effect, not permission to drink saltwater.

@@ -44,7 +44,20 @@ inline void satisfy_need(Citizen& recipient,bool water) noexcept {
     recipient.action=water?Action::drink:Action::eat;
 }
 // Authoritative consumption, shared by independent survival and dependent care.
+inline bool drinkable_water_location(const World& w,int x,int y) noexcept {
+    if(x<0||x>=width||y<0||y>=height)return false;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(w.surface_rules) {
+        if(w.surface_rules!=physical_surface_rules_id)return false;
+        // The mapped ocean is saltwater, never a drinking source.
+        if(w.tiles[static_cast<std::size_t>(y)*width+static_cast<std::size_t>(x)].surface==Surface::ocean)
+            return false;
+    }
+#endif
+    return true;
+}
 inline bool consume_resource(World& w,Citizen& recipient,int x,int y,bool water) noexcept {
+    if(x<0||x>=width||y<0||y>=height||(water&&!drinkable_water_location(w,x,y)))return false;
     auto& stock=resource_stock(w,x,y,water);
     if(!stock) return false;
     --stock;
