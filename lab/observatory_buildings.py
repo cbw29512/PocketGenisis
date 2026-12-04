@@ -16,10 +16,8 @@ SAMPLE_FIELDS = ("tick", "building_local_id", "building_kind", "site_slot",
                  "manager_assignments", "manager_vacancies", "occupied_beds",
                  "bed_capacity")
 
-
 def optional_uint(row, field, maximum=MAX_U64):
     return uint(row[field], field, maximum) if row[field] else None
-
 
 def building_history(event_path, sample_path, world_id, final_tick):
     state, events, event_ids = {}, [], set()
@@ -46,7 +44,7 @@ def building_history(event_path, sample_path, world_id, final_tick):
         expected_stage = {"started": "building", "resumed": "building",
                           "completed": "complete", "abandoned": "abandoned",
                           "repaired": "complete"}[action]
-        if stage != expected_stage or bool(builder) == bool(repairer):
+        if stage != expected_stage or (builder and repairer):
             raise ValueError("Building event actor or stage is inconsistent")
         if action == "started":
             if old or tick != started or finished or not builder or work >= required:
@@ -75,12 +73,13 @@ def building_history(event_path, sample_path, world_id, final_tick):
                 raise ValueError("Repair event lacks completed shelter provenance")
             old["stage"], old["work"] = stage, work
             old["finished"] = finished or None
-        if action in ("started", "resumed") and not builder:
+        if action in ("started", "resumed", "completed") and not builder:
             raise ValueError("Construction work lacks a builder")
         if action == "repaired" and (builder or not repairer):
             raise ValueError("Repair attribution is invalid")
         actor = builder or repairer
-        old["contributors"].add(str(actor))
+        if actor:
+            old["contributors"].add(str(actor))
         old["last_event"] = tick
         event_id = f"{world_id}:building:{local}:{tick}:{action}"
         if event_id in event_ids:
@@ -110,6 +109,9 @@ def building_history(event_path, sample_path, world_id, final_tick):
         repair_tick = optional_uint(row, "last_repair_tick")
         repairer = optional_uint(row, "last_repairer_id")
         manager = optional_uint(row, "manager_id")
+        manager_since = optional_uint(row, "manager_since")
+        manager_assignments = optional_uint(row, "manager_assignments")
+        manager_vacancies = optional_uint(row, "manager_vacancies")
         occupied = optional_uint(row, "occupied_beds")
         capacity = optional_uint(row, "bed_capacity")
         key = str(local)
@@ -122,8 +124,11 @@ def building_history(event_path, sample_path, world_id, final_tick):
             raise ValueError("Invalid final building sample")
         if (occupied is None) != (capacity is None) or (capacity is not None and occupied > capacity):
             raise ValueError("Invalid building occupancy sample")
-        if (repair_tick is None) != (repairer is None) or (repair_tick is not None and repair_tick > tick):
+        if (repair_tick is not None and repair_tick > tick) or (repair_tick and not repairer) or (repairer and not repair_tick):
             raise ValueError("Invalid building repair sample")
+        if (manager is None) != (manager_since is None) and manager is None:
+            if manager_since not in (None, 0):
+                raise ValueError("Manager timestamps lack an assigned manager")
         if key in final_rows:
             raise ValueError("Duplicate final building sample")
         final_rows[key] = {"building_id": f"{world_id}:building:{local}",
@@ -135,6 +140,9 @@ def building_history(event_path, sample_path, world_id, final_tick):
             "condition_percent": condition, "last_repair_tick": str(repair_tick) if repair_tick is not None else None,
             "last_repairer_id": str(repairer) if repairer else None,
             "manager_id": str(manager) if manager else None,
+            "manager_since_tick": str(manager_since) if manager_since else None,
+            "manager_assignments": manager_assignments,
+            "manager_vacancies": manager_vacancies,
             "occupied_beds": occupied, "bed_capacity": capacity,
             "contributor_ids": []}
 
