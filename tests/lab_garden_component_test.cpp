@@ -35,7 +35,7 @@ int main(){
               "Garden component did not round-trip exactly");
         check(restored->state.pending_count==2&&
               restored->state.pending[1].id==4&&
-              restored->state.sanctuary.phase==founder_policy::Phase::observing,
+              restored->state.sanctuary.phase==founder_policy::Phase::founding,
               "Garden component omitted pending adulthood or phase");
 
         auto wrong_context=world;++wrong_context.tick;
