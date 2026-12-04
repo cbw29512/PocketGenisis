@@ -9,7 +9,12 @@ namespace genesis::storage::annual_event_component {
 // Standalone qualification envelope only. It deliberately does not
 // admit a full integrated checkpoint or enable an official-world codec.
 inline constexpr std::uint32_t magic=0x45414750; // PGAE
-inline constexpr std::uint16_t version=1,rules=1;
+inline constexpr std::uint16_t version=1;
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+inline constexpr std::uint16_t rules=2;
+#else
+inline constexpr std::uint16_t rules=1;
+#endif
 inline constexpr std::size_t size=4+2+2+8+8+5*8+26+
     std::size_t(width)*height*4+4;
 // Fixed-width scalar order; no raw object layout, caches or pointers.
