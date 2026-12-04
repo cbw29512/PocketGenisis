@@ -54,12 +54,20 @@ def build_snapshot(folder, world_id, revision=None):
     buildings, building_events = building_history(
         folder / "world.buildings.csv", folder / "world.building-samples.csv",
         folder / "world.building-counts.csv", world_id, tick)
-    identities = set(people)
     for event in building_events:
+        event_tick = int(event["tick"])  # The event parser has already validated this uint64.
         for field in ("builder_id", "repairer_id"):
             actor = event[field]
-            if actor is not None and actor not in identities:
+            if actor is None:
+                continue
+            person = people.get(actor)
+            if person is None:
                 raise ValueError("Building event references an unknown Pixel")
+            if person["birth_tick"] > event_tick:
+                raise ValueError("Building event references a Pixel before birth")
+            death_tick = person["death_tick"]
+            if death_tick is not None and death_tick < event_tick:
+                raise ValueError("Building event references a Pixel after death")
     for building in buildings:
         for field in ("active_builder_id", "last_repairer_id", "manager_id"):
             actor = building[field]
@@ -68,7 +76,11 @@ def build_snapshot(folder, world_id, revision=None):
             if field in ("active_builder_id", "manager_id") and actor is not None:
                 if people[actor]["death_tick"] is not None:
                     raise ValueError("Living building responsibility references a deceased Pixel")
-        if any(actor not in identities for actor in building["contributor_ids"]):
+        if building["manager_id"] is not None:
+            manager = people[building["manager_id"]]
+            if manager["birth_tick"] > int(building["manager_since_tick"]):
+                raise ValueError("Building manager was assigned before Pixel birth")
+        if any(actor not in people for actor in building["contributor_ids"]):
             raise ValueError("Building history references an unknown contributor")
     summary["construction_sites"] = {
         "total": len(buildings),
