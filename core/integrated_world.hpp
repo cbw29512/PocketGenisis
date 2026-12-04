@@ -187,6 +187,10 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
         const auto& site=s.sites.sites[i];
         if(unsigned(site.stage)>unsigned(construction::Stage::abandoned)||
            site.tile>=s.world.tiles.size()||site.owner>=2||
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+           (site.stage!=construction::Stage::empty&&!terrain_surface::land(s.world,site.tile))||
+#endif
+
            site.work>construction::blueprints[construction::kind_at(i)].work||
            site.started>tick||site.finished>tick||site.last_work>tick) return false;
         building+=site.stage==construction::Stage::building;
