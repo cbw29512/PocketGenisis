@@ -44,8 +44,10 @@ static std::unique_ptr<integrated::State> death_fixture(std::uint64_t seed,
     for(std::size_t i=0;i<deaths;++i) {
         Citizen citizen{};
         citizen.id=3+i;citizen.parent1=1;citizen.parent2=2;
-        citizen.birth_tick=world.tick;citizen.health=0;citizen.thirst=100;
-        citizen.lifespan_years=70;citizen.birth_outcome=BirthOutcome::fatal;
+        citizen.birth_tick=world.tick;
+        citizen.x=state->garden.sanctuary.x;citizen.y=state->garden.sanctuary.y;
+        citizen.health=0;citizen.thirst=100;citizen.lifespan_years=70;
+        citizen.action=Action::idle;citizen.birth_outcome=BirthOutcome::fatal;
         world.archive[i]={citizen,world.tick,DeathCause::childbirth};
     }
     state->knowledge.seen_archive=static_cast<std::uint32_t>(deaths);
