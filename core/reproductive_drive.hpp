@@ -53,7 +53,11 @@ inline unsigned chance(const Citizen& a,const Citizen& b) noexcept {
     // Bounded 5..45 percent; midpoint is the old 25% opportunity.
     // Pair selection, gestation and resource checks remain authoritative.
     const auto mean=(unsigned(a.reproductive_drive)+b.reproductive_drive)/2;
+ #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    return family_rules::minimum_drive_chance+family_rules::drive_chance_span*std::min(100u,mean)/100;
+#else
     return 5+40*std::min(100u,mean)/100;
+#endif
 }
 inline void conceived(Citizen& c) noexcept {
     c.reproductive_drive=static_cast<std::uint8_t>(
