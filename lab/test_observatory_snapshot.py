@@ -130,6 +130,8 @@ class SnapshotTest(unittest.TestCase):
     def test_reject_building_actor_before_birth(self):
         self.building_events[0] = (*self.building_events[0][:10], 3,
                                    *self.building_events[0][11:])
+        self.building_events[1] = (*self.building_events[1][:10], 3,
+                                   *self.building_events[1][11:])
         write(self.run / "world.buildings.csv", self.bfields, self.building_events)
         with self.assertRaisesRegex(ValueError, "before birth"):
             self.build()
