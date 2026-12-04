@@ -12,7 +12,7 @@ SAMPLE_FIELDS = ("tick", "building_local_id", "building_kind", "site_slot",
                  "tile", "x", "y", "started_tick", "finished_tick",
                  "last_work_tick", "builder_id", "stage", "work",
                  "required_work", "condition_percent", "last_repair_tick",
-                 "last_repairer_id", "manager_id", "manager_since",
+                 "last_repairer_id", "manager_id", "manager_since", "manager_last_near",
                  "manager_assignments", "manager_vacancies", "occupied_beds",
                  "bed_capacity")
 
