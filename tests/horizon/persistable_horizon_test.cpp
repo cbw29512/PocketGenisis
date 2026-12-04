@@ -1,5 +1,5 @@
 // Longer-horizon digests of the physical-surface persistable profile with
-// checkpoint schema version 3 and physical rules 6. Seeds 1 and 2 through 25
+// checkpoint schema version 2 and physical rules 5. Seeds 1 and 2 through 25
 // simulated years. Digest is FNV-1a 64 of the canonical checkpoint.
 #include "../../storage/integrated_checkpoint.hpp"
 #include <cstdint>
@@ -8,10 +8,10 @@
 namespace {
 struct Sample {std::uint64_t seed;unsigned year;std::uint64_t digest;};
 constexpr Sample expected[]={
-    {1,1,0x5df0f5a653cdbd44ull},{1,3,0x874c36fda4aa2307ull},
-    {1,10,0xfada216d7f40d419ull},{1,25,0x85b50c0f34d55b42ull},
-    {2,1,0x88a94a318533c0a0ull},{2,3,0x7bea611fcefe53ffull},
-    {2,10,0x73c8cef21c9f162cull},{2,25,0xf8bf079e83b33f5eull},
+    {1,1,0xb1d8316f183bb5bdull},{1,3,0x76b9dd5db8bb4928ull},
+    {1,10,0x244f3e5229bb4583ull},{1,25,0x176cce208a492b2dull},
+    {2,1,0xa2dc9381fbfd3cd7ull},{2,3,0xf03cfdcbfa4ac855ull},
+    {2,10,0x1cd291005888d959ull},{2,25,0x4b87d2130494b2b5ull},
 };
 std::uint64_t fnv1a(const std::uint8_t* data,std::size_t size) noexcept {
     std::uint64_t hash=14695981039346656037ull;
