@@ -61,6 +61,9 @@ int main(){
                     check(world_step::step(*sim,60),"world step");
                     observe_deaths();
                 }
+                for(const auto& tile:sim->state().world.tiles)
+                    if(tile.surface==Surface::ocean)
+                        check(tile.water==0,"ocean never carries freshwater drinking stock");
                 if(!integrated::valid(sim->state())) {
                     const auto& s=sim->state();
                     std::size_t ocean_tiles=0,ocean_water=0,ocean_food=0,ocean_wood=0,ocean_stone=0;
