@@ -40,7 +40,7 @@ A blank field means the compiled profile does not track that property; it is not
 3. For each completed shelter, compare the actual `last_repair` timestamp with the previous observation. A strictly newer timestamp at the action tick emits one `repaired` event with the actual repairer ID. Maintenance runs before the clock advances, so after a completed step the action tick is `world.tick - 1`. No repair event is inferred from condition changing for any other reason.
 4. At each segment boundary, write a current sample for every non-empty site, including its actual stage and work. Blank unsupported fields remain blank.
 5. Evidence is flushed with the segment and included in its exact file inventory/checksum manifest. A failed/incomplete segment is orphaned by the runner and is never included in the committed history. The same seed and tick replay must produce byte-identical building events and samples at matching boundaries.
-6. A consumer merges committed segments in tick order, validates event transitions and unique identities, and reconciles the final sample with the reconstructed event history. Gaps, duplicate events, unknown kinds, impossible transitions, mismatched site data or missing final samples fail closed.
+6. A consumer merges committed segments in tick order and validates every sample boundary against only the lifecycle events available by that tick. Check permanent identity, location, stage, work bounds, active builder, repair tick/worker, responsibility and occupancy at each boundary; reconcile the final sample with the final event state. Gaps, duplicate events, unknown kinds, impossible transitions, mismatched site data or missing samples fail closed.
 
 ## Current limits and explicit non-claims
 
