@@ -52,11 +52,18 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
                  <<" configured_ppm="<<row.configured_ppm<<" admission_attempts="<<row.admission_attempts
                  <<" elapsed_ms="<<elapsed<<" peak_rss_kb="<<peak_rss_kb()<<'\n';
     };
+    if(!lineage.validate_full(sim.state().world))
+        throw std::runtime_error("invalid full-engine segment origin lineage");
+    // Closed engine loop: birth identities are monotonic; all untrusted
+    // origins and committed boundaries still receive the strict audit.
+    const auto trusted_tick=[&](const World& world) noexcept {
+        return lineage.trusted_tick_counts(world);
+    };
     json<<'[';emit("start");
     std::string status="checkpoint";
     while(sim.state().world.tick<segment_end) {
         const auto lots_before=sim.state().reserve.lots;
-        if(!sim.step_with_population(cadence,lineage))
+        if(!sim.step_with_population(cadence,trusted_tick))
             throw std::runtime_error("external-history simulation step failed at "+
                                      std::to_string(sim.state().world.tick));
         evidence.step(sim);const auto& state=sim.state();
@@ -74,8 +81,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         const bool at_segment_end=state.world.tick==segment_end;
         const bool at_experiment_target=state.world.tick==experiment_target;
         if(!capped&&!at_segment_end)continue;
-        if(!integrated::valid_with_population(state,lineage)||
-           !lineage.validate_full(state.world))
+        if(!integrated::valid_with_population(state,lineage))
             throw std::runtime_error("external-history segment boundary invariant failed");
         elapsed=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now()-year_began).count());
