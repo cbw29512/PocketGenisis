@@ -77,8 +77,9 @@ int main(){
         ++family.tick;
         check(g::complete_integrated_tick(family,family_state),"new unrelated birth cursor failed");
         const auto dead=family.descendants[2];
+        const auto death_tick=family.tick;
         family.descendant_count=2;
-        family.archive[0]={dead,100,DeathCause::disease};family.archive_count=1;
+        family.archive[0]={dead,death_tick,DeathCause::disease};family.archive_count=1;
         family.tick=100+55*ticks_per_year;
         check(g::complete_integrated_tick(family,family_state),"repopulation transition failed");
         check(family_state.sanctuary.phase==founder_policy::Phase::repopulating,
