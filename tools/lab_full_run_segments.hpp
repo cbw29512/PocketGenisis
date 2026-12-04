@@ -27,7 +27,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         if(field(m,"schema")!=2||field(m,"requested_seed")!=seed||
            field(m,"accepted_seed")!=accepted||field(m,"cadence")!=cadence||
            m.at("source_revision")!=source_revision()||
-           field(m,"profile_identity")!=storage::lab_full_checkpoint::profile_identity()||
+           field(m,"profile_identity")!=storage::lab_full_archive_checkpoint::profile_identity()||
            field(m,"rules_id")!=laws.id||field(m,"mechanic_bits")!=laws.mechanic_bits)
             throw std::runtime_error("evidence segment belongs to another experiment");
         const auto status_value=m.find("status");
@@ -70,7 +70,7 @@ inline std::string segment_meta(std::uint64_t seed,std::uint64_t accepted,std::u
     std::ostringstream out;
     out<<"schema=2\nrequested_seed="<<seed<<"\naccepted_seed="<<accepted
        <<"\ncadence="<<cadence<<"\nsource_revision="<<source_revision()
-       <<"\nprofile_identity="<<storage::lab_full_checkpoint::profile_identity()
+       <<"\nprofile_identity="<<storage::lab_full_archive_checkpoint::profile_identity()
        <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
        <<"\nstart_tick="<<start<<"\nend_tick="<<end<<"\npeak="<<peak
        <<"\nstatus="<<status<<"\nmetrics_scope=segment\n";
