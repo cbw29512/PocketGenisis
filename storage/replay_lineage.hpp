@@ -109,20 +109,20 @@ public:
             [](const DeathRecord& row,std::uint64_t key){return row.citizen.id<key;});
         return pos!=references_.end()&&pos->citizen.id==id?&*pos:nullptr;
     }
-    // Per-tick validation is constant-time. The world was fully audited
-    // when this cache was built/refreshed; engine births allocate monotonic IDs.
-    bool valid(const World& w) const noexcept {
+    // Only the trusted closed full-lab tick loop may use this inexpensive
+    // counter check. It cannot detect an ID substitution or bad ancestry.
+    bool trusted_tick_counts(const World& w) const noexcept {
         if(w.seed!=seed_||w.next_citizen_id<first_new_id_||w.next_citizen_id<3||
            count_>w.next_citizen_id-3||w.descendant_count>descendant_capacity||
            w.archive_count>history_capacity||
            w.descendant_count+w.archive_count>history_capacity)return false;
         return w.next_citizen_id-3-count_==w.descendant_count+w.archive_count;
     }
+    // Preserve the original strict replay API for all existing callers.
+    bool valid(const World& w) const noexcept{return validate_full(w);}
     bool operator()(const World& w) const noexcept{return valid(w);}
-    // Full resident genealogy/identity audit is performed at annual boundaries,
-    // checkpoint admission and every archive retirement, not on every tick.
-    bool validate_full(const World& w) const {
-        if(!valid(w)||resident_count_>history_capacity)return false;
+    bool validate_full(const World& w) const noexcept {
+        if(!trusted_tick_counts(w)||resident_count_>history_capacity)return false;
         const auto allowed=[&](std::uint64_t id) {
             return id>=first_new_id_||(id>=3&&std::binary_search(resident_ids_.begin(),
                 resident_ids_.begin()+resident_count_,id));
