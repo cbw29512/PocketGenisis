@@ -1,5 +1,6 @@
 #pragma once
 #include "shelter.hpp"
+#include "land_movement.hpp"
 
 namespace genesis::settlement {
 inline constexpr unsigned home_stock_min=12,free_need_max=8,return_period=120,return_window=12;
@@ -22,7 +23,7 @@ inline bool return_home(World const& w,const construction::State& sites,Citizen&
     }
     if(!best||!best_distance) return false;
     // Use exactly one ordinary movement action; never teleport or trap citizens.
-    move_toward(c,best->tile%width,best->tile/width);++state.steps;
+    move_toward(w,c,best->tile%width,best->tile/width);++state.steps;
     if(construction::location(c)==best->tile) ++state.arrivals;
     return true;
 }
