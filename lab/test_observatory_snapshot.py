@@ -67,11 +67,11 @@ class SnapshotTest(unittest.TestCase):
                         "tile", "x", "y", "started_tick", "finished_tick",
                         "last_work_tick", "builder_id", "stage", "work", "required_work",
                         "condition_percent", "last_repair_tick", "last_repairer_id",
-                        "manager_id", "manager_since", "manager_assignments",
+                        "manager_id", "manager_since", "manager_last_near", "manager_assignments",
                         "manager_vacancies", "occupied_beds", "bed_capacity")
         self.building_samples = [
             (1000, 100, "Shelter", 1, 64, 0, 1, 100, 250, 250, "", "complete",
-             40, 40, 90, 700, 3, 3, 700, 1, 0, 1, 2)
+             40, 40, 90, 700, 3, 3, 700, 700, 1, 0, 1, 2)
         ]
         write(self.run / "world.building-samples.csv", self.sfields, self.building_samples)
 
