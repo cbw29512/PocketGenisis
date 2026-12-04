@@ -36,6 +36,23 @@ inline bool depart_due_children(World& world,State& state) noexcept {
     }
     return true;
 }
+
+// Founding ends at two living mortal descendants. Reproductive viability is
+// a separate rule: an observing Garden repopulates when fewer than two living
+// descendants can reach or remain in reproductive adulthood.
+inline void update_phase(const World& world,State& state) noexcept {
+    const auto candidates=founder_policy::reproductive_candidates(
+        world,observing_descendants);
+    if(state.sanctuary.phase==founder_policy::Phase::founding&&
+       world.descendant_count>=observing_descendants)
+        state.sanctuary.phase=founder_policy::Phase::observing;
+    if(state.sanctuary.phase==founder_policy::Phase::observing&&
+       candidates<observing_descendants)
+        state.sanctuary.phase=founder_policy::Phase::repopulating;
+    else if(state.sanctuary.phase==founder_policy::Phase::repopulating&&
+            candidates>=observing_descendants)
+        state.sanctuary.phase=founder_policy::Phase::observing;
+}
 inline bool complete_integrated_tick(World& world,State& state) noexcept {
     if(!valid_geometry(world,state)||world.descendant_count>world.descendants.size()||
        state.pending_count>state.pending.size()||
@@ -49,16 +66,7 @@ inline bool complete_integrated_tick(World& world,State& state) noexcept {
     const bool census=previous_birth_id!=world.next_citizen_id||
         previous_archive_count!=world.archive_count||world.tick%ticks_per_year==0;
     state.archive_count_seen=static_cast<std::uint32_t>(world.archive_count);
-    if(census) {
-        const auto candidates=founder_policy::reproductive_candidates(
-            world,observing_descendants);
-        if(state.sanctuary.phase==founder_policy::Phase::observing&&
-           candidates<observing_descendants)
-            state.sanctuary.phase=founder_policy::Phase::repopulating;
-        if(state.sanctuary.phase!=founder_policy::Phase::observing&&
-           candidates>=observing_descendants)
-            state.sanctuary.phase=founder_policy::Phase::observing;
-    }
+    if(census)update_phase(world,state);
     if(state.sanctuary.phase!=founder_policy::Phase::observing&&world.tick%600==0) {
         const auto result=schedule_founder_gestation(world,state.sanctuary);
         if(result!=ScheduleResult::scheduled&&result!=ScheduleResult::busy)return false;

@@ -51,7 +51,9 @@ inline bool valid_geometry(const World& world,const State& state) noexcept {
         land_walkable(world,sanctuary.x,sanctuary.y);
 }
 inline bool valid_before_tick(const World& world,const State& state) noexcept {
-    if(!valid_geometry(world,state)||world.descendant_count>world.descendants.size()||
+    if(!valid_geometry(world,state)||
+       world.descendant_count>world.descendants.size()||
+       world.archive_count>world.archive.size()||world.next_citizen_id<3||
        state.pending_count>state.pending.size()||
        state.next_birth_id!=world.next_citizen_id||
        state.archive_count_seen!=world.archive_count)return false;
@@ -78,14 +80,32 @@ inline bool valid_before_tick(const World& world,const State& state) noexcept {
 // not on every tick. The runtime path uses bounded queues and ID cursors.
 inline bool valid_for_world(const World& world,const State& state) noexcept {
     if(!valid_before_tick(world,state))return false;
+    std::size_t reproductive_candidates=0;
     for(std::size_t i=0;i<world.descendant_count;++i) {
         const auto& citizen=world.descendants[i];
+        if(citizen.health&&citizen.birth_tick<=world.tick&&
+           life_stage(citizen,world.tick)<LifeStage::elder&&
+           reproductive_candidates<observing_descendants)
+            ++reproductive_candidates;
         if(citizen.parent1!=1||citizen.parent2!=2)continue;
         const bool minor=life_stage(citizen,world.tick)<LifeStage::adult;
         const auto at=pending_index(state,citizen.id);
         const bool queued=at<state.pending_count&&state.pending[at].id==citizen.id;
         const bool inside=founder_policy::contains(state.sanctuary,citizen.x,citizen.y);
         if(minor!=queued||minor!=inside)return false;
+    }
+    switch(state.sanctuary.phase) {
+        case founder_policy::Phase::founding:
+            if(world.descendant_count>=observing_descendants)return false;
+            break;
+        case founder_policy::Phase::observing:
+            if(reproductive_candidates<observing_descendants)return false;
+            break;
+        case founder_policy::Phase::repopulating:
+            if(reproductive_candidates>=observing_descendants)return false;
+            break;
+        default:
+            return false;
     }
     for(std::size_t i=0;i<world.archive_count;++i) {
         const auto& death=world.archive[i];

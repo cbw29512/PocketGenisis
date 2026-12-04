@@ -85,6 +85,33 @@ int main(){
         check(family_state.sanctuary.phase==founder_policy::Phase::repopulating,
               "loss of the second reproductive candidate did not trigger repopulation");
         check(g::valid_for_world(family,family_state),"repopulating Garden failed validation");
+
+        auto inconsistent=family_state;
+        inconsistent.sanctuary.phase=founder_policy::Phase::founding;
+        check(!g::valid_for_world(family,inconsistent),
+              "founding phase accepted two living mortal descendants");
+        inconsistent.sanctuary.phase=founder_policy::Phase::observing;
+        check(!g::valid_for_world(family,inconsistent),
+              "observing phase accepted fewer than two reproductive candidates");
+
+        auto elders=land_world(43);g::State elder_state{};
+        check(g::initialize_integrated_sanctuary(elders,elder_state),
+              "elder-descendant Garden initialization failed");
+        elders.tick=55*ticks_per_year+1;
+        elders.descendants[0]=child(3,1,static_cast<std::uint16_t>(elder_state.sanctuary.x+1),
+                                    elder_state.sanctuary.y);
+        elders.descendants[1]=child(4,1,static_cast<std::uint16_t>(elder_state.sanctuary.x+2),
+                                    elder_state.sanctuary.y);
+        elders.descendant_count=2;elders.next_citizen_id=5;
+        elder_state.next_birth_id=5;
+        check(!g::valid_for_world(elders,elder_state),
+              "founding phase accepted two older living descendants");
+        g::update_phase(elders,elder_state);
+        check(elder_state.sanctuary.phase==founder_policy::Phase::repopulating,
+              "two living older descendants did not move the Garden into repopulation");
+        check(g::valid_for_world(elders,elder_state),
+              "repopulating phase with no reproductive future failed validation");
+
         std::cout<<"PASS Garden site, gestation, protected childhood, adult departure and phase transitions\n";
         return 0;
     }catch(const std::exception& e){
