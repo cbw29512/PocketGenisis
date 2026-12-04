@@ -3,6 +3,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <string>
 
 namespace genesis::lab {
 class BuildingEvidence {
@@ -72,8 +73,14 @@ public:
             if(condition.last_repair<last_repair_[i])
                 throw std::runtime_error("building repair history moved backwards");
             if(condition.last_repair>last_repair_[i]) {
-                if(condition.last_repair!=s.world.tick||!s.upkeep.last_worker[i])
-                    throw std::runtime_error("repair timestamp lacks current worker provenance");
+                if(condition.last_repair!=s.world.tick)
+                    throw std::runtime_error("repair timestamp tick mismatch: slot="+std::to_string(i)+
+                        " repair_tick="+std::to_string(condition.last_repair)+
+                        " world_tick="+std::to_string(s.world.tick));
+                if(!s.upkeep.last_worker[i])
+                    throw std::runtime_error("repair timestamp lacks worker provenance: slot="+
+                        std::to_string(i)+" repair_tick="+std::to_string(condition.last_repair)+
+                        " world_tick="+std::to_string(s.world.tick)+" worker=0");
                 event_row(s,i,"repaired",0,s.upkeep.last_worker[i]);
             }
             last_repair_[i]=condition.last_repair;
