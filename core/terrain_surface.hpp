@@ -7,7 +7,7 @@
 namespace genesis::terrain_surface {
 inline constexpr std::size_t tile_count=std::size_t(width)*height;
 inline constexpr std::uint16_t rules_id=1;
-inline constexpr std::uint8_t default_sea_level=80;
+inline constexpr std::uint8_t default_sea_level=104;
 inline constexpr std::uint16_t no_water_body=0;
 // Domain-separated SplitMix64 selector: stable per world seed and independent
 // of the simulation RNG stream. The narrow provisional band is calibrated later.
@@ -16,7 +16,7 @@ inline std::uint8_t sea_level_for_seed(std::uint64_t seed) noexcept {
     value=(value^(value>>30))*0xbf58476d1ce4e5b9ULL;
     value=(value^(value>>27))*0x94d049bb133111ebULL;
     value^=value>>31;
-    return static_cast<std::uint8_t>(76+value%9);
+    return static_cast<std::uint8_t>(96+value%17);
 }
 
 enum class Kind : std::uint8_t { land,river,lake,ocean };

@@ -82,14 +82,17 @@ int main() {
               generate_seeded(second_surface,second_terrain,second_drainage,43),
               "seeded terrain surface generation succeeds");
         check(first_surface.sea_level==sea_level_for_seed(43)&&
-              first_surface.sea_level>=76&&first_surface.sea_level<=84,
+              first_surface.sea_level>=96&&first_surface.sea_level<=112,
               "sea level is a deterministic, bounded function of world seed");
         check(terrain_probe::fingerprint(first_terrain)==terrain_probe::fingerprint(second_terrain)&&
               fingerprint(first_surface)==fingerprint(second_surface),
               "same seed and rules reproduce exact terrain and water topology");
 
         unsigned ocean_min=static_cast<unsigned>(tile_count),ocean_max=0;
-        std::uint64_t ocean_total=0;
+        unsigned water_min=static_cast<unsigned>(tile_count),water_max=0;
+        unsigned river_min=static_cast<unsigned>(tile_count),river_max=0;
+        unsigned lake_min=static_cast<unsigned>(tile_count),lake_max=0;
+        std::uint64_t ocean_total=0,water_total=0,river_total=0,lake_total=0;
         for(std::uint64_t seed=1;seed<=32;++seed) {
             terrain_probe::State t{};
             hydrology::State d{};
@@ -98,14 +101,25 @@ int main() {
             hydrology::generate(d,t);
             check(generate_seeded(s,t,d,seed)&&valid(s,t,d),
                   "32-seed surface generation and validation");
-            unsigned ocean=0;
-            for(const auto& cell:s.cells)ocean+=cell.kind==Kind::ocean;
-            ocean_min=std::min(ocean_min,ocean);
-            ocean_max=std::max(ocean_max,ocean);
-            ocean_total+=ocean;
+            unsigned ocean=0,river=0,lake=0,bodies=0;
+            for(const auto& cell:s.cells) {
+                ocean+=cell.kind==Kind::ocean;
+                river+=cell.kind==Kind::river;
+                lake+=cell.kind==Kind::lake;
+                bodies=std::max(bodies,unsigned(cell.water_body_id));
+            }
+            const unsigned water=ocean+river+lake;
+            ocean_min=std::min(ocean_min,ocean);ocean_max=std::max(ocean_max,ocean);
+            water_min=std::min(water_min,water);water_max=std::max(water_max,water);
+            river_min=std::min(river_min,river);river_max=std::max(river_max,river);
+            lake_min=std::min(lake_min,lake);lake_max=std::max(lake_max,lake);
+            ocean_total+=ocean;water_total+=water;river_total+=river;lake_total+=lake;
         }
-        std::cout<<"SURFACE_SEEDS count=32 sea_level=76..84 ocean_tiles_min="
-                 <<ocean_min<<" max="<<ocean_max<<" mean="<<(ocean_total/32)<<"\n";
+        std::cout<<"SURFACE_SEEDS count=32 sea_level=96..112 ocean_min="
+                 <<ocean_min<<" max="<<ocean_max<<" mean="<<(ocean_total/32)
+                 <<" total_water_min="<<water_min<<" max="<<water_max<<" mean="<<(water_total/32)
+                 <<" river_min="<<river_min<<" max="<<river_max<<" mean="<<(river_total/32)
+                 <<" lake_min="<<lake_min<<" max="<<lake_max<<" mean="<<(lake_total/32)<<"\n";
         std::cout<<"PASS physical surface classification, coast, connected water bodies and deterministic sea level\n";
         return 0;
     } catch(const std::exception& error) {
