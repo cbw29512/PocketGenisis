@@ -149,9 +149,9 @@ inline void pulse(World& w,const construction::State& sites,State& s,
     // Only look up annual rates at real breeding opportunities with a herd.
     const auto birth_percent=breeding&&population(s)?
 #ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
-        (spectrum_rates?spectrum_rates->livestock_births:annual_world::rates_at(w.seed,w.tick).livestock_births):100u;
+        (spectrum_rates?spectrum_rates->livestock_births:annual_policy::rates_at(w.seed,w.tick).livestock_births):100u;
 #else
-        annual_world::rates_at(w.seed,w.tick).livestock_births:100u;
+        annual_policy::rates_at(w.seed,w.tick).livestock_births:100u;
 #endif
 #endif
     for(auto& g:s.groups) {
