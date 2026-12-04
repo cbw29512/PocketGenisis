@@ -63,9 +63,4 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
             samples<<'\n';
         }
         counts<<s.world.tick<<','<<site_count<<'\n';
-        events_.flush();
-        samples.flush();
-        counts.flush();
-        if(!events_||!samples||!counts)throw std::runtime_error("building evidence flush failed");
-    }
 }
