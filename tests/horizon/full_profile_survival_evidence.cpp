@@ -75,9 +75,11 @@ int main(int argc,char** argv){
                 file.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));
             }
             const auto& w=sim->state().world;
-            unsigned adults=0;
+            unsigned mortal_adults=0;
             for(std::size_t i=0;i<w.descendant_count;++i)
-                adults+=life_stage(w.descendants[i],w.tick)>=LifeStage::adult;
+                mortal_adults+=life_stage(w.descendants[i],w.tick)>=LifeStage::adult;
+            const auto founders=static_cast<unsigned>(w.founders.size());
+            const auto total_living_pixels=static_cast<unsigned>(w.descendant_count)+founders;
             std::array<unsigned,7> causes{};
             for(std::size_t i=0;i<w.archive_count;++i){
                 const auto cause=unsigned(w.archive[i].cause);
@@ -86,7 +88,9 @@ int main(int argc,char** argv){
             }
             std::cout<<"FULL_SURVIVAL_YEAR seed="<<seed<<" accepted="<<w.seed<<" year="<<year
                      <<" hydration_rules="<<codec::rules<<" living_mortals="<<w.descendant_count
-                     <<" adults="<<adults<<" fish_caught="<<sim->state().fish.caught
+                     <<" mortal_adults="<<mortal_adults<<" founders="<<founders
+                     <<" total_living_pixels="<<total_living_pixels
+                     <<" fish_caught="<<sim->state().fish.caught
                      <<" archive="<<w.archive_count
                      <<" starvation="<<causes[1]<<" dehydration="<<causes[2]
                      <<" old_age="<<causes[3]<<" childbirth="<<causes[4]
