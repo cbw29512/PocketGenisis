@@ -38,8 +38,8 @@ This is an integration of existing primitives, not a second simulation engine. D
 
 ## Garden phases and Founder gestation
 
-- `founding` becomes `observing` once at least two living mortal descendants exist. This is a transition threshold, not a population cap.
-- `observing` becomes `repopulating` when fewer than two living mortal descendants remain eligible to reach or remain in reproductive adulthood, using the existing `founder_policy::has_reproductive_future` definition.
+- `founding` becomes `observing` once at least twenty viable mortal descendants exist. This is a transition threshold, not a population cap.
+- `observing` becomes `repopulating` when fewer than twenty living mortal descendants remain eligible to reach or remain in reproductive adulthood, using the existing age and health eligibility census with an explicit target of twenty. Pending gestations reserve their future births when deciding whether another Founder gestation is needed.
 - While `founding` or `repopulating`, use the existing deterministic 600-tick Founder-gestation opportunity and existing pregnancy-capacity checks. Never schedule a second Founder pregnancy while one is active.
 - Do not schedule Founder pregnancies in `observing`. Existing pregnancies resolve through the normal lifecycle path.
 - Preserve all mortal births, deaths, descendants and archive records. There is no forced minimum population, replacement quota, or hard cohort limit.
@@ -70,4 +70,4 @@ This is an integration of existing primitives, not a second simulation engine. D
 
 ## Boundaries
 
-The one-tile footprint and two-descendant transition threshold are MVP presentation/phase rules, not carrying capacity. No new technology catalog, world-event probabilities, mortality coefficients, population target, or calendar-based era effects are introduced here. The separate public lifetime archive/website remains governed by issue #11 and PB-05.
+The one-tile footprint and twenty-viable-mortal transition threshold are MVP presentation/phase rules, not carrying capacity. The existing genderless two-parent conception rule is retained: no sex field, distinct adult parents, existing local matching, fertility and gestation constraints. Twenty eligible adults can form ten disjoint pairs, but conceptions remain probabilistic. The Garden produces children through gestation; it does not create instant adults. No new technology catalog, world-event probabilities, mortality coefficients, population target, or calendar-based era effects are introduced here. The separate public lifetime archive/website remains governed by issue #11 and PB-05.

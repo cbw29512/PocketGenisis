@@ -9,7 +9,7 @@
 
 namespace genesis::storage::lab_garden {
 inline constexpr std::uint32_t magic=0x47444750; // PGDG
-inline constexpr std::uint16_t version=1,rules=1;
+inline constexpr std::uint16_t version=1,rules=garden::population_rules_version;
 inline constexpr std::size_t fixed_bytes=73;
 inline constexpr std::size_t limit=fixed_bytes+garden::pending_child_capacity*16;
 struct Context {

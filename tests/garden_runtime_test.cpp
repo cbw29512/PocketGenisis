@@ -54,8 +54,8 @@ int main(){
         family.descendant_count=2;family.next_citizen_id=5;
         check(g::complete_integrated_tick(family,family_state),"newborn registration failed");
         check(family_state.pending_count==2&&
-              family_state.sanctuary.phase==founder_policy::Phase::observing,
-              "two living descendants did not close the founding phase");
+              family_state.sanctuary.phase==founder_policy::Phase::founding,
+              "two living descendants prematurely closed the founding phase");
         check(g::valid_for_world(family,family_state),"protected childhood state invalid");
 
         const auto first_due=family_state.pending[0].adulthood_tick;
@@ -81,19 +81,21 @@ int main(){
         const auto death_tick=family.tick;
         family.descendant_count=2;
         family.archive[0]={dead,death_tick,DeathCause::disease};family.archive_count=1;
+        // Exercise recovery after an established Garden loses viability.
+        family_state.sanctuary.phase=founder_policy::Phase::observing;
         family.tick=100+55*ticks_per_year;
         check(g::complete_integrated_tick(family,family_state),"repopulation transition failed");
         check(family_state.sanctuary.phase==founder_policy::Phase::repopulating,
-              "loss of the second reproductive candidate did not trigger repopulation");
+              "loss of reproductive viability did not trigger repopulation");
         check(g::valid_for_world(family,family_state),"repopulating Garden failed validation");
 
         auto inconsistent=family_state;
         inconsistent.sanctuary.phase=founder_policy::Phase::founding;
-        check(!g::valid_for_world(family,inconsistent),
-              "founding phase accepted two living mortal descendants");
+        check(g::valid_for_world(family,inconsistent),
+              "below-target founding fixture failed validation");
         inconsistent.sanctuary.phase=founder_policy::Phase::observing;
         check(!g::valid_for_world(family,inconsistent),
-              "observing phase accepted fewer than two reproductive candidates");
+              "observing phase accepted fewer than twenty reproductive candidates");
 
         auto elders=land_world(43);g::State elder_state{};
         check(g::initialize_integrated_sanctuary(elders,elder_state),
@@ -105,8 +107,9 @@ int main(){
                                     elder_state.sanctuary.y);
         elders.descendant_count=2;elders.next_citizen_id=5;
         elder_state.next_birth_id=5;
+        elder_state.sanctuary.phase=founder_policy::Phase::observing;
         check(!g::valid_for_world(elders,elder_state),
-              "founding phase accepted two older living descendants");
+              "observing phase accepted two older living descendants");
         g::update_phase(elders,elder_state);
         check(elder_state.sanctuary.phase==founder_policy::Phase::repopulating,
               "two living older descendants did not move the Garden into repopulation");
