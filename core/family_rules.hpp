@@ -21,6 +21,7 @@ inline constexpr unsigned nutrition_mild_loss_per_day=1,nutrition_severe_loss_pe
 inline constexpr unsigned nutrition_recovery_per_day=1;
 inline constexpr unsigned nutrition_conception_floor_bps=6000;
 inline constexpr unsigned nutrition_disease_max_percent=200;
+inline constexpr unsigned nutrition_starvation_max_percent=150;
 inline constexpr unsigned nutrition_birth_risk_per_missing_point=5;
 inline constexpr std::uint64_t identity_parameters[]={
     version,opportunity_pulses,resource_radius,meeting_radius,search_radius,
@@ -29,11 +30,11 @@ inline constexpr std::uint64_t identity_parameters[]={
     nutrition_days_per_year,nutrition_mild_hunger,nutrition_severe_hunger,
     nutrition_recovery_hunger,nutrition_mild_loss_per_day,
     nutrition_severe_loss_per_day,nutrition_recovery_per_day,
-    nutrition_conception_floor_bps,nutrition_disease_max_percent,
+    nutrition_conception_floor_bps,nutrition_disease_max_percent,nutrition_starvation_max_percent,
     nutrition_birth_risk_per_missing_point
 };
 static_assert(base_conception_faces<=dice_faces&&nutrition_days_per_year>0&&
-              nutrition_conception_floor_bps<=10000&&nutrition_disease_max_percent>=100,
+              nutrition_conception_floor_bps<=10000&&nutrition_disease_max_percent>=100&&nutrition_starvation_max_percent>=100,
               "invalid demographic calibration");
 static_assert(dice_faces==1000,"Conception uses a D1000 and basis-point fertility");
 static_assert(opportunity_pulses>0&&meeting_radius>0&&search_radius>=meeting_radius&&resource_radius>0);
