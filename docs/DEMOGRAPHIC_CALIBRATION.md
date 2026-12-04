@@ -25,7 +25,7 @@ The studies disagree on the net health effect of agriculture because ecology, se
 
 Under the disposable host-only `PG_LAB_FAMILY_WINDOW_EXPERIMENT` profile:
 
-- `Citizen.last_conception_tick`: persistent tick of the last actual conception initiation draw.
+- `Citizen.last_reproductive_draw_tick`: persistent tick of the last actual reproductive initiation draw.
 - `Citizen.nutrition_condition`: integer 0..100 chronic food-adequacy proxy, initialized at 100 and serialized with the citizen.
 - Existing `health`, `hunger`, `thirst`, age, parent IDs and reproductive-drive state remain authoritative.
 
