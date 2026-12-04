@@ -11,7 +11,7 @@
 using namespace genesis;
 namespace spectrum=event_spectrum;
 namespace checkpoint=storage::lab_full_checkpoint;
-namespace lab=genesis::lab::full_engine;
+namespace full_engine=::genesis::lab::full_engine;
 static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 static std::uint64_t seed_for(unsigned face){
     for(std::uint64_t seed=1;seed<100000;++seed)
@@ -69,12 +69,12 @@ int main(){
         for(unsigned i=0;i<60;++i)
             check(sim->step(60)&&copy->step(60),"spectrum replay step failed");
         check(checkpoint::encode(*sim)==checkpoint::encode(*copy),"spectrum replay diverged");
-        const auto row=lab::capture(sim->state(),47,0,2,60,"checkpoint");
+        const auto row=full_engine::capture(sim->state(),47,0,2,60,"checkpoint");
         const auto actual=spectrum::schedule(sim->state().world.seed,1);
         check(row.world_event_roll==actual.face&&
               std::string_view(row.world_event_selected)==spectrum::title(actual.face),
               "statistics do not identify the selected face");
-        std::ostringstream catalog;lab::write_event_catalog(catalog);
+        std::ostringstream catalog;full_engine::write_event_catalog(catalog);
         check(catalog.str().find("catalog_version,face,title,band")==0,
               "active spectrum exported a legacy catalog");
         std::cout<<"PASS opt-in spectrum policy routing, reserved event safety and deterministic persistence\n";
