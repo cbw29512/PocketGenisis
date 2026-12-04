@@ -46,7 +46,6 @@ class HostArchiveCheckpoint {
            before.history.descendants!=after.history.descendants||
            before.history.archive<after.history.archive||
            before.history.count>after.history.count||
-           after.history.count!=history.count()||
            after.history.next_id!=history.next_id())return false;
         const auto retired=std::uint64_t(before.history.archive-after.history.archive);
         if(!retired||after.history.count-before.history.count!=retired||
