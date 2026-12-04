@@ -44,7 +44,7 @@ inline void satisfy_need(Citizen& recipient,bool water) noexcept {
     recipient.action=water?Action::drink:Action::eat;
 }
 // Authoritative consumption, shared by independent survival and dependent care.
-inline bool drinkable_water_location(const World& w,int x,int y) noexcept {
+inline bool drinkable_water_location([[maybe_unused]] const World& w,int x,int y) noexcept {
     if(x<0||x>=width||y<0||y>=height)return false;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(w.surface_rules) {

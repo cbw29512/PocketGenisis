@@ -42,7 +42,7 @@ int main() {
             const auto bytes=storage::integrated_checkpoint::encode(*sim,1);
             const auto digest=fnv1a(bytes.data(),bytes.size());
             [[maybe_unused]] const auto& sample=expected[n++];
-            #ifdef PG_PRINT_PERSISTABLE_DIGESTS
+#ifdef PG_PRINT_PERSISTABLE_DIGESTS
             std::printf("PERSISTABLE_HORIZON seed=%llu year=%u digest=0x%016llx\n",
                 (unsigned long long)seed,year,(unsigned long long)digest);
 #else
@@ -51,9 +51,9 @@ int main() {
                     (unsigned long long)seed,year,(unsigned long long)digest);
                 return 1;
             }
+#endif
         }
     }
-#endif
     if(n!=sizeof(expected)/sizeof(expected[0])){std::fputs("persistable horizon count\n",stderr);return 1;}
     std::puts("PASS persistable horizon digests");
     return 0;

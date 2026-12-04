@@ -35,8 +35,11 @@ inline void initialize(State& s,const Terrain& terrain) noexcept {
 // on mapped wet channels and terminal lake cells with local water support.
 inline void initialize(State& s,const World& w,const hydrology::State& network) noexcept {
     s=State{};
+#ifdef PG_PHYSICAL_SURFACE_PROBE
     if(w.surface_rules&&w.surface_rules!=physical_surface_rules_id)return;
+#endif
     for(std::size_t i=0;i<s.cells.size();++i) {
+#ifdef PG_PHYSICAL_SURFACE_PROBE
         const auto surface=w.tiles[i].surface;
         // Marine fish have their own saltwater habitat and larger natural
         // stock. Saltwater never enters the human drinking-water inventory.
@@ -50,9 +53,12 @@ inline void initialize(State& s,const World& w,const hydrology::State& network) 
             s.initial+=c.fish;s.forage_initial+=c.forage;
             continue;
         }
+#endif
         if(!hydrology::wet(network.cells[i]))continue;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
         if(w.surface_rules==physical_surface_rules_id&&
            ((surface!=Surface::river&&surface!=Surface::lake)||!w.tiles[i].water_body_id))continue;
+#endif
         auto& c=s.cells[i];c.habitat=1;c.forage=16;
         c.fish=static_cast<std::uint8_t>(std::min({4u,unsigned(w.tiles[i].water)/4,
                                    2u+unsigned(network.cells[i].runoff)%3}));
@@ -76,6 +82,7 @@ inline bool valid(const State& s) noexcept {
 inline bool valid_for_world(const State& s,const World& w,
                            const hydrology::State& network) noexcept {
     if(!valid(s))return false;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
     if(w.surface_rules==0) {
         for(std::size_t i=0;i<s.cells.size();++i)
             if(bool(s.cells[i].habitat)!=hydrology::wet(network.cells[i]))return false;
@@ -89,6 +96,11 @@ inline bool valid_for_world(const State& s,const World& w,
                               w.tiles[i].water_body_id&&hydrology::wet(network.cells[i]);
         if(bool(s.cells[i].habitat)!=bool(marine||freshwater))return false;
     }
+#else
+    (void)w;
+    for(std::size_t i=0;i<s.cells.size();++i)
+        if(bool(s.cells[i].habitat)!=hydrology::wet(network.cells[i]))return false;
+#endif
     return true;
 }
 inline bool available(const State& s,std::size_t i) noexcept {
@@ -297,8 +309,10 @@ inline void pulse(const World& w,State& s,bool balanced=false,
                                           ,&weather
 #endif
                                           );
-        const bool marine=w.surface_rules==physical_surface_rules_id&&
-                          w.tiles[i].surface==Surface::ocean;
+        bool marine=false;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+        marine=w.surface_rules==physical_surface_rules_id&&w.tiles[i].surface==Surface::ocean;
+#endif
         const auto added=std::min<unsigned>(forage_cap-c.forage,supported>=3?
             (marine?marine_rates[season(w)]:freshwater_rates[season(w)]):0);
         c.forage+=added;s.forage_grown+=added;
