@@ -148,7 +148,6 @@
       ]
     ],
     "pair_health_factor": "minimum parental health / 100",
-    "pair_nutrition_factor_bps": "Odds multiplier: 9100 + 9 * minimum parental nutrition_condition; range 9100..10000 (0.91..1.00). Provisional low-certainty mapping of preconception underweight implantation odds, not a measured live-birth effect.",
     "pair_motivation_factor_bps": "1000 + 90 * mean parental reproductive_drive; range 1000..10000",
     "nutrition_condition": {
       "range": [
@@ -172,7 +171,8 @@
       "status": "provisional_candidate_values_to_be_calibrated_against_cohort_survival"
     },
     "technology_motivation": "No calendar-era switch. Future career, education and household-labor effects must modify motivation only when those capabilities are locally available and operational.",
-    "age_curve_note": "Candidate biological fecundity envelope, not a hard age of last birth. The observed mean last reproduction near 39 is a population outcome shaped by behavior, health, survival and birth spacing."
+    "age_curve_note": "Candidate biological fecundity envelope, not a hard age of last birth. The observed mean last reproduction near 39 is a population outcome shaped by behavior, health, survival and birth spacing.",
+    "pair_nutrition_odds_multiplier_bps": "9100 + 9 * minimum parental nutrition_condition; range 9100..10000 (odds ratio 0.91..1.00). Low-certainty proxy; not a measured live-birth effect."
   },
   "unresolved_calibration": {
     "age_specific_childhood_mortality": "Not yet implemented in this candidate. The current 45-year primitive mortality median is not an accepted historical calibration and must not be presented as life expectancy.",
