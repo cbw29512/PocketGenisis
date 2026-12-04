@@ -12,6 +12,7 @@ namespace genesis::freshwater {
 inline constexpr unsigned fish_cap=8,forage_cap=32;
 // Version 2 adds independently supported marine habitat and shoreline catch.
 inline constexpr std::uint16_t rules_version=2;
+inline constexpr std::uint8_t no_habitat=0,freshwater_habitat=1,marine_habitat=2;
 struct Cell {std::uint8_t habitat{},fish{},forage{};};
 static_assert(sizeof(Cell)==3,"compact aquatic cells");
 struct State {
@@ -27,7 +28,7 @@ inline void initialize(State& s,const Terrain& terrain) noexcept {
         const auto& t=terrain.cells[i];
         if(t.elevation>105||t.moisture<140) continue;
         auto& c=s.cells[i];
-        c={1,static_cast<std::uint8_t>(2+t.moisture%3),16};
+        c={freshwater_habitat,static_cast<std::uint8_t>(2+t.moisture%3),16};
         s.initial+=c.fish;s.forage_initial+=c.forage;
     }
 }
@@ -48,7 +49,7 @@ inline void initialize(State& s,const World& w,const hydrology::State& network) 
             const auto variation=static_cast<unsigned>(
                 (w.seed+17u*static_cast<std::uint64_t>(i)+(i>>3))%3u);
             auto& c=s.cells[i];
-            c={1,static_cast<std::uint8_t>(6u+variation),
+            c={marine_habitat,static_cast<std::uint8_t>(6u+variation),
                  static_cast<std::uint8_t>(forage_cap)};
             s.initial+=c.fish;s.forage_initial+=c.forage;
             continue;
@@ -59,7 +60,7 @@ inline void initialize(State& s,const World& w,const hydrology::State& network) 
         if(w.surface_rules==physical_surface_rules_id&&
            ((surface!=Surface::river&&surface!=Surface::lake)||!w.tiles[i].water_body_id))continue;
 #endif
-        auto& c=s.cells[i];c.habitat=1;c.forage=16;
+        auto& c=s.cells[i];c.habitat=freshwater_habitat;c.forage=16;
         c.fish=static_cast<std::uint8_t>(std::min({4u,unsigned(w.tiles[i].water)/4,
                                    2u+unsigned(network.cells[i].runoff)%3}));
         s.initial+=c.fish;s.forage_initial+=c.forage;
@@ -71,7 +72,7 @@ inline std::uint64_t population(const State& s) noexcept {
 inline bool valid(const State& s) noexcept {
     std::uint64_t forage=0;
     for(const auto& c:s.cells) {
-        if(c.habitat>1||c.fish>fish_cap||c.forage>forage_cap||
+        if(c.habitat>marine_habitat||c.fish>fish_cap||c.forage>forage_cap||
            (!c.habitat&&(c.fish||c.forage))) return false;
         forage+=c.forage;
     }
@@ -84,22 +85,26 @@ inline bool valid_for_world(const State& s,const World& w,
     if(!valid(s))return false;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(w.surface_rules==0) {
-        for(std::size_t i=0;i<s.cells.size();++i)
-            if(bool(s.cells[i].habitat)!=hydrology::wet(network.cells[i]))return false;
+        for(std::size_t i=0;i<s.cells.size();++i) {
+            const auto expected=hydrology::wet(network.cells[i])?freshwater_habitat:no_habitat;
+            if(s.cells[i].habitat!=expected)return false;
+        }
         return true;
     }
     if(w.surface_rules!=physical_surface_rules_id)return false;
     for(std::size_t i=0;i<s.cells.size();++i) {
         const auto surface=w.tiles[i].surface;
-        const bool marine=surface==Surface::ocean&&w.tiles[i].water_body_id;
-        const bool freshwater=(surface==Surface::river||surface==Surface::lake)&&
-                              w.tiles[i].water_body_id&&hydrology::wet(network.cells[i]);
-        if(bool(s.cells[i].habitat)!=bool(marine||freshwater))return false;
+        const auto expected=surface==Surface::ocean&&w.tiles[i].water_body_id?marine_habitat:
+            (surface==Surface::river||surface==Surface::lake)&&w.tiles[i].water_body_id&&
+             hydrology::wet(network.cells[i])?freshwater_habitat:no_habitat;
+        if(s.cells[i].habitat!=expected)return false;
     }
 #else
     (void)w;
-    for(std::size_t i=0;i<s.cells.size();++i)
-        if(bool(s.cells[i].habitat)!=hydrology::wet(network.cells[i]))return false;
+    for(std::size_t i=0;i<s.cells.size();++i) {
+        const auto expected=hydrology::wet(network.cells[i])?freshwater_habitat:no_habitat;
+        if(s.cells[i].habitat!=expected)return false;
+    }
 #endif
     return true;
 }
