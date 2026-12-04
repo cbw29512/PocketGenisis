@@ -1,9 +1,8 @@
 #pragma once
-#include "lab_full_history_disk_rows.hpp"
+#include "lab_full_history_space.hpp"
 #include "lab_full_history_host_io.hpp"
 #include <array>
 #include <memory>
-#include <sys/statvfs.h>
 #include <vector>
 
 namespace genesis::storage::lab_full_history {
@@ -33,6 +32,7 @@ class DiskIndex {
         std::array<std::uint64_t,6> causes{};
     };
     std::unique_ptr<Fd> fd_;
+    std::string directory_;
     std::uint64_t seed_{},count_{},next_id_{},profile_identity_{};
     std::uint64_t fingerprint_{UINT64_C(14695981039346656037)};
     DeathRecord last_{};
@@ -67,7 +67,7 @@ public:
             throw std::runtime_error("invalid full-lab history prefix bounds");
         require_scratch_space(directory,next_id);
         DiskIndex index;
-        index.seed_=seed;index.next_id_=next_id;index.profile_identity_=profile_identity;
+        index.directory_=directory;index.seed_=seed;index.next_id_=next_id;index.profile_identity_=profile_identity;
         std::string temporary=directory+"/.lab-history-index-XXXXXX";
         index.fd_=std::make_unique<Fd>(-1);
         index.fd_->value=::mkstemp(temporary.data());
@@ -90,6 +90,7 @@ public:
         if(next_id<next_id_||next_id<3)
             throw std::runtime_error("full-lab history identity bound moved backwards");
         if(next_id==next_id_)return;
+        require_scratch_space(directory_,next_id);
         const auto bytes=scratch_bytes(next_id);
         if(::ftruncate(fd_->value,static_cast<off_t>(bytes))!=0)
             throw io_error("extend full-lab history scratch index");
@@ -113,8 +114,13 @@ public:
         }
         for(const auto& death:segment.records)write_disk_row(fd_->value,death);
         for(const auto& death:segment.records) {
+            const auto cause=static_cast<unsigned>(death.cause);
+            if(cause<1||cause>causes_.size()||
+               causes_[cause-1]==std::numeric_limits<std::uint64_t>::max()||
+               count_==std::numeric_limits<std::uint64_t>::max())
+                throw std::runtime_error("full-lab history counter overflow");
             hash_record(death);
-            ++causes_[static_cast<unsigned>(death.cause)-1];
+            ++causes_[cause-1];
             last_=death;++count_;
         }
         save_prefix_state();
