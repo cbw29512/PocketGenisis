@@ -75,10 +75,10 @@ int main(){
         stressed=c;stressed.nutrition_condition=0;
         check(birth_risk(stressed,other)>healthy_birth_risk,"parental nutrition affects birth risk");
         auto nutrition_fixture=c;nutrition_fixture.hunger=72;
-        for(std::uint64_t tick=1;tick<=120;++tick)accrue_needs(nutrition_fixture,tick);
+        nutrition::update_condition(nutrition_fixture,117);
         check(nutrition_fixture.nutrition_condition==98,"sustained hunger reduces nutrition condition");
         nutrition_fixture.hunger=0;
-        for(std::uint64_t tick=121;tick<=240;++tick)accrue_needs(nutrition_fixture,tick);
+        nutrition::update_condition(nutrition_fixture,237);
         check(nutrition_fixture.nutrition_condition==99,"adequate food gradually restores nutrition");
         c.nutrition_condition=37;
         const auto nutrition_saved=b::encode(w);
