@@ -1,4 +1,5 @@
 #include "../core/terrain_surface_build.hpp"
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 
@@ -77,13 +78,33 @@ int main() {
         terrain_probe::generate(second_terrain,43);
         hydrology::generate(first_drainage,first_terrain);
         hydrology::generate(second_drainage,second_terrain);
-        check(generate(first_surface,first_terrain,first_drainage)&&
-              generate(second_surface,second_terrain,second_drainage),
+        check(generate_seeded(first_surface,first_terrain,first_drainage,43)&&
+              generate_seeded(second_surface,second_terrain,second_drainage,43),
               "seeded terrain surface generation succeeds");
+        check(first_surface.sea_level==sea_level_for_seed(43)&&
+              first_surface.sea_level>=76&&first_surface.sea_level<=84,
+              "sea level is a deterministic, bounded function of world seed");
         check(terrain_probe::fingerprint(first_terrain)==terrain_probe::fingerprint(second_terrain)&&
               fingerprint(first_surface)==fingerprint(second_surface),
               "same seed and rules reproduce exact terrain and water topology");
 
+        unsigned ocean_min=static_cast<unsigned>(tile_count),ocean_max=0;
+        std::uint64_t ocean_total=0;
+        for(std::uint64_t seed=1;seed<=32;++seed) {
+            terrain_probe::State t{};
+            hydrology::State d{};
+            State s{};
+            terrain_probe::generate(t,seed);
+            hydrology::generate(d,t);
+            check(generate_seeded(s,t,d,seed),"32-seed surface audit generation");
+            unsigned ocean=0;
+            for(const auto& cell:s.cells)ocean+=cell.kind==Kind::ocean;
+            ocean_min=std::min(ocean_min,ocean);
+            ocean_max=std::max(ocean_max,ocean);
+            ocean_total+=ocean;
+        }
+        std::cout<<"SURFACE_SEEDS count=32 sea_level=76..84 ocean_tiles_min="
+                 <<ocean_min<<" max="<<ocean_max<<" mean="<<(ocean_total/32)<<"\n";
         std::cout<<"PASS physical surface classification, coast, connected water bodies and deterministic sea level\n";
         return 0;
     } catch(const std::exception& error) {

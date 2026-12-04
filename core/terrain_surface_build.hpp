@@ -55,6 +55,11 @@ inline bool generate(State& out,const terrain_probe::State& terrain,
     return valid(out,terrain,drainage);
 }
 
+inline bool generate_seeded(State& out,const terrain_probe::State& terrain,
+                            const hydrology::State& drainage,std::uint64_t seed) noexcept {
+    return generate(out,terrain,drainage,sea_level_for_seed(seed));
+}
+
 inline bool valid(const State& state,const terrain_probe::State& terrain,
                   const hydrology::State& drainage) noexcept {
     if(state.rules!=rules_id||!terrain_probe::valid(terrain)||
