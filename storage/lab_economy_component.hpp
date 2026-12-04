@@ -5,7 +5,7 @@
 
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
-inline constexpr std::uint16_t version=1,rules=1;
+inline constexpr std::uint16_t version=2,rules=1;
 inline constexpr std::size_t limit=64*1024;
 inline constexpr std::uint64_t identity_mix(std::uint64_t h,std::uint64_t v) noexcept {
     return (h^v)*UINT64_C(1099511628211);
@@ -32,6 +32,10 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,world_admission::min_mineral_units);
     h=identity_mix(h,world_admission::min_species_groups);
     h=identity_mix(h,world_admission::min_fish_tiles);
+    h=identity_mix(h,terrain_surface::rules_id);
+    h=identity_mix(h,terrain_surface::min_sea_level);
+    h=identity_mix(h,terrain_surface::max_sea_level);
+    h=identity_mix(h,terrain_surface::seed_domain);
     h=identity_mix(h,2); // founding region-grid dimension
     h=identity_mix(h,8); // minimum occupied tiles per founding region
     h=identity_mix(h,construction::field_count);
