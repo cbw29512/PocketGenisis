@@ -67,6 +67,12 @@ int main() {
         check(world->tiles[40*width+70].water_body_id==no_water_body&&
               world->tiles[40*width+70].water==23&&world->tiles[0].water==0,
               "inland freshwater stock is preserved and ocean saltwater is excluded");
+        world->tiles[0].water=1;
+        check(!valid(*world,terrain,drainage),
+              "checkpoint validation rejects freshwater inventory on an ocean tile");
+        world->tiles[0].water=0;
+        check(valid(*world,terrain,drainage),
+              "restored ocean freshwater inventory validates");
 
         auto lower=std::make_unique<World>();
         lower->seed=3;
