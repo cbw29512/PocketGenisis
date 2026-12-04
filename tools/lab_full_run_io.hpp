@@ -113,6 +113,22 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
        <<"\nticks_per_year="<<ticks_per_year<<"\nmap_width="<<width<<"\nmap_height="<<height
        <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n";
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    out<<"family_policy_version="<<family_rules::version
+       <<"\nfamily_window_pulses="<<family_rules::opportunity_pulses
+       <<"\nfamily_pulse_ticks="<<annual_family::interval
+       <<"\nfamily_dice_faces="<<family_rules::dice_faces
+       <<"\nfamily_meeting_radius="<<family_rules::meeting_radius
+       <<"\nfamily_search_radius="<<family_rules::search_radius
+       <<"\nfamily_resource_radius="<<family_rules::resource_radius
+       <<"\nfamily_minimum_health="<<family_rules::minimum_health
+       <<"\nfamily_maximum_need="<<family_rules::maximum_need
+       <<"\nfamily_maximum_fatigue="<<family_rules::maximum_fatigue
+       <<"\nfamily_minimum_stock="<<family_rules::minimum_stock
+       <<"\nfamily_minimum_carried="<<family_rules::minimum_carried
+       <<"\nfamily_minimum_drive_percent="<<family_rules::minimum_drive_chance
+       <<"\nfamily_drive_span_percent="<<family_rules::drive_chance_span<<"\n";
+#endif
     return out.str();
 }
 inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
