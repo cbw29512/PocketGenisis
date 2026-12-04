@@ -2,6 +2,9 @@
 #include "wildlife.hpp"
 #include "cooking.hpp"
 #include "freshwater.hpp"
+#ifdef PG_FOOD_MOISTURE_PROBE
+#include "food_moisture.hpp"
+#endif
 
 namespace genesis::wildlife {
 // Candidate food policy, no new individual state or RNG. Existing meat
@@ -46,8 +49,14 @@ inline bool preferred_food(World& w,Citizen& recipient,const Citizen& provider,
         satisfy_need(recipient,false);return true;
     }
     if(policy.fish&&recipient.id==provider.id&&hunter(provider,w.tick)&&
-       w.tiles[i].food<=hunting_food_threshold&&freshwater::catch_one(*policy.fish,i)) {
-        satisfy_need(recipient,false);return true;
+       w.tiles[i].food<=hunting_food_threshold&&freshwater::catch_from_shore(w,*policy.fish,i)) {
+        satisfy_need(recipient,false);
+#ifdef PG_FOOD_MOISTURE_PROBE
+        // The fish was actually removed from its habitat; its intrinsic
+        // moisture reduces thirst without withdrawing extra tile water.
+        hydration::after_paid_meal(recipient,hydration::MealSource::freshly_caught_fish);
+#endif
+        return true;
     }
     if(!take_meat(policy.wild.tiles[i],policy.totals,allowed)) return false;
     satisfy_need(recipient,false);return true;
@@ -57,7 +66,7 @@ inline bool preferred_food(World& w,Citizen& recipient,const Citizen& provider,
 inline ResourceTarget seek_food(const World& w,const Citizen& c,const MealPolicy& policy) noexcept {
     return find_local_resource(w,c.x,c.y,[&](std::size_t i,const Tile& t) noexcept {
         return t.food>0||policy.wild.tiles[i].meat>0||
-               (hunter(c,w.tick)&&((policy.fish&&freshwater::available(*policy.fish,i))||
+               (hunter(c,w.tick)&&((policy.fish&&freshwater::available_from_shore(w,*policy.fish,i))||
                                    (!policy.wild.developed[i]&&prey_available(policy.wild.tiles[i]))));
     },awareness_radius(c,w.tick));
 }

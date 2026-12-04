@@ -5,6 +5,8 @@ on:
       - 'core/**'
       - 'storage/**'
       - 'tests/horizon/terrain_candidate_evidence.cpp'
+      - 'tests/horizon/full_profile_survival_evidence.cpp'
+      - 'tools/lab_full_profile.hpp'
       - '.github/workflows/terrain-candidate-evidence.yml'
 permissions:
   contents: read
@@ -18,10 +20,15 @@ jobs:
           set -euo pipefail
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/horizon/terrain_candidate_evidence.cpp -o /tmp/terrain-evidence
           /tmp/terrain-evidence
+      - name: Matched-seed diagnostic with existing infant-care policy
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -DPG_INFANT_CARE_PROBE -Icore tests/horizon/terrain_candidate_evidence.cpp -o /tmp/terrain-infant-care
+          /tmp/terrain-infant-care
       - name: Qualify actual physical terrain, movement and admission
         run: |
           set -euo pipefail
-          for name in terrain_surface land_movement integrated_checkpoint annual_family_founding; do
+          for name in terrain_surface land_movement reachable_resource integrated_checkpoint annual_family_founding; do
             extra=()
             if [[ "$name" == terrain_surface || "$name" == land_movement ]]; then
               extra=(-DPG_PHYSICAL_SURFACE_PROBE)
@@ -41,7 +48,32 @@ jobs:
       - uses: ./.github/actions/setup-elecrow
         with:
           environment: ${{ matrix.environment }}
-      - name: Compile actual terrain candidate (no upload)
+      - name: Compile actual terrain candidate
         env:
           PIO_ENV: ${{ matrix.environment }}
         run: python -m platformio run -d benchmarks/elecrow -e "$PIO_ENV"
+      - name: Preserve flashable firmware and build metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketGenesis-${{ matrix.environment }}-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            benchmarks/elecrow/.pio/build/${{ matrix.environment }}/*.bin
+            benchmarks/elecrow/.pio/build/${{ matrix.environment }}/*.elf
+  full-profile-survival:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 5, 42]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure actual full-profile survival and annual resume
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/horizon/full_profile_survival_evidence.cpp -o /tmp/full-survival
+          /tmp/full-survival "$SEED"

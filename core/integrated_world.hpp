@@ -129,7 +129,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        (s.world.tick&&!s.cadence)||s.world.seed!=s.founding.accepted_seed||
        !population(s.world)||!hydrology::valid(s.drainage,s.terrain)||
        !terrain_resources::valid(s.minerals)||!wildlife::valid(s.wild)||
-       !freshwater::valid(s.fish)||!multi_field::valid(s.farms)||
+       !freshwater::valid_for_world(s.fish,s.world,s.drainage)||!multi_field::valid(s.farms)||
        !livestock::valid(s.animals)) return false;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(!terrain_surface::valid(s.world,s.terrain,s.drainage))return false;
@@ -215,7 +215,6 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(amended!=s.animals.organic.applied*manure::nutrient_value) return false;
     std::uint64_t meat=0;
     for(std::size_t i=0;i<s.world.tiles.size();++i) {
-        if(bool(s.fish.cells[i].habitat)!=hydrology::wet(s.drainage.cells[i])) return false;
         meat+=s.wild.tiles[i].meat;
     }
     return s.initial_wild+s.ecology.births==wildlife::population(s.wild)+

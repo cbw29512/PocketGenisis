@@ -1,8 +1,6 @@
-// Golden digests of the default persistable profile, captured before the
-// world-step consolidation. Profile: integrated::Simulation, research
-// cadence 60, integrated checkpoint rules 1. That is the unflagged host
-// integrated world and the laws compiled into elecrow_s3_integrated_sd_probe
-// and elecrow_s3_persistent_observer. Digest is FNV-1a 64 of the canonical
+// Golden digests for the physical-surface integrated profile. Profile:
+// integrated::Simulation, research cadence 60, checkpoint schema version 2,
+// physical movement/aquatic rules 4. Digest is FNV-1a 64 of canonical
 // checkpoint bytes (generation fixed at 1) at each year boundary.
 #include "../storage/integrated_checkpoint.hpp"
 #include <cstdint>
@@ -24,15 +22,13 @@ struct Sample {std::uint64_t seed;unsigned year;std::uint64_t digest;};
     {5,1,0x83549437542993adull},{5,2,0x9e166d74457f4391ull},{5,3,0x77e8a142c3543a00ull},
     {42,1,0x8f48a0ae43624f94ull},{42,2,0xeb2fcd69210929ccull},{42,3,0x372f0ef11ae90715ull},
 };
-// Independently measured by terrain-candidate-evidence run 47264880887:
-// 12 exact checkpoint roundtrips and 60-tick resumed continuations passed.
-// Four shared samples also match the existing 25-year horizon table.
-// These values are not population calibration or a new production baseline.
+// Requalified after the land-only movement and marine-fish rule updates;
+// these are replay identity checks, not population calibration.
 constexpr Sample expected[]={
-    {1,1,0x6cccb6a31c8c4e19ull},{1,2,0xf9d97272c4dad036ull},{1,3,0x5c66c14771e29910ull},
-    {2,1,0x07ce2e08e8e7e509ull},{2,2,0x9dd6543e5c2ce840ull},{2,3,0xda58c5a8010296a4ull},
-    {5,1,0x6fe3f8ce26d9e52aull},{5,2,0x9cfbb55eb4e34e4full},{5,3,0x3e7283d694f58a00ull},
-    {42,1,0x1804df5f160cf1b8ull},{42,2,0x1819aae31442a9fdull},{42,3,0x4574040323235ea1ull},
+    {1,1,0xb1d8316f183bb5bdull},{1,2,0xf41f9b3be0f7610cull},{1,3,0x76b9dd5db8bb4928ull},
+    {2,1,0xa2dc9381fbfd3cd7ull},{2,2,0x9c4aac1efa65577eull},{2,3,0xf03cfdcbfa4ac855ull},
+    {5,1,0x994135d3d4a82266ull},{5,2,0x1608493e64a07441ull},{5,3,0x8911a3c74feff398ull},
+    {42,1,0xc1b56f465b924e5full},{42,2,0xf9bbf843d5b00277ull},{42,3,0x1420ccd262fc149bull},
 };
 static_assert(genesis::storage::integrated_checkpoint::version==2,
               "physical surface candidate must use distinct checkpoint identity");

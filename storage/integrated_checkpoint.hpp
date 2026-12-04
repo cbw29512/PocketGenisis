@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_FOOD_MOISTURE_PROBE
+#error "Food moisture requires its separately identified full-lab checkpoint profile"
+#endif
 #ifdef PG_D1000_RESEARCH_PROBE
 #error "Native d1000 research requires separately qualified persistent rules identity"
 #endif
@@ -100,31 +103,40 @@ inline constexpr std::uint16_t version=2+surface_version_bump;
 inline constexpr std::uint16_t version=1+surface_version_bump;
 #endif
 // Explicit test-world rules upgrades; no reinterpretation of in-flight pregnancies.
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+// Physical maps use the new deterministic land-only pathfinder. Reserve
+// rule IDs 1/2 for pre-pathfinder profiles so old saves fail closed.
+// Physical rules include surface identity, land-only movement, marine fish
+// and saltwater separation.
+inline constexpr std::uint16_t physical_rules_offset=4;
+#else
+inline constexpr std::uint16_t physical_rules_offset=0;
+#endif
 #if defined(PG_REALISTIC_GESTATION_PROBE) && !(defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE))
 #error "Gestation calibration requires the combined civilization beta"
 #endif
 #if defined(PG_REALISTIC_GESTATION_PROBE)
-inline constexpr std::uint16_t rules=15;
+inline constexpr std::uint16_t rules=15+physical_rules_offset;
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=14;
+inline constexpr std::uint16_t rules=14+physical_rules_offset;
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
-inline constexpr std::uint16_t rules=13;
+inline constexpr std::uint16_t rules=13+physical_rules_offset;
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=12;
+inline constexpr std::uint16_t rules=12+physical_rules_offset;
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE)
-inline constexpr std::uint16_t rules=11;
+inline constexpr std::uint16_t rules=11+physical_rules_offset;
 #elif defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=10;
+inline constexpr std::uint16_t rules=10+physical_rules_offset;
 #elif defined(PG_BUILDING_UPKEEP_PROBE)
-inline constexpr std::uint16_t rules=9;
+inline constexpr std::uint16_t rules=9+physical_rules_offset;
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=4;
+inline constexpr std::uint16_t rules=4+physical_rules_offset;
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
-inline constexpr std::uint16_t rules=3;
+inline constexpr std::uint16_t rules=3+physical_rules_offset;
 #elif defined(PG_INFANT_CARE_PROBE)
-inline constexpr std::uint16_t rules=2;
+inline constexpr std::uint16_t rules=2+physical_rules_offset;
 #else
-inline constexpr std::uint16_t rules=1;
+inline constexpr std::uint16_t rules=1+physical_rules_offset;
 #endif
 inline constexpr bool supported_rules(std::uint16_t r) noexcept {
     return r==rules||(rules==2&&r==1);
