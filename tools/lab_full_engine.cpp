@@ -100,8 +100,11 @@ int main(int argc,char** argv) {
             run::write_atomic(paths.first/"segment.meta",segment_meta);
             run::sync_segment_contents(paths.first);
             run::rename_synced(paths.first,paths.second);
-            lab::retire_completed_year(sim,*archive,*lineage,disk);
+            // Commit the complete new-year state before publishing any history
+            // retirement segment. A pending segment must always match the
+            // resident archive in the last committed checkpoint.
             disk.save(sim->state(),*archive);
+            lab::retire_completed_year(sim,*archive,*lineage,disk);
             peak=result.peak;++segment_count;
             const auto room=genesis::admission_headroom(sim->state().world);
             if(!room.valid)throw std::runtime_error("invalid post-retirement admission accounting");
