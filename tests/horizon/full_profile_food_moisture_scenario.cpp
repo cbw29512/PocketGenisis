@@ -34,6 +34,13 @@ int main(int argc,char** argv){
         }
         check(shore<world.tiles.size()&&ocean<world.tiles.size(),
               "seed has a land-accessible ocean fishing bank");
+        std::uint64_t marine_stock=0,freshwater_stock=0;
+        for(const auto& cell:state.fish.cells) {
+            if(cell.habitat==freshwater::marine_habitat)marine_stock+=cell.fish;
+            else if(cell.habitat==freshwater::freshwater_habitat)freshwater_stock+=cell.fish;
+        }
+        check(marine_stock>freshwater_stock&&freshwater_stock>0,
+              "ocean starts with more fish than populated freshwater habitats");
         check(state.fish.cells[ocean].habitat==freshwater::marine_habitat,
               "ocean tile is classified as marine, not freshwater");
         check(freshwater::available_from_shore(world,state.fish,shore),
