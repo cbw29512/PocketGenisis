@@ -5,100 +5,180 @@
 namespace genesis::garden {
 inline constexpr std::uint16_t sanctuary_columns=1,sanctuary_rows=1;
 inline constexpr std::size_t observing_descendants=2;
+inline constexpr std::uint64_t adulthood_age_ticks=18*ticks_per_year;
+inline constexpr std::size_t pending_child_capacity=
+    static_cast<std::size_t>((adulthood_age_ticks+gestation_ticks-1)/gestation_ticks+2);
 inline constexpr int exit_dx[]={-1,1,0,0};
 inline constexpr int exit_dy[]={0,0,-1,1};
 
-inline bool initialize_integrated_sanctuary(
-        World& world,founder_policy::Sanctuary& sanctuary) noexcept {
+struct PendingChild {
+    std::uint64_t id{},adulthood_tick{};
+};
+struct State {
+    founder_policy::Sanctuary sanctuary{};
+    std::array<PendingChild,pending_child_capacity> pending{};
+    std::uint16_t pending_count{};
+    std::uint64_t next_birth_id{3};
+    std::uint32_t archive_count_seen{};
+};
+static_assert(pending_child_capacity<0xFFFF,"Garden queue count must fit 16 bits");
+
+inline const Citizen* find_mortal(const World& world,std::uint64_t id) noexcept {
+    if(world.descendant_count>world.descendants.size())return nullptr;
+    std::size_t lo=0,hi=world.descendant_count;
+    while(lo<hi) {
+        const auto mid=lo+(hi-lo)/2;
+        if(world.descendants[mid].id<id)lo=mid+1;
+        else hi=mid;
+    }
+    return lo<world.descendant_count&&world.descendants[lo].id==id?
+        &world.descendants[lo]:nullptr;
+}
+inline std::size_t pending_index(const State& state,std::uint64_t id) noexcept {
+    std::size_t lo=0,hi=state.pending_count;
+    while(lo<hi) {
+        const auto mid=lo+(hi-lo)/2;
+        if(state.pending[mid].id<id)lo=mid+1;
+        else hi=mid;
+    }
+    return lo;
+}
+inline bool valid_geometry(const World& world,const State& state) noexcept {
+    const auto& sanctuary=state.sanctuary;
+    return founder_policy::valid(sanctuary)&&
+        sanctuary.columns==sanctuary_columns&&sanctuary.rows==sanctuary_rows&&
+        land_walkable(world,sanctuary.x,sanctuary.y);
+}
+inline bool valid_before_tick(const World& world,const State& state) noexcept {
+    if(!valid_geometry(world,state)||world.descendant_count>world.descendants.size()||
+       state.pending_count>state.pending.size()||
+       state.next_birth_id!=world.next_citizen_id||
+       state.archive_count_seen!=world.archive_count)return false;
+    for(const auto& founder:world.founders)
+        if(!founder_policy::contains(state.sanctuary,founder.x,founder.y))return false;
+    std::uint64_t previous=0;
+    for(std::size_t i=0;i<state.pending_count;++i) {
+        const auto& pending=state.pending[i];
+        const auto* child=find_mortal(world,pending.id);
+        if(!pending.id||pending.id<=previous||pending.id>=state.next_birth_id||
+           !child||child->parent1!=1||child->parent2!=2||
+           child->birth_tick>world.tick||
+           child->birth_tick>UINT64_MAX-adulthood_age_ticks||
+           pending.adulthood_tick!=child->birth_tick+adulthood_age_ticks||
+           pending.adulthood_tick<=world.tick||
+           life_stage(*child,world.tick)>=LifeStage::adult||
+           !founder_policy::contains(state.sanctuary,child->x,child->y))return false;
+        previous=pending.id;
+    }
+    return true;
+}
+
+// Full semantic audit is used at creation, checkpoint and restore boundaries,
+// not on every tick. The runtime path below uses bounded queues and ID cursors.
+inline bool valid_for_world(const World& world,const State& state) noexcept {
+    if(!valid_before_tick(world,state))return false;
+    for(std::size_t i=0;i<world.descendant_count;++i) {
+        const auto& citizen=world.descendants[i];
+        if(citizen.parent1!=1||citizen.parent2!=2)continue;
+        const bool minor=life_stage(citizen,world.tick)<LifeStage::adult;
+        const auto at=pending_index(state,citizen.id);
+        const bool queued=at<state.pending_count&&state.pending[at].id==citizen.id;
+        const bool inside=founder_policy::contains(state.sanctuary,citizen.x,citizen.y);
+        if(minor!=queued||minor!=inside)return false;
+    }
+    for(std::size_t i=0;i<world.archive_count;++i) {
+        const auto& death=world.archive[i];
+        if(death.citizen.parent1==1&&death.citizen.parent2==2&&
+           life_stage(death.citizen,death.death_tick)<LifeStage::adult)return false;
+    }
+    return true;
+}
+
+inline bool initialize_integrated_sanctuary(World& world,State& state) noexcept {
     if(world.tick||!valid_population(world))return false;
     for(std::size_t tile=0;tile<world.tiles.size();++tile) {
-        const auto x=static_cast<int>(tile%width),y=static_cast<int>(tile/width);
+        const int x=static_cast<int>(tile%width),y=static_cast<int>(tile/width);
         if(!land_walkable(world,x,y))continue;
         bool has_exit=false;
         for(unsigned d=0;d<4;++d)
             has_exit=has_exit||land_walkable(world,x+exit_dx[d],y+exit_dy[d]);
         if(!has_exit)continue;
-        sanctuary={static_cast<std::uint16_t>(x),static_cast<std::uint16_t>(y),
-                   sanctuary_columns,sanctuary_rows,founder_policy::Phase::founding};
-        for(auto& founder:world.founders){founder.x=sanctuary.x;founder.y=sanctuary.y;}
-        auto& tile_stock=world.tiles[tile];
-        tile_stock.food=tile_stock.water=tile_stock.wood=tile_stock.stone=0;
-        return valid_before_tick(world,sanctuary);
+        state=State{};
+        state.sanctuary={static_cast<std::uint16_t>(x),static_cast<std::uint16_t>(y),
+                         sanctuary_columns,sanctuary_rows,founder_policy::Phase::founding};
+        for(auto& founder:world.founders){founder.x=state.sanctuary.x;founder.y=state.sanctuary.y;}
+        auto& stock=world.tiles[tile];
+        stock.food=stock.water=stock.wood=stock.stone=0;
+        state.next_birth_id=world.next_citizen_id;
+        state.archive_count_seen=static_cast<std::uint32_t>(world.archive_count);
+        return valid_for_world(world,state);
     }
     return false;
 }
 
-inline bool valid_geometry(const World& world,
-        const founder_policy::Sanctuary& sanctuary) noexcept {
-    return founder_policy::valid(sanctuary)&&sanctuary.columns==sanctuary_columns&&
-        sanctuary.rows==sanctuary_rows&&land_walkable(world,sanctuary.x,sanctuary.y);
-}
-
-inline bool valid_before_tick(const World& world,
-        const founder_policy::Sanctuary& sanctuary) noexcept {
-    if(!valid_geometry(world,sanctuary)||world.descendant_count>world.descendants.size())
-        return false;
-    for(const auto& founder:world.founders)
-        if(!founder_policy::contains(sanctuary,founder.x,founder.y))return false;
-    for(std::size_t i=0;i<world.descendant_count;++i) {
-        const auto& citizen=world.descendants[i];
-        if(founder_policy::protected_child(citizen,world.tick)&&
-           !founder_policy::contains(sanctuary,citizen.x,citizen.y))return false;
+inline bool register_newborns(World& world,State& state) noexcept {
+    if(state.next_birth_id>world.next_citizen_id)return false;
+    while(state.next_birth_id<world.next_citizen_id) {
+        const auto id=state.next_birth_id++;
+        const auto* child=find_mortal(world,id);
+        if(!child||child->parent1!=1||child->parent2!=2)continue;
+        if(state.pending_count>=state.pending.size()||
+           child->birth_tick>UINT64_MAX-adulthood_age_ticks)return false;
+        state.pending[state.pending_count++]={id,child->birth_tick+adulthood_age_ticks};
     }
     return true;
 }
 
-inline bool valid_for_world(const World& world,
-        const founder_policy::Sanctuary& sanctuary) noexcept {
-    if(!valid_before_tick(world,sanctuary))return false;
-    for(std::size_t i=0;i<world.descendant_count;++i) {
-        const auto& citizen=world.descendants[i];
-        if(citizen.parent1==1&&citizen.parent2==2&&
-           life_stage(citizen,world.tick)>=LifeStage::adult&&
-           founder_policy::contains(sanctuary,citizen.x,citizen.y))return false;
-    }
-    return true;
-}
-
-// An adult Garden-born Pixel leaves by one real, legal land step. The
-// creation rule guarantees at least one adjacent land exit; no teleport.
-inline bool depart_adult_children(World& world,
-        const founder_policy::Sanctuary& sanctuary) noexcept {
-    for(std::size_t i=0;i<world.descendant_count;++i) {
-        auto& citizen=world.descendants[i];
-        if(citizen.parent1!=1||citizen.parent2!=2||
-           life_stage(citizen,world.tick)<LifeStage::adult||
-           !founder_policy::contains(sanctuary,citizen.x,citizen.y))continue;
-        bool moved=false;
-        for(unsigned d=0;d<4&&!moved;++d) {
-            const int x=int(citizen.x)+exit_dx[d],y=int(citizen.y)+exit_dy[d];
-            if(!land_walkable(world,x,y))continue;
-            if(founder_policy::contains(sanctuary,static_cast<std::uint16_t>(x),
-                                        static_cast<std::uint16_t>(y)))continue;
-            moved=move_toward(world,citizen,x,y);
+inline bool depart_due_children(World& world,State& state) noexcept {
+    for(std::size_t i=0;i<state.pending_count;) {
+        const auto pending=state.pending[i];
+        if(pending.adulthood_tick>world.tick){++i;continue;}
+        auto* child=const_cast<Citizen*>(find_mortal(world,pending.id));
+        if(!child||life_stage(*child,world.tick)<LifeStage::adult)return false;
+        if(founder_policy::contains(state.sanctuary,child->x,child->y)) {
+            bool moved=false;
+            for(unsigned d=0;d<4&&!moved;++d) {
+                const int x=int(child->x)+exit_dx[d],y=int(child->y)+exit_dy[d];
+                if(!land_walkable(world,x,y))continue;
+                moved=move_toward(world,*child,x,y);
+            }
+            if(!moved||founder_policy::contains(state.sanctuary,child->x,child->y))
+                return false;
         }
-        if(!moved)return false;
+        for(std::size_t j=i+1;j<state.pending_count;++j)
+            state.pending[j-1]=state.pending[j];
+        state.pending[--state.pending_count]={};
     }
     return true;
 }
 
-inline bool complete_integrated_tick(World& world,
-        founder_policy::Sanctuary& sanctuary) noexcept {
-    if(!valid_before_tick(world,sanctuary)||
-       !depart_adult_children(world,sanctuary)||!valid_for_world(world,sanctuary))
-        return false;
-    const auto candidates=founder_policy::reproductive_candidates(
-        world,observing_descendants);
-    if(sanctuary.phase==founder_policy::Phase::observing&&
-       candidates<observing_descendants)
-        sanctuary.phase=founder_policy::Phase::repopulating;
-    if(sanctuary.phase!=founder_policy::Phase::observing&&
-       candidates>=observing_descendants)
-        sanctuary.phase=founder_policy::Phase::observing;
-    if(sanctuary.phase!=founder_policy::Phase::observing&&world.tick%600==0) {
-        const auto result=schedule_founder_gestation(world,sanctuary);
+inline bool complete_integrated_tick(World& world,State& state) noexcept {
+    if(!valid_geometry(world,state)||world.descendant_count>world.descendants.size()||
+       state.pending_count>state.pending.size()||
+       state.next_birth_id>world.next_citizen_id||
+       state.archive_count_seen>world.archive_count)return false;
+    for(const auto& founder:world.founders)
+        if(!founder_policy::contains(state.sanctuary,founder.x,founder.y))return false;
+    const auto previous_birth_id=state.next_birth_id;
+    const auto previous_archive_count=state.archive_count_seen;
+    if(!register_newborns(world,state)||!depart_due_children(world,state))return false;
+    const bool census=previous_birth_id!=world.next_citizen_id||
+        previous_archive_count!=world.archive_count||world.tick%ticks_per_year==0;
+    state.archive_count_seen=static_cast<std::uint32_t>(world.archive_count);
+    if(census) {
+        const auto candidates=founder_policy::reproductive_candidates(
+            world,observing_descendants);
+        if(state.sanctuary.phase==founder_policy::Phase::observing&&
+           candidates<observing_descendants)
+            state.sanctuary.phase=founder_policy::Phase::repopulating;
+        if(state.sanctuary.phase!=founder_policy::Phase::observing&&
+           candidates>=observing_descendants)
+            state.sanctuary.phase=founder_policy::Phase::observing;
+    }
+    if(state.sanctuary.phase!=founder_policy::Phase::observing&&world.tick%600==0) {
+        const auto result=schedule_founder_gestation(world,state.sanctuary);
         if(result!=ScheduleResult::scheduled&&result!=ScheduleResult::busy)return false;
     }
-    return valid_for_world(world,sanctuary);
+    return valid_before_tick(world,state);
 }
 } // namespace genesis::garden
