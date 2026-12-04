@@ -67,8 +67,9 @@ public:
     }
 
     void extend(std::uint64_t next_id) {
-        if(next_id<next_id_||next_id<3)
-            throw std::runtime_error("full-lab history identity bound moved backwards");
+        if(next_id<next_id_||next_id<3||next_id-3<count_||
+           next_id-3-count_>history_capacity)
+            throw std::runtime_error("full-lab history identity bound is invalid");
         if(next_id==next_id_)return;
         require_scratch_space(directory_,next_id);
         const auto bytes=scratch_bytes(next_id);
