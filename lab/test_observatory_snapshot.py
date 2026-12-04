@@ -11,13 +11,11 @@ from observatory_evidence import SPECIES
 WORLD_ID = "11111111-1111-4111-8111-111111111111"
 REVISION = "a" * 40
 
-
 def write(path, fields, records):
     with path.open("w", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(fields)
         writer.writerows(records)
-
 
 class SnapshotTest(unittest.TestCase):
     def setUp(self):
@@ -74,6 +72,7 @@ class SnapshotTest(unittest.TestCase):
              40, 40, 90, 700, 3, 3, 700, 700, 1, 0, 1, 2)
         ]
         write(self.run / "world.building-samples.csv", self.sfields, self.building_samples)
+        write(self.run / "world.building-counts.csv", ("tick", "building_count"), [(1000, 1)])
 
     def build(self):
         return build_snapshot(self.run, WORLD_ID)
@@ -135,6 +134,14 @@ class SnapshotTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.build()
 
+    def test_accept_empty_building_snapshot(self):
+        write(self.run / "world.buildings.csv", self.bfields, [])
+        write(self.run / "world.building-samples.csv", self.sfields, [])
+        write(self.run / "world.building-counts.csv", ("tick", "building_count"), [(1000, 0)])
+        snapshot = self.build()
+        self.assertEqual(snapshot["buildings"], [])
+        self.assertEqual(snapshot["building_events"], [])
+
     def test_reject_different_world(self):
         snapshot = self.build()
         publish(snapshot, self.out)
@@ -143,7 +150,6 @@ class SnapshotTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             publish(snapshot, self.out)
         self.assertEqual(old, self.out.read_bytes())
-
 
 if __name__ == "__main__":
     unittest.main()
