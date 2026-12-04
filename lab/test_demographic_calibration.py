@@ -28,8 +28,8 @@ class DemographicCalibrationTests(unittest.TestCase):
             "deaths_age_1_to_5_fraction_of_live_births",
             "deaths_age_5_to_15_fraction_of_live_births",
         ))
-        self.assertAlmostEqual(1 - deaths, cohort["survival_to_age_15"], places=9)
-        self.assertAlmostEqual(cohort["survival_to_age_15"], 0.611, places=3)
+        self.assertAlmostEqual(1 - deaths, cohort["survival_to_age_16"], places=9)
+        self.assertAlmostEqual(cohort["survival_to_age_16"], 0.611, places=3)
 
     def test_forager_reference_values(self):
         forager = REFERENCE["benchmarks"]["forager_reference"]
