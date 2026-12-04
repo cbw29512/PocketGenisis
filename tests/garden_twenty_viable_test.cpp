@@ -60,7 +60,7 @@ int main(){
               "twentieth viable mortal did not close the Garden");
         const auto actual=sim->state().world.tick;
         check(actual<18*ticks_per_year,"founding cohort not ready before adulthood");
-        std::cout<<"PASS census threshold and actual cohort tick="<<actual<<'\\n';
+        std::cout<<"PASS census threshold and actual cohort tick="<<actual<<'\n';
         std::cout<<"PASS actual twenty-mortal founding cohort and no overshoot\n";
         return 0;
     }catch(const std::exception& error){
