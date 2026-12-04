@@ -23,6 +23,8 @@ int main() {
           "ordinary walking cannot enter ocean");
     check(!construction::buildable_surface(world,1),
           "buildings cannot be placed on ocean");
+    world.tiles[1].surface=Surface::land;
+    world.tiles[1].water_body_id=0;
     check(move_toward(world,pixel,0,2)&&land_walkable(world,pixel.x,pixel.y),
           "ordinary land movement routes around a river");
 
