@@ -51,7 +51,18 @@ inline void capture_population(const integrated::State& state,YearRow& row,
     for(const auto value:external.external_causes)add(external_total,value);
     if(causes!=row.deaths||external_total!=external.external_count)
         throw std::runtime_error("cumulative death-cause accounting mismatch");
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    std::array<std::uint64_t,101> nutrition_histogram{};
+#endif
     for(std::size_t i=0;i<world.descendant_count;++i) {
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        const auto nutrition=world.descendants[i].nutrition_condition;
+        if(nutrition>100)throw std::runtime_error("invalid nutritional condition in population snapshot");
+        ++row.nutrition_count;row.nutrition_sum+=nutrition;++nutrition_histogram[nutrition];
+        if(nutrition<70)++row.nutrition_under70;
+        if(nutrition<40)++row.nutrition_under40;
+        if(nutrition<20)++row.nutrition_under20;
+#endif
         switch(life_stage(world.descendants[i],world.tick)) {
         case LifeStage::infant:++row.infants;break;
         case LifeStage::child:++row.children;break;
