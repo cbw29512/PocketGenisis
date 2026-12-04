@@ -70,6 +70,13 @@ def build_snapshot(folder, world_id, revision=None):
                     raise ValueError("Living building responsibility references a deceased Pixel")
         if any(actor not in identities for actor in building["contributor_ids"]):
             raise ValueError("Building history references an unknown contributor")
+    summary["construction_sites"] = {
+        "total": len(buildings),
+        "by_stage": {stage: sum(b["stage"] == stage for b in buildings)
+                     for stage in ("building", "complete", "abandoned")},
+        "by_kind": {kind: sum(b["building_kind"] == kind for b in buildings)
+                    for kind in sorted({b["building_kind"] for b in buildings})},
+    }
     return {
         "manifest": {
             "schema_version": 1, "world_id": world_id, "naming_version": 1,
