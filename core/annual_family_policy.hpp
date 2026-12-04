@@ -4,6 +4,9 @@
 #endif
 #include "age_fertility.hpp"
 #include "parent_tiles.hpp"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "family_eligibility.hpp"
+#endif
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
 #include "reproductive_drive.hpp"
 #endif
@@ -25,6 +28,21 @@ inline constexpr bool due(std::uint64_t seed,std::uint64_t id,std::uint64_t tick
     return id>=3&&tick&&tick%interval==0&&
         unsigned((tick-1)%ticks_per_year/interval)+1==slot(seed,id,year_at(tick));
 }
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+static_assert(family_rules::opportunity_pulses>0&&family_rules::opportunity_pulses<=slots);
+inline constexpr unsigned window_start(std::uint64_t seed,std::uint64_t id,std::uint64_t year) noexcept {
+    // Fit every window into its own calendar year. No wrapped or shortened windows.
+    return 1+(slot(seed,id,year)-1)%(slots-family_rules::opportunity_pulses+1);
+}
+inline bool window_open(std::uint64_t seed,const Citizen& c,std::uint64_t tick) noexcept {
+    if(c.id<3||!tick||tick%interval)return false;
+    const auto year=year_at(tick);
+    if(c.last_conception_tick&&year_at(c.last_conception_tick)==year)return false;
+    const auto pulse=unsigned((tick-1)%ticks_per_year/interval)+1;
+    const auto first=window_start(seed,c.id,year);
+    return pulse>=first&&pulse-first<family_rules::opportunity_pulses;
+}
+#endif
 // Calculate and retain the exact inputs once for the real draw and its evidence.
 struct Odds {unsigned base{},fertility{},effective{};};
 inline Odds odds(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept {
@@ -67,7 +85,11 @@ inline unsigned roll(std::uint64_t seed,std::uint64_t id,std::uint64_t year) noe
 // No all-world pair enumeration, rejection loop or extra map-sized storage.
 inline std::size_t partner(const detail::ParentTiles& index,const Citizen& c,
                            std::size_t self,const std::array<bool,live_capacity>& busy,
-                           std::uint64_t seed,std::uint64_t year) noexcept {
+                           std::uint64_t seed,std::uint64_t year
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+                           ,const World* world=nullptr
+#endif
+                           ) noexcept {
     struct Range{std::size_t start{},count{};};
     std::array<Range,5> rows{};std::size_t count=0,total=0;
     detail::local_rows(c,2,[&](std::uint16_t first,std::uint16_t last) noexcept {
@@ -84,7 +106,11 @@ inline std::size_t partner(const detail::ParentTiles& index,const Citizen& c,
     while(pos>=rows[row].count){pos-=rows[row].count;++row;}
     for(std::size_t visited=0;visited<total;++visited){
         const auto candidate=std::size_t(index.keys[rows[row].start+pos]&0xffffu);
-        if(candidate!=self&&!busy[candidate])return candidate;
+        if(candidate!=self&&!busy[candidate]
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+           &&(!world||family_rules::reachable(*world,c,world->descendants[candidate-2],family_rules::meeting_radius))
+#endif
+           )return candidate;
         if(++pos==rows[row].count){pos=0;if(++row==count)row=0;}
     }
     return live_capacity;
