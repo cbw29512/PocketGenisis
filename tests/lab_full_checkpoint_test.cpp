@@ -18,12 +18,13 @@ static void pending_garden_checkpoint(){
     check(created->configure_cadence(60),"pending Garden fixture cadence rejected");
     auto state=std::make_unique<integrated::State>(created->state());
     auto& world=state->world;
-    world.tick=1;
+    // Genealogy requires mortal birth at or after parental adulthood.
+    world.tick=18*ticks_per_year+1;
     const auto sanctuary_x=state->garden.sanctuary.x;
     const auto sanctuary_y=state->garden.sanctuary.y;
     Citizen minor_child{};
     minor_child.id=3;minor_child.parent1=1;minor_child.parent2=2;
-    minor_child.birth_tick=1;
+    minor_child.birth_tick=world.tick;
     minor_child.x=sanctuary_x;minor_child.y=sanctuary_y;
     minor_child.health=100;minor_child.lifespan_years=70;minor_child.action=Action::idle;
     world.descendants[0]=minor_child;
@@ -31,7 +32,7 @@ static void pending_garden_checkpoint(){
     check(garden::complete_integrated_tick(world,state->garden),
           "pending Garden child could not be reconciled");
     check(state->garden.pending_count==1&&state->garden.pending[0].id==3&&
-          state->garden.pending[0].adulthood_tick==1+garden::adulthood_age_ticks&&
+          state->garden.pending[0].adulthood_tick==world.tick+garden::adulthood_age_ticks&&
           state->garden.sanctuary.phase==founder_policy::Phase::founding,
           "Garden did not retain the minor child and adulthood boundary");
     check(integrated::valid(*state),"pending Garden state failed integration validation");
@@ -45,7 +46,7 @@ static void pending_garden_checkpoint(){
     check(c::encode(resumed->state())==bytes,"pending Garden full checkpoint did not round-trip");
     check(resumed->state().garden.pending_count==1&&
           resumed->state().garden.pending[0].id==3&&
-          resumed->state().garden.pending[0].adulthood_tick==1+garden::adulthood_age_ticks,
+          resumed->state().garden.pending[0].adulthood_tick==world.tick+garden::adulthood_age_ticks,
           "full checkpoint lost pending adulthood state");
     for(unsigned i=0;i<80;++i){
         check(source->step(60),"uninterrupted pending Garden continuation failed");
