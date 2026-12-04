@@ -37,3 +37,17 @@ version schedule and checkpoint identity, implement real outcomes, record
 actual effective and rejected proposals, test conservation and severity
 fixtures, qualify restart and long matched-seed engine runs. Preserve old
 goldens; do not present shadow proposals as live historical events.
+
+## Named annual faces
+Every displayed d1000 face has a fixed, unique title in catalog version 1.
+The 1000 literal entries are split into ten 100-face include files. Face is
+the stable ID, with no RNG draw for naming. Faces 594, 595, 596 preserve
+the owner's exact examples. The neutral names are fictional atmosphere,
+folklore or year labels, not observed wildlife, weather or discoveries.
+Use a visible folklore/neutral label in the observer; e.g. Bigfoot
+Discovered must not assert a real creature was added. Adverse and favorable
+names are thematic proposals pending actual effect mapping; no bonus,
+casualty, artifact or physical claim follows from the title. Face 1000
+uses a shared title for either conditional discovery proposal. Persist
+catalog version and face in future authoritative event/history schema;
+never reinterpret historical titles. No production integration yet.

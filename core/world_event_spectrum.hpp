@@ -1,5 +1,6 @@
 #pragma once
 #include "annual_world_event.hpp"
+#include "world_event_names.hpp"
 
 namespace genesis::event_spectrum {
 // Lab candidate only. This policy selects proposals; it never mutates a

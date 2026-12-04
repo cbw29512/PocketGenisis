@@ -1,4 +1,6 @@
 #include "world_event_spectrum.hpp"
+#include <set>
+#include <string_view>
 #include <array>
 #include <iostream>
 #include <stdexcept>
@@ -7,6 +9,14 @@ namespace s=genesis::event_spectrum;
 static void check(bool ok,const char* what){if(!ok)throw std::runtime_error(what);}
 int main(){
     try{
+        std::set<std::string_view> names;
+        for(unsigned f=1;f<=1000;++f){
+            const auto name=s::title(f);
+            check(!name.empty()&&names.insert(name).second,"every face has a unique nonempty name");
+        }
+        check(names.size()==1000&&s::title(0).empty()&&s::title(1001).empty(),"exact title coverage");
+        check(s::title(594)=="Year of the Vorpal Bunny"&&s::title(595)=="Soothing North Winds"&&
+              s::title(596)=="Bigfoot Discovered","owner example names preserved");
         std::array<unsigned,6> faces{};
         for(unsigned f=1;f<=1000;++f)++faces[unsigned(s::band(f))];
         check(faces==std::array<unsigned,6>{0,10,90,800,89,11},"exact inclusive band budget");
@@ -47,7 +57,7 @@ int main(){
                  <<" adverse="<<observed[2]<<" neutral="<<observed[3]
                  <<" favorable="<<observed[4]<<" extraordinary="<<observed[5]
                  <<" world_shattering="<<shattering<<" alien_artifacts="<<artifacts<<"\n";
-        std::cout<<"PASS exact bands, conditional severity, deterministic annual proposal replay\n";
+        std::cout<<"PASS 1000 unique face titles, exact bands, conditional severity, deterministic annual proposal replay\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }

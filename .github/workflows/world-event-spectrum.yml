@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'core/world_event_spectrum.hpp'
+      - 'core/world_event_names.hpp'
+      - 'core/event_names/**'
       - 'core/annual_world_event.hpp'
       - 'tests/world_event_spectrum_test.cpp'
       - '.github/workflows/world-event-spectrum.yml'
