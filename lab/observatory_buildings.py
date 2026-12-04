@@ -102,6 +102,9 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
                 sample["stage"] != history["stage"] or
                 sample["finished_tick"] != (str(history["finished"]) if history["finished"] else None) or
                 sample["work"]["required"] != history["required"] or
+                (sample["stage"] == "building" and
+                 (sample["work"]["completed"] < history["work"] or
+                  uint(row["last_work_tick"], "last work tick", MAX_U64) < history["last_event"])) or
                 (sample["stage"] != "building" and sample["work"]["completed"] != history["work"])):
             raise ValueError("Final building sample conflicts with lifecycle events")
         if sample["active_builder_id"] != (str(history["active_builder"]) if history["active_builder"] else None):
