@@ -53,7 +53,7 @@ int main() {
         check(bool(std::getline(samples,header)),"building sample header exists");
         check(bool(std::getline(samples,row)),"completed campfire sample exists");
         check(columns(header)==24&&columns(row)==24,
-              "building sample schema has a stable 23-column shape");
+              "building sample schema has a stable 24-column shape");
         std::string hut_row;
         check(bool(std::getline(samples,hut_row)),"completed hut sample exists");
         check(columns(hut_row)==24&&hut_row.find("80")!=std::string::npos&&
