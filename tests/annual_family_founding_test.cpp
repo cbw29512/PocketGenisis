@@ -1,5 +1,7 @@
 #include "../tools/lab_full_statistics.hpp"
 #include "lab_ecology_component_checks.hpp"
+#include "../core/resource_search.hpp"
+#include "../core/land_movement.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -15,6 +17,21 @@ int main(){
         while(sim->state().world.next_citizen_id==3&&sim->state().world.tick<limit)
             check(world_step::step(*sim,lab::full_engine::default_cadence),"integrated founding tick");
         const auto& w=sim->state().world;
+        if(w.next_citizen_id==3){
+            std::cerr<<"FOUNDING_DIAG tick="<<w.tick<<" descendants="<<w.descendant_count
+                     <<" archive="<<w.archive_count<<" sea="<<unsigned(w.sea_level)<<"\n";
+            for(const auto& c:w.founders){
+                const auto tile=std::size_t(c.y)*width+c.x;
+                const auto food=find_resource(w,c,false),water=find_resource(w,c,true);
+                std::cerr<<"FOUNDER id="<<c.id<<" xy="<<c.x<<","<<c.y
+                         <<" age="<<(w.tick-c.birth_tick)<<" health="<<unsigned(c.health)
+                         <<" hunger="<<unsigned(c.hunger)<<" thirst="<<unsigned(c.thirst)
+                         <<" action="<<unsigned(c.action)<<" land="<<land_walkable(w,c.x,c.y)
+                         <<" stock="<<w.tiles[tile].food<<","<<w.tiles[tile].water
+                         <<" food_target="<<food.found<<":"<<food.x<<","<<food.y
+                         <<" water_target="<<water.found<<":"<<water.x<<","<<water.y<<"\n";
+            }
+        }
         check(w.next_citizen_id>3,"founder-only world must reach first delivery");
         check(w.descendant_count+w.archive_count==w.next_citizen_id-3,
               "birth and archive identities reconcile");
