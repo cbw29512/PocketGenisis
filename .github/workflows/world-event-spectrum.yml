@@ -6,6 +6,9 @@ on:
       - 'core/world_event_spectrum_effects.hpp'
       - 'core/world_event_spectrum_cache.hpp'
       - 'core/livestock.hpp'
+      - 'core/freshwater.hpp'
+      - 'core/wildlife_budget.hpp'
+      - 'tests/world_event_spectrum_ecology_test.cpp'
       - 'tests/world_event_spectrum_cache_test.cpp'
       - 'core/terrain_renewal.hpp'
       - 'tests/world_event_spectrum_effects_test.cpp'
@@ -33,3 +36,7 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_cache_test.cpp -o /tmp/spectrum-cache-test
           /tmp/spectrum-cache-test
+      - name: Qualify real fish and wildlife recruitment under spectrum effects
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_ecology_test.cpp -o /tmp/spectrum-ecology-test
+          /tmp/spectrum-ecology-test

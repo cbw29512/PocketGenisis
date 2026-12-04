@@ -74,3 +74,12 @@ and 175200 and backward reads. The livestock producer accepts an explicit
 fixture rate under the disposable compile probe, preserving existing
 ordinary calls and all paid feeding/birth/capacity/duplicate guards.
 No automatic production schedule switch or checkpoint format change.
+
+## Wild and freshwater recruitment fixtures
+Face 997 (Harmony of Nature) now has explicit fixtures through real fish
+and terrestrial wildlife producers. The freshwater fixture rate input is
+available only under the existing disposable spectrum probe; default calls
+retain original behavior. Births consume actual forage and water/habitat
+limits remain authoritative. The wildlife fixture calls the existing
+budget primitive directly. Neither fixture claims a new active world
+policy or demonstrates whole-world ecological equilibrium.
