@@ -1,0 +1,57 @@
+name: World event spectrum
+on:
+  pull_request:
+    paths:
+      - 'core/world_event_spectrum.hpp'
+      - 'core/impact_stock.hpp'
+      - 'core/exceptional_fall.hpp'
+      - 'tests/impact_stock_test.cpp'
+      - 'tests/exceptional_fall_test.cpp'
+      - 'core/world_event_spectrum_effects.hpp'
+      - 'core/world_event_spectrum_cache.hpp'
+      - 'core/livestock.hpp'
+      - 'core/freshwater.hpp'
+      - 'core/wildlife_budget.hpp'
+      - 'tests/world_event_spectrum_ecology_test.cpp'
+      - 'tests/world_event_spectrum_seasons_test.cpp'
+      - 'tests/world_event_spectrum_cache_test.cpp'
+      - 'core/terrain_renewal.hpp'
+      - 'tests/world_event_spectrum_effects_test.cpp'
+      - 'core/world_event_names.hpp'
+      - 'core/event_names/**'
+      - 'core/annual_world_event.hpp'
+      - 'tests/world_event_spectrum_test.cpp'
+      - '.github/workflows/world-event-spectrum.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exact d1000 bands and 350400-year seeded proposal audit
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_test.cpp -o /tmp/spectrum-test
+          /tmp/spectrum-test
+      - name: Qualify supported effect mappings against actual renewal transactions
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_effects_test.cpp -o /tmp/spectrum-effects-test
+          /tmp/spectrum-effects-test
+      - name: Qualify overlap, long-horizon cache and actual livestock recruitment
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_cache_test.cpp -o /tmp/spectrum-cache-test
+          /tmp/spectrum-cache-test
+      - name: Qualify real fish and wildlife recruitment under spectrum effects
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_ecology_test.cpp -o /tmp/spectrum-ecology-test
+          /tmp/spectrum-ecology-test
+      - name: Qualify actual winter forage and summer evaporation
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/world_event_spectrum_seasons_test.cpp -o /tmp/spectrum-seasons-test
+          /tmp/spectrum-seasons-test
+      - name: Qualify shared physical impact transaction and unchanged legacy meteor behavior
+        run: |
+          for name in impact_stock exceptional_fall; do
+            g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/${name}_test.cpp -o /tmp/${name}-test
+            /tmp/${name}-test
+          done
