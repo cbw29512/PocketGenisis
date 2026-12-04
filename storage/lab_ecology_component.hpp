@@ -11,7 +11,7 @@ struct Context {
     std::uint64_t seed{},tick{},captures{},managed_meat{};
 };
 inline constexpr std::uint32_t magic=0x43454750; // PGEC
-inline constexpr std::uint16_t version=1,rules=1;
+inline constexpr std::uint16_t version=1,rules=2;
 inline constexpr std::size_t size=46+
     std::size_t(width)*height*(21+8*wildlife::species_count)+
     8*(31+8*wildlife::species_count)+4;
