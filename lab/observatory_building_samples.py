@@ -3,7 +3,7 @@ from observatory_evidence import uint
 from observatory_building_events import KINDS, MAX_U64, WORLD_HEIGHT, WORLD_WIDTH, optional_uint
 
 
-def validate_building_sample(row, history, prior_events, world_id, tick):
+def validate_building_sample(row, history, prior_events, world_id, tick, previous=None):
     """Return a normalized sample, rejecting impossible historical states."""
     local = uint(row["building_local_id"], "building local id", MAX_U64)
     started = uint(row["started_tick"], "building start tick", MAX_U64)
@@ -42,6 +42,12 @@ def validate_building_sample(row, history, prior_events, world_id, tick):
             not required or work > required or last_work < started or last_work > tick or
             condition is not None and condition > 100):
         raise ValueError("Invalid historical building sample values")
+
+    if previous is not None:
+        if work < previous["work"] or last_work < previous["last_work_tick"]:
+            raise ValueError("Historical building work regressed between snapshots")
+        if work > previous["work"] and last_work <= previous["last_work_tick"]:
+            raise ValueError("Building work advanced without a newer work tick")
 
     latest = prior_events[-1]
     if (stage != latest["stage"] or required != latest["required_work"] or
@@ -126,3 +132,19 @@ def validate_building_sample(row, history, prior_events, world_id, tick):
         "occupied_beds": occupied, "bed_capacity": capacity,
         "contributor_ids": [],
     }
+
+
+def validate_building_sample_actors(sample, people, tick):
+    """Require active builders and assigned managers to be alive at this boundary."""
+    for field in ("active_builder_id", "manager_id"):
+        actor_id = sample[field]
+        if actor_id is None:
+            continue
+        person = people.get(actor_id)
+        if person is None:
+            raise ValueError(f"Building sample references unknown Pixel: {field}")
+        if person["birth_tick"] > tick:
+            raise ValueError(f"Building sample references Pixel before birth: {field}")
+        death_tick = person["death_tick"]
+        if death_tick is not None and death_tick <= tick:
+            raise ValueError(f"Building sample references deceased Pixel: {field}")
