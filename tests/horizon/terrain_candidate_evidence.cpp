@@ -61,6 +61,33 @@ int main(){
                     check(world_step::step(*sim,60),"world step");
                     observe_deaths();
                 }
+                if(!integrated::valid(sim->state())) {
+                    const auto& s=sim->state();
+                    std::size_t ocean_tiles=0,ocean_water=0,ocean_food=0,ocean_wood=0,ocean_stone=0;
+                    for(const auto& tile:s.world.tiles)if(tile.surface==Surface::ocean){
+                        ++ocean_tiles;ocean_water+=tile.water;ocean_food+=tile.food;
+                        ocean_wood+=tile.wood;ocean_stone+=tile.stone;
+                    }
+                    std::cerr<<"INTEGRATED_DIAG seed="<<seed<<" year="<<year
+                        <<" terrain="<<terrain_probe::valid(s.terrain)
+                        <<" population="<<valid_population(s.world)
+                        <<" hydrology="<<hydrology::valid(s.drainage,s.terrain)
+                        <<" minerals="<<terrain_resources::valid(s.minerals)
+                        <<" wildlife="<<wildlife::valid(s.wild)
+                        <<" fish="<<freshwater::valid(s.fish)
+                        <<" fish_world="<<freshwater::valid_for_world(s.fish,s.world,s.drainage)
+                        <<" surface="<<terrain_surface::valid(s.world,s.terrain,s.drainage)
+                        <<" multi_field="<<multi_field::valid(s.farms)
+                        <<" livestock="<<livestock::valid(s.animals)
+                        <<" storage="<<storage::valid(s.reserve)
+                        <<" cooking="<<cooking::valid(s.cooked)
+                        <<" settlement="<<settlement::valid(s.home)
+                        <<" irrigation="<<irrigation::valid(s.water)
+                        <<" laws="<<world_step::compatible_persistable_laws(s.laws,s.cadence)
+                        <<" ocean_tiles="<<ocean_tiles<<" ocean_water="<<ocean_water
+                        <<" ocean_food="<<ocean_food<<" ocean_wood="<<ocean_wood
+                        <<" ocean_stone="<<ocean_stone<<" tick="<<s.world.tick<<"\\n";
+                }
                 const auto bytes=codec::encode(*sim,1);
                 check(!bytes.empty(),"checkpoint encoded");
                 auto restored=codec::decode(bytes);
