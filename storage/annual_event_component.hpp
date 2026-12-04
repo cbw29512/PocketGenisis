@@ -11,7 +11,8 @@ namespace genesis::storage::annual_event_component {
 inline constexpr std::uint32_t magic=0x45414750; // PGAE
 inline constexpr std::uint16_t version=1;
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT
-inline constexpr std::uint16_t rules=2;
+// Bind the standalone component to the same effect policy revision.
+inline constexpr std::uint16_t rules=1+annual_policy::version;
 #else
 inline constexpr std::uint16_t rules=1;
 #endif
