@@ -34,7 +34,7 @@ inline void attempt_window(World& w,const Admission& admit,const Eligible& eligi
     if(!has_due)return;
     for(std::size_t i=0;i<w.descendant_count;++i){
         const auto& c=w.descendants[i];const auto s=i+2;
-        auto reason=busy[s]?Rejection::busy:family_rules::eligibility(w,c);
+        auto reason=(busy[s]||draw_used(c,year))?Rejection::busy:family_rules::eligibility(w,c);
         if(reason==Rejection::none&&(!admit(c)||!eligible(c,w.tick)))
             reason=Rejection::admission;
         if(reason==Rejection::none&&!age_fertility::for_parent(c.id,c.birth_tick,w.tick,ticks_per_year))
