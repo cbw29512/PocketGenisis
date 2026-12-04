@@ -96,7 +96,8 @@ int main() {
             State s{};
             terrain_probe::generate(t,seed);
             hydrology::generate(d,t);
-            check(generate_seeded(s,t,d,seed),"32-seed surface audit generation");
+            check(generate_seeded(s,t,d,seed)&&valid(s,t,d),
+                  "32-seed surface generation and validation");
             unsigned ocean=0;
             for(const auto& cell:s.cells)ocean+=cell.kind==Kind::ocean;
             ocean_min=std::min(ocean_min,ocean);
