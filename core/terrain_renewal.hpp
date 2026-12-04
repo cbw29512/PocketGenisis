@@ -59,6 +59,14 @@ inline unsigned food_growth(unsigned base,unsigned percent,std::uint64_t tick,
 }
 inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
                        unsigned food,unsigned water,unsigned wood,const Policy& policy) noexcept {
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    // Ocean water is saltwater, not a renewable freshwater stock. Terrestrial
+    // food and wood also cannot regrow on ocean tiles; marine forage is separate.
+    if(t.surface==Surface::ocean) {
+        t.food=0;t.wood=0;t.water=0;
+        return;
+    }
+#endif
     const auto& profile=terrain_resources::profiles[static_cast<unsigned>(policy.terrain.cells[i].biome)];
     const auto conditions=policy.weather?
         regional_weather::rates[static_cast<unsigned>(policy.weather->at(tick,i))]:
