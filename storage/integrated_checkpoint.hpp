@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+#error "Physical surface state requires the versioned lab_full_checkpoint profile"
+#endif
 #ifdef PG_D1000_RESEARCH_PROBE
 #error "Native d1000 research requires separately qualified persistent rules identity"
 #endif
