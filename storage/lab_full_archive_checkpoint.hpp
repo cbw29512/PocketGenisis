@@ -12,6 +12,7 @@ inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& 
     const auto history=history_of(state,index);
     const auto validate=[&](const World& world){return valid_resident_history(world,index);};
     if(index.seed()!=state.world.seed||index.profile_identity()!=profile_identity()||
+       !world_step::compatible_persistable_laws(state.laws,state.cadence)||
        !valid_history(history)||!integrated::valid_with_population(state,validate))
         throw std::runtime_error("invalid full-engine external-history state");
     const auto seed=state.world.seed,tick=state.world.tick,cadence=state.cadence;
