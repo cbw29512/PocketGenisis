@@ -62,8 +62,9 @@ def building_history(event_path, sample_path, world_id, final_tick):
               manager_last_near > tick or manager_vacancies > manager_assignments or
               manager_assignments - manager_vacancies != 1):
             raise ValueError("Invalid building responsibility history")
-        if key in final_rows:
-            raise ValueError("Duplicate final building sample")
+        if key in final_rows or any(item["site_slot"] == uint(row["site_slot"], "site slot")
+                                    for item in final_rows.values()):
+            raise ValueError("Duplicate final building identity or site slot")
         final_rows[key] = {"building_id": f"{world_id}:building:{local}",
             "building_kind": kind, "site_slot": uint(row["site_slot"], "site slot"),
             "tile": uint(row["tile"], "tile"), "x": uint(row["x"], "x"), "y": uint(row["y"], "y"),
