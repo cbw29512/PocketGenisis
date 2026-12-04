@@ -66,7 +66,11 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         peak=std::max(peak,state.world.descendant_count+2);
         const auto headroom=admission_headroom(state.world);
         if(!headroom.valid)throw std::runtime_error("invalid capacity accounting");
-        const bool capped=!headroom.active_remaining||!headroom.history_remaining;
+        // A full resident tail can be retired at the year boundary. Only an
+        // exhausted active population or an empty, non-retireable history
+        // ledger is a genuine capacity stop.
+        const bool capped=!headroom.active_remaining||
+            (!headroom.history_remaining&&!state.world.archive_count);
         const bool at_segment_end=state.world.tick==segment_end;
         const bool at_experiment_target=state.world.tick==experiment_target;
         if(!capped&&!at_segment_end)continue;
