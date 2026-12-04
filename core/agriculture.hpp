@@ -264,7 +264,7 @@ struct Work {
             const int distance=std::abs(int(c.x)-x)+std::abs(int(c.y)-y);
             if(!distance) {chosen=c.id;return true;}
             if(distance<=settlement::home_radius&&c.hunger<=8&&c.thirst<=8) {
-                move_toward(c,x,y);return true;
+                move_toward(w,c,x,y);return true;
             }
         }
         // During a viable unfinished crop, nearby farmers tend to stay in
@@ -275,7 +275,7 @@ struct Work {
             const int x=tile%width,y=tile/width;
             const int distance=std::abs(int(c.x)-x)+std::abs(int(c.y)-y);
             if(distance>=tending_radius&&distance<=settlement::home_radius) {
-                move_toward(c,x,y);return true;
+                move_toward(w,c,x,y);return true;
             }
         }
         return settlement::return_home(w,sites,c,home);
