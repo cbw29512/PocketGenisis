@@ -42,9 +42,7 @@ class DemographicCalibrationTests(unittest.TestCase):
         self.assertGreater(effects["permanent_settlement_child_mortality_rate_increase"], 0)
         self.assertGreater(finland["agricultural_finns"]["mean_births"],
                            finland["traditional_finns"]["mean_births"])
-        self.assertIn("context-dependent", REFERENCE["candidate_model"]["unresolved_calibration"]
-                      if "unresolved_calibration" in REFERENCE["candidate_model"] else
-                      REFERENCE["unresolved_calibration"]["agriculture"])
+        self.assertIn("No universal", REFERENCE["unresolved_calibration"]["agriculture"])
 
     def test_under_nutrition_hazard_ratios_are_not_probabilities(self):
         nutrition = REFERENCE["benchmarks"]["undernutrition"]
