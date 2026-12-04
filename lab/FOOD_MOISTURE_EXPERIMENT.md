@@ -46,25 +46,26 @@ budget. Ocean fish remain part of the conserved fish ledger, reproduce and
 migrate only within connected mapped water bodies, and can be caught from an
 adjacent land shoreline. Pixels never occupy water to fish.
 The drinking-water transaction rejects ocean tiles even if a test or corrupted
-state places a nonzero Tile.water stock there. Ordinary drinking search returns
-reachable land banks only. Fish food moisture is a food effect, not permission
-to drink saltwater.
+state places a nonzero Tile.water stock there. Physical drinking search returns
+reachable land tiles with existing local water stock only; it does not select
+raw river/lake tiles. Fish food moisture is a food effect, not permission to
+drink saltwater.
 
-## 2026-12-04 — Freshwater drinking from shore
-A Pixel may now drink from a mapped river or lake while remaining on adjacent
-land. The search returns the reachable bank, and the paid consumption transaction
-debits exactly one unit from the selected freshwater tile only when its existing
-Tile.water stock is positive. If the bank itself has local freshwater stock,
-that local stock is consumed first. Ocean tiles are never eligible, including
-when an adversarial test inserts a nonzero water value.
+## 2026-12-04 — Potable-water safety gate
+Raw river, lake and pond-like Surface::lake inventory is not automatically
+potable. Pixels cannot stand on or debit a water tile directly, and the current
+drinking transaction does not draw raw surface stock from an adjacent bank.
+A positive Tile.water value on a river/lake tile is not evidence of safe water.
 
-The current eligibility rule is mapped freshwater classification plus positive
-stock. Water quality, pollution and contamination are not yet represented, so
-this does not prove that every river or lake is safe. A future water-quality
-mechanic must gate the same source-selection and debit boundary. Pond-like sinks
-currently use the existing Surface::lake classification. The freshwater and
-integrated checkpoint identities were advanced so earlier saves cannot silently
-resume under the new drinking rule.
+The current engine has no authoritative contamination, water-quality or
+potable-water designation, and no qualified boiling/filtration/purification
+transaction. Therefore raw surface water remains unavailable to Pixel drinking
+until those mechanics exist. The existing land Tile.water stock remains the
+simplified local freshwater supply proxy; it is not a verified well, a physical
+groundwater model or proof of water safety. Wells and treatment remain runtime
+capabilities to wire through real source, stock, cost and consumption
+transactions. Ocean saltwater is never potable without an actual treatment
+process.
 
 
 ## Saltwater is not freshwater inventory
