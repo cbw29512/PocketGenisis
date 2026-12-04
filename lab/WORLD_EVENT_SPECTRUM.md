@@ -1,0 +1,104 @@
+# Annual world-event spectrum — isolated qualification candidate
+
+Owner-approved displayed d1000 bands: 1–10 catastrophe, 11–100 adverse,
+101–900 neutral/ordinary, 901–989 favorable, 990–1000 extraordinary.
+Native existing roll is zero-based; displayed face is raw + 1. This new
+selector is a shadow proposal only; it does not alter the active catalog,
+world state, old saves, engine event execution or public Chronicle.
+
+Conditional calibration proposal (not yet approved for live execution):
+for low-band proposals, conditional d1000 1–10 world-shattering, 11–100
+severe, 101–1000 civilization-threatening exposure-dependent event.
+The face selects the family. Face 1000 offers discovery; a conditional
+1–10 offers an alien artifact instead. These are deterministic proposals
+with no re-roll when a family is ineligible. Across 35,040 simulated years,
+expected low-band proposals 350.4, severe 31.536, world-shattering 3.504,
+extraordinary 385.44, alien artifact 0.3504. No claim that these events
+actually execute or produce these losses.
+
+The four owner severity references remain 33% influenza, 50% Black Death,
+70% conqueror, 99% asteroid across broadly exposed unmitigated mortals
+over an entire catastrophe, never a forced quota or repeated annual roll.
+A candidate must pass exposure, actual mechanics and capability checks.
+Each implemented family needs a versioned state transition and attributable
+casualties, injury, material/building/ecology effects, knowledge loss and
+recovery history; no new source-specific duplicate mortality. Existing
+Founders remain immortal.
+
+High rolls create temporary opportunities, not people or stock. Actual
+production, learning, recovery and reproduction must pay ordinary resource,
+labor and eligibility requirements. Alien artifact/contact is fictional;
+discover a local evidence record, then study, interpret and reproduce
+using actual prerequisites. No free resource or technology unlock.
+No duration/bonus magnitude is implemented or claimed here.
+
+Before enabling: complete missing effects, approve conditional coefficients,
+version schedule and checkpoint identity, implement real outcomes, record
+actual effective and rejected proposals, test conservation and severity
+fixtures, qualify restart and long matched-seed engine runs. Preserve old
+goldens; do not present shadow proposals as live historical events.
+
+## Named annual faces
+Every displayed d1000 face has a fixed, unique title in catalog version 1.
+The 1000 literal entries are split into ten 100-face include files. Face is
+the stable ID, with no RNG draw for naming. Faces 594, 595, 596 preserve
+the owner's exact examples. The neutral names are fictional atmosphere,
+folklore or year labels, not observed wildlife, weather or discoveries.
+Use a visible folklore/neutral label in the observer; e.g. Bigfoot
+Discovered must not assert a real creature was added. Adverse and favorable
+names are thematic proposals pending actual effect mapping; no bonus,
+casualty, artifact or physical claim follows from the title. Face 1000
+uses a shared title for either conditional discovery proposal. Persist
+catalog version and face in future authoritative event/history schema;
+never reinterpret historical titles. No production integration yet.
+
+## First mechanical effect fixtures
+56 faces have explicit partial mappings to existing rate inputs; 800 neutral
+faces have no effect and 144 are reserved. Reuse the existing provisional
+relative ±5% coefficients, one-year duration. 993 combines several weather
+rates; 997 combines natural food and wildlife recruitment opportunities.
+No crop harvest, dry well, disease, artifact, disaster, research or other
+unimplemented effect is inferred from a title. The disposable renewal
+fixture uses the real producer through an explicit compile-time test probe.
+It checks expiry, production accounting, zero-input and developed-land
+constraints. Recruitment checks cover zero requests only, not actual births.
+Seasonal, herd and ecological rate consumers still need full candidate
+integration. No runtime spectrum activation or changed saved-world rules.
+
+## Overlap and livestock transaction qualification
+The candidate rate cache retains only two annual proposals; it recomputes
+at start/expiry/year boundaries and rebuilds deterministically from seed
+and time. One-year effects may overlap: deviations add relative to 100,
+with independent expiry and no per-Pixel timer. Tests include years 35040
+and 175200 and backward reads. The livestock producer accepts an explicit
+fixture rate under the disposable compile probe, preserving existing
+ordinary calls and all paid feeding/birth/capacity/duplicate guards.
+No automatic production schedule switch or checkpoint format change.
+
+## Wild and freshwater recruitment fixtures
+Face 997 (Harmony of Nature) now has explicit fixtures through real fish
+and terrestrial wildlife producers. The freshwater fixture rate input is
+available only under the existing disposable spectrum probe; default calls
+retain original behavior. Births consume actual forage and water/habitat
+limits remain authoritative. The wildlife fixture calls the existing
+budget primitive directly. Neither fixture claims a new active world
+policy or demonstrates whole-world ecological equilibrium.
+
+## Seasonal effects through actual resource budgets
+The isolated seasonal fixture exercises existing rooted winter browse and
+summer water-budget transactions under adverse, baseline, and favorable
+rates. It verifies actual forage production, no winter human-food grant,
+actual evaporation debits and zero-stock protection. These are matched
+controlled producer fixtures, not a simulated civilization or proof that
+all 56 mapped faces have been activated in the production scheduler.
+
+## Shared physical impact damage primitive
+The existing meteor's radius-two, half-food/wood transaction is now a
+shared parameterized footprint primitive. Existing meteor probability,
+footprint, integer rounding, external material delivery and once-only
+annual scheduling remain unchanged. Preflight both cumulative loss counters
+before touching stocks. The fixture tests center/edge/map-wide geometry,
+conservation and rejection without mutation. Map-wide geometry is not a
+qualified extinction event. Population, building, wildlife and climate
+consequences still require their own existing causal transactions and
+versioned attribution before the new spectrum asteroid can activate.

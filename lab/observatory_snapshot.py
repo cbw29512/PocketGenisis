@@ -10,6 +10,7 @@ from pathlib import Path
 from uuid import UUID
 
 from observatory_evidence import SPECIES, directory, final_row, hall_of_fame, metrics, uint
+from observatory_buildings import building_history
 
 WORLD = ("living", "peak", "births", "deaths", "pregnancies", "under2_deaths",
          "starvation", "dehydration", "old_age", "childbirth", "disease",
@@ -50,6 +51,44 @@ def build_snapshot(folder, world_id, revision=None):
         raise ValueError("Population does not reconcile")
     people = directory(folder / "world.pixels.csv", tick, summary)
     hall = hall_of_fame(folder / "world.hall.csv", tick, people, summary["discoveries"])
+    buildings, building_events = building_history(
+        folder / "world.buildings.csv", folder / "world.building-samples.csv",
+        folder / "world.building-counts.csv", world_id, tick, people=people)
+    for event in building_events:
+        event_tick = int(event["tick"])  # The event parser has already validated this uint64.
+        for field in ("builder_id", "repairer_id"):
+            actor = event[field]
+            if actor is None:
+                continue
+            person = people.get(actor)
+            if person is None:
+                raise ValueError("Building event references an unknown Pixel")
+            if person["birth_tick"] > event_tick:
+                raise ValueError("Building event references a Pixel before birth")
+            death_tick = person["death_tick"]
+            if death_tick is not None and death_tick < event_tick:
+                raise ValueError("Building event references a Pixel after death")
+    for building in buildings:
+        for field in ("active_builder_id", "last_repairer_id", "manager_id"):
+            actor = building[field]
+            if actor is not None and actor not in people:
+                raise ValueError("Building sample references an unknown Pixel")
+            if field in ("active_builder_id", "manager_id") and actor is not None:
+                if people[actor]["death_tick"] is not None:
+                    raise ValueError("Living building responsibility references a deceased Pixel")
+        if building["manager_id"] is not None:
+            manager = people[building["manager_id"]]
+            if manager["birth_tick"] > int(building["manager_since_tick"]):
+                raise ValueError("Building manager was assigned before Pixel birth")
+        if any(actor not in people for actor in building["contributor_ids"]):
+            raise ValueError("Building history references an unknown contributor")
+    summary["construction_sites"] = {
+        "total": len(buildings),
+        "by_stage": {stage: sum(b["stage"] == stage for b in buildings)
+                     for stage in ("building", "complete", "abandoned")},
+        "by_kind": {kind: sum(b["building_kind"] == kind for b in buildings)
+                    for kind in sorted({b["building_kind"] for b in buildings})},
+    }
     return {
         "manifest": {
             "schema_version": 1, "world_id": world_id, "naming_version": 1,
@@ -58,10 +97,12 @@ def build_snapshot(folder, world_id, revision=None):
             "published_at_utc": datetime.now(timezone.utc).isoformat(),
             "status": "ended", "world_kind": "experimental",
             "qualified_history_scope": "complete_bounded_lab_run",
+            "building_history_scope": "construction_and_recorded_shelter_repairs",
             "accepted_seed": str(uint(final["accepted_seed"], "seed", (1 << 64) - 1)),
         },
         "summary": summary, "economy": economy, "ecology": ecological,
         "pixels": sorted(people.values(), key=lambda p: int(p["pixel_id"])),
+        "buildings": buildings, "building_events": building_events,
         "hall_of_fame": hall,
     }
 

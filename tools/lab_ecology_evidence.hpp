@@ -1,5 +1,6 @@
 #pragma once
 #include "../core/integrated_world.hpp"
+#include "lab_ecology_baseline.hpp"
 #include <array>
 #include <fstream>
 #include <string>
@@ -13,10 +14,12 @@ class EcologyEvidence {
 #ifdef PG_ROOTED_FORAGE_PROBE
     std::ofstream rooted_;
     std::uint64_t initial_forage_{};
+    bool initial_forage_set_{};
 #endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
     std::ofstream causes_;
     std::array<std::uint64_t,wildlife::species_count> initial_{};
+    bool initial_species_set_{};
 #endif
 public:
     explicit EcologyEvidence(const std::string& prefix):out_(prefix+".ecology.csv")
@@ -78,23 +81,25 @@ public:
 #ifdef PG_ROOTED_FORAGE_PROBE
         std::uint64_t stock=0;
         for(const auto& t:s.wild.tiles)stock+=t.forage_stock;
-        if(!s.world.tick)initial_forage_=stock;
-        if(initial_forage_+s.wild.forage_grown!=stock+e.forage_eaten+s.wild.forage_cleared)
+        if(!ecology_evidence::ensure_rooted_baseline(initial_forage_set_,initial_forage_,
+                stock,s.wild.forage_grown,e.forage_eaten,s.wild.forage_cleared))
             throw std::runtime_error("Rooted forage ledger mismatch");
         rooted_<<s.world.tick<<','<<initial_forage_<<','<<stock<<','<<s.wild.forage_grown
                <<','<<e.forage_eaten<<','<<s.wild.forage_cleared<<'\n';
         rooted_.flush();
 #endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
-        if(!s.world.tick)initial_=species;
         constexpr const char* names[]{"deer","rabbit","boar","cattle","chicken","wolf","bear"};
         std::uint64_t total_births=0,total_deaths=0;
         for(std::size_t k=0;k<species.size();++k){
             const auto& a=e.by_species[k];
             const auto captured=k==wildlife::cattle?s.animals.groups[0].captured:
                                 k==wildlife::chicken?s.animals.groups[1].captured:0;
-            const auto deaths=a.predation+a.hunted+a.displaced+a.food+a.water+a.both+a.unclassified;
-            if(initial_[k]+a.births!=species[k]+deaths+captured)
+            std::uint64_t deaths{};
+            if(!ecology_evidence::wildlife_deaths(a.predation,a.hunted,a.displaced,a.food,
+                    a.water,a.both,a.unclassified,deaths)||
+               !ecology_evidence::ensure_population_baseline(initial_species_set_,initial_[k],
+                    species[k],a.births,deaths,captured))
                 throw std::runtime_error("species population ledger mismatch");
             total_births+=a.births;total_deaths+=deaths;
             causes_<<s.world.tick<<','<<names[k]<<','<<initial_[k]<<','<<species[k]<<','<<a.births<<','
@@ -108,6 +113,7 @@ public:
         }
         if(total_births!=e.births||total_deaths!=e.deaths)
             throw std::runtime_error("species aggregate ledger mismatch");
+        initial_species_set_=true;
         causes_.flush();
 #endif
         if(e.predation+e.hunted+e.displaced_deaths>e.deaths)

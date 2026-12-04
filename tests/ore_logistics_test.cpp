@@ -96,7 +96,7 @@ int main(){
         w->archive_count=1;w->descendant_count=1;
         check(haul(3)==l::Result::denied&&miner.x==10,"no remote recovery or hidden archive navigation");
         // The replacement encounters the cargo via ordinary movement.
-        ++w->tick;move_toward(miner,11,10);
+        ++w->tick;check(move_toward(*w,miner,11,10),"replacement physically reaches cargo");
         check(haul(3)==l::Result::recovered&&logistics.cargo.carrier==3,"recover cargo locally");
         for(unsigned i=0;i<2;++i)check(haul(3)==l::Result::travel,"walk to store");
         check(haul(3)==l::Result::delivered&&logistics.store.stock==4,"delivery");

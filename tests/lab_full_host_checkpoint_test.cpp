@@ -20,7 +20,7 @@ int main(){
         Directory dir;
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(47),"fixture founding rejected");
-        for(unsigned i=0;i<120;++i)check(sim->step(60),"fixture tick failed");
+        check(sim->configure_cadence(60),"initial cadence binding failed");
         const auto initial=c::encode(sim->state());
         {
             c::HostCheckpoint disk(dir.path);
@@ -46,7 +46,7 @@ int main(){
             check(c::encode(resumed->state())==c::encode(sim->state()),"disk resume diverged");
             disk.save(resumed->state());
             check(c::encode(*disk.load_previous(47,60)->state)==initial,
-                  "previous checkpoint did not preserve the first committed tick");
+                  "previous checkpoint did not preserve the initial tick-zero world");
             rejects([&]{(void)disk.load_previous(48,60);},"foreign recovery seed accepted");
             rejects([&]{disk.save(*saved->state);},"backward checkpoint accepted");
         }

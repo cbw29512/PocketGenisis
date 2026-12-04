@@ -1,7 +1,7 @@
 # Pocket Genesis NucBox simulation laboratory
 
 ## Definition of done and boundaries
-Use the shared authoritative integrated C++ tick, no rendering or delay, explicit seed and research cadence, separate experiment provenance and raw metrics, bounded concurrent processes, reproducible same-seed smoke, and visible failure/capacity stops. This first slice is not the full civilization qualification: no permanent archive integration, no resume, no enlarged geography, no guarantee of reaching a population target or any epoch. Keep Elecrow saves and existing services entirely separate.
+Use the shared authoritative integrated C++ tick, no rendering or delay, explicit seed and research cadence, separate experiment provenance and raw metrics, bounded concurrent processes, reproducible same-seed smoke, and visible failure/capacity stops. The legacy multi-profile `lab/run.py` path remains a disposable, non-resumable comparison runner. The separate integrated `lab-full-engine` path below now has a version-bound checkpoint and immutable evidence segments. Neither path is the full civilization qualification: lifetime archive integration, unlimited geography, and proof of reaching any epoch remain outstanding. Keep Elecrow saves and existing services entirely separate.
 
 ## Experiment schema
 Each unique run directory has manifest.json (schema version, exact source revision supplied at build, run ID, profile, seed range, ticks, cadence, dimensions, capacities, UTC start), one CSV and stderr log per seed, and outcomes.jsonl (seed, elapsed seconds, exit code, outcome). CSV snapshots at start, every 3600 ticks, completion or capacity stop. They include actual demographics, death causes, under-two mortality, age stages excluding immortal founders, food/water, wildlife/fish, discoveries, attempts and health. Founding admission may choose an accepted seed different from the requested seed. Never discard failed or capacity-limited worlds. Output is evidence, not a restorable world; interruption leaves partial evidence, never silently restarts an experiment.
@@ -70,6 +70,27 @@ The image includes a separate `persistent-world` CLI using the default device re
 
 Commands inside the image: `persistent-world create DIR UUID SEED`, `persistent-world run DIR UUID TARGET_TICK CADENCE`, `persistent-world status DIR UUID`. TARGET_TICK is absolute, not elapsed ticks. The runner advances up to 600 ticks per commit or completes a pending retirement first; active capacity stop is exit 3. Use normal cadence 43200 for accuracy experiments (60 only for accelerated research fixtures). Each process restart reopens and verifies the actual disk state. CI image smoke creates and resumes twice to 240 ticks; longer natural retirement experiments and physical FAT recovery remain unqualified. Stop and report on errors, never recreate a failed world. Host I/O and full prefix validation are deliberately conservative; measure checkpoint traffic and scaling before choosing device cadence. Current durable archive is death records only, not complete lifetime/event/statistics history.
 
+
+
+## Integrated full-engine runner with durable resume
+
+The `lab-full-engine` executable runs the authoritative integrated C++ tick with the full disposable civilization profile. It binds the requested research cadence before the first tick and commits the tick-zero founding state, so interruption during the first year does not require reseeding.
+
+Each committed year (or final partial test horizon) is published as an immutable evidence segment. The segment files are flushed and synced before the matching world checkpoint is committed. The checkpoint tick is authoritative: incomplete segments and any segment ahead of the committed checkpoint are preserved with an `.orphaned` suffix and excluded from the committed history. Each segment metadata file records every output file byte count and CRC-32; resume verifies the complete file inventory and checksums as well as a continuous committed prefix ending at the checkpoint tick. Root run metadata and static catalogs must already exist and match exactly; missing or changed files fail closed. A crash after the final checkpoint but before its final summary is recoverable from the committed checkpoint and segments. Resume refuses a changed seed, cadence, profile or rules identity. It never recreates a missing or corrupt checkpoint.
+
+Build the image as above. First qualify the runner with a short disposable replay:
+
+    docker run --rm --network none --cpus=4 --memory=4g --memory-swap=4g --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -v "$HOME/pocket-genesis-lab/full-results:/results" --entrypoint /usr/local/bin/lab-full-engine pocket-genesis-lab --seed 47 --target-tick 240 --cadence 60 --output /results
+
+For an actual accuracy run, use the normal annual research cadence, not the accelerated fixture cadence:
+
+    docker run --rm --network none --cpus=4 --memory=4g --memory-swap=4g --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -v "$HOME/pocket-genesis-lab/full-results:/results" --entrypoint /usr/local/bin/lab-full-engine pocket-genesis-lab --seed 47 --years 1 --cadence 43200 --output /results
+
+To continue the same experiment to a longer absolute horizon, retain the same output directory, seed and cadence and add `--resume`:
+
+    docker run --rm --network none --cpus=4 --memory=4g --memory-swap=4g --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" -v "$HOME/pocket-genesis-lab/full-results:/results" --entrypoint /usr/local/bin/lab-full-engine pocket-genesis-lab --resume --seed 47 --years 100 --cadence 43200 --output /results
+
+`--years` is an absolute target, not additional years. Do not run two processes for the same seed/output directory; the checkpoint directory lock rejects concurrent writers. Each segment contains its own Pixel, event, building, service, ecology, regional, research-roll and annual summary files. Segment-level workload and food-watch counters reset at each segment boundary; regular production segments end at year boundaries. A website-ready merged observatory view across segments is still a separate integration task. This runner is host-only and does not touch Elecrow.
 
 ## Live demographic reporting (observer only)
 
