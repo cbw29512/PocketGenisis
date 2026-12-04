@@ -188,7 +188,8 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
 #endif
        ) return false;
 #ifdef PG_D1000_RESEARCH_PROBE
-    if(k.job.owner!=0||!discovery::records_valid(s.world,k)) return false;
+    if(k.job.owner!=0||!discovery::records_valid(s.world,k)||
+       !discovery::founder_archive_valid(k)) return false;
     for(const auto& r:k.first)
         if((r.founder&&!founder_policy::is_mortal(r.founder))||r.tick>tick||bool(r.tick)!=bool(r.founder)) return false;
 #else
