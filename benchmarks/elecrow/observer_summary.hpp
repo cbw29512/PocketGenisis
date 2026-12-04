@@ -142,6 +142,7 @@ public:
                 lcd.setCursor(612,272);lcd.print(settings.selected_death?"Back":"Older");
             }
         }else if(settings.page==StatsPage::progress)progress_page(state,line);
+        else if(settings.page==StatsPage::garden)garden_page(state,line);
         else {
             line(0,48,90,30,"Performance / Settings");
             if(d.rate_valid){
@@ -197,11 +198,12 @@ public:
             previous_brightness_=settings.brightness;
         }
         if(first){
-            constexpr const char* labels[]={"World","People","Deaths","Progress","Settings","Close"};
-            for(unsigned i=0;i<6;++i){
-                const int x=48+int(i)*118;
-                lcd.fillRoundRect(x,376,114,44,5,i==unsigned(settings.page)?rgb(58,105,80):rgb(36,53,62));
-                lcd.setTextColor(fg);lcd.setCursor(x+6,390);lcd.print(labels[i]);
+            constexpr const char* labels[]={"World","People","Deaths","Progress","Eden","Setup","Close"};
+            lcd.setTextSize(1);
+            for(unsigned i=0;i<7;++i){
+                const int x=48+int(i)*100;
+                lcd.fillRoundRect(x,376,96,44,5,i==unsigned(settings.page)?rgb(58,105,80):rgb(36,53,62));
+                lcd.setTextColor(fg);lcd.setCursor(x+8,394);lcd.print(labels[i]);
             }
         }
         initialized_=true;
