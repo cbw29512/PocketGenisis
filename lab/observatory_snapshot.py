@@ -52,7 +52,8 @@ def build_snapshot(folder, world_id, revision=None):
     people = directory(folder / "world.pixels.csv", tick, summary)
     hall = hall_of_fame(folder / "world.hall.csv", tick, people, summary["discoveries"])
     buildings, building_events = building_history(
-        folder / "world.buildings.csv", folder / "world.building-samples.csv", world_id, tick)
+        folder / "world.buildings.csv", folder / "world.building-samples.csv",
+        folder / "world.building-counts.csv", world_id, tick)
     identities = set(people)
     for event in building_events:
         for field in ("builder_id", "repairer_id"):
