@@ -17,7 +17,7 @@ def building_history(event_path, sample_path, world_id, final_tick):
         started = uint(row["started_tick"], "building start tick", MAX_U64)
         kind, stage = row["building_kind"], row["stage"]
         work, required = uint(row["work"], "work"), uint(row["required_work"], "required_work")
-        finished = optional_uint(row, "finished_tick")
+        finished = uint(row["finished_tick"], "finished_tick", MAX_U64)
         last_work = uint(row["last_work_tick"], "last work tick", MAX_U64)
         active_builder = optional_uint(row, "builder_id")
         condition = optional_uint(row, "condition_percent", 100)
@@ -33,9 +33,9 @@ def building_history(event_path, sample_path, world_id, final_tick):
         if (not local or local != started or kind not in KINDS or stage not in ("building", "complete", "abandoned") or
                 not required or work > required or last_work < started or last_work > tick or
                 condition is not None and condition > 100 or
-                (stage == "building" and (finished or work >= required or not active_builder)) or
-                (stage == "complete" and (not finished or work != required or active_builder)) or
-                (stage == "abandoned" and (not finished or work >= required or active_builder))):
+                (stage == "building" and (finished != 0 or work >= required or not active_builder)) or
+                (stage == "complete" and (finished == 0 or work != required or active_builder)) or
+                (stage == "abandoned" and (finished == 0 or work >= required or active_builder))):
             raise ValueError("Invalid final building sample")
         if (occupied is None) != (capacity is None) or (capacity is not None and occupied > capacity):
             raise ValueError("Invalid building occupancy sample")
