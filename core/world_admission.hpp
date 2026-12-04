@@ -60,8 +60,12 @@ inline Report inspect(const World& w,const terrain_probe::State& terrain,
         const auto& d=minerals.deposits[i];
         if(d.discovered||wild.developed[i]) return Report{};
         r.ore[static_cast<unsigned>(d.kind)]+=d.remaining;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+        if(t.surface==Surface::land&&t.water>=40) ++r.water_regions[region(i)];
+#else
         if(t.water>=40) ++r.water_regions[region(i)];
-        if(fish.cells[i].fish>=2&&t.water>=12) {
+#endif
+        if(fish.cells[i].fish>=2) {
             ++r.fish_tiles;++r.fish_regions[region(i)];
             if(network&&hydrology::lake(network->cells[i])) ++r.wet_sinks;
         }
@@ -141,6 +145,13 @@ inline Selection generate_candidate(World& w,terrain_probe::State& terrain,
                 const auto& cell=terrain.cells[i];
                 const auto& p=terrain_resources::profiles[unsigned(cell.biome)];
                 auto& t=w.tiles[i];
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+                if(t.surface==Surface::ocean) {
+                    t.food=0;t.wood=0;t.water=0;t.stone=0;
+                    wild.tiles[i].forage_stock=0;
+                    continue;
+                }
+#endif
                 t.food=p.food;t.wood=p.wood;
                 t.water=land_water::supply(cell.moisture,network->cells[i].runoff).capacity;
                 wild.tiles[i].forage_stock=p.food;

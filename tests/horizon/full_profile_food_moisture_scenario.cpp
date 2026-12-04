@@ -34,6 +34,8 @@ int main(int argc,char** argv){
         }
         check(shore<world.tiles.size()&&ocean<world.tiles.size(),
               "seed has a land-accessible ocean fishing bank");
+        check(state.fish.cells[ocean].habitat==freshwater::marine_habitat,
+              "ocean tile is classified as marine, not freshwater");
         check(freshwater::available_from_shore(world,state.fish,shore),
               "ocean fish are searchable from shore");
         auto& pixel=world.founders[0];

@@ -107,7 +107,7 @@ inline constexpr std::uint16_t version=1+surface_version_bump;
 // Physical maps use the new deterministic land-only pathfinder. Reserve
 // rule IDs 1/2 for pre-pathfinder profiles so old saves fail closed.
 // Physical rules now include surface identity, land-only movement and marine fish.
-inline constexpr std::uint16_t movement_rules_offset=3;
+inline constexpr std::uint16_t movement_rules_offset=4;
 #else
 inline constexpr std::uint16_t movement_rules_offset=0;
 #endif

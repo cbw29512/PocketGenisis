@@ -23,7 +23,11 @@ inline bool generate(World& world,const terrain_probe::State& terrain,
     const auto enqueue_ocean=[&](std::size_t tile) noexcept {
         if(terrain.cells[tile].elevation>world.sea_level||
            world.tiles[tile].surface==Surface::ocean)return;
-        world.tiles[tile].surface=Surface::ocean;
+        auto& ocean=world.tiles[tile];
+        ocean.surface=Surface::ocean;
+        // Tile.water is freshwater inventory, never the ocean itself.
+        // Remove land resources from saltwater before any actor can access them.
+        ocean.food=0;ocean.wood=0;ocean.water=0;ocean.stone=0;
         queue[tail++]=static_cast<std::uint16_t>(tile);
     };
     for(unsigned x=0;x<width;++x) {
@@ -98,6 +102,7 @@ inline bool valid(const World& world,const terrain_probe::State& terrain,
         const auto& tile=world.tiles[i];
         if(tile.surface!=expected||
            (water(expected)?!tile.water_body_id:tile.water_body_id!=no_water_body))return false;
+        if(expected==Surface::ocean&&(tile.food||tile.wood||tile.water||tile.stone))return false;
     }
     visited.fill(0);
     std::uint16_t body=0;

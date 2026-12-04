@@ -51,3 +51,12 @@ remains land-accessible only. Freshwater channel drinking is not inferred from
 hydrology alone: a real accessible stock and water-quality/safety rule must be
 modeled before river/lake water can satisfy thirst. Fish food moisture is a
 food effect, not permission to drink saltwater.
+
+
+## Saltwater is not freshwater inventory
+Ocean tiles carry marine fish and saltwater surface identity, but their
+Tile.water freshwater stock and terrestrial food/wood/stone stocks are zero.
+The physical-surface validator enforces this invariant. World admission counts
+accessible land freshwater separately from marine fish, and wildlife water
+transfers cannot draw drinking stock from the ocean. Marine forage and fish
+support do not debit or create human drinking water.
