@@ -61,7 +61,7 @@ int main(){
         }
         check(young>500&&older>0&&older*30<young,"lower but nonzero late fertility");
         check(!attempt(*w,43,55),"elder cannot conceive");
-        std::cout<<"PASS age fertility: peak="<<young<<" age50="<<older<<'\n';
+        std::cout<<"PASS age fertility: peak="<<young<<" age45="<<older<<'\n';
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}
 }
