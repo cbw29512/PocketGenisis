@@ -8,6 +8,7 @@ namespace genesis::observer {
 class MapPainter {
     static constexpr std::size_t count=std::size_t(width)*height;
     std::array<std::uint32_t,count> previous_{};
+    std::size_t last_redrawn_tiles_{};
     bool initialized_{};
     static std::uint32_t mix(std::uint32_t hash,std::uint32_t value) noexcept {
         hash^=value;
@@ -25,10 +26,14 @@ class MapPainter {
 public:
     void invalidate() noexcept {initialized_=false;}
     void draw(GenesisPanel& lcd,const integrated::State& s,const PixelLayout& layout) noexcept {
+        last_redrawn_tiles_=0;
         lcd.startWrite();
         for(std::size_t i=0;i<count;++i){
             const auto next=signature(s,i,layout);
-            if(!initialized_||next!=previous_[i])draw_tile(lcd,s,i);
+            if(!initialized_||next!=previous_[i]){
+                draw_tile(lcd,s,i);
+                ++last_redrawn_tiles_;
+            }
             previous_[i]=next;
         }
         for(unsigned k=0;k<construction::site_count;++k){
@@ -43,5 +48,6 @@ public:
         for(const auto& c:s.world.founders)citizen(lcd,s.world,c,layout);
         lcd.endWrite();initialized_=true;
     }
+    std::size_t last_redrawn_tiles() const noexcept {return last_redrawn_tiles_;}
 };
 }

@@ -82,9 +82,11 @@ public:
         overview_was_open_=overview;
         citizen_was_open_=inspection_.citizen_open();
         last_frame_=millis();
-        if(force)Serial.printf("WORLD_DISPLAY_FRAME tick=%llu us=%llu\n",
+        if(force)Serial.printf("WORLD_DISPLAY_FRAME tick=%llu us=%llu dirty_tiles=%u pixel_overflow=%u\n",
             static_cast<unsigned long long>(state.world.tick),
-            static_cast<unsigned long long>(esp_timer_get_time()-start));
+            static_cast<unsigned long long>(esp_timer_get_time()-start),
+            static_cast<unsigned>(overview?0:map_.last_redrawn_tiles()),
+            static_cast<unsigned>(overview?0:pixel_layout_.overflow_count()));
     }
 };
 }
