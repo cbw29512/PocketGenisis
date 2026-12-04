@@ -10,6 +10,11 @@ inline void capture_population(const integrated::State& state,YearRow& row,
     const auto& world=state.world;
     const HistorySummary empty{};
     const auto& external=history?*history:empty;
+    if(world.next_citizen_id<3||world.descendant_count>descendant_capacity||
+       world.archive_count>history_capacity||
+       external.external_count>world.next_citizen_id-3||
+       world.next_citizen_id-3-external.external_count!=world.descendant_count+world.archive_count)
+        throw std::runtime_error("lifetime population accounting mismatch");
     if(external.external_count>std::numeric_limits<std::uint64_t>::max()-world.archive_count)
         throw std::runtime_error("cumulative death count overflow");
     row.living=world.descendant_count+2;row.births=world.next_citizen_id-3;
