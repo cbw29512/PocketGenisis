@@ -81,12 +81,14 @@ A positive Tile.water value on a river/lake tile is not evidence of safe water.
 The current engine has no authoritative contamination, water-quality or
 potable-water designation, and no qualified boiling/filtration/purification
 transaction. Therefore raw surface water remains unavailable to Pixel drinking
-until those mechanics exist. The existing land Tile.water stock remains the
-simplified local freshwater supply proxy; it is not a verified well, a physical
-groundwater model or proof of water safety. Wells and treatment remain runtime
-capabilities to wire through real source, stock, cost and consumption
-transactions. Ocean saltwater is never potable without an actual treatment
-process.
+until those mechanics exist. The existing land Tile.water stock remains
+the current abstract drinkable-water inventory for the simulation. It is not a
+verified well or physical groundwater model, and contamination in that local
+stock is not simulated; the current contract assumes it is potable. This is a
+simplifying model assumption, not a real-world safety guarantee. Wells and
+treatment remain runtime capabilities to wire through real source, stock, cost
+and consumption transactions. Ocean saltwater is never potable without an
+actual treatment process.
 
 
 ## Saltwater is not freshwater inventory
