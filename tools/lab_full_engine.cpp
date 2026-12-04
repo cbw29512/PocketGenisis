@@ -1,4 +1,5 @@
 #include "lab_full_engine_cli.hpp"
+#include "lab_spectrum_catalog.hpp"
 #include "lab_full_runner.hpp"
 #include "lab_full_archive_retirement.hpp"
 #include <algorithm>
@@ -64,6 +65,9 @@ int main(int argc,char** argv) {
         };
         root_text(run_dir/"run.meta",meta);
         root_text(run_dir/"event_catalog.csv",catalog.str());
+        std::ostringstream spectrum;
+        lab::write_spectrum_catalog(spectrum);
+        root_text(run_dir/"event_spectrum_proposals.csv",spectrum.str());
         root_text(run_dir/"accounting_gaps.csv",gaps.str());
         if(!request.resume) {
             disk.save(sim->state(),*archive,true);
