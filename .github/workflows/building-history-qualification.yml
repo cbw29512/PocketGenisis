@@ -1,0 +1,35 @@
+name: Building history qualification
+on:
+  push:
+    branches: [chatgpt/building-history-evidence]
+  pull_request:
+    branches: [lab/full-engine, chatgpt/full-engine-resume-evidence]
+permissions:
+  contents: read
+concurrency:
+  group: building-history-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  building-history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run stable building identity regression
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -fwrapv -ffp-contract=off -fsanitize=undefined \
+            -fno-sanitize-recover=undefined -Icore \
+            tests/lab_building_identity_test.cpp -o /tmp/lab-building-identity
+          /tmp/lab-building-identity
+      - name: Compile and run building evidence CSV regression
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -fwrapv -ffp-contract=off -fsanitize=undefined \
+            -fno-sanitize-recover=undefined -Icore \
+            tests/lab_building_evidence_test.cpp -o /tmp/lab-building-evidence
+          /tmp/lab-building-evidence
+      - name: Validate public observatory building snapshots
+        run: python3 -m unittest discover -s lab -p 'test_observatory*.py'
