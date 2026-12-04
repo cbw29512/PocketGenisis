@@ -14,9 +14,10 @@ class ReplayLineage {
     std::array<std::uint64_t,history_capacity> resident_ids_{};
     std::size_t resident_count_{};
     ReplayLineage()=default;
-public:
-    template<class Index> static ReplayLineage build(const World& w,const Index& history) {
-        if(!valid_history_view(w,history))throw std::runtime_error("invalid replay origin");
+    template<class Index> static ReplayLineage build_cache(const World& w,const Index& history) {
+        if(w.descendant_count>descendant_capacity||w.archive_count>history_capacity||
+           w.descendant_count+w.archive_count>history_capacity)
+            throw std::runtime_error("replay lineage resident cache capacity");
         ReplayLineage cache;
         cache.seed_=w.seed;cache.count_=history.count();cache.first_new_id_=w.next_citizen_id;
         if(const auto* last=history.last())cache.last_=*last;
@@ -37,6 +38,20 @@ public:
         for(std::size_t i=0;i<w.archive_count;++i)remember(w.archive[i].citizen);
         std::sort(cache.resident_ids_.begin(),cache.resident_ids_.begin()+cache.resident_count_);
         return cache;
+    }
+public:
+    template<class Index> static ReplayLineage build(const World& w,const Index& history) {
+        if(!valid_history_view(w,history))throw std::runtime_error("invalid replay origin");
+        return build_cache(w,history);
+    }
+    // Use only after the full archive checkpoint decoder has validated the
+    // complete external prefix and resident world.
+    template<class Index> static ReplayLineage build_verified(const World& w,const Index& history) {
+        if(w.seed!=history.seed()||w.next_citizen_id<3||
+           history.count()>w.next_citizen_id-3||
+           w.next_citizen_id-3-history.count()!=w.descendant_count+w.archive_count)
+            throw std::runtime_error("unverified replay lineage checkpoint context");
+        return build_cache(w,history);
     }
 
     // Refresh only the bounded resident dependency set after a history
