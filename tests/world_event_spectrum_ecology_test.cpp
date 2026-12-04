@@ -48,9 +48,17 @@ int main(){
             Tile x{},y{};x.food=x.water=y.food=y.water=100;
             w::budget::pulse(first,x,normal,3600,i,ordinary.wild_births);
             w::budget::pulse(second,y,modified,3600,i,rates.wild_births);
-            check(x.food==100-(first.count[w::rabbit])&&x.water==x.food&&
-                  y.food==100-(second.count[w::rabbit])&&y.water==y.food,
-                  "every rabbit including recruits consumes food and water");
+            // Rabbits share quarter-unit rations, rounded separately for
+            // existing animals and new recruits. Verify actual debits at
+            // that native unit instead of assuming one unit per rabbit.
+            const auto base_cost=w::budget::demand(4,w::rabbit);
+            check(first.count[w::rabbit]>=4&&second.count[w::rabbit]>=4,
+                  "fed adults survive");
+            const auto normal_cost=base_cost+w::budget::demand(first.count[w::rabbit]-4,w::rabbit);
+            const auto modified_cost=base_cost+w::budget::demand(second.count[w::rabbit]-4,w::rabbit);
+            check(x.food==100-normal_cost&&x.water==x.food&&
+                  y.food==100-modified_cost&&y.water==y.food,
+                  "every rabbit group including recruits pays its native ration");
         }
         check(normal.births&&modified.births>normal.births&&modified.food==modified.water,
               "actual wild recruitment response");
