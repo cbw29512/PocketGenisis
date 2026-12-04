@@ -49,28 +49,6 @@ for suffix in (".events.csv", ".research-rolls.csv", ".buildings.csv"):
     if merged(resumed, suffix) != merged(direct, suffix):
         raise SystemExit(f"resumed {suffix} history differs from uninterrupted history")
 
-# A building's local ID is its immutable original start tick. Compare
-# matching point-in-time samples across split and uninterrupted processes.
-if merged(resumed, ".building-samples.csv",
-          lambda row: row["tick"] in ("0", "240")) != merged(
-              direct, ".building-samples.csv",
-              lambda row: row["tick"] in ("0", "240")):
-    raise SystemExit("building samples differ after process resume")
-building_header, building_rows = merged(resumed, ".buildings.csv")
-required_building_fields = {
-    "tick", "event_kind", "building_local_id", "building_kind",
-    "site_slot", "tile", "started_tick", "builder_id", "repairer_id"
-}
-if not required_building_fields <= set(building_header or []):
-    raise SystemExit("building event schema is incomplete")
-for row in building_rows:
-    if row["building_local_id"] != row["started_tick"] or not row["building_local_id"]:
-        raise SystemExit("building identity changed or is missing")
-    if row["event_kind"] not in ("started", "resumed", "completed", "abandoned", "repaired"):
-        raise SystemExit("unknown building lifecycle event")
-    if row["event_kind"] == "started" and row["tick"] != row["started_tick"]:
-        raise SystemExit("building ID is not derived from its actual start tick")
-
 pixel_events = lambda row: row["event"] in ("birth", "death")
 if merged(resumed, ".pixels.csv", pixel_events) != merged(direct, ".pixels.csv", pixel_events):
     raise SystemExit("Pixel birth/death history differs after resume")
@@ -88,6 +66,8 @@ first_direct = segments(direct)[0] / "seed-47.land.csv"
 if first_resumed.read_bytes() != first_direct.read_bytes():
     raise SystemExit("seeded terrain/resource evidence changed after resume")
 PY
+
+python3 lab/check_building_resume_evidence.py "$resumed" "$direct"
 
 # A committed checkpoint without its final summary must be safely finalizable.
 final_meta="$resumed/final-240.meta"
