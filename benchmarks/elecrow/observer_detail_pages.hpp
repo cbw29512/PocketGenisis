@@ -118,8 +118,7 @@ void garden_page(const integrated::State& state,const Line& line){
             const unsigned index=row++;
             line(8+index,420,116+int(index)*18,27,"%s",discovery::rules[k].name);
         }
-    if(!archived)line(8,420,116,27,"None recorded");
-    line(20,420,306,27,"Archive is not an active unlock");
+    if(!archived)line(8,420,116,27,"None recorded"); line(20,420,306,27,"Archive is not an active unlock");
 #else
     (void)state;
     line(0,48,90,30,"Garden not enabled in this firmware");
