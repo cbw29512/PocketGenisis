@@ -131,6 +131,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\nfamily_base_conception_faces="<<family_rules::base_conception_faces
        <<"\nfamily_nutrition_floor_bps="<<family_rules::nutrition_conception_floor_bps
        <<"\nfamily_nutrition_disease_max_percent="<<family_rules::nutrition_disease_max_percent
+       <<"\nfamily_nutrition_starvation_max_percent="<<family_rules::nutrition_starvation_max_percent
        <<"\nfamily_nutrition_days_per_year="<<family_rules::nutrition_days_per_year
        <<"\nfamily_nutrition_mild_hunger="<<family_rules::nutrition_mild_hunger
        <<"\nfamily_nutrition_severe_hunger="<<family_rules::nutrition_severe_hunger
