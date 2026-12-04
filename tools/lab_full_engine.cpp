@@ -42,7 +42,7 @@ int main(int argc,char** argv) {
             if(!checkpoint::install(*sim,*loaded.snapshot,loaded.history))
                 throw std::runtime_error("external-history checkpoint restore rejected");
             archive.emplace(std::move(loaded.history));
-            lineage.emplace(genesis::storage::ReplayLineage::build(sim->state().world,*archive));
+            lineage.emplace(genesis::storage::ReplayLineage::build_verified(sim->state().world,*archive));
             if(loaded.pending)
                 lab::finish_pending_retirement(sim,*archive,*lineage,disk,*loaded.pending);
         } else {
