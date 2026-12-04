@@ -2,6 +2,10 @@
 #include "terrain_surface.hpp"
 
 namespace genesis::terrain_surface {
+struct ScratchReset {
+    std::array<std::uint8_t,tile_count>& visited;
+    ~ScratchReset(){visited.fill(0);}
+};
 inline bool generate(World& world,const terrain_probe::State& terrain,
                      const hydrology::State& drainage) noexcept {
     if(!terrain_probe::valid(terrain)||!hydrology::valid(drainage,terrain))return false;
@@ -14,6 +18,7 @@ inline bool generate(World& world,const terrain_probe::State& terrain,
     auto& queue=world.surface_queue;
     auto& visited=world.surface_visited;
     visited.fill(0);
+    const ScratchReset reset{visited};
     std::size_t head=0,tail=0;
     const auto enqueue_ocean=[&](std::size_t tile) noexcept {
         if(terrain.cells[tile].elevation>world.sea_level||
@@ -68,6 +73,7 @@ inline bool valid(const World& world,const terrain_probe::State& terrain,
     auto& visited=world.surface_visited;
     auto& queue=world.surface_queue;
     visited.fill(0);
+    const ScratchReset reset{visited};
     std::size_t head=0,tail=0;
     const auto enqueue_ocean=[&](std::size_t tile) noexcept {
         if(terrain.cells[tile].elevation>world.sea_level||visited[tile])return;
