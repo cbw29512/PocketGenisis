@@ -19,6 +19,8 @@ class DiskIndex {
     mutable DeathRecord lookup_{};
     std::array<std::uint64_t,6> causes_{};
     std::vector<PrefixState> prefixes_;
+    // Compact in-memory ID directory; complete Citizen records remain on disk.
+    std::vector<std::uint64_t> ids_;
     DiskIndex()=default;
 
     void hash_record(const DeathRecord& death) {
@@ -47,7 +49,10 @@ public:
             throw std::runtime_error("invalid full-lab history prefix bounds");
         require_scratch_space(directory,next_id);
         DiskIndex index;
+        if(prefix>std::numeric_limits<std::size_t>::max())
+            throw std::runtime_error("full-lab history ID directory exceeds host address space");
         index.directory_=directory;index.seed_=seed;index.next_id_=next_id;index.profile_identity_=profile_identity;
+        index.ids_.reserve(static_cast<std::size_t>(prefix));
         std::string temporary=directory+"/.lab-history-index-XXXXXX";
         index.fd_=std::make_unique<Fd>(-1);
         index.fd_->value=::mkstemp(temporary.data());
@@ -80,7 +85,7 @@ public:
 
     void append(const Segment& segment) {
         if(segment.seed!=seed_||segment.profile_identity!=profile_identity_||
-           segment.first!=count_||!valid_segment(segment))
+           segment.first!=count_||!valid_segment(segment)||ids_.size()!=count_)
             throw std::runtime_error("foreign or non-contiguous full-lab history append");
         auto previous=last_;
         for(const auto& death:segment.records) {
@@ -93,6 +98,9 @@ public:
                 throw std::runtime_error("duplicate full-lab historical identity");
             previous=death;
         }
+        if(segment.records.size()>ids_.max_size()-ids_.size())
+            throw std::runtime_error("full-lab history ID directory capacity exhausted");
+        ids_.reserve(ids_.size()+segment.records.size());
         for(const auto& death:segment.records)write_disk_row(fd_->value,death);
         for(const auto& death:segment.records) {
             const auto cause=static_cast<unsigned>(death.cause);
@@ -102,6 +110,7 @@ public:
                 throw std::runtime_error("full-lab history counter overflow");
             hash_record(death);
             ++causes_[cause-1];
+            ids_.push_back(death.citizen.id);
             last_=death;++count_;
         }
         save_prefix_state();
@@ -127,10 +136,17 @@ public:
         return read_disk_row(fd_->value,id,lookup_)?&lookup_:nullptr;
     }
     template<class Visit> bool visit(const Visit& visitor) const {
+        if(ids_.size()!=count_)
+            throw std::runtime_error("full-lab history ID directory count mismatch");
+        auto ordered=ids_;
+        std::sort(ordered.begin(),ordered.end());
+        if(std::adjacent_find(ordered.begin(),ordered.end())!=ordered.end())
+            throw std::runtime_error("duplicate full-lab history ID directory entry");
         std::uint64_t visited=0;
-        for(std::uint64_t id=3;id<next_id_;++id) {
+        for(const auto id:ordered) {
             DeathRecord row{};
-            if(!read_disk_row(fd_->value,id,row))continue;
+            if(!read_disk_row(fd_->value,id,row))
+                throw std::runtime_error("full-lab history ID directory points to an empty row");
             ++visited;
             if(!visitor(row))return false;
         }
