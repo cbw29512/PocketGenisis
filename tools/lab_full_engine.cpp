@@ -37,14 +37,16 @@ int main(int argc,char** argv) {
         auto sim=std::make_unique<genesis::integrated::Simulation>();
         std::optional<history::DiskIndex> archive;
         std::optional<genesis::storage::ReplayLineage> lineage;
+        std::optional<history::Segment> pending_retirement;
         if(request.resume) {
             auto loaded=disk.load(request.seed,request.cadence);
             if(!checkpoint::install(*sim,*loaded.snapshot,loaded.history))
                 throw std::runtime_error("external-history checkpoint restore rejected");
             archive.emplace(std::move(loaded.history));
             lineage.emplace(genesis::storage::ReplayLineage::build_verified(sim->state().world,*archive));
-            if(loaded.pending)
-                lab::finish_pending_retirement(sim,*archive,*lineage,disk,*loaded.pending);
+            pending_retirement=std::move(loaded.pending);
+            if(request.target<sim->state().world.tick)
+                throw std::runtime_error("resume target precedes committed checkpoint");
         } else {
             if(!sim->create(request.seed))throw std::runtime_error("founding rejected");
             if(!sim->configure_cadence(request.cadence))
@@ -63,8 +65,18 @@ int main(int argc,char** argv) {
         root_text(run_dir/"run.meta",meta);
         root_text(run_dir/"event_catalog.csv",catalog.str());
         root_text(run_dir/"accounting_gaps.csv",gaps.str());
-        if(!request.resume)disk.save(sim->state(),*archive,true);
-        lab::retire_completed_year(sim,*archive,*lineage,disk);
+        if(!request.resume) {
+            disk.save(sim->state(),*archive,true);
+            // Creation uses the strict resident-only owner. Install the verified
+            // tick-zero checkpoint to enable the external-history step path.
+            auto loaded=disk.load(request.seed,request.cadence);
+            auto external=std::make_unique<genesis::integrated::Simulation>();
+            if(loaded.pending||!checkpoint::install(*external,*loaded.snapshot,loaded.history))
+                throw std::runtime_error("initial external-history checkpoint restore rejected");
+            sim=std::move(external);
+            archive.emplace(std::move(loaded.history));
+            lineage.emplace(genesis::storage::ReplayLineage::build_verified(sim->state().world,*archive));
+        }
         std::uint64_t peak=sim->state().world.descendant_count+2;
         std::size_t segment_count=0;
         if(request.resume) {
@@ -72,6 +84,11 @@ int main(int argc,char** argv) {
                 request.seed,sim->state().world.seed,request.cadence);
             peak=ledger.peak;segment_count=ledger.committed.size();
         } else run::reconcile_segments(segments_dir,0,request.seed,sim->state().world.seed,request.cadence);
+        // Provenance and committed evidence must be verified before a resume
+        // request can publish any replacement checkpoint or history segment.
+        if(pending_retirement)
+            lab::finish_pending_retirement(sim,*archive,*lineage,disk,*pending_retirement);
+        lab::retire_completed_year(sim,*archive,*lineage,disk);
         const auto initial=genesis::admission_headroom(sim->state().world);
         if(!initial.valid)throw std::runtime_error("invalid initial admission headroom");
         if(!initial.active_remaining||!initial.history_remaining) {
