@@ -4,19 +4,15 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-
 from observatory_snapshot import WORLD, ECONOMY, build_snapshot, publish
 from observatory_evidence import SPECIES
-
 WORLD_ID = "11111111-1111-4111-8111-111111111111"
 REVISION = "a" * 40
-
 def write(path, fields, records):
     with path.open("w", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(fields)
         writer.writerows(records)
-
 class SnapshotTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -73,10 +69,8 @@ class SnapshotTest(unittest.TestCase):
         ]
         write(self.run / "world.building-samples.csv", self.sfields, self.building_samples)
         write(self.run / "world.building-counts.csv", ("tick", "building_count"), [(1000, 1)])
-
     def build(self):
         return build_snapshot(self.run, WORLD_ID)
-
     def test_public_schema_and_identity(self):
         snapshot = self.build()
         publish(snapshot, self.out)
