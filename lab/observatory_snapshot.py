@@ -10,6 +10,7 @@ from pathlib import Path
 from uuid import UUID
 
 from observatory_evidence import SPECIES, directory, final_row, hall_of_fame, metrics, uint
+from observatory_buildings import building_history
 
 WORLD = ("living", "peak", "births", "deaths", "pregnancies", "under2_deaths",
          "starvation", "dehydration", "old_age", "childbirth", "disease",
@@ -50,6 +51,21 @@ def build_snapshot(folder, world_id, revision=None):
         raise ValueError("Population does not reconcile")
     people = directory(folder / "world.pixels.csv", tick, summary)
     hall = hall_of_fame(folder / "world.hall.csv", tick, people, summary["discoveries"])
+    buildings, building_events = building_history(
+        folder / "world.buildings.csv", folder / "world.building-samples.csv", world_id, tick)
+    identities = set(people)
+    for event in building_events:
+        for field in ("builder_id", "repairer_id"):
+            actor = event[field]
+            if actor is not None and actor not in identities:
+                raise ValueError("Building event references an unknown Pixel")
+    for building in buildings:
+        for field in ("active_builder_id", "last_repairer_id", "manager_id"):
+            actor = building[field]
+            if actor is not None and actor not in identities:
+                raise ValueError("Building sample references an unknown Pixel")
+        if any(actor not in identities for actor in building["contributor_ids"]):
+            raise ValueError("Building history references an unknown contributor")
     return {
         "manifest": {
             "schema_version": 1, "world_id": world_id, "naming_version": 1,
@@ -58,10 +74,12 @@ def build_snapshot(folder, world_id, revision=None):
             "published_at_utc": datetime.now(timezone.utc).isoformat(),
             "status": "ended", "world_kind": "experimental",
             "qualified_history_scope": "complete_bounded_lab_run",
+            "building_history_scope": "construction_and_recorded_shelter_repairs",
             "accepted_seed": str(uint(final["accepted_seed"], "seed", (1 << 64) - 1)),
         },
         "summary": summary, "economy": economy, "ecology": ecological,
         "pixels": sorted(people.values(), key=lambda p: int(p["pixel_id"])),
+        "buildings": buildings, "building_events": building_events,
         "hall_of_fame": hall,
     }
 
