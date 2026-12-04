@@ -108,6 +108,7 @@
   },
   "candidate_model": {
     "peak_pair_conception_probability_percent": 50,
+    "actual_draw_limit_per_participant_per_year": 1,
     "pair_age_factor_bps": [
       [
         18,
