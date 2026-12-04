@@ -119,3 +119,21 @@ class Rolls:
                 "expected_rate": self.expected / self.n if self.n else None,
                 "standardized_residual": ((self.success - self.expected) / math.sqrt(self.variance)
                                           if self.variance else None)}
+
+
+def inventory(path, metrics):
+    for row in rows(path):
+        for key, value in row.items():
+            m = metrics.setdefault(key, {"observations": 0, "blank": 0, "numeric": 0,
+                                         "min": None, "max": None})
+            m["observations"] += 1
+            if not value:
+                m["blank"] += 1
+                continue
+            try:
+                n = int(value)
+            except ValueError:
+                continue
+            m["numeric"] += 1
+            m["min"] = n if m["min"] is None else min(n, m["min"])
+            m["max"] = n if m["max"] is None else max(n, m["max"])
