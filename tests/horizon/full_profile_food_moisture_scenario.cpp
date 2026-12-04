@@ -78,6 +78,40 @@ int main(int argc,char** argv){
 #else
         check(pixel.thirst==10,"control fish meal has no candidate moisture bonus");
 #endif
+        const auto fish_meal_thirst=pixel.thirst;
+
+        // Find a real, stocked mapped freshwater tile with an adjacent land bank.
+        std::size_t freshwater_bank=world.tiles.size(),freshwater_source=world.tiles.size();
+        for(std::size_t i=0;i<world.tiles.size()&&freshwater_bank==world.tiles.size();++i){
+            const auto& bank=world.tiles[i];
+            if(bank.surface!=Surface::land||bank.water_body_id)continue;
+            const int x=static_cast<int>(i%width),y=static_cast<int>(i/width);
+            for(unsigned d=0;d<4;++d){
+                const int nx=x+dx[d],ny=y+dy[d];
+                if(nx<0||nx>=width||ny<0||ny>=height)continue;
+                const auto j=static_cast<std::size_t>(ny)*width+static_cast<std::size_t>(nx);
+                const auto& source=world.tiles[j];
+                if((source.surface==Surface::river||source.surface==Surface::lake)&&
+                   source.water_body_id&&source.water){
+                    freshwater_bank=i;freshwater_source=j;break;
+                }
+            }
+        }
+        check(freshwater_bank<world.tiles.size()&&freshwater_source<world.tiles.size(),
+              "generated world has stocked freshwater accessible from land");
+        auto& bank=world.tiles[freshwater_bank];
+        auto& freshwater_source_tile=world.tiles[freshwater_source];
+        const auto source_before=freshwater_source_tile.water;
+        bank.water=0; // Force the debit to come from the mapped freshwater body.
+        pixel.x=static_cast<std::uint16_t>(freshwater_bank%width);
+        pixel.y=static_cast<std::uint16_t>(freshwater_bank/width);
+        pixel.hunger=0;pixel.thirst=12;pixel.action=Action::idle;
+        check(consume_resource(world,pixel,pixel.x,pixel.y,true),
+              "Pixel drinks from the adjacent freshwater shoreline");
+        check(pixel.action==Action::drink&&pixel.thirst==0&&bank.water==0&&
+              freshwater_source_tile.water==source_before-1,
+              "one actual freshwater source unit is debited and thirst is relieved once");
+        const auto freshwater_after=freshwater_source_tile.water;
         check(freshwater::valid_for_world(state.fish,world,state.drainage),
               "marine and freshwater habitat ledgers remain valid");
         check(sim.configure_cadence(60),"bind full-engine checkpoint cadence");
@@ -86,10 +120,13 @@ int main(int argc,char** argv){
         integrated::Simulation restored;
         check(snapshot&&codec::install(restored,*snapshot),"ocean meal checkpoint restore");
         check(restored.state().fish.caught==state.fish.caught&&
-              restored.state().world.founders[0].thirst==pixel.thirst,
-              "checkpoint preserves marine catch and hydration result");
-        std::cout<<"PASS ocean shoreline fish seed="<<seed
-                 <<" fish_tile="<<ocean<<" thirst="<<unsigned(pixel.thirst)
+              restored.state().world.founders[0].thirst==pixel.thirst&&
+              restored.state().world.tiles[freshwater_source].water==freshwater_after,
+              "checkpoint preserves marine catch, freshwater debit and hydration result");
+        std::cout<<"PASS ocean fish and freshwater shore seed="<<seed
+                 <<" fish_tile="<<ocean<<" fish_thirst="<<unsigned(fish_meal_thirst)
+                 <<" freshwater_tile="<<freshwater_source<<" freshwater_stock="<<freshwater_after
+                 <<" post_drink_thirst="<<unsigned(pixel.thirst)
                  <<" rules="<<codec::rules<<"\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL ocean shoreline rules: "<<e.what()<<'\n';return 1;}
