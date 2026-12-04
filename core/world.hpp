@@ -115,6 +115,8 @@ struct Citizen {
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     // Absolute tick of the last actual initiation draw; follows the identity.
     std::uint64_t last_conception_tick{};
+    // Chronic food-adequacy proxy (0..100), not micronutrient or diet quality.
+    std::uint8_t nutrition_condition{100};
 #endif
 #ifdef PG_MORTAL_FARMING_PROBE
     // Observed plant/tend/harvest lessons; no inherited or global knowledge.
