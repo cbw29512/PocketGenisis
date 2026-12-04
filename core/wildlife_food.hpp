@@ -2,6 +2,9 @@
 #include "wildlife.hpp"
 #include "cooking.hpp"
 #include "freshwater.hpp"
+#ifdef PG_FOOD_MOISTURE_PROBE
+#include "food_moisture.hpp"
+#endif
 
 namespace genesis::wildlife {
 // Candidate food policy, no new individual state or RNG. Existing meat
@@ -47,7 +50,13 @@ inline bool preferred_food(World& w,Citizen& recipient,const Citizen& provider,
     }
     if(policy.fish&&recipient.id==provider.id&&hunter(provider,w.tick)&&
        w.tiles[i].food<=hunting_food_threshold&&freshwater::catch_one(*policy.fish,i)) {
-        satisfy_need(recipient,false);return true;
+        satisfy_need(recipient,false);
+#ifdef PG_FOOD_MOISTURE_PROBE
+        // The fish was actually removed from its habitat; its intrinsic
+        // moisture reduces thirst without withdrawing extra tile water.
+        hydration::after_paid_meal(recipient,hydration::MealSource::freshly_caught_fish);
+#endif
+        return true;
     }
     if(!take_meat(policy.wild.tiles[i],policy.totals,allowed)) return false;
     satisfy_need(recipient,false);return true;
