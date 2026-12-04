@@ -49,6 +49,7 @@ inline Report inspect(const World& w,const terrain_probe::State& terrain,
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(network&&!terrain_surface::valid(w,terrain,*network))return r;
 #endif
+    if(network&&!freshwater::valid_for_world(fish,w,*network))return r;
     Rng spawn{w.seed^0x535041574e5f3031ULL};
     for(std::size_t i=0;i<w.tiles.size();++i) {
         const auto& cell=terrain.cells[i];
@@ -60,7 +61,6 @@ inline Report inspect(const World& w,const terrain_probe::State& terrain,
         if(d.discovered||wild.developed[i]) return Report{};
         r.ore[static_cast<unsigned>(d.kind)]+=d.remaining;
         if(t.water>=40) ++r.water_regions[region(i)];
-        if(network&&bool(fish.cells[i].habitat)!=hydrology::wet(network->cells[i])) return Report{};
         if(fish.cells[i].fish>=2&&t.water>=12) {
             ++r.fish_tiles;++r.fish_regions[region(i)];
             if(network&&hydrology::lake(network->cells[i])) ++r.wet_sinks;
