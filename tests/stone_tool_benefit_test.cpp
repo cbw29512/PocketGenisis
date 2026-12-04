@@ -33,7 +33,10 @@ int main(){
         check(fixture->restore(*state,sim->observation()),"qualified tool ledger fixture");
         const auto bytes=cp::encode(*fixture,1);
         auto decoded=cp::decode(bytes);
-        check(decoded.simulation&&decoded.source_rules==4&&cp::encode(*decoded.simulation,1)==bytes,
+        // Rules IDs are profile-derived and include physical-surface semantics.
+        // Compare to the compiled profile instead of a stale numeric literal.
+        check(decoded.simulation&&decoded.source_rules==cp::rules&&
+              cp::encode(*decoded.simulation,1)==bytes,
               "versioned inventory and lifetime work roundtrip");
         for(unsigned i=0;i<120;++i)check(fixture->step(60)&&decoded.simulation->step(60),"replay");
         check(cp::encode(*fixture,2)==cp::encode(*decoded.simulation,2),"exact deterministic continuation");
