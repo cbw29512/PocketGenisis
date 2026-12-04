@@ -43,7 +43,7 @@ int main(){
         auto fixture=std::make_unique<integrated::Simulation>();
         check(fixture->restore(*s,{}),"admit combined state");
         namespace cp=storage::integrated_checkpoint;
-        check(cp::version==10&&cp::rules==19,"exact combined device schema with freshwater shoreline rules");
+        check(cp::version==9&&cp::rules==18,"exact combined device schema with physical terrain");
         auto bytes=cp::encode(*fixture,1);auto restored=cp::decode(bytes);
         check(restored.simulation&&cp::encode(*restored.simulation,1)==bytes,"nonzero combined checkpoint");
         for(unsigned i=0;i<600;++i)check(fixture->step(60)&&restored.simulation->step(60),"continuation");
