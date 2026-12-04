@@ -1,5 +1,6 @@
 #pragma once
 #include "founder_recovery.hpp"
+#include "land_movement.hpp"
 #include "resource_search.hpp"
 #ifdef PG_RESOURCE_MEMORY_PROBE
 #include "resource_memory.hpp"
@@ -16,12 +17,6 @@
 #include <algorithm>
 
 namespace genesis {
-inline void move_toward(Citizen& c,int x,int y) noexcept {
-    if(c.x!=x) c.x=static_cast<std::uint16_t>(int(c.x)+(c.x<x?1:-1));
-    else if(c.y!=y) c.y=static_cast<std::uint16_t>(int(c.y)+(c.y<y?1:-1));
-    else return;
-    c.action=Action::move;
-}
 // Shared authoritative survival transaction for every active citizen.
 struct NoDiscretionaryWork {
     bool operator()(const World&,const Citizen&) const noexcept {return false;}
@@ -74,31 +69,31 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
 #endif
         if(consume_with_reserve(w,f,f,water,reserve_food)) return;
         auto target=water?find_resource(w,f,true):seek_food(w,f,reserve_food);
-        if(target.found&&travel) { move_toward(f,target.x,target.y);return; }
+        if(target.found&&travel) { move_toward(w,f,target.x,target.y);return; }
         // A missing primary resource must not prevent meeting another urgent need.
         const bool secondary_urgent=(water?f.hunger:f.thirst)>=12;
         if(secondary_urgent) {
             if(consume_with_reserve(w,f,f,!water,reserve_food)) return;
             target=!water?find_resource(w,f,true):seek_food(w,f,reserve_food);
-            if(target.found&&travel) { move_toward(f,target.x,target.y);return; }
+            if(target.found&&travel) { move_toward(w,f,target.x,target.y);return; }
         }
 #ifdef PG_RESOURCE_MEMORY_PROBE
         if(travel){
             target=resource_memory::recall(f,water);
             if(!target.found&&secondary_urgent)target=resource_memory::recall(f,!water);
-            if(target.found){move_toward(f,target.x,target.y);return;}
+            if(target.found){move_toward(w,f,target.x,target.y);return;}
         }
 #endif
         if(founder&&travel) {
             target=find_distant_resource(w,f.x,f.y,water);
             if(!target.found&&secondary_urgent)
                 target=find_distant_resource(w,f.x,f.y,!water);
-            if(target.found) move_toward(f,target.x,target.y);
+            if(target.found) move_toward(w,f,target.x,target.y);
         }
 #ifdef PG_SCARCITY_EXPLORATION_PROBE
         else if(!founder&&travel) {
             const auto step=scarcity::explore(w,f);
-            if(step.found)move_toward(f,step.x,step.y);
+            if(step.found)move_toward(w,f,step.x,step.y);
         }
 #endif
         return;
@@ -118,14 +113,14 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
        f.health>=50&&travel&&distance_between(f,*dependent)<=1) {
         // Bring the dependent to the caregiver before a supply trip.
         if(distance_between(f,*dependent)!=0){
-            move_toward(f,dependent->x,dependent->y);return;
+            move_toward(w,f,dependent->x,dependent->y);return;
         }
         const bool water_needed=priority::water_first(*dependent);
         auto target=water_needed?find_resource(w,f,true):seek_food(w,f,reserve_food);
         if(!target.found&&(water_needed?dependent->hunger:dependent->thirst)>=12)
             target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f,true);
         if(target.found){
-            move_toward(f,target.x,target.y);
+            move_toward(w,f,target.x,target.y);
             // One adjacent transport step, no teleport or extra consumption.
             dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
             return;
@@ -134,7 +129,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
         // No perceived supply: search unfamiliar terrain together.
         const auto step=scarcity::explore(w,f);
         if(step.found){
-            move_toward(f,step.x,step.y);
+            move_toward(w,f,step.x,step.y);
             dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
         }
 #endif
@@ -152,11 +147,11 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     if(founder) {
         const auto& other=w.founders[f.id==1?1:0];
         if(founder_incapacitated(other)&&f.health>=50) {
-            if(distance_between(f,other)>1) move_toward(f,other.x,other.y);
+            if(distance_between(f,other)>1) move_toward(w,f,other.x,other.y);
             return; // Stay near a weakened partner instead of exploring.
         }
         if(distance_between(f,other)>2) {
-            if(f.id==2) move_toward(f,other.x,other.y);
+            if(f.id==2) move_toward(w,f,other.x,other.y);
             return;
         }
     }
@@ -169,7 +164,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
 #ifdef PG_RESOURCE_MEMORY_PROBE
     if(travel){
         const auto target=resource_memory::prepare(w,f);
-        if(target.found){move_toward(f,target.x,target.y);return;}
+        if(target.found){move_toward(w,f,target.x,target.y);return;}
     }
 #endif
     constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
@@ -195,7 +190,7 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
 #endif
             w.streams[decisions].bounded(static_cast<std::uint32_t>(count),roll);
             const auto chosen=candidates[roll];
-            move_toward(f,int(f.x)+dx[chosen],int(f.y)+dy[chosen]);
+            move_toward(w,f,int(f.x)+dx[chosen],int(f.y)+dy[chosen]);
         }
     }
 }
