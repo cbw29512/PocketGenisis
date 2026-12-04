@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <vector>
 #include <memory>
 #include <stdexcept>
 using namespace genesis;

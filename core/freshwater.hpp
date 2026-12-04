@@ -63,6 +63,58 @@ inline bool catch_one(State& s,std::size_t i) noexcept {
     if(!available(s,i)) return false;
     --s.cells[i].fish;++s.caught;return true;
 }
+// On physical maps fish inhabit river/lake water tiles, where Pixels cannot
+// stand. A land Pixel can harvest one fish from an immediately adjacent
+// freshwater tile. Legacy non-surface fixtures retain their original
+// same-tile proxy so existing callers and tests remain compatible.
+inline bool available_from_shore(const World& w,const State& s,std::size_t shore) noexcept {
+    if(shore>=s.cells.size())return false;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(w.surface_rules) {
+        if(w.surface_rules!=physical_surface_rules_id)return false;
+        const auto& bank=w.tiles[shore];
+        if(bank.surface!=Surface::land||bank.water_body_id)return false;
+        constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
+        const int x=static_cast<int>(shore%width),y=static_cast<int>(shore/width);
+        for(unsigned d=0;d<4;++d) {
+            const int nx=x+dx[d],ny=y+dy[d];
+            if(nx<0||nx>=width||ny<0||ny>=height)continue;
+            const auto water=static_cast<std::size_t>(ny)*width+static_cast<std::size_t>(nx);
+            const auto surface=w.tiles[water].surface;
+            if((surface==Surface::river||surface==Surface::lake)&&
+               w.tiles[water].water_body_id&&available(s,water))return true;
+        }
+        return false;
+    }
+#endif
+    return available(s,shore);
+}
+inline bool catch_from_shore(const World& w,State& s,std::size_t shore) noexcept {
+    if(shore>=s.cells.size())return false;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(w.surface_rules) {
+        if(w.surface_rules!=physical_surface_rules_id)return false;
+        const auto& bank=w.tiles[shore];
+        if(bank.surface!=Surface::land||bank.water_body_id)return false;
+        constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
+        const int x=static_cast<int>(shore%width),y=static_cast<int>(shore/width);
+        std::size_t best=s.cells.size();
+        unsigned best_stock=0;
+        for(unsigned d=0;d<4;++d) {
+            const int nx=x+dx[d],ny=y+dy[d];
+            if(nx<0||nx>=width||ny<0||ny>=height)continue;
+            const auto water=static_cast<std::size_t>(ny)*width+static_cast<std::size_t>(nx);
+            const auto surface=w.tiles[water].surface;
+            if((surface!=Surface::river&&surface!=Surface::lake)||
+               !w.tiles[water].water_body_id||!available(s,water))continue;
+            const auto stock=unsigned(s.cells[water].fish);
+            if(stock>best_stock){best=water;best_stock=stock;}
+        }
+        return best<s.cells.size()&&catch_one(s,best);
+    }
+#endif
+    return catch_one(s,shore);
+}
 // Share the terrestrial migration pattern: alternating checkerboard
 // origins, cardinal neighbors, strictly better local support, actual
 // bounded transfer. No moving fish through dry land or creating fish.

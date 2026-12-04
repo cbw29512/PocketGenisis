@@ -23,6 +23,30 @@ jobs:
           set -euo pipefail
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tests/food_moisture_test.cpp -o /tmp/food-moisture
           /tmp/food-moisture
+  shoreline-meal:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 5, 42]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile control and moisture candidate
+        run: |
+          set -euo pipefail
+          flags=(-std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined -Icore)
+          source=tests/horizon/full_profile_food_moisture_scenario.cpp
+          g++ "${flags[@]}" "$source" -o /tmp/shore-control
+          g++ "${flags[@]}" -DPG_LAB_FOOD_MOISTURE_EXPERIMENT "$source" -o /tmp/shore-candidate
+      - name: Require a real paid fish catch and exact moisture delta
+        env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          set -euo pipefail
+          /tmp/shore-control "$SEED" | tee /tmp/shore-control.log
+          /tmp/shore-candidate "$SEED" | tee /tmp/shore-candidate.log
+          grep -q 'thirst=11 rules=1' /tmp/shore-control.log
+          grep -q 'thirst=8 rules=2' /tmp/shore-candidate.log
   matched-worlds:
     runs-on: ubuntu-latest
     timeout-minutes: 30

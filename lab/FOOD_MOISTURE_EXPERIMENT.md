@@ -22,3 +22,18 @@ if no fish are caught, the natural comparison is not evidence of effect size.
 Do not infer calibration or effectiveness solely from mortality differences.
 The test is disposable host CI, not physical Elecrow or NucBox timing evidence.
 No automatic migration of saves or production deployment.
+
+
+## 2026-12-04 — Shoreline access correction
+The first four 25-year natural-world trials completed with zero fish caught in both
+control and candidate, so those trials did not exercise moisture relief. Physical
+maps place freshwater fish in river/lake tiles, while Pixels are land-only. The
+candidate now permits one actual fish catch from an immediately adjacent
+river/lake tile while the Pixel remains on a land bank. Search and consumption
+use the same shoreline rule; ocean fish and standing on water are not allowed.
+A four-seed integrated scenario now requires exactly one paid catch, hunger
+relief of 12 after the normal annual need accrual, and thirst of 11 in control
+versus 8 in the moisture candidate. It also round-trips the resulting full
+checkpoint. Natural-world 25-year trials remain necessary to measure how often
+the AI discovers and uses this option; the seeded scenario proves mechanics,
+not population-level benefit.
