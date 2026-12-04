@@ -1,6 +1,9 @@
 #pragma once
 #include "world.hpp"
 #include "resource_target.hpp"
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+#include "freshwater_access.hpp"
+#endif
 #include <cstdlib>
 
 namespace genesis {
@@ -26,6 +29,18 @@ inline bool resource_accessible([[maybe_unused]] const World& world,[[maybe_unus
                world.tiles[tile].surface==Surface::land&&world.tiles[tile].water_body_id==0;
 #endif
     return true;
+}
+inline bool drinkable_stock_available(const World& world,std::size_t tile) noexcept {
+    if(tile>=world.tiles.size())return false;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(world.surface_rules) {
+        if(world.surface_rules!=physical_surface_rules_id||
+           world.tiles[tile].surface!=Surface::land||world.tiles[tile].water_body_id)
+            return false;
+        return world.tiles[tile].water>0||freshwater_access::available_from_shore(world,tile);
+    }
+#endif
+    return world.tiles[tile].water>0;
 }
 } // namespace genesis
 #ifdef PG_PHYSICAL_SURFACE_PROBE
@@ -58,8 +73,8 @@ inline ResourceTarget find_local_resource(const World& w,int x,int y,const Avail
     return {};
 }
 inline ResourceTarget find_resource(const World& w,int x,int y,bool water,int radius=search_radius) noexcept {
-    return find_local_resource(w,x,y,[water](std::size_t,const Tile& t) noexcept {
-        return (water?t.water:t.food)>0;
+    return find_local_resource(w,x,y,[&w,water](std::size_t i,const Tile& t) noexcept {
+        return water?drinkable_stock_available(w,i):t.food>0;
     },radius);
 }
 inline ResourceTarget find_resource(const World& w,const Citizen& c,bool water) noexcept {
@@ -70,7 +85,9 @@ inline ResourceTarget find_distant_resource(const World& w,int x,int y,bool wate
     if(x<0||x>=width||y<0||y>=height) return {};
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(w.surface_rules)return find_reachable_resource(w,x,y,
-        [water](std::size_t,const Tile& t) noexcept {return (water?t.water:t.food)>0;},12);
+        [&w,water](std::size_t i,const Tile& t) noexcept {
+            return water?drinkable_stock_available(w,i):t.food>0;
+        },12);
 #endif
     ResourceTarget best{};
     int best_distance=width+height;
@@ -79,7 +96,7 @@ inline ResourceTarget find_distant_resource(const World& w,int x,int y,bool wate
             const auto tile=static_cast<std::size_t>(yy)*width+static_cast<std::size_t>(xx);
             const auto& t=w.tiles[tile];
             const int distance=std::abs(xx-x)+std::abs(yy-y);
-            if(resource_accessible(w,tile)&&(water?t.water:t.food)>0&&distance<best_distance) {
+            if(resource_accessible(w,tile)&&(water?drinkable_stock_available(w,tile):t.food>0)&&distance<best_distance) {
                 best={xx,yy,true};
                 best_distance=distance;
             }
