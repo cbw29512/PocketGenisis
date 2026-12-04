@@ -24,7 +24,7 @@ inline bool prefer_home(const World& w,const construction::State& sites,
     if(stock.food<settlement::home_stock_min||stock.water<settlement::home_stock_min)
         return false;
     if(distance){
-        move_toward(c,x,y);++visits.steps;
+        move_toward(w,c,x,y);++visits.steps;
         if(construction::location(c)==tile)++visits.arrivals;
         return true;
     }
