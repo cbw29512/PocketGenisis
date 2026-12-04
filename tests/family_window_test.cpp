@@ -98,17 +98,17 @@ int main(){
         a::rejection_context=&counts;a::rejection_sink=reject;
         c.hunger=25;
         attempt_conception(w,founder_policy::MortalParentAdmission{});
-        check(counts.hunger==1&&!counts.draws&&!c.last_conception_tick,
+        check(counts.hunger==1&&!counts.draws&&!c.last_reproductive_draw_tick,
               "rejected hunger must not spend the annual die");
         c.hunger=0;w.tick+=a::interval;
         other.x=40;
         attempt_conception(w,founder_policy::MortalParentAdmission{});
-        check(counts.no_partner==1&&!counts.draws&&!c.last_conception_tick,
+        check(counts.no_partner==1&&!counts.draws&&!c.last_reproductive_draw_tick,
               "missing partner must not spend the annual die");
         other.x=10;w.tick+=a::interval;
         const auto rng=w.streams[reproduction].state;
         attempt_conception(w,founder_policy::MortalParentAdmission{});
-        check(counts.draws==1&&c.last_conception_tick==w.tick&&!w.pregnancy_count,
+        check(counts.draws==1&&c.last_reproductive_draw_tick==w.tick&&!w.pregnancy_count,
               "failed actual die must consume annual initiation");
         check(w.streams[reproduction].state==rng,"shared RNG not changed");
         const auto saved=b::encode(w);auto loaded=b::decode(saved,w.seed,w.tick);
@@ -119,10 +119,10 @@ int main(){
         check(counts.draws==1&&b::encode(w)==b::encode(*loaded),
               "no extra die after failure or checkpoint reload");
         // Earlier than adulthood or a future stamp must fail validation.
-        loaded->descendants[0].last_conception_tick=loaded->tick+a::interval;
+        loaded->descendants[0].last_reproductive_draw_tick=loaded->tick+a::interval;
         check(!b::valid(*loaded),"future stamp admitted");
         // Verify both real movement and physical reachability.
-        c.last_conception_tick=0;other.last_conception_tick=0;
+        c.last_reproductive_draw_tick=0;other.last_reproductive_draw_tick=0;
         w.tick=start+a::window_start(seed,c.id,year)*a::interval-1;
         other.x=13;c.x=10;c.perception=100;c.action=Action::idle;
         check(a::seek_partner(w,c)&&c.x==11&&c.action==Action::move,
