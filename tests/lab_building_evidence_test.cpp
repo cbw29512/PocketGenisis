@@ -59,6 +59,11 @@ int main() {
         check(columns(hut_row)==24&&hut_row.find("80")!=std::string::npos&&
               hut_row.find("Shelter")!=std::string::npos,
               "hut sample contains actual identity and catalog type");
+        std::ifstream counts(prefix+".building-counts.csv");
+        check(bool(std::getline(counts,header))&&columns(header)==2,
+              "building count snapshot header exists");
+        check(bool(std::getline(counts,row))&&row=="100,2",
+              "building count records the exact number of non-empty sites");
         std::ifstream events(prefix+".buildings.csv");
         check(bool(std::getline(events,header))&&columns(header)==16,
               "building event schema has a stable 16-column shape");
