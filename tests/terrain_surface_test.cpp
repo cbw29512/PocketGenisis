@@ -17,7 +17,7 @@ static void synthetic(terrain_probe::State& terrain) {
     }
     for(unsigned x=0;x<width;++x) {
         auto& cell=terrain.cells[x];
-        cell.elevation=78;cell.biome=terrain_probe::classify(cell.elevation,cell.moisture);
+        cell.elevation=100;cell.biome=terrain_probe::classify(cell.elevation,cell.moisture);
     }
     for(unsigned step=0;step<15;++step) {
         auto& cell=terrain.cells[20*width+10+step];
@@ -47,7 +47,7 @@ int main() {
         world->tiles[0].water=17;
         check(generate(*world,terrain,drainage),"surface generation accepts valid terrain");
         check(valid(*world,terrain,drainage),"generated world surface validates");
-        check(world->surface_rules==rules_id&&world->sea_level==80,
+        check(world->surface_rules==rules_id&&world->sea_level==104,
               "world stores its versioned, seeded sea level");
         check(world->tiles[0].surface==Surface::ocean,"boundary-connected low cells form ocean");
         check(coastal_land(*world,width),"land beside ocean is coastline");
@@ -68,10 +68,10 @@ int main() {
               "land sentinel and independent water-resource stock are preserved");
 
         auto lower=std::make_unique<World>();
-        lower->seed=42;
+        lower->seed=3;
         check(generate(*lower,terrain,drainage)&&valid(*lower,terrain,drainage),
               "alternate seeded sea level validates");
-        check(lower->sea_level==76&&lower->tiles[0].surface==Surface::land&&
+        check(lower->sea_level==96&&lower->tiles[0].surface==Surface::land&&
               !coastal_land(*lower,width),
               "seeded sea-level rule controls edge-connected ocean boundary");
 

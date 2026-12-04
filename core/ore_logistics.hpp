@@ -109,7 +109,9 @@ inline Result haul(World& w,mining::Site& mine,State& s,std::uint64_t worker,
         if(cargo.units>store_capacity-s.store.stock)return Result::denied;
     }else if(!mine.stock||s.store.stock==store_capacity)return Result::denied;
     if(construction::location(*c)!=target){
-        move_toward(*c,target%width,target/width);return record(s,w,*c,Result::travel);
+        // Blocked travel must not count as paid movement or industrial work.
+        if(!move_toward(w,*c,target%width,target/width))return Result::denied;
+        return record(s,w,*c,Result::travel);
     }
     if(cargo.units){
         s.store.stock+=cargo.units;s.delivered+=cargo.units;cargo={};
