@@ -86,6 +86,10 @@
 #define PG_D1000_RESEARCH_PROBE
 #define PG_GARDEN_SANCTUARY_PROBE
 
+// PG_LAB_SPECTRUM_EXPERIMENT is a separate host-only candidate. Its
+// checkpoint identity differs; catastrophic/reserved faces remain no-effect.
+// It is deliberately not enabled by default.
+
 // Opt-in only: build with -DPG_LAB_FOOD_MOISTURE_EXPERIMENT to compare
 // actual full-world behavior. Ordinary lab and firmware rules stay intact.
 #ifdef PG_LAB_FOOD_MOISTURE_EXPERIMENT
