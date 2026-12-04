@@ -20,6 +20,10 @@ inline unsigned birth_risk(const Citizen& a,const Citizen& b) noexcept {
 #endif
 }
 inline void apply_birth_health(World& w,Citizen& child,const Citizen& a,const Citizen& b) noexcept {
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    child.nutrition_condition=static_cast<std::uint8_t>(
+        (unsigned(a.nutrition_condition)+unsigned(b.nutrition_condition))/2);
+#endif
     const auto risk=birth_risk(a,b);
     std::uint32_t roll{};
     // A separate stream prevents health draws from perturbing inherited traits.
