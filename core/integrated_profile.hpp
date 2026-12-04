@@ -14,5 +14,6 @@
 #define PG_MANURE_PROBE
 #define PG_FATIGUE_PROBE
 #define PG_REPRODUCTIVE_DRIVE_PROBE
+#define PG_PHYSICAL_SURFACE_PROBE
 #include "terrain_renewal.hpp"
 #include "world_admission.hpp"
