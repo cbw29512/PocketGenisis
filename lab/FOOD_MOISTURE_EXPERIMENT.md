@@ -25,31 +25,52 @@ No automatic migration of saves or production deployment.
 
 
 ## 2026-12-04 — Shoreline access correction
-The first four 25-year natural-world trials completed with zero fish caught in both
-control and candidate, so those trials did not exercise moisture relief. Physical
-maps place freshwater fish in river/lake tiles, while Pixels are land-only. The
-candidate now permits one actual fish catch from an immediately adjacent
-river/lake tile while the Pixel remains on a land bank. Search and consumption
-use the same shoreline rule; ocean fish and standing on water are not allowed.
-A four-seed integrated scenario now requires exactly one paid catch, hunger
-relief of 12 after the normal annual need accrual, and thirst of 11 in control
-versus 8 in the moisture candidate. It also round-trips the resulting full
-checkpoint. Natural-world 25-year trials remain necessary to measure how often
-the AI discovers and uses this option; the seeded scenario proves mechanics,
-not population-level benefit.
-
+The first pre-marine 25-year natural-world trials had zero fish catches, so they
+did not exercise moisture relief. Physical maps keep Pixels on land while fish
+live in mapped river, lake and ocean tiles. The full-engine candidate now permits
+a paid catch from an immediately adjacent mapped water tile while the Pixel
+remains on a land bank. The focused scenario uses an ocean shoreline and verifies
+the Pixel does not enter the water.
+A four-seed integrated shoreline-meal test requires exactly one paid catch,
+hunger relief of 12 after normal need accrual, and thirst of 10 in control versus
+7 in the moisture candidate. It also round-trips the full checkpoint. This proves
+the meal transaction and its moisture effect; it does not prove a population-level
+survival benefit.
 
 ## 2026-12-04 — Marine fishing and saltwater separation
-Physical ocean tiles now initialize a separate marine fish habitat with a
-higher starting fish density than rivers/lakes and an independent forage
-budget. Ocean fish remain part of the conserved fish ledger, reproduce and
-migrate only within connected mapped water bodies, and can be caught from an
-adjacent land shoreline. Pixels never occupy water to fish.
+Physical ocean tiles now initialize a separate marine fish habitat with 6–8
+fish per ocean tile and an independent forage budget. Ocean fish remain part of
+the conserved fish ledger, reproduce and migrate only within connected mapped
+water bodies, and can be caught from an adjacent land shoreline. Pixels never
+occupy water to fish. The full-engine scenario verifies the 6–8 starting range
+for every marine tile and confirms the fisher remains on land.
 The drinking-water transaction rejects ocean tiles even if a test or corrupted
 state places a nonzero Tile.water stock there. Physical drinking search returns
 reachable land tiles with existing local water stock only; it does not select
 raw river/lake tiles. Fish food moisture is a food effect, not permission to
 drink saltwater.
+
+## 2026-12-04 — Four-seed 25-year matched-world results
+The current full-engine matched-world workflow completed 25 years for requested
+seeds 1, 2, 5 and 42, with annual checkpoint reloads. Cumulative fish catches
+at year 25 were:
+
+| Seed | Control catches | Moisture-candidate catches | Control living | Candidate living |
+|---:|---:|---:|---:|---:|
+| 1 | 75 | 32 | 2 | 2 |
+| 2 | 17 | 12 | 3 | 2 |
+| 5 | 16 | 14 | 2 | 2 |
+| 42 | 201 | 215 | 2 | 2 |
+
+All eight year-25 outcomes reported zero starvation deaths and zero dehydration
+deaths; all four matched-world jobs passed annual checkpoint restoration. The
+candidate did not consistently increase fishing: it caught fewer fish in seeds
+1, 2 and 5, and more in seed 42. Fish catches are behavior/exposure evidence,
+not a direct measurement of moisture relief or proof of improved survival.
+Populations remained very small (two or three living Pixels), so these four
+worlds are functional regression evidence, not sufficient population or
+dehydration calibration. Keep the moisture rule isolated and opt-in pending
+broader multi-seed and longer-horizon review.
 
 ## 2026-12-04 — Potable-water safety gate
 Raw river, lake and pond-like Surface::lake inventory is not automatically
