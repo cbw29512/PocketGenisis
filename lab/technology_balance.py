@@ -13,8 +13,11 @@ def validate_balance(catalog, contract, statistics_source=None):
     if statistics_source is None:
         statistics_source = (ROOT / "tools/lab_full_statistics_capture_detail.hpp").read_text()
     # Existing readouts are context only, not verified technology attribution.
-    observed = {before or after for before, after in re.findall(
-        r"(?:\+\+\s*row\.(\w+)|\brow\.(\w+)\s*(?:\+=|=(?!=)|\+\+))", statistics_source)}
+    # Capture every explicitly named YearRow field, including fields updated
+    # through checked helper calls such as add(row.starvation, value).
+    # Requiring a syntactic assignment here incorrectly rejects valid,
+    # overflow-checked statistics producers.
+    observed = set(re.findall(r"\brow\.(\w+)\b", statistics_source))
     validate(catalog)
     if contract.get("schema") != 1 or contract.get("kind") != "technology_balance_contract":
         raise ValueError("unsupported balance contract")
