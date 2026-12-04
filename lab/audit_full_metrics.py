@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from full_metric_audit_checks import check_snapshots, check_rolls
 from full_metric_audit_base import *
 from audit_millennium import audit_people
+from full_metric_audit_world import catalog, check_annual_event, check_land, individual_metrics
 
 LOG = logging.getLogger("full-metric-audit")
 
@@ -56,6 +57,7 @@ def audit_seed(root, seed, years):
             LOG.error("%s: %s", label, exc)
             errors.append({"check": label, "error": str(exc)})
             return None
+    entries = attempt("catalog and shadow policy", lambda: catalog(folder))
     with tempfile.TemporaryDirectory() as scratch:
         people = Path(scratch) / "pixels.csv"
         with people.open("w", newline="", encoding="utf-8") as merged:
@@ -76,6 +78,11 @@ def audit_seed(root, seed, years):
                     equal(int(data[0]["tick"]), start, "start snapshot")
                     equal(int(data[-1]["tick"]), stop, "end snapshot")
                     annual.append(data[-1])
+                    attempt(label + " terrain", lambda: check_land(prefix, data[0], config))
+                    if entries:
+                        category = attempt(label + " annual event", lambda: check_annual_event(prefix, data[0], data[-1], entries))
+                        if category:
+                            counters["world_category:" + category] += 1
                     attempt(label + " start cross-checks", lambda: check_snapshots(prefix, data[0]))
                     attempt(label + " end cross-checks", lambda: check_snapshots(prefix, data[-1]))
                 attempt(label + " probability and events", lambda: check_rolls(prefix, roll_stats, counters))
@@ -95,14 +102,17 @@ def audit_seed(root, seed, years):
             lifespan = attempt("lifetime identities and cohort survival",
                                lambda: audit_people(people, end, int(last["births"]),
                                                     int(last["deaths"]), YEAR))
+            individual = attempt("individual Pixel metrics", lambda: individual_metrics(people, end))
         else:
-            last, lifespan = {}, None
+            last, lifespan, individual = {}, None, None
     result = {"seed": seed, "source_revision": config["source_revision"],
               "accepted_seed": config["accepted_seed"], "years": years,
               "segments": len(segments), "errors": errors,
               "final": last, "cohort_survival_and_skill_ranks": lifespan,
+              "individual_metrics": individual,
               "rolls": {k: v.report() for k, v in sorted(roll_stats.items())},
-              "event_counts": dict(counters), "annual": annual,
+              "event_counts": dict(counters),
+              "expected_active_world_categories": dict(Counter(r["effective_category"] for r in entries)) if entries else None, "annual": annual,
               "column_inventory": metrics,
               "limitations": ["Inventory is not semantic certification of every field.",
                               "Unrecorded eligibility checks and unsupported mechanics are not measured.",
