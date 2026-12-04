@@ -123,14 +123,12 @@ class SnapshotTest(unittest.TestCase):
         write(self.run / "world.building-samples.csv", self.sfields, [])
         with self.assertRaises(ValueError):
             self.build()
-
     def test_reject_impossible_building_transition(self):
         self.building_events[1] = (*self.building_events[1][:1], "resumed",
                                    *self.building_events[1][2:])
         write(self.run / "world.buildings.csv", self.bfields, self.building_events)
         with self.assertRaises(ValueError):
             self.build()
-
     def test_accept_empty_building_snapshot(self):
         write(self.run / "world.buildings.csv", self.bfields, [])
         write(self.run / "world.building-samples.csv", self.sfields, [])
@@ -139,7 +137,6 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(snapshot["buildings"], [])
         self.assertEqual(snapshot["building_events"], [])
         self.assertEqual(snapshot["summary"]["construction_sites"]["total"], 0)
-
     def test_reject_different_world(self):
         snapshot = self.build()
         publish(snapshot, self.out)
@@ -148,6 +145,5 @@ class SnapshotTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             publish(snapshot, self.out)
         self.assertEqual(old, self.out.read_bytes())
-
 if __name__ == "__main__":
     unittest.main()
