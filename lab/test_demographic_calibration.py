@@ -17,7 +17,7 @@ def candidate_probability(age_bps, health, nutrition, motivation):
     motivation_bps = 1000 + 90 * min(motivation, 100)
     pre_nutrition = base * age_bps * health_bps * motivation_bps / 10000**3
     odds = pre_nutrition / (1000 - pre_nutrition) * nutrition_odds_bps / 10000
-    return 1000 * odds / (1 + odds)
+    return round(1000 * odds / (1 + odds))
 
 
 class DemographicCalibrationTests(unittest.TestCase):
@@ -30,6 +30,8 @@ class DemographicCalibrationTests(unittest.TestCase):
         ))
         self.assertAlmostEqual(1 - deaths, cohort["survival_to_age_16"], places=9)
         self.assertAlmostEqual(cohort["survival_to_age_16"], 0.611, places=3)
+        self.assertEqual(cohort["period_total_fertility_rate"], 7.7)
+        self.assertEqual(cohort["mobile_mothers_period_total_fertility_rate"], 6.6)
 
     def test_forager_reference_values(self):
         forager = REFERENCE["benchmarks"]["forager_reference"]
