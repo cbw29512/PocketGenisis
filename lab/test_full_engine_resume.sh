@@ -101,11 +101,17 @@ fi
 test ! -e "$event_file"
 mv "$scratch/events.saved" "$event_file"
 
+# Pending evidence must not be moved during an otherwise rejected resume.
+pending_probe="$resumed/segments/segment-240-360-7.pending"
+mkdir "$pending_probe"
 cp "$event_file" "$scratch/events.backup"
 printf 'corruption\n' >>"$event_file"
 if "$binary" --resume --seed 47 --target-tick 240 --cadence 60 --output "$scratch/resumed"; then
     echo "corrupt committed event history was accepted" >&2; exit 1
 fi
+test -d "$pending_probe"
+test ! -e "$pending_probe.orphaned"
+rmdir "$pending_probe"
 mv "$scratch/events.backup" "$event_file"
 
 if "$binary" --resume --seed 47 --target-tick 100 --cadence 60 --output "$scratch/resumed"; then
