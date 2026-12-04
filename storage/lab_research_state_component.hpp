@@ -6,9 +6,9 @@
 
 namespace genesis::storage::lab_research_state {
 inline constexpr std::uint32_t magic=0x53524750; // PGRS
-inline constexpr std::uint16_t version=2,rules=2;
+inline constexpr std::uint16_t version=3,rules=3;
 inline constexpr std::size_t annual_bytes=51;
-inline constexpr std::size_t fixed_bytes=208+std::size_t(discovery::tech_count)*16;
+inline constexpr std::size_t fixed_bytes=210+std::size_t(discovery::tech_count)*16;
 inline constexpr std::size_t limit=fixed_bytes+std::size_t(descendant_capacity)*
     (24+std::size_t(discovery::tech_count)*annual_bytes+20+22);
 static_assert(descendant_capacity<0xFFFF&&history_capacity<0xFFFF,
@@ -31,7 +31,7 @@ inline bool valid(const World& w,const discovery::State& s,std::uint64_t cadence
        s.excluded_worker||s.seen_archive!=w.archive_count||
        s.last_opportunity>w.tick||s.last_teaching>w.tick||
        s.known[0]||s.known[1]||s.job.owner||
-       !discovery::records_valid(w,s)) return false;
+       !discovery::records_valid(w,s)||!discovery::founder_archive_valid(s)) return false;
     if(!s.community_count) {
         if(s.next_community!=1) return false;
     } else {
