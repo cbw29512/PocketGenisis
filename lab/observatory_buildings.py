@@ -70,7 +70,7 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
             "building_kind": kind, "site_slot": uint(row["site_slot"], "site slot"),
             "tile": uint(row["tile"], "tile"), "x": uint(row["x"], "x"), "y": uint(row["y"], "y"),
             "started_tick": str(started), "finished_tick": str(finished) if finished else None,
-            "stage": stage, "work": {"completed": work, "required": required},
+            "last_work_tick": str(last_work), "stage": stage, "work": {"completed": work, "required": required},
             "active_builder_id": str(active_builder) if active_builder else None,
             "condition_percent": condition, "last_repair_tick": str(repair_tick) if repair_tick is not None else None,
             "last_repairer_id": str(repairer) if repairer else None,
@@ -104,7 +104,7 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
                 sample["work"]["required"] != history["required"] or
                 (sample["stage"] == "building" and
                  (sample["work"]["completed"] < history["work"] or
-                  uint(row["last_work_tick"], "last work tick", MAX_U64) < history["last_event"])) or
+                  uint(sample["last_work_tick"], "last work tick", MAX_U64) < history["last_event"])) or
                 (sample["stage"] != "building" and sample["work"]["completed"] != history["work"])):
             raise ValueError("Final building sample conflicts with lifecycle events")
         if sample["active_builder_id"] != (str(history["active_builder"]) if history["active_builder"] else None):
