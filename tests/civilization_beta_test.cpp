@@ -43,7 +43,7 @@ int main(){
         auto fixture=std::make_unique<integrated::Simulation>();
         check(fixture->restore(*s,{}),"admit combined state");
         namespace cp=storage::integrated_checkpoint;
-        check(cp::version==8&&cp::rules==14,"exact combined device schema");
+        check(cp::version==9&&cp::rules==14,"exact combined device schema with physical terrain");
         auto bytes=cp::encode(*fixture,1);auto restored=cp::decode(bytes);
         check(restored.simulation&&cp::encode(*restored.simulation,1)==bytes,"nonzero combined checkpoint");
         for(unsigned i=0;i<600;++i)check(fixture->step(60)&&restored.simulation->step(60),"continuation");
@@ -52,6 +52,12 @@ int main(){
         const auto crc=storage::crc32(old,old.size()-4);
         for(unsigned i=0;i<4;++i)old[old.size()-4+i]=static_cast<std::uint8_t>(crc>>(8*i));
         check(!cp::decode(old).simulation,"previous upkeep layout refused");
+        // Version 8 had the same civilization rules but no canonical surfaces.
+        // Even a valid CRC must not admit an incompatible layout.
+        old=bytes;old[4]=8;old[5]=0;
+        const auto prior_crc=storage::crc32(old,old.size()-4);
+        for(unsigned i=0;i<4;++i)old[old.size()-4+i]=static_cast<std::uint8_t>(prior_crc>>(8*i));
+        check(!cp::decode(old).simulation,"previous terrain-free combined schema refused");
         std::cout<<"PASS combined tools, paid construction, residence, upkeep, responsibility and replay\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}

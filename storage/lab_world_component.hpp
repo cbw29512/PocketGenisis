@@ -7,21 +7,34 @@ namespace genesis::storage::lab_biology {
 // Private biological component only. It does not admit the integrated
 // terrain/economy checkpoint or the external-history storage profile.
 inline constexpr std::uint32_t magic=0x424c4750; // PGLB
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+inline constexpr std::uint16_t version=2;
+inline constexpr std::size_t surface_bytes=3+std::size_t(width)*height*3;
+#else
 inline constexpr std::uint16_t version=1;
+inline constexpr std::size_t surface_bytes=0;
+#endif
 #ifdef PG_LAB_PRIMITIVE_MORTALITY
 inline constexpr std::uint16_t rules=2;
 #else
 inline constexpr std::uint16_t rules=1;
 #endif
 inline constexpr std::size_t fixed_bytes=4+2+2+2+2+2+2+8*4+
-    stream_count*8+std::size_t(width)*height*8+2*citizen_bytes+3*2+7*8+4;
+    stream_count*8+std::size_t(width)*height*8+surface_bytes+
+    2*citizen_bytes+3*2+7*8+4;
 inline constexpr std::size_t limit=fixed_bytes+descendant_capacity*citizen_bytes+
     history_capacity*(citizen_bytes+9)+pregnancy_capacity*24;
 template<class IO,class W> inline void world_fields(IO& io,W& w){
     io.field(w.seed);io.field(w.tick);io.field(w.next_citizen_id);io.field(w.lost_gestations);
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    io.field(w.sea_level);io.field(w.surface_rules);
+#endif
     for(auto& rng:w.streams)io.field(rng.state);
     for(auto& tile:w.tiles){
         io.field(tile.food);io.field(tile.wood);io.field(tile.water);io.field(tile.stone);
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+        io.field(tile.surface);io.field(tile.water_body_id);
+#endif
     }
     for(auto& founder:w.founders)citizen_fields(io,founder);
     io.count(w.descendant_count,descendant_capacity);

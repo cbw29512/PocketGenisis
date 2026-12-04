@@ -1,5 +1,6 @@
 #pragma once
 #include "population.hpp"
+#include "land_movement.hpp"
 #include "founder_policy.hpp"
 #include "survival_priority.hpp"
 #ifdef PG_AGE_NUTRITION_PROBE
@@ -278,8 +279,6 @@ inline void follow_parent(World& w,Citizen& child) noexcept {
     }
     if(!p||!distance_between(child,*p)) return;
     // Dependent transport abstraction; no RNG or independent resource search.
-    if(child.x!=p->x) child.x=static_cast<std::uint16_t>(int(child.x)+(child.x<p->x?1:-1));
-    else child.y=static_cast<std::uint16_t>(int(child.y)+(child.y<p->y?1:-1));
-    child.action=Action::move;
+    move_toward(w,child,p->x,p->y);
 }
 } // namespace genesis

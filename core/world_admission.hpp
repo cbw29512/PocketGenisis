@@ -1,6 +1,9 @@
 #pragma once
 #include "terrain_resources.hpp"
 #include "freshwater.hpp"
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+#include "terrain_surface_build.hpp"
+#endif
 #ifdef PG_LUSH_FOUNDING_PROBE
 #include "land_water.hpp"
 #endif
@@ -25,6 +28,9 @@ inline unsigned region(std::size_t i) noexcept {
 }
 inline bool suitable(const Tile& t,terrain_probe::Biome b) noexcept {
     using B=terrain_probe::Biome;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(t.surface!=Surface::land||t.water_body_id!=0)return false;
+#endif
     return b!=B::dryland&&b!=B::highland&&
            t.food>=40&&t.water>=40&&t.wood>=20&&t.stone>=12;
 }
@@ -40,6 +46,9 @@ inline Report inspect(const World& w,const terrain_probe::State& terrain,
     Report r{};
     if(w.tick||!terrain_resources::valid(minerals)||!wildlife::valid(wild)||
        !freshwater::valid(fish)||(network&&!hydrology::valid(*network,terrain))) return r;
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    if(network&&!terrain_surface::valid(w,terrain,*network))return r;
+#endif
     Rng spawn{w.seed^0x535041574e5f3031ULL};
     for(std::size_t i=0;i<w.tiles.size();++i) {
         const auto& cell=terrain.cells[i];
@@ -122,6 +131,9 @@ inline Selection generate_candidate(World& w,terrain_probe::State& terrain,
 #endif
         if(network) {
             hydrology::generate(*network,terrain);
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+            if(!terrain_surface::generate(w,terrain,*network))continue;
+#endif
 #ifdef PG_LUSH_FOUNDING_PROBE
             // Mature, unharvested founding landscape. Populate finite
             // storage from existing capacities, never repeat on reload.

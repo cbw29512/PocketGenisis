@@ -14,7 +14,7 @@ int main(){
     try{
         static_assert(gestation_ticks==31500,"calibrated biological duration");
         namespace cp=storage::integrated_checkpoint;
-        static_assert(cp::version==8&&cp::rules==15,"isolated rules");
+        static_assert(cp::version==9&&cp::rules==15,"isolated rules");
         auto initial=std::make_unique<integrated::Simulation>();
         check(initial->create(42),"create");
         auto s=std::make_unique<integrated::State>(initial->state());

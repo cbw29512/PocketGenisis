@@ -77,22 +77,27 @@
 #include <utility>
 namespace genesis::storage::integrated_checkpoint {
 inline constexpr std::uint32_t magic=0x49434750; // PGCI, distinct from legacy PGCP
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+inline constexpr std::uint16_t surface_version_bump=1;
+#else
+inline constexpr std::uint16_t surface_version_bump=0;
+#endif
 #if defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
-inline constexpr std::uint16_t version=8;
+inline constexpr std::uint16_t version=8+surface_version_bump;
 #elif defined(PG_BUILDING_UPKEEP_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE)
 #error "Use the explicitly versioned combined housing profile"
 #elif defined(PG_HOUSING_OCCUPANCY_PROBE)
-inline constexpr std::uint16_t version=7;
+inline constexpr std::uint16_t version=7+surface_version_bump;
 #elif defined(PG_BUILDING_UPKEEP_PROBE)
-inline constexpr std::uint16_t version=6;
+inline constexpr std::uint16_t version=6+surface_version_bump;
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_SHELTER_CONDITION_PROBE)
 #error "Combined experimental checkpoint layout is not qualified"
 #elif defined(PG_STONE_TOOL_BENEFIT_PROBE)
-inline constexpr std::uint16_t version=3;
+inline constexpr std::uint16_t version=3+surface_version_bump;
 #elif defined(PG_SHELTER_CONDITION_PROBE)
-inline constexpr std::uint16_t version=2;
+inline constexpr std::uint16_t version=2+surface_version_bump;
 #else
-inline constexpr std::uint16_t version=1;
+inline constexpr std::uint16_t version=1+surface_version_bump;
 #endif
 // Explicit test-world rules upgrades; no reinterpretation of in-flight pregnancies.
 #if defined(PG_REALISTIC_GESTATION_PROBE) && !(defined(PG_HOUSING_OCCUPANCY_PROBE) && defined(PG_STONE_TOOL_BENEFIT_PROBE) && defined(PG_INFANT_CARE_PROBE))
