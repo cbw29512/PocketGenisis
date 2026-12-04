@@ -35,7 +35,6 @@ int main(){
         for(std::uint64_t seed:{1ULL,42ULL,43ULL,47ULL}){
             for(std::uint64_t year:{1ULL,2ULL,100ULL,35040ULL,175200ULL}){
                 auto p=s::schedule(seed,year);
-                const auto previous=year>1?s::schedule(seed,year-1):s::Proposal{};
                 const std::array<std::uint64_t,6> times{(year-1)*y,p.tick-1,p.tick,
                     year*y,p.tick+y-1,p.tick+y};
                 for(auto tick:times){
