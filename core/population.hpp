@@ -26,6 +26,7 @@
 namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    if(c.nutrition_condition>100)return false;
     if(c.last_conception_tick&&(c.id<3||c.last_conception_tick<c.birth_tick||
        c.last_conception_tick-c.birth_tick<18*ticks_per_year||c.last_conception_tick%600))return false;
 #endif
