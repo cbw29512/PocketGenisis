@@ -52,13 +52,9 @@ int main() {
             }
             const auto bytes=storage::integrated_checkpoint::encode(*sim,1);
             const auto digest=fnv1a(bytes.data(),bytes.size());
-            [[maybe_unused]] const auto& sample=expected[n++];
-#ifdef PG_PRINT_PERSISTABLE_DIGESTS
-            std::printf("PERSISTABLE seed=%llu year=%u digest=0x%016llx\n",
-                (unsigned long long)seed,year,(unsigned long long)digest);
-#else
+            const auto& sample=expected[n++];
             if(sample.seed!=seed||sample.year!=year||sample.digest!=digest) {
-                std::fprintf(stderr,"persistable mismatch seed %llu year %u got 0x%016llx\n",
+                std::fprintf(stderr,"persistable mismatch seed %llu year %u got 0x%016llx\\n",
                     (unsigned long long)seed,year,(unsigned long long)digest);
                 return 1;
             }
