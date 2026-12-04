@@ -50,8 +50,8 @@ int main(){
         auto stressed=c;stressed.health=50;
         check(a::odds(stressed,other,w.tick).effective==250,"health halves conception odds");
         stressed=c;stressed.nutrition_condition=0;
-        check(a::odds(stressed,other,w.tick).nutrition_odds_bps==6000&&
-              a::odds(stressed,other,w.tick).effective==300,"chronic malnutrition reduces conception odds");
+        check(a::odds(stressed,other,w.tick).nutrition_odds_bps==9100&&
+              a::odds(stressed,other,w.tick).effective==476,"chronic malnutrition modestly reduces conception odds in odds space");
         stressed=c;stressed.reproductive_drive=0;
         check(a::odds(stressed,other,w.tick).effective==275,"motivation is separate from biology");
         check(nutrition::disease_modifier_percent(100)==100&&
