@@ -69,6 +69,8 @@ int main() {
         learner.x=static_cast<std::uint16_t>(a.x+1);learner.y=a.y;
         learner.action=Action::idle;
         w->descendant_count=2;
+        // The preceding single-mortal scan started the 60-tick teaching cooldown.
+        w->tick+=probe_cadence;
         const auto taught=teach(*w,s);
         check(taught.kind==EventKind::taught&&taught.founder==4,"local mortal teaching");
         check(s.teachings==1&&s.attempts==5&&(s.holders[holder_index(s,4)].known&tech_bit(fire)),
