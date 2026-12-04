@@ -72,7 +72,7 @@ inline void attempt_window(World& w,const Admission& admit,const Eligible& eligi
 #ifdef PG_LAB_FAMILY_EVIDENCE
         observe_roll({w.tick,year,c.id,b.id,probability.base,probability.fertility,
                       probability.effective,value,family_rules::dice_faces,success,false,
-                      probability.health_bps,probability.nutrition_bps,probability.motivation_bps});
+                      probability.health_bps,probability.nutrition_odds_bps,probability.motivation_bps});
 #endif
         if(!success)continue;
         w.pregnancies[w.pregnancy_count++]={std::min(c.id,b.id),std::max(c.id,b.id),
