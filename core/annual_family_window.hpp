@@ -65,7 +65,10 @@ inline void attempt_window(World& w,const Admission& admit,const Eligible& eligi
         const bool success=value<probability.effective;
         // Consume the initiation even on a failed die. Save this stamp before
         // any subsequent opportunity; restart cannot grant another draw.
-        c.last_conception_tick=w.tick;
+        // The actual draw consumes the annual initiation for both participants,
+        // whether it succeeds or fails. Rejected eligibility checks do not.
+        c.last_reproductive_draw_tick=w.tick;
+        b.last_reproductive_draw_tick=w.tick;
 #ifdef PG_LAB_FAMILY_EVIDENCE
         observe_roll({w.tick,year,c.id,b.id,probability.base,probability.fertility,
                       probability.effective,value,family_rules::dice_faces,success,false,
