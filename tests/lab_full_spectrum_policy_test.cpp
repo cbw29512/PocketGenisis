@@ -1,5 +1,6 @@
 #define PG_LAB_SPECTRUM_EXPERIMENT
 #include "../tools/lab_full_statistics.hpp"
+#include "../tools/lab_spectrum_evidence.hpp"
 #include "../core/annual_world_policy.hpp"
 #include "../storage/lab_full_checkpoint.hpp"
 #include <iostream>
@@ -47,6 +48,18 @@ int main(){
         check(event.kind==exceptional::Kind::none&&!falls->events&&!falls->delivered&&
               !falls->food_lost&&!falls->wood_lost&&falls->evaluated_year==1,
               "reserved discovery produced a legacy meteor");
+        std::ostringstream chronicle;
+        full_engine::write_spectrum_event_header(chronicle);
+        check(full_engine::write_spectrum_event(chronicle,*world,*falls),
+              "reserved event missing from Chronicle");
+        check(chronicle.str().find("A Secret from the Stars")!=std::string::npos&&
+              chronicle.str().find("reserved_no_effect")!=std::string::npos&&
+              chronicle.str().find("meteor_fragment")==std::string::npos,
+              "Chronicle falsely reported legacy meteor");
+        ++world->tick;
+        check(!full_engine::write_spectrum_event(chronicle,*world,*falls),
+              "event repeated on a later tick");
+        --world->tick;
         const auto payload=storage::annual_event_component::encode(*falls,world->seed,world->tick);
         auto restored=std::make_unique<exceptional::State>();
         storage::annual_event_component::decode(payload,world->seed,world->tick,*restored);
