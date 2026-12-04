@@ -1,7 +1,4 @@
 #pragma once
-#ifdef PG_PHYSICAL_SURFACE_PROBE
-#error "Physical surface state requires the versioned lab_biology component"
-#endif
 #if defined(PG_NATURAL_BALANCE_LAB_PROBE) || defined(PG_AGE_FERTILITY_LAB_PROBE) || defined(PG_ADVANCED_GEOLOGY_LAB_PROBE)
 #error "Experimental biology and geology lab rules are disposable; no persistent codec is qualified"
 #endif
@@ -32,8 +29,16 @@ template<bool Drives=false,class IO,class Person> void citizen_fields(IO& io,Per
 }
 template<bool Drives=false,class IO,class W> void world_fields(IO& io,W& w) {
     io.field(w.seed);io.field(w.tick);io.field(w.next_citizen_id);io.field(w.lost_gestations);
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+    io.field(w.sea_level);io.field(w.surface_rules);
+#endif
     for(auto& r:w.streams) io.field(r.state);
-    for(auto& t:w.tiles) {io.field(t.food);io.field(t.wood);io.field(t.water);io.field(t.stone);}
+    for(auto& t:w.tiles) {
+        io.field(t.food);io.field(t.wood);io.field(t.water);io.field(t.stone);
+#ifdef PG_PHYSICAL_SURFACE_PROBE
+        io.field(t.surface);io.field(t.water_body_id);
+#endif
+    }
     for(auto& f:w.founders) citizen_fields<Drives>(io,f);
     io.count(w.descendant_count,descendant_capacity);
     for(std::size_t i=0;i<w.descendant_count;++i) citizen_fields<Drives>(io,w.descendants[i]);
