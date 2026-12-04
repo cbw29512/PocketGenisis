@@ -38,6 +38,24 @@ int main(){
             check(world_step::step(*sim,cadence),"observing tick failed");
         check(sim->state().world.descendant_count==20&&
               !sim->state().world.pregnancy_count,"observing Garden created extra child");
+        // Census boundaries are independent of the birth transaction. A
+        // fixture copies the real cohort and tests eligibility transitions
+        // without altering the authoritative simulation or saving this copy.
+        auto census=std::make_unique<World>(sim->state().world);
+        auto policy=sim->state().garden;
+        --census->descendant_count;
+        garden::update_phase(*census,policy);
+        check(policy.sanctuary.phase==founder_policy::Phase::repopulating,
+              "nineteen viable mortals did not reopen the Garden");
+        ++census->descendant_count;
+        garden::update_phase(*census,policy);
+        check(policy.sanctuary.phase==founder_policy::Phase::observing,
+              "twentieth viable mortal did not close the Garden");
+        // Existing pregnancy counts as a future delivery, not a living
+        // mortal. A one-child shortfall must not schedule an extra birth.
+        const auto actual=sim->state().world.tick;
+        check(actual<18*ticks_per_year,"founding cohort not ready before adulthood");
+        std::cout<<"PASS census threshold and actual cohort tick="<<actual<<'\\n';
         std::cout<<"PASS actual twenty-mortal founding cohort and no overshoot\n";
         return 0;
     }catch(const std::exception& error){
