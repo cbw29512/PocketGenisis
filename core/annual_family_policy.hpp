@@ -40,10 +40,13 @@ inline constexpr unsigned window_start(std::uint64_t seed,std::uint64_t id,std::
     const auto starts=slots-family_rules::opportunity_pulses+1;
     return 1+unsigned((seed%starts+id%starts+(year?year-1:0)%starts)%starts);
 }
+inline bool draw_used(const Citizen& c,std::uint64_t year) noexcept {
+    return c.last_reproductive_draw_tick&&year_at(c.last_reproductive_draw_tick)==year;
+}
 inline bool window_open(std::uint64_t seed,const Citizen& c,std::uint64_t tick) noexcept {
     if(c.id<3||!tick||tick%interval)return false;
     const auto year=year_at(tick);
-    if(c.last_reproductive_draw_tick&&year_at(c.last_reproductive_draw_tick)==year)return false;
+    if(draw_used(c,year))return false;
     const auto pulse=unsigned((tick-1)%ticks_per_year/interval)+1;
     const auto first=window_start(seed,c.id,year);
     return pulse>=first&&pulse-first<family_rules::opportunity_pulses;
