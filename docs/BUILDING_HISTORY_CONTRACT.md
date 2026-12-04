@@ -17,7 +17,7 @@ The evidence CSV is versioned by its header and the enclosing immutable lab run/
 - Public `building_id`: `<world_id>:building:<building_local_id>`.
 - `site_slot`: current profile-local slot, diagnostic only; never part of public identity.
 - `building_kind`: exact blueprint catalog name.
-- `tile`, `x`, `y`: actual construction location.
+- `tile`, `x`, `y`: actual construction location. For the current 100×60 map, `x = tile % 100` and `y = tile // 100`; event and final-sample coordinates must agree with the tile and remain in bounds.
 - `started_tick`: original start tick; unchanged by resume.
 - Current engine invariant supporting the provisional identity: only one construction project may start per tick, a site slot is not reset after completion/abandonment, and a project retains its original start tick through resumption. The evidence adapter rejects duplicate non-empty start ticks. If concurrent starts or site reuse are introduced, this identity derivation must be replaced by a canonical persisted entity allocator before that mechanic is admitted.
 
