@@ -52,6 +52,7 @@ inline void draw_tile(GenesisPanel& lcd,const integrated::State& s,std::size_t i
         lcd.fillRect(x+3,y+5,2,2,rgb(96,72,42));
         lcd.fillRect(x+2,y+1,4,4,rgb(25,68,36));
     }
+    if(t.sanctuary)lcd.drawRect(x,y,tile_px,tile_px,rgb(255,211,88));
     // Wildlife remains simulated; only the public map markers are hidden.
     // Keep terrain and vegetation as the backdrop for citizens and buildings.
 }
