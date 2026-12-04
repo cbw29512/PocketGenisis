@@ -4,7 +4,15 @@ import pathlib
 import sys
 
 def segments(root):
-    return sorted((root / "segments").glob("*.segment"))
+    def chronological_key(path):
+        parts = path.stem.split("-")
+        if len(parts) != 4 or parts[0] != "segment":
+            raise ValueError(f"Invalid committed segment name: {path.name}")
+        try:
+            return tuple(int(part) for part in parts[1:])
+        except ValueError as error:
+            raise ValueError(f"Invalid committed segment name: {path.name}") from error
+    return sorted((root / "segments").glob("*.segment"), key=chronological_key)
 
 def merged(root, suffix, predicate=None):
     header, rows = None, []
