@@ -11,10 +11,10 @@ def validate_building_sample(row, history, prior_events, world_id, tick):
                   uint(row["y"], "y"))
     slot = uint(row["site_slot"], "site slot")
     kind, stage = row["building_kind"], row["stage"]
-    if (not local or local != started or started > tick or
-            tile >= WORLD_WIDTH * WORLD_HEIGHT or
-            x != tile % WORLD_WIDTH or y != tile // WORLD_WIDTH or
-            not history or
+    if (tile >= WORLD_WIDTH * WORLD_HEIGHT or
+            x != tile % WORLD_WIDTH or y != tile // WORLD_WIDTH):
+        raise ValueError("Building sample coordinates do not match tile")
+    if (not local or local != started or started > tick or not history or
             (kind, slot, tile, x, y, started) !=
             (history["kind"], history["slot"], history["tile"],
              history["x"], history["y"], history["started"])):
