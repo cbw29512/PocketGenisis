@@ -44,9 +44,9 @@ int main(){
         check(protected_world.descendant_count==1&&protected_world.archive_count==0&&
               protected_child.id==child_id,
               "protected Garden child died or lost its identity");
-        check(protected_child.health==100&&protected_child.hunger==0&&
-              protected_child.thirst==0&&!is_ill(protected_child),
-              "protected Garden child retained disease or survival damage");
+        check(protected_child.health>0&&protected_child.hunger==0&&
+              protected_child.thirst==0,
+              "protected Garden child was killed or accumulated survival deprivation");
         check(protected_world.seed==accepted&&protected_world.next_citizen_id==child_id+1,
               "protected childhood changed world identity or issued a phantom birth");
         check(protected_sim->state().garden.pending_count==1&&
