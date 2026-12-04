@@ -1,7 +1,8 @@
 """Reconcile final building samples against their append-only event history."""
 from observatory_evidence import rows, uint
 from observatory_building_events import (
-    COUNT_FIELDS, KINDS, MAX_U64, SAMPLE_FIELDS, optional_uint, read_building_events,
+    COUNT_FIELDS, KINDS, MAX_U64, SAMPLE_FIELDS, WORLD_HEIGHT, WORLD_WIDTH,
+    optional_uint, read_building_events,
 )
 
 def building_history(event_path, sample_path, count_path, world_id, final_tick):
@@ -16,6 +17,11 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
             continue
         local = uint(row["building_local_id"], "building local id", MAX_U64)
         started = uint(row["started_tick"], "building start tick", MAX_U64)
+        tile, x, y = (uint(row["tile"], "tile"), uint(row["x"], "x"),
+                      uint(row["y"], "y"))
+        if (tile >= WORLD_WIDTH * WORLD_HEIGHT or
+                x != tile % WORLD_WIDTH or y != tile // WORLD_WIDTH):
+            raise ValueError("Building sample coordinates do not match tile")
         kind, stage = row["building_kind"], row["stage"]
         work, required = uint(row["work"], "work"), uint(row["required_work"], "required_work")
         finished = uint(row["finished_tick"], "finished_tick", MAX_U64)
@@ -68,7 +74,7 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
             raise ValueError("Duplicate final building identity or site slot")
         final_rows[key] = {"building_id": f"{world_id}:building:{local}",
             "building_kind": kind, "site_slot": uint(row["site_slot"], "site slot"),
-            "tile": uint(row["tile"], "tile"), "x": uint(row["x"], "x"), "y": uint(row["y"], "y"),
+            "tile": tile, "x": x, "y": y,
             "started_tick": str(started), "finished_tick": str(finished) if finished else None,
             "last_work_tick": str(last_work), "stage": stage, "work": {"completed": work, "required": required},
             "active_builder_id": str(active_builder) if active_builder else None,
