@@ -25,6 +25,7 @@ def building_history(event_path, sample_path, world_id, final_tick):
         repairer = optional_uint(row, "last_repairer_id")
         manager = optional_uint(row, "manager_id")
         manager_since = optional_uint(row, "manager_since")
+        manager_last_near = optional_uint(row, "manager_last_near")
         manager_assignments = optional_uint(row, "manager_assignments")
         manager_vacancies = optional_uint(row, "manager_vacancies")
         occupied = optional_uint(row, "occupied_beds")
@@ -41,13 +42,16 @@ def building_history(event_path, sample_path, world_id, final_tick):
             raise ValueError("Invalid building occupancy sample")
         if (repair_tick is not None and repair_tick > tick) or (repair_tick and not repairer) or (repairer and not repair_tick):
             raise ValueError("Invalid building repair sample")
-        role_values = (manager_since, manager_assignments, manager_vacancies)
+        role_values = (manager_since, manager_last_near, manager_assignments, manager_vacancies)
         if any(value is None for value in role_values) != all(value is None for value in role_values):
             raise ValueError("Incomplete building responsibility sample")
         if manager is None:
-            if manager_since not in (None, 0) or manager_assignments not in (None, 0) or manager_vacancies not in (None, 0):
+            if (manager_since not in (None, 0) or manager_last_near not in (None, 0) or
+                    manager_assignments is not None and manager_vacancies is not None and
+                    manager_assignments != manager_vacancies):
                 raise ValueError("Manager counters lack an assigned manager")
-        elif (not manager_since or not manager_assignments or
+        elif (not manager_since or not manager_last_near or not manager_assignments or
+              manager_since > manager_last_near or manager_last_near > tick or
               manager_vacancies > manager_assignments or
               manager_assignments - manager_vacancies != 1):
             raise ValueError("Invalid building responsibility history")
@@ -63,6 +67,7 @@ def building_history(event_path, sample_path, world_id, final_tick):
             "last_repairer_id": str(repairer) if repairer else None,
             "manager_id": str(manager) if manager else None,
             "manager_since_tick": str(manager_since) if manager_since else None,
+            "manager_last_near_tick": str(manager_last_near) if manager_last_near else None,
             "manager_assignments": manager_assignments,
             "manager_vacancies": manager_vacancies,
             "occupied_beds": occupied, "bed_capacity": capacity,
