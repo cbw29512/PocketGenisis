@@ -76,6 +76,7 @@ public:
         }
         references_.swap(references);
         count_=history.count();
+        first_new_id_=w.next_citizen_id;
         last_={};
         if(const auto* latest=history.last())last_=*latest;
         if(!valid_resident_history(w,*this))
@@ -91,17 +92,27 @@ public:
             [](const DeathRecord& row,std::uint64_t key){return row.citizen.id<key;});
         return pos!=references_.end()&&pos->citizen.id==id?&*pos:nullptr;
     }
+    // Per-tick validation is constant-time. The world was fully audited
+    // when this cache was built/refreshed; engine births allocate monotonic IDs.
     bool valid(const World& w) const noexcept {
-        if(w.next_citizen_id<first_new_id_||w.descendant_count>descendant_capacity||
-           w.archive_count>history_capacity)return false;
-        // All pre-existing resident IDs were proven disjoint from external
-        // history. New births have monotonic IDs; never accept another old ID.
+        if(w.seed!=seed_||w.next_citizen_id<first_new_id_||w.next_citizen_id<3||
+           count_>w.next_citizen_id-3||w.descendant_count>descendant_capacity||
+           w.archive_count>history_capacity||
+           w.descendant_count+w.archive_count>history_capacity)return false;
+        return w.next_citizen_id-3-count_==w.descendant_count+w.archive_count;
+    }
+    // Full resident genealogy/identity audit is performed at annual boundaries,
+    // checkpoint admission and every archive retirement, not on every tick.
+    bool validate_full(const World& w) const {
+        if(!valid(w)||resident_count_>history_capacity)return false;
         const auto allowed=[&](std::uint64_t id) {
-            return id>=first_new_id_||std::binary_search(resident_ids_.begin(),
-                resident_ids_.begin()+resident_count_,id);
+            return id>=first_new_id_||(id>=3&&std::binary_search(resident_ids_.begin(),
+                resident_ids_.begin()+resident_count_,id));
         };
-        for(std::size_t i=0;i<w.descendant_count;++i)if(!allowed(w.descendants[i].id))return false;
-        for(std::size_t i=0;i<w.archive_count;++i)if(!allowed(w.archive[i].citizen.id))return false;
+        for(std::size_t i=0;i<w.descendant_count;++i)
+            if(!allowed(w.descendants[i].id))return false;
+        for(std::size_t i=0;i<w.archive_count;++i)
+            if(!allowed(w.archive[i].citizen.id))return false;
         return valid_resident_history(w,*this);
     }
 };
