@@ -136,22 +136,7 @@ public:
         return read_disk_row(fd_->value,id,lookup_)?&lookup_:nullptr;
     }
     template<class Visit> bool visit(const Visit& visitor) const {
-        if(ids_.size()!=count_)
-            throw std::runtime_error("full-lab history ID directory count mismatch");
-        auto ordered=ids_;
-        std::sort(ordered.begin(),ordered.end());
-        if(std::adjacent_find(ordered.begin(),ordered.end())!=ordered.end())
-            throw std::runtime_error("duplicate full-lab history ID directory entry");
-        std::uint64_t visited=0;
-        for(const auto id:ordered) {
-            DeathRecord row{};
-            if(!read_disk_row(fd_->value,id,row))
-                throw std::runtime_error("full-lab history ID directory points to an empty row");
-            ++visited;
-            if(!visitor(row))return false;
-        }
-        if(visited!=count_)throw std::runtime_error("full-lab history scratch count mismatch");
-        return true;
+        return visit_disk_rows(fd_->value,ids_,count_,visitor);
     }
 };
 }
