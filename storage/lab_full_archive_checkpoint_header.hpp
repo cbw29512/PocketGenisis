@@ -50,6 +50,25 @@ template<class Index> inline bool matches(const Snapshot& snapshot,const Index& 
         index.profile_identity()==profile_identity()&&index.fingerprint()==h.fingerprint&&
         index.causes()==h.causes&&index.matches_prefix(h.count,h.fingerprint,h.causes);
 }
+// First discoveries are permanent, but their attributed mortal must have
+// existed and reached adulthood when the discovery happened. Resolve the
+// resident tail or immutable prefix without scanning lifetime history.
+template<class Index> inline bool valid_discovery_provenance(const integrated::State& state,
+                                                              const Index& index) {
+    const auto& w=state.world;
+    if(w.descendant_count>descendant_capacity||w.archive_count>history_capacity)return false;
+    ResidentDeaths resident;
+    if(!resident.build(w))return false;
+    for(const auto& first:state.knowledge.first) {
+        if(!first.founder){if(first.tick)return false;continue;}
+        if(first.founder<3||!first.tick||first.tick>w.tick)return false;
+        const auto person=detail::history_person(w,index,resident,first.founder);
+        if(!person.person||person.person->birth_tick>first.tick||
+           life_stage(*person.person,first.tick)<LifeStage::adult||
+           (person.dead&&person.death_tick<first.tick))return false;
+    }
+    return true;
+}
 template<class Index> inline bool valid(const Snapshot& snapshot,const Index& index) {
     if(!matches(snapshot,index))return false;
     const auto& state=*snapshot.state;const auto& h=snapshot.history;
@@ -58,7 +77,7 @@ template<class Index> inline bool valid(const Snapshot& snapshot,const Index& in
         world_step::compatible_persistable_laws(state.laws,state.cadence)&&
         h.requested_seed==state.founding.requested_seed&&
         h.next_id==state.world.next_citizen_id&&h.descendants==state.world.descendant_count&&
-        h.archive==state.world.archive_count&&
+        h.archive==state.world.archive_count&&valid_discovery_provenance(state,index)&&
         integrated::valid_with_population(state,[&](const World& world){
             return lab_biology::valid_external(world,index);
         });
