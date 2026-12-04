@@ -31,8 +31,8 @@ inline void initialize(State& s,const Terrain& terrain) noexcept {
         s.initial+=c.fish;s.forage_initial+=c.forage;
     }
 }
-// Connected catchment profile: actual fish are initialized only once,
-// on mapped wet channels and terminal lake cells with local water support.
+// Connected aquatic profile: freshwater fish use mapped wet channels;
+// marine fish use ocean water bodies with a separate forage budget.
 inline void initialize(State& s,const World& w,const hydrology::State& network) noexcept {
     s=State{};
 #ifdef PG_PHYSICAL_SURFACE_PROBE
@@ -251,6 +251,7 @@ inline void migrate(const World& w,State& s,bool cold,
         if(from.fish<=supported&&!recolonize&&!join) continue;
         std::size_t best=i;unsigned room=0;
         const auto consider=[&](std::size_t j) noexcept {
+            if(j>=s.cells.size())return;
             if(network&&!connected_habitat(w,*network,i,j)) return;
             if((recolonize&&s.cells[j].fish)||(join&&!s.cells[j].fish)) return;
             const auto limit=support(w,s,j,cold,network
