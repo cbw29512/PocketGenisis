@@ -130,9 +130,9 @@ public:
 #ifdef PG_HOUSING_OCCUPANCY_PROBE
             if(kind==construction::hut) {
                 samples_<<','<<housing::occupied(s.residences,i)<<','<<housing::beds_per_hut;
-            } else samples_<<",";
+            } else samples_<<",,";
 #else
-            samples_<<",";
+            samples_<<",,";
 #endif
             samples_<<'\n';
         }
