@@ -29,7 +29,7 @@ static DeathRecord death(std::uint64_t id,std::uint64_t tick) {
 int main() {
     try {
         constexpr std::uint64_t seed=47,profile=0x123456789abcdef0ULL;
-        history::Segment first{profile,seed,0,{death(3,100),death(4,100),death(5,200)}};
+        history::Segment first{profile,seed,0,{death(5,100),death(3,200),death(4,200)}};
         check(history::valid_segment(first),"valid full-lab history rejected");
         const auto bytes=history::encode(first);
         const auto decoded=history::decode(bytes,profile);
@@ -37,7 +37,7 @@ int main() {
         rejects([&]{(void)history::decode(bytes,profile+1);},"foreign profile accepted");
         auto damaged=bytes;damaged.back()^=1;
         rejects([&]{(void)history::decode(damaged,profile);},"corrupt history CRC accepted");
-        auto invalid=first;invalid.records[1].citizen.id=3;
+        auto invalid=first;invalid.records[1].citizen.id=5;
         check(!history::valid_segment(invalid),"duplicate Pixel identity accepted");
         invalid=first;invalid.records[2].death_tick=50;
         check(!history::valid_segment(invalid),"out-of-order death accepted");
