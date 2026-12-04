@@ -1,7 +1,6 @@
-// Longer-horizon digests of the persistable profile with physical-surface
-// checkpoint version 2. Seeds 1 and 2 through 25 simulated years. Digest is
-// FNV-1a 64 of the integrated checkpoint; years 1 and 3 also match the
-// shorter golden horizon.
+// Longer-horizon digests of the physical-surface persistable profile with
+// checkpoint schema version 2 and aquatic/movement rules 4. Seeds 1 and 2
+// through 25 simulated years. Digest is FNV-1a 64 of the canonical checkpoint.
 #include "../../storage/integrated_checkpoint.hpp"
 #include <cstdint>
 #include <cstdio>
@@ -9,10 +8,10 @@
 namespace {
 struct Sample {std::uint64_t seed;unsigned year;std::uint64_t digest;};
 constexpr Sample expected[]={
-    {1,1,0x6cccb6a31c8c4e19ull},{1,3,0x5c66c14771e29910ull},
-    {1,10,0xfc89111ad8ce7578ull},{1,25,0xe162706c59a1c41dull},
-    {2,1,0x07ce2e08e8e7e509ull},{2,3,0xda58c5a8010296a4ull},
-    {2,10,0x5f3cdcddd0bb9e05ull},{2,25,0x893c56f3932d0f52ull},
+    {1,1,0x128023104997fe84ull},{1,3,0x92c5b3995df457fdull},
+    {1,10,0xabbb2ad718a4bc89ull},{1,25,0x1a4e670359f5278bull},
+    {2,1,0xe2dc16f0f9f0fe4dull},{2,3,0xf1d7f51bbe1b4a4aull},
+    {2,10,0x2755f9920c6ec7d4ull},{2,25,0xe78188a980f6fc2dull},
 };
 std::uint64_t fnv1a(const std::uint8_t* data,std::size_t size) noexcept {
     std::uint64_t hash=14695981039346656037ull;
@@ -51,7 +50,6 @@ int main() {
                     (unsigned long long)seed,year,(unsigned long long)digest);
                 return 1;
             }
-#endif
         }
     }
     if(n!=sizeof(expected)/sizeof(expected[0])){std::fputs("persistable horizon count\n",stderr);return 1;}
