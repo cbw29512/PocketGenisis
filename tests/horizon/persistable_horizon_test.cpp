@@ -42,7 +42,7 @@ int main() {
             const auto digest=fnv1a(bytes.data(),bytes.size());
             const auto& sample=expected[n++];
             if(sample.seed!=seed||sample.year!=year||sample.digest!=digest) {
-                std::fprintf(stderr,"persistable horizon mismatch seed %llu year %u got 0x%016llx\\n",
+                std::fprintf(stderr,"persistable horizon mismatch seed %llu year %u got 0x%016llx\n",
                     (unsigned long long)seed,year,(unsigned long long)digest);
                 return 1;
             }
