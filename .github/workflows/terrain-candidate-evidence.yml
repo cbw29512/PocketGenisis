@@ -48,10 +48,19 @@ jobs:
       - uses: ./.github/actions/setup-elecrow
         with:
           environment: ${{ matrix.environment }}
-      - name: Compile actual terrain candidate (no upload)
+      - name: Compile actual terrain candidate
         env:
           PIO_ENV: ${{ matrix.environment }}
         run: python -m platformio run -d benchmarks/elecrow -e "$PIO_ENV"
+      - name: Preserve flashable firmware and build metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketGenesis-${{ matrix.environment }}-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            benchmarks/elecrow/.pio/build/${{ matrix.environment }}/*.bin
+            benchmarks/elecrow/.pio/build/${{ matrix.environment }}/*.elf
   full-profile-survival:
     runs-on: ubuntu-latest
     timeout-minutes: 30
