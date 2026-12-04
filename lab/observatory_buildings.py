@@ -1,4 +1,5 @@
 """Reconcile final building samples against their append-only event history."""
+from bisect import bisect_right
 from observatory_evidence import rows, uint
 from observatory_building_events import (
     COUNT_FIELDS, KINDS, MAX_U64, SAMPLE_FIELDS, WORLD_HEIGHT, WORLD_WIDTH,
@@ -8,17 +9,34 @@ from observatory_building_events import (
 def building_history(event_path, sample_path, count_path, world_id, final_tick):
     state, events = read_building_events(event_path, world_id, final_tick)
     final_rows, sample_counts = {}, {}
+    started_ticks = sorted(item["started"] for item in state.values())
+    seen_tick, seen_ids = None, set()
     for row in rows(sample_path, SAMPLE_FIELDS):
         tick = uint(row["tick"], "building sample tick", MAX_U64)
         if tick > final_tick:
             raise ValueError("Future building sample")
-        sample_counts[tick] = sample_counts.get(tick, 0) + 1
-        if tick != final_tick:
-            continue
+        # All snapshots must identify the same permanent sites as the event log.
+        # Reset the bounded identity set only at a new chronological boundary.
+        if tick != seen_tick:
+            seen_tick, seen_ids = tick, set()
         local = uint(row["building_local_id"], "building local id", MAX_U64)
         started = uint(row["started_tick"], "building start tick", MAX_U64)
         tile, x, y = (uint(row["tile"], "tile"), uint(row["x"], "x"),
                       uint(row["y"], "y"))
+        slot = uint(row["site_slot"], "site slot")
+        key = str(local)
+        history = state.get(key)
+        if (not history or local != started or started > tick or
+                (row["building_kind"], slot, tile, x, y, started) !=
+                (history["kind"], history["slot"], history["tile"],
+                 history["x"], history["y"], history["started"])):
+            raise ValueError("Historical building sample conflicts with permanent identity")
+        if key in seen_ids:
+            raise ValueError("Duplicate building identity at snapshot boundary")
+        seen_ids.add(key)
+        sample_counts[tick] = sample_counts.get(tick, 0) + 1
+        if tick != final_tick:
+            continue
         if (tile >= WORLD_WIDTH * WORLD_HEIGHT or
                 x != tile % WORLD_WIDTH or y != tile // WORLD_WIDTH):
             raise ValueError("Building sample coordinates do not match tile")
@@ -98,6 +116,10 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
         raise ValueError("Missing building count boundary")
     if any(counts[at] != sample_counts.get(at, 0) for at in counts):
         raise ValueError("Building count does not reconcile with sample rows")
+    # No site is destroyed or reused under this schema. Every started site
+    # must appear at every declared snapshot from its start tick onward.
+    if any(count != bisect_right(started_ticks, at) for at, count in counts.items()):
+        raise ValueError("Historical building count does not cover all started sites")
     if set(final_rows) != set(state):
         raise ValueError("Final building samples do not cover the event history")
     for key, sample in final_rows.items():
