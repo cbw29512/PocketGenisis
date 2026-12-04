@@ -72,7 +72,7 @@ public:
             header.history.count,header.history.next_id,profile_identity());
         auto snapshot=decode(stored.bytes,history);
         require_context(*snapshot,requested_seed,cadence);
-        auto pending=pending_segment(*snapshot,history);
+        auto pending=lab_full_archive_checkpoint::pending_segment(directory_,*snapshot,history);
         return {std::move(snapshot),std::move(history),std::move(pending)};
     }
     void save(const integrated::State& state,lab_full_history::DiskIndex& history,
