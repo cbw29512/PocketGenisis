@@ -98,7 +98,7 @@ inline bool valid_for_world(const World& world,const State& state) noexcept {
     }
     switch(state.sanctuary.phase) {
         case founder_policy::Phase::founding:
-            if(world.descendant_count>=observing_descendants)return false;
+            if(reproductive_candidates>=observing_descendants)return false;
             break;
         case founder_policy::Phase::observing:
             if(reproductive_candidates<observing_descendants)return false;
