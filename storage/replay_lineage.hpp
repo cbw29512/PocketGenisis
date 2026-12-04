@@ -101,6 +101,7 @@ public:
            w.descendant_count+w.archive_count>history_capacity)return false;
         return w.next_citizen_id-3-count_==w.descendant_count+w.archive_count;
     }
+    bool operator()(const World& w) const noexcept{return valid(w);}
     // Full resident genealogy/identity audit is performed at annual boundaries,
     // checkpoint admission and every archive retirement, not on every tick.
     bool validate_full(const World& w) const {
