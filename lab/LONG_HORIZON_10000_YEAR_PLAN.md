@@ -41,6 +41,32 @@ The external-history full-engine checkpoint must bind:
 
 A checkpoint cannot be admitted unless the external prefix is complete, immutable, belongs to the same world/profile, and matches its fingerprint. The checkpoint's outer CRC and each component CRC remain mandatory.
 
+### External portable-supply conservation
+
+Death snapshots retain inaccessible carried food and water. Moving a death
+record to disk must not change the lifetime supply ledger or make those
+supplies available again.
+
+- Derive cumulative external dead food and water from the immutable death
+  records, using checked 64-bit addition. Rebuild on load and update only
+  when a new verified segment is appended.
+- The host simulation may cache these derived totals, but they must match
+  the verified archive prefix at every checkpoint boundary. The existing
+  prefix fingerprint binds the original Citizen supply fields.
+- Validate gathered food = consumed food + spoiled food + living carried
+  food + resident dead food + external dead food. Validate gathered water
+  = consumed water + living carried water + resident dead water + external
+  dead water. Use subtraction-based checks to reject overflow.
+- Retirement transfers holdings from the resident dead bucket to the
+  external dead bucket without altering gathered, consumed, shared or
+  spoiled counters. No RNG, physical stock debit, or salvage is performed.
+- Qualification must cover nonzero food/water in a retired adult death
+  record, an interrupted retirement, repeated load, mismatch rejection,
+  and unchanged conservation before/after retirement. A zero-supply
+  fixture alone cannot qualify this invariant.
+- Keep the additional accounting confined to the disposable full-lab
+  archive profile; do not change Elecrow save semantics.
+
 ### Annual statistics
 
 - Births: `next_citizen_id - 3`.
