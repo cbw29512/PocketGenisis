@@ -2,38 +2,41 @@
 #include "observer_render.hpp"
 namespace genesis::observer {
 // Visual cache only: no simulation copies, RNG calls or save changes.
-// Redraw terrain whose appearance changed, plus old/new sprite footprints.
-// Restoring those footprints before drawing sprites prevents movement trails.
+// Terrain, resident identity/status/slot and construction progress all
+// contribute to one bounded per-tile signature. Unchanged tile backgrounds
+// are left on the LCD; old footprints are restored when a Pixel moves.
 class MapPainter {
     static constexpr std::size_t count=std::size_t(width)*height;
-    static constexpr std::uint32_t occupied=1u<<20;
     std::array<std::uint32_t,count> previous_{};
     bool initialized_{};
-    static std::uint32_t signature(const TileView& t) noexcept {
-        // Hidden wildlife changes must not invalidate the visible terrain.
-        return std::uint32_t(t.ground)|(std::uint32_t(t.tree)<<16);
+    static std::uint32_t mix(std::uint32_t hash,std::uint32_t value) noexcept {
+        hash^=value;
+        return hash*16777619u;
+    }
+    static std::uint32_t signature(const integrated::State& s,std::size_t tile,
+                                   const PixelLayout& layout) noexcept {
+        const auto t=view(s,tile);
+        std::uint32_t hash=std::uint32_t(t.ground)|(std::uint32_t(t.tree)<<16);
+        const auto residents=layout.tile_signature(tile);
+        hash=mix(hash,static_cast<std::uint32_t>(residents));
+        hash=mix(hash,static_cast<std::uint32_t>(residents>>32));
+        const int slot=structure_slot_at(s,tile);
+        hash=mix(hash,static_cast<std::uint32_t>(slot+1));
+        if(slot>=0) {
+            const auto& site=s.sites.sites[unsigned(slot)];
+            hash=mix(hash,static_cast<std::uint32_t>(construction::kind_at(unsigned(slot))));
+            hash=mix(hash,static_cast<std::uint32_t>(site.stage));
+            hash=mix(hash,site.work);
+        }
+        return hash;
     }
 public:
     void invalidate() noexcept {initialized_=false;}
     void draw(GenesisPanel& lcd,const integrated::State& s,const PixelLayout& layout) noexcept {
-        std::array<bool,count> marks{};
-        const auto mark=[&](int x,int y){
-            if(x>=0&&x<width&&y>=0&&y<height)marks[std::size_t(y)*width+x]=true;
-        };
-        for(const auto& c:s.world.founders){
-            if(c.x>=width||c.y>=height)continue;
-            // All citizen markers now fit inside their own cell.
-            mark(c.x,c.y);
-        }
-        for(std::size_t i=0;i<s.world.descendant_count;++i)
-            mark(s.world.descendants[i].x,s.world.descendants[i].y);
-        for(const auto& site:s.sites.sites)
-            if(site.stage!=construction::Stage::empty&&site.tile<count)marks[site.tile]=true;
         lcd.startWrite();
         for(std::size_t i=0;i<count;++i){
-            const auto next=signature(view(s,i))|(marks[i]?occupied:0u);
-            if(!initialized_||next!=previous_[i]||marks[i]||(previous_[i]&occupied))
-                draw_tile(lcd,s,i);
+            const auto next=signature(s,i,layout);
+            if(!initialized_||next!=previous_[i])draw_tile(lcd,s,i);
             previous_[i]=next;
         }
         for(unsigned k=0;k<construction::site_count;++k){

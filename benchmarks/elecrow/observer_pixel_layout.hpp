@@ -1,6 +1,7 @@
 #pragma once
 
 #include "observer_map.hpp"
+#include "observer_pixel_status.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -16,7 +17,9 @@ class PixelLayout {
                   "one-pixel layout requires the fixed 800x480 / 100x60 map");
     static constexpr std::size_t tile_count=std::size_t(width)*height;
     static constexpr std::uint8_t hidden=0xff;
-    std::array<std::uint64_t,tile_count> occupied_{};
+    // During slot assignment this is a 64-bit occupancy mask. Once all
+    // slots are assigned, it is reused for a deterministic per-tile visual hash.
+    std::array<std::uint64_t,tile_count> tile_state_{};
     std::array<std::uint8_t,live_capacity> slots_{};
     std::size_t overflow_{};
 
@@ -25,7 +28,7 @@ class PixelLayout {
         const auto live=live_slot(world,citizen.id);
         if(live>=slots_.size())return;
         const auto tile=std::size_t(citizen.y)*width+citizen.x;
-        auto& mask=occupied_[tile];
+        auto& mask=tile_state_[tile];
         const unsigned preferred=static_cast<unsigned>(citizen.id&63u);
         for(unsigned probe=0;probe<64;++probe) {
             const unsigned slot=(preferred+probe)&63u;
@@ -44,12 +47,33 @@ public:
     static constexpr unsigned pixels_per_tile=64;
 
     void build(const World& world) noexcept {
-        occupied_.fill(0);
+        tile_state_.fill(0);
         slots_.fill(hidden);
         overflow_=0;
         for(const auto& founder:world.founders)assign(world,founder);
         const auto count=std::min(world.descendant_count,world.descendants.size());
         for(std::size_t i=0;i<count;++i)assign(world,world.descendants[i]);
+
+        // Slot assignment is complete. Reuse the occupancy storage as a
+        // stable visual signature so unchanged tiles need no background redraw.
+        constexpr std::uint64_t offset=14695981039346656037ULL;
+        constexpr std::uint64_t prime=1099511628211ULL;
+        tile_state_.fill(offset);
+        const auto hash_resident=[&](const Citizen& citizen) noexcept {
+            if(!citizen.health||citizen.x>=width||citizen.y>=height)return;
+            const auto live=live_slot(world,citizen.id);
+            if(live>=slots_.size()||slots_[live]==hidden)return;
+            auto& hash=tile_state_[std::size_t(citizen.y)*width+citizen.x];
+            hash^=citizen.id;hash*=prime;
+            hash^=slots_[live];hash*=prime;
+            hash^=pixel_status_color(primary_pixel_status(citizen));hash*=prime;
+        };
+        for(const auto& founder:world.founders)hash_resident(founder);
+        for(std::size_t i=0;i<count;++i)hash_resident(world.descendants[i]);
+    }
+
+    std::uint64_t tile_signature(std::size_t tile) const noexcept {
+        return tile<tile_count?tile_state_[tile]:0;
     }
 
     bool position(const World& world,const Citizen& citizen,int& screen_x,
