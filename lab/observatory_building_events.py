@@ -8,6 +8,7 @@ EVENT_FIELDS = ("tick", "event_kind", "building_local_id", "building_kind",
                 "site_slot", "tile", "x", "y", "started_tick", "finished_tick",
                 "builder_id", "work", "required_work", "stage",
                 "condition_percent", "repairer_id")
+COUNT_FIELDS = ("tick", "building_count")
 SAMPLE_FIELDS = ("tick", "building_local_id", "building_kind", "site_slot",
                  "tile", "x", "y", "started_tick", "finished_tick",
                  "last_work_tick", "builder_id", "stage", "work",
