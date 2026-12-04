@@ -6,19 +6,18 @@
     {
       "id": "kaplan_hill_lancaster_hurtado_2000",
       "title": "A Theory of Human Life History Evolution: Diet, Intelligence, and Longevity",
-      "doi": "10.1111/j.1525-142X.2000.tb00001.x",
       "url": "https://www.unm.edu/~jlancas/KaplanHillLancasterHurtado_2000_LHEvolution.pdf"
     },
     {
       "id": "page_agta_2016",
-      "title": "Reproductive trade-offs in extant hunter-gatherers suggest adaptive mechanism for the Neolithic expansion",
+      "title": "Reproductive trade-offs in extant hunter-gatherers suggest adaptive mechanisms for the Neolithic expansion",
       "doi": "10.1073/pnas.1524031113",
       "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4855554/"
     },
     {
       "id": "herva_northern_finland_2014",
       "title": "Evolutionary demography of agricultural expansion in preindustrial northern Finland",
-      "doi": "10.1098/rspb.2014.1472",
+      "doi": "10.1098/rspb.2014.1559",
       "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4211450/"
     },
     {
@@ -62,9 +61,12 @@
       "deaths_before_age_1_fraction_of_live_births": 0.19,
       "deaths_age_1_to_5_fraction_of_live_births": 0.139,
       "deaths_age_5_to_15_fraction_of_live_births": 0.06,
-      "survival_to_age_15": 0.611,
       "permanent_settlement_child_mortality_rate_increase": 0.632,
-      "notes": "The reported age-band death fractions sum to 38.9% of live births, leaving 61.1% surviving to age 15. Settled camps had higher infection burden and child mortality; cultivation and sedentarization were also associated with higher fertility and reproductive success."
+      "notes": "Of 520 reported live births, 19% died before age one, 13.9% between ages one and five, and 6% between ages five and fifteen; the reported age-band fractions imply 61.1% surviving to age sixteen. Period TFR was 7.7 overall, higher among settled mothers (7.7) than mobile mothers (6.6). Permanent housing/settlement was associated with 63.2% higher childhood mortality; time spent cultivating itself was not a significant predictor of child mortality.",
+      "survival_to_age_16": 0.611,
+      "period_total_fertility_rate": 7.7,
+      "settled_mothers_period_total_fertility_rate": 7.7,
+      "mobile_mothers_period_total_fertility_rate": 6.6
     },
     "preindustrial_northern_finland": {
       "traditional_sami": {
@@ -88,7 +90,7 @@
         "mean_interbirth_interval_years": 1.71
       },
       "agricultural_finns_population_growth_advantage_percent": 6.2,
-      "notes": "One historical northern-Finland comparison. Agriculture-based families had higher lifetime fecundity, faster birth spacing and lower maternal mortality; do not generalize this as a universal agriculture coefficient."
+      "notes": "One historical northern-Finland comparison. Agricultural families had higher lifetime fecundity and faster birth spacing; offspring survival means were descriptively higher but the model found no significant livelihood contribution to offspring survival. Maternal mortality was lower among agricultural families. The 6.2% population-growth advantage was accounted for by age-specific fecundity, not survival."
     },
     "undernutrition": {
       "under_five_mortality_hazard_ratio_mild_underweight": 1.52,
