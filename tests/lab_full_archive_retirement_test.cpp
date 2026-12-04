@@ -9,7 +9,7 @@
 using namespace genesis;
 namespace archive=storage::lab_full_archive_checkpoint;
 namespace history=storage::lab_full_history;
-namespace lab=genesis::lab::full_engine;
+namespace full_engine=genesis::full_engine::full_engine;
 
 static void check(bool ok,const char* message) {
     if(!ok)throw std::runtime_error(message);
@@ -74,7 +74,7 @@ int main() {
 
         // Simulate a crash after immutable segment publication but before the
         // checkpoint/index retirement transaction commits.
-        auto first=lab::oldest_history_segment(*state,index);
+        auto first=full_engine::oldest_history_segment(*state,index);
         disk.publish_history_segment(first);
         auto loaded=disk.load(seed,cadence);
         check(loaded.pending&&loaded.pending->records.size()==64&&
@@ -84,10 +84,10 @@ int main() {
               "pending retirement checkpoint restore failed");
         auto resumed_index=std::move(loaded.history);
         auto resumed_lineage=storage::ReplayLineage::build_verified(sim->state().world,resumed_index);
-        lab::finish_pending_retirement(sim,resumed_index,resumed_lineage,disk,*loaded.pending);
+        full_engine::finish_pending_retirement(sim,resumed_index,resumed_lineage,disk,*loaded.pending);
         check(resumed_lineage.validate_full(sim->state().world),
               "replayed pending retirement failed full resident audit");
-        lab::retire_completed_year(sim,resumed_index,resumed_lineage,disk);
+        full_engine::retire_completed_year(sim,resumed_index,resumed_lineage,disk);
         check(resumed_index.count()==904&&sim->state().world.archive_count==4096,
               "bounded retirement did not preserve the expected resident tail");
 
@@ -104,7 +104,7 @@ int main() {
               "previous retirement checkpoint restore failed");
         auto previous_index=std::move(previous.history);
         auto previous_lineage=storage::ReplayLineage::build_verified(recovery->state().world,previous_index);
-        lab::finish_pending_retirement(recovery,previous_index,previous_lineage,disk,*previous.pending);
+        full_engine::finish_pending_retirement(recovery,previous_index,previous_lineage,disk,*previous.pending);
         auto verified=disk.load(seed,cadence);
         check(verified.snapshot->history.count==904&&
               verified.snapshot->state->world.archive_count==4096,
