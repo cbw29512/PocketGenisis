@@ -106,7 +106,19 @@ public:
         }
         if(segment.records.size()>ids_.max_size()-ids_.size())
             throw std::runtime_error("full-lab history ID directory capacity exhausted");
-        ids_.reserve(ids_.size()+segment.records.size());
+        // Geometric growth avoids copying the complete lifetime ID list
+        // on every 64-record append. Reserve metadata before disk writes.
+        const auto needed=ids_.size()+segment.records.size();
+        if(needed>ids_.capacity()) {
+            const auto growth=std::min(ids_.capacity(),ids_.max_size()-ids_.capacity());
+            ids_.reserve(std::max(needed,ids_.capacity()+growth));
+        }
+        if(prefixes_.size()==prefixes_.capacity()) {
+            const auto capacity=prefixes_.capacity();
+            const auto growth=std::min(capacity,prefixes_.max_size()-capacity);
+            if(!growth)throw std::runtime_error("full-lab history prefix directory capacity exhausted");
+            prefixes_.reserve(capacity+growth);
+        }
         for(const auto& death:segment.records)write_disk_row(fd_->value,death);
         for(const auto& death:segment.records) {
             const auto cause=static_cast<unsigned>(death.cause);
