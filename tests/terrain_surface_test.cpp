@@ -44,7 +44,8 @@ int main() {
 
         auto world=std::make_unique<World>();
         world->seed=43;
-        world->tiles[0].water=17;
+        world->tiles[0].water=17; // This is ocean after sea-level classification.
+        world->tiles[40*width+70].water=23; // Inland freshwater sentinel.
         check(generate(*world,terrain,drainage),"surface generation accepts valid terrain");
         check(valid(*world,terrain,drainage),"generated world surface validates");
         check(world->surface_rules==rules_id&&world->sea_level==104,
@@ -64,8 +65,8 @@ int main() {
               inland_lake!=river_body&&inland_lake!=world->tiles[0].water_body_id,
               "disconnected lake receives a separate water-body identity");
         check(world->tiles[40*width+70].water_body_id==no_water_body&&
-              world->tiles[0].water==17,
-              "land sentinel and independent water-resource stock are preserved");
+              world->tiles[40*width+70].water==23&&world->tiles[0].water==0,
+              "inland freshwater stock is preserved and ocean saltwater is excluded");
 
         auto lower=std::make_unique<World>();
         lower->seed=3;
