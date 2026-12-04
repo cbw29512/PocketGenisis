@@ -18,6 +18,7 @@ class DiskIndex {
     DeathRecord last_{};
     mutable DeathRecord lookup_{};
     std::array<std::uint64_t,6> causes_{};
+    std::uint64_t dead_food_{},dead_water_{};
     std::vector<PrefixState> prefixes_;
     // Compact in-memory ID directory; complete Citizen records remain on disk.
     std::vector<std::uint64_t> ids_;
@@ -88,7 +89,12 @@ public:
            segment.first!=count_||!valid_segment(segment)||ids_.size()!=count_)
             throw std::runtime_error("foreign or non-contiguous full-lab history append");
         auto previous=last_;
+        auto food=dead_food_,water=dead_water_;
         for(const auto& death:segment.records) {
+            const auto& carried=death.citizen.carried;
+            if(carried.food>UINT64_MAX-food||carried.water>UINT64_MAX-water)
+                throw std::runtime_error("full-lab archived supplies overflow");
+            food+=carried.food;water+=carried.water;
             if(death.citizen.id>=next_id_||
                (count_&&(death.death_tick<previous.death_tick||
                 (death.death_tick==previous.death_tick&&death.citizen.id<=previous.citizen.id))))
@@ -113,6 +119,7 @@ public:
             ids_.push_back(death.citizen.id);
             last_=death;++count_;
         }
+        dead_food_=food;dead_water_=water;
         save_prefix_state();
     }
 
@@ -130,6 +137,8 @@ public:
     std::uint64_t fingerprint() const noexcept{return fingerprint_;}
     const std::array<std::uint64_t,6>& causes() const noexcept{return causes_;}
     const DeathRecord* last() const noexcept{return count_?&last_:nullptr;}
+    std::uint64_t dead_food() const noexcept{return dead_food_;}
+    std::uint64_t dead_water() const noexcept{return dead_water_;}
 
     const DeathRecord* find(std::uint64_t id) const {
         if(id<3||id>=next_id_)return nullptr;
