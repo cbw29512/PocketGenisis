@@ -6,11 +6,12 @@ from observatory_building_events import (
 
 def building_history(event_path, sample_path, count_path, world_id, final_tick):
     state, events = read_building_events(event_path, world_id, final_tick)
-    final_rows = {}
+    final_rows, sample_counts = {}, {}
     for row in rows(sample_path, SAMPLE_FIELDS):
         tick = uint(row["tick"], "building sample tick", MAX_U64)
         if tick > final_tick:
             raise ValueError("Future building sample")
+        sample_counts[tick] = sample_counts.get(tick, 0) + 1
         if tick != final_tick:
             continue
         local = uint(row["building_local_id"], "building local id", MAX_U64)
@@ -81,10 +82,16 @@ def building_history(event_path, sample_path, count_path, world_id, final_tick):
             "occupied_beds": occupied, "bed_capacity": capacity,
             "contributor_ids": []}
 
-    counts = [row for row in rows(count_path, COUNT_FIELDS)
-              if uint(row["tick"], "building count tick", MAX_U64) == final_tick]
-    if len(counts) != 1 or uint(counts[0]["building_count"], "building count") != len(final_rows):
-        raise ValueError("Final building count does not reconcile with the sample rows")
+    counts = {}
+    for row in rows(count_path, COUNT_FIELDS):
+        at = uint(row["tick"], "building count tick", MAX_U64)
+        if at > final_tick or at in counts:
+            raise ValueError("Future or duplicate building count boundary")
+        counts[at] = uint(row["building_count"], "building count")
+    if final_tick not in counts or set(sample_counts) - set(counts):
+        raise ValueError("Missing building count boundary")
+    if any(counts[at] != sample_counts.get(at, 0) for at in counts):
+        raise ValueError("Building count does not reconcile with sample rows")
     if set(final_rows) != set(state):
         raise ValueError("Final building samples do not cover the event history")
     for key, sample in final_rows.items():
