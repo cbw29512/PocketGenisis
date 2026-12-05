@@ -1,0 +1,14 @@
+# Universal personality decision contract
+
+Owner clarification 2026-12-05: personality shifts probability, never guarantees a behavior. Keep a single inherited trait array and existing utility-based architecture.
+
+## Decision boundary
+1. Authoritative context determines eligible actions, including physical constraints, immediate survival priorities, age, resources and actual prerequisites. Deterministic mandatory transitions are not discretionary dice.
+2. Existing utility weights and needs provide readiness. An eligible positive baseline remains an uncertain possibility when personality is applied. Traits never make unavailable actions eligible.
+3. Apply bounded relative preference factors to positive weights, not to unrelated biological or physical success thresholds. The provisional factor curve maps a 0–100 trait to 50–150% relative weight (50 is neutral); inverse preferences use the opposite direction. Actual trait bindings are explicit and action-specific; no claim these are real human psychology.
+4. The shared d100 allocation candidate reserves one face for each eligible positive weight, then apportions the remainder proportionally using integer largest-remainder and stable tie order. Exact face counts sum to 100; if only one eligible positive choice exists it is deterministic by necessity, not personality. An empty set has no draw. Zero baseline weights remain zero. No RNG or state mutation inside the pure resolver. A caller must avoid consuming randomness for mandatory single-choice actions.
+5. Resolve the chosen action using separately qualified capabilities, skills, health, actual tools and local environment. Do not apply the same personality preference twice to selection and success. No additional trait-driven resource grants or outcome guarantees.
+6. Significant authoritative decisions record actual eligible mask, baseline and final face weights, applied factors, die, action and outcome under a versioned rule identity. Never reconstruct missing draws.
+
+## Integration
+The new pure primitive is a candidate, not a replacement for the existing utility_ai weighted selector. Preserve default profile and checkpoint replay; future opt-in integration can reuse existing computed utility weights without multiplying the same traits a second time. First wildlife action choice should distinguish an encounter category from the Pixel's response; the encounter resolver does not force hunting, taming, retreat or success. Provisional coefficients require matched-seed and controlled tests; no runtime or firmware activation in this PR. Validate zero/one/many eligible choices, all d100 faces, extreme personalities, actual hazard admission and no observer interference. Quantization and minimum positive faces are explicit design choices, not exact empirical probabilities.
