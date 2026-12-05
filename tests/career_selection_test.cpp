@@ -1,0 +1,55 @@
+#include "../core/career_selection.hpp"
+#include "../core/labor_demand.hpp"
+#include <iostream>
+#include <stdexcept>
+namespace c=genesis::career;
+namespace s=c::selection;
+namespace p=genesis::personality_policy;
+using I=p::Intent;
+static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+int main(){
+    try{
+        std::array<s::Option,3> roles{{
+            {1,I::work,{10,5},50,true,true,false},
+            {2,I::research,{10,5},50,true,false,true},
+            {3,I::care,{10,5},50,true,true,false}
+        }};
+        p::Traits inventor{{100,50,0,100,50,50}},carer{{0,50,100,0,50,50}};
+        const auto a=s::assess(roles,inventor,true,true);
+        const auto b=s::assess(roles,carer,true,true);
+        check(a.distribution.valid&&b.distribution.valid,"available roles");
+        check(a.distribution.count[1]>b.distribution.count[1]&&
+              b.distribution.count[2]>a.distribution.count[2],"individual career preferences");
+        for(const auto& traits:{inventor,carer}){
+            std::array<unsigned,3> observed{};
+            for(unsigned die=0;die<100;++die){
+                const auto result=s::choose(roles,traits,true,true,die);
+                check(result.valid&&result.rolled&&result.role_id>=1&&result.role_id<=3&&
+                      result.roll==die,"exact career choice receipt");
+                ++observed[result.role_id-1];
+            }
+            check(observed==s::assess(roles,traits,true,true).distribution.count,"exact dice");
+            for(auto n:observed)check(n>0&&n<100,"personality cannot predetermine career");
+        }
+        auto more=roles;more[0].demand={10,0};more[0].aptitude=100;
+        check(s::assess(more,inventor,true,true).distribution.count[0]>a.distribution.count[0],
+              "real demand and aptitude influence readiness");
+        roles[1].training_available=false;
+        roles[2].demand={10,10};
+        const auto only=s::choose(roles,inventor,true,true,s::no_roll);
+        check(only.valid&&!only.rolled&&only.role_id==1,"no phantom training or filled vacancy");
+        check(!s::choose(roles,inventor,true,true,0).valid,"single choice consumes no die");
+        check(!s::assess(roles,inventor,false,true).distribution.valid,"child or founder rejected");
+        check(!s::assess(roles,inventor,true,false).distribution.valid,"survival preempts career choice");
+        roles[0].available=false;
+        check(!s::assess(roles,inventor,true,true).distribution.valid,"no opportunities no draw");
+        roles[1].role_id=1;
+        check(!s::assess(roles,inventor,true,true).distribution.valid,"duplicate role rejected");
+        check(!genesis::labor_demand::can_transfer({10,10},{10,5},1,1,true),
+              "preference never authorizes draining essential role");
+        std::cout<<"PASS career preference distribution, eligibility, vacancies and training\n";
+        return 0;
+    }catch(const std::exception& error){
+        std::cerr<<"FAIL career selection: "<<error.what()<<'\n';return 1;
+    }
+}
