@@ -2,6 +2,9 @@
 #ifndef PG_AGE_FERTILITY_LAB_PROBE
 #error "Annual mortal conception requires age fertility"
 #endif
+#if defined(PG_LAB_HIGHER_FERTILITY_EXPERIMENT) && (!defined(PG_LAB_FAMILY_WINDOW_EXPERIMENT) || defined(PG_REPRODUCTIVE_DRIVE_PROBE))
+#error "Higher fertility requires the isolated family window and fixed baseline"
+#endif
 #include "age_fertility.hpp"
 #include "parent_tiles.hpp"
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
@@ -18,7 +21,11 @@ namespace genesis::annual_family {
 inline constexpr std::uint64_t interval=600;
 inline constexpr unsigned slots=static_cast<unsigned>(ticks_per_year/interval);
 static_assert(ticks_per_year%interval==0&&slots>0);
-inline constexpr unsigned base_faces=250; // Provisional annual initiation odds.
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+inline constexpr unsigned base_faces=family_rules::baseline_faces;
+#else
+inline constexpr unsigned base_faces=250; // Unchanged control.
+#endif
 inline constexpr std::uint64_t year_at(std::uint64_t tick) noexcept {
     return tick?(tick-1)/ticks_per_year+1:0;
 }
