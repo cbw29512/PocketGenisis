@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cstdint>
 
 namespace genesis::reproductive_context {
@@ -9,12 +10,14 @@ struct Context {
     unsigned age_years{},health{},hunger{},thirst{},fatigue{};
     unsigned food_security{},water_security{},safety{},care_pressure{};
     bool adult{},immediate_danger{},evidence_complete{};
+    // Copy the existing six traits in their canonical order; no new saved trait.
+    std::array<std::uint8_t,6> personality{{50,50,50,50,50,50}};
 };
 struct Assessment {
     bool valid{};
-    unsigned survival_pressure{},opportunity{},age_motivation{},target{};
+    unsigned survival_pressure{},opportunity{},age_motivation{},personality_percent{},target{};
 };
-inline constexpr unsigned version=1, rise_per_pulse=8, fall_per_pulse=16;
+inline constexpr unsigned version=2, rise_per_pulse=8, fall_per_pulse=16;
 inline constexpr unsigned minimum_faces=0, maximum_faces=950;
 // Behavioral motivation, distinct from the existing biological fertility
 // curve. Provisional adult age anchors, not medical estimates.
@@ -27,6 +30,11 @@ inline Assessment assess(Context c) noexcept {
     if(!c.evidence_complete||c.health>100||c.hunger>100||c.thirst>100||
        c.fatigue>100||c.food_security>100||c.water_security>100||
        c.safety>100||c.care_pressure>100)return {};
+    for(auto trait:c.personality)if(trait>100)return {};
+    // Fictional behavioral calibration: social/care affinity may influence
+    // family attention, without implying that any personality must reproduce.
+    const unsigned affinity=(unsigned(c.personality[2])+c.personality[4])/2;
+    const unsigned personality_percent=60u+40u*affinity/100u;
     const auto pressure=std::max({c.hunger,c.thirst,c.fatigue,100u-c.health,
         100u-c.food_security,100u-c.water_security,100u-c.safety});
     const auto opportunity=100u-pressure;
@@ -35,8 +43,8 @@ inline Assessment assess(Context c) noexcept {
     // Strongest survival constraint dominates instead of averaging away
     // critical thirst or danger behind abundant food.
     const auto target=(c.immediate_danger||!c.health)?0u:
-        age*opportunity*(100u-c.care_pressure/2)/10000u;
-    return {true,pressure,opportunity,age,target};
+        age*opportunity*(100u-c.care_pressure/2)*personality_percent/1000000u;
+    return {true,pressure,opportunity,age,personality_percent,target};
 }
 inline unsigned next_drive(unsigned previous,Assessment a) noexcept {
     // Missing evidence cannot be treated as safety or as a penalty.

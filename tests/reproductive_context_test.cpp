@@ -5,12 +5,20 @@ namespace c=genesis::reproductive_context;
 static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 int main(){
     try{
-        const c::Context oasis{18,100,0,0,0,100,100,100,0,true,false,true};
+        const c::Context oasis{18,100,0,0,0,100,100,100,0,true,false,true,{{50,50,100,50,100,50}}};
         auto a=c::assess(oasis);
         check(a.valid&&a.target==100,"healthy safe young adult");
+        auto different=oasis;different.personality[2]=0;different.personality[4]=0;
+        check(c::assess(different).target==60,"same environment, distinct personality");
+        different.personality[2]=50;different.personality[4]=50;
+        check(c::assess(different).target==80,"middle affinity");
+        different.personality[0]=101;
+        check(!c::assess(different).valid,"invalid inherited trait");
         auto desert=oasis;desert.water_security=5;desert.safety=20;desert.thirst=80;
         const auto d=c::assess(desert);
         check(d.target==5&&d.survival_pressure==95,"water scarcity dominates");
+        auto desert_peer=desert;desert_peer.personality[2]=0;desert_peer.personality[4]=0;
+        check(c::assess(desert_peer).target==3,"personality cannot cancel water scarcity");
         auto older=oasis;older.age_years=50;older.health=30;
         const auto old=c::assess(older);
         check(old.target<a.target&&old.target<15,"age and ill health lower motivation");
