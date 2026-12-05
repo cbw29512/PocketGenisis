@@ -51,6 +51,17 @@ bash lab/test_full_engine_year_resume.sh "$build_dir/lab-full-engine"
     -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-family-window"
 bash lab/test_full_engine_year_resume.sh "$build_dir/lab-family-window"
 
+# Isolated higher baseline: same window, eligibility, and seeded draws.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tests/family_window_test.cpp -o "$build_dir/family-window-higher-test"
+"$build_dir/family-window-higher-test"
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT \
+    -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-family-higher"
+bash lab/test_full_engine_year_resume.sh "$build_dir/lab-family-higher"
+
 # Compile the separate thermal experiment and exercise the existing resume transaction.
 "${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
     -DPG_LAB_THERMAL_EXPERIMENT -DPG_LAB_HARVEST_EVIDENCE -DPG_LAB_RAW_HIDE_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
