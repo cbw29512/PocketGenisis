@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Run only fresh, disposable experiments, never point this at a live world.
+seed=${1:?seed required}
+arm=${2:?arm A/B/C/D required}
+out=${3:?fresh output directory required}
+[[ "$seed" =~ ^[123]$ ]] || { echo "invalid qualification seed" >&2; exit 1; }
+[[ ! -e "$out" ]] || { echo "refusing existing output" >&2; exit 1; }
+mkdir -p "$out"
+trap 'echo "Qualification failed: seed=$seed arm=$arm line=$LINENO" >&2' ERR
+flags=(-DPG_LAB_FOOD_MOISTURE_EXPERIMENT)
+case "$arm" in
+    A) ;;
+    B) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT) ;;
+    C) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT) ;;
+    D) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT
+              -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) ;;
+    *) echo "invalid arm" >&2; exit 1 ;;
+esac
+revision=$(git rev-parse HEAD)
+printf '%s\n' "$revision" >"$out/source-revision.txt"
+printf '%s\n' "${flags[@]}" >"$out/flags.txt"
+g++ --version >"$out/compiler.txt"
+binary=$(mktemp)
+trap 'rm -f -- "$binary"' EXIT
+g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -fsanitize=undefined -fno-sanitize-recover=undefined -Icore \
+    "-DPG_SOURCE_REV=\"$revision\"" "${flags[@]}" tools/lab_full_engine.cpp -o "$binary"
+run(){
+    "$binary" --seed "$seed" --cadence 43200 --output "$out/run" "$@" \
+        >>"$out/status.jsonl" 2>>"$out/engine.log"
+}
+if [[ "$arm" == D ]]; then
+    run --years 20
+    run --resume --years 25
+else
+    run --years 25
+fi
+# A no-op reopen validates the committed manifest prefix and checkpoint.
+run --resume --years 25
+root="$out/run/seed-$seed"
+if [[ "$arm" == D ]]; then
+    python3 lab/audit_personality_prefix.py "$root" --through-tick 1080000 >"$out/personality-audit.json"
+fi
+python3 lab/summarize_qualification.py "$root" "$arm" "$out" >"$out/summary.json"
+cat "$out/summary.json"
