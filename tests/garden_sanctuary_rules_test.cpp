@@ -3,6 +3,7 @@
 #define PG_INFANT_CARE_PROBE
 #define PG_CARE_TRIAGE_PROBE
 #include "../core/ecology.hpp"
+#include "../core/tile_climate.hpp"
 #include <iostream>
 #include <stdexcept>
 using namespace genesis;
@@ -23,6 +24,22 @@ int main(){
         const founder_policy::Sanctuary sanctuary{
             0,0,1,1,founder_policy::Phase::founding
         };
+        // Geometry, not occupant identity, selects the local microclimate.
+        for(unsigned season=0;season<4;++season){
+            const auto tick=season*ticks_per_year/4;
+            const auto inside=climate::tile_at_tick(0,0,255,tick,&sanctuary);
+            const auto outside=climate::tile_at_tick(1,0,255,tick,&sanctuary);
+            check(inside.sanctuary&&inside.temperature==220&&inside.season==0,
+                  "Eden microclimate changed with the calendar");
+            check(!outside.sanctuary&&outside.temperature==
+                  climate::ambient_at_tick(0,height,255,tick),
+                  "Eden temperature leaked onto an adjacent tile");
+            check(!climate::tile_at_tick(0,0,255,tick).sanctuary,
+                  "Disabled sanctuary changed the climate");
+        }
+        const founder_policy::Sanctuary invalid{};
+        check(!climate::tile_at_tick(0,0,0,0,&invalid).sanctuary,
+              "Invalid sanctuary footprint changed the climate");
         World world{};initialize(world,0xED3u);
         world.tick=20*ticks_per_year;
         for(auto& founder:world.founders){

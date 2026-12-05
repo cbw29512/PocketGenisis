@@ -79,3 +79,7 @@ This is an integration of existing primitives, not a second simulation engine. D
 ## Boundaries
 
 The one-tile footprint and twenty-viable-mortal transition threshold are MVP presentation/phase rules, not carrying capacity. The existing genderless two-parent conception rule is retained: no sex field, distinct adult parents, existing local matching, fertility and gestation constraints. Twenty eligible adults can form ten disjoint pairs, but conceptions remain probabilistic. The Garden produces children through gestation; it does not create instant adults. No new technology catalog, world-event probabilities, mortality coefficients, population target, or calendar-based era effects are introduced here. The separate public lifetime archive/website remains governed by issue #11 and PB-05.
+
+## Sanctuary climate projection
+
+The canonical footprint defines a local 22 C (220 tenths Celsius) eternal-spring microclimate, a provisional comfort value. It applies to the tile itself, regardless of occupant age or identity, latitude, elevation or calendar season. Adjacent tiles keep ordinary climate. The observer calls the shared read-only tile climate query; no new saved state, RNG draws, population scans or resource production. This projection does not yet alter authoritative temperature exposure, terrain generation or regional weather. Tests cover all four seasons, extreme elevations, adjacent tiles, disabled and invalid footprints.

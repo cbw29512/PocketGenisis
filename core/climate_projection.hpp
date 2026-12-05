@@ -55,9 +55,13 @@ inline constexpr unsigned local_season(std::uint64_t tick,unsigned row,
     const unsigned global=unsigned((tick%biological_year)/(biological_year/4));
     return rows>1&&row<rows&&2*row>rows-1?(global+2)%4:global;
 }
+// Sanctuary climate is independent of altitude, season and latitude.
+inline constexpr int sanctuary_temperature=220; // Tenths of Celsius, provisional comfort target.
 inline constexpr int ambient_at_tick(unsigned row,unsigned rows,
-                                      unsigned elevation,std::uint64_t tick) noexcept {
+                                      unsigned elevation,std::uint64_t tick,
+                                      bool sanctuary=false) noexcept {
     if(rows<2||row>=rows||elevation>255)return 0;
+    if(sanctuary)return sanctuary_temperature;
     const int lat=latitude_magnitude(row,rows);
     const int hemisphere=2*row<rows-1?1:-1;
     return ambient(row,rows,elevation,0)+

@@ -1,4 +1,5 @@
 #include "../../core/climate_projection.hpp"
+#include <initializer_list>
 using namespace genesis::climate;
 constexpr unsigned count_rows(Zone wanted) {
     unsigned count=0;
@@ -34,4 +35,14 @@ static_assert(local_season(10800,59,60)==3);
 static_assert(ambient_at_tick(0,60,0,10800)==ambient_at_tick(59,60,0,32400));
 static_assert(absolute(ambient_at_tick(0,60,0,10799)-ambient_at_tick(0,60,0,10800))<=1);
 static_assert(ambient_at_tick(0,60,0,43200)==ambient_at_tick(0,60,0,0));
+constexpr bool sanctuary_constant() {
+    for(unsigned row=0;row<60;++row)
+        for(unsigned season=0;season<4;++season)
+            for(unsigned elevation: {0u,255u})
+                if(ambient_at_tick(row,60,elevation,season*10800,true)!=220)return false;
+    return true;
+}
+static_assert(sanctuary_constant());
+static_assert(ambient_at_tick(0,60,0,0,false)==ambient_at_tick(0,60,0,0));
+static_assert(ambient_at_tick(60,60,0,0,true)==0);
 int main(){return 0;}
