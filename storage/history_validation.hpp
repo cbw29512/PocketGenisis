@@ -68,6 +68,13 @@ template<class Index> inline bool valid_history_view(const World& w,const Index&
     ResidentDeaths resident{};
     if(!detail::validate_resident(w,index,resident))return false;
     auto lookup=[&](std::uint64_t id){return detail::history_person(w,index,resident,id);};
+    // Full external audit (not per-tick ReplayLineage cache validation).
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    for(std::size_t i=0;i<w.descendant_count;++i)
+        if(!valid_genesis_group(w.descendants[i],w.next_citizen_id,lookup))return false;
+    for(std::size_t i=0;i<w.archive_count;++i)
+        if(!valid_genesis_group(w.archive[i].citizen,w.next_citizen_id,lookup))return false;
+#endif
     std::uint64_t prior=2,seen=0;
     const bool complete=index.visit([&](const DeathRecord& d){
         const auto& c=d.citizen;
@@ -77,7 +84,8 @@ template<class Index> inline bool valid_history_view(const World& w,const Index&
                c.parent2<c.id&&valid_arrival(c,w.tick)&&
                c.lifespan_years>=60&&c.lifespan_years<=80&&valid_agent(c)&&
                d.death_tick<=w.tick&&valid_death_outcome(d)&&
-               valid_genealogy(c,d.death_tick,w.next_citizen_id,lookup);
+               valid_genealogy(c,d.death_tick,w.next_citizen_id,lookup)&&
+               valid_genesis_group(c,w.next_citizen_id,lookup);
     });
     return complete&&seen==index.count();
 }

@@ -1,3 +1,6 @@
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+#error "Legacy checkpoint cannot serialize Founder origin and biological age"
+#endif
 #pragma once
 #ifdef PG_SKILLS_PROBE
 #error "Skills require versioned active and archive codec, migration and qualification"

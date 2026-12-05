@@ -21,8 +21,7 @@ struct Segment {
 inline bool valid_record(const DeathRecord& death) noexcept {
     const auto& citizen=death.citizen;
     return citizen.id>=3&&valid_pair(citizen.parent1,citizen.parent2)&&
-        citizen.parent2<citizen.id&&citizen.birth_tick>0&&
-        citizen.birth_tick<=death.death_tick&&
+        citizen.parent2<citizen.id&&valid_arrival(citizen,death.death_tick)&&
         citizen.lifespan_years>=60&&citizen.lifespan_years<=80&&
         valid_agent(citizen)&&valid_death_outcome(death);
 }

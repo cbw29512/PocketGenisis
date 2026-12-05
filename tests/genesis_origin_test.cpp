@@ -2,6 +2,7 @@
 #include "../tools/lab_full_statistics.hpp"
 #include "../core/genesis_cohort.hpp"
 #include "../storage/lab_world_component.hpp"
+#include "../storage/lab_full_history_segment.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -35,6 +36,29 @@ int main(){
         auto restored=b::decode(bytes,w.seed,w.tick);
         check(b::encode(*restored)==bytes&&restored->descendants[0].genesis_generation_id==3&&
               restored->descendants[0].initial_age_years==18,"origin schema roundtrip");
+        // Reject coherent-looking but incomplete/mislabeled cohorts.
+        --restored->descendant_count;--restored->next_citizen_id;
+        check(!valid_population(*restored),"partial creation cohort accepted");
+        restored=b::decode(bytes,w.seed,w.tick);
+        restored->descendants[19].genesis_generation_id=4;
+        check(!valid_population(*restored),"misassigned cohort member accepted");
+        restored=b::decode(bytes,w.seed,w.tick);
+        restored->tick=1;restored->descendants[19].birth_tick=1;
+        check(!valid_population(*restored),"mixed creation ticks accepted");
+        auto archived=w.descendants[0];archived.health=0;archived.thirst=100;
+        namespace history=storage::lab_full_history;
+        history::Segment segment{123,w.seed,0,{{archived,1,DeathCause::dehydration}}};
+        const auto history_bytes=history::encode(segment);
+        const auto decoded=history::decode(history_bytes,123);
+        check(history::encode(decoded)==history_bytes&&
+              decoded.records[0].citizen.genesis_generation_id==3&&
+              decoded.records[0].citizen.birth_tick==0,"tick-zero origin lost in archive");
+        auto wrong=bytes;wrong[4]=3; // legacy schema, recompute CRC
+        const auto crc=storage::crc32(wrong,wrong.size()-4);
+        for(unsigned i=0;i<4;++i)wrong[wrong.size()-4+i]=static_cast<std::uint8_t>(crc>>(8*i));
+        bool rejected=false;
+        try{(void)b::decode(wrong,w.seed,w.tick);}catch(const std::exception&){rejected=true;}
+        check(rejected,"legacy schema accepted despite valid CRC");
         Citizen child{};child.id=23;child.parent1=3;child.parent2=4;child.birth_tick=gestation_ticks;
         const auto lookup=[&](std::uint64_t id){return PersonRecord{live_citizen(w,id),false,0};};
         check(valid_genealogy(child,child.birth_tick,24,lookup),"created adults cannot be biological parents");

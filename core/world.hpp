@@ -207,7 +207,8 @@ inline bool founder_created([[maybe_unused]] const Citizen& c) noexcept {
 }
 inline bool valid_origin([[maybe_unused]] const Citizen& c) noexcept {
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
-    if(!founder_created(c))return c.initial_age_years==0;
+    if(!founder_created(c))return c.initial_age_years==0&&
+        (c.id<3||c.parent1!=1||c.parent2!=2);
     return c.id>=3&&c.parent1==1&&c.parent2==2&&
         c.genesis_generation_id>=3&&c.genesis_generation_id<=c.id&&
         c.id-c.genesis_generation_id<genesis_cohort_size&&

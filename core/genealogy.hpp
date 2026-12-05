@@ -8,6 +8,31 @@ struct PersonRecord {
     bool dead{};
     std::uint64_t death_tick{};
 };
+// Full checkpoint boundary: every creation cohort has exactly twenty
+// contiguous identities with the same origin and arrival tick. Lookup may
+// return a borrowed disk scratch record; copy keys before the next lookup.
+template<class Lookup> inline bool valid_genesis_group(
+    const Citizen& c,[[maybe_unused]] std::uint64_t next_id,
+    [[maybe_unused]] const Lookup& lookup) {
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    if(!founder_created(c))return c.parent1!=1||c.parent2!=2;
+    if(!valid_origin(c))return false;
+    const auto first=c.genesis_generation_id,tick=c.birth_tick,id=c.id;
+    if(first>=next_id||next_id-first<genesis_cohort_size||
+       (first==3)!=(tick==0))return false;
+    const auto matches=[&](std::uint64_t member){
+        const auto p=lookup(member);
+        return p.person&&p.person->id==member&&valid_origin(*p.person)&&
+            p.person->genesis_generation_id==first&&p.person->birth_tick==tick;
+    };
+    if(id!=first)return matches(first);
+    for(unsigned i=0;i<genesis_cohort_size;++i)
+        if(!matches(first+i))return false;
+#else
+    (void)c;
+#endif
+    return true;
+}
 template<class Lookup> inline bool valid_genealogy(const Citizen& c,std::uint64_t observed_tick,
                                     std::uint64_t next_id,const Lookup& lookup) {
     auto parent_valid=[&](std::uint64_t id) {
