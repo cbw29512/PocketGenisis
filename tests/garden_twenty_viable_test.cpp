@@ -10,6 +10,8 @@ static void check(bool condition,const char* message){
 int main(){
     try{
         static_assert(garden::observing_descendants==20);
+        static_assert(garden::sanctuary_columns==1&&garden::sanctuary_rows==1,
+                      "Eden must remain exactly one tile");
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(1),"world creation failed");
         constexpr auto cadence=discovery::normal_cadence;
@@ -32,6 +34,17 @@ int main(){
               "Garden did not stop at twenty protected future adults");
         check(s.world.pregnancy_count==0,"unneeded pregnancy at target");
         check(integrated::valid(s),"twenty-mortal state failed validation");
+        const auto& eden=s.garden.sanctuary;
+        check(eden.columns==1&&eden.rows==1,"Eden footprint changed with occupancy");
+        std::size_t occupants=0;
+        for(const auto& f:s.world.founders)
+            occupants+=f.health&&founder_policy::contains(eden,f.x,f.y);
+        for(std::size_t i=0;i<s.world.descendant_count;++i){
+            const auto& c=s.world.descendants[i];
+            occupants+=c.health&&founder_policy::contains(eden,c.x,c.y);
+            check(c.hunger==0&&c.thirst==0,"protected Eden child has unmet needs");
+        }
+        check(occupants==22,"one-tile Eden must hold both founders and twenty mortal children");
         // Advance through an additional founder scheduling opportunity.
         const auto next=s.world.tick+1200;
         while(sim->state().world.tick<next)

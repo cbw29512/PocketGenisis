@@ -12,3 +12,6 @@ The GitHub Actions matrix creates fresh disposable directories, records compile 
 
 ## Remaining P0 work
 Contextual reproductive motivation still needs actual safety and reachable-resource projections, canonical mortality cause expansion, scalable technology knowledge storage. Personality changes beyond parenthood and physical transport remain unactivated. Documentation must resolve older assumptions using latest owner-approved constraints, not invent new pacing or a global population target.
+
+## Owner clarification — December 5, 2026
+Eden is permanently exactly one valid land tile. Both original immortal Founders and twenty mortal residents can occupy it together. Twenty viable mortals is the existing replenishment threshold, not a tile occupancy or global population cap. No footprint expansion, displacement, or artificial births to fill the tile. Preserve sanctuary abundance, founder exclusions, one-way departure and permanent identity. The divergent 3×3 demographic experiment is incompatible; port its compatible demographic mechanics without changing Eden geometry. The real founding-cohort regression explicitly checks 22 living occupants on the single tile and protected children's hunger/thirst meters. This clarification does not change the default runtime geometry.
