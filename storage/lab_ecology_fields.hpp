@@ -49,6 +49,9 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& lot:hides.lots){io.field(lot.expires);io.field(lot.tile);io.field(lot.units);}
     io.field(hides.count);io.field(hides.produced);io.field(hides.spoiled);
     io.field(hides.discarded);io.field(hides.fault);
+    for(auto& lot:hides.prepared){io.field(lot.tile);io.field(lot.units);}
+    io.field(hides.prepared_count);io.field(hides.converted);io.field(hides.water_used);
+    io.field(hides.stone_used);io.field(hides.work_used);
 #endif
     io.field(s.wild.forage_grown);io.field(s.wild.forage_cleared);
     for(auto& c:s.fish.cells){io.field(c.habitat);io.field(c.fish);io.field(c.forage);}

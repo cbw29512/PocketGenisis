@@ -12,7 +12,7 @@ struct Context {
 };
 inline constexpr std::uint32_t magic=0x43454750; // PGEC
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
-inline constexpr std::uint16_t version=2,rules=3;
+inline constexpr std::uint16_t version=3,rules=4;
 #else
 inline constexpr std::uint16_t version=1,rules=2;
 #endif
