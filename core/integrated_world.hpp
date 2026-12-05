@@ -72,6 +72,9 @@ inline Rules persistable_laws(std::uint64_t cadence) noexcept {
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT
     laws.mechanic_bits|=std::uint64_t{1}<<13;
 #endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<14;
+#endif
     return laws;
 }
 // Zero is the explicit legacy decoder sentinel. A populated record must
@@ -373,6 +376,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #endif
 #ifdef PG_SETTLED_FOUNDER_PROBE
              ,&s.residences
+#endif
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+             ,ExistingOldAge{},&s.garden.sanctuary
 #endif
              )) {
             sim.ready_=false;

@@ -2,6 +2,7 @@
 #include "survival.hpp"
 #include "lifecycle.hpp"
 #include "mortality.hpp"
+#include "founder_policy.hpp"
 
 namespace genesis {
 struct Production {
@@ -38,9 +39,13 @@ inline void renew_natural_stocks(World& w,Production& produced,const Renewal& re
     constexpr unsigned food[]={2,2,1,0};
     constexpr unsigned water[]={3,1,2,2};
     constexpr unsigned wood[]={1,1,0,0};
-    const auto s=season(w);
-    for(std::size_t i=0;i<w.tiles.size();++i) {
-        renew_tile(w.tiles[i],produced,i,w.tick,food[s],water[s],wood[s],renewal);
+    const auto global=season(w);
+    // Calculate the local season once per row, preserving row-major order.
+    for(unsigned row=0;row<height;++row) {
+        const auto s=calendar::simulation_from_global(global,row,height);
+        const auto end=std::size_t(row+1)*width;
+        for(std::size_t i=std::size_t(row)*width;i<end;++i)
+            renew_tile(w.tiles[i],produced,i,w.tick,food[s],water[s],wood[s],renewal);
     }
 }
 // Optional observation only: phase boundaries are not saved state or rules.
@@ -56,9 +61,10 @@ template<class Validate,class Observe,class Work=NoDiscretionaryWork,
 inline bool step_world_observed(World& w,Production& produced,const Validate& validate,
                                 const Observe& observe,const Work& work={},const Food& reserve_food={},
                                 const Recovery& recovery={},const Renewal& renewal={},
-                                const OldAge& old_age={},const ParentAdmission& admit={},bool protect_watchers=false) noexcept {
+                                const OldAge& old_age={},const ParentAdmission& admit={},bool protect_watchers=false,
+                                const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     produced={};
-    if(!step_survival_checked(w,validate,work,reserve_food,protect_watchers)) return false;
+    if(!step_survival_checked(w,validate,work,reserve_food,protect_watchers,sanctuary)) return false;
     observe(TickPhase::survival);
     advance_diseases(w,protect_watchers);
     observe(TickPhase::disease);

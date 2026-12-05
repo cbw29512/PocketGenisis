@@ -1,5 +1,8 @@
 #pragma once
 #include <cstdint>
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "family_eligibility.hpp"
+#endif
 namespace genesis::annual_family {
 // Transient host-only observation of an actual decision. Never a saved
 // timer, a duplicate draw, or a new source of authoritative state.
@@ -9,6 +12,18 @@ struct RollEvidence {
     bool success{},founder_bridge{};
 };
 using RollSink=void(*)(void*,const RollEvidence&) noexcept;
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+struct RejectionEvidence {
+    std::uint64_t tick{},year{},initiator{};
+    family_rules::Rejection reason{};
+};
+using RejectionSink=void(*)(void*,const RejectionEvidence&) noexcept;
+inline RejectionSink rejection_sink=nullptr;
+inline void* rejection_context=nullptr;
+inline void observe_rejection(const RejectionEvidence& e) noexcept {
+    if(rejection_sink)rejection_sink(rejection_context,e);
+}
+#endif
 inline RollSink roll_sink=nullptr;
 inline void* roll_context=nullptr;
 inline void observe_roll(const RollEvidence& e) noexcept {

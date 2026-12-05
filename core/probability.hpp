@@ -39,12 +39,20 @@ constexpr unsigned workforce_bonus_percent(std::uint32_t contributors) noexcept 
     while (n > 1) { n >>= 1; ++bonus; }
     return bonus;
 }
+// Population is a pool of potential contributors, not additional paid labor.
+// Reuse the larger of the two logarithmic bonuses to avoid counting a paid
+// researcher twice. A zero population input preserves the legacy rule.
+inline constexpr unsigned population_policy_version=1;
+constexpr unsigned research_scale_bonus(std::uint32_t workers,std::uint32_t population) noexcept {
+    return workforce_bonus_percent(workers>population?workers:population);
+}
 struct ResearchInput {
     BasisPoints base_chance{};
     BasisPoints relevant_modifier{};
     std::uint32_t equivalent_contributors{};
     bool prerequisites_met{};
     bool work_paid{};
+    std::uint32_t eligible_population{};
 };
 constexpr std::uint32_t annual_research_threshold(ResearchInput input) noexcept {
     if (!input.prerequisites_met || !input.work_paid ||
@@ -53,7 +61,7 @@ constexpr std::uint32_t annual_research_threshold(ResearchInput input) noexcept 
     const auto adjusted = std::int64_t(input.base_chance) + input.relevant_modifier;
     if (adjusted <= 0) return 0;
     const auto weighted = adjusted *
-        (100 + workforce_bonus_percent(input.equivalent_contributors)) / 100;
+        (100 + research_scale_bonus(input.equivalent_contributors,input.eligible_population)) / 100;
     return research_threshold(weighted >= full ? full : BasisPoints(weighted));
 }
 } // namespace genesis::probability

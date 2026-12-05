@@ -1,5 +1,6 @@
 #pragma once
 #include "rng.hpp"
+#include "season_calendar.hpp"
 #if defined(PG_INHERITED_ENDURANCE_PROBE) || defined(PG_INHERITED_PERCEPTION_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE) || defined(PG_INHERITED_STRENGTH_PROBE) || defined(PG_INHERITED_INTELLIGENCE_PROBE)
 #include "inherited_capability.hpp"
 #endif
@@ -10,8 +11,9 @@
 #include <limits>
 
 namespace genesis {
+namespace founder_policy { struct Sanctuary; }
 inline constexpr std::uint16_t width = 100, height = 60;
-inline constexpr std::uint64_t ticks_per_year = 43200; // 1 tick/real second
+inline constexpr std::uint64_t ticks_per_year = calendar::year_ticks; // 1 tick/real second
 #ifdef PG_PHYSICAL_SURFACE_PROBE
 enum class Surface : std::uint8_t { land,river,lake,ocean };
 inline constexpr std::uint16_t physical_surface_rules_id=1;
@@ -111,6 +113,10 @@ struct Citizen {
 #endif
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
     std::uint8_t reproductive_drive{};
+#endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    // Absolute tick of the last actual initiation draw; follows the identity.
+    std::uint64_t last_conception_tick{};
 #endif
 #ifdef PG_MORTAL_FARMING_PROBE
     // Observed plant/tend/harvest lessons; no inherited or global knowledge.
@@ -235,6 +241,8 @@ struct World {
     __attribute__((noinline)) World() noexcept {}
 #endif
     std::uint64_t seed{}, tick{};
+    // Borrowed only during a movement transaction; never serialized.
+    const founder_policy::Sanctuary* movement_sanctuary{};
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     std::uint8_t sea_level{};
     std::uint16_t surface_rules{};
@@ -338,6 +346,6 @@ inline bool advance_clock(World& w) noexcept {
     return true;
 }
 inline unsigned season(const World& w) noexcept {
-    return static_cast<unsigned>((w.tick % ticks_per_year) / (ticks_per_year / 4));
+    return calendar::global_season(w.tick);
 }
 } // namespace genesis

@@ -149,7 +149,7 @@ inline void renew_tile(Tile& t,Production& p,std::size_t i,std::uint64_t tick,
     const auto incoming=food_growth(water,regional_weather::modify(supply.recharge_percent,conditions.water),tick,i,water_percent);
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     const auto evaporation_percent=annual.summer_evaporation!=100&&
-        (tick%ticks_per_year)/(ticks_per_year/4)==1?annual.summer_evaporation:100u;
+        calendar::simulation_season(tick,i/width,height)==1?annual.summer_evaporation:100u;
     const auto evaporate=food_growth(1,100u-std::min(100u,conditions.water),tick,i,evaporation_percent);
 #else
     const auto evaporate=growth(1,100u-std::min(100u,conditions.water),tick,i);
