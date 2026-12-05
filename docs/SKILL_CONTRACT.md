@@ -50,3 +50,7 @@ versioned active/archive codec and migration/replay, capacity/PSRAM,
 power-cut and soak tests, observer UI, and staged device rollout. No
 claim of production until all selected release gates pass. Existing
 firmware and old save unchanged; experimental flags refuse persistence.
+
+
+## Planned military service skills
+Military roles use distinct learned skills and persistent service rank, not automatic expertise from an occupation name. Warrior/infantry training, mounted service, protected service, specialist equipment operation, vehicle operation, logistics, military care and leadership are planned skill exposures. Training spends real duty time and equipment/supplies; do not credit civilian XP or productivity for the same action. Reuse the common skill and mentorship contract; no new enabled skill IDs until actual actions and persistence are qualified. Rank is separate from the ordinary 0–5 skill/technology levels. See MILITARY_ECONOMY_CONTRACT.md.

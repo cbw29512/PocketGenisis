@@ -1,8 +1,9 @@
 #define PG_LAB_HARVEST_EVIDENCE
 #define PG_LAB_RAW_HIDE_EXPERIMENT
 #include "../tools/lab_full_profile.hpp"
-#include "../storage/lab_ecology_component.hpp"
+// Establish all integrated layout flags before the ecology codec.
 #include "../core/integrated_world.hpp"
+#include "../storage/lab_ecology_component.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
