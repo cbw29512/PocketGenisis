@@ -48,11 +48,15 @@ struct Cache {
     void refresh(std::uint64_t tick) const noexcept {
         const auto e=tick/interval;
         if(epoch==e) return;
-        const auto s=unsigned((tick%ticks_per_year)/(ticks_per_year/4));
+        const auto global=calendar::global_season(tick);
         Rng weather{seed^0x5745415448455231ULL^e};
-        for(auto& k:regions) {
+        for(unsigned index=0;index<regions.size();++index) {
+            // Region center selects the hemisphere. Draw order is unchanged.
+            const unsigned center=(index/columns)*region_size+region_size/2;
+            const auto row=center<height?center:height-1;
+            const auto local=calendar::simulation_from_global(global,row,height);
             std::uint32_t roll{};weather.bounded(100,roll);
-            k=classify(roll,s);
+            regions[index]=classify(roll,local);
         }
         epoch=e;
     }
