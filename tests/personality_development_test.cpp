@@ -27,12 +27,30 @@ int main(){
         event.experience=d::Experience::wildlife_survival;
         for(unsigned significance=1;significance<=100;++significance){
             event.significance=significance;
-            const int maximum=1+int((significance-1)/34);
+            const int maximum=1+int((significance-1)*3/100);
             check(d::resolve(state,event,70).requested_delta==-1&&
                   d::resolve(state,event,79).requested_delta==-maximum&&
                   d::resolve(state,event,80).requested_delta==1&&
                   d::resolve(state,event,89).requested_delta==maximum,"dice magnitude bounds");
         }
+        event.significance=100;
+        for(unsigned tier=0;tier<3;++tier){
+            event.impact=static_cast<d::Impact>(tier);
+            const auto rules=d::policy(event.impact);
+            unsigned unchanged=0,up=0,down=0,largest=0;
+            for(unsigned roll=0;roll<100;++roll){
+                const auto receipt=d::resolve(state,event,roll);
+                check(receipt.valid,"valid impact tier");
+                const auto n=receipt.applied_delta;
+                unchanged+=n==0;up+=n>0;down+=n<0;
+                largest=std::max(largest,unsigned(n<0?-n:n));
+            }
+            check(unchanged==rules.unchanged&&up==down&&largest==rules.cap,
+                  "impact tier distribution and magnitude");
+        }
+        event.impact=static_cast<d::Impact>(99);
+        check(!d::resolve(state,event,80).valid,"invalid impact tier");
+        event.impact=d::Impact::personal;
         event.significance=70;
         auto cautious=state,bold=state;
         check(d::advance(cautious,event,79).applied_delta==-3,"caution");
