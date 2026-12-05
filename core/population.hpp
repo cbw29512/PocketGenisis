@@ -26,8 +26,9 @@
 namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
-    if(c.last_conception_tick&&(c.id<3||c.last_conception_tick<c.birth_tick||
-       c.last_conception_tick-c.birth_tick<18*ticks_per_year||c.last_conception_tick%600))return false;
+    if(c.nutrition_condition>100)return false;
+    if(c.last_reproductive_draw_tick&&(c.id<3||c.last_reproductive_draw_tick<c.birth_tick||
+       c.last_reproductive_draw_tick-c.birth_tick<18*ticks_per_year||c.last_reproductive_draw_tick%600))return false;
 #endif
     if(c.x>=width || c.y>=height || c.hunger>100 || c.thirst>100 || c.health>100 ||
 #ifdef PG_FATIGUE_PROBE
@@ -161,7 +162,7 @@ inline bool valid_population(const World& w) noexcept {
         if(c.id<3||c.id>=w.next_citizen_id||!valid_pair(c.parent1,c.parent2)||
            c.parent2>=c.id||c.birth_tick==0||c.birth_tick>w.tick||
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
-           c.last_conception_tick>w.tick||
+           c.last_reproductive_draw_tick>w.tick||
 #endif
            c.lifespan_years<60||c.lifespan_years>80||!valid_agent(c)) return false;
         auto& slot=index[static_cast<std::size_t>(c.id-3)];

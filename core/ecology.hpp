@@ -56,9 +56,10 @@ template<class Validate,class Observe,class Work=NoDiscretionaryWork,
 inline bool step_world_observed(World& w,Production& produced,const Validate& validate,
                                 const Observe& observe,const Work& work={},const Food& reserve_food={},
                                 const Recovery& recovery={},const Renewal& renewal={},
-                                const OldAge& old_age={},const ParentAdmission& admit={},bool protect_watchers=false) noexcept {
+                                const OldAge& old_age={},const ParentAdmission& admit={},bool protect_watchers=false,
+                                const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     produced={};
-    if(!step_survival_checked(w,validate,work,reserve_food,protect_watchers)) return false;
+    if(!step_survival_checked(w,validate,work,reserve_food,protect_watchers,sanctuary)) return false;
     observe(TickPhase::survival);
     advance_diseases(w,protect_watchers);
     observe(TickPhase::disease);

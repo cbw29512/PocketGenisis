@@ -3,6 +3,9 @@
 #include "founder_policy.hpp"
 #include "crowding.hpp"
 #include "spatial_lookup.hpp"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "age_nutrition.hpp"
+#endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
 #include "annual_world_policy.hpp"
 #endif
@@ -131,7 +134,11 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
             if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
             if(d.illness) {
                 const int floor=i<2?1:0;
-                c.health=static_cast<std::uint8_t>(std::max(floor,int(c.health)-int(stressed_disease_damage(rule.damage,c.hunger,c.thirst))));
+                auto damage=stressed_disease_damage(rule.damage,c.hunger,c.thirst);
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+                damage=nutrition::disease_damage(damage,c.nutrition_condition);
+#endif
+                c.health=static_cast<std::uint8_t>(std::max(floor,int(c.health)-int(damage)));
                 // Preserve infection provenance at a fatal pulse.
                 if(!c.health) {
 #ifdef PG_LAB_DISEASE_EVIDENCE
@@ -159,7 +166,12 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
                 if(contacts) {
                     const auto neighbors=alive.nearby(c,1)-1;
                     if(observed_disease_roll(w,crowded_exposure(exposure_risk(contacts,d.resistance),neighbors),
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+                                             DiseaseRollKind::contact_exposure,k,c.id,
+                                             exposure_percent*nutrition::disease_modifier_percent(c.nutrition_condition)/100u)) {
+#else
                                              DiseaseRollKind::contact_exposure,k,c.id,exposure_percent)) {
+#endif
                         d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                         observe_disease(w,c,k,DiseaseEventKind::transmission,contacts);
@@ -185,7 +197,12 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
                     DiseaseRollKind::introduction_exposure,0,false,skip});
 #endif
             if(!protected_target&&c.health&&!d.immunity&&!d.illness&&observed_disease_roll(w,exposure_risk(1,d.resistance),
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+                  DiseaseRollKind::introduction_exposure,k,c.id,
+                  exposure_percent*nutrition::disease_modifier_percent(c.nutrition_condition)/100u)) {
+#else
                   DiseaseRollKind::introduction_exposure,k,c.id,exposure_percent)) {
+#endif
                 d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                 observe_disease(w,c,k,DiseaseEventKind::introduction);

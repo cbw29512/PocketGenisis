@@ -53,3 +53,4 @@ bash lab/test_full_engine_year_resume.sh "$build_dir/lab-family-window"
 
 # Validate the read-only experimental observatory export and building history.
 python3 -m unittest discover -s lab -p 'test_observatory*.py'
+python3 -m unittest discover -s lab -p 'test_demographic_calibration.py'

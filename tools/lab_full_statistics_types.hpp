@@ -20,6 +20,11 @@ struct YearRow {
     std::uint64_t external_archive_count{},resident_archive_count{};
     std::uint64_t starvation{},dehydration{},old_age{},childbirth{},disease{},parental_childbirth{};
     std::uint64_t infants{},children{},adolescents{},adults{},elders{};
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    std::uint64_t nutrition_count{},nutrition_sum{},nutrition_mean{};
+    std::uint64_t nutrition_p10{},nutrition_median{},nutrition_p90{};
+    std::uint64_t nutrition_under70{},nutrition_under40{},nutrition_under20{};
+#endif
     std::uint64_t active_remaining{},history_remaining{},gestation_remaining{};
     std::uint64_t food{},water{},wood{},stone{},wildlife{},fish{};
     std::uint64_t discoveries{},research_attempts{},research_successes{};

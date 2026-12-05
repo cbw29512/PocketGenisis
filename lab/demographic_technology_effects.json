@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "status": "design_only",
+  "rule": "No calendar-era switches and no global effect from a discovery alone. Apply effects only when the community has locally retained, operational capability and measurable exposure.",
+  "evidence_basis": [
+    "lab/demographic_reference.json"
+  ],
+  "effects": [
+    {
+      "technology_id": "farming",
+      "pathways": {
+        "family_motivation": "positive_direction_possible_through_household_labor_value_and_food_surplus",
+        "food_security": "positive_if_harvests_succeed",
+        "child_survival": "context_dependent",
+        "infection_exposure": "negative_direction_possible_through_settlement_density"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "granaries",
+      "pathways": {
+        "food_security": "positive_through_interseasonal_buffer",
+        "nutrition": "positive_if_stores_are_accessible_and_not_spoiled",
+        "infection_exposure": "possible_food_contamination_cost"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "food_storage",
+      "pathways": {
+        "food_security": "positive_through_buffering",
+        "nutrition": "positive_if_storage_preserves_edible_food",
+        "foodborne_risk": "possible_spoilage_cost"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "cooking",
+      "pathways": {
+        "food_safety": "positive_direction",
+        "nutrition": "potentially_positive_through_food_processing",
+        "fuel_and_labor_cost": "negative_direction"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "water_boiling",
+      "pathways": {
+        "waterborne_infection": "negative_direction",
+        "fuel_and_labor_cost": "negative_direction"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "waste_separation",
+      "pathways": {
+        "infection_exposure": "negative_direction"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "drainage",
+      "pathways": {
+        "infection_exposure": "negative_direction_if_standing_water_or_waste_is_reduced"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "water_distribution",
+      "pathways": {
+        "safe_water_access": "positive_direction",
+        "waterborne_infection": "negative_direction_if_quality_is_maintained"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "sewage_treatment",
+      "pathways": {
+        "infection_exposure": "negative_direction"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "medical_observation",
+      "pathways": {
+        "maternal_and_child_health": "potentially_positive_through_better_detection"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "germ_theory",
+      "pathways": {
+        "infection_exposure": "negative_direction_when_applied"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "sterilization",
+      "pathways": {
+        "infection_exposure": "negative_direction_in_clinical_and_birth_care"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "vaccination",
+      "pathways": {
+        "vaccine_preventable_disease_mortality": "negative_direction"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "antimicrobials",
+      "pathways": {
+        "treatable_infection_case_fatality": "negative_direction"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "schools",
+      "pathways": {
+        "education_and_career_opportunity": "positive_direction",
+        "reproductive_motivation": "negative_direction_possible_through_opportunity_cost_and_delayed_family_formation"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "libraries",
+      "pathways": {
+        "education_and_career_opportunity": "positive_direction",
+        "reproductive_motivation": "indirect_negative_direction_possible"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "writing",
+      "pathways": {
+        "education_and_specialization": "positive_direction",
+        "reproductive_motivation": "indirect_context_dependent"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "factories",
+      "pathways": {
+        "productivity_and_wage_opportunities": "positive_direction",
+        "reproductive_motivation": "negative_direction_possible_through_opportunity_cost",
+        "pollution_and_workplace_hazards": "negative_health_direction"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "automation",
+      "pathways": {
+        "productivity_and_career_specialization": "positive_direction",
+        "child_labor_value": "negative_direction_possible",
+        "reproductive_motivation": "context_dependent"
+      },
+      "runtime_coefficients": null
+    },
+    {
+      "technology_id": "artificial_intelligence",
+      "pathways": {
+        "productivity_and_specialization": "positive_direction",
+        "career_opportunity_cost": "context_dependent",
+        "reproductive_motivation": "context_dependent"
+      },
+      "runtime_coefficients": null
+    }
+  ],
+  "constraints": [
+    "Agriculture is not a universal fertility bonus or universal health penalty; local food security and infectious exposure determine the net outcome.",
+    "Improved medicine and sanitation reduce mortality; they do not automatically reduce biological fertility.",
+    "Education, careers and economic specialization can change reproductive motivation, not the age-health biological fertility curve.",
+    "A technology level must be retained and operational in the affected community before its demographic pathway can apply.",
+    "Do not assign numerical coefficients until the technology runtime contract is qualified and matched experiments can measure each pathway."
+  ]
+}

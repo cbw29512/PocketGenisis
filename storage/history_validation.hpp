@@ -26,7 +26,7 @@ inline bool validate_resident(const World& w,const Index& index,ResidentDeaths& 
         return c.id>=3&&c.id<w.next_citizen_id&&valid_pair(c.parent1,c.parent2)&&c.parent2<c.id&&
                c.birth_tick&&c.birth_tick<=w.tick&&
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
-               c.last_conception_tick<=w.tick&&
+               c.last_reproductive_draw_tick<=w.tick&&
 #endif
                c.lifespan_years>=60&&c.lifespan_years<=80&&valid_agent(c);
     };

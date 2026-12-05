@@ -3,10 +3,10 @@
 #include "land_movement.hpp"
 
 namespace genesis::garden {
-inline constexpr std::uint16_t sanctuary_columns=1,sanctuary_rows=1;
+inline constexpr std::uint16_t sanctuary_columns=3,sanctuary_rows=3;
 // Minimum reproductive future, not a carrying capacity or instant birth grant.
 inline constexpr std::size_t observing_descendants=20;
-inline constexpr std::uint16_t population_rules_version=2;
+inline constexpr std::uint16_t population_rules_version=3;
 inline constexpr std::uint64_t adulthood_age_ticks=18*ticks_per_year;
 inline constexpr std::size_t pending_child_capacity=
     static_cast<std::size_t>((adulthood_age_ticks+gestation_ticks-1)/gestation_ticks+2);
@@ -48,9 +48,23 @@ inline std::size_t pending_index(const State& state,std::uint64_t id) noexcept {
 }
 inline bool valid_geometry(const World& world,const State& state) noexcept {
     const auto& sanctuary=state.sanctuary;
-    return founder_policy::valid(sanctuary)&&
-        sanctuary.columns==sanctuary_columns&&sanctuary.rows==sanctuary_rows&&
-        land_walkable(world,sanctuary.x,sanctuary.y);
+    if(!founder_policy::valid(sanctuary)||sanctuary.columns!=sanctuary_columns||
+       sanctuary.rows!=sanctuary_rows)return false;
+    for(unsigned y=0;y<sanctuary.rows;++y)
+        for(unsigned x=0;x<sanctuary.columns;++x)
+            if(!land_walkable(world,int(sanctuary.x+x),int(sanctuary.y+y)))return false;
+    for(unsigned y=0;y<sanctuary.rows;++y)for(unsigned x=0;x<sanctuary.columns;++x) {
+        if(x&&x+1<sanctuary.columns&&y&&y+1<sanctuary.rows)continue;
+        const int inside_x=int(sanctuary.x+x),inside_y=int(sanctuary.y+y);
+        for(unsigned d=0;d<4;++d) {
+            const int nx=inside_x+exit_dx[d],ny=inside_y+exit_dy[d];
+            if(nx<0||nx>=width||ny<0||ny>=height)continue;
+            if(!founder_policy::contains(sanctuary,static_cast<std::uint16_t>(nx),
+                                         static_cast<std::uint16_t>(ny))&&
+               land_walkable(world,nx,ny))return true;
+        }
+    }
+    return false;
 }
 inline bool valid_before_tick(const World& world,const State& state) noexcept {
     if(!valid_geometry(world,state)||
@@ -119,22 +133,45 @@ inline bool valid_for_world(const World& world,const State& state) noexcept {
 
 inline bool initialize_integrated_sanctuary(World& world,State& state) noexcept {
     if(world.tick||!valid_population(world))return false;
-    for(std::size_t tile=0;tile<world.tiles.size();++tile) {
-        const int x=static_cast<int>(tile%width),y=static_cast<int>(tile/width);
-        if(!land_walkable(world,x,y))continue;
-        bool has_exit=false;
-        for(unsigned d=0;d<4;++d)
-            has_exit=has_exit||land_walkable(world,x+exit_dx[d],y+exit_dy[d]);
-        if(!has_exit)continue;
-        state=State{};
-        state.sanctuary={static_cast<std::uint16_t>(x),static_cast<std::uint16_t>(y),
-                         sanctuary_columns,sanctuary_rows,founder_policy::Phase::founding};
-        for(auto& founder:world.founders){founder.x=state.sanctuary.x;founder.y=state.sanctuary.y;}
-        auto& stock=world.tiles[tile];
-        stock.food=stock.water=stock.wood=stock.stone=0;
-        state.next_birth_id=world.next_citizen_id;
-        state.archive_count_seen=static_cast<std::uint32_t>(world.archive_count);
-        return valid_for_world(world,state);
+    for(int y=0;y<=int(height)-sanctuary_rows;++y) {
+        for(int x=0;x<=int(width)-sanctuary_columns;++x) {
+            founder_policy::Sanctuary candidate{static_cast<std::uint16_t>(x),
+                static_cast<std::uint16_t>(y),sanctuary_columns,sanctuary_rows,
+                founder_policy::Phase::founding};
+            bool all_land=true;
+            for(unsigned dy=0;dy<sanctuary_rows&&all_land;++dy)
+                for(unsigned dx=0;dx<sanctuary_columns;++dx)
+                    if(!land_walkable(world,x+int(dx),y+int(dy))){all_land=false;break;}
+            if(!all_land)continue;
+            bool has_exit=false;std::uint16_t founder_x{},founder_y{};
+            for(unsigned dy=0;dy<sanctuary_rows&&!has_exit;++dy)
+                for(unsigned dx=0;dx<sanctuary_columns&&!has_exit;++dx) {
+                    if(dx&&dx+1<sanctuary_columns&&dy&&dy+1<sanctuary_rows)continue;
+                    const int inside_x=x+int(dx),inside_y=y+int(dy);
+                    for(unsigned d=0;d<4&&!has_exit;++d) {
+                        const int nx=inside_x+exit_dx[d],ny=inside_y+exit_dy[d];
+                        if(nx<0||nx>=width||ny<0||ny>=height)continue;
+                        if(!founder_policy::contains(candidate,static_cast<std::uint16_t>(nx),
+                                                     static_cast<std::uint16_t>(ny))&&
+                           land_walkable(world,nx,ny)) {
+                            founder_x=static_cast<std::uint16_t>(inside_x);
+                            founder_y=static_cast<std::uint16_t>(inside_y);
+                            has_exit=true;
+                        }
+                    }
+                }
+            if(!has_exit)continue;
+            state=State{};state.sanctuary=candidate;
+            for(auto& founder:world.founders){founder.x=founder_x;founder.y=founder_y;}
+            for(unsigned dy=0;dy<sanctuary_rows;++dy)
+                for(unsigned dx=0;dx<sanctuary_columns;++dx) {
+                    auto& stock=world.tiles[std::size_t(y+int(dy))*width+std::size_t(x+int(dx))];
+                    stock.food=stock.water=stock.wood=stock.stone=0;
+                }
+            state.next_birth_id=world.next_citizen_id;
+            state.archive_count_seen=static_cast<std::uint32_t>(world.archive_count);
+            return valid_for_world(world,state);
+        }
     }
     return false;
 }

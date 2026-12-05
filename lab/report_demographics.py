@@ -124,6 +124,16 @@ def report(path, config):
               "oldest_living_mortal_age": None, "individual_status": "unavailable",
               "longevity_statistics": None, "age_mortality_exposure": None,
               "instability_statistics": instability_summary(complete_rows(path), end, year)}
+    # The opt-in demographic profile exports the live nutritional
+    # distribution. Older runs correctly report this as unavailable.
+    nutrition_columns = ("nutrition_count", "nutrition_mean", "nutrition_p10",
+                         "nutrition_median", "nutrition_p90", "nutrition_under70",
+                         "nutrition_under40", "nutrition_under20")
+    result["nutrition"] = (
+        {key: int(row[key]) for key in nutrition_columns}
+        if all(key in row and row[key] != "" for key in nutrition_columns)
+        else None
+    )
     # Older runs lack this sidecar. Unknown is not a zero technology benefit.
     rules = path.with_suffix(".longevity-rules.json")
     result["compiled_longevity_rules"] = None
