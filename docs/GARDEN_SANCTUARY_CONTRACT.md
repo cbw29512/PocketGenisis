@@ -91,3 +91,8 @@ Population rules version 4: after dependent movement, reapply needs protection t
 ## One-way sanctuary boundary (population rules 5)
 
 Eden admits no ordinary inward movement from outside. Initial placement and legitimate births inside are not movement; any infant already in the footprint receives abundance regardless of parentage. After a Pixel leaves, it cannot re-enter through ordinary travel, pathfinding or dependent following. Founder offspring still depart at adulthood; the full checkpoint validator continues to reject adult Founder offspring inside Eden. The movement transaction borrows the canonical footprint and releases it at scope exit, with no new saved occupancy or departed-person list. The standalone Garden uses legal movement rather than teleporting coordinates and rejects displaced protected children instead of silently placing them back. This replaces the earlier entering-infant regression: outside infants cannot enter to acquire abundance.
+
+
+### Dependent transport boundary
+
+Infant care transport is treated as movement and must pass the same one-way footprint gate as walking. A caregiver already inside Eden cannot carry an outside infant into the sanctuary through a direct coordinate assignment. An infant already inside may still be carried outward; the movement rule blocks only outside-to-inside transitions. Both portable-resource and exploration care paths use the shared transport primitive.

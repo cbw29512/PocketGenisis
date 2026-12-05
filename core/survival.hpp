@@ -127,16 +127,16 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
         if(!target.found&&(water_needed?dependent->hunger:dependent->thirst)>=12)
             target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f,true);
         if(target.found&&move_toward(w,f,target.x,target.y)){
-            // One adjacent transport step, no teleport or extra consumption.
-            dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
+            // The dependent follows only if this transport step respects
+            // the same sanctuary boundary as ordinary movement.
+            (void)transport_dependent(w,*dependent,f);
             return;
         }
 #ifdef PG_SCARCITY_EXPLORATION_PROBE
         // No perceived supply: search unfamiliar terrain together.
         const auto step=scarcity::explore(w,f);
-        if(step.found&&move_toward(w,f,step.x,step.y)){
-            dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
-        }
+        if(step.found&&move_toward(w,f,step.x,step.y))
+            (void)transport_dependent(w,*dependent,f);
 #endif
         // Without the experimental policy, remain available beside the infant.
         return;

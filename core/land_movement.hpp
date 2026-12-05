@@ -40,6 +40,18 @@ inline bool sanctuary_step_allowed(const World& w,int from_x,int from_y,
 // Bounded deterministic land pathfinding. It can detour around rivers and
 // lakes without ever occupying water; boat/swim transit remains a separate
 // fatigue-aware travel contract. The per-World scratch is not checkpoint data.
+inline bool transport_dependent(const World& world,Citizen& dependent,
+                                const Citizen& caregiver) noexcept {
+    // Care transport is a movement operation too; it must obey the same
+    // one-way sanctuary boundary as walking and pathfinding.
+    if(!land_walkable(world,caregiver.x,caregiver.y)||
+       !sanctuary_step_allowed(world,dependent.x,dependent.y,
+                               caregiver.x,caregiver.y))return false;
+    dependent.x=caregiver.x;
+    dependent.y=caregiver.y;
+    dependent.action=Action::move;
+    return true;
+}
 inline bool move_toward(const World& world,Citizen& citizen,int target_x,int target_y) noexcept {
     if(!land_walkable(world,citizen.x,citizen.y)||
        !land_walkable(world,target_x,target_y)||
