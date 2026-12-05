@@ -14,3 +14,8 @@ Polar: rows 0–2 and 57–59 (10%, 600 tiles); subpolar: rows 3–8 and 51–56
 ## Regional calendar integration — rules version 2
 
 The full Garden profile uses one calendar for weather, natural food/water/wood renewal, crop planting/tending, crop drought-loss evaluation, summer evaporation and the temperature observer. Northern summer is southern winter and vice versa. The region center determines drought season; existing 15% summer and 5% other-season drought probabilities and stable seeded draw order are preserved. Resource renewal uses local season once per row, with no additional traversal, RNG stream, timer or saved fields. Legacy non-Garden profiles retain the original global simulation season, preserving their replay contracts. The full checkpoint profile identity now includes the regional calendar rule version; old incompatible full checkpoints are rejected rather than silently migrated. This change does not invent temperature-dependent mortality or new crop hazard coefficients.
+
+
+## Regional weather tile bounds
+
+The weather cache is indexed only by validated world tile IDs. Out-of-range tile IDs return the neutral `normal` fallback and never index the fixed region array. The cache is still rebuilt from seed and tick; this guard changes neither valid-tile results nor RNG draw order.
