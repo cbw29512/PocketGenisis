@@ -83,3 +83,7 @@ The one-tile footprint and twenty-viable-mortal transition threshold are MVP pre
 ## Sanctuary climate projection
 
 The canonical footprint defines a local 22 C (220 tenths Celsius) eternal-spring microclimate, a provisional comfort value. It applies to the tile itself, regardless of occupant age or identity, latitude, elevation or calendar season. Adjacent tiles keep ordinary climate. The observer calls the shared read-only tile climate query; no new saved state, RNG draws, population scans or resource production. This projection does not yet alter authoritative temperature exposure, terrain generation or regional weather. Tests cover all four seasons, extreme elevations, adjacent tiles, disabled and invalid footprints.
+
+## Location-boundary audit
+
+Population rules version 4: after dependent movement, reapply needs protection to infants now physically inside Eden before mortality. The standalone Garden boundary no longer ejects unrelated infants solely because of parentage. Integrated research, construction, storage, and farm work reservations propagate the same optional sanctuary pointer; paused research must not reserve work or freeze outside economic work. Legacy profiles with no footprint retain their existing behavior. This is not a change to birth timing, fertility, climate exposure or research probability weights.

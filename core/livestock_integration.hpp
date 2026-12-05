@@ -33,9 +33,8 @@ struct Work : multi_field::Work {
 #ifdef PG_SETTLED_FOUNDER_PROBE
     const housing::State* residences{};
 #endif
-#ifdef PG_GARDEN_SANCTUARY_PROBE
-    const founder_policy::Sanctuary* sanctuary{};
-#endif
+    // Sanctuary pointer is inherited from multi_field::Work, so nested
+    // storage/construction/research reservations share the same footprint.
     bool research_paused(const World& w) const noexcept {
 #ifdef PG_GARDEN_SANCTUARY_PROBE
         return discovery::economy_paused(research,&w,sanctuary);
@@ -47,7 +46,7 @@ struct Work : multi_field::Work {
     bool operator()(World& w,Citizen& c) const noexcept {
 #ifdef PG_BUILDING_UPKEEP_PROBE
         if(conditions&&upkeep&&!research_paused(w)&&construction::active(sites)<0&&
-           !storage::ReserveWork{research,sites,reserve,cadence}(w,c)&&
+           !storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)&&
            infrastructure::maintain(w,research,sites,*conditions,*upkeep,c))return true;
 #endif
 #ifdef PG_MANURE_PROBE
@@ -55,7 +54,7 @@ struct Work : multi_field::Work {
         // Keep storage, construction and research priority. A depleted
         // field can attract a fertilizer worker before another planting.
         if(!soil_worker&&!handler&&!chosen&&
-           !storage::ReserveWork{research,sites,reserve,cadence}(w,c)&&
+           !storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)&&
            !research_paused(w)&&construction::active(sites)<0) {
             manure::Task task{};
             if(manure::seek(w,research,sites,farms,animals.organic,c,task)) {

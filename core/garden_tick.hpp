@@ -39,7 +39,8 @@ inline void enforce_boundary(World& w,const founder_policy::Sanctuary& s) noexce
         auto& c=w.descendants[i];
         if(founder_policy::protected_child(c,w.tick)) {
             if(!founder_policy::contains(s,c.x,c.y)) {c.x=s.x;c.y=s.y;}
-        } else if(founder_policy::contains(s,c.x,c.y)) {
+        } else if(founder_policy::contains(s,c.x,c.y)&&
+                  life_stage(c,w.tick)!=LifeStage::infant) {
             c.x=s.columns;c.action=Action::move;
         }
     }

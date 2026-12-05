@@ -252,7 +252,13 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
     }
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&life_stage(c,w.tick)==LifeStage::infant) follow_parent(w,c);
+        if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&life_stage(c,w.tick)==LifeStage::infant) {
+            follow_parent(w,c);
+            // The destination, not the start-of-tick position, determines
+            // abundance before disease and mortality evaluate this tick.
+            if(founder_policy::protects_sanctuary_needs(w,c,sanctuary))
+                founder_policy::apply_sanctuary_abundance(c);
+        }
     }
     return advance_clock(w);
 }

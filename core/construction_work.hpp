@@ -7,6 +7,7 @@ struct ReserveWork {
     const discovery::State& research;
     const State& sites;
     std::uint64_t cadence;
+    const founder_policy::Sanctuary* sanctuary{};
     bool operator()(const World& w,const Citizen& c) const noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
         // Research and an admitted build share this citizen's one work action.
@@ -16,8 +17,8 @@ struct ReserveWork {
                 const auto& job=sites.sites[unsigned(k)];
                 return job.builder==c.id&&discovery::available(c)&&job.tile==location(c);
             }
-            if(discovery::ReserveWork{research,cadence}(w,c)) return true;
-            if(discovery::economy_paused(research)) return false;
+            if(discovery::ReserveWork{research,cadence,sanctuary}(w,c)) return true;
+            if(discovery::economy_paused(research,&w,sanctuary)) return false;
             if(!founder_policy::may_work(c,w.tick+1)||!discovery::available(c)||sites.pending_builder) return false;
             if(!discovery::holder_at(research,c.id)) return false;
 #ifdef PG_LIVESTOCK_PROBE
@@ -35,8 +36,8 @@ struct ReserveWork {
         const unsigned owner=static_cast<unsigned>(c.id-1);
         const auto k=active(sites);
         if(k>=0) return sites.sites[k].owner==owner&&sites.sites[k].tile==location(c);
-        if(discovery::ReserveWork{research,cadence}(w,c)) return true;
-        if(discovery::economy_paused(research)) return false;
+        if(discovery::ReserveWork{research,cadence,sanctuary}(w,c)) return true;
+        if(discovery::economy_paused(research,&w,sanctuary)) return false;
 #ifdef PG_LIVESTOCK_PROBE
         for(unsigned j=0;j<site_count;++j) if(can_resume_at(w,research,sites,owner,j,c)) return true;
 #endif

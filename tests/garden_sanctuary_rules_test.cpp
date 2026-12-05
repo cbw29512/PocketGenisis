@@ -121,6 +121,17 @@ int main(){
         check(world.archive_count==0&&world.descendants[0].health==100,
               "Protected infant suffered starvation/dehydration mortality");
 
+        // A dependent entering the sanctuary during parent-following must
+        // be protected immediately, before this tick's mortality evaluation.
+        auto& entering=world.descendants[1];
+        entering.x=1;entering.y=0;entering.action=Action::idle;
+        entering.parent1=1;entering.parent2=90;
+        entering.hunger=40;entering.thirst=40;
+        check(detail::step_survival_checked(world,valid,NoDiscretionaryWork{},
+                  NoReserveFood{},true,&sanctuary),"Eden entry tick failed");
+        check(entering.x==0&&entering.y==0&&entering.hunger==0&&entering.thirst==0,
+              "Infant entering Eden retained unmet needs");
+
         std::cout<<"PASS Eden location protection and resource conservation\n";
         return 0;
     }catch(const std::exception& e){

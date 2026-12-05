@@ -101,9 +101,10 @@ struct ReserveWork {
     const construction::State& sites;
     const State& reserve;
     std::uint64_t cadence;
+    const founder_policy::Sanctuary* sanctuary{};
     bool operator()(const World& w,const Citizen& c) const noexcept {
-        if(construction::ReserveWork{research,sites,cadence}(w,c)) return true;
-        if(discovery::economy_paused(research)||construction::active(sites)>=0) return false;
+        if(construction::ReserveWork{research,sites,cadence,sanctuary}(w,c)) return true;
+        if(discovery::economy_paused(research,&w,sanctuary)||construction::active(sites)>=0) return false;
         return can_deposit(w,sites,reserve,c)
 #ifdef PG_D1000_RESEARCH_PROBE
             &&discovery::actor_knows(research,c,discovery::food_storage)

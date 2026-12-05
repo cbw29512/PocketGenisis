@@ -1,5 +1,5 @@
 #define PG_GARDEN_SANCTUARY_PROBE
-#include "../core/discovery.hpp"
+#include "../core/construction_work.hpp"
 #include <iostream>
 #include <stdexcept>
 using namespace genesis;
@@ -40,6 +40,14 @@ int main(){
               "Founder research advanced or stalled out inside Eden");
         check(!d::economy_paused(state,&world,&sanctuary),
               "Paused Founder research froze the outside economy");
+        construction::State sites{};
+        world.tiles[0]=Tile{};
+        check(!d::ReserveWork{state,1,&sanctuary}(world,world.founders[owner]),
+              "Paused research reserved an Eden occupant's work");
+        // No building is admitted from this empty fixture; the important
+        // contract is that the nested policy does not reserve paused research.
+        check(!construction::ReserveWork{state,sites,1,&sanctuary}(world,world.founders[owner]),
+              "Construction policy reserved paused research inside Eden");
         world.founders[owner].x=1;
         ++world.tick;
         (void)d::advance(world,state,1,&sanctuary);
