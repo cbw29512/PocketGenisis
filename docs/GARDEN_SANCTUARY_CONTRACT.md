@@ -33,7 +33,7 @@ This is an integration of existing primitives, not a second simulation engine. D
 - Any infant physically inside the footprint receives the same food-and-water abundance, regardless of parentage. Protection is location-derived, not stored as an occupant list.
 - Ordinary reproduction admits mortals only.
 - Protected occupants do not accrue hunger or thirst, consume food or fresh water, request paid care for those needs, or accumulate starvation/dehydration exposure. The meters are reset to zero; no artificial tile stock, resource counter, or free-care transaction is created.
-- This is needs protection, not blanket immunity: non-infant mortals inside Eden retain ordinary survival and mortality. Infants outside Eden retain ordinary needs and care.
+- This is needs protection, not blanket immunity: other non-infant mortals inside Eden retain ordinary survival and mortality. Infants outside Eden retain ordinary needs and care. The existing Founder-born minor lifecycle protection remains separate.
 - No resident inside Eden may start or advance research, or receive archive or peer teaching. An experiment pauses while its researcher is inside and resumes after leaving; it is not abandoned merely for being in Eden. Outside the footprint, normal research and teaching rules apply.
 - Detect newly issued Pixel IDs using `next_birth_id`; register only actual living children of Founder IDs 1 and 2 in the bounded pending queue. Do not scan the entire population each tick.
 - On the first adult tick while still in the sanctuary, move the Pixel one legal land step outside the footprint using the existing movement primitive, then remove its queue entry. No teleport, water placement, forced death, or deletion. If no legal exit exists, fail the tick closed.
