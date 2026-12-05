@@ -131,6 +131,9 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
         harvest::record({w.tick,c.id,sites.sites[construction::enclosure].tile,k,
             harvest::Source::managed,unsigned(g.count)+1,g.count,wildlife::yield[k]});
 #endif
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+        hides::record(wild.raw_hides,sites.sites[construction::enclosure].tile,k,w.tick);
+#endif
     }
     return choice.task;
 }

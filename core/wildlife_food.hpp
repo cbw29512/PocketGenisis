@@ -64,6 +64,9 @@ inline bool preferred_food(World& w,Citizen& recipient,const Citizen& provider,
     if(receipt.species!=species_count){
         receipt.tick=w.tick;receipt.actor=provider.id;receipt.tile=i;
         receipt.source=harvest::Source::wild;harvest::record(receipt);
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+        hides::record(policy.wild.raw_hides,i,receipt.species,w.tick);
+#endif
     }
 #else
     if(!take_meat(policy.wild.tiles[i],policy.totals,allowed)) return false;

@@ -7,6 +7,12 @@
 #ifdef PG_LAB_HARVEST_EVIDENCE
 #include "animal_harvest_evidence.hpp"
 #endif
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+#if !defined(PG_LAB_HARVEST_EVIDENCE) || !defined(PG_WILDLIFE_CAUSE_EVIDENCE)
+#error "Raw hides require harvest provenance and species counters"
+#endif
+#include "raw_hide_store.hpp"
+#endif
 #ifdef PG_WILDLIFE_CONDITION_PROBE
 #include "wildlife_condition.hpp"
 #endif
@@ -60,6 +66,9 @@ struct Wildlife {
     std::array<WildlifeTile,std::size_t(width)*height> tiles;
     // Explicit land-use input; a crowd is not automatically a city.
     std::array<std::uint8_t,std::size_t(width)*height> developed;
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+    hides::Store raw_hides{};
+#endif
 #ifdef PG_ROOTED_FORAGE_PROBE
     std::uint64_t forage_grown{},forage_cleared{};
 #endif
@@ -84,6 +93,9 @@ struct Totals {
 inline void initialize(Wildlife& state,std::uint64_t seed) noexcept {
     Rng rng{seed^0x57494c444c494645ULL};
     state.developed.fill(0);
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+    state.raw_hides={};
+#endif
 #ifdef PG_ROOTED_FORAGE_PROBE
     state.forage_grown=state.forage_cleared=0;
 #endif

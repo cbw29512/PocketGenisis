@@ -44,6 +44,12 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(t.forage_stock);
     }
     for(auto& n:s.wild.developed)io.field(n);
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+    auto& hides=s.wild.raw_hides;
+    for(auto& lot:hides.lots){io.field(lot.expires);io.field(lot.tile);io.field(lot.units);}
+    io.field(hides.count);io.field(hides.produced);io.field(hides.spoiled);
+    io.field(hides.discarded);io.field(hides.fault);
+#endif
     io.field(s.wild.forage_grown);io.field(s.wild.forage_cleared);
     for(auto& c:s.fish.cells){io.field(c.habitat);io.field(c.fish);io.field(c.forage);}
     auto& f=s.fish;

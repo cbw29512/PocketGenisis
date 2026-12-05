@@ -1,4 +1,6 @@
 #define PG_LAB_HARVEST_EVIDENCE
+#define PG_WILDLIFE_CAUSE_EVIDENCE
+#define PG_LAB_RAW_HIDE_EXPERIMENT
 #define PG_HOUSING_PROBE
 #define PG_AGRICULTURE_PROBE
 #define PG_IRRIGATION_PROBE
@@ -53,6 +55,9 @@ int main(){
         animals->developed[i]=1;a.hunger=12;a.action=Action::idle;
         check(!consume_with_reserve(*w,a,a,false,food)&&tile.count[wild::deer]==1,"no developed-land hunting");
         check(harvest_count==1,"stored meat, drinking, care or rejected hunt created receipt");
+        check(animals->raw_hides.produced==2&&hides::balance(animals->raw_hides)==2,
+              "wild raw hides did not match one deer harvest");
+        check(hides::valid(animals->raw_hides,w->tick),"wild raw hide ledger invalid");
         // Isolate a real nearby prey target: search and travel do not kill.
         for(auto& t:w->tiles){t.food=0;t.water=100;}
         animals->tiles.fill(wild::WildlifeTile{});animals->developed.fill(0);
@@ -64,7 +69,7 @@ int main(){
         harvest::sink=nullptr;
         // Use a fresh integrated world with no learned technology and an
         // actual prey source at a hungry founder's position.
-        initialize(*w,42);animals->tiles.fill(wild::WildlifeTile{});animals->developed.fill(0);totals={};
+        initialize(*w,42);animals->tiles.fill(wild::WildlifeTile{});animals->developed.fill(0);totals={};animals->raw_hides={};
         animals->tiles[i].count[wild::rabbit]=2;w->tiles[i].food=1;
         a.hunger=11;a.thirst=0;b.hunger=b.thirst=0;
         shelter::State sheltered{};settlement::State home{};multi_field::State farms{};

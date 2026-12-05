@@ -172,6 +172,16 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     for(const auto& tool:s.sites.implements)if(!construction::tools::valid(tool))return false;
 #endif
     const auto tick=s.world.tick;
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+    if(!hides::valid(s.wild.raw_hides,tick))return false;
+    std::uint64_t expected_hides=0;
+    for(unsigned k=0;k<wildlife::species_count;++k)
+        if(!hides::add_expected(expected_hides,s.ecology.by_species[k].hunted,hides::yield[k]))return false;
+    for(unsigned k=0;k<livestock::species.size();++k)
+        if(!hides::add_expected(expected_hides,s.animals.groups[k].harvested,
+                                hides::yield[livestock::species[k]]))return false;
+    if(s.wild.raw_hides.produced!=expected_hides)return false;
+#endif
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     if(!exceptional::valid(s.falls,tick))return false;
 #endif
