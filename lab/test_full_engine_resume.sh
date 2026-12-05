@@ -78,7 +78,10 @@ pixel_samples = lambda row: row["event"] == "sample" and row["tick"] in ("0", "2
 if merged(resumed, ".pixels.csv", pixel_samples) != merged(direct, ".pixels.csv", pixel_samples):
     raise SystemExit("matching Pixel snapshots differ after resume")
 
-for suffix in (".services.csv", ".regions.csv", ".ecology.csv"):
+snapshots = [".services.csv", ".regions.csv", ".ecology.csv"]
+if (segments(resumed)[0] / "seed-47.materials.csv").exists():
+    snapshots.append(".materials.csv")
+for suffix in snapshots:
     at_common_ticks = lambda row: row["tick"] in ("0", "240")
     if merged(resumed, suffix, at_common_ticks) != merged(direct, suffix, at_common_ticks):
         raise SystemExit(f"matching world snapshots differ in {suffix}")
