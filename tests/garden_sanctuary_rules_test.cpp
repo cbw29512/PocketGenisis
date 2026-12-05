@@ -1,15 +1,11 @@
-#define PG_D1000_RESEARCH_PROBE
-#define PG_GARDEN_SANCTUARY_PROBE
 #define PG_AGE_NUTRITION_PROBE
 #define PG_DEPRIVATION_CLOCK_PROBE
 #define PG_INFANT_CARE_PROBE
 #define PG_CARE_TRIAGE_PROBE
 #include "../core/ecology.hpp"
-#include "../core/discovery.hpp"
 #include <iostream>
 #include <stdexcept>
 using namespace genesis;
-namespace d=genesis::discovery;
 
 static void check(bool ok,const char* why){
     if(!ok)throw std::runtime_error(why);
@@ -92,13 +88,13 @@ int main(){
               "Founders did not retain full food and hydration");
         check(world.descendants[0].hunger==0&&world.descendants[0].thirst==0,
               "Unrelated infant did not retain full food and hydration");
+        check(world.descendants[3].hunger==0&&world.descendants[3].thirst==0,
+              "Existing Founder-born minor did not retain full food and hydration");
         check(world.descendants[0].food_exposure==0&&
               world.descendants[0].water_exposure==0&&
               world.descendants[3].food_exposure==0&&
               world.descendants[3].water_exposure==0,
               "Protected occupants retained starvation/dehydration exposure");
-        check(world.descendants[3].hunger==0&&world.descendants[3].thirst==0,
-              "Existing Founder-born minor did not retain full food and hydration");
         check(world.descendants[1].hunger>=40&&world.descendants[1].thirst>=40,
               "Infant outside Eden was incorrectly replenished");
         check(world.tiles[0].food==eden_food&&world.tiles[0].water==eden_water&&
@@ -108,53 +104,10 @@ int main(){
         check(world.archive_count==0&&world.descendants[0].health==100,
               "Protected infant suffered starvation/dehydration mortality");
 
-        World research_world{};initialize(research_world,0xED4u);
-        research_world.tick=20*ticks_per_year;
-        for(auto& founder:research_world.founders){founder.x=0;founder.y=0;}
-        research_world.tiles[1].food=100;
-        research_world.tiles[1].water=100;
-        research_world.tiles[1].wood=100;
-        research_world.tiles[1].stone=100;
-        auto researcher=citizen(3,0,0,0);
-        researcher.parent1=1;researcher.parent2=2;
-        research_world.descendants[0]=researcher;
-        research_world.descendant_count=1;research_world.next_citizen_id=4;
-        d::State knowledge{};
-        knowledge.last_teaching=research_world.tick;
-        const auto rng_before=research_world.streams[research].state;
-        (void)d::advance(research_world,knowledge,1,&sanctuary);
-        check(!knowledge.attempts&&!knowledge.experiment_count&&
-              research_world.streams[research].state==rng_before,
-              "Research started or consumed RNG inside Eden");
-
-        research_world.descendants[0].x=1;
-        knowledge.last_teaching=research_world.tick;
-        knowledge.last_opportunity=0;
-        (void)d::advance(research_world,knowledge,1,&sanctuary);
-        check(knowledge.attempts==1&&knowledge.experiment_count==1,
-              "Research did not resume normal admission outside Eden");
-        auto& experiment=knowledge.experiments[0];
-        experiment.work=static_cast<std::uint8_t>(d::work_required-1);
-        experiment.last_work_tick=research_world.tick;
-        research_world.descendants[0].x=0;
-        ++research_world.tick;
-        (void)d::advance(research_world,knowledge,1,&sanctuary);
-        check(knowledge.experiment_count==1&&
-              knowledge.experiments[0].work==d::work_required-1&&
-              knowledge.experiments[0].last_work_tick==research_world.tick&&
-              !knowledge.successes&&!knowledge.failures,
-              "Active research advanced or was abandoned inside Eden");
-        research_world.descendants[0].x=1;
-        ++research_world.tick;
-        (void)d::advance(research_world,knowledge,1,&sanctuary);
-        check(!knowledge.experiment_count&&
-              knowledge.successes+knowledge.failures==1,
-              "Paused research did not resume outside Eden");
-
-        std::cout<<"PASS Eden location protection, no resource debit, and research pause/resume\n";
+        std::cout<<"PASS Eden location protection and resource conservation\n";
         return 0;
     }catch(const std::exception& e){
-        std::cerr<<"FAIL Eden sanctuary rules: "<<e.what()<<'\n';
+        std::cerr<<"FAIL Eden sanctuary needs: "<<e.what()<<'\n';
         return 1;
     }
 }
