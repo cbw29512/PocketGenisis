@@ -29,8 +29,8 @@ int main(){
         const auto start=(year-1)*ticks_per_year;
         std::uint64_t seed=1;
         // Select a deterministic fixture where neither actual die can
-        // succeed, even at maximum drive. Failure must consume the draw.
-        while(seed<10000&&(a::roll(seed,3,year)<450||a::roll(seed,4,year)<450||
+        // succeed, even at maximum drive in either treatment. Failure must consume the draw.
+        while(seed<10000&&(a::roll(seed,3,year)<630||a::roll(seed,4,year)<630||
               a::window_start(seed,3,year)>a::slots-f::opportunity_pulses))++seed;
         check(seed<10000,"failed-draw fixture");
         initialize(w,seed);
@@ -48,8 +48,13 @@ int main(){
 #else
         static_assert(b::rules==101&&f::baseline_faces==250);
 #endif
+        c.reproductive_drive=other.reproductive_drive=50;
         check(a::odds(c,other,start).effective==f::baseline_faces,
-              "actual peak fertility threshold differs from experiment");
+              "actual peak fertility midpoint differs from experiment");
+        c.reproductive_drive=other.reproductive_drive=100;
+        check(a::odds(c,other,start).effective==450u*f::baseline_faces/250u,
+              "motivation curve must remain bounded and scaled");
+        c.reproductive_drive=other.reproductive_drive=0;
         w.tick=start+a::window_start(seed,c.id,year)*a::interval;
         check(a::window_open(seed,c,w.tick),"window start");
         unsigned opportunities=0;
