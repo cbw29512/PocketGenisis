@@ -9,6 +9,9 @@
 #include "annual_event_component.hpp"
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
 #include "../core/personality_development.hpp"
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+#include "../core/personality_parenthood.hpp"
+#endif
 #endif
 #include <array>
 #include <cstddef>
@@ -60,6 +63,9 @@ inline constexpr std::uint64_t profile_identity() noexcept {
 #endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     h=mix(h,personality_development::version);
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+    h=mix(h,personality_development::parenthood::version);
+#endif
     h=mix(h,lab_biology::citizen_bytes);
 #endif
     h=mix(h,lab_biology::magic);h=mix(h,lab_biology::version);h=mix(h,lab_biology::rules);
