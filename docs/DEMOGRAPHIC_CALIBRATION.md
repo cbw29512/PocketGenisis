@@ -72,3 +72,6 @@ The technology runtime contract currently does not qualify these demographic eff
 The current primitive mortality median of 45 is explicitly provisional and is not accepted as a historical life-expectancy target. A separate age-specific mortality model is still required to reproduce infant/child survival and adult longevity without mislabeling childhood deaths as old age.
 
 Before NucBox acceptance, run matched seeds against the existing 20-mortal control and reconcile conception draws, age/health/nutrition modifiers, birth outcomes, nutritional distributions, cohort survival, cause-specific deaths, resource accounting, checkpoint replay, CPU, RSS and evidence size. No Elecrow firmware change is authorized by this candidate.
+
+## December 5 qualification repair
+Host core failed the chronic-malnutrition/acute-starvation regression on 63b3fe1. The fixture passed tick 1 to deprivation::update despite its adult birth_tick being later; this selected the infant exposure rate. The repaired test uses the actual adult tick and verifies the reference rate is 100 before comparing damage. No nutrition coefficients or production mechanics changed. This remains a divergent experiment, not included in consolidated lab/full-engine; exact-head CI and reconciliation of overlapping demographic mechanics are required before integration.
