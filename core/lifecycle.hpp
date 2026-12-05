@@ -3,6 +3,9 @@
 #include "parental_health.hpp"
 #include "parent_tiles.hpp"
 #include "garden_birth_traits.hpp"
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+#include "personality_parenthood.hpp"
+#endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
 #include "pixel_aptitude.hpp"
 #endif
@@ -203,6 +206,9 @@ inline void deliver(World& w,Citizen& a,Citizen& b,bool garden_birth=false) noex
         child=Citizen{};
         --w.descendant_count;
     }
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+    else personality_development::parenthood::delivery(w,child,a,b);
+#endif
 }
 #ifdef PG_MORTAL_APTITUDE_PROBE
 // Initial adult inclination only, not a profession restriction or an

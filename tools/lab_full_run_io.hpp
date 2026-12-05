@@ -129,6 +129,10 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\nfamily_minimum_drive_percent="<<family_rules::minimum_drive_chance
        <<"\nfamily_drive_span_percent="<<family_rules::drive_chance_span<<"\n";
 #endif
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+    out<<"personality_law_version="<<personality_development::version
+       <<"\nparenthood_policy_version="<<personality_development::parenthood::version<<"\n";
+#endif
     return out.str();
 }
 inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
@@ -142,5 +146,10 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     const auto laws=world_step::persistable_laws(cadence);
     if(field(m,"rules_id")!=laws.id||field(m,"mechanic_bits")!=laws.mechanic_bits)
         throw std::runtime_error("run rules identity mismatch");
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+    if(field(m,"personality_law_version")!=personality_development::version||
+       field(m,"parenthood_policy_version")!=personality_development::parenthood::version)
+        throw std::runtime_error("personality run policy mismatch");
+#endif
 }
 }
