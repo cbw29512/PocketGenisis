@@ -7,6 +7,9 @@
 #include "lab_research_state_component.hpp"
 #include "lab_garden_component.hpp"
 #include "annual_event_component.hpp"
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+#include "../core/personality_development.hpp"
+#endif
 #include <array>
 #include <cstddef>
 #include <limits>
@@ -54,6 +57,10 @@ inline constexpr std::uint64_t profile_identity() noexcept {
 #ifdef PG_LAB_HARVEST_EVIDENCE
     // Keep immutable evidence profiles distinct even though animal rules are unchanged.
     h=mix(h,harvest::evidence_version);
+#endif
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    h=mix(h,personality_development::version);
+    h=mix(h,lab_biology::citizen_bytes);
 #endif
     h=mix(h,lab_biology::magic);h=mix(h,lab_biology::version);h=mix(h,lab_biology::rules);
     h=mix(h,lab_economy::magic);h=mix(h,lab_economy::version);h=mix(h,lab_economy::rules);

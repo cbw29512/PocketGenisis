@@ -5,6 +5,9 @@ namespace genesis {
 // Shared death provenance checks for RAM, archive segments and disk views.
 inline bool valid_death_outcome(const DeathRecord& d) noexcept {
     const auto& c=d.citizen;
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    if(c.personality_tick>d.death_tick)return false;
+#endif
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     if(c.last_conception_tick>d.death_tick)return false;
 #endif

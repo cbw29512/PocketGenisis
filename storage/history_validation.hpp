@@ -28,6 +28,9 @@ inline bool validate_resident(const World& w,const Index& index,ResidentDeaths& 
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
                c.last_conception_tick<=w.tick&&
 #endif
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+               c.personality_tick<=w.tick&&
+#endif
                c.lifespan_years>=60&&c.lifespan_years<=80&&valid_agent(c);
     };
     std::uint64_t previous=2;

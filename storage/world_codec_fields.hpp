@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+#error "Use the versioned full-lab biology codec for personality development"
+#endif
 #if defined(PG_NATURAL_BALANCE_LAB_PROBE) || defined(PG_AGE_FERTILITY_LAB_PROBE) || defined(PG_ADVANCED_GEOLOGY_LAB_PROBE)
 #error "Experimental biology and geology lab rules are disposable; no persistent codec is qualified"
 #endif

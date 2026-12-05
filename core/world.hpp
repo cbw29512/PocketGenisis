@@ -1,6 +1,9 @@
 #pragma once
 #include "rng.hpp"
 #include "season_calendar.hpp"
+#if defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT) && (!defined(PG_DISPOSABLE_SCALE_PROBE) || !defined(PG_LAB_PRIMITIVE_MORTALITY) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL))
+#error "Personality development persistence requires the isolated full-engine host profile"
+#endif
 #if defined(PG_INHERITED_ENDURANCE_PROBE) || defined(PG_INHERITED_PERCEPTION_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE) || defined(PG_INHERITED_STRENGTH_PROBE) || defined(PG_INHERITED_INTELLIGENCE_PROBE)
 #include "inherited_capability.hpp"
 #endif
@@ -77,6 +80,11 @@ struct Citizen {
     std::uint64_t id{};
     std::uint16_t x{}, y{};
     std::array<std::uint8_t, 6> personality{};
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    // Immutable natal predisposition; personality remains the active behavioral array.
+    std::array<std::uint8_t, 6> birth_personality{};
+    std::uint64_t personality_sequence{},personality_tick{};
+#endif
 #ifdef PG_INHERITED_ENDURANCE_PROBE
     std::uint8_t endurance{50};
 #endif
