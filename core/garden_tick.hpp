@@ -42,16 +42,17 @@ inline bool enforce_boundary(World& w,const founder_policy::Sanctuary& s) noexce
         if(founder_policy::protected_child(c,w.tick)) {
             if(!inside)return false; // Never teleport a displaced child back.
         } else if(inside&&life_stage(c,w.tick)!=LifeStage::infant) {
-            // Try every adjacent land exit. The eastern edge may be water;
-            // a blocked first direction must not strand an adult in Eden.
-            constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
+            // Aim at a tile beyond each sanctuary edge. Large sanctuaries
+            // require several legal steps; the first step may remain inside.
+            const int target_x[]={int(s.x)-1,int(s.x+s.columns),int(c.x),int(c.x)};
+            const int target_y[]={int(c.y),int(c.y),int(s.y)-1,int(s.y+s.rows)};
             bool moved=false;
             for(unsigned direction=0;direction<4&&!moved;++direction) {
-                const int x=int(c.x)+dx[direction],y=int(c.y)+dy[direction];
+                const int x=target_x[direction],y=target_y[direction];
                 if(!land_walkable(w,x,y))continue;
                 moved=move_toward(w,c,x,y);
             }
-            if(!moved||founder_policy::contains(s,c.x,c.y))return false;
+            if(!moved)return false;
         }
     }
     return true;
