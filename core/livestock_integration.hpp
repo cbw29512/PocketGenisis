@@ -134,7 +134,11 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     if(building) ce=construction::advance(w,research,sites);
     else {
         const bool researching=discovery::economy_paused(research);
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+        re=discovery::advance(w,research,cadence,sanctuary);
+#else
         re=discovery::advance(w,research,cadence);
+#endif
         if(!researching&&!discovery::economy_paused(research)&&re.kind==discovery::EventKind::none)
             ce=construction::advance(w,research,sites);
         else construction::discard_pending(sites);
