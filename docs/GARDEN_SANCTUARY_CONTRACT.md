@@ -96,3 +96,8 @@ Eden admits no ordinary inward movement from outside. Initial placement and legi
 ### Dependent transport boundary
 
 Infant care transport is treated as movement and must pass the same one-way footprint gate as walking. A caregiver already inside Eden cannot carry an outside infant into the sanctuary through a direct coordinate assignment. An infant already inside may still be carried outward; the movement rule blocks only outside-to-inside transitions. Both portable-resource and exploration care paths use the shared transport primitive.
+
+
+### Eden exit route selection
+
+Standalone Garden boundary enforcement tries all four adjacent exits in deterministic left/right/up/down order and selects the first reachable land tile. A blocked eastern tile (for example, ocean) must not halt adulthood departure when another legal land exit exists. If no adjacent land exit is reachable, the tick fails without teleporting the Pixel. Integrated departure already follows this multi-direction rule.

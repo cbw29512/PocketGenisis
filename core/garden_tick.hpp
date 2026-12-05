@@ -42,9 +42,17 @@ inline bool enforce_boundary(World& w,const founder_policy::Sanctuary& s) noexce
         if(founder_policy::protected_child(c,w.tick)) {
             if(!inside)return false; // Never teleport a displaced child back.
         } else if(inside&&life_stage(c,w.tick)!=LifeStage::infant) {
-            // Standalone fixture exits to the east using one legal step.
-            // Integrated one-tile departure already searches legal neighbors.
-            if(!move_toward(w,c,int(s.x)+s.columns,c.y))return false;
+            // Aim at a tile beyond each sanctuary edge. Large sanctuaries
+            // require several legal steps; the first step may remain inside.
+            const int target_x[]={int(s.x)-1,int(s.x+s.columns),int(c.x),int(c.x)};
+            const int target_y[]={int(c.y),int(c.y),int(s.y)-1,int(s.y+s.rows)};
+            bool moved=false;
+            for(unsigned direction=0;direction<4&&!moved;++direction) {
+                const int x=target_x[direction],y=target_y[direction];
+                if(!land_walkable(w,x,y))continue;
+                moved=move_toward(w,c,x,y);
+            }
+            if(!moved)return false;
         }
     }
     return true;
