@@ -1,5 +1,5 @@
 #pragma once
-#include "../core/personality_parenthood.hpp"
+#include "lab_personality_parenthood_audit.hpp"
 #include <fstream>
 #include <filesystem>
 #include <memory>
@@ -49,6 +49,14 @@ public:
     ~ParenthoodPersonalityEvidence(){
         namespace p=personality_development::parenthood;
         p::sink=nullptr;p::context=nullptr;
+    }
+    void reconcile(const World& world,std::uint64_t first_birth){
+        namespace p=personality_development::parenthood;
+        if(p::failed||!parenthood_audit::complete(world,first_birth,pending_.get(),count_)){
+            p::failed=true;
+            throw std::runtime_error("incomplete or inconsistent parenthood tick evidence");
+        }
+        drain();
     }
     void drain(){
         namespace p=personality_development::parenthood;

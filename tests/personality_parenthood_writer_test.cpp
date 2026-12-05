@@ -78,8 +78,9 @@ int main(){
         std::string previous,header;
         {
             Writer evidence(first);header=read(first);
+            const auto first_birth=w.next_citizen_id;
             const auto expected=deliver_checked(w);
-            evidence.flush();previous=read(first);
+            evidence.reconcile(w,first_birth);evidence.flush();previous=read(first);
             check(previous==header+expected,"actual writer records both parents exactly");
             rejects([&]{Writer duplicate(first);},"duplicate writer accepted");
             check(read(first)==previous,"duplicate writer truncated history");
@@ -88,9 +89,14 @@ int main(){
         check(read(first)==previous,"closed segment history overwritten");
         auto restored=b::decode(b::encode(w),w.seed,w.tick);
         {
-            Writer evidence(second);const auto expected=deliver_checked(*restored);
-            evidence.flush();
+            Writer evidence(second);const auto first_birth=restored->next_citizen_id;
+            const auto expected=deliver_checked(*restored);
+            evidence.reconcile(*restored,first_birth);evidence.flush();
             check(read(second)==header+expected,"restart evidence exact and not duplicated");
+            check(!lab::parenthood_audit::complete(*restored,first_birth,nullptr,0),
+                  "missing receipt batch detected after actual birth");
+            check(lab::parenthood_audit::complete(*restored,restored->next_citizen_id,nullptr,0),
+                  "no-birth tick requires no receipts");
             const auto& child=restored->descendants[restored->descendant_count-1];
             const auto old=restored->descendants[0].personality;
             p::delivery(*restored,child,restored->descendants[0],restored->descendants[1]);
