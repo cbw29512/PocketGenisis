@@ -214,6 +214,7 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
                                   const Food& reserve_food={},bool protect_watchers=false,
                                   const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(w.tick==std::numeric_limits<std::uint64_t>::max()||!validate(w)) return false;
+    const SanctuaryMovementScope boundary{w,sanctuary};
     // Apply location-derived abundance before care can accrue or debit needs.
     for(auto& founder:w.founders)
         if(founder_policy::protects_sanctuary_needs(w,founder,sanctuary))

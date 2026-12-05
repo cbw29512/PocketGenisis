@@ -99,6 +99,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
                  ) noexcept {
 #ifdef PG_GARDEN_SANCTUARY_PROBE
+    const SanctuaryMovementScope boundary{w,sanctuary};
     const auto research_paused_now=[&]() noexcept {
         return discovery::economy_paused(research,&w,sanctuary);
     };

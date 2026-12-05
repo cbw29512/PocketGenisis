@@ -10,6 +10,7 @@
 #include <limits>
 
 namespace genesis {
+namespace founder_policy { struct Sanctuary; }
 inline constexpr std::uint16_t width = 100, height = 60;
 inline constexpr std::uint64_t ticks_per_year = 43200; // 1 tick/real second
 #ifdef PG_PHYSICAL_SURFACE_PROBE
@@ -239,6 +240,8 @@ struct World {
     __attribute__((noinline)) World() noexcept {}
 #endif
     std::uint64_t seed{}, tick{};
+    // Borrowed only during a movement transaction; never serialized.
+    const founder_policy::Sanctuary* movement_sanctuary{};
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     std::uint8_t sea_level{};
     std::uint16_t surface_rules{};
