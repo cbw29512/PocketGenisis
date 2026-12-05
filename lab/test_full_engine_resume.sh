@@ -63,7 +63,11 @@ def merged(root, suffix, predicate=None):
             rows.extend(row for row in reader if predicate is None or predicate(row))
     return header, rows
 
-for suffix in (".events.csv", ".research-rolls.csv", ".buildings.csv"):
+# Optional harvest receipts belong to the same immutable evidence profile.
+suffixes = [".events.csv", ".research-rolls.csv", ".buildings.csv"]
+if (segments(resumed)[0] / "seed-47.animal-harvests.csv").exists():
+    suffixes.append(".animal-harvests.csv")
+for suffix in suffixes:
     if merged(resumed, suffix) != merged(direct, suffix):
         raise SystemExit(f"resumed {suffix} history differs from uninterrupted history")
 

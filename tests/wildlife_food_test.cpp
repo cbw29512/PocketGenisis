@@ -1,3 +1,4 @@
+#define PG_LAB_HARVEST_EVIDENCE
 #define PG_HOUSING_PROBE
 #define PG_AGRICULTURE_PROBE
 #define PG_IRRIGATION_PROBE
@@ -11,8 +12,15 @@
 using namespace genesis;
 namespace wild=genesis::wildlife;
 static void check(bool ok,const char* why){if(!ok) throw std::runtime_error(why);}
+
+static harvest::Receipt last_harvest{};
+static unsigned harvest_count=0;
+static void capture_harvest(void*,const harvest::Receipt& r) noexcept {
+    last_harvest=r;++harvest_count;
+}
 int main(){
     try {
+        harvest::sink=capture_harvest;
         auto w=std::make_unique<World>();auto animals=std::make_unique<wild::Wildlife>();
         initialize(*w,42);
         discovery::State research{};construction::State sites{};storage::State reserve{};
@@ -25,6 +33,11 @@ int main(){
         act_survival_with_work(*w,a,nullptr,NoDiscretionaryWork{},food);
         check(a.action==Action::eat&&a.hunger==0&&stock.food==1&&tile.count[wild::deer]==1&&
               totals.hunted==1&&tile.meat==5&&totals.meals==1,"actual urgent hunger hunts before farming");
+        check(harvest_count==1&&last_harvest.source==harvest::Source::wild&&
+              last_harvest.species==wild::deer&&last_harvest.actor==a.id&&
+              last_harvest.tile==i&&last_harvest.animals_before==2&&
+              last_harvest.animals_after==1&&last_harvest.meat_added==6,
+              "wild harvest receipt did not match stock transaction");
         a.hunger=11;
         act_survival_with_work(*w,a,nullptr,NoDiscretionaryWork{},food);
         check(tile.count[wild::deer]==1&&tile.meat==4&&totals.hunted==1&&totals.meals==2,"consume existing meat first");
@@ -39,6 +52,7 @@ int main(){
         check(!consume_with_reserve(*w,child,a,false,food)&&tile.count[wild::deer]==1,"care cannot silently hunt");
         animals->developed[i]=1;a.hunger=12;a.action=Action::idle;
         check(!consume_with_reserve(*w,a,a,false,food)&&tile.count[wild::deer]==1,"no developed-land hunting");
+        check(harvest_count==1,"stored meat, drinking, care or rejected hunt created receipt");
         // Isolate a real nearby prey target: search and travel do not kill.
         for(auto& t:w->tiles){t.food=0;t.water=100;}
         animals->tiles.fill(wild::WildlifeTile{});animals->developed.fill(0);
@@ -46,6 +60,8 @@ int main(){
         a.hunger=11;a.thirst=0;a.action=Action::idle;
         act_survival_with_work(*w,a,nullptr,NoDiscretionaryWork{},food);
         check(a.action==Action::move&&a.x==51&&animals->tiles[i+2].count[wild::rabbit]==2,"bounded prey seeking ordinary step");
+        check(harvest_count==1,"movement created an animal harvest receipt");
+        harvest::sink=nullptr;
         // Use a fresh integrated world with no learned technology and an
         // actual prey source at a hungry founder's position.
         initialize(*w,42);animals->tiles.fill(wild::WildlifeTile{});animals->developed.fill(0);totals={};

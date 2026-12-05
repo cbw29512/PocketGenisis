@@ -4,6 +4,9 @@
 #include "annual_world_policy.hpp"
 #endif
 #include "wildlife_breeding.hpp"
+#ifdef PG_LAB_HARVEST_EVIDENCE
+#include "animal_harvest_evidence.hpp"
+#endif
 #ifdef PG_WILDLIFE_CONDITION_PROBE
 #include "wildlife_condition.hpp"
 #endif
@@ -229,7 +232,15 @@ inline void pulse(WildlifeTile& tile,Tile& resources,bool breeding,Totals& out) 
 }
 // One shared meat transaction for old benchmark hunting and the new food
 // policy. Consume existing meat before taking another living prey animal.
-inline bool take_meat(WildlifeTile& tile,Totals& out,bool allow_hunt) noexcept {
+// Optional receipt is cleared on every call: a stored meal is not a kill.
+inline bool take_meat(WildlifeTile& tile,Totals& out,bool allow_hunt
+#ifdef PG_LAB_HARVEST_EVIDENCE
+                     ,harvest::Receipt* receipt=nullptr
+#endif
+                     ) noexcept {
+#ifdef PG_LAB_HARVEST_EVIDENCE
+    if(receipt)*receipt={};
+#endif
     if(!tile.meat&&allow_hunt) {
         for(std::size_t k=0;k<wolf;++k) {
             if(!tile.count[k]||unsigned(tile.meat)+yield[k]>meat_limit) continue;
@@ -239,6 +250,13 @@ inline bool take_meat(WildlifeTile& tile,Totals& out,bool allow_hunt) noexcept {
             --tile.count[k];
 #endif
             tile.meat+=yield[k];out.meat_created+=yield[k];++out.hunted;++out.deaths;
+#ifdef PG_LAB_HARVEST_EVIDENCE
+            if(receipt){
+                receipt->species=static_cast<Species>(k);
+                receipt->animals_before=unsigned(tile.count[k])+1;
+                receipt->animals_after=tile.count[k];receipt->meat_added=yield[k];
+            }
+#endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
             ++out.by_species[k].hunted;
 #endif
