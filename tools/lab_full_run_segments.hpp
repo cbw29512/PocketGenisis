@@ -43,6 +43,13 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         // Preserve it, but do not require its output manifest to be complete.
         if(s.end>checkpoint_tick){uncommitted.push_back(path);continue;}
         verify_segment_file_manifest(path,m);
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+        // A self-consistent manifest is insufficient if required experience
+        // evidence was omitted entirely. Empty histories still have a header.
+        const auto experience_file=path/("seed-"+std::to_string(seed)+".personality-events.csv");
+        if(!fs::is_regular_file(fs::symlink_status(experience_file))||!fs::file_size(experience_file))
+            throw std::runtime_error("missing required personality experience evidence");
+#endif
         ledger.committed.push_back(s);ledger.peak=std::max(ledger.peak,s.peak);
     }
     std::sort(ledger.committed.begin(),ledger.committed.end(),

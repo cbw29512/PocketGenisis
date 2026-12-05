@@ -67,6 +67,8 @@ def merged(root, suffix, predicate=None):
 suffixes = [".events.csv", ".research-rolls.csv", ".buildings.csv"]
 if (segments(resumed)[0] / "seed-47.animal-harvests.csv").exists():
     suffixes.append(".animal-harvests.csv")
+if (segments(resumed)[0] / "seed-47.personality-events.csv").exists():
+    suffixes.append(".personality-events.csv")
 for suffix in suffixes:
     if merged(resumed, suffix) != merged(direct, suffix):
         raise SystemExit(f"resumed {suffix} history differs from uninterrupted history")
