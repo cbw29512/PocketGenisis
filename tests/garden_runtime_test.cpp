@@ -29,14 +29,16 @@ int main(){
         check(g::initialize_integrated_sanctuary(world,state),"Garden site selection failed");
         check(state.sanctuary.x==2&&state.sanctuary.y==0,
               "site selection did not skip a land tile without a land exit");
-        check(state.sanctuary.columns==1&&state.sanctuary.rows==1,
-              "sanctuary is not one world tile");
-        check(world.founders[0].x==2&&world.founders[1].x==2&&
+        check(state.sanctuary.columns==3&&state.sanctuary.rows==3,
+              "sanctuary is not a 3x3 region");
+        check(world.founders[0].x==4&&world.founders[1].x==4&&
               world.founders[0].y==0&&world.founders[1].y==0,
-              "Founders were not placed inside the sanctuary");
-        const auto& cleared=world.tiles[2];
-        check(!cleared.food&&!cleared.water&&!cleared.wood&&!cleared.stone,
-              "sanctuary retained extractable starting resources");
+              "Founders were not placed on the sanctuary's land exit edge");
+        for(unsigned y=0;y<3;++y)for(unsigned x=2;x<5;++x) {
+            const auto& cleared=world.tiles[std::size_t(y)*width+x];
+            check(!cleared.food&&!cleared.water&&!cleared.wood&&!cleared.stone,
+                  "sanctuary retained extractable starting resources");
+        }
         check(g::valid_for_world(world,state),"new Garden state failed validation");
 
         world.tick=600;
@@ -49,8 +51,8 @@ int main(){
         auto family=land_world(42);g::State family_state{};
         check(g::initialize_integrated_sanctuary(family,family_state),"family Garden initialization failed");
         family.tick=200;
-        family.descendants[0]=child(3,100,family_state.sanctuary.x,family_state.sanctuary.y);
-        family.descendants[1]=child(4,200,family_state.sanctuary.x,family_state.sanctuary.y);
+        family.descendants[0]=child(3,100,static_cast<std::uint16_t>(family_state.sanctuary.x+2),family_state.sanctuary.y);
+        family.descendants[1]=child(4,200,static_cast<std::uint16_t>(family_state.sanctuary.x+2),family_state.sanctuary.y);
         family.descendant_count=2;family.next_citizen_id=5;
         check(g::complete_integrated_tick(family,family_state),"newborn registration failed");
         check(family_state.pending_count==2&&
@@ -62,7 +64,7 @@ int main(){
         family.tick=first_due;
         check(g::complete_integrated_tick(family,family_state),"first adult departure failed");
         const auto& first=family.descendants[0];
-        check(first.id==3&&first.x==3&&first.y==0&&first.action==Action::move,
+        check(first.id==3&&first.x==5&&first.y==0&&first.action==Action::move,
               "adult did not leave by one legal land step");
         check(family_state.pending_count==1&&g::valid_for_world(family,family_state),
               "first departure corrupted the pending-child queue");
@@ -101,9 +103,9 @@ int main(){
         check(g::initialize_integrated_sanctuary(elders,elder_state),
               "elder-descendant Garden initialization failed");
         elders.tick=55*ticks_per_year+1;
-        elders.descendants[0]=child(3,1,static_cast<std::uint16_t>(elder_state.sanctuary.x+1),
+        elders.descendants[0]=child(3,1,static_cast<std::uint16_t>(elder_state.sanctuary.x+3),
                                     elder_state.sanctuary.y);
-        elders.descendants[1]=child(4,1,static_cast<std::uint16_t>(elder_state.sanctuary.x+2),
+        elders.descendants[1]=child(4,1,static_cast<std::uint16_t>(elder_state.sanctuary.x+4),
                                     elder_state.sanctuary.y);
         elders.descendant_count=2;elders.next_citizen_id=5;
         elder_state.next_birth_id=5;
@@ -122,7 +124,7 @@ int main(){
         check(g::initialize_integrated_sanctuary(adult_world,adult_state),
               "adult mortality Garden initialization failed");
         adult_world.tick=18*ticks_per_year+1;
-        auto adult_child=child(3,1,3,0);
+        auto adult_child=child(3,1,5,0);
         adult_child.health=1;
         adult_child.diseases[0].illness=6;
         adult_child.diseases[0].immunity=0;
@@ -131,7 +133,7 @@ int main(){
         adult_world.descendant_count=1;adult_world.next_citizen_id=4;
         adult_state.next_birth_id=4;
         adult_state.sanctuary.phase=founder_policy::Phase::repopulating;
-        adult_world.tiles[3].food=100;adult_world.tiles[3].water=100;
+        adult_world.tiles[5].food=100;adult_world.tiles[5].water=100;
         check(g::valid_for_world(adult_world,adult_state),
               "adult Founder child fixture failed Garden validation");
         bool stepped=false;
