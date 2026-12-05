@@ -1,0 +1,112 @@
+"""Controlled fixtures for parenthood lifetime audit, including nonempty receipts."""
+import csv
+import tempfile
+import unittest
+from pathlib import Path
+
+from personality_lifetime_audit import Audit, Person
+from personality_replay import TAG, TRAITS, event_roll, resolve
+
+
+def person_row(ident, tick, kind, person, health=100, cause=0):
+    row = dict(tick=tick, pixel_id=ident, event=kind, health=health, death_cause=cause,
+               birth_tick=person.birth, parent1=person.parents[0], parent2=person.parents[1],
+               personality_sequence=person.sequence, personality_tick=person.last)
+    row.update(zip(TRAITS, person.current))
+    row.update(zip(("birth_" + t for t in TRAITS), person.natal))
+    return row
+
+
+def receipt(seed, parent, child, tick, person):
+    event = TAG | child
+    die = event_roll(seed, parent, event)
+    after, trait, delta, applied = resolve(person.current, die)
+    row = dict(tick=tick, pixel_id=parent, child_id=child, event_id=event,
+               sequence=person.sequence+1, law_version=2, experience=6, impact=0,
+               significance=50, roll_zero_based=die, trait=trait,
+               requested_delta=delta, applied_delta=applied)
+    row.update(zip(("before_" + t for t in TRAITS), person.current))
+    row.update(zip(("after_" + t for t in TRAITS), after))
+    return row, Person(person.natal, after, person.birth, person.parents,
+                       person.sequence+1, tick)
+
+
+def write(path, rows, fields=None):
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields or list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+class LifetimeAuditTest(unittest.TestCase):
+    def setUp(self):
+        self.seed = 42
+        natal = (50,) * 6
+        self.founders = Person((0,) * 6, natal, 0, (0, 0))
+        self.a = Person(natal, natal, 1, (1, 2))
+        self.b = Person(natal, natal, 2, (1, 2))
+        self.child = Person(natal, natal, 100, (3, 4))
+        self.rows = [person_row(i, 0, "sample", self.founders) for i in (1, 2)]
+        self.rows += [person_row(3, 1, "birth", self.a), person_row(4, 2, "birth", self.b)]
+        self.rows += [person_row(5, 100, "birth", self.child)]
+        ra, self.after_a = receipt(self.seed, 3, 5, 100, self.a)
+        rb, self.after_b = receipt(self.seed, 4, 5, 100, self.b)
+        self.receipts = [ra, rb]
+        self.rows += self.samples(120)
+
+    def samples(self, tick, alive=True):
+        result = [person_row(i, tick, "sample", self.founders) for i in (1, 2)]
+        if alive:
+            result.append(person_row(3, tick, "sample", self.after_a))
+        result += [person_row(4, tick, "sample", self.after_b),
+                   person_row(5, tick, "sample", self.child)]
+        return result
+
+    def run_segment(self, audit, root, rows, events, start, end):
+        prefix = root / f"segment-{start}-{end}"
+        write(prefix.with_suffix(".pixels.csv"), rows)
+        write(prefix.with_suffix(".personality-events.csv"), events, list(self.receipts[0]))
+        audit.segment(prefix, start, end)
+
+    def test_two_segments_and_death(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            audit = Audit(self.seed)
+            self.run_segment(audit, root, self.rows, self.receipts, 0, 120)
+            self.assertEqual(audit.receipts, 2)
+            self.assertEqual(audit.live[3], self.after_a)
+            rows = self.samples(120) + [person_row(3, 130, "death", self.after_a, 0, 2)]
+            rows += self.samples(150, alive=False)
+            self.run_segment(audit, root, rows, [], 120, 150)
+            self.assertNotIn(3, audit.live)
+            self.assertEqual(audit.receipts, 2)
+
+    def test_missing_duplicate_and_wrong_die(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for events in (self.receipts[:1], [self.receipts[0]] * 2,
+                           [dict(self.receipts[0], roll_zero_based=(self.receipts[0]["roll_zero_based"]+1)%100),
+                            self.receipts[1]]):
+                with self.assertRaises(ValueError):
+                    self.run_segment(Audit(self.seed), Path(tmp), self.rows, events, 0, 120)
+
+    def test_changed_snapshot_and_missing_birth(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows = [dict(row) for row in self.rows]
+            rows[-1]["curiosity"] = 99
+            with self.assertRaises(ValueError):
+                self.run_segment(Audit(self.seed), Path(tmp), rows, self.receipts, 0, 120)
+            rows = [row for row in self.rows if not (row["pixel_id"] == 4 and row["event"] == "birth")]
+            with self.assertRaises(ValueError):
+                self.run_segment(Audit(self.seed), Path(tmp), rows, self.receipts, 0, 120)
+
+    def test_all_d100_faces(self):
+        baseline = (50,) * 6
+        changes = [resolve(baseline, die) for die in range(100)]
+        self.assertEqual(sum(c[3] == 0 for c in changes), 70)
+        self.assertEqual(sum(c[3] > 0 for c in changes), 15)
+        self.assertEqual(sum(c[3] < 0 for c in changes), 15)
+        self.assertEqual(max(abs(c[3]) for c in changes), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
