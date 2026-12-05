@@ -6,6 +6,9 @@
 #ifdef PG_AGE_NUTRITION_PROBE
 #include "age_nutrition.hpp"
 #endif
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+#include "thermal_context.hpp"
+#endif
 #include <algorithm>
 #include <cstdlib>
 #if defined(PG_FAMILY_PROVISIONING_PROBE) && !(defined(PG_INFANT_CARE_PROBE) && defined(PG_CARE_TRIAGE_PROBE))
@@ -25,6 +28,14 @@ inline void accrue_needs(Citizen& c,std::uint64_t tick) noexcept {
 #else
     (void)tick;
     accrue_needs(c);
+#endif
+}
+// Authoritative world-aware path shared by independently acting Pixels and
+// dependent preparation. The legacy primitive remains available for tests.
+inline void accrue_needs(World& w,Citizen& c) noexcept {
+    accrue_needs(c,w.tick);
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+    thermal::accrue_needs(w,c);
 #endif
 }
 inline bool urgent_need(const Citizen& c) noexcept {
@@ -178,7 +189,7 @@ inline CareRequests prepare_care(World& w,bool protect=false,
 #else
         if(stage!=LifeStage::infant)continue;
 #endif
-        accrue_needs(c,w.tick);
+        accrue_needs(w,c);
 #ifdef PG_FAMILY_PROVISIONING_PROBE
         // Mobile children can forage independently unless severely deprived.
         if(stage==LifeStage::child&&std::max(c.hunger,c.thirst)<72)continue;
@@ -221,7 +232,7 @@ inline CareRequests prepare_care(World& w,bool protect=false,
         }
         if(founder_policy::protected_child(c,w.tick)&&protect)continue;
         if(life_stage(c,w.tick)!=LifeStage::infant) continue;
-        accrue_needs(c,w.tick);
+        accrue_needs(w,c);
         if(!urgent_need(c)) continue;
         for(auto id:{c.parent1,c.parent2}) {
             const auto* p=live_citizen(w,id);

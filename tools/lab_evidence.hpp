@@ -17,6 +17,9 @@
 #include "lab_technology_tool_evidence.hpp"
 #include "lab_research_evidence.hpp"
 #endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+#include "lab_animal_harvest_evidence.hpp"
+#endif
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -82,6 +85,9 @@ class Evidence {
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
     TechnologyToolEvidence technology_tools_;
     ResearchEvidence research_evidence_;
+#endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+    AnimalHarvestEvidence harvest_evidence_;
 #endif
     std::size_t deaths_{};
     std::uint64_t next_id_{3};
@@ -153,6 +159,9 @@ public:
 #endif
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
         ,technology_tools_(prefix),research_evidence_(prefix)
+#endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+        ,harvest_evidence_(prefix)
 #endif
         {
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
@@ -255,6 +264,9 @@ public:
 #endif
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
         technology_tools_.drain();
+#endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+        harvest_evidence_.drain();
 #endif
         const auto& s=sim.state();const auto& w=s.world;
         // Every new identity receives a birth record or a fatal-birth death
@@ -362,6 +374,9 @@ public:
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
         technology_tools_.flush();
         research_evidence_.flush();
+#endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+        harvest_evidence_.flush();
 #endif
     }
 };

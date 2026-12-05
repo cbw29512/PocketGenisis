@@ -11,10 +11,18 @@ struct Context {
     std::uint64_t seed{},tick{},captures{},managed_meat{};
 };
 inline constexpr std::uint32_t magic=0x43454750; // PGEC
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+inline constexpr std::uint16_t version=3,rules=4;
+#else
 inline constexpr std::uint16_t version=1,rules=2;
+#endif
 inline constexpr std::size_t size=46+
     std::size_t(width)*height*(21+8*wildlife::species_count)+
-    8*(31+8*wildlife::species_count)+4;
+    8*(31+8*wildlife::species_count)+4
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+    +hides::wire_size
+#endif
+    ;
 // Check balances using subtractive arithmetic, not a wrapping sum.
 inline bool conserved(std::initializer_list<std::uint64_t> input,
                       std::initializer_list<std::uint64_t> output) noexcept {
@@ -33,6 +41,9 @@ template<class S> inline bool valid(const S& s,const Context& c) noexcept {
     if(!terrain_probe::valid(s.terrain)||!terrain_resources::valid(s.minerals)||
        !hydrology::valid(s.drainage,s.terrain)||!wildlife::valid(s.wild)||
        !freshwater::valid(s.fish)||s.fish.last_pulse>c.tick)return false;
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+    if(!hides::valid(s.wild.raw_hides,c.tick))return false;
+#endif
     std::uint64_t meat=0,forage=0;
     for(std::size_t i=0;i<s.wild.tiles.size();++i){
         meat+=s.wild.tiles[i].meat;forage+=s.fish.cells[i].forage;

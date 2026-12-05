@@ -1,0 +1,18 @@
+# Human wildlife encounter proposal contract
+
+Owner direction 2026-12-05. Abundant initial wilderness, actual tile species counts, interesting outcomes beyond death, and rare settlement incursions. Pure proposal implemented in core/human_wildlife_encounter.hpp. No authoritative runtime admission yet.
+
+## Data and logic
+
+- Reuse the existing seven terrestrial species and per-species tile counts. No per-animal entities, duplicate animal stock or new species.
+- A caller must admit at most one annual opportunity for a mortal Pixel in eligible wilderness, or one for an entire protected settlement, never per settlement resident. Eden has zero encounters. A verified local habitat tile (one tile, not summed map-wide counts) supplies actual populations. For settlements the source must be an accessible adjacent habitat; no spontaneous animals inside developed land. The source-tile selection, time spent in wilderness, settlement footprint and once-per-year persistence policy remain integration gates.
+- One combined d1000 gate: one winning face per actual local animal in wilderness (50 bears alone = 50/1000); protected settlement with accessible animals = 1/1000 per settlement per year. Zero animals = no opportunity. No independent roll per species. These are provisional game weights.
+- After gate success, select one present species by abundance using a bounded ticket, then resolve a d100 encounter category. Threats are eligible for wolves, bears, boars and wild cattle; other species can depart rather than receive a dangerous-species threat. Hunting proposals only for existing supported prey; taming proposals are not capture or domestication.
+- Current categories include peaceful observation, tracks, behavior, animal departure, retreat, threat, hunting, learning, taming and exceptional opportunity. The d100 intervals are provisional category weights, not injury or fatality probabilities. Exceptional does not guarantee a reward.
+- Real decision and outcome integration must account for local conditions, personality, health, skills, equipment, and actual available actions. Route eligible wolf/bear threats through existing predator_encounter.hpp after reconciling its older probability precision; boar/cattle use qualified shared injury mechanics rather than inventing another health engine. A threat may end peacefully, in escape, injury or death. No direct archive cause or health mutation from this proposal layer.
+- Hunting and capture must debit actual animals through qualified conserved transactions; learning must use real evidence and existing knowledge prerequisites. No free knowledge, items, food or livestock from a roll.
+- Future settlement protection must be based on maintained capabilities, not transient human density. Once-per-year scope scheduling, verified protection, stable source identity, separate seeded draws, history and checkpoint compatibility are mandatory. Fish/aquatic hazards are a separate actual habitat integration task.
+
+## Definition of done
+
+Current unit tests exhaust the configured gate and all species/outcome faces, check invalid inputs and zero/protected exposure. Before runtime activation, qualify scheduler uniqueness after restart, source-tile reachability, no duplicate exposure, Eden exclusions, actual population/conservation, existing predator resolver reuse, shared cause-of-death accounting, real discovery prerequisites, settlement-size invariance, rare-event pacing, matched seeds and measured device budget. Do not change the frozen benchmark or promote an illustrative table to calibrated mortality. No runtime effects or firmware changes in this PR.

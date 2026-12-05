@@ -63,7 +63,11 @@ def merged(root, suffix, predicate=None):
             rows.extend(row for row in reader if predicate is None or predicate(row))
     return header, rows
 
-for suffix in (".events.csv", ".research-rolls.csv", ".buildings.csv"):
+# Optional harvest receipts belong to the same immutable evidence profile.
+suffixes = [".events.csv", ".research-rolls.csv", ".buildings.csv"]
+if (segments(resumed)[0] / "seed-47.animal-harvests.csv").exists():
+    suffixes.append(".animal-harvests.csv")
+for suffix in suffixes:
     if merged(resumed, suffix) != merged(direct, suffix):
         raise SystemExit(f"resumed {suffix} history differs from uninterrupted history")
 
@@ -74,7 +78,10 @@ pixel_samples = lambda row: row["event"] == "sample" and row["tick"] in ("0", "2
 if merged(resumed, ".pixels.csv", pixel_samples) != merged(direct, ".pixels.csv", pixel_samples):
     raise SystemExit("matching Pixel snapshots differ after resume")
 
-for suffix in (".services.csv", ".regions.csv", ".ecology.csv"):
+snapshots = [".services.csv", ".regions.csv", ".ecology.csv"]
+if (segments(resumed)[0] / "seed-47.materials.csv").exists():
+    snapshots.append(".materials.csv")
+for suffix in snapshots:
     at_common_ticks = lambda row: row["tick"] in ("0", "240")
     if merged(resumed, suffix, at_common_ticks) != merged(direct, suffix, at_common_ticks):
         raise SystemExit(f"matching world snapshots differ in {suffix}")

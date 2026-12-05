@@ -1,0 +1,85 @@
+"""Read-only chronology of evaluated annual events, not inferred disasters."""
+import csv
+
+from observatory_evidence import rows, uint
+
+LEGACY = ("year", "tick", "event", "roll", "faces", "headline",
+          "selected_candidate", "enabled", "duration_years", "expires_tick")
+SPECTRUM = ("year", "tick", "face", "title", "band", "conditional_face",
+            "severity", "family", "status", "effect_policy_version",
+            "duration_years", "expires_tick")
+
+
+def band(face):
+    if face <= 10:
+        return "catastrophic"
+    if face <= 100:
+        return "adverse"
+    if face <= 900:
+        return "neutral"
+    if face <= 989:
+        return "favorable"
+    return "extraordinary"
+
+
+def read_world_events(path, world_id, final_tick, ticks_per_year):
+    # Missing evidence is not proof that nothing happened.
+    if not path.exists():
+        return None
+    if ticks_per_year <= 0:
+        raise ValueError("Invalid world calendar")
+    with path.open(encoding="utf-8", newline="") as source:
+        header = next(csv.reader(source), [])
+    legacy = set(LEGACY) <= set(header)
+    spectrum = set(SPECTRUM) <= set(header)
+    if legacy == spectrum:
+        raise ValueError("Unknown or ambiguous annual event schema")
+    events = []
+    for row in rows(path, LEGACY if legacy else SPECTRUM):
+        tick = uint(row["tick"], "event tick")
+        year = uint(row["year"], "event year")
+        face = uint(row["roll" if legacy else "face"], "event face", 1000)
+        duration = uint(row["duration_years"], "duration")
+        expiry = uint(row["expires_tick"], "expiry")
+        if (not tick or tick > final_tick or year != (tick - 1) // ticks_per_year + 1
+                or year != len(events) + 1 or not face
+                or expiry != (tick + duration * ticks_per_year if duration else 0)):
+            raise ValueError("Invalid annual event chronology")
+        if legacy:
+            enabled = uint(row["enabled"], "enabled", 1)
+            if uint(row["faces"], "faces") != 1000:
+                raise ValueError("Invalid legacy die")
+            details = {"title": row["headline"], "selected_candidate": row["selected_candidate"],
+                       "effective_event": row["event"], "enabled": bool(enabled),
+                       "status": "enabled_catalog_entry" if enabled else "disabled_candidate",
+                       "band": None, "conditional_face": None}
+        else:
+            conditional = uint(row["conditional_face"], "conditional face", 1000)
+            severity = uint(row["severity"], "severity", 3)
+            family = uint(row["family"], "family", 16)
+            version = uint(row["effect_policy_version"], "effect policy version")
+            status = row["status"]
+            if (row["band"] != band(face) or bool(conditional) != (face <= 10 or face == 1000)
+                    or status not in ("reserved_no_effect", "neutral", "mapped_rate")
+                    or not version or not family
+                    or (face <= 10 and (severity != (3 if conditional <= 10 else
+                                                      2 if conditional <= 100 else 1)
+                                        or status != "reserved_no_effect"))
+                    or (face > 10 and severity != 0)):
+                raise ValueError("Invalid spectrum event")
+            details = {"title": row["title"], "selected_candidate": None,
+                       "effective_event": None, "enabled": None, "status": status,
+                       "band": row["band"], "conditional_face": conditional or None,
+                       "severity": severity, "family": family, "effect_policy_version": version}
+        if not details["title"] or (legacy and not all(
+                details[key] for key in ("selected_candidate", "effective_event"))):
+            raise ValueError("Missing event identity")
+        events.append({"event_id": f"{world_id}:annual:{year}", "year": year,
+                       "tick": tick, "face": face, "duration_years": duration,
+                       "expires_tick": expiry or None, **details,
+                       "casualties": None, "survivors": None, "affected_tiles": None})
+    # The current partial year may not yet have reached its scheduled event.
+    complete_years = final_tick // ticks_per_year
+    if not complete_years <= len(events) <= (final_tick + ticks_per_year - 1) // ticks_per_year:
+        raise ValueError("Missing annual event evidence")
+    return events

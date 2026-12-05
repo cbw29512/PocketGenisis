@@ -87,6 +87,14 @@ inline bool valid_agent(const Citizen& c) noexcept {
 #endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    for(auto trait:c.birth_personality)if(trait>100)return false;
+    if(c.id<3){
+        if(c.personality_sequence||c.personality_tick||c.birth_personality!=std::array<std::uint8_t,6>{})return false;
+    }else if(!c.personality_sequence){
+        if(c.personality_tick||c.birth_personality!=c.personality)return false;
+    }else if(!c.personality_tick||c.personality_tick<c.birth_tick)return false;
+#endif
     return static_cast<unsigned>(c.purpose)<=static_cast<unsigned>(Purpose::inventor);
 }
 inline bool valid_pair(std::uint64_t a,std::uint64_t b) noexcept {
@@ -162,6 +170,9 @@ inline bool valid_population(const World& w) noexcept {
            c.parent2>=c.id||c.birth_tick==0||c.birth_tick>w.tick||
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
            c.last_conception_tick>w.tick||
+#endif
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+           c.personality_tick>w.tick||
 #endif
            c.lifespan_years<60||c.lifespan_years>80||!valid_agent(c)) return false;
         auto& slot=index[static_cast<std::size_t>(c.id-3)];

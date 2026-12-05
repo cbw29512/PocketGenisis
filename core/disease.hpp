@@ -1,4 +1,5 @@
 #pragma once
+#include "injury.hpp"
 #include "world.hpp"
 #include "founder_policy.hpp"
 #include "crowding.hpp"
@@ -130,8 +131,9 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
             auto& c=disease_citizen(w,i);auto& d=c.diseases[k];
             if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
             if(d.illness) {
-                const int floor=i<2?1:0;
-                c.health=static_cast<std::uint8_t>(std::max(floor,int(c.health)-int(stressed_disease_damage(rule.damage,c.hunger,c.thirst))));
+                const auto hit=injury::resolve({injury::Source::disease,c.health,
+                    stressed_disease_damage(rule.damage,c.hunger,c.thirst),i<2,false});
+                c.health=static_cast<std::uint8_t>(hit.health_after);
                 // Preserve infection provenance at a fatal pulse.
                 if(!c.health) {
 #ifdef PG_LAB_DISEASE_EVIDENCE

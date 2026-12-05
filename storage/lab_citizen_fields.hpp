@@ -22,6 +22,10 @@ inline void aptitude_field(Reader& io,std::int8_t& value){
 template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     io.field(c.id);io.field(c.x);io.field(c.y);
     for(auto& trait:c.personality)io.field(trait);
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    for(auto& trait:c.birth_personality)io.field(trait);
+    io.field(c.personality_sequence);io.field(c.personality_tick);
+#endif
     io.field(c.endurance);io.field(c.perception);io.field(c.constitution);
     io.field(c.strength);io.field(c.intelligence);
     for(auto& adjustment:c.parental_aptitude)aptitude_field(io,adjustment);
@@ -46,6 +50,9 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
 }
 inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
     skills::capacity*5+2+4+10+3+2+1+5*8+4+disease_count*5
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    +22
+#endif
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     +8
 #endif

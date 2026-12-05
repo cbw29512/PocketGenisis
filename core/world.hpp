@@ -1,6 +1,9 @@
 #pragma once
 #include "rng.hpp"
 #include "season_calendar.hpp"
+#if defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT) && (!defined(PG_DISPOSABLE_SCALE_PROBE) || !defined(PG_LAB_PRIMITIVE_MORTALITY) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL))
+#error "Personality development persistence requires the isolated full-engine host profile"
+#endif
 #if defined(PG_INHERITED_ENDURANCE_PROBE) || defined(PG_INHERITED_PERCEPTION_PROBE) || defined(PG_INHERITED_CONSTITUTION_PROBE) || defined(PG_INHERITED_STRENGTH_PROBE) || defined(PG_INHERITED_INTELLIGENCE_PROBE)
 #include "inherited_capability.hpp"
 #endif
@@ -12,6 +15,9 @@
 
 namespace genesis {
 namespace founder_policy { struct Sanctuary; }
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+namespace thermal { struct Context; }
+#endif
 inline constexpr std::uint16_t width = 100, height = 60;
 inline constexpr std::uint64_t ticks_per_year = calendar::year_ticks; // 1 tick/real second
 #ifdef PG_PHYSICAL_SURFACE_PROBE
@@ -74,6 +80,11 @@ struct Citizen {
     std::uint64_t id{};
     std::uint16_t x{}, y{};
     std::array<std::uint8_t, 6> personality{};
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    // Immutable natal predisposition; personality remains the active behavioral array.
+    std::array<std::uint8_t, 6> birth_personality{};
+    std::uint64_t personality_sequence{},personality_tick{};
+#endif
 #ifdef PG_INHERITED_ENDURANCE_PROBE
     std::uint8_t endurance{50};
 #endif
@@ -243,6 +254,9 @@ struct World {
     std::uint64_t seed{}, tick{};
     // Borrowed only during a movement transaction; never serialized.
     const founder_policy::Sanctuary* movement_sanctuary{};
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+    const thermal::Context* thermal_context{};
+#endif
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     std::uint8_t sea_level{};
     std::uint16_t surface_rules{};
@@ -276,6 +290,9 @@ struct World {
 // Call only for explicit creation of a disposable world. Never on load failure.
 inline void initialize(World& w, std::uint64_t seed) noexcept {
     w.seed = seed;
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+    w.thermal_context=nullptr;
+#endif
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     w.sea_level=0;
     w.surface_rules=0;

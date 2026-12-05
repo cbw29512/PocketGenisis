@@ -94,3 +94,32 @@ class TechnologyBalanceTest(unittest.TestCase):
         del bad["technologies"][0]["measurements"]["penalty"]
         with self.assertRaisesRegex(ValueError, "both effect measurements required"):
             validate_balance(self.catalog, bad)
+
+
+class MilitaryRoleDesignTest(unittest.TestCase):
+    def test_roles_reference_balanced_planned_capabilities(self):
+        catalog = json.loads((ROOT / "lab/technology_catalog.json").read_text())
+        balance = json.loads((ROOT / "lab/technology_balance_contract.json").read_text())
+        registry = json.loads((ROOT / "lab/military_role_contract.json").read_text())
+        nodes = {row["id"]: row for row in catalog["nodes"]}
+        costs = {row["id"]: row for row in balance["technologies"]}
+        self.assertEqual(registry["kind"], "military_role_design")
+        roles = {row["id"]: row for row in registry["roles"]}
+        self.assertEqual(len(roles), len(registry["roles"]))
+        self.assertTrue({"warrior", "infantry", "armored_knight", "cavalry",
+                         "machine_gunner", "vehicle_crew"} <= roles.keys())
+        for role in roles.values():
+            with self.subTest(role=role["id"]):
+                self.assertEqual(role["status"], "planned")
+                self.assertEqual(role["rank_system"], "regulated_service")
+                self.assertEqual(role["labor"], "exclusive_duty_allocation")
+                self.assertTrue(role["assets"] and role["requires"])
+                self.assertTrue(role["benefit"] and role["penalty"])
+                for dependency in role["requires"]:
+                    self.assertEqual(nodes[dependency]["status"], "planned")
+                    self.assertTrue(costs[dependency]["penalty"])
+                    self.assertEqual(costs[dependency]["status"], "design_unqualified")
+        self.assertIn("suitable_trained_mount", roles["cavalry"]["assets"])
+        self.assertIn("usable_armor", roles["armored_knight"]["assets"])
+        self.assertIn("consumable_supply", roles["machine_gunner"]["assets"])
+        self.assertIn("operating_energy", roles["vehicle_crew"]["assets"])
