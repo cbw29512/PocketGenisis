@@ -1,4 +1,5 @@
 #pragma once
+#include "injury.hpp"
 #include <cstdint>
 #include <algorithm>
 namespace genesis::hazards {
@@ -37,8 +38,9 @@ inline Result resolve(Exposure e,Policy p,Rolls r) noexcept {
     if(r.attack>=out.attack_bp){out.outcome=Outcome::avoided;return out;}
     if(r.escape<p.escape_bp){out.outcome=Outcome::escaped;out.survivor_milestone=!e.immortal;return out;}
     const auto requested=p.min_damage+(p.max_damage-p.min_damage+1)*r.damage/10000;
-    out.damage=std::min(requested,e.health-(e.immortal?1u:0u));
-    out.health_after=e.health-out.damage;
+    const auto hit=injury::resolve({injury::Source::wildlife,e.health,requested,e.immortal,false});
+    out.damage=hit.damage;
+    out.health_after=hit.health_after;
     out.outcome=out.health_after?Outcome::injured:Outcome::fatal;
     out.survivor_milestone=out.health_after&&!e.immortal;
     return out;
