@@ -39,8 +39,8 @@ inline const Citizen& active_at(const World& w,std::size_t i) noexcept {
 #ifdef PG_AGE_FERTILITY_LAB_PROBE
 inline bool age_allows_conception(const World& w,const Citizen& a,const Citizen& b) noexcept {
     const auto multiplier=age_fertility::pair(
-        a.id<=2?age_fertility::scale:age_fertility::relative(biological_age_years(a,w.tick)),
-        b.id<=2?age_fertility::scale:age_fertility::relative(biological_age_years(b,w.tick)));
+        (a.id==1||a.id==2)?age_fertility::scale:age_fertility::relative(biological_age_years(a,w.tick)),
+        (b.id==1||b.id==2)?age_fertility::scale:age_fertility::relative(biological_age_years(b,w.tick)));
     return age_fertility::passes(w.seed,w.tick,a.id,b.id,multiplier);
 }
 #endif
