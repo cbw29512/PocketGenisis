@@ -15,6 +15,7 @@ static void land_world(World& w){
 }
 int main(){
     World w{};land_world(w);
+    w.tick=18*ticks_per_year;
     founder_policy::Sanctuary s{0,0,1,1,founder_policy::Phase::observing};
     w.descendants[0]=adult(3,0,0);w.descendant_count=1;
     // Eden's east tile is ocean. South remains a valid land exit.
@@ -25,6 +26,7 @@ int main(){
     assert(!w.movement_sanctuary);
 
     World blocked{};land_world(blocked);
+    blocked.tick=18*ticks_per_year;
     blocked.descendants[0]=adult(3,0,0);blocked.descendant_count=1;
     blocked.tiles[1].surface=Surface::ocean;blocked.tiles[1].water_body_id=1;
     blocked.tiles[width].surface=Surface::ocean;blocked.tiles[width].water_body_id=2;
