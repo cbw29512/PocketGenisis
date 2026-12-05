@@ -61,8 +61,12 @@ int main(){
         well_fed.hunger=malnourished.hunger=100;
         well_fed.food_exposure=malnourished.food_exposure=5850;
         malnourished.nutrition_condition=0;
-        deprivation::update(well_fed,false,1,false);
-        deprivation::update(malnourished,false,1,false);
+        // Use the actual adult fixture tick, not tick 1 before either birth.
+        // Infant exposure is 400 rather than the adult reference of 100.
+        check(life_stage(well_fed,w.tick)==LifeStage::adult&&
+              deprivation::exposure_rate(well_fed,w.tick)==100,"adult starvation reference rate");
+        deprivation::update(well_fed,false,w.tick,false);
+        deprivation::update(malnourished,false,w.tick,false);
         check(well_fed.health==100&&malnourished.health==99,
               "chronic malnutrition increases acute starvation damage");
         auto birth_world=std::make_unique<World>();initialize(*birth_world,93);
