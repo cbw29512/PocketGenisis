@@ -1,4 +1,6 @@
 #define PG_LAB_HARVEST_EVIDENCE
+#define PG_WILDLIFE_CAUSE_EVIDENCE
+#define PG_LAB_RAW_HIDE_EXPERIMENT
 #define PG_HOUSING_PROBE
 #define PG_AGRICULTURE_PROBE
 #define PG_IRRIGATION_PROBE
@@ -72,6 +74,9 @@ int main(){
               last_harvest.meat_added==8,"managed harvest receipt did not match stock transaction");
         check(herd::work(*w,knowledge,sites,*wild,animals,a)==herd::Task::none,"preserve breeding group");
         check(harvest_count==1,"failed harvest duplicated receipt");
+        check(wild->raw_hides.produced==3&&hides::balance(wild->raw_hides)==3,
+              "managed hides did not match one cattle harvest");
+        check(hides::valid(wild->raw_hides,w->tick),"managed raw hide ledger invalid");
         harvest::sink=nullptr;
         a.hunger=24;wildlife::Totals meals{};wildlife::hunt(a,wild->tiles[origin],w->tick,meals,true);
         check(a.hunger==12&&meals.meals==1&&wild->tiles[origin].meat==7,"existing meat consumption");

@@ -1,0 +1,83 @@
+#pragma once
+#include "wildlife_breeding.hpp"
+#include <array>
+#include <cstdint>
+#include <limits>
+
+namespace genesis::hides {
+// Abstract raw material units, not kilograms. No crafted leather or garment
+// benefit is granted by this stock. The fixed table bounds memory.
+inline constexpr unsigned slots=64;
+inline constexpr std::uint64_t lifetime=ticks_per_year*3/365;
+inline constexpr std::array<unsigned,wildlife::species_count> yield{{2,1,2,3,0,0,0}};
+struct Lot {
+    std::uint64_t expires{};
+    std::uint16_t tile{},units{};
+};
+struct Store {
+    std::array<Lot,slots> lots{};
+    std::uint16_t count{};
+    std::uint64_t produced{},spoiled{},discarded{};
+    std::uint8_t fault{};
+};
+inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1;
+inline std::uint64_t balance(const Store& s) noexcept {
+    std::uint64_t total=0;
+    for(unsigned n=0;n<s.count&&n<slots;++n)total+=s.lots[n].units;
+    return total;
+}
+inline bool valid(const Store& s,std::uint64_t tick) noexcept {
+    if(s.fault||s.count>slots||s.spoiled>s.produced||
+       s.discarded>s.produced-s.spoiled)return false;
+    for(unsigned n=0;n<slots;++n){
+        const auto& lot=s.lots[n];
+        if(n<s.count){
+            if(!lot.units||lot.units>3||lot.tile>=std::size_t(width)*height||
+               lot.expires<=tick||lot.expires-tick>lifetime||
+               (n&&lot.expires<s.lots[n-1].expires))return false;
+        }else if(lot.units||lot.tile||lot.expires)return false;
+    }
+    return balance(s)==s.produced-s.spoiled-s.discarded;
+}
+// Expire oldest lots first; the usual tick is one comparison, no map pass.
+inline void expire(Store& s,std::uint64_t tick) noexcept {
+    if(s.fault)return;
+    unsigned n=0;
+    while(n<s.count&&s.lots[n].expires<=tick){
+        s.spoiled+=s.lots[n].units;++n;
+    }
+    if(!n)return;
+    for(unsigned j=n;j<s.count;++j)s.lots[j-n]=s.lots[j];
+    for(unsigned j=s.count-n;j<s.count;++j)s.lots[j]={};
+    s.count-=n;
+}
+// Called only by an actual human animal-removal transaction. A full table
+// discards the new byproduct; it never blocks a meal or erases an old lot.
+inline void record(Store& s,std::size_t tile,wildlife::Species species,
+                   std::uint64_t tick) noexcept {
+    if(s.fault)return;
+    if(species>=yield.size()||tile>=std::size_t(width)*height){
+        s.fault=1;return;
+    }
+    const auto units=yield[species];
+    if(!units)return;
+    if(tick>std::numeric_limits<std::uint64_t>::max()-lifetime||
+       s.produced>std::numeric_limits<std::uint64_t>::max()-units){
+        s.fault=1;return;
+    }
+    expire(s,tick);
+    s.produced+=units;
+    if(s.count==slots){s.discarded+=units;return;}
+    const auto deadline=tick+lifetime;
+    if(s.count&&s.lots[s.count-1].expires>deadline){s.fault=1;return;}
+    s.lots[s.count++]={deadline,static_cast<std::uint16_t>(tile),
+                       static_cast<std::uint16_t>(units)};
+}
+// Reconcile stock provenance with authoritative animal-removal counters.
+inline bool add_expected(std::uint64_t& total,std::uint64_t animals,
+                         unsigned units) noexcept {
+    if(units&&animals>(std::numeric_limits<std::uint64_t>::max()-total)/units)
+        return false;
+    total+=animals*units;return true;
+}
+}

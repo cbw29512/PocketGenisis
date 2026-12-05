@@ -221,6 +221,10 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                       );
     crop_loss::evaluate_fields(w,sites,farms);
     if(fish) freshwater::pulse(w,*fish,fish_balance,network);
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+    hides::expire(wild.raw_hides,w.tick);
+    if(wild.raw_hides.fault)return false;
+#endif
     return true;
 }
 inline bool step(World& w,discovery::State& research,construction::State& sites,
