@@ -167,6 +167,10 @@ inline CareRequests prepare_care(World& w,bool protect=false,
     std::size_t count=0;
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
+        if(founder_policy::protects_sanctuary_needs(w,c,sanctuary)) {
+            founder_policy::apply_sanctuary_abundance(c);
+            continue;
+        }
         if(founder_policy::protected_child(c,w.tick)&&protect)continue;
         const auto stage=life_stage(c,w.tick);
 #ifdef PG_FAMILY_PROVISIONING_PROBE
@@ -174,10 +178,6 @@ inline CareRequests prepare_care(World& w,bool protect=false,
 #else
         if(stage!=LifeStage::infant)continue;
 #endif
-        if(founder_policy::protects_sanctuary_needs(w,c,sanctuary)) {
-            founder_policy::apply_sanctuary_abundance(c);
-            continue;
-        }
         accrue_needs(c,w.tick);
 #ifdef PG_FAMILY_PROVISIONING_PROBE
         // Mobile children can forage independently unless severely deprived.
@@ -215,12 +215,12 @@ inline CareRequests prepare_care(World& w,bool protect=false,
 #else
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(founder_policy::protected_child(c,w.tick)&&protect)continue;
-        if(life_stage(c,w.tick)!=LifeStage::infant) continue;
         if(founder_policy::protects_sanctuary_needs(w,c,sanctuary)) {
             founder_policy::apply_sanctuary_abundance(c);
             continue;
         }
+        if(founder_policy::protected_child(c,w.tick)&&protect)continue;
+        if(life_stage(c,w.tick)!=LifeStage::infant) continue;
         accrue_needs(c,w.tick);
         if(!urgent_need(c)) continue;
         for(auto id:{c.parent1,c.parent2}) {
