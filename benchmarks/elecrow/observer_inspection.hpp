@@ -12,8 +12,9 @@ namespace genesis::observer {
 class Inspection {
     static constexpr int panel_width=300,panel_height=250;
     lgfx::Touch_GT911 touch_;
-    struct Marker {std::uint64_t id;int x,y;};
-    std::array<Marker,descendant_capacity+2> marks_{};
+    static constexpr int mode_x=648,mode_y=8,mode_w=96,mode_h=40;
+    InspectMode mode_{InspectMode::pixel};
+    std::array<PixelMarker,descendant_capacity+2> marks_{};
     std::size_t count_{};
     std::uint64_t selected_{};
     // Tile index plus one: zero means no terrain selection.
@@ -66,17 +67,14 @@ public:
         if(settings_.overview)return settings_.touch(p.x,p.y);
         if(globe_hit(p.x,p.y)){settings_.overview=true;selected_=0;selected_tile_=0;return true;}
 #endif
-        // Outside the small globe target, map positions remain inspectable
-        // unless the temporary citizen panel covers them.
+        if(p.x>=mode_x&&p.x<mode_x+mode_w&&p.y>=mode_y&&p.y<mode_y+mode_h) {
+            mode_=mode_==InspectMode::pixel?InspectMode::tile:InspectMode::pixel;
+            selected_=0;selected_tile_=0;return true;
+        }
         if((selected_||selected_tile_)&&p.x<panel_width&&p.y<panel_height) {selected_=0;selected_tile_=0;}
         else {
-            selected_=0;selected_tile_=0;int best=25*25;
-            for(std::size_t i=0;i<count_;++i) {
-                const auto& m=marks_[i];
-                const int dx=p.x-m.x,dy=p.y-m.y,d=dx*dx+dy*dy;
-                if(d<best) {best=d;selected_=m.id;}
-            }
-            if(!selected_)selected_tile_=1+std::size_t(p.y/tile_px)*width+std::size_t(p.x/tile_px);
+            const auto hit=pick_map(p.x,p.y,mode_,marks_.data(),count_);
+            selected_=hit.pixel;selected_tile_=hit.tile_plus_one;
         }
         Serial.printf("INSPECT selected=%llu\n",static_cast<unsigned long long>(selected_));
         return true;
@@ -95,6 +93,13 @@ public:
         }
         draw_world_button(lcd);
 #endif
+        const auto button_bg=rgb(12,17,22),button_fg=rgb(245,245,235);
+        lcd.fillRect(mode_x,mode_y,mode_w,mode_h,button_bg);
+        lcd.drawRect(mode_x,mode_y,mode_w,mode_h,button_fg);
+        lcd.setTextColor(button_fg,button_bg);lcd.setTextSize(1);
+        lcd.setCursor(mode_x+12,mode_y+8);lcd.print("INSPECT MODE");
+        lcd.setTextSize(2);lcd.setCursor(mode_x+14,mode_y+20);
+        lcd.print(mode_==InspectMode::tile?"Tiles":"Pixels");
         count_=0;
         const auto add=[&](const Citizen& c) noexcept {
             int x{},y{};
@@ -109,7 +114,7 @@ public:
         lcd.startWrite();
         lcd.setTextSize(2);lcd.setTextColor(white,black);
         if(selected_tile_&&selected_tile_<=s.world.tiles.size()) {
-            draw_tile_inspection_panel(lcd,s,selected_tile_-1);
+            draw_tile_inspection_panel(lcd,s,layout,selected_tile_-1);
         } else if(selected_) {
             draw_pixel_inspection_panel(lcd,s,live_citizen(s.world,selected_));
         }
