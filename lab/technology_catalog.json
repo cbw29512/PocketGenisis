@@ -2054,6 +2054,117 @@
           ]
         ]
       }
+    },
+    {
+      "id": "military_drill",
+      "name": "Regulated military training",
+      "family": "settlement",
+      "domain": "military",
+      "requires": [
+        "collective_projects"
+      ],
+      "evidence": "Record actual completed military training by an enlisted Pixel",
+      "status": "planned"
+    },
+    {
+      "id": "military_supply",
+      "name": "Military supply organization",
+      "family": "settlement",
+      "domain": "military",
+      "requires": [
+        "food_storage",
+        "carrying",
+        "accounting"
+      ],
+      "evidence": "Reconcile issued and consumed rations with actual inventory",
+      "status": "planned"
+    },
+    {
+      "id": "military_equipment",
+      "name": "Military equipment production",
+      "family": "forager",
+      "domain": "military",
+      "requires": [
+        "hafting"
+      ],
+      "evidence": "Record actual manufactured and maintained equipment assigned to eligible personnel",
+      "status": "planned"
+    },
+    {
+      "id": "protective_armor",
+      "name": "Protective armor",
+      "family": "forager",
+      "domain": "military",
+      "requires": [
+        "hide_processing",
+        "sewing"
+      ],
+      "evidence": "Record actual wearable protection and condition",
+      "status": "planned"
+    },
+    {
+      "id": "metal_armor",
+      "name": "Metal armor",
+      "family": "metals",
+      "domain": "military",
+      "requires": [
+        "protective_armor",
+        "metal_workshops",
+        "iron"
+      ],
+      "evidence": "Record actual usable manufactured armor and its costs",
+      "status": "planned"
+    },
+    {
+      "id": "mounted_service",
+      "name": "Mounted military service",
+      "family": "organized",
+      "domain": "military",
+      "requires": [
+        "husbandry",
+        "military_drill"
+      ],
+      "evidence": "Verify living suitable mounts and riders assigned once, with actual paid upkeep",
+      "status": "planned"
+    },
+    {
+      "id": "industrial_military_equipment",
+      "name": "Industrial military equipment",
+      "family": "industrial",
+      "domain": "military",
+      "requires": [
+        "military_equipment",
+        "factories",
+        "precision_tools"
+      ],
+      "evidence": "Record actual manufactured and supplied equipment, not merely knowledge",
+      "status": "planned"
+    },
+    {
+      "id": "crew_served_service",
+      "name": "Crew-served military service",
+      "family": "industrial",
+      "domain": "military",
+      "requires": [
+        "industrial_military_equipment",
+        "military_drill",
+        "military_supply"
+      ],
+      "evidence": "Verify a real available crew and supported equipment assignment",
+      "status": "planned"
+    },
+    {
+      "id": "mechanized_service",
+      "name": "Mechanized military service",
+      "family": "industrial",
+      "domain": "military",
+      "requires": [
+        "motor_transport",
+        "industrial_military_equipment",
+        "military_supply"
+      ],
+      "evidence": "Verify serviceable assigned vehicles, qualified personnel and paid upkeep",
+      "status": "planned"
     }
   ],
   "material_need_contract": {

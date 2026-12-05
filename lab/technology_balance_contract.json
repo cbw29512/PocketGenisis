@@ -3617,6 +3617,225 @@
           "context_columns": []
         }
       }
+    },
+    {
+      "id": "military_drill",
+      "mechanic": "military.service_readiness",
+      "benefit": "Qualified service readiness",
+      "penalty": "Training time, rations, civilian labor displacement",
+      "requires": [
+        "collective_projects"
+      ],
+      "activation_evidence": "Record actual completed military training by an enlisted Pixel",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified",
+      "measurements": {
+        "benefit": {
+          "binding": null,
+          "context_columns": []
+        },
+        "penalty": {
+          "binding": null,
+          "context_columns": []
+        }
+      }
+    },
+    {
+      "id": "military_supply",
+      "mechanic": "military.supplied_readiness",
+      "benefit": "Sustain actual supplied service",
+      "penalty": "Conserved food, water, transport labor, spoilage",
+      "requires": [
+        "food_storage",
+        "carrying",
+        "accounting"
+      ],
+      "activation_evidence": "Reconcile issued and consumed rations with actual inventory",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified",
+      "measurements": {
+        "benefit": {
+          "binding": null,
+          "context_columns": []
+        },
+        "penalty": {
+          "binding": null,
+          "context_columns": []
+        }
+      }
+    },
+    {
+      "id": "military_equipment",
+      "mechanic": "military.equipment_availability",
+      "benefit": "Provide usable abstract weapon equipment",
+      "penalty": "Paid materials, crafting time, maintenance and replacement",
+      "requires": [
+        "hafting"
+      ],
+      "activation_evidence": "Record actual manufactured and maintained equipment assigned to eligible personnel",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified",
+      "measurements": {
+        "benefit": {
+          "binding": null,
+          "context_columns": []
+        },
+        "penalty": {
+          "binding": null,
+          "context_columns": []
+        }
+      }
+    },
+    {
+      "id": "protective_armor",
+      "mechanic": "military.protection",
+      "benefit": "Reduce aggregate injury exposure",
+      "penalty": "Material stocks, labor, wear, weight and thermal burden",
+      "requires": [
+        "hide_processing",
+        "sewing"
+      ],
+      "activation_evidence": "Record actual wearable protection and condition",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified",
+      "measurements": {
+        "benefit": {
+          "binding": null,
+          "context_columns": []
+        },
+        "penalty": {
+          "binding": null,
+          "context_columns": []
+        }
+      }
+    },
+    {
+      "id": "metal_armor",
+      "mechanic": "military.protection",
+      "benefit": "Provide greater operational protection",
+      "penalty": "Finite metal, manufacturing labor, weight, fatigue and upkeep",
+      "requires": [
+        "protective_armor",
+        "metal_workshops",
+        "iron"
+      ],
+      "activation_evidence": "Record actual usable manufactured armor and its costs",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified",
+      "measurements": {
+        "benefit": {
+          "binding": null,
+          "context_columns": []
+        },
+        "penalty": {
+          "binding": null,
+          "context_columns": []
+        }
+      }
+    },
+    {
+      "id": "mounted_service",
+      "mechanic": "military.mounted_readiness",
+      "benefit": "Provide supplied mounted service capacity",
+      "penalty": "Actual suitable trained mounts, fodder, water, care, equipment and rider training",
+      "requires": [
+        "husbandry",
+        "military_drill"
+      ],
+      "activation_evidence": "Verify living suitable mounts and riders assigned once, with actual paid upkeep",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified",
+      "measurements": {
+        "benefit": {
+          "binding": null,
+          "context_columns": []
+        },
+        "penalty": {
+          "binding": null,
+          "context_columns": []
+        }
+      }
+    },
+    {
+      "id": "industrial_military_equipment",
+      "mechanic": "military.equipment_availability",
+      "benefit": "Provide higher-grade operational equipment",
+      "penalty": "Industrial materials, production labor, energy, consumable supply and upkeep",
+      "requires": [
+        "military_equipment",
+        "factories",
+        "precision_tools"
+      ],
+      "activation_evidence": "Record actual manufactured and supplied equipment, not merely knowledge",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified",
+      "measurements": {
+        "benefit": {
+          "binding": null,
+          "context_columns": []
+        },
+        "penalty": {
+          "binding": null,
+          "context_columns": []
+        }
+      }
+    },
+    {
+      "id": "crew_served_service",
+      "mechanic": "military.specialist_readiness",
+      "benefit": "Provide qualified specialist service capacity",
+      "penalty": "Trained crew time, equipment condition and abstract consumable supplies",
+      "requires": [
+        "industrial_military_equipment",
+        "military_drill",
+        "military_supply"
+      ],
+      "activation_evidence": "Verify a real available crew and supported equipment assignment",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified",
+      "measurements": {
+        "benefit": {
+          "binding": null,
+          "context_columns": []
+        },
+        "penalty": {
+          "binding": null,
+          "context_columns": []
+        }
+      }
+    },
+    {
+      "id": "mechanized_service",
+      "mechanic": "military.vehicle_readiness",
+      "benefit": "Provide operational vehicle service capacity",
+      "penalty": "Actual vehicles, qualified crew, energy, maintenance and replacement",
+      "requires": [
+        "motor_transport",
+        "industrial_military_equipment",
+        "military_supply"
+      ],
+      "activation_evidence": "Verify serviceable assigned vehicles, qualified personnel and paid upkeep",
+      "max_level": 5,
+      "level_rule": "ordinary_10bp_5bp",
+      "status": "design_unqualified",
+      "measurements": {
+        "benefit": {
+          "binding": null,
+          "context_columns": []
+        },
+        "penalty": {
+          "binding": null,
+          "context_columns": []
+        }
+      }
     }
   ]
 }
