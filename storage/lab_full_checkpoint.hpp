@@ -51,6 +51,10 @@ inline constexpr std::uint64_t profile_identity() noexcept {
 #ifdef PG_LAB_THERMAL_EXPERIMENT
     h=mix(h,thermal::rules_version);
 #endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+    // Keep immutable evidence profiles distinct even though animal rules are unchanged.
+    h=mix(h,harvest::evidence_version);
+#endif
     h=mix(h,lab_biology::magic);h=mix(h,lab_biology::version);h=mix(h,lab_biology::rules);
     h=mix(h,lab_economy::magic);h=mix(h,lab_economy::version);h=mix(h,lab_economy::rules);
     h=mix(h,lab_economy::rule_identity());

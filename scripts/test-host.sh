@@ -53,7 +53,7 @@ bash lab/test_full_engine_year_resume.sh "$build_dir/lab-family-window"
 
 # Compile the separate thermal experiment and exercise the existing resume transaction.
 "${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
-    -DPG_LAB_THERMAL_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -DPG_LAB_THERMAL_EXPERIMENT -DPG_LAB_HARVEST_EVIDENCE -fsanitize=undefined -fno-sanitize-recover=undefined \
     -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-thermal"
 bash lab/test_full_engine_resume.sh "$build_dir/lab-thermal"
 

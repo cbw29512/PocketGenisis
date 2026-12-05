@@ -127,6 +127,10 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
         --g.count;++g.harvested;
         wild.tiles[sites.sites[construction::enclosure].tile].meat+=wildlife::yield[k];
         s.meat_produced+=wildlife::yield[k];
+#ifdef PG_LAB_HARVEST_EVIDENCE
+        harvest::record({w.tick,c.id,sites.sites[construction::enclosure].tile,k,
+            harvest::Source::managed,unsigned(g.count)+1,g.count,wildlife::yield[k]});
+#endif
     }
     return choice.task;
 }
