@@ -149,7 +149,14 @@ inline void deliver(World& w,Citizen& a,Citizen& b,bool garden_birth=false) noex
     for(std::size_t i=0;i<child.personality.size();++i) {
         std::uint32_t roll{};
         w.streams[reproduction].bounded(21,roll);
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+        // Acquired preferences influence behavior, not biological inheritance.
+        const auto& natal_a=a.id>=3?a.birth_personality:a.personality;
+        const auto& natal_b=b.id>=3?b.birth_personality:b.personality;
+        const int mean=(natal_a[i]+natal_b[i])/2;
+#else
         const int mean=(a.personality[i]+b.personality[i])/2;
+#endif
         child.personality[i]=static_cast<std::uint8_t>(std::clamp(mean+static_cast<int>(roll)-10,0,100));
     }
     if(independent) {
@@ -174,6 +181,9 @@ inline void deliver(World& w,Citizen& a,Citizen& b,bool garden_birth=false) noex
         child.parental_aptitude={};
 #endif
     }
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    child.birth_personality=child.personality;
+#endif
     std::uint32_t roll{};
     w.streams[reproduction].bounded(21,roll);
     child.lifespan_years=static_cast<std::uint8_t>(60+roll);
