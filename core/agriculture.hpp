@@ -90,7 +90,7 @@ inline Task task(const World& w,const construction::State& sites,const State& s,
     const auto& plot=sites.sites[slot];
     if(plot.stage!=construction::Stage::complete||plot.tile>=w.tiles.size()||s.stage>4) return Task::none;
     const auto& stock=w.tiles[plot.tile];
-    const bool winter=(tick%ticks_per_year)/(ticks_per_year/4)==3;
+    const bool winter=calendar::simulation_season(tick,plot.tile/width,height)==3;
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
     if(!s.stage&&!winter&&can_plant_soil(s)&&stock.water&&stock.food<12+seed_cost&&
        farm_seed_supply::source(w,sites,plot.tile)>=0)return Task::supply_seed;
@@ -236,7 +236,7 @@ inline bool viable_tending(const World& w,const construction::State& sites,const
         return stock.food<=stock_cap-harvest_yield;
 #endif
     }
-    return (tick%ticks_per_year)/(ticks_per_year/4)!=3&&stock.food>=12&&stock.water>=12;
+    return calendar::simulation_season(tick,plot.tile/width,height)!=3&&stock.food>=12&&stock.water>=12;
 }
 struct Work {
     const discovery::State& research;

@@ -39,9 +39,13 @@ inline void renew_natural_stocks(World& w,Production& produced,const Renewal& re
     constexpr unsigned food[]={2,2,1,0};
     constexpr unsigned water[]={3,1,2,2};
     constexpr unsigned wood[]={1,1,0,0};
-    const auto s=season(w);
-    for(std::size_t i=0;i<w.tiles.size();++i) {
-        renew_tile(w.tiles[i],produced,i,w.tick,food[s],water[s],wood[s],renewal);
+    const auto global=season(w);
+    // Calculate the local season once per row, preserving row-major order.
+    for(unsigned row=0;row<height;++row) {
+        const auto s=calendar::simulation_from_global(global,row,height);
+        const auto end=std::size_t(row+1)*width;
+        for(std::size_t i=std::size_t(row)*width;i<end;++i)
+            renew_tile(w.tiles[i],produced,i,w.tick,food[s],water[s],wood[s],renewal);
     }
 }
 // Optional observation only: phase boundaries are not saved state or rules.

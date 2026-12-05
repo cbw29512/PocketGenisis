@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <cstddef>
+#include "season_calendar.hpp"
 
 namespace genesis::climate {
 // Candidate pure climate projection. Model latitude is derived from map row;
@@ -42,7 +43,7 @@ inline constexpr int ambient(unsigned row,unsigned rows,unsigned elevation,
 // The calendar starts at spring's beginning; the temperature wave peaks
 // at the middle of summer and bottoms in midwinter. Linear interpolation is a
 // deterministic low-cost candidate, not a calibrated solar model.
-inline constexpr std::uint64_t biological_year=43200;
+inline constexpr std::uint64_t biological_year=calendar::year_ticks;
 inline constexpr int seasonal_wave(std::uint64_t tick) noexcept {
     constexpr int quarter=int(biological_year/4);
     const auto phase=int((tick%biological_year+biological_year-biological_year/8)%biological_year);
@@ -52,8 +53,7 @@ inline constexpr int seasonal_wave(std::uint64_t tick) noexcept {
 }
 inline constexpr unsigned local_season(std::uint64_t tick,unsigned row,
                                        unsigned rows) noexcept {
-    const unsigned global=unsigned((tick%biological_year)/(biological_year/4));
-    return rows>1&&row<rows&&2*row>rows-1?(global+2)%4:global;
+    return calendar::local_season(tick,row,rows);
 }
 // Sanctuary climate is independent of altitude, season and latitude.
 inline constexpr int sanctuary_temperature=220; // Tenths of Celsius, provisional comfort target.

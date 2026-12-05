@@ -24,7 +24,7 @@ inline Cause evaluate(const World& w,const construction::State& sites,
         if(w.tick>=crop.last_work&&w.tick-crop.last_work>=agriculture::work_interval+ripe_limit)
             reason=Cause::spoilage;
     } else {
-        const bool winter=(w.tick%ticks_per_year)/(ticks_per_year/4)==3;
+        const bool winter=calendar::simulation_season(w.tick,plot.tile/width,height)==3;
         if(winter||w.tiles[plot.tile].water) crop.dry_since=0;
         else {
             if(!crop.dry_since||crop.dry_since>w.tick) crop.dry_since=w.tick;

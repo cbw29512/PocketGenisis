@@ -45,6 +45,9 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     for(const auto value:family_rules::identity_parameters)h=mix(h,value);
 #endif
     h=mix(h,freshwater::rules_version);
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    h=mix(h,calendar::simulation_rules_version);
+#endif
     h=mix(h,lab_biology::magic);h=mix(h,lab_biology::version);h=mix(h,lab_biology::rules);
     h=mix(h,lab_economy::magic);h=mix(h,lab_economy::version);h=mix(h,lab_economy::rules);
     h=mix(h,lab_economy::rule_identity());
