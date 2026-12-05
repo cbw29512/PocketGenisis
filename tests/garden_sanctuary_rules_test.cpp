@@ -43,10 +43,15 @@ int main(){
         outside_infant.parent1=92;outside_infant.parent2=93;
         outside_infant.hunger=40;outside_infant.thirst=40;
         auto adult_inside=citizen(5,0,0,0);
+        auto founder_child=citizen(6,world.tick-10*ticks_per_year,0,0);
+        founder_child.parent1=1;founder_child.parent2=2;
+        founder_child.hunger=100;founder_child.thirst=100;
+        founder_child.food_exposure=5999;founder_child.water_exposure=599;
         world.descendants[0]=protected_infant;
         world.descendants[1]=outside_infant;
         world.descendants[2]=adult_inside;
-        world.descendant_count=3;world.next_citizen_id=6;
+        world.descendants[3]=founder_child;
+        world.descendant_count=4;world.next_citizen_id=7;
         world.tiles[0].food=41;world.tiles[0].water=37;
         world.tiles[1].food=23;world.tiles[1].water=19;
         const auto eden_food=world.tiles[0].food,eden_water=world.tiles[0].water;
@@ -64,14 +69,13 @@ int main(){
         check(!founder_policy::protects_sanctuary_needs(
                   world,world.descendants[2],&sanctuary),
               "Unprotected adult inside Eden received infant-only needs protection");
-        auto founder_child=citizen(6,world.tick-10*ticks_per_year,0,0);
-        founder_child.parent1=1;founder_child.parent2=2;
         check(founder_policy::protects_sanctuary_needs(
-                  world,founder_child,&sanctuary),
+                  world,world.descendants[3],&sanctuary),
               "Existing Founder-child sanctuary protection was lost");
-        founder_child.x=1;
+        auto founder_child_outside=world.descendants[3];
+        founder_child_outside.x=1;
         check(!founder_policy::protects_sanctuary_needs(
-                  world,founder_child,&sanctuary),
+                  world,founder_child_outside,&sanctuary),
               "Founder-child identity bypassed the location requirement");
         auto founder_outside=world.founders[0];
         founder_outside.x=1;
@@ -89,8 +93,12 @@ int main(){
         check(world.descendants[0].hunger==0&&world.descendants[0].thirst==0,
               "Unrelated infant did not retain full food and hydration");
         check(world.descendants[0].food_exposure==0&&
-              world.descendants[0].water_exposure==0,
-              "Protected infant retained starvation/dehydration exposure");
+              world.descendants[0].water_exposure==0&&
+              world.descendants[3].food_exposure==0&&
+              world.descendants[3].water_exposure==0,
+              "Protected occupants retained starvation/dehydration exposure");
+        check(world.descendants[3].hunger==0&&world.descendants[3].thirst==0,
+              "Existing Founder-born minor did not retain full food and hydration");
         check(world.descendants[1].hunger>=40&&world.descendants[1].thirst>=40,
               "Infant outside Eden was incorrectly replenished");
         check(world.tiles[0].food==eden_food&&world.tiles[0].water==eden_water&&
