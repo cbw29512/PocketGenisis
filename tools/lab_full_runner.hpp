@@ -4,6 +4,9 @@
 #include "lab_full_food_watch.hpp"
 #include "lab_full_statistics.hpp"
 #include "lab_evidence.hpp"
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+#include "lab_material_evidence.hpp"
+#endif
 #include "../storage/lab_full_history_index.hpp"
 #include "../storage/replay_lineage.hpp"
 #include <fstream>
@@ -29,6 +32,11 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     std::ofstream csv(prefix+".years.csv"),json(prefix+".years.json"),research(prefix+".research.csv");
     for(auto* out:{&csv,&json,&research})out->exceptions(std::ios::badbit|std::ios::failbit);
     write_csv_header(csv);write_research_header(research);
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+    std::ofstream material_csv(prefix+".materials.csv");
+    material_csv.exceptions(std::ios::badbit|std::ios::failbit);
+    materials::header(material_csv);
+#endif
     std::ostringstream catalog,gaps;write_event_catalog(catalog);write_accounting_gaps(gaps);
     run_storage::immutable_text(directory/"event_catalog.csv",catalog.str());
     run_storage::immutable_text(directory/"accounting_gaps.csv",gaps.str());
@@ -44,6 +52,10 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
             &history_summary);
         write_csv_row(csv,row);if(!first)json<<',';first=false;write_json_row(json,row);
         write_research_rows(research,state,year);csv.flush();json.flush();research.flush();
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+        materials::snapshot(material_csv,state.wild.raw_hides,state.world.tick);
+        material_csv.flush();
+#endif
         std::cerr<<"seed="<<requested_seed<<" accepted="<<row.accepted_seed<<" year="<<row.year
                  <<" tick="<<row.tick<<" status="<<row.status<<" living="<<row.living
                  <<" births="<<row.births<<" deaths="<<row.deaths<<" discoveries="<<row.discoveries

@@ -4,6 +4,9 @@
 // Establish all integrated layout flags before the ecology codec.
 #include "../core/integrated_world.hpp"
 #include "../storage/lab_ecology_component.hpp"
+#include "../core/hide_processing.hpp"
+#include "../tools/lab_material_evidence.hpp"
+#include <sstream>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -59,6 +62,32 @@ int main(){
               "raw stock failed checkpoint round trip");
         codec::install(*state,*decoded);
         check(integrated::valid(*state),"decoded raw stock failed integration validation");
+        // Controlled conversion fixture: the scheduler is not yet admitted.
+        // Supply real debitable test stocks, not a claim of autonomous work.
+        Tile inputs{};inputs.water=1;inputs.stone=1;unsigned work=1;
+        check(hides::prepare_one(state->wild.raw_hides,state->world.tick,tile,
+                                 inputs,work,true),"paid conversion fixture");
+        check(!inputs.water&&!inputs.stone&&!work,"fixture costs not paid");
+        const auto processed_bytes=codec::encode(*state,context);
+        auto processed=codec::decode(processed_bytes,context);
+        check(codec::encode(*processed,context)==processed_bytes&&
+              processed->wild.raw_hides.converted==1&&
+              processed->wild.raw_hides.prepared[0].units==1&&
+              processed->wild.raw_hides.prepared[0].tile==tile,
+              "prepared stock failed checkpoint round trip");
+        codec::install(*state,*processed);
+        check(integrated::valid(*state),"processed ledger failed provenance check");
+        std::ostringstream report;
+        lab::materials::header(report);
+        lab::materials::snapshot(report,state->wild.raw_hides,state->world.tick);
+        const auto expected=std::to_string(state->world.tick)+",1,1,1,1,2,0,0,1,1,1,1\n";
+        check(report.str().substr(report.str().find('\n')+1)==expected,
+              "material evidence did not reflect actual ledger");
+        auto forged=state->wild.raw_hides;++forged.water_used;
+        bool rejected=false;
+        try{lab::materials::snapshot(report,forged,state->world.tick);}
+        catch(const std::runtime_error&){rejected=true;}
+        check(rejected,"fabricated material cost admitted by evidence");
         state->wild.raw_hides.produced+=2;state->wild.raw_hides.discarded+=2;
         check(!integrated::valid(*state),"fabricated source passed conservation");
         std::cout<<"PASS raw hide yield, independent expiry, bounded stock, provenance and codec\n";
