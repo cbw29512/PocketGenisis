@@ -76,7 +76,14 @@ template<class Index> inline bool valid_external(const World& world,const Index&
     if(world.supplies.external_dead_food!=history.dead_food()||
        world.supplies.external_dead_water!=history.dead_water())return false;
 #endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    // The new profile is not yet enabled in the runner. Until a bounded
+    // generation ledger is qualified, enforce the full chronology on both
+    // direct encode and decode, not only the outer checkpoint restore.
+    return valid_history_view(world,history)&&portable::valid_ledger(world);
+#else
     return valid_resident_history(world,history)&&portable::valid_ledger(world);
+#endif
 }
 inline std::size_t encoded_size(const World& world) {
     return fixed_bytes+world.descendant_count*citizen_bytes+

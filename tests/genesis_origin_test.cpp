@@ -77,6 +77,9 @@ int main(){
               "external cohort checkpoint roundtrip");
         external_restored->descendants[18].birth_tick=1;
         check(!storage::valid_history_view(*external_restored,index),"retired anchor mismatch accepted");
+        bool bad_external=false;
+        try{(void)b::encode_external(*external_restored,index);}catch(const std::exception&){bad_external=true;}
+        check(bad_external,"invalid external chronology could be checkpointed");
         // A later branch is legal only after the last earlier mortal dies.
         auto recovered=b::decode(bytes,w.seed,w.tick);
         recovered->tick=1;
