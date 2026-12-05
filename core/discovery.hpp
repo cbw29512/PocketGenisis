@@ -143,12 +143,16 @@ inline bool inside_sanctuary(const Citizen& c,
 }
 // One global experiment used to stop every other discretionary task.
 // Concurrent mortal experiments reserve only their own researcher.
-inline bool economy_paused(const State& s) noexcept {
+inline bool economy_paused(const State& s,const World* world=nullptr,
+                           const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
-    (void)s;
+    (void)s;(void)world;(void)sanctuary;
     return false;
 #else
-    return s.job.active;
+    if(!s.job.active) return false;
+    if(world&&sanctuary&&s.job.owner<world->founders.size()&&
+       inside_sanctuary(world->founders[s.job.owner],sanctuary)) return false;
+    return true;
 #endif
 }
 inline bool eligible(Mask known,Tech tech) noexcept {
