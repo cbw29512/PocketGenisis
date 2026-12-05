@@ -29,12 +29,16 @@ This is an integration of existing primitives, not a second simulation engine. D
 ## Authoritative tick behavior
 
 - Use the existing integrated tick exactly once. Pass the existing Watcher protection path and `MortalParentAdmission` into `detail::step_world_observed`; do not add a second clock, RNG stream, or population loop.
-- Founders are protected from survival actions, disease, mortality and ordinary work. They never conduct research. Ordinary reproduction admits mortals only.
+- Founders remain protected Watchers from survival actions, disease, mortality and ordinary work. While physically inside the footprint, their hunger and thirst meters remain at zero. Ordinary reproduction admits mortals only.
+- Any infant physically inside the footprint receives the same food-and-water abundance, regardless of parentage. Protection is location-derived, not stored as an occupant list.
+- Protected occupants do not accrue hunger or thirst, consume food or fresh water, request paid care for those needs, or accumulate starvation/dehydration exposure. The meters are reset to zero; no artificial tile stock, resource counter, or free-care transaction is created.
+- This is needs protection, not blanket immunity: non-infant mortals inside Eden retain ordinary survival and mortality. Infants outside Eden retain ordinary needs and care.
+- No resident inside Eden may start or advance research, or receive archive or peer teaching. An experiment pauses while its researcher is inside and resumes after leaving; it is not abandoned merely for being in Eden. Outside the footprint, normal research and teaching rules apply.
 - Detect newly issued Pixel IDs using `next_birth_id`; register only actual living children of Founder IDs 1 and 2 in the bounded pending queue. Do not scan the entire population each tick.
 - On the first adult tick while still in the sanctuary, move the Pixel one legal land step outside the footprint using the existing movement primitive, then remove its queue entry. No teleport, water placement, forced death, or deletion. If no legal exit exists, fail the tick closed.
 - Run the full reproductive-candidate census only after a birth, death, or simulated-year boundary. This avoids a population-wide scan on every tick while retaining the existing eligibility definition.
 - Existing integrated mortality policy remains authoritative for mortal descendants; do not substitute the standalone Garden's provisional mortality policy.
-- Sanctuary stock renewal is suppressed through the existing terrain-renewal policy. Do not create food, water, materials, or free care.
+- Sanctuary stock renewal is suppressed through the existing terrain-renewal policy. Protected occupants do not debit finite stocks, so abundance requires no stock creation. Do not create food, water, materials, or synthetic care transactions.
 
 ## Garden phases and Founder gestation
 
@@ -48,20 +52,23 @@ This is an integration of existing primitives, not a second simulation engine. D
 
 - Add the archive bit only after a successful mortal first-discovery transaction. Failed attempts, teaching, rendering and event titles do not create archive entries.
 - Archive bits survive holder loss and rediscovery. They are historical memory, not active research ownership, a global unlock, or an automatic technology benefit.
-- A later teaching transaction may transfer an archived technology to an eligible nearby mortal at its existing entry level, subject to prerequisites and the existing teaching cadence. The Founder remains a teacher/archivist, never a researcher. Record the learner and teaching source in research evidence.
+- A later teaching transaction may transfer an archived technology to an eligible nearby mortal outside the sanctuary at its existing entry level, subject to prerequisites and the existing teaching cadence. A learner inside Eden cannot receive archive teaching; mortal-to-mortal teaching is also blocked when the learner is inside. Outside teaching remains unchanged.
+- The Founder remains an archivist, never a researcher in Eden. Record successful teaching source and learner in research evidence.
 - The Eden panel reads this explicit archive mask, not a guessed union of current holders or a generic world discovery counter.
 
 ## Persistence and rules identity
 
 - Add a dedicated, fixed-width Garden checkpoint component with magic, component version/rules, world seed/tick context, sanctuary coordinates/footprint/phase, pending-child IDs/adulthood ticks, both World cursors, exact-length validation and CRC.
 - Add `founder_archive` to the explicit research-state codec and bump that component's version/rules and identity.
-- Include the Garden component identity and Garden mechanic bit in the full checkpoint profile/rules identity. Old full checkpoints must fail closed as unsupported; never reset or silently migrate an existing world.
+- Include the Garden component identity and Garden mechanic bit in the full checkpoint profile/rules identity. Sanctuary behavior changes bump the Garden component rules identity; old full checkpoints must fail closed as unsupported; never reset or silently migrate an existing world.
 - Decode into scratch, validate the entire integrated state, then install atomically. Checkpoint/restart must preserve sanctuary, phase and archive exactly.
 
 ## Validation and acceptance
 
 - Deterministic site selection, land/exit validation, no RNG consumption, stock clearing and no sanctuary renewal.
 - Founder protection and location across survival, disease, mortality, economy and research; no Founder discovery or work.
+- Founders inside Eden and unrelated infants inside Eden retain zero hunger/thirst without resource debit; an infant outside and an adult inside follow ordinary needs.
+- Research cannot start or progress inside Eden; active experiments pause and resume outside. Archive and peer teaching cannot grant technology to a learner inside Eden; outside research and teaching remain eligible.
 - Founder offspring remain protected through childhood; adult departure is one legal land step and never enters water.
 - Founding/observing/repopulating transitions, 600-tick scheduling, no duplicate pregnancy, capacity refusal and restart parity.
 - Archive is added only by first successful mortal discovery, remains after holder loss, rejects invalid mask bits, and does not make a Founder an active holder.
