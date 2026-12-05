@@ -1,0 +1,14 @@
+# Historical observatory queries
+
+Owner direction: the entertainment is the actual history. Read-only queries over completed bounded experimental runs now reuse the existing validated observatory snapshot. The CLI in lab/observatory_history.py rebuilds from original evidence; it does not control or mutate the simulation. Query results retain the supplied world UUID and verified history horizon.
+
+## Data and semantics
+
+- Pixel identity, parents, birth/death tick, last recorded location, attributable Hall records and building contributions come from existing validated data. Child IDs derive from recorded parents. A death code must be one of the existing six and individual counts must equal the world summary. Unknown codes are rejected, not mapped to a familiar cause.
+- A historical interval uses an end-of-tick cohort: alive at end of start tick, then followed through end of end tick. Birth at the start is included if still alive; death at the start is excluded; death at the end is counted. New identities during the interval include fatal deliveries and are not claimed to be live births.
+- A temporal cohort is NOT the survivor list of a named disaster. Disaster casualties/survivors remain null until authoritative event footprints, affected identities, exposure and linked death evidence exist. Never infer a cause or a past location from temporal coincidence.
+- This CLI supports the existing completed bounded-run snapshot input, not the segmented active 10,000-year run. Full segmented evidence requires checkpoint-aligned prefix verification and indexed durable queries. No web deployment or live API in this change.
+
+## Qualification
+
+Tests cover lifetime retrieval, children, exact cohort boundaries, absent identity, invalid interval, unknown death code, death cause reconciliation and lack of causal disaster attribution. Existing host test discovery includes test_observatory*.py. CI execution pending. Before wider deployment, qualify world identity binding, committed segment checksums, indexed archive queries, casualty attribution, and observer noninterference. Preserve actual records; never invent unavailable history.

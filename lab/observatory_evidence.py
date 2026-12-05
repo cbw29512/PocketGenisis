@@ -3,6 +3,8 @@ import csv
 
 MAX_SAFE = (1 << 53) - 1
 SPECIES = ("deer", "rabbit", "boar", "cattle", "chicken", "wolf", "bear", "fish")
+DEATH_CAUSES = {1: "starvation", 2: "dehydration", 3: "old_age",
+                4: "childbirth", 5: "disease", 6: "parental_childbirth"}
 
 
 def uint(value, field, maximum=MAX_SAFE):
@@ -68,6 +70,10 @@ def directory(path, tick, world):
             raise ValueError("Invalid Pixel record")
         identity = {"pixel_id": ident, "display_name": name, "parent_ids": parents,
                     "namesake_parent_id": namesake, "birth_tick": born}
+        cause = uint(row["death_cause"], "death_cause")
+        if (event == "death" and cause not in DEATH_CAUSES or
+                event != "death" and cause != 0):
+            raise ValueError("Invalid Pixel death cause")
         old = people.get(ident)
         if old and (old["death_tick"] is not None or
                     any(old[k] != v for k, v in identity.items())):
@@ -75,7 +81,7 @@ def directory(path, tick, world):
         people[ident] = {**identity, "founder": ident in ("1", "2"),
                          "last_observed_tick": at,
                          "death_tick": at if event == "death" else None,
-                         "death_cause": uint(row["death_cause"], "death_cause") if event == "death" else None,
+                         "death_cause": cause if event == "death" else None,
                          "location": metrics(row, ("x", "y"))}
     living = [p for p in people.values() if p["death_tick"] is None]
     if (len(living) != world["living"] or len(people) != world["births"] + 2 or
@@ -83,6 +89,12 @@ def directory(path, tick, world):
             not {"1", "2"} <= people.keys() or
             any(p["last_observed_tick"] != tick for p in living)):
         raise ValueError("Incomplete Pixel directory")
+    counts = dict.fromkeys(DEATH_CAUSES.values(), 0)
+    for p in people.values():
+        if p["death_cause"] is not None:
+            counts[DEATH_CAUSES[p["death_cause"]]] += 1
+    if any(world.get(key) != value for key, value in counts.items()):
+        raise ValueError("Individual death causes do not reconcile with world totals")
     for p in people.values():
         parents = p["parent_ids"]
         if p["founder"]:
