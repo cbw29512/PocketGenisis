@@ -7,7 +7,13 @@ import csv
 import itertools
 from dataclasses import dataclass
 
-from personality_replay import TAG, event_roll, resolve, traits
+from personality_replay import TAG, TRAITS, event_roll, resolve, traits
+
+PERSON_FIELDS = {"tick", "pixel_id", "event", "health", "death_cause", "birth_tick",
+                 "parent1", "parent2", "personality_sequence", "personality_tick"} | set(TRAITS) | {"birth_" + t for t in TRAITS}
+RECEIPT_FIELDS = {"tick", "pixel_id", "child_id", "event_id", "sequence", "law_version",
+                  "experience", "impact", "significance", "roll_zero_based", "trait",
+                  "requested_delta", "applied_delta"} | {p + t for p in ("before_", "after_") for t in TRAITS}
 
 
 @dataclass
@@ -25,11 +31,12 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def groups(path):
+def groups(path, required):
     with path.open(newline="", encoding="utf-8") as stream:
         previous = -1
         reader = csv.DictReader(stream)
-        require(bool(reader.fieldnames) and "tick" in reader.fieldnames, "missing tick header")
+        header = reader.fieldnames or []
+        require(required <= set(header) and len(header) == len(set(header)), "invalid evidence header")
         for tick, group in itertools.groupby(reader, key=lambda r: int(r["tick"])):
             require(tick > previous, "unordered tick history")
             previous = tick
@@ -69,6 +76,7 @@ class Audit:
 
     def tick(self, tick, rows, receipts):
         births, deaths, samples = {}, {}, {}
+        previously_live = set(self.live)
         for row in rows:
             ident = int(row["pixel_id"])
             kind = row["event"]
@@ -86,6 +94,8 @@ class Audit:
             natal = traits(row, "birth_")
             person = Person(natal, natal, tick, (int(row["parent1"]), int(row["parent2"])))
             require(1 <= person.parents[0] < person.parents[1] < ident, "invalid genealogy")
+            require(all(p in previously_live or p in (1, 2) for p in person.parents),
+                    "birth parents not previously alive")
             self.check_person(row, person)
             if ident in births:
                 require(int(row["health"]) > 0, "nonliving birth")
@@ -129,8 +139,8 @@ class Audit:
     def segment(self, prefix, start, end):
         require(start == self.end and end > start, "discontinuous segment prefix")
         first = last = None
-        for tick, rows, receipts in merge_ticks(groups(prefix.with_suffix(".pixels.csv")),
-                                               groups(prefix.with_suffix(".personality-events.csv"))):
+        for tick, rows, receipts in merge_ticks(groups(prefix.with_suffix(".pixels.csv"), PERSON_FIELDS),
+                                               groups(prefix.with_suffix(".personality-events.csv"), RECEIPT_FIELDS)):
             require(start <= tick <= end, "row outside segment")
             if first is None:
                 first = tick
