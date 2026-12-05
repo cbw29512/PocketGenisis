@@ -63,7 +63,16 @@ int main(){
               "Infant outside Eden received sanctuary protection");
         check(!founder_policy::protects_sanctuary_needs(
                   world,world.descendants[2],&sanctuary),
-              "Adult inside Eden received infant-only needs protection");
+              "Unprotected adult inside Eden received infant-only needs protection");
+        auto founder_child=citizen(6,world.tick-10*ticks_per_year,0,0);
+        founder_child.parent1=1;founder_child.parent2=2;
+        check(founder_policy::protects_sanctuary_needs(
+                  world,founder_child,&sanctuary),
+              "Existing Founder-child sanctuary protection was lost");
+        founder_child.x=1;
+        check(!founder_policy::protects_sanctuary_needs(
+                  world,founder_child,&sanctuary),
+              "Founder-child identity bypassed the location requirement");
         auto founder_outside=world.founders[0];
         founder_outside.x=1;
         check(!founder_policy::protects_sanctuary_needs(
