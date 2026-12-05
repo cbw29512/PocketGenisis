@@ -14,7 +14,7 @@ int main(){
         const founder_policy::Sanctuary sanctuary{
             0,0,1,1,founder_policy::Phase::founding
         };
-        for(unsigned tile:{1u,2u}){
+        for(unsigned tile=1;tile<=2;++tile){
             world.tiles[tile].food=100;world.tiles[tile].water=100;
             world.tiles[tile].wood=100;world.tiles[tile].stone=100;
         }
