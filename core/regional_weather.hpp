@@ -26,6 +26,8 @@ inline constexpr Kind classify(unsigned roll,unsigned season_index) noexcept {
     return Kind::normal;
 }
 inline constexpr unsigned region(std::size_t tile) noexcept {
+    // Invalid tile indices map to an explicit sentinel, never a region slot.
+    if(tile>=std::size_t(width)*height)return columns*rows;
     return unsigned(tile/width)/region_size*columns+unsigned(tile%width)/region_size;
 }
 // Derived cache only. Rebuild from immutable seed, current tick and rule
@@ -61,7 +63,10 @@ struct Cache {
         epoch=e;
     }
     Kind at(std::uint64_t tick,std::size_t tile) const noexcept {
-        refresh(tick);return regions[region(tile)];
+        const auto index=region(tile);
+        if(index>=regions.size())return Kind::normal;
+        refresh(tick);
+        return regions[index];
     }
 };
 inline constexpr unsigned modify(unsigned base,unsigned percent) noexcept {
