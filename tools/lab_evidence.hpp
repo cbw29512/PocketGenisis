@@ -4,6 +4,9 @@
 #include "lab_ecology_evidence.hpp"
 #include "lab_hall.hpp"
 #include "lab_building_evidence.hpp"
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+#include "lab_personality_parenthood_evidence.hpp"
+#endif
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT
 #include "lab_spectrum_evidence.hpp"
 #endif
@@ -76,6 +79,9 @@ class Evidence {
 #endif
     RegionalStatistics regional_;
     EcologyEvidence ecology_;
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+    ParenthoodPersonalityEvidence personality_events_;
+#endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
     DiseaseEvidence disease_;
 #endif
@@ -101,6 +107,10 @@ class Evidence {
            <<','<<unsigned(c.fatigue)<<','<<unsigned(c.reproductive_drive)
            <<','<<unsigned(c.action)<<','<<unsigned(c.purpose)<<','<<cause;
         for(auto trait:c.personality)out<<','<<unsigned(trait);
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+        for(auto trait:c.birth_personality)out<<','<<unsigned(trait);
+        out<<','<<c.personality_sequence<<','<<c.personality_tick;
+#endif
 #ifdef PG_INHERITED_ENDURANCE_PROBE
         out<<','<<unsigned(c.endurance);
 #endif
@@ -151,6 +161,9 @@ public:
     Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
         services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),building_evidence_(prefix,s),names_(s.world.seed),regional_(prefix),ecology_(prefix)
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+        ,personality_events_(prefix)
+#endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         ,disease_(prefix)
 #endif
@@ -182,6 +195,9 @@ public:
         next_id_=s.world.next_citizen_id;deaths_=s.world.archive_count;
         for(auto* f:{&people_,&events_,&land_,&services_,&hall_})f->exceptions(std::ios::badbit|std::ios::failbit);
         people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance";
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+        people_<<",birth_curiosity,birth_diligence,birth_compassion,birth_creativity,birth_sociability,birth_risk_tolerance,personality_sequence,personality_tick";
+#endif
 #ifdef PG_INHERITED_ENDURANCE_PROBE
         people_<<",endurance";
 #endif
@@ -256,6 +272,9 @@ public:
         snapshot(s);
     }
     void step(const integrated::Simulation& sim){
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+        personality_events_.drain();
+#endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.drain();
 #endif
@@ -365,6 +384,9 @@ public:
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+        personality_events_.flush();
+#endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.flush();
 #endif

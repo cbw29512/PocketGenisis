@@ -1,6 +1,9 @@
 #pragma once
 #include "rng.hpp"
 #include "season_calendar.hpp"
+#if defined(PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) && !defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
+#error "Parenthood personality requires the versioned personality state profile"
+#endif
 #if defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT) && (!defined(PG_DISPOSABLE_SCALE_PROBE) || !defined(PG_LAB_PRIMITIVE_MORTALITY) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL))
 #error "Personality development persistence requires the isolated full-engine host profile"
 #endif
