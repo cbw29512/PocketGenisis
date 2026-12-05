@@ -14,13 +14,19 @@ struct Lot {
     std::uint64_t expires{};
     std::uint16_t tile{},units{};
 };
+// Processed stock is local and not yet wearable equipment.
+struct PreparedLot {std::uint16_t tile{},units{};};
 struct Store {
     std::array<Lot,slots> lots{};
     std::uint16_t count{};
     std::uint64_t produced{},spoiled{},discarded{};
     std::uint8_t fault{};
+    std::array<PreparedLot,slots> prepared{};
+    std::uint16_t prepared_count{};
+    std::uint64_t converted{},water_used{},stone_used{},work_used{};
 };
-inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1;
+inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1+
+    slots*(2+2)+2+4*8;
 inline std::uint64_t balance(const Store& s) noexcept {
     std::uint64_t total=0;
     for(unsigned n=0;n<s.count&&n<slots;++n)total+=s.lots[n].units;
@@ -37,7 +43,20 @@ inline bool valid(const Store& s,std::uint64_t tick) noexcept {
                (n&&lot.expires<s.lots[n-1].expires))return false;
         }else if(lot.units||lot.tile||lot.expires)return false;
     }
-    return balance(s)==s.produced-s.spoiled-s.discarded;
+    if(s.converted>s.produced-s.spoiled-s.discarded||
+       s.prepared_count>slots||s.water_used!=s.converted||
+       s.stone_used!=s.converted||s.work_used!=s.converted)return false;
+    std::uint64_t prepared_total=0;
+    for(unsigned n=0;n<slots;++n){
+        const auto& lot=s.prepared[n];
+        if(n<s.prepared_count){
+            if(!lot.units||lot.tile>=std::size_t(width)*height||
+               (n&&lot.tile<=s.prepared[n-1].tile))return false;
+            prepared_total+=lot.units;
+        }else if(lot.tile||lot.units)return false;
+    }
+    return prepared_total==s.converted&&
+           balance(s)==s.produced-s.spoiled-s.discarded-s.converted;
 }
 // Expire oldest lots first; the usual tick is one comparison, no map pass.
 inline void expire(Store& s,std::uint64_t tick) noexcept {
