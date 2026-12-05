@@ -14,6 +14,10 @@ int main(){
         const founder_policy::Sanctuary sanctuary{
             0,0,1,1,founder_policy::Phase::founding
         };
+        for(unsigned tile:{1u,2u}){
+            world.tiles[tile].food=100;world.tiles[tile].water=100;
+            world.tiles[tile].wood=100;world.tiles[tile].stone=100;
+        }
         d::State state{};state.last_teaching=world.tick;
         const auto rng_before=world.streams[research].state;
         (void)d::advance(world,state,1,&sanctuary);
