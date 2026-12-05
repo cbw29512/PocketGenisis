@@ -99,6 +99,10 @@ class LifetimeAuditTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.run_segment(Audit(self.seed), Path(tmp), rows, self.receipts, 0, 120)
 
+    def test_fixed_dice_vectors(self):
+        self.assertEqual(event_roll(42, 3, TAG | 5), 87)
+        self.assertEqual(event_roll(42, 4, TAG | 5), 78)
+
     def test_all_d100_faces(self):
         baseline = (50,) * 6
         changes = [resolve(baseline, die) for die in range(100)]
