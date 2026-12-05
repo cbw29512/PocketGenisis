@@ -218,9 +218,6 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
     for(auto& founder:w.founders)
         if(founder_policy::protects_sanctuary_needs(w,founder,sanctuary))
             founder_policy::apply_sanctuary_abundance(founder);
-    for(std::size_t i=0;i<w.descendant_count;++i)
-        if(founder_policy::protects_sanctuary_needs(w,w.descendants[i],sanctuary))
-            founder_policy::apply_sanctuary_abundance(w.descendants[i]);
     const auto requests=prepare_care(w,protect_watchers,sanctuary);
 #ifdef PG_UTILITY_AI_PROBE
     // One bounded pass before actions; stable slots until mortality.
