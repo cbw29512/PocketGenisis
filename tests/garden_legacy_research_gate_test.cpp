@@ -38,11 +38,15 @@ int main(){
         check(state.job.active&&state.job.work==work&&
               state.job.last_work_tick==world.tick,
               "Founder research advanced or stalled out inside Eden");
+        check(!d::economy_paused(state,&world,&sanctuary),
+              "Paused Founder research froze the outside economy");
         world.founders[owner].x=1;
         ++world.tick;
         (void)d::advance(world,state,1,&sanctuary);
         check(state.job.active&&state.job.work==work+1,
               "Founder research did not resume outside Eden");
+        check(d::economy_paused(state,&world,&sanctuary),
+              "Active outside Founder research lost its existing economy priority");
         std::cout<<"PASS legacy Founder research is location-gated\n";
         return 0;
     }catch(const std::exception& e){
