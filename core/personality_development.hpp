@@ -56,7 +56,12 @@ inline Receipt resolve(const State& state,const Exposure& e,unsigned roll) noexc
     if(roll<70)return r;
     const auto traits=affected(e.experience);
     r.trait=roll<90?traits.first:traits.second;
-    const int magnitude=1+int((e.significance-1)/34);
+    const unsigned maximum=1+(e.significance-1)/34;
+    // Subdivide the selected direction's faces to vary magnitude without
+    // an extra draw. Significance caps the largest possible change.
+    const unsigned first=roll<80?70:roll<90?80:roll<95?90:95;
+    const unsigned width=roll<90?10:5;
+    const int magnitude=1+int((roll-first)*maximum/width);
     r.requested_delta=(roll<80||roll>=95)?-magnitude:magnitude;
     const auto next=std::clamp(int(r.before[r.trait])+r.requested_delta,0,100);
     r.after[r.trait]=static_cast<std::uint8_t>(next);
