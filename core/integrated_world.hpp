@@ -367,6 +367,10 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #ifdef PG_GARDEN_SANCTUARY_PROBE
         policy.sanctuary=&s.garden.sanctuary;
 #endif
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+        const thermal::Context thermal_context{s.terrain,sim.climate_,s.garden.sanctuary};
+        const thermal::Scope thermal_scope{s.world,thermal_context};
+#endif
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
              sim.observation_.production,sim.observation_.discovery_event,sim.observation_.construction_event,

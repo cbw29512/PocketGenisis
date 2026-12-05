@@ -49,12 +49,15 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     portable::expire(w,f);
 #endif
 #ifdef PG_FAMILY_PROVISIONING_PROBE
-    if(!needs_prepared)accrue_needs(f,w.tick);
+    if(!needs_prepared)accrue_needs(w,f);
 #else
-    accrue_needs(f,w.tick);
+    accrue_needs(w,f);
 #endif
 #ifdef PG_FATIGUE_PROBE
     fatigue::accrue(f,w.tick);
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+    thermal::accrue_fatigue(w,f);
+#endif
 #endif
 #ifdef PG_FAMILY_PROVISIONING_PROBE
     // A child already fed or accompanied by an adult has spent this action.
