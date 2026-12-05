@@ -24,6 +24,12 @@ static_assert(annual_research_threshold({5000,0,1,true,true}) == 505);
 static_assert(annual_research_threshold({5000,0,100,true,true}) == 530);
 static_assert(annual_research_threshold({10000,500,1000,true,true}) == 999);
 static_assert(annual_research_threshold({500,-600,100,true,true}) == 0);
+static_assert(annual_research_threshold({5000,0,1,true,true,100}) == 530);
+static_assert(annual_research_threshold({5000,0,100,true,true,1}) == 530);
+static_assert(annual_research_threshold({5000,0,100,true,true,100}) == 530);
+static_assert(annual_research_threshold({5000,0,0,true,true,100}) == 0);
+static_assert(annual_research_threshold({5000,0,1,true,false,100}) == 0);
+static_assert(annual_research_threshold({10000,0,1,true,true,100}) == 999);
 int main() {
     // Exhaustively count winning faces for every representable threshold.
     for (unsigned expected=0; expected<=faces; ++expected) {
