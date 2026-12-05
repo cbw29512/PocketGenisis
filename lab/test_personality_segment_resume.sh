@@ -56,4 +56,5 @@ cp "$scratch/manifest.saved" "$segment/segment.meta"
 resume
 test "$hash" = "$(sha256sum "$checkpoint")"
 cmp "$file" "$scratch/experience.saved"
+python3 lab/audit_personality_prefix.py "$root" --through-tick 120
 echo "PASS personality-enabled full-engine required evidence and unchanged checkpoint on refusal"
