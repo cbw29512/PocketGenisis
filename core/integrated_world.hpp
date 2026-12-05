@@ -6,6 +6,9 @@
 #ifdef PG_HOUSING_OCCUPANCY_PROBE
 #include "housing_occupancy.hpp"
 #endif
+#if defined(PG_LAB_THERMAL_EXPERIMENT) && defined(PG_HOUSING_OCCUPANCY_PROBE)
+#include "thermal_shelter.hpp"
+#endif
 #if defined(PG_BUILDING_UPKEEP_PROBE) && !defined(PG_SHELTER_CONDITION_PROBE)
 #error "Building upkeep requires shelter condition"
 #endif
@@ -368,7 +371,14 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
         policy.sanctuary=&s.garden.sanctuary;
 #endif
 #ifdef PG_LAB_THERMAL_EXPERIMENT
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+        const auto thermal_shelters=thermal::capture_shelters(s.world,s.sites,
+            s.shelter_conditions,s.residences);
+        const thermal::Context thermal_context{s.terrain,sim.climate_,
+            s.garden.sanctuary,thermal_shelters.view()};
+#else
         const thermal::Context thermal_context{s.terrain,sim.climate_,s.garden.sanctuary};
+#endif
         const thermal::Scope thermal_scope{s.world,thermal_context};
 #endif
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
