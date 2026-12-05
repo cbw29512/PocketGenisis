@@ -44,8 +44,8 @@ inline bool has_reproductive_future(const World& w) noexcept {
     return reproductive_candidates(w,2)>=2;
 }
 enum class Phase : std::uint8_t { founding, observing, repopulating };
-// Explicit sanctuary state; footprint and viability thresholds are not
-// selected here. This is not yet a persistent codec or tick policy.
+// Canonical persisted sanctuary footprint. Membership is derived from these
+// coordinates; do not add a second occupant list or parallel needs counter.
 struct Sanctuary {
     std::uint16_t x{},y{},columns{},rows{};
     Phase phase{Phase::founding};
