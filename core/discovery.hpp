@@ -718,9 +718,10 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
     return notable;
 }
 #else
-inline Event teach(const World& w,State& s) noexcept {
+inline Event teach(const World& w,State& s,const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     // A teaching opportunity waits for free time instead of sampling one fixed phase.
-    if(s.job.active||w.tick-s.last_teaching<60||!available(w.founders[0])||!available(w.founders[1])) return {};
+    if((inside_sanctuary(w.founders[0],sanctuary)||inside_sanctuary(w.founders[1],sanctuary))||
+       s.job.active||w.tick-s.last_teaching<60||!available(w.founders[0])||!available(w.founders[1])) return {};
     const auto& a=w.founders[0];const auto& b=w.founders[1];
     if(std::abs(int(a.x)-int(b.x))+std::abs(int(a.y)-int(b.y))>2) return {};
     for(unsigned i=0;i<2;++i) for(unsigned k=0;k<tech_count;++k) {
@@ -735,10 +736,12 @@ inline Event teach(const World& w,State& s) noexcept {
 }
 // Called once after a successful authoritative tick. The disposable policy may
 // reserve discretionary time; urgent survival actions are never replaced.
-inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noexcept {
+inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
+                     const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(!cadence||!w.tick) return {};
     if(s.job.active) {
         auto& job=s.job;auto& c=w.founders[job.owner];
+        if(inside_sanctuary(c,sanctuary)){job.last_work_tick=w.tick;return {};}
         if(available(c)) {
             job.last_work_tick=w.tick;
             ++job.work;
@@ -766,7 +769,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         return {}; // Do not teach during an active experiment.
     }
     // Prefer sharing an existing solution when both founders have free time.
-    const auto shared=teach(w,s);
+    const auto shared=teach(w,s,sanctuary);
     if(shared.kind!=EventKind::none) return shared;
     // Cooldown measured from admission, not a one-tick sampling window.
     if(w.tick-s.last_opportunity>=cadence) {
@@ -774,7 +777,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         unsigned count=0;
         for(unsigned i=0;i<2;++i) {
             auto& c=w.founders[i];
-            if(!available(c)) continue;
+            if(!available(c)||inside_sanctuary(c,sanctuary)) continue;
             for(unsigned k=0;k<tech_count;++k)
                 if(research_eligible(s,i,static_cast<Tech>(k),w.tick)&&affordable(local(w,c),rules[k]))
                     candidates[count++]=static_cast<std::uint8_t>(i*tech_count+k);
