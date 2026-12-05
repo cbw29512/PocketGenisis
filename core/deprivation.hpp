@@ -1,5 +1,8 @@
 #pragma once
 #include "world.hpp"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "family_rules.hpp"
+#endif
 #include <algorithm>
 
 namespace genesis::deprivation {
@@ -35,7 +38,13 @@ inline unsigned pulse(std::uint16_t& remainder,unsigned rate,unsigned threshold)
 // Need relief still requires a real existing consumption transaction.
 inline DeathCause update(Citizen& c,bool immortal,std::uint64_t tick,bool ill) noexcept {
     if(!c.health)return DeathCause::old_age;
-    const auto rate=exposure_rate(c,tick);
+    auto rate=exposure_rate(c,tick);
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    const auto nutrition=std::min(100u,unsigned(c.nutrition_condition));
+    const auto multiplier=100u+
+        (family_rules::nutrition_starvation_max_percent-100u)*(100u-nutrition)/100u;
+    rate=static_cast<unsigned>(std::uint64_t(rate)*multiplier/100u);
+#endif
     const unsigned food=c.hunger==100?pulse(c.food_exposure,rate,food_threshold):0;
     const unsigned water=c.thirst==100?pulse(c.water_exposure,rate,water_threshold):0;
     if(c.hunger==100||c.thirst==100){

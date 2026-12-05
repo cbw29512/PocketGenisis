@@ -27,6 +27,10 @@ inline void write_csv_header(std::ostream& out) {
          "external_archive_count,resident_archive_count,"
          "starvation,dehydration,old_age,childbirth,disease,parental_childbirth,"
          "infants,children,adolescents,adults,elders,"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+         "nutrition_count,nutrition_mean,nutrition_p10,nutrition_median,nutrition_p90,"
+         "nutrition_under70,nutrition_under40,nutrition_under20,"
+#endif
          "active_remaining,history_remaining,gestation_remaining,"
          "food,water,wood,stone,wildlife,fish,"
          "discoveries,research_attempts,research_successes,research_failures,research_abandoned,research_active,research_contributors,"
@@ -55,6 +59,11 @@ inline void write_csv_row(std::ostream& out,const YearRow& row) {
        <<row.starvation<<','<<row.dehydration<<','<<row.old_age<<','<<row.childbirth<<','
        <<row.disease<<','<<row.parental_childbirth<<','
        <<row.infants<<','<<row.children<<','<<row.adolescents<<','<<row.adults<<','<<row.elders<<','
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+       <<row.nutrition_count<<','<<row.nutrition_mean<<','<<row.nutrition_p10<<','
+       <<row.nutrition_median<<','<<row.nutrition_p90<<','<<row.nutrition_under70<<','
+       <<row.nutrition_under40<<','<<row.nutrition_under20<<','
+#endif
        <<row.active_remaining<<','<<row.history_remaining<<','<<row.gestation_remaining<<','
        <<row.food<<','<<row.water<<','<<row.wood<<','<<row.stone<<','<<row.wildlife<<','<<row.fish<<','
        <<row.discoveries<<','<<row.research_attempts<<','<<row.research_successes<<','

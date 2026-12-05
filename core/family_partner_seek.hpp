@@ -26,7 +26,8 @@ inline bool seek_partner(World& w,Citizen& c) noexcept {
         const auto distance=std::abs(int(c.x)-int(other.x))+std::abs(int(c.y)-int(other.y));
         if(distance>=best||distance>radius||
            family_rules::eligibility(w,other)!=family_rules::Rejection::none||
-           gestating(w,other.id)||!family_rules::reachable(w,c,other,radius))continue;
+           gestating(w,other.id)||draw_used(other,year_at(w.tick+1))||
+           !family_rules::reachable(w,c,other,radius))continue;
         target=&other;best=distance;
         if(best<=family_rules::meeting_radius&&
            family_rules::reachable(w,c,other,family_rules::meeting_radius))return true;

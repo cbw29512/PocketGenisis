@@ -51,7 +51,18 @@ inline void capture_population(const integrated::State& state,YearRow& row,
     for(const auto value:external.external_causes)add(external_total,value);
     if(causes!=row.deaths||external_total!=external.external_count)
         throw std::runtime_error("cumulative death-cause accounting mismatch");
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    std::array<std::uint64_t,101> nutrition_histogram{};
+#endif
     for(std::size_t i=0;i<world.descendant_count;++i) {
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        const auto nutrition=world.descendants[i].nutrition_condition;
+        if(nutrition>100)throw std::runtime_error("invalid nutritional condition in population snapshot");
+        ++row.nutrition_count;row.nutrition_sum+=nutrition;++nutrition_histogram[nutrition];
+        if(nutrition<70)++row.nutrition_under70;
+        if(nutrition<40)++row.nutrition_under40;
+        if(nutrition<20)++row.nutrition_under20;
+#endif
         switch(life_stage(world.descendants[i],world.tick)) {
         case LifeStage::infant:++row.infants;break;
         case LifeStage::child:++row.children;break;
@@ -60,6 +71,23 @@ inline void capture_population(const integrated::State& state,YearRow& row,
         case LifeStage::elder:++row.elders;break;
         }
     }
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    if(row.nutrition_count){
+        row.nutrition_mean=row.nutrition_sum/row.nutrition_count;
+        const auto percentile=[&](unsigned p) {
+            const auto rank=(row.nutrition_count-1)*p/100;
+            std::uint64_t seen=0;
+            for(unsigned value=0;value<=100;++value){
+                seen+=nutrition_histogram[value];
+                if(seen>rank)return std::uint64_t(value);
+            }
+            return std::uint64_t(100);
+        };
+        row.nutrition_p10=percentile(10);
+        row.nutrition_median=percentile(50);
+        row.nutrition_p90=percentile(90);
+    }
+#endif
     const auto headroom=admission_headroom(world);
     row.active_remaining=headroom.active_remaining;
     row.history_remaining=headroom.history_remaining;

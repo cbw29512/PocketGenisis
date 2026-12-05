@@ -49,6 +49,12 @@ inline void advance(World& w) noexcept {
     for(auto& c:w.founders) apply(c);
     for(std::size_t i=0;i<w.descendant_count;++i) apply(w.descendants[i]);
 }
+inline unsigned motivation_bps(const Citizen& a,const Citizen& b) noexcept {
+    // A common biological baseline is modulated by local family motivation.
+    // Career and education opportunity costs can later feed this same factor.
+    const auto mean=(unsigned(a.reproductive_drive)+b.reproductive_drive)/2;
+    return 1000u+90u*std::min(100u,mean);
+}
 inline unsigned chance(const Citizen& a,const Citizen& b) noexcept {
     // Bounded 5..45 percent; midpoint is the old 25% opportunity.
     // Pair selection, gestation and resource checks remain authoritative.
