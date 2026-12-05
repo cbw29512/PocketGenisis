@@ -17,7 +17,7 @@ for source in tests/*_test.cpp; do
         extra=(-fwrapv -ffp-contract=off)
     fi
     if [[ "$name" == terrain_surface_test || "$name" == land_movement_test ]]; then extra+=(-DPG_PHYSICAL_SURFACE_PROBE); fi
-    if [[ "$name" == lab_full_spectrum_policy_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
+    if [[ "$name" == lab_full_spectrum_policy_test || "$name" == thermal_survival_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
     # Real founding cohort uses the same audited terrain hash as full-lab builds.
     if [[ "$name" == garden_twenty_viable_test || "$name" == family_window_test ]]; then extra=(-O2 -fwrapv -ffp-contract=off); fi
     "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic "${extra[@]}" \
@@ -50,6 +50,12 @@ bash lab/test_full_engine_year_resume.sh "$build_dir/lab-full-engine"
     -DPG_LAB_FAMILY_WINDOW_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
     -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-family-window"
 bash lab/test_full_engine_year_resume.sh "$build_dir/lab-family-window"
+
+# Compile the separate thermal experiment and exercise the existing resume transaction.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_THERMAL_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-thermal"
+bash lab/test_full_engine_resume.sh "$build_dir/lab-thermal"
 
 # Validate the read-only experimental observatory export and building history.
 python3 -m unittest discover -s lab -p 'test_observatory*.py'
