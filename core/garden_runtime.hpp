@@ -14,25 +14,59 @@ inline bool register_newborns(World& world,State& state) noexcept {
     }
     return true;
 }
+inline bool step_out_one_tile(World& world,Citizen& citizen,
+                              const founder_policy::Sanctuary& sanctuary) noexcept {
+    for(unsigned d=0;d<4;++d) {
+        const int x=int(citizen.x)+exit_dx[d],y=int(citizen.y)+exit_dy[d];
+        if(x<0||x>=width||y<0||y>=height||
+           founder_policy::contains(sanctuary,static_cast<std::uint16_t>(x),
+                                    static_cast<std::uint16_t>(y))||
+           !land_walkable(world,x,y))continue;
+        return move_toward(world,citizen,x,y)&&
+            !founder_policy::contains(sanctuary,citizen.x,citizen.y);
+    }
+    return false;
+}
+inline bool approach_exit(World& world,Citizen& citizen,
+                          const founder_policy::Sanctuary& sanctuary) noexcept {
+    int target_x=-1,target_y=-1,best=std::numeric_limits<int>::max();
+    for(unsigned y=0;y<sanctuary.rows;++y)for(unsigned x=0;x<sanctuary.columns;++x) {
+        if(x&&x+1<sanctuary.columns&&y&&y+1<sanctuary.rows)continue;
+        const int ix=int(sanctuary.x+x),iy=int(sanctuary.y+y);
+        for(unsigned d=0;d<4;++d) {
+            const int nx=ix+exit_dx[d],ny=iy+exit_dy[d];
+            if(nx<0||nx>=width||ny<0||ny>=height||
+               founder_policy::contains(sanctuary,static_cast<std::uint16_t>(nx),
+                                         static_cast<std::uint16_t>(ny))||
+               !land_walkable(world,nx,ny))continue;
+            const int distance=std::abs(int(citizen.x)-nx)+std::abs(int(citizen.y)-ny);
+            if(distance<best){best=distance;target_x=nx;target_y=ny;}
+        }
+    }
+    return target_x>=0&&move_toward(world,citizen,target_x,target_y);
+}
 inline bool depart_due_children(World& world,State& state) noexcept {
     for(std::size_t i=0;i<state.pending_count;) {
         const auto pending=state.pending[i];
         if(pending.adulthood_tick>world.tick){++i;continue;}
         auto* child=find_mortal(world,pending.id);
         if(!child||life_stage(*child,world.tick)<LifeStage::adult)return false;
-        if(founder_policy::contains(state.sanctuary,child->x,child->y)) {
-            bool moved=false;
-            for(unsigned d=0;d<4&&!moved;++d) {
-                const int x=int(child->x)+exit_dx[d],y=int(child->y)+exit_dy[d];
-                if(!land_walkable(world,x,y))continue;
-                moved=move_toward(world,*child,x,y);
-            }
-            if(!moved||founder_policy::contains(state.sanctuary,child->x,child->y))
-                return false;
-        }
+        if(founder_policy::contains(state.sanctuary,child->x,child->y)&&
+           !step_out_one_tile(world,*child,state.sanctuary))return false;
         for(std::size_t j=i+1;j<state.pending_count;++j)
             state.pending[j-1]=state.pending[j];
         state.pending[--state.pending_count]={};
+    }
+    return true;
+}
+
+inline bool depart_other_occupants(World& world,State& state) noexcept {
+    for(std::size_t i=0;i<world.descendant_count;++i) {
+        auto& citizen=world.descendants[i];
+        if(!founder_policy::contains(state.sanctuary,citizen.x,citizen.y)||
+           founder_policy::protected_child(citizen,world.tick)||
+           life_stage(citizen,world.tick)==LifeStage::infant)continue;
+        if(!approach_exit(world,citizen,state.sanctuary))return false;
     }
     return true;
 }
@@ -68,7 +102,8 @@ inline bool complete_integrated_tick(World& world,State& state) noexcept {
         if(!founder_policy::contains(state.sanctuary,founder.x,founder.y))return false;
     const auto previous_birth_id=state.next_birth_id;
     const auto previous_archive_count=state.archive_count_seen;
-    if(!register_newborns(world,state)||!depart_due_children(world,state))return false;
+    if(!register_newborns(world,state)||!depart_due_children(world,state)||
+       !depart_other_occupants(world,state))return false;
     const bool census=previous_birth_id!=world.next_citizen_id||
         previous_archive_count!=world.archive_count||world.tick%ticks_per_year==0;
     state.archive_count_seen=static_cast<std::uint32_t>(world.archive_count);
