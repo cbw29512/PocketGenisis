@@ -8,30 +8,42 @@ struct PersonRecord {
     bool dead{};
     std::uint64_t death_tick{};
 };
-// Full checkpoint boundary: every creation cohort has exactly twenty
-// contiguous identities with the same origin and arrival tick. Lookup may
-// return a borrowed disk scratch record; copy keys before the next lookup.
-template<class Lookup> inline bool valid_genesis_group(
-    const Citizen& c,[[maybe_unused]] std::uint64_t next_id,
-    [[maybe_unused]] const Lookup& lookup) {
+// Full checkpoint boundary: stream stable IDs in creation order. Require
+// a complete twenty-member cohort and actual extinction before a new one.
+// Lookup may return a borrowed disk scratch record; never retain its pointer.
+// This scan runs at full validation/restore, not the trusted replay tick.
+template<class Lookup> inline bool valid_genesis_chronology(
+    [[maybe_unused]] std::uint64_t next_id,[[maybe_unused]] const Lookup& lookup) {
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
-    if(!founder_created(c))return c.parent1!=1||c.parent2!=2;
-    if(!valid_origin(c))return false;
-    const auto first=c.genesis_generation_id,tick=c.birth_tick,id=c.id;
-    if(first>=next_id||next_id-first<genesis_cohort_size||
-       (first==3)!=(tick==0))return false;
-    const auto matches=[&](std::uint64_t member){
-        const auto p=lookup(member);
-        return p.person&&p.person->id==member&&valid_origin(*p.person)&&
-            p.person->genesis_generation_id==first&&p.person->birth_tick==tick;
-    };
-    if(id!=first)return matches(first);
-    for(unsigned i=0;i<genesis_cohort_size;++i)
-        if(!matches(first+i))return false;
+    if(next_id<3)return false;
+    std::uint64_t generation=0,arrival=0,latest_death=0;
+    unsigned remaining=0;
+    bool prior_living=false;
+    for(std::uint64_t id=3;id<next_id;++id){
+        const auto record=lookup(id);
+        if(!record.person||record.person->id!=id||!valid_origin(*record.person))return false;
+        const auto& c=*record.person;
+        if(!remaining&&founder_created(c)){
+            if(c.genesis_generation_id!=id||next_id-id<genesis_cohort_size||
+               (id==3)!=(c.birth_tick==0)||prior_living||
+               (generation&&latest_death>c.birth_tick))return false;
+            generation=id;arrival=c.birth_tick;remaining=genesis_cohort_size;
+        }
+        if(!generation||c.birth_tick<arrival)return false;
+        if(remaining){
+            if(!founder_created(c)||c.genesis_generation_id!=generation||
+               c.birth_tick!=arrival)return false;
+            --remaining;
+        }else if(founder_created(c))return false;
+        if(record.dead){
+            if(record.death_tick<c.birth_tick)return false;
+            latest_death=std::max(latest_death,record.death_tick);
+        }else prior_living=true;
+    }
+    return remaining==0;
 #else
-    (void)c;
-#endif
     return true;
+#endif
 }
 template<class Lookup> inline bool valid_genealogy(const Citizen& c,std::uint64_t observed_tick,
                                     std::uint64_t next_id,const Lookup& lookup) {

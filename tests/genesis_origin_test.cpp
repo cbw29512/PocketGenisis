@@ -2,7 +2,8 @@
 #include "../tools/lab_full_statistics.hpp"
 #include "../core/genesis_cohort.hpp"
 #include "../storage/lab_world_component.hpp"
-#include "../storage/lab_full_history_segment.hpp"
+#include "../storage/lab_full_history_index.hpp"
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -10,6 +11,11 @@ using namespace genesis;
 namespace g=genesis_cohort;
 namespace b=storage::lab_biology;
 static void check(bool ok,const char* msg){if(!ok)throw std::runtime_error(msg);}
+struct Scratch {
+    std::string path="/tmp/pg-genesis-origin-XXXXXX";
+    Scratch(){if(!::mkdtemp(path.data()))throw std::runtime_error("mkdtemp failed");}
+    ~Scratch(){std::error_code error;std::filesystem::remove_all(path,error);}
+};
 int main(){
     try{
         static_assert(b::version==4);
@@ -53,6 +59,41 @@ int main(){
         check(history::encode(decoded)==history_bytes&&
               decoded.records[0].citizen.genesis_generation_id==3&&
               decoded.records[0].citizen.birth_tick==0,"tick-zero origin lost in archive");
+        // Retirement: the cohort anchor now exists only on disk.
+        Scratch scratch;
+        auto index=history::DiskIndex::load(scratch.path,w.seed,0,23,123);
+        history::publish_segment(scratch.path,segment);
+        index.append(segment);
+        auto external=b::decode(bytes,w.seed,w.tick);
+        external->tick=1;
+        for(unsigned i=1;i<g::size;++i)
+            external->descendants[i-1]=external->descendants[i];
+        external->descendants[--external->descendant_count]=Citizen{};
+        check(storage::valid_history_view(*external,index),"split live/archive cohort rejected");
+        const auto external_bytes=b::encode_external(*external,index);
+        auto external_restored=b::decode_external(external_bytes,w.seed,1,index);
+        check(storage::valid_history_view(*external_restored,index)&&
+              b::encode_external(*external_restored,index)==external_bytes,
+              "external cohort checkpoint roundtrip");
+        external_restored->descendants[18].birth_tick=1;
+        check(!storage::valid_history_view(*external_restored,index),"retired anchor mismatch accepted");
+        // A later branch is legal only after the last earlier mortal dies.
+        auto recovered=b::decode(bytes,w.seed,w.tick);
+        recovered->tick=1;
+        for(unsigned i=0;i<g::size;++i){
+            auto c=recovered->descendants[i];c.health=0;c.thirst=100;
+            recovered->archive[recovered->archive_count++]={c,1,DeathCause::dehydration};
+            recovered->descendants[i]=Citizen{};
+        }
+        recovered->descendant_count=0;
+        const auto second=g::propose(*recovered,eden);
+        check(second.status==g::Status::ready&&second.generation_id==23,"second branch proposal");
+        for(const auto& arrival:second.arrivals)
+            recovered->descendants[recovered->descendant_count++]=arrival.citizen;
+        recovered->next_citizen_id+=g::size;
+        check(valid_population(*recovered),"valid extinction recovery genealogy rejected");
+        recovered->tick=2;recovered->archive[19].death_tick=2;
+        check(!valid_population(*recovered),"second Genesis before extinction accepted");
         auto wrong=bytes;wrong[4]=3; // legacy schema, recompute CRC
         const auto crc=storage::crc32(wrong,wrong.size()-4);
         for(unsigned i=0;i<4;++i)wrong[wrong.size()-4+i]=static_cast<std::uint8_t>(crc>>(8*i));

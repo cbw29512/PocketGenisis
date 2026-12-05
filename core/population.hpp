@@ -221,11 +221,9 @@ inline bool valid_population(const World& w) noexcept {
         return {&w.descendants[pos],false,0};
     };
     for(std::size_t i=0;i<w.descendant_count;++i)
-        if(!valid_genealogy(w.descendants[i],w.tick,w.next_citizen_id,lookup)||
-           !valid_genesis_group(w.descendants[i],w.next_citizen_id,lookup)) return false;
+        if(!valid_genealogy(w.descendants[i],w.tick,w.next_citizen_id,lookup)) return false;
     for(std::size_t i=0;i<w.archive_count;++i)
-        if(!valid_genealogy(w.archive[i].citizen,w.archive[i].death_tick,w.next_citizen_id,lookup)||
-           !valid_genesis_group(w.archive[i].citizen,w.next_citizen_id,lookup)) return false;
-    return valid_gestations(w);
+        if(!valid_genealogy(w.archive[i].citizen,w.archive[i].death_tick,w.next_citizen_id,lookup)) return false;
+    return valid_gestations(w)&&valid_genesis_chronology(w.next_citizen_id,lookup);
 }
 } // namespace genesis
