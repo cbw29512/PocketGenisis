@@ -4,7 +4,9 @@
 namespace genesis::thermal {
 // Dimensionless candidate stress, not a medical heat index or wind chill.
 // All values are explicit experiment parameters; no hidden RNG or timers.
-inline constexpr unsigned rules_version=1;
+inline constexpr unsigned rules_version=2;
+// Provisional attenuation at full structure condition, not a technology-level modifier.
+inline constexpr unsigned shelter_cold_relief=60,shelter_heat_relief=35;
 inline constexpr int cold_start=100,cold_full=-200,heat_start=240,heat_full=340;
 inline constexpr unsigned max_extra_food_percent=25,max_extra_water_percent=50;
 inline constexpr unsigned fatigue_period=3200;
@@ -26,6 +28,13 @@ constexpr Stress evaluate(Exposure e) noexcept {
     const auto heat=scaled(e.temperature,heat_start,heat_full);
     if(e.rain) cold=cold+cold/5>100?100:cold+cold/5;
     return {cold,heat};
+}
+constexpr Stress sheltered(Stress stress,unsigned condition) noexcept {
+    const auto bounded=condition>100?100:condition;
+    const auto cold=stress.cold>100?100:stress.cold;
+    const auto heat=stress.heat>100?100:stress.heat;
+    return {cold*(10000-bounded*shelter_cold_relief)/10000,
+            heat*(10000-bounded*shelter_heat_relief)/10000};
 }
 constexpr unsigned extra_annual(unsigned baseline,unsigned stress,unsigned maximum) noexcept {
     const auto bounded=stress>100?100:stress;

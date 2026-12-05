@@ -7,14 +7,34 @@
 #include "terrain_probe.hpp"
 #include "regional_weather.hpp"
 #include "age_nutrition.hpp"
+#include <algorithm>
+#include <cstddef>
 
 namespace genesis::thermal {
 // Borrow canonical terrain, weather and Eden for the current world step.
 // Never serialize this context or retain it in a Citizen.
+// Immutable start-of-tick snapshot. A bed claim alone is not protection.
+struct ShelterSample {
+    std::uint64_t id{};
+    std::uint16_t tile{};
+    unsigned condition{};
+};
+struct ShelterView {
+    const ShelterSample* records{};
+    std::size_t count{};
+    unsigned condition_at(const Citizen& c,std::size_t tile) const noexcept {
+        if(!records||!count)return 0;
+        const auto* end=records+count;
+        const auto* at=std::lower_bound(records,end,c.id,
+            [](const ShelterSample& sample,std::uint64_t id){return sample.id<id;});
+        return at!=end&&at->id==c.id&&at->tile==tile?at->condition:0;
+    }
+};
 struct Context {
     const terrain_probe::State& terrain;
     const regional_weather::Cache& weather;
     const founder_policy::Sanctuary& sanctuary;
+    ShelterView shelters{};
 };
 struct Scope {
     World& world;
@@ -32,8 +52,10 @@ inline Stress at(const World& w,const Citizen& c) noexcept {
     const auto climate=climate::tile_at_tick(c.x,c.y,context.terrain.cells[tile].elevation,
                                              w.tick,&context.sanctuary);
     if(climate.sanctuary)return {};
-    return evaluate({climate.temperature,
+    const auto stress=evaluate({climate.temperature,
                      context.weather.at(w.tick,tile)==regional_weather::Kind::rain,false});
+    if(!stress.cold&&!stress.heat)return stress;
+    return sheltered(stress,context.shelters.condition_at(c,tile));
 }
 inline void accrue_needs(const World& w,Citizen& c) noexcept {
     const auto stress=at(w,c);
