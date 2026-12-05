@@ -140,6 +140,25 @@ int main(){
         }
         check(!world.movement_sanctuary,"Movement scope leaked into world state");
 
+        // Care transport is not an alternate entrance to Eden.
+        {
+            World transport_world{};initialize(transport_world,0xED7u);
+            const founder_policy::Sanctuary larger{
+                0,0,2,2,founder_policy::Phase::founding
+            };
+            const SanctuaryMovementScope boundary{transport_world,&larger};
+            auto infant=citizen(8,0,2,0); // outside, adjacent to carrier
+            auto carrier=citizen(9,0,1,0); // inside Eden
+            check(!transport_dependent(transport_world,infant,carrier)&&
+                  infant.x==2&&infant.y==0,
+                  "Care transport bypassed the one-way Eden boundary");
+            auto departed=citizen(10,0,1,1);
+            auto outside_carrier=citizen(11,0,2,1);
+            check(transport_dependent(transport_world,departed,outside_carrier)&&
+                  departed.x==2&&departed.y==1,
+                  "Care transport incorrectly blocked permanent departure");
+        }
+
         std::cout<<"PASS Eden location protection and resource conservation\n";
         return 0;
     }catch(const std::exception& e){
