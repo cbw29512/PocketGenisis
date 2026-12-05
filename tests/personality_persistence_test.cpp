@@ -25,7 +25,10 @@ int main(){
         check(w.descendant_count==1,"actual independent Garden birth");
         auto& c=w.descendants[0];
         check(c.birth_personality==c.personality&&!c.personality_sequence,"birth captures initial traits");
+        w.tick=2;deliver(w,w.founders[0],w.founders[1],true);
+        check(w.descendant_count==2,"second Garden birth");
         w.tick=25*ticks_per_year;
+        w.descendants[1].purpose=Purpose::gatherer;
         c.purpose=Purpose::gatherer;c.birth_personality.fill(50);c.personality.fill(50);
         const auto source= d::Exposure{c.id,100,w.tick,1,d::Experience::disaster_survival,100,true,
                                        d::Impact::civilization_shattering};
@@ -48,6 +51,20 @@ int main(){
         auto next=source;next.event_id=101;next.sequence=2;
         check(d::apply(w,next,46,accepted).valid&&d::apply(*loaded,next,46,accepted).valid&&
               b::encode(w)==b::encode(*loaded),"same event after restore produces identical bytes");
+        // Same actual birth transaction with different acquired parental
+        // traits must produce the same inherited child personality.
+        auto parent_a=std::make_unique<World>(w),parent_b=std::make_unique<World>(w);
+        parent_b->descendants[0].personality.fill(95);
+        const auto child_id=w.next_citizen_id;
+        deliver(*parent_a,parent_a->descendants[0],parent_a->descendants[1]);
+        deliver(*parent_b,parent_b->descendants[0],parent_b->descendants[1]);
+        const auto natal=[&](const World& world){
+            if(const auto* child=live_citizen(world,child_id))return child->birth_personality;
+            for(std::size_t i=0;i<world.archive_count;++i)
+                if(world.archive[i].citizen.id==child_id)return world.archive[i].citizen.birth_personality;
+            throw std::runtime_error("birth identity missing");
+        };
+        check(natal(*parent_a)==natal(*parent_b),"acquired traits are not inherited as biology");
         auto invalid=source;invalid.pixel_id=1;invalid.sequence=1;
         check(!d::apply(w,invalid,73,accepted).valid,"founder never develops mortal traits");
         // Existing archive component uses the same versioned Citizen codec.
