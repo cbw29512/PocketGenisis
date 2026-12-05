@@ -40,6 +40,7 @@ struct Work : multi_field::Work {
 #ifdef PG_GARDEN_SANCTUARY_PROBE
         return discovery::economy_paused(research,&w,sanctuary);
 #else
+        (void)w;
         return discovery::economy_paused(research);
 #endif
     }
