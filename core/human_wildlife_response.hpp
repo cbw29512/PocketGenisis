@@ -1,6 +1,6 @@
 #pragma once
 #include "human_wildlife_encounter.hpp"
-#include "decision_probability.hpp"
+#include "personality_policy.hpp"
 
 namespace genesis::wildlife::human_response {
 // Candidate response to an observed encounter, not a successful action.
@@ -33,12 +33,10 @@ inline Assessment assess(const Context& c) noexcept {
     if(kind==Encounter::hunt_opportunity&&!human_encounter::hunting_candidate(species))return {};
     if(kind==Encounter::taming_opportunity&&!human_encounter::taming_candidate(species))return {};
     Assessment a{};
-    a.inputs.baseline={30,30,25,15,10};
-    const auto curiosity=c.personality[0],compassion=c.personality[2],risk=c.personality[5];
-    a.inputs.factor={decision::trait_factor(risk,false),100,
-        decision::trait_factor(curiosity),decision::trait_factor(risk),
-        decision::trait_factor(compassion)};
-    a.inputs.eligible=c.available;
+    using I=personality_policy::Intent;
+    constexpr std::array<I,count> intents{{I::retreat,I::observe,I::investigate,I::hunt,I::tame}};
+    a.inputs=personality_policy::inputs(intents,std::array<unsigned,count>{{30,30,25,15,10}},
+        c.available,c.personality,personality_policy::Baseline::trait_free);
     // An actual immediate threat preempts discretionary actions. A retreat
     // request does not imply escape; the hazard resolver owns that outcome.
     if(c.immediate_danger){
