@@ -94,6 +94,10 @@ int main(){
         World research_world{};initialize(research_world,0xED4u);
         research_world.tick=20*ticks_per_year;
         for(auto& founder:research_world.founders){founder.x=0;founder.y=0;}
+        research_world.tiles[1].food=100;
+        research_world.tiles[1].water=100;
+        research_world.tiles[1].wood=100;
+        research_world.tiles[1].stone=100;
         auto researcher=citizen(3,0,0,0);
         researcher.parent1=1;researcher.parent2=2;
         research_world.descendants[0]=researcher;
