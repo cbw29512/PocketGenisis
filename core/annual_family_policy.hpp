@@ -2,8 +2,8 @@
 #ifndef PG_AGE_FERTILITY_LAB_PROBE
 #error "Annual mortal conception requires age fertility"
 #endif
-#if defined(PG_LAB_HIGHER_FERTILITY_EXPERIMENT) && (!defined(PG_LAB_FAMILY_WINDOW_EXPERIMENT) || defined(PG_REPRODUCTIVE_DRIVE_PROBE))
-#error "Higher fertility requires the isolated family window and fixed baseline"
+#if defined(PG_LAB_HIGHER_FERTILITY_EXPERIMENT) && !defined(PG_LAB_FAMILY_WINDOW_EXPERIMENT)
+#error "Higher fertility requires the isolated family window"
 #endif
 #include "age_fertility.hpp"
 #include "parent_tiles.hpp"
@@ -65,7 +65,14 @@ inline Odds odds(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept 
     // A single d1000 draw combines local conditions and age, without
     // a second fertility draw. The midpoint is the 250-face baseline.
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
-    const auto base=reproductive_drive::chance(a,b)*10u;
+    const auto drive_faces=reproductive_drive::chance(a,b)*10u;
+#ifdef PG_LAB_HIGHER_FERTILITY_EXPERIMENT
+    // Preserve the actual motivation curve: its 250-face midpoint becomes
+    // 350, without changing founder odds or introducing extra draws.
+    const auto base=drive_faces*base_faces/250u;
+#else
+    const auto base=drive_faces;
+#endif
 #else
     constexpr auto base=base_faces;
 #endif
