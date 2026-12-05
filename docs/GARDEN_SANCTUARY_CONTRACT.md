@@ -29,8 +29,9 @@ This is an integration of existing primitives, not a second simulation engine. D
 ## Authoritative tick behavior
 
 - Use the existing integrated tick exactly once. Pass the existing Watcher protection path and `MortalParentAdmission` into `detail::step_world_observed`; do not add a second clock, RNG stream, or population loop.
-- Founders remain protected Watchers from survival actions, disease, mortality and ordinary work. While physically inside the footprint, their hunger and thirst meters remain at zero. Ordinary reproduction admits mortals only.
+- Founders remain protected Watchers from survival actions, disease, mortality and ordinary work. Existing Founder-born minors retain their separate protection until adulthood. While physically inside the footprint, their hunger and thirst meters remain at zero.
 - Any infant physically inside the footprint receives the same food-and-water abundance, regardless of parentage. Protection is location-derived, not stored as an occupant list.
+- Ordinary reproduction admits mortals only.
 - Protected occupants do not accrue hunger or thirst, consume food or fresh water, request paid care for those needs, or accumulate starvation/dehydration exposure. The meters are reset to zero; no artificial tile stock, resource counter, or free-care transaction is created.
 - This is needs protection, not blanket immunity: non-infant mortals inside Eden retain ordinary survival and mortality. Infants outside Eden retain ordinary needs and care.
 - No resident inside Eden may start or advance research, or receive archive or peer teaching. An experiment pauses while its researcher is inside and resumes after leaving; it is not abandoned merely for being in Eden. Outside the footprint, normal research and teaching rules apply.
