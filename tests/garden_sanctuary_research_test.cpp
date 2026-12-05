@@ -1,10 +1,15 @@
 #define PG_D1000_RESEARCH_PROBE
 #define PG_GARDEN_SANCTUARY_PROBE
+#define PG_LAB_TECHNOLOGY_EVIDENCE
 #include "../core/discovery.hpp"
 #include <iostream>
 #include <stdexcept>
 using namespace genesis;
 namespace d=genesis::discovery;
+static d::ResearchReceipt completed{};
+static void capture(void*,const d::ResearchReceipt& receipt) noexcept {
+    if(receipt.admitted)completed=receipt;
+}
 static void check(bool ok,const char* why){
     if(!ok)throw std::runtime_error(why);
 }
@@ -29,6 +34,7 @@ int main(){
         researcher.parent1=1;researcher.parent2=2;
         world.descendants[0]=researcher;
         world.descendant_count=1;world.next_citizen_id=4;
+        check(d::research_population(world,&sanctuary)==0,"Eden adult contributed to population");
         d::State knowledge{};
         knowledge.last_teaching=world.tick;
         const auto rng_before=world.streams[research].state;
@@ -55,8 +61,25 @@ int main(){
               !knowledge.successes&&!knowledge.failures,
               "Active research advanced or was abandoned inside Eden");
         world.descendants[0].x=1;
+        // Add six eligible adults outside, one adult inside, one minor
+        // outside, and one deceased fixture. Only seven living adults count.
+        for(unsigned i=1;i<=9;++i)
+            world.descendants[i]=citizen(3+i,i==8?world.tick-1:0,2,0);
+        world.descendants[7].x=0;
+        world.descendants[9].health=0;
+        world.descendant_count=10;world.next_citizen_id=13;
+        check(d::research_population(world,&sanctuary)==7,
+              "Population counted an Eden resident, minor or dead Pixel");
+        check(d::research_population(world,nullptr)==0,"Legacy population rule changed");
+        d::research_sink=capture;
         ++world.tick;
         (void)d::advance(world,knowledge,1,&sanctuary);
+        d::research_sink=nullptr;
+        check(completed.admitted&&completed.eligible_population==7&&completed.contributors==1,
+              "Research completion lost separate population and paid work evidence");
+        check(completed.winning_faces==probability::annual_research_threshold(
+                  {completed.baseline_bp,completed.complexity_bp,completed.contributors,true,true,7}),
+              "Population modifier did not reach the actual d1000 roll");
         check(!knowledge.experiment_count&&
               knowledge.successes+knowledge.failures==1,
               "Paused research did not resume outside Eden");

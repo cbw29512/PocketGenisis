@@ -141,6 +141,19 @@ inline bool inside_sanctuary(const Citizen& c,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     return sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y);
 }
+// Count living working-age mortals outside Eden. Neither Founders nor
+// minors nor deceased history can increase the population modifier.
+// Called lazily only when resolving a paid experiment, once per tick.
+inline std::uint32_t research_population(const World& w,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(!sanctuary||!founder_policy::valid(*sanctuary))return 0;
+    std::uint32_t count=0;
+    for(std::size_t i=0;i<w.descendant_count;++i) {
+        const auto& c=w.descendants[i];
+        if(founder_policy::may_work(c,w.tick)&&!inside_sanctuary(c,sanctuary))++count;
+    }
+    return count;
+}
 // One global experiment used to stop every other discretionary task.
 // Concurrent mortal experiments reserve only their own researcher.
 inline bool economy_paused(const State& s,const World* world=nullptr,
@@ -564,6 +577,8 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
     const bool dropped=reconcile_holders(w,s);
     if(dropped&&s.experiment_count==0) { mirror_experiment(s);return dead; }
     Event notable=dropped?dead:Event{};
+    std::uint32_t population=0;
+    bool population_counted=false;
     // Update the unique contributor set for every experiment before resolving
     // any completion. This makes same-tick completions share one stable count.
     for(std::uint32_t i=0;i<s.experiment_count;++i) {
@@ -646,14 +661,19 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
             receipt.community=evidence_community(s,holder->community);
             receipt.level_before=annual.level;
 #endif
+            if(!population_counted){
+                population=research_population(w,sanctuary);
+                population_counted=true;
+            }
             const auto result=genesis::annual_research::resolve(annual,w.tick/normal_cadence,5,
-                {baseline,complexity,contributors,true,true},roll);
+                {baseline,complexity,contributors,true,true,population},roll);
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
             receipt.admitted=result.outcome==genesis::annual_research::Outcome::advanced||
                              result.outcome==genesis::annual_research::Outcome::failed;
             receipt.winning_faces=result.winning_faces;
             receipt.baseline_bp=baseline;receipt.complexity_bp=complexity;
             receipt.contributors=contributors;receipt.level_after=annual.level;
+            receipt.eligible_population=population;
 #endif
             if(result.outcome==genesis::annual_research::Outcome::advanced) {
                 ++s.successes;

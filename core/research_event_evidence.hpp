@@ -14,6 +14,7 @@ struct ResearchReceipt {
     std::int32_t baseline_bp{},complexity_bp{};
     unsigned level_before{},level_after{};
     std::uint64_t teacher_id{};
+    std::uint32_t eligible_population{};
 };
 using ResearchSink=void(*)(void*,const ResearchReceipt&) noexcept;
 inline ResearchSink research_sink=nullptr;

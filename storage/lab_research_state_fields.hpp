@@ -43,6 +43,9 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     hash=mix_identity(hash,annual_research::ppm_per_success);
     hash=mix_identity(hash,discovery::contributor_policy_version);
     hash=mix_identity(hash,discovery::founder_archive_version);
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    hash=mix_identity(hash,probability::population_policy_version);
+#endif
     for(const auto& rule:discovery::rules) {
         hash=mix_identity(hash,rule.prerequisites);hash=mix_identity(hash,rule.wood);
         hash=mix_identity(hash,rule.stone);hash=mix_identity(hash,rule.food);

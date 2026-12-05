@@ -21,7 +21,7 @@ public:
     explicit ResearchEvidence(const std::string& prefix):rolls_(prefix+".research-rolls.csv"){
         if(discovery::research_sink)throw std::runtime_error("research observer already installed");
         rolls_.exceptions(std::ios::badbit|std::ios::failbit);
-        rolls_<<"tick,pixel_id,teacher_id,community_id,technology,event_kind,work,drawn,admitted,roll_zero_based,faces,winning_faces,baseline_bp,complexity_bp,contributors,level_before,level_after\n";
+        rolls_<<"tick,pixel_id,teacher_id,community_id,technology,event_kind,work,drawn,admitted,roll_zero_based,faces,winning_faces,baseline_bp,complexity_bp,contributors,level_before,level_after,eligible_population\n";
         discovery::research_context=this;discovery::research_sink=collect;
     }
     ResearchEvidence(const ResearchEvidence&)=delete;
@@ -39,8 +39,8 @@ public:
             if(r.drawn)rolls_<<r.roll<<','<<probability::faces;else rolls_<<',';
             rolls_<<',';
             if(r.admitted)rolls_<<r.winning_faces<<','<<r.baseline_bp<<','<<r.complexity_bp
-                                <<','<<r.contributors<<','<<r.level_before<<','<<r.level_after;
-            else rolls_<<",,,,,";
+                                <<','<<r.contributors<<','<<r.level_before<<','<<r.level_after<<','<<r.eligible_population;
+            else rolls_<<",,,,,,";
             rolls_<<'\n';
         }
         count_=0;
