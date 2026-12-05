@@ -58,4 +58,15 @@ inline bool valid(const Sanctuary& s) noexcept {
 inline bool contains(const Sanctuary& s,std::uint16_t x,std::uint16_t y) noexcept {
     return valid(s)&&x>=s.x&&y>=s.y&&x-s.x<s.columns&&y-s.y<s.rows;
 }
+// Garden abundance is derived from the authoritative sanctuary footprint.
+// Hunger and thirst are deprivation counters: zero means fully fed/hydrated.
+inline bool abundance_protected(const Citizen& c,const Sanctuary& s,std::uint64_t tick) noexcept {
+    return contains(s,c.x,c.y)&&(is_founder(c.id)||life_stage(c,tick)==LifeStage::infant);
+}
+inline void satisfy_abundance(Citizen& c) noexcept {
+    c.hunger=0;c.thirst=0;c.action=Action::idle;
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    c.nutrition_condition=100;
+#endif
+}
 }
