@@ -61,6 +61,24 @@ int main(){
                   parent.personality_tick==w.tick&&parent.birth_personality==event.before,
                   "actual parent state matches receipt");
         }
+        check(lab::parenthood_audit::complete(w,child_id,capture.batch.data(),2),
+              "complete actual birth receipts reconcile");
+        check(!lab::parenthood_audit::complete(w,child_id,capture.batch.data(),1),
+              "missing surviving parent receipt rejected");
+        auto bad=capture.batch;bad[1]=bad[0];
+        check(!lab::parenthood_audit::complete(w,child_id,bad.data(),2),
+              "duplicate parent receipt rejected");
+        bad=capture.batch;bad[0].roll=(bad[0].roll+1)%100;
+        check(!lab::parenthood_audit::complete(w,child_id,bad.data(),2),
+              "incorrect event die rejected");
+        bad=capture.batch;bad[0].source.event_id^=1;
+        check(!lab::parenthood_audit::complete(w,child_id,bad.data(),2),
+              "wrong source birth rejected");
+        bad=capture.batch;bad[0].after[0]=(bad[0].after[0]+1)%101;
+        check(!lab::parenthood_audit::complete(w,child_id,bad.data(),2),
+              "receipt disagrees with actual traits");
+        check(!lab::parenthood_audit::complete(w,w.next_citizen_id,capture.batch.data(),2),
+              "unexpected receipt on no-birth tick");
         check(w.streams[decisions].state==decisions_before,"no shared decision RNG consumption");
         const auto bytes=b::encode(w);
         auto restored=b::decode(bytes,w.seed,w.tick);
@@ -70,6 +88,8 @@ int main(){
         choose_roll(w.streams[parental_health_events],100,10000);
         deliver(w,a,c);
         check(capture.calls==1&&w.archive_count==1&&!p::failed,"fatal delivery excluded");
+        check(lab::parenthood_audit::complete(w,w.next_citizen_id-1,nullptr,0),
+              "fatal delivery does not require parenthood receipts");
         // Simulate a rejected evidence reservation. Neither parent's traits
         // may advance; enclosing run must reject the entire segment.
         ++w.tick;choose_roll(w.streams[health_events],100,10000);
