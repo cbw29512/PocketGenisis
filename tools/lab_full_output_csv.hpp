@@ -13,7 +13,7 @@ inline void write_research_rows(std::ostream& out,const integrated::State& state
         const auto& record_set=knowledge.communities[community];
         for(unsigned tech=0;tech<record_set.annual.size();++tech) {
             const auto& record=record_set.annual[tech];
-            if(!record.attempts&&!record.level&&!record.historical_max) continue;
+            if(!record.attempts&&!record.level&&!record.historical_max)continue;
             out<<year<<','<<record_set.id<<",annual_research,\""<<discovery::rules[tech].name<<"\","
                <<unsigned(record.level)<<','<<record.attempts<<','
                <<record.configured_ppm<<','<<record.effective_ppm<<','
@@ -21,10 +21,10 @@ inline void write_research_rows(std::ostream& out,const integrated::State& state
         }
     }
 }
-
 inline void write_csv_header(std::ostream& out) {
     out<<"requested_seed,accepted_seed,admission_attempts,year,tick,status,capacity_limit,cadence,"
          "living,peak,births,deaths,pregnancies,lost_gestations,archive_count,"
+         "external_archive_count,resident_archive_count,"
          "starvation,dehydration,old_age,childbirth,disease,parental_childbirth,"
          "infants,children,adolescents,adults,elders,"
          "active_remaining,history_remaining,gestation_remaining,"
@@ -46,13 +46,12 @@ inline void write_csv_header(std::ostream& out) {
          "active_wildlife_births_percent,active_disease_exposure_percent,active_winter_forage_percent,"
          "active_summer_evaporation_percent,active_livestock_births_percent\n";
 }
-
 inline void write_csv_row(std::ostream& out,const YearRow& row) {
     out<<row.requested_seed<<','<<row.accepted_seed<<','<<row.admission_attempts<<','
-       <<row.year<<','<<row.tick<<','
-       <<row.status<<','<<row.capacity_limit<<','<<row.cadence<<','
+       <<row.year<<','<<row.tick<<','<<row.status<<','<<row.capacity_limit<<','<<row.cadence<<','
        <<row.living<<','<<row.peak<<','<<row.births<<','<<row.deaths<<','
        <<row.pregnancies<<','<<row.lost_gestations<<','<<row.archive_count<<','
+       <<row.external_archive_count<<','<<row.resident_archive_count<<','
        <<row.starvation<<','<<row.dehydration<<','<<row.old_age<<','<<row.childbirth<<','
        <<row.disease<<','<<row.parental_childbirth<<','
        <<row.infants<<','<<row.children<<','<<row.adolescents<<','<<row.adults<<','<<row.elders<<','

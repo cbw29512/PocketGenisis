@@ -4,6 +4,9 @@
 #include "lab_ecology_evidence.hpp"
 #include "lab_hall.hpp"
 #include "lab_building_evidence.hpp"
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+#include "lab_spectrum_evidence.hpp"
+#endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
 #include "lab_disease_evidence.hpp"
 #endif
@@ -159,7 +162,11 @@ public:
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
         world_events_.open(prefix+".world-events.csv");
         world_events_.exceptions(std::ios::badbit|std::ios::failbit);
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+        full_engine::write_spectrum_event_header(world_events_);
+#else
         world_events_<<"year,tick,event,roll,faces,natural_food_growth_percent,headline,selected_candidate,enabled,water_recharge_percent,wood_growth_percent,meteor_severity,fish_birth_request_percent,wildlife_birth_request_percent,duration_years,expires_tick,disease_exposure_percent,winter_forage_percent,summer_evaporation_percent,livestock_birth_request_percent\n";
+#endif
 #endif
 #endif
         names_.rebuild(s.world);
@@ -271,6 +278,9 @@ public:
         next_id_=w.next_citizen_id;deaths_=w.archive_count;
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
  #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+        if(full_engine::write_spectrum_event(world_events_,w,s.falls))world_events_.flush();
+#else
         const auto& annual=s.falls.scheduled;
         if(annual.year&&annual.tick==w.tick&&s.falls.evaluated_year==annual.year){
             const auto& chosen=annual_world::selected(annual.roll);
@@ -281,6 +291,7 @@ public:
                          <<','<<applied.water<<','<<applied.wood<<','<<unsigned(annual.severity)<<','<<applied.fish_births<<','<<applied.wild_births<<','<<applied.duration_years<<','<<annual_world::expiry_tick(annual)<<','<<applied.disease_exposure<<','<<applied.winter_forage<<','<<applied.summer_evaporation<<','<<applied.livestock_births<<'\n';
             world_events_.flush();
         }
+#endif
 #endif
         const auto& fall=sim.observation().fall;
         if(fall.kind!=exceptional::Kind::none){

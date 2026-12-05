@@ -81,4 +81,27 @@ PY
 # Reopening a completed two-year run must validate every manifest and its final digest.
 "$binary" --resume --seed 47 --years 2 --cadence 43200 --output "$scratch/resumed"
 "$binary" --resume --seed 47 --years 2 --cadence 43200 --output "$scratch/direct"
-echo "PASS two-year normal-cadence full-engine resume and statistical evidence equivalence"
+# Resume inside year three, both before and after a partial checkpoint.
+# Completed-year counters must not be mistaken for the scheduled event year.
+"$binary" --resume --seed 47 --target-tick 86460 --cadence 43200 --output "$scratch/resumed"
+"$binary" --resume --seed 47 --target-tick 86520 --cadence 43200 --output "$scratch/resumed"
+"$binary" --resume --seed 47 --target-tick 86520 --cadence 43200 --output "$scratch/direct"
+cmp "$resumed/checkpoint/full-world.pglf" "$direct/checkpoint/full-world.pglf"
+python3 - "$resumed" <<'PY'
+import csv
+import pathlib
+import sys
+root = pathlib.Path(sys.argv[1])
+for start, end in ((86400, 86460), (86460, 86520)):
+    path = root / "segments" / f"segment-{start}-{end}-0.segment" / "seed-47.years.csv"
+    with path.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert rows, "missing partial-year evidence"
+    for row in rows:
+        tick = int(row["tick"])
+        if tick > 86400:
+            event_tick = int(row["world_event_tick"])
+            assert 86400 < event_tick <= 129600, "wrong calendar event year"
+            assert int(row["world_event_evaluated"]) == int(tick >= event_tick)
+PY
+echo "PASS two-year and partial-year full-engine resume and statistical evidence equivalence"

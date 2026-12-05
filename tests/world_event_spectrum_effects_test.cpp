@@ -23,7 +23,7 @@ int main(){
             else if(m.effect==s::Effect::reserved)++reserved;
             else {++supported;check(m.duration_years==1,"whole year modifier");}
         }
-        check(supported==56&&neutral==800&&reserved==144,"exact effect mapping coverage");
+        check(supported==68&&neutral==800&&reserved==132,"exact effect mapping coverage");
         check(s::modifier(594).duration_years==0&&s::modifier(596).duration_years==0,
               "folklore never modifies the world");
         check(s::modifier(1).effect==s::Effect::reserved&&s::modifier(1000).effect==s::Effect::reserved,
@@ -34,6 +34,10 @@ int main(){
               s::active_rates(event,100+ticks_per_year).water==100,"exact start and cross-year expiry");
         auto bad=event;bad.band=s::Band::neutral;
         check(s::active_rates(bad,100).food==100,"invalid proposal cannot activate");
+        for(unsigned face=12;face<=100;face+=15){
+            check(s::modifier(face).rates.water==95,"dry-well recharge mapping");
+            check(s::modifier(face+5).rates.fish_births==95,"empty-net recruitment mapping");
+        }
         const auto good=s::active_rates(event,100);
         const annual_world::Rates baseline{};
         auto terrain=std::make_unique<terrain_probe::State>();
@@ -42,14 +46,19 @@ int main(){
         construction::State sites{};
         const terrain_renewal::Policy normal{*terrain,{sites},*wild,nullptr,&baseline};
         const terrain_renewal::Policy favorable{*terrain,{sites},*wild,nullptr,&good};
-        Production ordinary{},boosted{};
+        const auto dry=s::modifier(12).rates;
+        const terrain_renewal::Policy adverse{*terrain,{sites},*wild,nullptr,&dry};
+        Production ordinary{},boosted{},reduced{};
         for(unsigned n=1;n<=10000;++n){
-            Tile a{},b{};
+            Tile a{},b{},c{};
             terrain_renewal::renew_tile(a,ordinary,0,n*60,2,3,1,normal);
             terrain_renewal::renew_tile(b,boosted,0,n*60,2,3,1,favorable);
+            terrain_renewal::renew_tile(c,reduced,0,n*60,2,3,1,adverse);
         }
         check(ordinary.food>0&&boosted.food>ordinary.food&&boosted.water>ordinary.water&&
               boosted.wood>ordinary.wood,"actual renewal transaction benefits");
+        check(reduced.water<ordinary.water&&reduced.food==ordinary.food&&
+              reduced.wood==ordinary.wood,"adverse recharge affects only water production");
         Tile zero{};Production none{};
         terrain_renewal::renew_tile(zero,none,0,120,0,0,0,favorable);
         check(!zero.food&&!zero.water&&!zero.wood&&!none.food&&!none.water&&!none.wood,

@@ -1,6 +1,6 @@
 #pragma once
 #include "lab_full_profile.hpp"
-#include "../storage/lab_full_host_checkpoint.hpp"
+#include "../storage/lab_full_host_archive_checkpoint.hpp"
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
@@ -109,7 +109,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
     std::ostringstream out;
     out<<"schema=1\nrequested_seed="<<seed<<"\naccepted_seed="<<accepted
        <<"\ncadence="<<cadence<<"\nsource_revision="<<source_revision()
-       <<"\nprofile_identity="<<storage::lab_full_checkpoint::profile_identity()
+       <<"\nprofile_identity="<<storage::lab_full_archive_checkpoint::profile_identity()
        <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
        <<"\nticks_per_year="<<ticks_per_year<<"\nmap_width="<<width<<"\nmap_height="<<height
        <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n";
@@ -119,7 +119,7 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     const auto m=read_meta(path);
     if(field(m,"schema")!=1||field(m,"requested_seed")!=seed||field(m,"accepted_seed")!=accepted||
        field(m,"cadence")!=cadence||m.at("source_revision")!=source_revision()||
-       field(m,"profile_identity")!=storage::lab_full_checkpoint::profile_identity()||
+       field(m,"profile_identity")!=storage::lab_full_archive_checkpoint::profile_identity()||
        field(m,"ticks_per_year")!=ticks_per_year||field(m,"map_width")!=width||field(m,"map_height")!=height||
        field(m,"active_capacity")!=descendant_capacity||field(m,"history_capacity")!=history_capacity)
         throw std::runtime_error("run metadata does not match seed, cadence or compiled profile");

@@ -19,6 +19,8 @@ inline void write_json_row(std::ostream& out,const YearRow& row) {
        <<",\"pregnancies\":"<<row.pregnancies
        <<",\"lost_gestations\":"<<row.lost_gestations
        <<",\"archive_count\":"<<row.archive_count
+       <<",\"external_archive_count\":"<<row.external_archive_count
+       <<",\"resident_archive_count\":"<<row.resident_archive_count
        <<",\"starvation\":"<<row.starvation
        <<",\"dehydration\":"<<row.dehydration
        <<",\"old_age\":"<<row.old_age
@@ -114,7 +116,6 @@ inline void write_json_row(std::ostream& out,const YearRow& row) {
        <<",\"active_livestock_births_percent\":"<<row.world_event_livestock_percent
        <<"}";
 }
-
 // Categories with no engine state. These are names, not measured zeros.
 // Each approved benefit names a real action. None of those actions rolls,
 // so none stores an eligible attempt or a configured/effective PPM pair.

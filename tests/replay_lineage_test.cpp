@@ -43,7 +43,11 @@ int main() {
         check(cache.reference_count()==2&&cache.valid(*original),"only direct external parents cached");
         auto corrupt=std::make_unique<World>(*original);
         corrupt->descendants[0].id=10;
-        check(!cache.valid(*corrupt),"uncached historical collision rejected");
+        // The counter-only check is deliberately not a public replay audit.
+        check(cache.trusted_tick_counts(*corrupt),"fixture must preserve lifetime counters");
+        check(!cache.valid(*corrupt)&&!cache.validate_full(*corrupt),
+              "uncached historical collision rejected");
+        check(!cache(*corrupt),"default validator must retain strict identity checking");
         auto reference=std::make_unique<World>(*original);
         auto actual=std::make_unique<World>(*original);
         CountingIndex tracked{disk};
