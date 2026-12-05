@@ -30,6 +30,8 @@ static void choose_roll(Rng& stream,unsigned lo,unsigned hi){
 }
 int main(){
     try{
+        check(d::event_roll(42,3,p::source_tag|5)==87&&
+              d::event_roll(42,4,p::source_tag|5)==78,"shared independent replay dice vectors");
         auto owner=std::make_unique<World>();auto& w=*owner;
         initialize(w,42);
         Capture capture{};p::context=&capture;p::sink=Capture::collect;
