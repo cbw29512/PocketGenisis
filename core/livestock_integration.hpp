@@ -84,6 +84,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                  ,const housing::State* residences=nullptr
 #endif
                  ,const OldAge& old_age={}
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+                 ,const founder_policy::Sanctuary* sanctuary=nullptr
+#endif
                  ) noexcept {
     const bool busy=discovery::economy_paused(research)||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
@@ -112,7 +115,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
             policy,food,recovery,renewal,old_age,
-            founder_policy::MortalParentAdmission{},true,renewal.sanctuary)) return false;
+            founder_policy::MortalParentAdmission{},true,sanctuary)) return false;
 #else
     if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
             policy,food,recovery,renewal,old_age)) return false;
@@ -120,7 +123,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_D1000_RESEARCH_PROBE
     research.excluded_worker=building?sites.sites[static_cast<unsigned>(construction::active(sites))].builder:sites.pending_builder;
     #ifdef PG_GARDEN_SANCTUARY_PROBE
-    re=discovery::advance(w,research,cadence,renewal.sanctuary);
+    re=discovery::advance(w,research,cadence,sanctuary);
 #else
     re=discovery::advance(w,research,cadence);
 #endif
@@ -132,7 +135,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     else {
         const bool researching=discovery::economy_paused(research);
         #ifdef PG_GARDEN_SANCTUARY_PROBE
-    re=discovery::advance(w,research,cadence,renewal.sanctuary);
+    re=discovery::advance(w,research,cadence,sanctuary);
 #else
     re=discovery::advance(w,research,cadence);
 #endif
