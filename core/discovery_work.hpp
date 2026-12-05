@@ -8,14 +8,17 @@ namespace genesis::discovery {
 struct ReserveWork {
     const State& state;
     std::uint64_t cadence;
+    const founder_policy::Sanctuary* sanctuary{};
     bool operator()(const World& w,const Citizen& c) const noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
         // Only the mortal already doing the experiment is reserved. Eligible
         // adults keep their other occupations until one of them is chosen.
-        if(!cadence||!founder_policy::is_mortal(c.id)||!available(c)) return false;
+        if(!cadence||!founder_policy::is_mortal(c.id)||!available(c)||
+           inside_sanctuary(c,sanctuary)) return false;
         return is_researcher(state,c.id)&&founder_policy::may_work(c,w.tick+1);
 #else
-        if(c.id<1||c.id>2||!available(c)||!cadence) return false;
+        if(c.id<1||c.id>2||!available(c)||!cadence||
+           inside_sanctuary(c,sanctuary)) return false;
         const unsigned owner=static_cast<unsigned>(c.id-1);
         const auto next=w.tick+1; // caller checked clock exhaustion
         if(state.job.active) return state.job.owner==owner;
@@ -43,11 +46,14 @@ struct ReserveWork {
     }
 };
 inline bool step_with_research(World& w,State& s,Production& p,Event& event,
-                               std::uint64_t cadence=normal_cadence) noexcept {
+                               std::uint64_t cadence=normal_cadence,
+                               const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     event={};
     if(!detail::step_world_observed(w,p,valid_population,[](TickPhase) noexcept {},
-                                   ReserveWork{s,cadence})) return false;
-    event=advance(w,s,cadence);
+            ReserveWork{s,cadence,sanctuary},NoReserveFood{},NoRecoveryBonus{},
+            NaturalFoodRenewal{},ExistingOldAge{},LegacyParentAdmission{},false,sanctuary))
+        return false;
+    event=advance(w,s,cadence,sanctuary);
     return true;
 }
 }
