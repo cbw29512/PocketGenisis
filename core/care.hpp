@@ -157,7 +157,8 @@ inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
     for(std::size_t i=0;i<w.descendant_count;++i) consider(w.descendants[i]);
     return best;
 }
-inline CareRequests prepare_care(World& w,bool protect=false) noexcept {
+inline CareRequests prepare_care(World& w,bool protect=false,
+                                 const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     CareRequests requests{};
 #ifdef PG_INFANT_CARE_PROBE
     // Accrue exactly once, then rank dependents by low health and severe need.
@@ -173,6 +174,10 @@ inline CareRequests prepare_care(World& w,bool protect=false) noexcept {
 #else
         if(stage!=LifeStage::infant)continue;
 #endif
+        if(founder_policy::protects_sanctuary_needs(w,c,sanctuary)) {
+            founder_policy::apply_sanctuary_abundance(c);
+            continue;
+        }
         accrue_needs(c,w.tick);
 #ifdef PG_FAMILY_PROVISIONING_PROBE
         // Mobile children can forage independently unless severely deprived.
@@ -212,6 +217,10 @@ inline CareRequests prepare_care(World& w,bool protect=false) noexcept {
         auto& c=w.descendants[i];
         if(founder_policy::protected_child(c,w.tick)&&protect)continue;
         if(life_stage(c,w.tick)!=LifeStage::infant) continue;
+        if(founder_policy::protects_sanctuary_needs(w,c,sanctuary)) {
+            founder_policy::apply_sanctuary_abundance(c);
+            continue;
+        }
         accrue_needs(c,w.tick);
         if(!urgent_need(c)) continue;
         for(auto id:{c.parent1,c.parent2}) {
