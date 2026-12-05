@@ -8,7 +8,7 @@ namespace genesis::genesis_cohort {
 // Pure creation proposal. No writes to World, RNG streams or archives.
 // A generation is identified by its first allocated mortal ID within the
 // permanent world, not by a counter that can be reset after extinction.
-inline constexpr unsigned version=1, size=20, starting_age=18;
+inline constexpr unsigned version=1, size=genesis_cohort_size, starting_age=genesis_initial_age;
 enum class Origin : std::uint8_t { biological_birth, founder_creation };
 enum class Reason : std::uint8_t {
     none, initial_genesis, extinction_recovery
@@ -76,6 +76,9 @@ inline Proposal propose(const World& w,const founder_policy::Sanctuary& eden) no
         auto& a=result.arrivals[i];auto& c=a.citizen;
         c.id=w.next_citizen_id+i;c.parent1=1;c.parent2=2;c.birth_tick=w.tick;
         a.generation_id=result.generation_id;a.creation_tick=w.tick;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        c.genesis_generation_id=result.generation_id;c.initial_age_years=starting_age;
+#endif
         auto rng=capability::individual(w.seed,c.id,UINT64_C(0x47454e4558495431));
         std::uint32_t index{};rng.bounded(count,index);
         c.x=exits[index].first;c.y=exits[index].second;

@@ -41,21 +41,24 @@ struct ExistingOldAge {
         // Keep every other hazard identical in the matched full-world trial.
         
         return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
-            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
+            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0,
+            static_cast<unsigned>(biological_age_years(c,c.birth_tick)));
 #elif defined(PG_ELECROW_GENESIS_TRIAL)
         // Match the Garden primitive baseline in the disposable device trial.
         return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
-            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
+            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0,
+            static_cast<unsigned>(biological_age_years(c,c.birth_tick)));
 #elif defined(PG_LAB_PRIMITIVE_MORTALITY)
         // Same conditional birthday curve as the Garden and device trial.
         // Until a real local longevity capability is bound, use the
         // provisional primitive biological median, not a global era bonus.
         return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
-            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0);
+            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0,
+            static_cast<unsigned>(biological_age_years(c,c.birth_tick)));
 #elif defined(PG_ANNUAL_SENESCENCE_PROBE)
         return senescence::due(w.seed,c,w.tick);
 #else
-        return (w.tick-c.birth_tick)/ticks_per_year>=c.lifespan_years;
+        return biological_age_years(c,w.tick)>=c.lifespan_years;
 #endif
     }
 };

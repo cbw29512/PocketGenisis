@@ -10,7 +10,9 @@
 namespace genesis::storage::lab_biology {
 inline constexpr std::uint32_t magic=0x424c4750; // PGLB
 #ifdef PG_PHYSICAL_SURFACE_PROBE
-#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+inline constexpr std::uint16_t version=4;
+#elif defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
 inline constexpr std::uint16_t version=3;
 #else
 inline constexpr std::uint16_t version=2;

@@ -1,3 +1,6 @@
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+#error "Genesis origin is codec qualification only; atomic cohort/evidence integration is pending"
+#endif
 #include "lab_full_engine_cli.hpp"
 #include "lab_spectrum_catalog.hpp"
 #include "lab_full_runner.hpp"

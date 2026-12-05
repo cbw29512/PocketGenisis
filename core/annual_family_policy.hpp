@@ -59,8 +59,8 @@ inline bool window_open(std::uint64_t seed,const Citizen& c,std::uint64_t tick) 
 struct Odds {unsigned base{},fertility{},effective{};};
 inline Odds odds(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept {
     const auto fertility=age_fertility::pair(
-        age_fertility::for_parent(a.id,a.birth_tick,tick,ticks_per_year),
-        age_fertility::for_parent(b.id,b.birth_tick,tick,ticks_per_year));
+        a.id<=2?age_fertility::scale:age_fertility::relative(biological_age_years(a,tick)),
+        b.id<=2?age_fertility::scale:age_fertility::relative(biological_age_years(b,tick)));
     // Keep the existing motivation curve when that profile is enabled.
     // A single d1000 draw combines local conditions and age, without
     // a second fertility draw. The midpoint is the 250-face baseline.

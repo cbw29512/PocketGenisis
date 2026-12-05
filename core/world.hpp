@@ -1,3 +1,6 @@
+#if defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT) && (!defined(PG_DISPOSABLE_SCALE_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL))
+#error "Genesis origin experiment requires the disposable host layout"
+#endif
 #pragma once
 #include "rng.hpp"
 #include "season_calendar.hpp"
@@ -146,6 +149,12 @@ struct Citizen {
 #endif
     Action action{Action::idle};
     std::uint64_t parent1{}, parent2{}, birth_tick{};
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    // Actual identity arrival tick remains birth_tick for legacy storage.
+    // Nonzero cohort identity explicitly distinguishes Founder creation.
+    std::uint64_t genesis_generation_id{};
+    std::uint8_t initial_age_years{};
+#endif
     std::uint64_t guardian_id{}, guardian_since_tick{};
     Purpose purpose{Purpose::none};
     std::uint8_t health{100}, lifespan_years{70};
@@ -188,9 +197,40 @@ inline Purpose choose_purpose(const Citizen& c) noexcept {
         return Purpose::inventor;
     return c.personality[1]>=c.personality[2]?Purpose::builder:Purpose::gatherer;
 }
+inline constexpr unsigned genesis_initial_age=18,genesis_cohort_size=20;
+inline bool founder_created([[maybe_unused]] const Citizen& c) noexcept {
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    return c.genesis_generation_id!=0;
+#else
+    return false;
+#endif
+}
+inline bool valid_origin([[maybe_unused]] const Citizen& c) noexcept {
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    if(!founder_created(c))return c.initial_age_years==0;
+    return c.id>=3&&c.parent1==1&&c.parent2==2&&
+        c.genesis_generation_id>=3&&c.genesis_generation_id<=c.id&&
+        c.id-c.genesis_generation_id<genesis_cohort_size&&
+        c.initial_age_years==genesis_initial_age&&c.birth_outcome==BirthOutcome::normal;
+#else
+    return true;
+#endif
+}
+inline bool valid_arrival(const Citizen& c,std::uint64_t tick) noexcept {
+    return c.birth_tick<=tick&&(c.birth_tick!=0||founder_created(c));
+}
+inline std::uint64_t biological_age_years(const Citizen& c,std::uint64_t tick) noexcept {
+    if(tick<c.birth_tick)return 0;
+    const auto elapsed=(tick-c.birth_tick)/ticks_per_year;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    return elapsed+c.initial_age_years;
+#else
+    return elapsed;
+#endif
+}
 inline LifeStage life_stage(const Citizen& c,std::uint64_t tick) noexcept {
     if(c.id==1 || c.id==2) return LifeStage::adult;
-    const auto age=(tick>=c.birth_tick?tick-c.birth_tick:0)/ticks_per_year;
+    const auto age=biological_age_years(c,tick);
     if(age<2) return LifeStage::infant;
     if(age<12) return LifeStage::child;
     if(age<18) return LifeStage::adolescent;
@@ -224,7 +264,7 @@ inline unsigned adjusted_potential(const Citizen& c,unsigned raw,Capability kind
 inline unsigned capability_percent(const Citizen& c,std::uint64_t tick,Capability kind) noexcept {
 #ifdef PG_RPG_AGING_PROBE
     if(c.id==1||c.id==2)return 100; // Immortal founders never age.
-    const auto years=(tick>=c.birth_tick?tick-c.birth_tick:0)/ticks_per_year;
+    const auto years=biological_age_years(c,tick);
     if(years>=55){
         const bool ancient=years>=70;
         if(kind==Capability::intelligence)return ancient?90:100;

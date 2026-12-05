@@ -14,7 +14,7 @@ namespace genesis::nutrition {
 struct Demand {unsigned food,water;};
 inline Demand demand(const Citizen& c,std::uint64_t tick) noexcept {
     if(c.id<=2)return {4,4};
-    const auto age=(tick>=c.birth_tick?tick-c.birth_tick:0)/ticks_per_year;
+    const auto age=biological_age_years(c,tick);
     if(age<2)return {2,3};
     if(age<6)return {2,3};
     if(age<12)return {3,3};

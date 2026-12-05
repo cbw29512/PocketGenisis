@@ -24,7 +24,7 @@ inline bool validate_resident(const World& w,const Index& index,ResidentDeaths& 
     if(!resident.build(w))return false;
     auto mortal=[&](const Citizen& c) {
         return c.id>=3&&c.id<w.next_citizen_id&&valid_pair(c.parent1,c.parent2)&&c.parent2<c.id&&
-               c.birth_tick&&c.birth_tick<=w.tick&&
+               valid_arrival(c,w.tick)&&
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
                c.last_conception_tick<=w.tick&&
 #endif
@@ -74,7 +74,7 @@ template<class Index> inline bool valid_history_view(const World& w,const Index&
         if(c.id<=prior||seen>=index.count())return false;
         prior=c.id;++seen;
         return c.id<w.next_citizen_id&&valid_pair(c.parent1,c.parent2)&&
-               c.parent2<c.id&&c.birth_tick&&c.birth_tick<=w.tick&&
+               c.parent2<c.id&&valid_arrival(c,w.tick)&&
                c.lifespan_years>=60&&c.lifespan_years<=80&&valid_agent(c)&&
                d.death_tick<=w.tick&&valid_death_outcome(d)&&
                valid_genealogy(c,d.death_tick,w.next_citizen_id,lookup);

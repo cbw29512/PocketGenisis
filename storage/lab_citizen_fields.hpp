@@ -43,6 +43,9 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
 #endif
     io.field(c.farming_lessons);io.field(c.maintenance_learned);io.field(c.action);
     io.field(c.parent1);io.field(c.parent2);io.field(c.birth_tick);
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    io.field(c.genesis_generation_id);io.field(c.initial_age_years);
+#endif
     io.field(c.guardian_id);io.field(c.guardian_since_tick);
     io.field(c.purpose);io.field(c.health);io.field(c.lifespan_years);
     io.field(c.birth_outcome);
@@ -52,6 +55,9 @@ inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
     skills::capacity*5+2+4+10+3+2+1+5*8+4+disease_count*5
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     +22
+#endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    +9
 #endif
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     +8
