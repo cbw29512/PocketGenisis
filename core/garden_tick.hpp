@@ -34,16 +34,20 @@ inline bool has_reproductive_future(const World& w) noexcept {
     return founder_policy::has_reproductive_future(w);
 }
 // The sanctuary is not an ordinary settlement or gathering location.
-inline void enforce_boundary(World& w,const founder_policy::Sanctuary& s) noexcept {
+inline bool enforce_boundary(World& w,const founder_policy::Sanctuary& s) noexcept {
+    const SanctuaryMovementScope boundary{w,&s};
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
+        const bool inside=founder_policy::contains(s,c.x,c.y);
         if(founder_policy::protected_child(c,w.tick)) {
-            if(!founder_policy::contains(s,c.x,c.y)) {c.x=s.x;c.y=s.y;}
-        } else if(founder_policy::contains(s,c.x,c.y)&&
-                  life_stage(c,w.tick)!=LifeStage::infant) {
-            c.x=s.columns;c.action=Action::move;
+            if(!inside)return false; // Never teleport a displaced child back.
+        } else if(inside&&life_stage(c,w.tick)!=LifeStage::infant) {
+            // Standalone fixture exits to the east using one legal step.
+            // Integrated one-tile departure already searches legal neighbors.
+            if(!move_toward(w,c,int(s.x)+s.columns,c.y))return false;
         }
     }
+    return true;
 }
 // Lab-only policy: explicit cohort size; no hidden population floor.
 // Production viability and persistent phase require separate qualification.
@@ -54,11 +58,11 @@ inline bool step(World& w,founder_policy::Sanctuary& s,Production& p,
        w.tick==std::numeric_limits<std::uint64_t>::max()) return false;
     for(const auto& f:w.founders)
         if(!founder_policy::contains(s,f.x,f.y))return false;
-    enforce_boundary(w,s);
+    if(!enforce_boundary(w,s))return false;
     const world_step::Rules laws=world_step::garden_rules();
     if(!world_step::step(w,p,laws,SanctuaryRenewal{s},GardenOldAge{},
         founder_policy::MortalParentAdmission{},true,&s))return false;
-    enforce_boundary(w,s);
+    if(!enforce_boundary(w,s))return false;
     if(s.phase==founder_policy::Phase::observing&&!has_reproductive_future(w))
         s.phase=founder_policy::Phase::repopulating;
     if(s.phase!=founder_policy::Phase::observing) {
