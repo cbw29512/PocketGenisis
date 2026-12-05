@@ -1,5 +1,7 @@
 #pragma once
 #include "garden_runtime_state.hpp"
+#include <cstdlib>
+#include <limits>
 
 namespace genesis::garden {
 inline bool register_newborns(World& world,State& state) noexcept {
