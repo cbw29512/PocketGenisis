@@ -63,7 +63,8 @@ inline bool contains(const Sanctuary& s,std::uint16_t x,std::uint16_t y) noexcep
 inline bool protects_sanctuary_needs(const World& world,const Citizen& citizen,
                                      const Sanctuary* sanctuary) noexcept {
     return sanctuary&&contains(*sanctuary,citizen.x,citizen.y)&&
-        (is_founder(citizen.id)||life_stage(citizen,world.tick)==LifeStage::infant);
+        (is_founder(citizen.id)||protected_child(citizen,world.tick)||
+         life_stage(citizen,world.tick)==LifeStage::infant);
 }
 inline void apply_sanctuary_abundance(Citizen& citizen) noexcept {
     citizen.hunger=0;
