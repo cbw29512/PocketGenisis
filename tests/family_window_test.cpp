@@ -108,7 +108,8 @@ int main(){
         other.x=10;w.tick+=a::interval;
         const auto rng=w.streams[reproduction].state;
         attempt_conception(w,founder_policy::MortalParentAdmission{});
-        check(counts.draws==1&&c.last_reproductive_draw_tick==w.tick&&\n              other.last_reproductive_draw_tick==w.tick&&!w.pregnancy_count,
+        check(counts.draws==1&&c.last_reproductive_draw_tick==w.tick&&
+              other.last_reproductive_draw_tick==w.tick&&!w.pregnancy_count,
               "failed actual die must consume annual initiation");
         check(w.streams[reproduction].state==rng,"shared RNG not changed");
         const auto saved=b::encode(w);auto loaded=b::decode(saved,w.seed,w.tick);
