@@ -67,6 +67,20 @@ def interval(snapshot, start, end):
     }
 
 
+def annual_event(snapshot, year):
+    """Look up an evaluated annual event without inventing its consequences."""
+    events = snapshot.get("world_events")
+    if events is None:
+        raise ValueError("Annual event evidence unavailable")
+    for event in events:
+        if event["year"] == year:
+            return {"world_id": snapshot["manifest"]["world_id"],
+                    "history_through_tick": snapshot["manifest"]["tick"],
+                    "event": event,
+                    "consequence_scope": "no_authoritative_participation_evidence"}
+    raise ValueError("Annual event not present in recorded history")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
@@ -78,12 +92,18 @@ def main():
     cohort = commands.add_parser("interval")
     cohort.add_argument("start", type=int)
     cohort.add_argument("end", type=int)
+    event = commands.add_parser("event")
+    event.add_argument("year", type=int)
     args = parser.parse_args()
     try:
         # Rebuild from original evidence rather than trusting arbitrary JSON.
         snapshot = build_snapshot(args.run, args.world_id, args.revision)
-        result = (lifetime(snapshot, args.id) if args.command == "pixel"
-                  else interval(snapshot, args.start, args.end))
+        if args.command == "pixel":
+            result = lifetime(snapshot, args.id)
+        elif args.command == "interval":
+            result = interval(snapshot, args.start, args.end)
+        else:
+            result = annual_event(snapshot, args.year)
         print(json.dumps(result, ensure_ascii=True, allow_nan=False))
         return 0
     except (OSError, ValueError, KeyError, TypeError):
