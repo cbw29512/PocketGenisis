@@ -101,3 +101,8 @@ Infant care transport is treated as movement and must pass the same one-way foot
 ### Eden exit route selection
 
 Standalone Garden boundary enforcement tries all four adjacent exits in deterministic left/right/up/down order and selects the first reachable land tile. A blocked eastern tile (for example, ocean) must not halt adulthood departure when another legal land exit exists. If no adjacent land exit is reachable, the tick fails without teleporting the Pixel. Integrated departure already follows this multi-direction rule.
+
+
+## Ultimate catastrophe fallback — owner clarification 2026-12-05
+
+The original immortal Founders and their protected Garden are the intended exception when an extreme natural catastrophe destroys civilization outside Eden. Neither may be removed by such an event; resident protected offspring retain their existing sanctuary protection. Catastrophe effects do not restore the outside world, erase its history, or bypass lawful repopulation and departure. Use the existing founding/observing/repopulating transitions, gestation and capacity gates; do not add a catastrophe-only free birth or researcher. Subsequent mortal society can fail again. The founder fallback is an opportunity for continuity, not guaranteed recovery of technology, ecosystems or civilization. Future catastrophic executors must enforce sanctuary exclusion and test persistence with actual losses outside Eden; this text does not implement or enable catastrophic events.
