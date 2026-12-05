@@ -1,0 +1,38 @@
+name: Consolidated 25-year qualification
+on:
+  pull_request:
+    branches: [lab/full-engine]
+    paths:
+      - '.github/workflows/consolidated-qualification.yml'
+      - 'lab/run_consolidated_qualification.sh'
+      - 'lab/summarize_qualification.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: consolidated-qualification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  matched-seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        seed: [1, 2, 3]
+        arm: [A, B, C, D]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run fresh 25-year simulation and verify checkpoint/evidence
+        env:
+          SEED: ${{ matrix.seed }}
+          ARM: ${{ matrix.arm }}
+        run: bash lab/run_consolidated_qualification.sh "$SEED" "$ARM" "$RUNNER_TEMP/pg-qualification"
+      - name: Preserve evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualification-seed-${{ matrix.seed }}-arm-${{ matrix.arm }}
+          path: ${{ runner.temp }}/pg-qualification/
+          retention-days: 7

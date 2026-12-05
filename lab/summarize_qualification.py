@@ -1,0 +1,79 @@
+"""Summarize a completed, runner-verified 25-year qualification arm."""
+import csv
+import json
+import logging
+import sys
+from pathlib import Path
+
+from audit_personality_prefix import meta
+
+LOG = logging.getLogger(__name__)
+CAUSES = ("starvation", "dehydration", "old_age", "childbirth", "disease", "parental_childbirth")
+
+
+def summarize(root, arm, out):
+    info = meta(root / "run.meta")
+    tick = 25 * int(info["ticks_per_year"])
+    final = meta(root / f"final-{tick}.meta")
+    if final["status"] != "complete" or int(final["tick"]) != tick:
+        raise ValueError("incomplete qualification run")
+    for field in ("requested_seed", "accepted_seed", "cadence", "source_revision", "profile_identity"):
+        if final[field] != info[field]:
+            raise ValueError(f"run/final provenance mismatch: {field}")
+    prefix = f"seed-{info['requested_seed']}"
+    candidates = [(p, meta(p / "segment.meta")) for p in (root / "segments").glob("*.segment")]
+    segments = sorted((int(m["start_tick"]), int(m["end_tick"]), p) for p, m in candidates)
+    rows = []
+    previous = 0
+    for start, end, path in segments:
+        if start != previous or not start < end <= tick:
+            raise ValueError("invalid completed segment prefix")
+        previous = end
+        with (path / f"{prefix}.years.csv").open(newline="", encoding="utf-8") as stream:
+            row = list(csv.DictReader(stream))[-1]
+        if int(row["tick"]) != end:
+            raise ValueError("missing annual boundary statistics")
+        if int(row["living"]) + int(row["deaths"]) != int(row["births"]) + 2:
+            raise ValueError("population identity conservation failed")
+        if sum(int(row[k]) for k in CAUSES) != int(row["deaths"]):
+            raise ValueError("death causes do not reconcile")
+        rows.append(row)
+    if previous != tick or len(rows) != 25:
+        raise ValueError("missing 25-year checkpoints")
+    last = rows[-1]
+    founders, mortals = 0, 0
+    for _, _, path in segments:
+        with (path / f"{prefix}.pixels.csv").open(newline="", encoding="utf-8") as stream:
+            for row in csv.DictReader(stream):
+                if row["event"] == "birth" or (row["event"] == "death" and row["birth_tick"] == row["tick"]):
+                    if (row["parent1"], row["parent2"]) == ("1", "2"):
+                        founders += 1
+                    else:
+                        mortals += 1
+    if founders + mortals != int(last["births"]):
+        raise ValueError("birth provenance does not reconcile")
+    result = {"arm": arm, "requested_seed": int(info["requested_seed"]),
+              "accepted_seed": info["accepted_seed"], "revision": info["source_revision"],
+              "profile": info["profile_identity"], "tick": tick,
+              "founder_deliveries": founders, "mortal_deliveries": mortals,
+              "land_sha256": __import__("hashlib").sha256(
+                  (segments[0][2] / f"{prefix}.land.csv").read_bytes()).hexdigest(),
+              "annual_population": [int(row["living"]) for row in rows]}
+    result.update({key: int(last[key]) for key in ("living", "peak", "births", "deaths",
+                    "discoveries", "annual_attempts", "annual_advances", *CAUSES)})
+    if arm == "D":
+        audit = json.loads((out / "personality-audit.json").read_text())
+        if audit["mortal_identities"] != result["births"] or audit["living_mortals"]+2 != result["living"]:
+            raise ValueError("personality audit totals disagree with simulation")
+        result["personality_audit"] = audit
+        result["natural_experience_coverage"] = "nonempty" if audit["receipts"] else "no_events_observed"
+    return result
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    try:
+        print(json.dumps(summarize(Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])), sort_keys=True))
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        LOG.exception("Qualification summary rejected")
+        raise SystemExit(1)
