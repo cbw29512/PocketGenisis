@@ -17,12 +17,16 @@ inline bool failed=false;
 inline void delivery(World& w,const Citizen& child,Citizen& a,Citizen& b) noexcept {
     if(failed||!child.health||child.birth_outcome==BirthOutcome::fatal)return;
     if(a.id<3&&b.id<3)return;
-    if(!child.id||child.id>=source_tag||child.birth_tick!=w.tick||
+    if(child.id<3||child.id>=source_tag||child.birth_tick!=w.tick||
+       live_citizen(w,child.id)!=&child||
        child.parent1!=a.id||child.parent2!=b.id||a.id==b.id){failed=true;return;}
     Batch batch{};std::array<Citizen*,2> parents{};unsigned count=0;
     const auto event=source_tag|child.id;
     for(auto* parent:{&a,&b}){
         if(parent->id<3||!parent->health)continue;
+        // In the parenthood-only profile a parent has at most one due
+        // gestation per tick. Refuse duplicate callbacks, not a new draw.
+        if(live_citizen(w,parent->id)!=parent||parent->personality_tick==w.tick){failed=true;return;}
         const Exposure e{parent->id,event,w.tick,parent->personality_sequence+1,
             Experience::parenthood,significance,true,Impact::personal};
         const auto receipt=propose(w,e,event_roll(w.seed,e.pixel_id,event));

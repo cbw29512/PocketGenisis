@@ -1,6 +1,7 @@
 #pragma once
 #include "../core/personality_parenthood.hpp"
 #include <fstream>
+#include <filesystem>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -15,6 +16,16 @@ class ParenthoodPersonalityEvidence {
     std::unique_ptr<Receipt[]> pending_{new Receipt[capacity]};
     std::size_t count_{};
     std::ofstream out_;
+    static std::string new_path(const std::string& prefix){
+        namespace p=personality_development::parenthood;
+        if(p::sink||p::failed)throw std::runtime_error("personality evidence unavailable or failed");
+        const auto path=prefix+".personality-events.csv";
+        // A segment writer owns a fresh file. Reject before opening so a
+        // duplicate instance cannot truncate existing history.
+        if(std::filesystem::exists(std::filesystem::symlink_status(path)))
+            throw std::runtime_error("personality evidence file already exists");
+        return path;
+    }
     static bool collect(void* context,const Batch& batch,unsigned n) noexcept {
         auto& self=*static_cast<ParenthoodPersonalityEvidence*>(context);
         if(n>batch.size()||n>capacity-self.count_)return false;
@@ -23,9 +34,8 @@ class ParenthoodPersonalityEvidence {
     }
 public:
     explicit ParenthoodPersonalityEvidence(const std::string& prefix):
-        out_(prefix+".personality-events.csv"){
+        out_(new_path(prefix)){
         namespace p=personality_development::parenthood;
-        if(p::sink||p::failed)throw std::runtime_error("personality evidence unavailable or failed");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,pixel_id,event_id,child_id,sequence,law_version,experience,impact,significance,roll_zero_based,trait,requested_delta,applied_delta";
         constexpr const char* names[]={"curiosity","diligence","compassion","creativity","sociability","risk_tolerance"};
@@ -43,6 +53,7 @@ public:
     void drain(){
         namespace p=personality_development::parenthood;
         if(p::failed)throw std::runtime_error("personality delivery evidence admission failed");
+        try{
         for(std::size_t i=0;i<count_;++i){
             const auto& r=pending_[i];const auto& e=r.source;
             out_<<e.tick<<','<<e.pixel_id<<','<<e.event_id<<','<<(e.event_id&~p::source_tag)
@@ -54,7 +65,11 @@ public:
             out_<<'\n';
         }
         count_=0;
+        }catch(...){p::failed=true;throw;}
     }
-    void flush(){drain();out_.flush();}
+    void flush(){
+        drain();
+        try{out_.flush();}catch(...){personality_development::parenthood::failed=true;throw;}
+    }
 };
 }
