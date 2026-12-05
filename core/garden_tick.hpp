@@ -39,7 +39,8 @@ inline void enforce_boundary(World& w,const founder_policy::Sanctuary& s) noexce
         auto& c=w.descendants[i];
         if(founder_policy::protected_child(c,w.tick)) {
             if(!founder_policy::contains(s,c.x,c.y)) {c.x=s.x;c.y=s.y;}
-        } else if(founder_policy::contains(s,c.x,c.y)) {
+        } else if(founder_policy::contains(s,c.x,c.y)&&
+                  life_stage(c,w.tick)!=LifeStage::infant) {
             c.x=s.columns;c.action=Action::move;
         }
     }
@@ -56,7 +57,7 @@ inline bool step(World& w,founder_policy::Sanctuary& s,Production& p,
     enforce_boundary(w,s);
     const world_step::Rules laws=world_step::garden_rules();
     if(!world_step::step(w,p,laws,SanctuaryRenewal{s},GardenOldAge{},
-        founder_policy::MortalParentAdmission{},true))return false;
+        founder_policy::MortalParentAdmission{},true,&s))return false;
     enforce_boundary(w,s);
     if(s.phase==founder_policy::Phase::observing&&!has_reproductive_future(w))
         s.phase=founder_policy::Phase::repopulating;

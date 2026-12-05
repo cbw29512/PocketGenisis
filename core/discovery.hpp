@@ -137,14 +137,22 @@ struct Event {EventKind kind{};std::uint8_t tech{};std::uint64_t founder{};};
 inline bool available(const Citizen& c) noexcept {
     return c.health>=50&&c.hunger<12&&c.thirst<12&&c.action==Action::idle;
 }
+inline bool inside_sanctuary(const Citizen& c,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    return sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y);
+}
 // One global experiment used to stop every other discretionary task.
 // Concurrent mortal experiments reserve only their own researcher.
-inline bool economy_paused(const State& s) noexcept {
+inline bool economy_paused(const State& s,const World* world=nullptr,
+                           const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
-    (void)s;
+    (void)s;(void)world;(void)sanctuary;
     return false;
 #else
-    return s.job.active;
+    if(!s.job.active) return false;
+    if(world&&sanctuary&&s.job.owner<world->founders.size()&&
+       inside_sanctuary(world->founders[s.job.owner],sanctuary)) return false;
+    return true;
 #endif
 }
 inline bool eligible(Mask known,Tech tech) noexcept {
@@ -433,7 +441,8 @@ inline bool records_valid(const World& w,const State& s) noexcept {
     }
     return true;
 }
-inline Event teach(const World& w,State& s) noexcept {
+inline Event teach(const World& w,State& s,
+                   const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     // One local Founder-archive teaching opportunity precedes mortal-to-mortal
     // teaching. The archive is not a holder and grants no global unlock.
     if(w.tick-s.last_teaching<60) return {};
@@ -441,7 +450,7 @@ inline Event teach(const World& w,State& s) noexcept {
     for(std::size_t i=0;i<w.descendant_count;++i) {
         const auto& learner_c=w.descendants[i];
         if(!founder_policy::may_work(learner_c,w.tick)||!available(learner_c)||
-           is_researcher(s,learner_c.id))continue;
+           inside_sanctuary(learner_c,sanctuary)||is_researcher(s,learner_c.id))continue;
         bool near_founder=false;
         for(const auto& founder:w.founders) {
             const int distance=std::abs(int(learner_c.x)-int(founder.x))+
@@ -485,7 +494,8 @@ inline Event teach(const World& w,State& s) noexcept {
     std::uint32_t count=0;
     for(std::size_t i=0;i<w.descendant_count&&count<nodes.size();++i) {
         const auto& c=w.descendants[i];
-        if(!founder_policy::may_work(c,w.tick)||!available(c)||is_researcher(s,c.id)) continue;
+        if(!founder_policy::may_work(c,w.tick)||!available(c)||
+           inside_sanctuary(c,sanctuary)||is_researcher(s,c.id)) continue;
         const auto tile=std::size_t(c.y)*width+c.x;
         if(tile>=std::size_t(width)*height) continue;
         nodes[count++]={static_cast<std::uint16_t>(i),static_cast<std::uint16_t>(tile)};
@@ -541,7 +551,8 @@ inline Event teach(const World& w,State& s) noexcept {
     s.last_teaching=w.tick;
     return {};
 }
-inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noexcept {
+inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
+                      const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(!cadence||!w.tick) return {};
     adopt_experiment(s);
     Event dead{};
@@ -560,7 +571,8 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         if(job.community==no_community||job.community>=s.community_count||
            job.researcher==s.excluded_worker||w.tick<=job.last_work_tick) continue;
         const auto* citizen=find_mortal(w,job.researcher);
-        if(!citizen||!available(*citizen)||!founder_policy::may_work(*citizen,w.tick)) continue;
+        if(!citizen||inside_sanctuary(*citizen,sanctuary)||!available(*citizen)||
+           !founder_policy::may_work(*citizen,w.tick)) continue;
         const auto slot=holder_index(s,job.researcher);
         if(slot<s.holder_count&&s.holders[slot].id==job.researcher&&
            s.holders[slot].community==job.community)
@@ -578,6 +590,13 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
 #endif
             add_sat(s.abandoned_labor,job.work);
             erase_experiment(s,i);++s.abandoned;continue;
+        }
+        // Pause rather than abandon an existing experiment while its
+        // researcher is inside Eden. The inactivity clock pauses with it.
+        if(inside_sanctuary(*c,sanctuary)) {
+            job.last_work_tick=w.tick;
+            ++i;
+            continue;
         }
         if(w.tick<=job.last_work_tick) { ++i; continue; }
         const bool working=job.researcher!=s.excluded_worker&&available(*c)&&
@@ -654,14 +673,15 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         if(notable.kind==EventKind::none) notable=done;
     }
     if(notable.kind==EventKind::none) {
-        const auto shared=teach(w,s);
+        const auto shared=teach(w,s,sanctuary);
         if(shared.kind!=EventKind::none) { mirror_experiment(s);return shared; }
     } else { mirror_experiment(s);return notable; }
     if(w.tick-s.last_opportunity<cadence) { mirror_experiment(s);return {}; }
     bool started=false;
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(!founder_policy::may_work(c,w.tick)||!available(c)||is_researcher(s,c.id)||
+        if(!founder_policy::may_work(c,w.tick)||!available(c)||
+           inside_sanctuary(c,sanctuary)||is_researcher(s,c.id)||
            c.id==s.excluded_worker) continue;
         const auto* holder=holder_at(s,c.id);
         const auto predicted=holder&&holder->community!=no_community?holder->community:community_on_tile(w,s,c);
@@ -707,9 +727,13 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
     return notable;
 }
 #else
-inline Event teach(const World& w,State& s) noexcept {
+inline Event teach(const World& w,State& s,
+                   const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     // A teaching opportunity waits for free time instead of sampling one fixed phase.
-    if(s.job.active||w.tick-s.last_teaching<60||!available(w.founders[0])||!available(w.founders[1])) return {};
+    if(inside_sanctuary(w.founders[0],sanctuary)||
+       inside_sanctuary(w.founders[1],sanctuary)||
+       s.job.active||w.tick-s.last_teaching<60||
+       !available(w.founders[0])||!available(w.founders[1])) return {};
     const auto& a=w.founders[0];const auto& b=w.founders[1];
     if(std::abs(int(a.x)-int(b.x))+std::abs(int(a.y)-int(b.y))>2) return {};
     for(unsigned i=0;i<2;++i) for(unsigned k=0;k<tech_count;++k) {
@@ -724,10 +748,15 @@ inline Event teach(const World& w,State& s) noexcept {
 }
 // Called once after a successful authoritative tick. The disposable policy may
 // reserve discretionary time; urgent survival actions are never replaced.
-inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noexcept {
+inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
+                      const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(!cadence||!w.tick) return {};
     if(s.job.active) {
         auto& job=s.job;auto& c=w.founders[job.owner];
+        if(inside_sanctuary(c,sanctuary)) {
+            job.last_work_tick=w.tick;
+            return {};
+        }
         if(available(c)) {
             job.last_work_tick=w.tick;
             ++job.work;
@@ -755,7 +784,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         return {}; // Do not teach during an active experiment.
     }
     // Prefer sharing an existing solution when both founders have free time.
-    const auto shared=teach(w,s);
+    const auto shared=teach(w,s,sanctuary);
     if(shared.kind!=EventKind::none) return shared;
     // Cooldown measured from admission, not a one-tick sampling window.
     if(w.tick-s.last_opportunity>=cadence) {
@@ -763,7 +792,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         unsigned count=0;
         for(unsigned i=0;i<2;++i) {
             auto& c=w.founders[i];
-            if(!available(c)) continue;
+            if(!available(c)||inside_sanctuary(c,sanctuary)) continue;
             for(unsigned k=0;k<tech_count;++k)
                 if(research_eligible(s,i,static_cast<Tech>(k),w.tick)&&affordable(local(w,c),rules[k]))
                     candidates[count++]=static_cast<std::uint8_t>(i*tech_count+k);

@@ -6,7 +6,7 @@ namespace genesis::garden {
 inline constexpr std::uint16_t sanctuary_columns=1,sanctuary_rows=1;
 // Minimum reproductive future, not a carrying capacity or instant birth grant.
 inline constexpr std::size_t observing_descendants=20;
-inline constexpr std::uint16_t population_rules_version=2;
+inline constexpr std::uint16_t population_rules_version=4;
 inline constexpr std::uint64_t adulthood_age_ticks=18*ticks_per_year;
 inline constexpr std::size_t pending_child_capacity=
     static_cast<std::size_t>((adulthood_age_ticks+gestation_ticks-1)/gestation_ticks+2);

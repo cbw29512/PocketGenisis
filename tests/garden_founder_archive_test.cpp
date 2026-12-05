@@ -18,6 +18,7 @@ int main(){
         World world{};initialize(world,51);world.tick=20*ticks_per_year;
         world.founders[0].x=0;world.founders[0].y=0;
         world.founders[1].x=0;world.founders[1].y=0;
+        founder_policy::Sanctuary sanctuary{0,0,1,1,founder_policy::Phase::founding};
         Citizen learner{};learner.id=3;learner.parent1=1;learner.parent2=2;
         learner.birth_tick=1;learner.x=1;learner.y=0;learner.health=100;
         learner.lifespan_years=70;learner.action=Action::idle;
@@ -28,7 +29,13 @@ int main(){
         state.founder_archive=d::tech_bit(d::fire);
         check(d::founder_archive_valid(state),"fixture Founder archive is inconsistent");
         Receipts receipts{};d::research_context=&receipts;d::research_sink=collect;
-        const auto event=d::teach(world,state);
+        World inside=world;inside.descendants[0].x=0;inside.descendants[0].y=0;
+        d::State blocked{};blocked.first[d::fire]={1,3};
+        blocked.founder_archive=d::tech_bit(d::fire);
+        check(d::teach(inside,blocked,&sanctuary).kind==d::EventKind::none&&
+              blocked.holder_count==0,
+              "Founder archive taught a learner physically inside Eden");
+        const auto event=d::teach(world,state,&sanctuary);
         check(event.kind==d::EventKind::taught&&event.tech==d::fire&&event.founder==3,
               "Founder archive did not teach a nearby mortal");
         check(state.holder_count==1&&state.holders[0].id==3&&
@@ -48,7 +55,7 @@ int main(){
         World distant=world;distant.descendants[0].x=10;distant.descendants[0].y=10;
         d::State no_visit{};no_visit.first[d::fire]={1,3};
         no_visit.founder_archive=d::tech_bit(d::fire);
-        check(d::teach(distant,no_visit).kind==d::EventKind::none&&
+        check(d::teach(distant,no_visit,&sanctuary).kind==d::EventKind::none&&
               no_visit.holder_count==0,
               "Founder archive taught a mortal who was not near the Garden");
 

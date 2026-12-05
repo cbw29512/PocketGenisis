@@ -29,12 +29,17 @@ This is an integration of existing primitives, not a second simulation engine. D
 ## Authoritative tick behavior
 
 - Use the existing integrated tick exactly once. Pass the existing Watcher protection path and `MortalParentAdmission` into `detail::step_world_observed`; do not add a second clock, RNG stream, or population loop.
-- Founders are protected from survival actions, disease, mortality and ordinary work. They never conduct research. Ordinary reproduction admits mortals only.
+- Founders remain protected Watchers from survival actions, disease, mortality and ordinary work. Existing Founder-born minors retain their separate protection until adulthood. While physically inside the footprint, their hunger and thirst meters remain at zero.
+- Any infant physically inside the footprint receives the same food-and-water abundance, regardless of parentage. Protection is location-derived, not stored as an occupant list.
+- Ordinary reproduction admits mortals only.
+- Protected occupants do not accrue hunger or thirst, consume food or fresh water, request paid care for those needs, or accumulate starvation/dehydration exposure. The meters are reset to zero; no artificial tile stock, resource counter, or free-care transaction is created.
+- This is needs protection, not blanket immunity: other non-infant mortals inside Eden retain ordinary survival and mortality. Infants outside Eden retain ordinary needs and care. The existing Founder-born minor lifecycle protection remains separate.
+- No resident inside Eden may start or advance research, or receive archive or peer teaching. An experiment pauses while its researcher is inside and resumes after leaving; it is not abandoned merely for being in Eden. Outside the footprint, normal research and teaching rules apply.
 - Detect newly issued Pixel IDs using `next_birth_id`; register only actual living children of Founder IDs 1 and 2 in the bounded pending queue. Do not scan the entire population each tick.
 - On the first adult tick while still in the sanctuary, move the Pixel one legal land step outside the footprint using the existing movement primitive, then remove its queue entry. No teleport, water placement, forced death, or deletion. If no legal exit exists, fail the tick closed.
 - Run the full reproductive-candidate census only after a birth, death, or simulated-year boundary. This avoids a population-wide scan on every tick while retaining the existing eligibility definition.
 - Existing integrated mortality policy remains authoritative for mortal descendants; do not substitute the standalone Garden's provisional mortality policy.
-- Sanctuary stock renewal is suppressed through the existing terrain-renewal policy. Do not create food, water, materials, or free care.
+- Sanctuary stock renewal is suppressed through the existing terrain-renewal policy. Protected occupants do not debit finite stocks, so abundance requires no stock creation. Do not create food, water, materials, or synthetic care transactions.
 
 ## Garden phases and Founder gestation
 
@@ -48,20 +53,23 @@ This is an integration of existing primitives, not a second simulation engine. D
 
 - Add the archive bit only after a successful mortal first-discovery transaction. Failed attempts, teaching, rendering and event titles do not create archive entries.
 - Archive bits survive holder loss and rediscovery. They are historical memory, not active research ownership, a global unlock, or an automatic technology benefit.
-- A later teaching transaction may transfer an archived technology to an eligible nearby mortal at its existing entry level, subject to prerequisites and the existing teaching cadence. The Founder remains a teacher/archivist, never a researcher. Record the learner and teaching source in research evidence.
+- A later teaching transaction may transfer an archived technology to an eligible nearby mortal outside the sanctuary at its existing entry level, subject to prerequisites and the existing teaching cadence. A learner inside Eden cannot receive archive teaching; mortal-to-mortal teaching is also blocked when the learner is inside. Outside teaching remains unchanged.
+- The Founder remains an archivist, never a researcher in Eden. Record successful teaching source and learner in research evidence.
 - The Eden panel reads this explicit archive mask, not a guessed union of current holders or a generic world discovery counter.
 
 ## Persistence and rules identity
 
 - Add a dedicated, fixed-width Garden checkpoint component with magic, component version/rules, world seed/tick context, sanctuary coordinates/footprint/phase, pending-child IDs/adulthood ticks, both World cursors, exact-length validation and CRC.
 - Add `founder_archive` to the explicit research-state codec and bump that component's version/rules and identity.
-- Include the Garden component identity and Garden mechanic bit in the full checkpoint profile/rules identity. Old full checkpoints must fail closed as unsupported; never reset or silently migrate an existing world.
+- Include the Garden component identity and Garden mechanic bit in the full checkpoint profile/rules identity. Sanctuary behavior changes bump the Garden component rules identity; old full checkpoints must fail closed as unsupported; never reset or silently migrate an existing world.
 - Decode into scratch, validate the entire integrated state, then install atomically. Checkpoint/restart must preserve sanctuary, phase and archive exactly.
 
 ## Validation and acceptance
 
 - Deterministic site selection, land/exit validation, no RNG consumption, stock clearing and no sanctuary renewal.
 - Founder protection and location across survival, disease, mortality, economy and research; no Founder discovery or work.
+- Founders inside Eden and unrelated infants inside Eden retain zero hunger/thirst without resource debit; an infant outside and an adult inside follow ordinary needs.
+- Research cannot start or progress inside Eden; active experiments pause and resume outside. Archive and peer teaching cannot grant technology to a learner inside Eden; outside research and teaching remain eligible.
 - Founder offspring remain protected through childhood; adult departure is one legal land step and never enters water.
 - Founding/observing/repopulating transitions, 600-tick scheduling, no duplicate pregnancy, capacity refusal and restart parity.
 - Archive is added only by first successful mortal discovery, remains after holder loss, rejects invalid mask bits, and does not make a Founder an active holder.
@@ -71,3 +79,11 @@ This is an integration of existing primitives, not a second simulation engine. D
 ## Boundaries
 
 The one-tile footprint and twenty-viable-mortal transition threshold are MVP presentation/phase rules, not carrying capacity. The existing genderless two-parent conception rule is retained: no sex field, distinct adult parents, existing local matching, fertility and gestation constraints. Twenty eligible adults can form ten disjoint pairs, but conceptions remain probabilistic. The Garden produces children through gestation; it does not create instant adults. No new technology catalog, world-event probabilities, mortality coefficients, population target, or calendar-based era effects are introduced here. The separate public lifetime archive/website remains governed by issue #11 and PB-05.
+
+## Sanctuary climate projection
+
+The canonical footprint defines a local 22 C (220 tenths Celsius) eternal-spring microclimate, a provisional comfort value. It applies to the tile itself, regardless of occupant age or identity, latitude, elevation or calendar season. Adjacent tiles keep ordinary climate. The observer calls the shared read-only tile climate query; no new saved state, RNG draws, population scans or resource production. This projection does not yet alter authoritative temperature exposure, terrain generation or regional weather. Tests cover all four seasons, extreme elevations, adjacent tiles, disabled and invalid footprints.
+
+## Location-boundary audit
+
+Population rules version 4: after dependent movement, reapply needs protection to infants now physically inside Eden before mortality. The standalone Garden boundary no longer ejects unrelated infants solely because of parentage. Integrated research, construction, storage, and farm work reservations propagate the same optional sanctuary pointer; paused research must not reserve work or freeze outside economic work. Legacy profiles with no footprint retain their existing behavior. This is not a change to birth timing, fertility, climate exposure or research probability weights.

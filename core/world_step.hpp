@@ -39,11 +39,12 @@ inline bool step(World& w,Production& p,const Rules& rules) noexcept {
 // The policy objects are the laws; mechanic_bits only records them.
 template<class Renewal,class OldAge,class Admit>
 inline bool step(World& w,Production& p,const Rules& rules,const Renewal& renewal,
-                 const OldAge& old_age,const Admit& admit,bool protect_watchers) noexcept {
+                 const OldAge& old_age,const Admit& admit,bool protect_watchers,
+                 const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(rules.id!=garden_rules_id) return false;
     return detail::step_world_observed(w,p,valid_population,[](TickPhase) noexcept {},
         NoDiscretionaryWork{},NoReserveFood{},NoRecoveryBonus{},renewal,old_age,admit,
-        protect_watchers);
+        protect_watchers,sanctuary);
 }
 }
 namespace genesis {

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "observer_render.hpp"
-#include "../../core/climate_projection.hpp"
+#include "../../core/tile_climate.hpp"
 
 namespace genesis::observer {
 
@@ -40,11 +40,17 @@ inline void draw_tile_inspection_panel(GenesisPanel& lcd,
     lcd.setCursor(8,98);lcd.printf("Wild %llu  Fish %u",static_cast<unsigned long long>(animals),
         unsigned(s.fish.cells[i].fish));
 
-    const int temperature=climate::ambient_at_tick(unsigned(i/width),height,
-        unsigned(t.elevation),s.world.tick);
+    const founder_policy::Sanctuary* garden=nullptr;
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    garden=&s.garden.sanctuary;
+#endif
+    const auto local=climate::tile_at_tick(unsigned(i%width),unsigned(i/width),
+        unsigned(t.elevation),s.world.tick,garden);
+    const int temperature=local.temperature;
     const char* seasons[]={"Spring","Summer","Autumn","Winter"};
-    lcd.setCursor(8,114);lcd.printf("Local season: %s (model)",
-        seasons[climate::local_season(s.world.tick,unsigned(i/width),height)]);
+    lcd.setCursor(8,114);
+    if(local.sanctuary)lcd.print("Eden: eternal spring");
+    else lcd.printf("Local season: %s (model)",seasons[local.season]);
     lcd.setCursor(8,130);lcd.printf("Model temperature: %s%d.%d C",
         temperature<0?"-":"",climate::absolute(temperature)/10,climate::absolute(temperature)%10);
 

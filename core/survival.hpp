@@ -210,9 +210,15 @@ inline void act_survival(World& w,Citizen& f,Citizen* dependent=nullptr) noexcep
 namespace detail {
 // Shared phases; storage mode supplies its authoritative validator.
 template<class Validate,class Work=NoDiscretionaryWork,class Food=NoReserveFood>
-inline bool step_survival_checked(World& w,const Validate& validate,const Work& work={},const Food& reserve_food={},bool protect_watchers=false) noexcept {
+inline bool step_survival_checked(World& w,const Validate& validate,const Work& work={},
+                                  const Food& reserve_food={},bool protect_watchers=false,
+                                  const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(w.tick==std::numeric_limits<std::uint64_t>::max()||!validate(w)) return false;
-    const auto requests=prepare_care(w,protect_watchers);
+    // Apply location-derived abundance before care can accrue or debit needs.
+    for(auto& founder:w.founders)
+        if(founder_policy::protects_sanctuary_needs(w,founder,sanctuary))
+            founder_policy::apply_sanctuary_abundance(founder);
+    const auto requests=prepare_care(w,protect_watchers,sanctuary);
 #ifdef PG_UTILITY_AI_PROBE
     // One bounded pass before actions; stable slots until mortality.
     const auto motivations=utility_ai::local_contexts(w);
@@ -229,9 +235,16 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
                               );
     };
     if(!protect_watchers) {
-        for(std::size_t i=0;i<w.founders.size();++i) act(w.founders[i],i);
-        assist_founder(w,w.founders[0],w.founders[1],reserve_food);
-        assist_founder(w,w.founders[1],w.founders[0],reserve_food);
+        const bool first_protected=founder_policy::protects_sanctuary_needs(
+            w,w.founders[0],sanctuary);
+        const bool second_protected=founder_policy::protects_sanctuary_needs(
+            w,w.founders[1],sanctuary);
+        if(!first_protected) act(w.founders[0],0);
+        if(!second_protected) act(w.founders[1],1);
+        if(!first_protected&&!second_protected) {
+            assist_founder(w,w.founders[0],w.founders[1],reserve_food);
+            assist_founder(w,w.founders[1],w.founders[0],reserve_food);
+        }
     }
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
@@ -239,7 +252,13 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
     }
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&life_stage(c,w.tick)==LifeStage::infant) follow_parent(w,c);
+        if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&life_stage(c,w.tick)==LifeStage::infant) {
+            follow_parent(w,c);
+            // The destination, not the start-of-tick position, determines
+            // abundance before disease and mortality evaluate this tick.
+            if(founder_policy::protects_sanctuary_needs(w,c,sanctuary))
+                founder_policy::apply_sanctuary_abundance(c);
+        }
     }
     return advance_clock(w);
 }

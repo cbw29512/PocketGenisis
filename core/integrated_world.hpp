@@ -377,6 +377,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #ifdef PG_SETTLED_FOUNDER_PROBE
              ,&s.residences
 #endif
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+             ,ExistingOldAge{},&s.garden.sanctuary
+#endif
              )) {
             sim.ready_=false;
             return false;
