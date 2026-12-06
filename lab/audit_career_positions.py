@@ -1,0 +1,92 @@
+"""Reconcile actual site-owned position receipts with committed building state."""
+import argparse
+import json
+import logging
+from collections import Counter
+from pathlib import Path
+
+from observatory_evidence import rows, uint, pixel_id
+from observatory_segment_prefix import committed_prefix
+
+LOG = logging.getLogger(__name__)
+RELEASES = {"death", "ruin", "qualification_lost", "absence", "worker_missing"}
+
+
+def audit(root, through):
+    info, segments = committed_prefix(root, through)
+    prefix = f"seed-{info['requested_seed']}"
+    # building ID -> (manager, since, assignments, vacancies)
+    state = {}
+    active = {}
+    counts = Counter()
+    tenure_ticks = 0
+    for start, end, path in segments:
+        fields = ("tick", "pixel_id", "building_local_id", "site_slot", "role_id",
+                  "event", "since", "assignments", "vacancies")
+        for row in rows(path / f"{prefix}.career-positions.csv", fields):
+            tick = uint(row["tick"], "tick")
+            ident = int(pixel_id(row["pixel_id"]))
+            building, since, assigned, vacant = (
+                uint(row[k], k) for k in ("building_local_id", "since", "assignments", "vacancies"))
+            kind = row["event"]
+            if (not start <= tick <= end or not 0 < building <= since <= tick or
+                    not ident or row["role_id"] != "1" or vacant > assigned):
+                raise ValueError("Invalid position receipt")
+            manager, old_since, old_assigned, old_vacant = state.get(building, (0, 0, 0, 0))
+            if kind == "appointed":
+                if manager or ident in active or since != tick or (
+                        assigned, vacant) != (old_assigned + 1, old_vacant):
+                    raise ValueError("Invalid career appointment")
+                state[building] = (ident, since, assigned, vacant)
+                active[ident] = building
+            elif kind in RELEASES:
+                if manager != ident or old_since != since or active.get(ident) != building or (
+                        assigned, vacant) != (old_assigned, old_vacant + 1):
+                    raise ValueError("Invalid career departure")
+                if kind == "worker_missing":
+                    raise ValueError("Position departed without authoritative worker history")
+                tenure_ticks += tick - since
+                state[building] = (0, 0, assigned, vacant)
+                del active[ident]
+            else:
+                raise ValueError("Unknown career event")
+            counts[kind] += 1
+        # Check every end-of-segment snapshot, not merely the final total.
+        fields = ("tick", "building_local_id", "manager_id", "manager_since",
+                  "manager_assignments", "manager_vacancies")
+        found = {}
+        for row in rows(path / f"{prefix}.building-samples.csv", fields):
+            if uint(row["tick"], "tick") != end or not row["manager_assignments"]:
+                continue
+            building = uint(row["building_local_id"], "building id")
+            if building in found:
+                raise ValueError("Repeated building position snapshot")
+            found[building] = (int(pixel_id(row["manager_id"])) if row["manager_id"] else 0,
+                               uint(row["manager_since"], "since"),
+                               uint(row["manager_assignments"], "assignments"),
+                               uint(row["manager_vacancies"], "vacancies"))
+        if any(found.get(k) != v for k, v in state.items()) or any(
+                v != state.get(k, (0, 0, 0, 0)) for k, v in found.items()):
+            raise ValueError("Career receipts do not reconcile with persisted building positions")
+    return dict(checkpoint_tick=through, source_revision=info["source_revision"],
+                scope="site_responsibility_not_full_time_employment",
+                events=dict(counts), active_positions=len(active),
+                completed_responsibility_ticks=tenure_ticks)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--through-tick", required=True, type=int)
+    args = parser.parse_args()
+    try:
+        print(json.dumps(audit(args.root, args.through_tick), sort_keys=True))
+        return 0
+    except (OSError, KeyError, TypeError, ValueError):
+        LOG.exception("Career position audit failed")
+        return 1
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    raise SystemExit(main())
