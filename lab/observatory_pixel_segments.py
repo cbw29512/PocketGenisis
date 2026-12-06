@@ -25,6 +25,7 @@ TABLES = {
     "personality-events": ("pixel_id", "child_id"),
     "animal-harvests": ("actor_id",),
     "farm-work": ("actor_id", "learner_id"),
+    "career-positions": ("pixel_id",),
     "technology-tool-work": ("actor_id",),
 }
 IDENTITY = ("pixel_id", "birth_tick", "name_v1", "parent1", "parent2")
