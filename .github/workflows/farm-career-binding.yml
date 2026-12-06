@@ -13,6 +13,11 @@ on:
       - 'tools/lab_livestock_work_evidence.hpp'
       - 'tests/livestock_career_binding_test.cpp'
       - 'core/career_role_registry.hpp'
+      - 'core/career_work_time.hpp'
+      - 'storage/lab_citizen_fields.hpp'
+      - 'storage/lab_world_component.hpp'
+      - 'tests/career_work_time_test.cpp'
+      - 'tests/lab_world_component_test.cpp'
       - 'core/farm_work_evidence.hpp'
       - 'tools/lab_farm_work_evidence.hpp'
       - 'tests/farm_career_binding_test.cpp'
@@ -39,3 +44,7 @@ jobs:
           /tmp/pg-livestock-career
           g++ "${flags[@]}" tests/food_career_binding_test.cpp -o /tmp/pg-food-career
           /tmp/pg-food-career
+          g++ "${flags[@]}" tests/career_work_time_test.cpp -o /tmp/pg-career-time
+          /tmp/pg-career-time
+          g++ "${flags[@]}" tests/lab_world_component_test.cpp -o /tmp/pg-career-codec
+          /tmp/pg-career-codec

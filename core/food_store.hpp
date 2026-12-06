@@ -90,7 +90,7 @@ inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& 
         return true;
     };
 #ifdef PG_D1000_RESEARCH_PROBE
-    if(c.id>=3)return career::registry::admit_project(
+    if(c.id>=3)return career::registry::admit_paid_task(
         dry?career::registry::Role::food_preserver:career::registry::Role::storekeeper,c,w.tick,apply);
 #else
     (void)dry;(void)knowledge;

@@ -12,7 +12,7 @@ through=$((years*43200))
 [[ ! -e "$out" ]] || { echo "refusing existing output" >&2; exit 1; }
 mkdir -p "$out"
 trap 'echo "Qualification failed: seed=$seed arm=$arm line=$LINENO" >&2' ERR
-flags=(-DPG_LAB_FOOD_MOISTURE_EXPERIMENT)
+flags=(-DPG_LAB_FOOD_MOISTURE_EXPERIMENT -DPG_LAB_CAREER_TIME_EXPERIMENT)
 case "$arm" in
     A) ;;
     B) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT) ;;

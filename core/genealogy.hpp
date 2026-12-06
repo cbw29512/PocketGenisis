@@ -52,6 +52,9 @@ template<class Lookup> inline bool valid_genesis_chronology(
 }
 template<class Lookup> inline bool valid_genealogy(const Citizen& c,std::uint64_t observed_tick,
                                     std::uint64_t next_id,const Lookup& lookup) {
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    if(!valid_career_time(c,observed_tick))return false;
+#endif
     auto parent_valid=[&](std::uint64_t id) {
         if(id==1||id==2) return true;
         if(id<3||id>=c.id) return false;

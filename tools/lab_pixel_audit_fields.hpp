@@ -23,6 +23,11 @@ inline void header(std::ostream& out) {
 #ifdef PG_SKILLS_PROBE
     out<<",gathering_yield_remainder";
 #endif
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    for(unsigned role=career::work_time::first_role;role<=career::work_time::last_role;++role)
+        out<<",career_role_"<<role<<"_paid_ticks";
+    out<<",career_last_paid_tick";
+#endif
     for(std::size_t i=0;i<disease_count;++i)
         out<<",disease_"<<i<<"_illness_pulses,disease_"<<i
            <<"_immunity_pulses,disease_"<<i<<"_resistance";
@@ -44,6 +49,10 @@ inline void values(std::ostream& out,const Citizen& c) {
 #ifdef PG_SKILLS_PROBE
     const auto* gathering=skills::find(c.skills,skills::Id::gathering);
     out<<','<<unsigned(gathering?gathering->remainder:0);
+#endif
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    for(auto count:c.career_time.ticks)out<<','<<count;
+    out<<','<<c.career_time.last_tick;
 #endif
     for(const auto& d:c.diseases)
         out<<','<<d.illness<<','<<d.immunity<<','<<unsigned(d.resistance);

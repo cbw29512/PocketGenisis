@@ -3,6 +3,12 @@
 #endif
 #pragma once
 #include "rng.hpp"
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+#if !defined(PG_DISPOSABLE_4096_PROBE) || !defined(PG_D1000_RESEARCH_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
+#error "Career work time requires the disposable full-engine host"
+#endif
+#include "career_work_time.hpp"
+#endif
 #include "season_calendar.hpp"
 #if defined(PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) && !defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
 #error "Parenthood personality requires the versioned personality state profile"
@@ -117,6 +123,9 @@ struct Citizen {
 #endif
 #ifdef PG_SKILLS_PROBE
     skills::Book skills{};
+#endif
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    career::work_time::Book career_time{};
 #endif
     std::uint8_t hunger{}, thirst{};
 #ifdef PG_RESOURCE_MEMORY_PROBE
@@ -241,6 +250,15 @@ inline std::uint64_t biological_age_years(const Citizen& c,std::uint64_t tick) n
     return elapsed;
 #endif
 }
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+inline bool valid_career_time(const Citizen& c,std::uint64_t observed) noexcept {
+    unsigned initial_age=0;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    initial_age=c.initial_age_years;
+#endif
+    return career::work_time::valid(c.career_time,c.id,c.birth_tick,initial_age,ticks_per_year,observed);
+}
+#endif
 inline LifeStage life_stage(const Citizen& c,std::uint64_t tick) noexcept {
     if(c.id==1 || c.id==2) return LifeStage::adult;
     const auto age=biological_age_years(c,tick);

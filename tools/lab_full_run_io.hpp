@@ -138,6 +138,9 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
     out<<"genesis_policy_version="<<garden::population_rules_version
        <<"\ngenesis_cohort_size="<<genesis_cohort_size<<"\ngenesis_initial_age="<<genesis_initial_age<<"\n";
 #endif
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    out<<"career_work_time_version="<<career::work_time::version<<"\n";
+#endif
     #ifdef PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT
     out<<"disease_introduction_version="<<disease_introduction::version
        <<"\ndisease_introduction_winning_faces="<<disease_introduction::winning_faces
@@ -162,6 +165,10 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("disease introduction policy mismatch");
     #endif
     const auto laws=world_step::persistable_laws(cadence);
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    if(field(m,"career_work_time_version")!=career::work_time::version)
+        throw std::runtime_error("career work time policy mismatch");
+#endif
     if(field(m,"disease_roll_evidence_version")!=2)
         throw std::runtime_error("disease roll evidence schema mismatch");
     if(field(m,"rules_id")!=laws.id||field(m,"mechanic_bits")!=laws.mechanic_bits)
