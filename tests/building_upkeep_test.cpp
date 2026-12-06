@@ -65,7 +65,9 @@ int main(){
         check(infrastructure::sync_shelters(s->shelter_conditions,s->sites,w.tick),"new wear creates work");
         learner.action=Action::idle;
         check(infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,learner),"qualified successor repairs");
-        check(role.manager==3&&role.assignments==2&&role.vacancies==1,"vacancy filled by mortal");
+        check(role.manager==3&&role.assignments==2&&role.vacancies==1,"career registry vacancy filled by actual mortal repair");
+        check(!infrastructure::accept_responsibility(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep.roles,construction::hut,learner),
+              "career registry prevents duplicate appointment");
         check(infrastructure::valid_responsibilities(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep.roles),"valid role accounting");
         // Death releases responsibility without losing repair provenance.
         auto departed=std::make_unique<integrated::State>(*s);
