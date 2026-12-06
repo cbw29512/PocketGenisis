@@ -1,5 +1,6 @@
 #pragma once
 #include "shelter_condition.hpp"
+#include "career_role_registry.hpp"
 
 namespace genesis::infrastructure {
 // Responsibility is not ownership or a full-time labor reservation.
@@ -65,7 +66,15 @@ inline bool accept_responsibility(const World& w,const discovery::State& knowled
        construction::location(worker)!=sites.sites[k].tile||
        !manager_eligible(w,knowledge,sites,conditions,k,worker.id))return false;
     for(const auto& role:roles)if(role.manager==worker.id)return false;
-    auto& role=roles[k];role.manager=worker.id;role.since=w.tick;role.last_near=w.tick;++role.assignments;
-    return true;
+    auto& role=roles[k];
+    const auto assign=[&]() noexcept {
+        role.manager=worker.id;role.since=w.tick;role.last_near=w.tick;++role.assignments;
+        return true;
+    };
+    // Legacy founder service retains its existing semantics. All actual
+    // mortal shelter appointments now use the shared employment boundary.
+    // No extra persisted state or RNG: the same manager record owns the role.
+    if(worker.id<3)return assign();
+    return career::registry::admit_shelter_maintainer(worker,w.tick,assign);
 }
 }
