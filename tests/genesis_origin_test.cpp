@@ -1,6 +1,6 @@
 #define PG_LAB_GENESIS_ORIGIN_EXPERIMENT
 #include "../tools/lab_full_statistics.hpp"
-#include "../core/genesis_cohort.hpp"
+#include "../core/genesis_cohort_transaction.hpp"
 #include "../storage/lab_world_component.hpp"
 #include "../storage/lab_full_history_index.hpp"
 #include <filesystem>
@@ -25,10 +25,24 @@ int main(){
         for(auto& f:w.founders){f.x=0;f.y=0;}
         const auto cohort=g::propose(w,eden);
         check(cohort.status==g::Status::ready,"origin fixture proposal");
-        // Isolated codec fixture ONLY: not an authoritative creation transaction.
-        for(const auto& arrival:cohort.arrivals)
-            w.descendants[w.descendant_count++]=arrival.citizen;
-        w.next_citizen_id+=g::size;
+        const auto before=b::encode(w);
+        unsigned receipts=0;
+        const auto accept=[&](const g::Proposal& batch) noexcept {
+            if(batch.generation_id!=3||batch.arrivals.size()!=20)return false;
+            ++receipts;return true;
+        };
+        const auto reject=[](const g::Proposal&) noexcept {return false;};
+        const auto invalid_history=[](const World&) noexcept {return false;};
+        check(g::commit(w,eden,invalid_history,accept).status==g::CommitStatus::invalid_history&&
+              !receipts&&b::encode(w)==before,"invalid pre-state mutated world or evidence");
+        check(g::commit(w,eden,valid_population,reject).status==g::CommitStatus::evidence_refused&&
+              b::encode(w)==before,"refused evidence mutated world");
+        const auto initial=g::commit(w,eden,valid_population,accept);
+        check(initial.status==g::CommitStatus::committed&&initial.generation_id==3&&receipts==1&&
+              w.descendant_count==20&&w.next_citizen_id==23,"initial transaction incomplete");
+        const auto initial_bytes=b::encode(w);
+        check(g::commit(w,eden,valid_population,accept).admission_status==g::Status::mortal_survives&&
+              receipts==1&&b::encode(w)==initial_bytes,"duplicate initial cohort admitted");
         for(unsigned i=0;i<g::size;++i){
             const auto& c=w.descendants[i];
             check(founder_created(c)&&valid_origin(c)&&valid_arrival(c,0)&&
@@ -94,9 +108,24 @@ int main(){
         recovered->descendant_count=0;
         const auto second=g::propose(*recovered,eden);
         check(second.status==g::Status::ready&&second.generation_id==23,"second branch proposal");
-        for(const auto& arrival:second.arrivals)
-            recovered->descendants[recovered->descendant_count++]=arrival.citizen;
-        recovered->next_citizen_id+=g::size;
+        const auto extinct=b::encode(*recovered);
+        check(g::commit(*recovered,eden,valid_population,reject).status==g::CommitStatus::evidence_refused&&
+              b::encode(*recovered)==extinct,"failed recovery changed archive");
+        unsigned recovery_receipts=0;
+        const auto recovery_sink=[&](const g::Proposal& batch) noexcept {
+            if(batch.reason!=g::Reason::extinction_recovery||batch.generation_id!=23||
+               batch.creation_tick!=1)return false;
+            ++recovery_receipts;return true;
+        };
+        const auto recovery=g::commit(*recovered,eden,valid_population,recovery_sink);
+        check(recovery.status==g::CommitStatus::committed&&recovery_receipts==1&&
+              recovered->next_citizen_id==43&&recovered->archive_count==20,
+              "extinction transaction lost history or identities");
+        const auto recovery_bytes=b::encode(*recovered);
+        auto resumed=b::decode(recovery_bytes,w.seed,1);
+        check(g::commit(*resumed,eden,valid_population,recovery_sink).admission_status==g::Status::mortal_survives&&
+              recovery_receipts==1&&b::encode(*resumed)==recovery_bytes,
+              "restore repeated recovery");
         check(valid_population(*recovered),"valid extinction recovery genealogy rejected");
         recovered->tick=2;recovered->archive[19].death_tick=2;
         check(!valid_population(*recovered),"second Genesis before extinction accepted");

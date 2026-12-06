@@ -106,8 +106,8 @@ inline Proposal propose(const World& w,const founder_policy::Sanctuary& eden) no
             c.diseases[k].resistance=garden::birth_personality(w.seed,c.id,100u+k);
         std::uint32_t lifespan{};rng.bounded(21,lifespan);
         c.lifespan_years=static_cast<std::uint8_t>(60+lifespan);
-        // Age offset belongs to Arrival, not the legacy unsigned birth tick.
-        // Do not install these Citizens until age/origin codecs are integrated.
+        // Origin-enabled Citizens carry the actual arrival tick and biological
+        // age offset; a legacy proposal alone is never installable.
     }
     return result;
 }
