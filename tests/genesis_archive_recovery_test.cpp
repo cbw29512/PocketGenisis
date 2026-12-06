@@ -52,6 +52,9 @@ int main(){
         disk.publish_history_segment(pending);
         auto loaded=disk.load(seed,cadence);
         check(loaded.pending&&loaded.pending->records.size()==20,"pending first generation not recovered");
+        // Restore must use a fresh owner; the originating Simulation is
+        // deliberately single-initialization and cannot be overwritten.
+        sim=std::make_unique<integrated::Simulation>();
         check(cp::install(*sim,*loaded.snapshot,loaded.history),"checkpoint install failed");
         auto history=std::move(loaded.history);
         auto lineage=storage::ReplayLineage::build_verified(sim->state().world,history);
