@@ -1,6 +1,7 @@
 #pragma once
 #include "rng.hpp"
 #include <algorithm>
+#include <limits>
 
 namespace genesis::career {
 // Host-candidate policy only. No additional Citizen/skill state, no
@@ -80,14 +81,17 @@ inline Decision displacement(const Context& c) noexcept {
             Decision::seek_work:Decision::seek_support);
     return !c.current_available?Decision::seek_work:Decision::none;
 }
-// The current authoritative calendar and birth tick are passed by caller.
+// The caller supplies the authoritative arrival tick and biological age offset.
+// Genesis adults enter work at arrival; ordinary births have offset zero.
 // Review only on a birthday, exactly once, including age-18 workforce
 // entry. Caller must commit decision and stamp atomically when integrated.
-inline Decision review(std::uint64_t seed,std::uint64_t id,std::uint64_t birth,
-        std::uint64_t tick,std::uint64_t year,ReviewStamp& stamp,const Context& c,
+inline Decision review_with_origin(std::uint64_t seed,std::uint64_t id,std::uint64_t arrival,
+        unsigned initial_age,std::uint64_t tick,std::uint64_t year,ReviewStamp& stamp,const Context& c,
         unsigned retirement_start=55) noexcept {
-    if(id<3||!year||tick<birth||!valid(c)||retirement_start<18)return Decision::none;
-    const auto elapsed=tick-birth,age=elapsed/year;
+    if(id<3||!year||tick<arrival||!valid(c)||retirement_start<18)return Decision::none;
+    const auto elapsed=tick-arrival,elapsed_years=elapsed/year;
+    if(elapsed_years>std::numeric_limits<std::uint64_t>::max()-initial_age)return Decision::none;
+    const auto age=elapsed_years+initial_age;
     if(age<18||elapsed%year||stamp.last_age>=age)return Decision::none;
     stamp.last_age=age;
     if(age==18)return Decision::enter_workforce;
@@ -99,5 +103,11 @@ inline Decision review(std::uint64_t seed,std::uint64_t id,std::uint64_t birth,
         return Decision::retire;
     return draw(seed,id,age,UINT64_C(0x4341524545523031),consideration_bps(c))?
         Decision::reconsider:Decision::retain;
+}
+// Preserve the ordinary-birth interface and its original RNG domains.
+inline Decision review(std::uint64_t seed,std::uint64_t id,std::uint64_t birth,
+        std::uint64_t tick,std::uint64_t year,ReviewStamp& stamp,const Context& c,
+        unsigned retirement_start=55) noexcept {
+    return review_with_origin(seed,id,birth,0,tick,year,stamp,c,retirement_start);
 }
 }
