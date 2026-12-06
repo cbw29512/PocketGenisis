@@ -4,6 +4,9 @@
 #include "lab_ecology_evidence.hpp"
 #include "lab_hall.hpp"
 #include "lab_building_evidence.hpp"
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+#include "lab_farm_work_evidence.hpp"
+#endif
 #include "lab_pixel_audit_fields.hpp"
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
 #include "lab_personality_parenthood_evidence.hpp"
@@ -97,6 +100,9 @@ class Evidence {
 #endif
 #ifdef PG_LAB_HARVEST_EVIDENCE
     AnimalHarvestEvidence harvest_evidence_;
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+    FarmWorkEvidence farm_work_evidence_;
 #endif
     std::size_t deaths_{};
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
@@ -204,6 +210,9 @@ public:
 #endif
 #ifdef PG_LAB_HARVEST_EVIDENCE
         ,harvest_evidence_(prefix)
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        ,farm_work_evidence_(prefix)
 #endif
         {
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
@@ -337,6 +346,9 @@ public:
 #ifdef PG_LAB_HARVEST_EVIDENCE
         harvest_evidence_.drain();
 #endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        farm_work_evidence_.drain();
+#endif
         const auto& s=sim.state();const auto& w=s.world;
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
         if(s.garden.genesis_count!=genesis_seen_)genesis_event(s);
@@ -457,6 +469,9 @@ public:
 #endif
 #ifdef PG_LAB_HARVEST_EVIDENCE
         harvest_evidence_.flush();
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        farm_work_evidence_.flush();
 #endif
     }
 };
