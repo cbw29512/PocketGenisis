@@ -1,6 +1,7 @@
 #pragma once
 #include "career_selection.hpp"
 #include "labor_demand.hpp"
+#include "career_opportunity.hpp"
 
 namespace genesis::career::employment {
 // Explicit occupancy, not Purpose, skill, or a successful preference roll.
@@ -16,8 +17,16 @@ struct Slot {
     std::uint16_t role_id{};
     LaborDemand demand{}; // Units: individual qualified worker places.
     std::uint32_t training_capacity{}, trainees{};
-    bool available{};
+    bool available{}; // Existing owner confirms that the role has not closed.
+    // Legacy project owners already verify their live operational requirements.
+    Opportunity technology{Opportunity::operational};
 };
+inline bool open_for_entry(const Slot& s) noexcept {
+    return s.available&&s.technology==Opportunity::operational;
+}
+inline bool role_survives(const Slot& s) noexcept {
+    return s.available&&s.technology!=Opportunity::permanently_closed;
+}
 struct Entry {
     std::uint64_t pixel_id{}, tick{};
     State before{}, after{};
@@ -34,7 +43,7 @@ inline bool valid(const std::array<Slot,N>& slots) noexcept {
     for(std::size_t i=0;i<N;++i){
         const auto& s=slots[i];
         if(!s.role_id||(i&&slots[i-1].role_id>=s.role_id)||
-           s.trainees>s.training_capacity)return false;
+           s.trainees>s.training_capacity||!career::valid(s.technology))return false;
     }
     return true;
 }
@@ -55,7 +64,7 @@ inline std::array<selection::Option,N> options(
         if(o.role_id!=s.role_id)return {};
         o.demand=s.demand;
         // The caller's access/knowledge gate and real capacity must both pass.
-        o.available=o.available&&s.available&&s.role_id!=state.role_id;
+        o.available=o.available&&open_for_entry(s)&&s.role_id!=state.role_id;
         o.training_available=o.training_available&&s.trainees<s.training_capacity;
         // A voluntary transfer never treats an unqualified trainee as labor.
         if(state.status==Status::employed&&!o.qualified)o.available=false;
@@ -83,7 +92,7 @@ inline bool admit(std::array<Slot,N>& slots,State& state,std::uint64_t pixel,
     const auto& target=slots[dest];
     const bool qualified=offer[dest].qualified;
     // Recheck capacity at commitment, not merely in the preference receipt.
-    if(!target.available||target.demand.staffed>=target.demand.required||
+    if(!open_for_entry(target)||target.demand.staffed>=target.demand.required||
        (!qualified&&target.trainees>=target.training_capacity))return false;
     const auto origin=index(slots,state.role_id);
     if(state.status==Status::employed&&

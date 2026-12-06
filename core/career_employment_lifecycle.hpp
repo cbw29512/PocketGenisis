@@ -14,7 +14,7 @@ inline bool complete_training(std::array<Slot,N>& slots,State& state,
     const auto i=index(slots,state.role_id);
     if(i==N)return false;
     auto& slot=slots[i];
-    if(!slot.available||!slot.trainees||slot.demand.staffed>=slot.demand.required)
+    if(!open_for_entry(slot)||!slot.trainees||slot.demand.staffed>=slot.demand.required)
         return false;
     auto next=state;next.status=Status::employed;next.entered_tick=tick;
     if(!reserve(Entry{pixel,tick,state,next}))return false;
@@ -36,7 +36,7 @@ inline bool leave(std::array<Slot,N>& slots,State& state,std::uint64_t pixel,
     auto& slot=slots[i];
     switch(reason){
     case ExitReason::death:if(alive)return false;break;
-    case ExitReason::displacement:if(!alive||slot.available)return false;break;
+    case ExitReason::displacement:if(!alive||role_survives(slot))return false;break;
     case ExitReason::retirement:
         if(!alive||!approved_retirement||state.status!=Status::employed)return false;
         break;
