@@ -4,6 +4,10 @@
 #include "lab_ecology_evidence.hpp"
 #include "lab_hall.hpp"
 #include "lab_building_evidence.hpp"
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+#include "lab_farm_work_evidence.hpp"
+#endif
+#include "lab_pixel_audit_fields.hpp"
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
 #include "lab_personality_parenthood_evidence.hpp"
 #endif
@@ -97,6 +101,9 @@ class Evidence {
 #ifdef PG_LAB_HARVEST_EVIDENCE
     AnimalHarvestEvidence harvest_evidence_;
 #endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+    FarmWorkEvidence farm_work_evidence_;
+#endif
     std::size_t deaths_{};
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
     std::ofstream genesis_events_;
@@ -179,6 +186,7 @@ class Evidence {
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
         out<<','<<c.genesis_generation_id<<','<<unsigned(c.initial_age_years);
 #endif
+        pixel_audit::values(out,c);
         out<<'\n';
     }
 public:
@@ -202,6 +210,9 @@ public:
 #endif
 #ifdef PG_LAB_HARVEST_EVIDENCE
         ,harvest_evidence_(prefix)
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        ,farm_work_evidence_(prefix)
 #endif
         {
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
@@ -277,6 +288,7 @@ public:
         genesis_events_<<"tick,generation_id,generation_number,created,reason\n";
         genesis_seen_=s.world.tick?s.garden.genesis_count:0;
 #endif
+        pixel_audit::header(people_);
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
         hall_<<hall::header;
@@ -333,6 +345,9 @@ public:
 #endif
 #ifdef PG_LAB_HARVEST_EVIDENCE
         harvest_evidence_.drain();
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        farm_work_evidence_.drain();
 #endif
         const auto& s=sim.state();const auto& w=s.world;
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
@@ -454,6 +469,9 @@ public:
 #endif
 #ifdef PG_LAB_HARVEST_EVIDENCE
         harvest_evidence_.flush();
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        farm_work_evidence_.flush();
 #endif
     }
 };

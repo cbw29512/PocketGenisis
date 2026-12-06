@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from audit_personality_prefix import meta
+from audit_statistic_coverage import coverage
 
 LOG = logging.getLogger(__name__)
 CAUSES = ("starvation", "dehydration", "old_age", "childbirth", "disease", "parental_childbirth")
@@ -85,6 +86,18 @@ def summarize(root, arm, out, years=25):
         if spectrum["checkpoint_tick"] != tick or spectrum["events"] != years:
             raise ValueError("spectrum history does not cover qualification horizon")
         result["spectrum_audit"] = spectrum
+    # The runner has already reopened and verified the committed prefix.
+    # Inventory every CSV field, including new producer fields not named here.
+    audit_coverage = coverage(segments, prefix)
+    with (out / "statistic-coverage.json").open("x", encoding="utf-8") as stream:
+        json.dump(audit_coverage, stream, indent=2, sort_keys=True)
+        stream.write("\n")
+    result["statistic_coverage"] = {
+        "file": "statistic-coverage.json",
+        "tables": len(audit_coverage["tables"]),
+        "fields": sum(len(t["fields"]) for t in audit_coverage["tables"].values()),
+        "scope": audit_coverage["scope"],
+    }
     # Preserve every measured annual field for calibration; do not invent
     # rates or merge cumulative counters from different seeds.
     with (out / "annual-statistics.csv").open("x", newline="", encoding="utf-8") as stream:

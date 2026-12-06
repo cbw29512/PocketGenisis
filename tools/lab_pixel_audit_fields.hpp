@@ -1,0 +1,51 @@
+#pragma once
+#include "../core/world.hpp"
+#include <ostream>
+
+namespace genesis::lab::pixel_audit {
+// Append raw persisted values to the existing evidence row. The header
+// and writer share this module so future field additions stay aligned.
+// No RNG, new state, hidden observer feedback, or inferred diagnosis.
+inline void header(std::ostream& out) {
+    out<<",guardian_since_tick,birth_outcome";
+#ifdef PG_FATIGUE_PROBE
+    out<<",rest_intent";
+#endif
+#ifdef PG_RESOURCE_MEMORY_PROBE
+    out<<",remembered_food_tile_plus_one,remembered_water_tile_plus_one";
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    out<<",maintenance_learned";
+#endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    out<<",last_conception_tick";
+#endif
+#ifdef PG_SKILLS_PROBE
+    out<<",gathering_yield_remainder";
+#endif
+    for(std::size_t i=0;i<disease_count;++i)
+        out<<",disease_"<<i<<"_illness_pulses,disease_"<<i
+           <<"_immunity_pulses,disease_"<<i<<"_resistance";
+}
+inline void values(std::ostream& out,const Citizen& c) {
+    out<<','<<c.guardian_since_tick<<','<<unsigned(c.birth_outcome);
+#ifdef PG_FATIGUE_PROBE
+    out<<','<<unsigned(c.rest_intent);
+#endif
+#ifdef PG_RESOURCE_MEMORY_PROBE
+    out<<','<<c.remembered.food<<','<<c.remembered.water;
+#endif
+#ifdef PG_BUILDING_UPKEEP_PROBE
+    out<<','<<unsigned(c.maintenance_learned);
+#endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    out<<','<<c.last_conception_tick;
+#endif
+#ifdef PG_SKILLS_PROBE
+    const auto* gathering=skills::find(c.skills,skills::Id::gathering);
+    out<<','<<unsigned(gathering?gathering->remainder:0);
+#endif
+    for(const auto& d:c.diseases)
+        out<<','<<d.illness<<','<<d.immunity<<','<<unsigned(d.resistance);
+}
+}
