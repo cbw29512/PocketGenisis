@@ -88,6 +88,11 @@ def summarize(root, arm, out, years=25):
                 any(demographic[key] != result[key] for key in
                     ("living", "births", "deaths", "disease", "created"))):
             raise ValueError("demographic audit disagrees with qualification")
+        if info.get("disease_roll_evidence_version") == "2":
+            disease = demographic["disease_evidence"]
+            if (not disease["raw_dice_faces_recorded"] or disease["verified_draws"] !=
+                    sum(r["attempts"] for r in disease["opportunities"].values())):
+                raise ValueError("Incomplete verified disease draws")
         result["demographic_audit"] = demographic
     if arm == "G":
         if any(info.get(key) != value for key, value in (

@@ -112,7 +112,8 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\nprofile_identity="<<storage::lab_full_archive_checkpoint::profile_identity()
        <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
        <<"\nticks_per_year="<<ticks_per_year<<"\nmap_width="<<width<<"\nmap_height="<<height
-       <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n";
+       <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n"
+       <<"disease_roll_evidence_version=2\n";
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     out<<"family_policy_version="<<family_rules::version
        <<"\nfamily_window_pulses="<<family_rules::opportunity_pulses
@@ -161,6 +162,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("disease introduction policy mismatch");
     #endif
     const auto laws=world_step::persistable_laws(cadence);
+    if(field(m,"disease_roll_evidence_version")!=2)
+        throw std::runtime_error("disease roll evidence schema mismatch");
     if(field(m,"rules_id")!=laws.id||field(m,"mechanic_bits")!=laws.mechanic_bits)
         throw std::runtime_error("run rules identity mismatch");
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT

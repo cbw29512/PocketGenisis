@@ -41,6 +41,8 @@ struct DiseaseRollEvidence {
     // A selected but inadmissible citizen is not a probability draw.
     DiseaseSkipReason skip{DiseaseSkipReason::none};
     unsigned base_chance{},modifier_percent{100};
+    // Zero-based result of the existing draw; sentinel for a skipped opportunity.
+    unsigned roll{disease_introduction::faces};
 };
 using DiseaseRollSink=void(*)(void*,const DiseaseRollEvidence&) noexcept;
 inline DiseaseRollSink disease_roll_sink=nullptr;
@@ -79,8 +81,9 @@ inline unsigned exposure_risk(unsigned contacts,unsigned resistance) noexcept {
 inline Citizen& disease_citizen(World& w,std::size_t i) noexcept {
     return i<2?w.founders[i]:w.descendants[i-2];
 }
-inline bool disease_roll(World& w,unsigned chance) noexcept {
-    std::uint32_t roll{};w.streams[disease_events].bounded(10000,roll);
+inline bool disease_roll(World& w,unsigned chance,unsigned* observed=nullptr) noexcept {
+    std::uint32_t roll{};w.streams[disease_events].bounded(disease_introduction::faces,roll);
+    if(observed)*observed=roll;
     return roll<chance;
 }
 inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
@@ -90,9 +93,10 @@ inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
     // disease opportunity, forced recovery or artificial infection.
     const auto effective=modifier_percent==100?chance:
         static_cast<unsigned>(std::min<std::uint64_t>(10000,std::uint64_t(chance)*modifier_percent/100));
-    const bool success=disease_roll(w,effective);
+    unsigned roll{};
+    const bool success=disease_roll(w,effective,&roll);
 #ifdef PG_LAB_DISEASE_EVIDENCE
-    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,effective,success,DiseaseSkipReason::none,chance,modifier_percent});
+    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,effective,success,DiseaseSkipReason::none,chance,modifier_percent,roll});
 #else
     (void)kind;(void)strain;(void)id;
 #endif

@@ -62,7 +62,7 @@ public:
     explicit DiseaseEvidence(const std::string& prefix):out_(prefix+".disease.csv"),
         roll_out_(prefix+".disease-rolls.csv"){
         roll_out_.exceptions(std::ios::badbit|std::ios::failbit);
-        roll_out_<<"tick,pixel_id,strain,roll_kind,winning_faces,total_faces,success,drawn,skip_reason,base_winning_faces,exposure_modifier_percent\n";
+        roll_out_<<"tick,pixel_id,strain,roll_kind,winning_faces,total_faces,success,drawn,skip_reason,base_winning_faces,exposure_modifier_percent,roll\n";
         roll_out_.flush();
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,pixel_id,strain,event,x,y,immunity_pulses,infectious_contacts,health\n";
@@ -89,8 +89,8 @@ public:
             const auto& r=rolls_[i];
             roll_out_<<r.tick<<','<<r.id<<','<<r.strain<<','<<roll_name(r.kind)<<',';
             if(r.skip==DiseaseSkipReason::none)
-                roll_out_<<r.chance<<",10000,"<<(r.success?1:0)<<",1,,"<<r.base_chance<<','<<r.modifier_percent<<'\n';
-            else roll_out_<<",,,0,"<<skip_name(r.skip)<<",,\n";
+                roll_out_<<r.chance<<",10000,"<<(r.success?1:0)<<",1,,"<<r.base_chance<<','<<r.modifier_percent<<','<<r.roll<<'\n';
+            else roll_out_<<",,,0,"<<skip_name(r.skip)<<",,,\n";
         }
         roll_count_=0;
     }
