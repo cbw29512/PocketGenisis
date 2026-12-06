@@ -4,6 +4,10 @@
 #endif
 #include "settlement.hpp"
 #include "population.hpp"
+#include "career_role_registry.hpp"
+#ifdef PG_D1000_RESEARCH_PROBE
+#include "technology_effects.hpp"
+#endif
 #ifdef PG_LAB_FARM_WORK_EVIDENCE
 #include "farm_work_evidence.hpp"
 #endif
@@ -153,21 +157,46 @@ inline bool eligible_worker(const World& w,const discovery::State& knowledge,con
     return farmer(knowledge,c,w.tick);
 }
 #endif
-inline Task work(World& w,const discovery::State& knowledge,const construction::State& sites,
-                 State& s,Citizen& c,unsigned slot=construction::field) noexcept {
-    if(slot>=construction::site_count||construction::kind_at(slot)!=construction::field||
-       !eligible_worker(w,knowledge,c)||construction::location(c)!=sites.sites[slot].tile)
-        return Task::none;
-    const auto action=task(w,sites,s,w.tick,slot);
-    if(action==Task::none) return action;
+// A crop action and a food transfer are different work categories.
+inline career::registry::Role role_for_task(Task action) noexcept {
+#ifdef PG_LIVESTOCK_PROBE
+    if(action==Task::distribute)return career::registry::Role::farm_logistics;
+#endif
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+    if(action==Task::supply_seed)return career::registry::Role::farm_logistics;
+#endif
+    (void)action;
+    return career::registry::Role::farmer;
+}
+namespace detail {
+inline Task commit_work(World& w,[[maybe_unused]] const discovery::State& knowledge,
+        const construction::State& sites,State& s,[[maybe_unused]] Citizen& c,unsigned slot,Task action) noexcept {
     auto& stock=w.tiles[sites.sites[slot].tile];
 #ifdef PG_LAB_FARM_WORK_EVIDENCE
     const unsigned before_food=stock.food,before_water=stock.water,before_stage=s.stage;
+#ifdef PG_D1000_RESEARCH_PROBE
+    const auto retained=technology_effects::retained(knowledge,c,discovery::farming);
+    const bool known=discovery::actor_knows(knowledge,c,discovery::farming);
+#else
+    const bool known=farmer(knowledge,c,w.tick);
+#endif
     // Called only after successful mutation. No RNG, admission, or new work.
     const auto report=[&](std::uint64_t learner=0) noexcept {
         farm_work::record({w.tick,c.id,learner,slot,sites.sites[slot].tile,
             unsigned(action),before_stage,s.stage,before_food,stock.food,
-            before_water,stock.water});
+            before_water,stock.water,
+#ifdef PG_D1000_RESEARCH_PROBE
+            retained.community,retained.level,
+#else
+            0,0,
+#endif
+            known,
+#ifdef PG_MORTAL_FARMING_PROBE
+            c.farming_lessons,
+#else
+            0,
+#endif
+            c.id>=3?static_cast<unsigned>(role_for_task(action)):0u});
     };
 #endif
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
@@ -225,6 +254,29 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
     report();
 #endif
     return action;
+}
+}
+inline Task work(World& w,const discovery::State& knowledge,const construction::State& sites,
+                 State& s,Citizen& c,unsigned slot=construction::field) noexcept {
+    if(slot>=construction::site_count||construction::kind_at(slot)!=construction::field||
+       !eligible_worker(w,knowledge,c)||construction::location(c)!=sites.sites[slot].tile)
+        return Task::none;
+    const auto action=task(w,sites,s,w.tick,slot);
+    if(action==Task::none) return action;
+    // Admission uses real local field, stocks, worker qualification and
+    // a concrete task, not the discovery flag alone. No extra die.
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(c.id>=3){
+        Task completed=Task::none;
+        const auto apply=[&]() noexcept {
+            completed=detail::commit_work(w,knowledge,sites,s,c,slot,action);
+            return completed!=Task::none;
+        };
+        return career::registry::admit_project(role_for_task(action),c,w.tick,apply)?
+            completed:Task::none;
+    }
+#endif
+    return detail::commit_work(w,knowledge,sites,s,c,slot,action);
 }
 inline void recover_soil(const World& w,const construction::State& sites,State& crop,unsigned slot) noexcept {
 #ifdef PG_SOIL_FERTILITY_PROBE

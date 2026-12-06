@@ -5,13 +5,14 @@
 namespace genesis::career::registry {
 // Stable IDs for existing executable role owners. A temporary project
 // reservation is not a permanent full-time employment record.
-enum class Role : std::uint16_t { shelter_maintainer=1, builder=2, researcher=3 };
+enum class Role : std::uint16_t { shelter_maintainer=1, builder=2, researcher=3, farmer=4, farm_logistics=5 };
 
 inline personality_policy::Intent intent(Role role) noexcept {
     switch(role){
     case Role::shelter_maintainer:return personality_policy::Intent::maintain;
     case Role::builder:return personality_policy::Intent::work;
     case Role::researcher:return personality_policy::Intent::research;
+    case Role::farmer:case Role::farm_logistics:return personality_policy::Intent::work;
     default:return personality_policy::Intent::count;
     }
 }

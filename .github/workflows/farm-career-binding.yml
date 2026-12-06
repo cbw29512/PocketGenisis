@@ -1,0 +1,28 @@
+name: Farm career binding
+on:
+  pull_request:
+    paths:
+      - 'core/agriculture.hpp'
+      - 'core/career_role_registry.hpp'
+      - 'core/farm_work_evidence.hpp'
+      - 'tools/lab_farm_work_evidence.hpp'
+      - 'tests/farm_career_binding_test.cpp'
+      - 'tests/career_role_registry_test.cpp'
+      - '.github/workflows/farm-career-binding.yml'
+permissions:
+  contents: read
+jobs:
+  actual-work:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify real farm work and registered roles
+        run: |
+          set -euo pipefail
+          flags=(-std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore)
+          g++ "${flags[@]}" tests/farm_career_binding_test.cpp -o /tmp/pg-farm-career
+          /tmp/pg-farm-career
+          g++ "${flags[@]}" tests/career_role_registry_test.cpp -o /tmp/pg-career-registry
+          /tmp/pg-career-registry
+          g++ "${flags[@]}" tests/knowledge_consumer_test.cpp -o /tmp/pg-knowledge
+          /tmp/pg-knowledge
