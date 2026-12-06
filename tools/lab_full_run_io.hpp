@@ -137,6 +137,12 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
     out<<"genesis_policy_version="<<garden::population_rules_version
        <<"\ngenesis_cohort_size="<<genesis_cohort_size<<"\ngenesis_initial_age="<<genesis_initial_age<<"\n";
 #endif
+    #ifdef PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT
+    out<<"disease_introduction_version="<<disease_introduction::version
+       <<"\ndisease_introduction_winning_faces="<<disease_introduction::winning_faces
+       <<"\ndisease_introduction_total_faces="<<disease_introduction::faces
+       <<"\ndisease_introduction_interval="<<disease_introduction::interval<<"\n";
+    #endif
     return out.str();
 }
 inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
@@ -147,6 +153,13 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
        field(m,"ticks_per_year")!=ticks_per_year||field(m,"map_width")!=width||field(m,"map_height")!=height||
        field(m,"active_capacity")!=descendant_capacity||field(m,"history_capacity")!=history_capacity)
         throw std::runtime_error("run metadata does not match seed, cadence or compiled profile");
+    #ifdef PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT
+    if(field(m,"disease_introduction_version")!=disease_introduction::version||
+       field(m,"disease_introduction_winning_faces")!=disease_introduction::winning_faces||
+       field(m,"disease_introduction_total_faces")!=disease_introduction::faces||
+       field(m,"disease_introduction_interval")!=disease_introduction::interval)
+        throw std::runtime_error("disease introduction policy mismatch");
+    #endif
     const auto laws=world_step::persistable_laws(cadence);
     if(field(m,"rules_id")!=laws.id||field(m,"mechanic_bits")!=laws.mechanic_bits)
         throw std::runtime_error("run rules identity mismatch");

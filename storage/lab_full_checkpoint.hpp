@@ -42,6 +42,13 @@ inline constexpr std::uint64_t mix(std::uint64_t h,std::uint64_t v) noexcept {
 inline constexpr std::uint64_t profile_identity() noexcept {
     std::uint64_t h=UINT64_C(14695981039346656037);
     h=mix(h,world_step::persistable_rules_id);
+#ifdef PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT
+    h=mix(h,UINT64_C(0x4449534541534531));
+    h=mix(h,disease_introduction::version);
+    h=mix(h,disease_introduction::winning_faces);
+    h=mix(h,disease_introduction::interval);
+    h=mix(h,disease_introduction::faces);
+#endif
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT
     h=mix(h,annual_policy::version);
     h=mix(h,event_spectrum::title_catalog_version);

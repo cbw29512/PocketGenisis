@@ -1,5 +1,6 @@
 #pragma once
 #include "injury.hpp"
+#include "disease_introduction_policy.hpp"
 #include "world.hpp"
 #include "founder_policy.hpp"
 #include "crowding.hpp"
@@ -127,7 +128,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     // Derive once per relevant pulse, not per citizen or strain. Normal
     // pulses with no infectious source or introduction opportunity skip it.
-    const auto exposure_percent=has_any||w.tick%3600==0?
+    const auto exposure_percent=has_any||disease_introduction::opportunity(w.tick)?
         annual_policy::rates_at(w.seed,w.tick).disease_exposure:100u;
 #else
     constexpr unsigned exposure_percent=100;
@@ -185,7 +186,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
             any=any||d.illness!=0;
         }
         // Independent low-frequency environmental introduction, not a forced outbreak.
-        if(!any&&(!protect_watchers||n>2)&&w.tick%3600==0&&observed_disease_roll(w,5,DiseaseRollKind::introduction_gate,k)) {
+        if(!any&&(!protect_watchers||n>2)&&disease_introduction::opportunity(w.tick)&&observed_disease_roll(w,disease_introduction::winning_faces,DiseaseRollKind::introduction_gate,k)) {
             std::uint32_t selected{};w.streams[disease_events].bounded(static_cast<std::uint32_t>(n-(protect_watchers?2:0)),selected);
             if(protect_watchers) selected+=2;
             auto& c=disease_citizen(w,selected);auto& d=c.diseases[k];

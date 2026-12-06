@@ -71,16 +71,33 @@ def summarize(root, arm, out, years=25):
               "annual_population": [int(row["living"]) for row in rows]}
     result.update({key: int(last[key]) for key in ("living", "peak", "births", "deaths",
                     "discoveries", "annual_attempts", "annual_advances", *CAUSES)})
-    if arm in ("E", "F"):
+    if arm in ("E", "F", "G"):
         if created != int(last["created"]) or created != 20 * int(last["genesis_count"]) or founders:
             raise ValueError("Genesis accounting mismatch")
         result.update(created=created, genesis_count=int(last["genesis_count"]))
-    if arm in ("D", "E", "F"):
+    if arm in ("D", "E", "F", "G"):
         audit = json.loads((out / "personality-audit.json").read_text())
         if audit["mortal_identities"] != result["births"] + created or audit.get("created", 0) != created or audit["living_mortals"]+2 != result["living"]:
             raise ValueError("personality audit totals disagree with simulation")
         result["personality_audit"] = audit
         result["natural_experience_coverage"] = "nonempty" if audit["receipts"] else "no_events_observed"
+    if arm in ("E", "F", "G"):
+        demographic = json.loads((out / "demographic-audit.json").read_text())
+        if (demographic["checkpoint_tick"] != tick or
+                demographic["source_revision"] != info["source_revision"] or
+                any(demographic[key] != result[key] for key in
+                    ("living", "births", "deaths", "disease", "created"))):
+            raise ValueError("demographic audit disagrees with qualification")
+        result["demographic_audit"] = demographic
+    if arm == "G":
+        if any(info.get(key) != value for key, value in (
+                ("disease_introduction_version", "1"),
+                ("disease_introduction_winning_faces", "500"),
+                ("disease_introduction_total_faces", "10000"),
+                ("disease_introduction_interval", "3600"))):
+            raise ValueError("missing or incompatible disease treatment identity")
+    elif "disease_introduction_version" in info:
+        raise ValueError("unexpected disease treatment in control arm")
     if arm == "F":
         spectrum = json.loads((out / "spectrum-audit.json").read_text())
         if spectrum["checkpoint_tick"] != tick or spectrum["events"] != years:
