@@ -64,6 +64,22 @@ class WorldEventHistoryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.read()
 
+    def test_neutral_folklore_is_separate_from_evidence(self):
+        record = (1, 100, 594, "Year of the Vorpal Bunny", "neutral", 0, 0, 12,
+                  "neutral", 2, 0, 0)
+        self.write(SPECTRUM, [record])
+        event = self.read()[0]
+        self.assertEqual(event, self.read()[0])
+        self.assertEqual(event["title"], record[3])
+        self.assertEqual(event["folklore"]["kind"], "fictional_folklore")
+        self.assertIs(event["folklore"]["mechanical_effect"], False)
+        self.assertIsNone(event["casualties"])
+        self.assertIsNone(event["affected_tiles"])
+        reserved = (1, 100, 1, "Falling Star", "catastrophic", 4, 3, 1,
+                    "reserved_no_effect", 2, 0, 0)
+        self.write(SPECTRUM, [reserved])
+        self.assertNotIn("folklore", self.read()[0])
+
     def test_duplicate_or_missing_year(self):
         event = (1, 100, "normal", 1, 1000, "Ordinary", "normal", 1, 0, 0)
         self.write(LEGACY, [event, event])
