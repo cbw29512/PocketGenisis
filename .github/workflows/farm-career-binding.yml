@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'core/agriculture.hpp'
+      - 'core/livestock.hpp'
+      - 'core/livestock_work_evidence.hpp'
+      - 'tools/lab_livestock_work_evidence.hpp'
+      - 'tests/livestock_career_binding_test.cpp'
       - 'core/career_role_registry.hpp'
       - 'core/farm_work_evidence.hpp'
       - 'tools/lab_farm_work_evidence.hpp'
@@ -26,3 +30,5 @@ jobs:
           /tmp/pg-career-registry
           g++ "${flags[@]}" tests/knowledge_consumer_test.cpp -o /tmp/pg-knowledge
           /tmp/pg-knowledge
+          g++ "${flags[@]}" tests/livestock_career_binding_test.cpp -o /tmp/pg-livestock-career
+          /tmp/pg-livestock-career

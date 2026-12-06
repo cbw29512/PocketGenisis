@@ -8,6 +8,10 @@
 #include "crop_loss.hpp"
 #include "wildlife.hpp"
 #include "livestock_fodder.hpp"
+#ifdef PG_LAB_CAREER_EVIDENCE
+#include "livestock_work_evidence.hpp"
+#include "technology_effects.hpp"
+#endif
 #ifdef PG_MANURE_PROBE
 #if !defined(PG_SOIL_FERTILITY_PROBE)
 #error "Manure requires the soil fertility profile"
@@ -96,10 +100,9 @@ inline Choice choose(const World& w,const discovery::State& knowledge,const cons
         return {Task::store_fodder,0};
     return {};
 }
-inline Task work(World& w,const discovery::State& knowledge,const construction::State& sites,
-                 wildlife::Wildlife& wild,State& s,Citizen& c,bool winter_reserve=false) noexcept {
-    const auto choice=choose(w,knowledge,sites,wild,s,c,winter_reserve);
-    if(choice.task==Task::none) return Task::none;
+namespace work_detail {
+inline Task commit_work(World& w,const construction::State& sites,
+                        wildlife::Wildlife& wild,State& s,Citizen& c,Choice choice) noexcept {
     if(choice.task==Task::store_fodder) {
         if(!deposit_fodder(s.fodder,w.tiles[construction::location(c)],population(s),
                            supply_reserve,supply_batch)) return Task::none;
@@ -136,6 +139,48 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
 #endif
     }
     return choice.task;
+}
+}
+#ifdef PG_LAB_CAREER_EVIDENCE
+inline livestock_work::Stocks work_stocks(const World& w,const wildlife::Wildlife& wild,
+        const State& s,unsigned source,unsigned pen,unsigned group) noexcept {
+    return {s.groups[group].count,wild.tiles[source].count[species[group]],wild.tiles[pen].meat,
+            w.tiles[source].food,w.tiles[source].water,w.tiles[pen].food,w.tiles[pen].water,s.fodder.balance};
+}
+#endif
+inline Task work(World& w,const discovery::State& knowledge,const construction::State& sites,
+                 wildlife::Wildlife& wild,State& s,Citizen& c,bool winter_reserve=false) noexcept {
+    const auto choice=choose(w,knowledge,sites,wild,s,c,winter_reserve);
+    if(choice.task==Task::none) return Task::none;
+    Task completed=Task::none;
+    const auto apply=[&]() noexcept {
+#ifdef PG_LAB_CAREER_EVIDENCE
+        const auto source=construction::location(c);
+        const auto pen=sites.sites[construction::enclosure].tile;
+        const auto before=work_stocks(w,wild,s,source,pen,choice.group);
+#endif
+        completed=work_detail::commit_work(w,sites,wild,s,c,choice);
+#ifdef PG_LAB_CAREER_EVIDENCE
+        if(completed!=Task::none){
+#ifdef PG_D1000_RESEARCH_PROBE
+            const auto retained=technology_effects::retained(knowledge,c,discovery::husbandry);
+            const auto community=retained.community;
+            const auto level=retained.level;
+#else
+            constexpr unsigned community=0,level=0;
+#endif
+            livestock_work::record({w.tick,c.id,community,level,source,pen,unsigned(completed),
+                unsigned(species[choice.group]),c.id>=3?unsigned(career::registry::Role::livestock_handler):0u,
+                before,work_stocks(w,wild,s,source,pen,choice.group)});
+        }
+#endif
+        return completed!=Task::none;
+    };
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(c.id>=3)return career::registry::admit_project(career::registry::Role::livestock_handler,c,w.tick,apply)?
+        completed:Task::none;
+#endif
+    return apply()?completed:Task::none;
 }
 inline void pulse(World& w,const construction::State& sites,State& s,
                   wildlife::Cadence cadence=wildlife::original_cadence,bool winter_reserve=false
