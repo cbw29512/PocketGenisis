@@ -1,4 +1,6 @@
 # MVP v0.1 — Definition of Done
+
+**Active implementation and release index:** [MVP release checklist](MVP_RELEASE_CHECKLIST.md). This document preserves owner-approved requirement history; use the checklist and linked contracts to track current qualification.
 ## Mission
 Two immortal founders establish a procedurally generated resource-rich world. All descendants are mortal individuals with distinct personalities, relationships, knowledge, and one primary adult purpose. Birth, childbirth complications, accidents, disease, aging and death matter. Citizens may succeed spectacularly or fail. Founders may be incapacitated but recover; they can repopulate after collapse. Fictional inheritance introduces diversity without human inbreeding modeling. Civilization progresses autonomously, may regress, and has no victory screen. Target five years of initial hardware operation, with portable continuity across hardware upgrades and decades of real-world operation. The physical world remains fixed.
 ## Scope
