@@ -21,6 +21,8 @@ on:
       - 'lab/audit_career_positions.py'
       - 'lab/audit_economic_work.py'
       - 'lab/audit_career_time.py'
+      - 'lab/compare_calibration_arms.py'
+      - 'lab/test_compare_calibration_arms.py'
       - 'lab/test_audit_career_time.py'
       - 'lab/test_audit_economic_work.py'
       - 'lab/test_audit_career_positions.py'
@@ -62,6 +64,7 @@ jobs:
           python3 -m unittest discover -s lab -p test_audit_career_positions.py
           python3 -m unittest discover -s lab -p test_audit_economic_work.py
           python3 -m unittest discover -s lab -p test_audit_career_time.py
+          python3 -m unittest discover -s lab -p test_compare_calibration_arms.py
           python3 -m unittest discover -s lab -p test_audit_spectrum_prefix.py
           python3 -m unittest discover -s lab -p test_observatory_statistic_coverage.py
       - name: Run fresh 25-year simulation and verify checkpoint/evidence
