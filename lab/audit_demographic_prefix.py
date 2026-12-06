@@ -95,7 +95,8 @@ def run(root, through):
                                          if int(age) <= 15},
                 deaths_by_biological_age=dict(age_deaths),
                 mortal_person_years=sum(p["last"]-p["birth"] for p in people)/year,
-                disease_evidence=summarize(segments, prefix, causes["disease"]),
+                disease_evidence=summarize(segments, prefix, causes["disease"], info,
+                    [(p["id"], p["last"]) for p in dead if p["cause"] == 5]),
                 unsupported_causes=["wildlife", "accident", "violence", "warfare", "disaster"])
 
 

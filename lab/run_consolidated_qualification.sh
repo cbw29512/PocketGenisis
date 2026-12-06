@@ -2,7 +2,7 @@
 set -euo pipefail
 # Run only fresh, disposable experiments, never point this at a live world.
 seed=${1:?seed required}
-arm=${2:?arm A/B/C/D/E/F required}
+arm=${2:?arm A/B/C/D/E/F/G required}
 out=${3:?fresh output directory required}
 years=${4:-25}
 [[ "$years" == 25 || "$years" == 100 ]] || { echo "supported qualification horizons: 25 or 100 years" >&2; exit 1; }
@@ -19,7 +19,7 @@ case "$arm" in
     C) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT) ;;
     D) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT
               -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) ;;
-    E|F) flags+=(-DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT
+    E|F|G) flags+=(-DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT
               -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
               -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) ;;
     *) echo "invalid arm" >&2; exit 1 ;;
@@ -27,6 +27,10 @@ esac
 # Arm F changes only the annual event policy relative to Arm E.
 if [[ "$arm" == F ]]; then
     flags+=(-DPG_LAB_SPECTRUM_EXPERIMENT)
+fi
+if [[ "$arm" == G ]]; then
+    # Arm G changes only environmental disease admission relative to E.
+    flags+=(-DPG_LAB_DISEASE_INTRODUCTION_EXPERIMENT)
 fi
 revision=$(git rev-parse HEAD)
 printf '%s\n' "$revision" >"$out/source-revision.txt"
@@ -41,7 +45,7 @@ run(){
     "$binary" --seed "$seed" --cadence 43200 --output "$out/run" "$@" \
         >>"$out/status.jsonl" 2>>"$out/engine.log"
 }
-if [[ "$arm" == D || "$arm" == E || "$arm" == F ]]; then
+if [[ "$arm" == D || "$arm" == E || "$arm" == F || "$arm" == G ]]; then
     run --years "$split"
     run --resume --years "$years"
 else
@@ -50,10 +54,10 @@ fi
 # A no-op reopen validates the committed manifest prefix and checkpoint.
 run --resume --years "$years"
 root="$out/run/seed-$seed"
-if [[ "$arm" == D || "$arm" == E || "$arm" == F ]]; then
+if [[ "$arm" == D || "$arm" == E || "$arm" == F || "$arm" == G ]]; then
     python3 lab/audit_personality_prefix.py "$root" --through-tick "$through" >"$out/personality-audit.json"
 fi
-if [[ "$arm" == E || "$arm" == F ]]; then
+if [[ "$arm" == E || "$arm" == F || "$arm" == G ]]; then
     # Audit only after the engine has verified its completed checkpoint.
     python3 lab/audit_demographic_prefix.py "$root" --through-tick "$through" >"$out/demographic-audit.json"
 fi

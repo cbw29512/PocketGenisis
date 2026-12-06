@@ -46,6 +46,8 @@ int main(){
         Capture capture{};
         disease_sink_context=&capture;disease_sink=Capture::receive;
         disease_roll_sink_context=&capture;disease_roll_sink=Capture::receive_roll;
+        Rng expected_rng{observed.streams[disease_events].state};
+        std::uint32_t expected_roll{};expected_rng.bounded(10000,expected_roll);
         advance_diseases(observed);
         disease_roll_sink=nullptr;disease_roll_sink_context=nullptr;
         disease_sink=nullptr;disease_sink_context=nullptr;
@@ -53,6 +55,8 @@ int main(){
         check(capture.roll_size==1&&capture.rolls[0].kind==DiseaseRollKind::contact_exposure&&
               capture.rolls[0].id==2&&capture.rolls[0].success&&capture.rolls[0].chance>0,
               "record actual contact threshold and result");
+        check(capture.rolls[0].roll==expected_roll&&expected_roll<capture.rolls[0].chance,
+              "actual draw recorded without extra RNG");
         check(!capture.overflow&&capture.size==1,"one actual transmission event");
         const auto& e=capture.events[0];
         check(e.kind==DiseaseEventKind::transmission&&e.tick==60&&e.id==2&&
@@ -104,7 +108,7 @@ int main(){
         for(std::size_t k=0;k<disease_count;++k){
             const auto& roll=capture.rolls[k];
             check(roll.tick==3600&&roll.id==0&&roll.strain==k&&
-                  roll.kind==DiseaseRollKind::introduction_gate&&roll.chance==5&&!roll.success,
+                  roll.kind==DiseaseRollKind::introduction_gate&&roll.chance==5&&!roll.success&&roll.roll>=roll.chance&&roll.roll<10000,
                   "failed gate records exact effective odds");
         }
         check(!is_ill(observed.descendants[0])&&
@@ -147,7 +151,7 @@ int main(){
             check(exposure.kind==DiseaseRollKind::introduction_exposure&&exposure.id==3&&!exposure.success,
                   "selected citizen exposure outcome");
             check(adult?(exposure.skip==DiseaseSkipReason::none&&exposure.chance==2000):
-                  (exposure.skip==DiseaseSkipReason::protected_citizen&&exposure.chance==0),
+                  (exposure.skip==DiseaseSkipReason::protected_citizen&&exposure.chance==0&&exposure.roll==10000),
                   "failed real draw distinguished from protected target skip");
             check(!is_ill(observed.descendants[0])&&
                   observed.streams[disease_events].state==control.streams[disease_events].state,

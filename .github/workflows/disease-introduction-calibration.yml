@@ -1,0 +1,27 @@
+name: Disease introduction calibration
+on:
+  pull_request:
+    paths:
+      - 'core/disease*.hpp'
+      - 'storage/lab_full_checkpoint.hpp'
+      - 'storage/lab_world_component.hpp'
+      - 'tools/lab_full_run_io.hpp'
+      - 'tests/disease_introduction_calibration_test.cpp'
+      - '.github/workflows/disease-introduction-calibration.yml'
+permissions:
+  contents: read
+jobs:
+  matched-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test actual draw and checkpoint identity in both arms
+        run: |
+          set -euo pipefail
+          flags=(-std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore)
+          g++ "${flags[@]}" tests/disease_introduction_calibration_test.cpp -o /tmp/pg-control
+          g++ "${flags[@]}" -DPG_LAB_DISEASE_INTRODUCTION_EXPERIMENT tests/disease_introduction_calibration_test.cpp -o /tmp/pg-treatment
+          control=$(/tmp/pg-control)
+          treatment=$(/tmp/pg-treatment)
+          test "$control" != "$treatment"
+          echo "PASS distinct control and treatment identities: $control $treatment"

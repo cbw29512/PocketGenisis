@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from audit_demographic_prefix import run
+from disease_segment_statistics import summarize
 from observatory_evidence import DEATH_CAUSES
 
 
@@ -79,6 +80,28 @@ class DemographicPrefixTest(unittest.TestCase):
                    [(100, "transmission", 0, 3)])
         with self.assertRaisesRegex(ValueError, "receipts do not reconcile"):
             run(self.root, 2000)
+
+    def test_actual_disease_draws(self):
+        # Use a separate synthetic committed segment with native gate cadence.
+        fields = ("tick", "roll_kind", "drawn", "success", "winning_faces",
+                  "total_faces", "skip_reason", "strain", "pixel_id",
+                  "base_winning_faces", "exposure_modifier_percent", "roll")
+        rows = [(3600, "introduction_gate", 1, 1, 500, 10000, "", 0, 0, 500, 100, 499),
+                (3600, "introduction_exposure", 1, 0, 1000, 10000, "", 0, 3, 2000, 50, 1000)]
+        info = dict(disease_roll_evidence_version="2", disease_introduction_winning_faces="500")
+        self.write("disease-rolls", fields, rows)
+        segments = [(0, 3600, self.folder)]
+        report = summarize(segments, "seed-1", 0, info, [])
+        self.assertEqual(report["verified_draws"], 2)
+        self.assertTrue(report["raw_dice_faces_recorded"])
+        # A forged successful outcome and a wrong configured gate both fail.
+        for bad in (rows[0][:-1] + (500,), rows[0][:4] + (499,) + rows[0][5:]):
+            self.write("disease-rolls", fields, [bad, rows[1]])
+            with self.assertRaisesRegex(ValueError, "disagrees"):
+                summarize(segments, "seed-1", 0, info, [])
+        self.write("disease-rolls", fields, rows)
+        with self.assertRaisesRegex(ValueError, "compiled policy"):
+            summarize(segments, "seed-1", 0, dict(info, disease_introduction_winning_faces="5"), [])
 
     def test_missing_prefix(self):
         with self.assertRaises(ValueError):
