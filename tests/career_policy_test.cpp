@@ -56,6 +56,26 @@ int main(){
               "no off-birthday review");
         check(cp::review(43,1,birth,birth+19*year,year,stamp,stable)==cp::Decision::none,
               "founder exemption");
+        // Created adults are biologically 18 even when arrival is tick zero.
+        // Same ID/age/context must produce identical dice, regardless of origin.
+        cp::ReviewStamp genesis_stamp{},ordinary_stamp{18};
+        check(cp::review_with_origin(43,3,0,18,0,year,genesis_stamp,stable)==cp::Decision::enter_workforce,
+              "Genesis workforce entry at creation");
+        check(cp::review_with_origin(43,3,0,18,0,year,genesis_stamp,stable)==cp::Decision::none,
+              "Genesis workforce entry once");
+        check(cp::review_with_origin(43,3,0,18,year-1,year,genesis_stamp,stable)==cp::Decision::none,
+              "Genesis review only on biological birthday");
+        check(cp::review_with_origin(43,3,0,18,year,year,genesis_stamp,stable)==
+              cp::review(43,3,birth,birth+19*year,year,ordinary_stamp,stable)&&genesis_stamp.last_age==19,
+              "equal biological age preserves decision and stamp");
+        cp::ReviewStamp invalid_origin{};
+        check(cp::review_with_origin(43,3,10,18,9,year,invalid_origin,stable)==cp::Decision::none&&
+              invalid_origin.last_age==0,"reject before creation");
+        check(cp::review_with_origin(43,3,0,18,UINT64_MAX,1,invalid_origin,stable)==cp::Decision::none&&
+              invalid_origin.last_age==0,"reject age overflow");
+        cp::ReviewStamp recovery{};
+        check(cp::review_with_origin(43,23,100*year,18,100*year,year,recovery,stable)==
+              cp::Decision::enter_workforce,"extinction recovery adults enter workforce at arrival");
         unsigned calm=0,pressured=0;
         constexpr unsigned n=100000;
         for(unsigned i=3;i<n+3;++i){
