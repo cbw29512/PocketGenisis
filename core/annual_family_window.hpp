@@ -29,7 +29,7 @@ inline void attempt_window(World& w,const Admission& admit,const Eligible& eligi
     bool has_due=false;
     for(std::size_t i=0;i<w.descendant_count;++i){
         const auto& c=w.descendants[i];
-        has_due=has_due||window_open(w.seed,c,w.tick);
+        if(window_open(w.seed,c,w.tick)){has_due=true;break;}
     }
     if(!has_due)return;
     for(std::size_t i=0;i<w.descendant_count;++i){

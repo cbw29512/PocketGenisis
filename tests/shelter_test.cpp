@@ -33,8 +33,18 @@ int main(){
         c.id=3;c.parent1=1;c.parent2=2;c.x=a.x;c.y=a.y;c.health=50;
         update_mortality(*w,shelter::Recovery{sites,state});
         check(a.health==52&&b.health==52&&c.health==51&&state.extra_recovery==3,"two recovery slots");
-        c.health=0;update_mortality(*w,shelter::Recovery{sites,state});
-        check(w->descendant_count==0&&w->archive_count==1,"no resurrection");
+        c.health=0;
+        check(!update_mortality(*w,shelter::Recovery{sites,state})&&
+              w->descendant_count==1&&!w->archive_count&&c.health==0,
+              "unattributed death rejected without resurrection");
+        // Produce a real fatal illness at the shared disease boundary.
+        c.health=1;c.diseases[0].illness=6;w->tick=60;
+        DiseaseFatalities fatalities;
+        advance_diseases(*w,false,&fatalities);
+        check(update_mortality(*w,shelter::Recovery{sites,state},ExistingOldAge{},
+                              false,&fatalities)&&w->descendant_count==0&&
+              w->archive_count==1&&w->archive[0].cause==DeathCause::disease,
+              "verified fatality cannot recover in shelter");
         // Natural age limit remains authoritative even in a shelter.
         w->descendant_count=1;w->next_citizen_id=5;auto& elder=w->descendants[0];
         elder.id=4;elder.parent1=1;elder.parent2=2;elder.x=a.x;elder.y=a.y;elder.health=50;

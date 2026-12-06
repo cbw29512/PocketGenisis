@@ -17,10 +17,10 @@ int main() {
                 auto& c=a.descendants[i];
                 if(seed%3==0) {c.x=i%3;c.y=i%4;}
                 if(seed%3==1) {c.x=99-i%3;c.y=59-i%4;}
-                if(i%17==0) c.diseases[0].illness=1;
-                if(i%19==0) c.diseases[1].illness=4;
-                if(i%23==0) {c.health=1;c.diseases[0].illness=2;}
-                if(i%29==0) c.diseases[1]={0,10,50};
+                if(seed%4!=0&&i%17==0) c.diseases[0].illness=1;
+                if(seed%4!=0&&i%19==0) c.diseases[1].illness=4;
+                if(seed%4!=0&&i%23==0) {c.health=1;c.diseases[0].illness=2;}
+                if(seed%8!=0&&i%29==0) c.diseases[1]={0,10,50};
                 if(i%31==0) {c.birth_tick=a.tick-100;c.purpose=Purpose::none;}
                 if(i%37==0) c.hunger=60;
             }
@@ -30,8 +30,12 @@ int main() {
             check(valid_population(a),"valid mixed fixture");
             b=a;
             // Snapshot semantics include deaths and both strains, before mortality.
-            advance_diseases(a);reference_disease(b);
-            update_mortality(a);update_mortality(b);
+            DiseaseFatalities actual_fatal,reference_fatal;
+            advance_diseases(a,false,&actual_fatal);reference_disease(b,&reference_fatal);
+            check(actual_fatal==reference_fatal,"fatal disease provenance parity");
+            check(update_mortality(a,NoRecoveryBonus{},ExistingOldAge{},false,&actual_fatal)&&
+                  update_mortality(b,NoRecoveryBonus{},ExistingOldAge{},false,&reference_fatal),
+                  "both mortality transactions accepted");
             // Clear pregnancies whose parents died using normal lifecycle on a
             // non-conception tick, then compare the actual opportunity separately.
             ++a.tick;++b.tick;

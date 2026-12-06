@@ -8,6 +8,7 @@
 #include "annual_world_policy.hpp"
 #endif
 #include <algorithm>
+#include <bitset>
 #include <cstdlib>
 
 namespace genesis {
@@ -96,19 +97,27 @@ inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
 #endif
     return success;
 }
-inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
+// Transient per-tick proof indexed by stable live slot; never persisted.
+// Only the authoritative disease damage transaction may mark a fatality.
+using DiseaseFatalities = std::bitset<descendant_capacity>;
+inline void advance_diseases(World& w,bool protect_watchers=false,
+                             DiseaseFatalities* fatalities=nullptr) noexcept {
+    if(fatalities) fatalities->reset();
     if(w.tick%60) return;
     const auto n=w.descendant_count+2;
     // Snapshot every strain and the alive population before any damage or
     // recovery. Counts preserve contacts with citizens who die during this pulse.
     detail::TileCounts alive{};
     std::array<detail::TileCounts,disease_count> infectious{};
+    std::array<bool,disease_count> has_immunity{};
     for(std::size_t i=protect_watchers?2:0;i<n;++i) {
         const auto& c=disease_citizen(w,i);
         if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
         alive.add(c);
-        for(std::size_t k=0;k<disease_count;++k)
+        for(std::size_t k=0;k<disease_count;++k){
             if(c.diseases[k].illness) infectious[k].add(c);
+            has_immunity[k]=has_immunity[k]||c.diseases[k].immunity!=0;
+        }
     }
     bool has_any=false;
     for(auto& source:infectious) {
@@ -127,7 +136,10 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
         const auto& rule=disease_rules[k];
         const bool has_source=infectious[k].count!=0;
         bool any=false;
-        for(std::size_t i=protect_watchers?2:0;i<n;++i) {
+        // With no infectious source or expiring immunity, the entire
+        // per-citizen pass is a no-op. Environmental admission still runs
+        // below with the same draw order, even for a completely idle strain.
+        if(has_source||has_immunity[k]) for(std::size_t i=protect_watchers?2:0;i<n;++i) {
             auto& c=disease_citizen(w,i);auto& d=c.diseases[k];
             if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
             if(d.illness) {
@@ -136,6 +148,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
                 c.health=static_cast<std::uint8_t>(hit.health_after);
                 // Preserve infection provenance at a fatal pulse.
                 if(!c.health) {
+                    if(fatalities&&i>=2) fatalities->set(i-2);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                     observe_disease(w,c,k,DiseaseEventKind::fatal);
 #endif

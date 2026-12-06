@@ -63,8 +63,19 @@ struct ExistingOldAge {
     }
 };
 template<class Recovery=NoRecoveryBonus,class OldAge=ExistingOldAge>
-inline void update_mortality(World& w,const Recovery& recovery={},
-                             const OldAge& old_age={},bool protect_watchers=false) noexcept {
+inline bool update_mortality(World& w,const Recovery& recovery={},
+                             const OldAge& old_age={},bool protect_watchers=false,
+                             const DiseaseFatalities* disease_fatalities=nullptr) noexcept {
+    // Reject unowned zero-health transitions before this phase mutates
+    // health or archives. Slots have not been compacted since disease.
+    // An illness flag alone is not proof that disease caused the death.
+    for(std::size_t i=0;i<w.descendant_count;++i) {
+        const auto& c=w.descendants[i];
+        const bool recorded=disease_fatalities&&(*disease_fatalities)[i];
+        if(recorded!=(c.health==0)||
+           (recorded&&(!is_ill(c)||founder_policy::protected_citizen(c,w.tick,protect_watchers))))
+            return false;
+    }
     // Apply an optional local recovery benefit only after real natural healing.
     auto heal=[&](Citizen& c,bool immortal) {
         const auto prior=c.health;
@@ -87,7 +98,7 @@ inline void update_mortality(World& w,const Recovery& recovery={},
             ++write;
             continue;
         }
-        const bool disease_death=c.health==0;
+        const bool disease_death=disease_fatalities&&(*disease_fatalities)[i];
         const auto injury=disease_death?DeathCause::disease:heal(c,false);
         const bool expired=c.health!=0&&old_age(w,c);
         if(c.health==0||expired) {
@@ -101,5 +112,6 @@ inline void update_mortality(World& w,const Recovery& recovery={},
     }
     for(std::size_t i=write;i<old_count;++i) w.descendants[i]=Citizen{};
     w.descendant_count=write;
+    return true;
 }
 } // namespace genesis

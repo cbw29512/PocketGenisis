@@ -139,24 +139,27 @@ inline bool care_window(const Citizen& adult,const Citizen& child,unsigned upcom
 // Temporary local care, never a change to biological genealogy.
 inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
                                         int radius,const CareRequests* requests=nullptr,bool protect=false) noexcept {
-    auto eligible=[&](const Citizen& c) {
+    auto eligible=[&](const Citizen& c,std::size_t slot) {
         return !founder_policy::protected_citizen(c,w.tick,protect)&&life_stage(c,w.tick)>=LifeStage::adult&&c.health>=50&&c.personality[2]>=50&&
 #ifdef PG_CARE_TRIAGE_PROBE
                care_window(c,child,1)&&
 #else
                c.hunger<11&&c.thirst<11&&
 #endif
-               (!requests||!(*requests)[live_slot(w,c.id)]);
+               (!requests||!(*requests)[slot]);
     };
-    if(const auto* guardian=live_citizen(w,child.guardian_id)) {
-        if(eligible(*guardian)&&distance_between(*guardian,child)<=radius) return guardian;
+    const auto guardian_slot=live_slot(w,child.guardian_id);
+    if(guardian_slot<live_capacity) {
+        const auto& guardian=guardian_slot<2?w.founders[guardian_slot]:w.descendants[guardian_slot-2];
+        if(distance_between(guardian,child)<=radius&&eligible(guardian,guardian_slot)) return &guardian;
     }
     const Citizen* best=nullptr;
     int best_distance=radius+1;
-    auto consider=[&](const Citizen& c) {
-        if(!eligible(c)) return;
+    auto consider=[&](const Citizen& c,std::size_t slot) {
+        // Reject distant candidates before any age/eligibility work.
+        // Slots are stable during this phase, so no repeated ID search.
         const int distance=distance_between(c,child);
-        if(distance>radius) return;
+        if(distance>radius||!eligible(c,slot)) return;
         // Nearest available adult; stable compassion and ID tie breakers.
         if(!best||distance<best_distance||(distance==best_distance&&
            (c.personality[2]>best->personality[2]||
@@ -164,8 +167,8 @@ inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
             best=&c;best_distance=distance;
         }
     };
-    for(const auto& c:w.founders) consider(c);
-    for(std::size_t i=0;i<w.descendant_count;++i) consider(w.descendants[i]);
+    for(std::size_t i=0;i<w.founders.size();++i) consider(w.founders[i],i);
+    for(std::size_t i=0;i<w.descendant_count;++i) consider(w.descendants[i],i+2);
     return best;
 }
 inline CareRequests prepare_care(World& w,bool protect=false,

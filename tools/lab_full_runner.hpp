@@ -2,6 +2,7 @@
 #include "lab_full_profile.hpp"
 #include "lab_full_run_storage.hpp"
 #include "lab_full_food_watch.hpp"
+#include "lab_segment_timing.hpp"
 #include "lab_full_statistics.hpp"
 #include "lab_evidence.hpp"
 #include "lab_full_lifetime_evidence.hpp"
@@ -75,12 +76,15 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     };
     json<<'[';emit("start");
     std::string status="checkpoint";
+    SegmentTiming timing;
     while(sim.state().world.tick<segment_end) {
         const auto lots_before=sim.state().reserve.lots;
+        timing.begin();
         if(!sim.step_with_population(cadence,trusted_tick))
             throw std::runtime_error("external-history simulation step failed at "+
                                      std::to_string(sim.state().world.tick));
-        evidence.step(sim);const auto& state=sim.state();
+        timing.engine();
+        evidence.step(sim);timing.evidence();const auto& state=sim.state();
         food.account(lots_before,state.reserve.lots,state.world.tick);
         const auto active=discovery::active_experiments(state.knowledge);
         active_sum+=active;active_max=std::max<std::uint64_t>(active_max,active);
@@ -95,6 +99,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         const bool at_segment_end=state.world.tick==segment_end;
         const bool at_experiment_target=state.world.tick==experiment_target;
         const bool archive_boundary=needs_genesis_archive_boundary(state.world,headroom);
+        timing.accounting();
         if(!capped&&!at_segment_end&&!archive_boundary)continue;
         if(!integrated::valid_with_population(state,lineage))
             throw std::runtime_error("external-history segment boundary invariant failed");
@@ -106,6 +111,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         emit(status.c_str());break;
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
+    timing.report(std::cerr,requested_seed,sim.state().world.tick);
     return {sim.state().world.tick,peak,status};
 }
 }

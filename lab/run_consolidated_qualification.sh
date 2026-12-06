@@ -53,6 +53,10 @@ root="$out/run/seed-$seed"
 if [[ "$arm" == D || "$arm" == E || "$arm" == F ]]; then
     python3 lab/audit_personality_prefix.py "$root" --through-tick "$through" >"$out/personality-audit.json"
 fi
+if [[ "$arm" == E || "$arm" == F ]]; then
+    # Audit only after the engine has verified its completed checkpoint.
+    python3 lab/audit_demographic_prefix.py "$root" --through-tick "$through" >"$out/demographic-audit.json"
+fi
 if [[ "$arm" == F ]]; then
     python3 lab/audit_spectrum_prefix.py "$root" "$through" >"$out/spectrum-audit.json"
 fi
