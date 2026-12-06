@@ -3,23 +3,38 @@
 #include "world.hpp"
 
 namespace genesis::career::registry {
-// Stable role IDs; only this role is bound to existing authoritative work.
-// This is responsibility for a real shelter, not a full-time job promise.
-enum class Role : std::uint16_t { shelter_maintainer=1 };
-inline constexpr std::uint16_t shelter_maintainer=
-    static_cast<std::uint16_t>(Role::shelter_maintainer);
+// Stable IDs for existing executable role owners. A temporary project
+// reservation is not a permanent full-time employment record.
+enum class Role : std::uint16_t { shelter_maintainer=1, builder=2, researcher=3 };
 
-// Called only after the infrastructure owner verifies a paid local repair,
-// actual qualification, a vacant responsibility and no other assignment.
-// Scratch employment state is never persisted: the existing site manager
-// and its assignment counter remain the authoritative occupancy record.
+inline personality_policy::Intent intent(Role role) noexcept {
+    switch(role){
+    case Role::shelter_maintainer:return personality_policy::Intent::maintain;
+    case Role::builder:return personality_policy::Intent::work;
+    case Role::researcher:return personality_policy::Intent::research;
+    default:return personality_policy::Intent::count;
+    }
 template<class Commit>
 inline bool admit_shelter_maintainer(const Citizen& worker,std::uint64_t tick,
                                     Commit&& commit) noexcept {
+    return admit_project(Role::shelter_maintainer,worker,tick,commit);
+}
+}
+
+// Called only after the actual work owner verifies eligibility, locality,
+// paid materials (or affordability before commitment), and a vacant project.
+// Scratch admission state is discarded; the existing project record owns
+// the authoritative reservation and its own completion/release semantics.
+template<class Commit>
+inline bool admit_project(Role role,const Citizen& worker,std::uint64_t tick,
+                          Commit&& commit) noexcept {
     static_assert(noexcept(commit()),"role owner commit must be noexcept");
-    std::array<employment::Slot,1> slots{{{shelter_maintainer,{1,0},0,0,true}}};
+    const auto id=static_cast<std::uint16_t>(role);
+    const auto preference=intent(role);
+    if(preference==personality_policy::Intent::count)return false;
+    std::array<employment::Slot,1> slots{{{id,{1,0},0,0,true}}};
     const std::array<selection::Option,1> offers{{
-        {shelter_maintainer,personality_policy::Intent::maintain,{},50,true,true,false}
+        {id,preference,{},50,true,true,false}
     }};
     employment::State state{};
     unsigned initial_age=0;

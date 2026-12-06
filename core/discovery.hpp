@@ -4,6 +4,7 @@
 #include "probability.hpp"
 #ifdef PG_D1000_RESEARCH_PROBE
 #include "annual_research.hpp"
+#include "career_role_registry.hpp"
 #include <limits>
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
 #include "research_event_evidence.hpp"
@@ -726,16 +727,22 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
         if(!mortal_eligible(s,row,tech,w.tick)||
            !community_tech_open(s,row->community,tech)||!affordable(local(w,c),rules[k])) continue;
         auto& tile=local(w,c);const auto& rule=rules[k];
-        tile.wood=static_cast<std::uint16_t>(tile.wood-rule.wood);
-        tile.stone=static_cast<std::uint16_t>(tile.stone-rule.stone);
-        tile.food=static_cast<std::uint16_t>(tile.food-rule.food);
-        add_sat(s.material_wood,rule.wood);
-        add_sat(s.material_stone,rule.stone);
-        add_sat(s.material_food,rule.food);
-        auto& job=s.experiments[s.experiment_count++];
-        job={};job.tech=k;job.active=true;job.last_work_tick=w.tick;job.researcher=c.id;
-        job.community=row->community;
-        ++s.attempts;started=true;
+        // The actual experiment and paid inputs are the authoritative
+        // reservation. A rejected admission must not consume project stock.
+        const auto assign=[&]() noexcept {
+            tile.wood=static_cast<std::uint16_t>(tile.wood-rule.wood);
+            tile.stone=static_cast<std::uint16_t>(tile.stone-rule.stone);
+            tile.food=static_cast<std::uint16_t>(tile.food-rule.food);
+            add_sat(s.material_wood,rule.wood);
+            add_sat(s.material_stone,rule.stone);
+            add_sat(s.material_food,rule.food);
+            auto& job=s.experiments[s.experiment_count++];
+            job={};job.tech=k;job.active=true;job.last_work_tick=w.tick;job.researcher=c.id;
+            job.community=row->community;
+            ++s.attempts;started=true;return true;
+        };
+        if(!career::registry::admit_project(career::registry::Role::researcher,c,w.tick,assign))
+            continue;
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
         observe_research({w.tick,c.id,evidence_community(s,row->community),EventKind::started,k});
 #endif

@@ -326,19 +326,25 @@ inline Event advance(World& w,const discovery::State& research,State& s) noexcep
 #ifdef PG_LIVESTOCK_PROBE
         if(mortal&&can_resume_at(w,research,s,0,pending_slot,*mortal)) {
             auto& site=s.sites[pending_slot];
-            site.owner=0;site.stage=Stage::building;site.finished=0;site.last_work=w.tick;
-            site.builder=pending_id;
-            return {EventKind::resumed,static_cast<std::uint8_t>(kind_at(pending_slot)),site.tile,pending_id};
+            const auto assign=[&]() noexcept {
+                site.owner=0;site.stage=Stage::building;site.finished=0;site.last_work=w.tick;
+                site.builder=pending_id;return true;
+            };
+            if(career::registry::admit_project(career::registry::Role::builder,*mortal,w.tick,assign))
+                return {EventKind::resumed,static_cast<std::uint8_t>(kind_at(pending_slot)),site.tile,pending_id};
         }
 #endif
         if(mortal&&can_start_at(w,research,s,0,pending_slot,*mortal)) {
             const auto tile=location(*mortal);auto& stock=w.tiles[tile];
             const auto& bp=blueprints[kind_at(pending_slot)];
-            stock.wood=static_cast<std::uint16_t>(stock.wood-bp.wood);
-            stock.stone=static_cast<std::uint16_t>(stock.stone-bp.stone);
-            s.sites[pending_slot]={Stage::building,tile,0,0,w.tick,0,w.tick};
-            s.sites[pending_slot].builder=pending_id;
-            return {EventKind::started,static_cast<std::uint8_t>(kind_at(pending_slot)),tile,pending_id};
+            const auto assign=[&]() noexcept {
+                stock.wood=static_cast<std::uint16_t>(stock.wood-bp.wood);
+                stock.stone=static_cast<std::uint16_t>(stock.stone-bp.stone);
+                s.sites[pending_slot]={Stage::building,tile,0,0,w.tick,0,w.tick};
+                s.sites[pending_slot].builder=pending_id;return true;
+            };
+            if(career::registry::admit_project(career::registry::Role::builder,*mortal,w.tick,assign))
+                return {EventKind::started,static_cast<std::uint8_t>(kind_at(pending_slot)),tile,pending_id};
         }
     }
 #endif
