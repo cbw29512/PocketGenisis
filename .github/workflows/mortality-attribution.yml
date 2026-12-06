@@ -8,6 +8,8 @@ on:
       - 'tests/spatial_parity_test.cpp'
       - 'tests/shelter_test.cpp'
       - 'tests/reproductive_drive_test.cpp'
+      - 'tests/family_stock_access_parity_test.cpp'
+      - 'tests/deprivation_constitution_test.cpp'
       - 'tests/land_movement_test.cpp'
       - 'tests/reference_spatial_phases.hpp'
       - 'tests/natural_balance_mortality_test.cpp'
@@ -41,3 +43,9 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/reproductive_drive_test.cpp -o /tmp/pg-drive-parity
           /tmp/pg-drive-parity
+      - name: Verify shared resource and deprivation parity
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/family_stock_access_parity_test.cpp -o /tmp/pg-stock-parity
+          /tmp/pg-stock-parity
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/deprivation_constitution_test.cpp -o /tmp/pg-deprivation
+          /tmp/pg-deprivation

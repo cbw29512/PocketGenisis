@@ -42,6 +42,29 @@ inline bool accessible_stock(const World& w,const Citizen& c,bool water) noexcep
     if(resource_accessible(w,tile)&&enough(tile,w.tiles[tile]))return true;
     return find_local_resource(w,c.x,c.y,enough,std::min(resource_radius,awareness_radius(c,w.tick))).found;
 }
+// The eligibility query needs existence, not either stock's exact tile.
+// One bounded walk can establish both facts; use the same reachable search
+// and stop only when both requirements are satisfied. No world mutation.
+struct StockAccess {bool food{},water{};};
+inline StockAccess stock_access(const World& w,const Citizen& c) noexcept {
+    StockAccess result{};
+    if(c.x>=width||c.y>=height)return result;
+#ifdef PG_PORTABLE_SUPPLIES_PROBE
+    result.food=c.carried.food>=minimum_carried&&c.carried.food_until>w.tick;
+    result.water=c.carried.water>=minimum_carried;
+#endif
+    const auto inspect=[&](std::size_t,const Tile& t) noexcept {
+        result.food=result.food||t.food>=minimum_stock;
+        result.water=result.water||t.water>=minimum_stock;
+        return result.food&&result.water;
+    };
+    const auto tile=std::size_t(c.y)*width+c.x;
+    if(resource_accessible(w,tile))inspect(tile,w.tiles[tile]);
+    if(!result.food||!result.water)
+        (void)find_local_resource(w,c.x,c.y,inspect,
+                                  std::min(resource_radius,awareness_radius(c,w.tick)));
+    return result;
+}
 inline Rejection eligibility(const World& w,const Citizen& c) noexcept {
     if(c.birth_tick>w.tick||life_stage(c,w.tick)!=LifeStage::adult)return Rejection::age;
     if(c.health<minimum_health)return Rejection::health;
@@ -52,8 +75,9 @@ inline Rejection eligibility(const World& w,const Citizen& c) noexcept {
 #endif
     if(c.x>=width||c.y>=height||!resource_accessible(w,std::size_t(c.y)*width+c.x))
         return Rejection::position;
-    if(!accessible_stock(w,c,false))return Rejection::food_access;
-    if(!accessible_stock(w,c,true))return Rejection::water_access;
+    const auto stock=stock_access(w,c);
+    if(!stock.food)return Rejection::food_access;
+    if(!stock.water)return Rejection::water_access;
     return Rejection::none;
 }
 // The same land-path query is used for meeting and seeking, so a nearby

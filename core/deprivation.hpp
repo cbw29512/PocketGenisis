@@ -36,10 +36,12 @@ inline unsigned pulse(std::uint16_t& remainder,unsigned rate,unsigned threshold)
 // Need relief still requires a real existing consumption transaction.
 inline DeathCause update(Citizen& c,bool immortal,std::uint64_t tick,bool ill) noexcept {
     if(!c.health)return DeathCause::old_age;
-    const auto rate=exposure_rate(c,tick);
-    const unsigned food=c.hunger==100?pulse(c.food_exposure,rate,food_threshold):0;
-    const unsigned water=c.thirst==100?pulse(c.water_exposure,rate,water_threshold):0;
     if(c.hunger==100||c.thirst==100){
+        // The exposure rate cannot affect an unsaturated need or healing.
+        // Calculate age and constitution only for real deprivation.
+        const auto rate=exposure_rate(c,tick);
+        const unsigned food=c.hunger==100?pulse(c.food_exposure,rate,food_threshold):0;
+        const unsigned water=c.thirst==100?pulse(c.water_exposure,rate,water_threshold):0;
         c.recovery_ticks=0;
         const auto hit=injury::resolve({injury::Source::deprivation,c.health,food+water,immortal,false});
         c.health=static_cast<std::uint8_t>(hit.health_after);
