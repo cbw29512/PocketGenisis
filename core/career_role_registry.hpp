@@ -14,11 +14,6 @@ inline personality_policy::Intent intent(Role role) noexcept {
     case Role::researcher:return personality_policy::Intent::research;
     default:return personality_policy::Intent::count;
     }
-template<class Commit>
-inline bool admit_shelter_maintainer(const Citizen& worker,std::uint64_t tick,
-                                    Commit&& commit) noexcept {
-    return admit_project(Role::shelter_maintainer,worker,tick,commit);
-}
 }
 
 // Called only after the actual work owner verifies eligibility, locality,
@@ -46,5 +41,10 @@ inline bool admit_project(Role role,const Citizen& worker,std::uint64_t tick,
     return employment::admit(slots,state,worker.id,tick,worker.birth_tick,
         initial_age,ticks_per_year,worker.health!=0,true,offers,worker.personality,
         selection::no_roll,[&](employment::Entry) noexcept {return commit();});
+}
+template<class Commit>
+inline bool admit_shelter_maintainer(const Citizen& worker,std::uint64_t tick,
+                                    Commit&& commit) noexcept {
+    return admit_project(Role::shelter_maintainer,worker,tick,commit);
 }
 }
