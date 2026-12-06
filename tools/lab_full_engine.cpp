@@ -123,7 +123,11 @@ int main(int argc,char** argv) {
                 request.cadence,start,result.end_tick,result.peak,result.status,paths.first);
             run::write_atomic(paths.first/"segment.meta",segment_meta);
             run::sync_segment_contents(paths.first);
-            run::rename_synced(paths.first,paths.second);
+            // A storage-pressure boundary can end before the planned year.
+            // Publish a name matching its actual committed tick range.
+            const auto committed=result.end_tick==end?paths.second:
+                run::new_segment_paths(segments_dir,start,result.end_tick).second;
+            run::rename_synced(paths.first,committed);
             // Commit the complete new-year state before publishing any history
             // retirement segment. A pending segment must always match the
             // resident archive in the last committed checkpoint.

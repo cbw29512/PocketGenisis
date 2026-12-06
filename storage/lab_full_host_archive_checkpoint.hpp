@@ -46,7 +46,10 @@ class HostArchiveCheckpoint {
            before.history.descendants!=after.history.descendants||
            before.history.archive<after.history.archive||
            before.history.count>after.history.count||
-           after.history.next_id!=history.next_id())return false;
+           // A previously committed retirement is still valid after new
+           // births/creations extend the current index. Its own before/after
+           // cursors must agree, and both prefixes must remain verified.
+           after.history.next_id>history.next_id())return false;
         const auto retired=std::uint64_t(before.history.archive-after.history.archive);
         if(!retired||after.history.count-before.history.count!=retired||
            !history.matches_prefix(before.history.count,before.history.fingerprint,
@@ -121,6 +124,7 @@ public:
                    older.history.requested_seed!=previous.history.requested_seed||
                    older.context.tick>previous.context.tick||
                    older.history.count>previous.history.count||
+                   older.history.next_id>previous.history.next_id||
                    !history.matches_prefix(older.history.count,older.history.fingerprint,older.history.causes)||
                    (older.context.tick==previous.context.tick&&backup.bytes!=prior.bytes&&
                     !same_tick_retirement(older,previous,history)))

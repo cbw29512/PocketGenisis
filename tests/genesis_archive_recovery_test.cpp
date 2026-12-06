@@ -78,6 +78,13 @@ int main(){
               "third branch did not preserve issued IDs");
         disk.save(next,retired.history);
         auto final=disk.load(seed,cadence);
+        // Rotation after a new cohort must retain the retired, same-tick
+        // predecessor rather than reject it because the ID cursor advanced.
+        auto predecessor=disk.load_previous(seed,cadence);
+        check(predecessor.snapshot->context.tick==1&&predecessor.history.count()==20&&
+              predecessor.snapshot->state->world.next_citizen_id==43&&
+              predecessor.snapshot->state->garden.genesis_count==2,
+              "previous checkpoint lost the committed retired cohort");
         engine::YearRow row{};
         const engine::HistorySummary summary{final.history.count(),final.history.causes()};
         engine::capture_population(*final.snapshot->state,row,&summary);

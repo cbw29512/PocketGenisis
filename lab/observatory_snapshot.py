@@ -44,6 +44,8 @@ def build_snapshot(folder, world_id, revision=None):
     tick = uint(final["tick"], "tick")
     summary = metrics(final, WORLD)
     if "created" in final or "genesis_count" in final:
+        if not {"created", "genesis_count"} <= final.keys():
+            raise ValueError("Incomplete Genesis population accounting")
         summary.update(metrics(final, ("created", "genesis_count")))
     economy = metrics(final_row(folder / "world.services.csv", ECONOMY, tick),
                       ECONOMY, OPTIONAL)
