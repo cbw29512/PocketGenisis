@@ -62,14 +62,28 @@ template<class Index> inline bool valid_discovery_provenance(const integrated::S
     for(const auto& first:state.knowledge.first) {
         if(!first.founder){if(first.tick)return false;continue;}
         if(first.founder<3||!first.tick||first.tick>w.tick)return false;
-        const auto person=detail::history_person(w,index,resident,first.founder);
+        const auto person=storage::detail::history_person(w,index,resident,first.founder);
         if(!person.person||person.person->birth_tick>first.tick||
            life_stage(*person.person,first.tick)<LifeStage::adult||
            (person.dead&&person.death_tick<first.tick))return false;
     }
     return true;
 }
-template<class Index> inline bool valid(const Snapshot& snapshot,const Index& index) {
+inline bool genesis_receipt_matches([[maybe_unused]] const integrated::State& state,
+                                    [[maybe_unused]] const GenesisChronology& chronology) noexcept {
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    return chronology.generations==state.garden.genesis_count&&
+           chronology.last_id==state.garden.last_genesis_id&&
+           chronology.last_tick==state.garden.last_genesis_tick;
+#else
+    return true;
+#endif
+}
+namespace detail {
+// Common composite invariants; the caller supplies the appropriate population
+// validation for the current transaction. Never use this as a public restore API.
+template<class Index,class Validate> inline bool valid_composite(
+    const Snapshot& snapshot,const Index& index,const Validate& population) {
     if(!matches(snapshot,index))return false;
     const auto& state=*snapshot.state;const auto& h=snapshot.history;
     return snapshot.context.seed==state.world.seed&&snapshot.context.tick==state.world.tick&&
@@ -78,9 +92,14 @@ template<class Index> inline bool valid(const Snapshot& snapshot,const Index& in
         h.requested_seed==state.founding.requested_seed&&
         h.next_id==state.world.next_citizen_id&&h.descendants==state.world.descendant_count&&
         h.archive==state.world.archive_count&&valid_discovery_provenance(state,index)&&
-        integrated::valid_with_population(state,[&](const World& world){
-            return lab_biology::valid_external(world,index);
-        });
+        integrated::valid_with_population(state,population);
+}
+}
+template<class Index> inline bool valid(const Snapshot& snapshot,const Index& index) {
+    GenesisChronology chronology{};
+    return detail::valid_composite(snapshot,index,[&](const World& world){
+        return lab_biology::valid_external(world,index,&chronology);
+    })&&genesis_receipt_matches(*snapshot.state,chronology);
 }
 inline Header inspect(const Bytes& bytes) {
     if(bytes.size()<169||bytes.size()>lab_full_checkpoint::limit)

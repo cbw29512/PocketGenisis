@@ -78,8 +78,8 @@ template<class Index> inline bool valid_external(const World& world,const Index&
        world.supplies.external_dead_water!=history.dead_water())return false;
 #endif
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
-    // The new profile is not yet enabled in the runner. Until a bounded
-    // generation ledger is qualified, enforce the full chronology on both
+    // Until a bounded generation ledger is qualified, enforce the full
+    // chronology on both
     // direct encode and decode, not only the outer checkpoint restore.
     return valid_history_view(world,history,summary)&&portable::valid_ledger(world);
 #else
@@ -136,7 +136,8 @@ inline std::unique_ptr<World> decode(const Bytes& bytes,std::uint64_t seed,std::
     return world;
 }
 template<class Index> inline std::unique_ptr<World> decode_external(
-    const Bytes& bytes,std::uint64_t seed,std::uint64_t tick,const Index& history) {
+    const Bytes& bytes,std::uint64_t seed,std::uint64_t tick,const Index& history,
+    GenesisChronology* summary=nullptr) {
     const auto payload=checked_payload(bytes);
     Reader in{payload,0,payload.size()};read_header(in);
     auto world=std::make_unique<World>();world_fields(in,*world);
@@ -145,7 +146,7 @@ template<class Index> inline std::unique_ptr<World> decode_external(
     world->supplies.external_dead_water=history.dead_water();
 #endif
     if(in.pos!=payload.size()||world->seed!=seed||world->tick!=tick||
-       !valid_external(*world,history))
+       !valid_external(*world,history,summary))
         throw std::runtime_error("invalid biological component payload or external identity");
     return world;
 }

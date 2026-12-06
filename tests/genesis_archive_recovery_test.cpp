@@ -85,6 +85,9 @@ int main(){
               row.genesis_count==3,"lifetime population accounting failed");
         // A forged but locally plausible receipt cannot survive full encode.
         --final.snapshot->state->garden.genesis_count;
+        check(!cp::valid(*final.snapshot,final.history),"public snapshot validator accepted forged receipt");
+        auto forged=std::make_unique<integrated::Simulation>();
+        check(!cp::install(*forged,*final.snapshot,final.history),"restore accepted forged receipt");
         bool refused=false;
         try{(void)cp::encode(*final.snapshot->state,final.history);}
         catch(const std::runtime_error&){refused=true;}
