@@ -66,5 +66,6 @@ if [[ "$arm" == F ]]; then
 fi
 python3 lab/audit_career_positions.py "$root" --through-tick "$through" >"$out/career-position-audit.json"
 python3 lab/audit_economic_work.py "$root" --through-tick "$through" >"$out/economic-work-audit.json"
+python3 lab/audit_career_time.py "$root" --through-tick "$through" >"$out/career-time-audit.json"
 python3 lab/summarize_qualification.py "$root" "$arm" "$out" "$years" >"$out/summary.json"
 cat "$out/summary.json"

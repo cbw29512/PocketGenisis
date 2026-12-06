@@ -20,6 +20,8 @@ on:
       - 'tools/lab_career_position_evidence.hpp'
       - 'lab/audit_career_positions.py'
       - 'lab/audit_economic_work.py'
+      - 'lab/audit_career_time.py'
+      - 'lab/test_audit_career_time.py'
       - 'lab/test_audit_economic_work.py'
       - 'lab/test_audit_career_positions.py'
       - 'core/career_role_registry.hpp'
@@ -59,6 +61,7 @@ jobs:
         run: |
           python3 -m unittest discover -s lab -p test_audit_career_positions.py
           python3 -m unittest discover -s lab -p test_audit_economic_work.py
+          python3 -m unittest discover -s lab -p test_audit_career_time.py
           python3 -m unittest discover -s lab -p test_audit_spectrum_prefix.py
           python3 -m unittest discover -s lab -p test_observatory_statistic_coverage.py
       - name: Run fresh 25-year simulation and verify checkpoint/evidence
