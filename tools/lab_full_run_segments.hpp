@@ -33,7 +33,8 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
             throw std::runtime_error("evidence segment belongs to another experiment");
         const auto status_value=m.find("status");
         if(status_value==m.end()||(status_value->second!="year"&&
-           status_value->second!="complete"&&status_value->second!="capacity_stop"))
+           status_value->second!="complete"&&status_value->second!="capacity_stop"&&
+           status_value->second!="archive_boundary"))
             throw std::runtime_error("invalid evidence segment status");
         if(m.at("metrics_scope")!="segment")
             throw std::runtime_error("evidence segment metrics scope mismatch");

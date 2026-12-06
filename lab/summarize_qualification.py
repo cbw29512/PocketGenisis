@@ -37,7 +37,11 @@ def summarize(root, arm, out):
             raise ValueError("population identity conservation failed")
         if sum(int(row[k]) for k in CAUSES) != int(row["deaths"]):
             raise ValueError("death causes do not reconcile")
-        rows.append(row)
+        # Storage-pressure boundaries may split a year without advancing
+        # the calendar. Every boundary reconciles, but annual charts do not
+        # count a partial checkpoint as an extra year.
+        if end % int(info["ticks_per_year"]) == 0:
+            rows.append(row)
     if previous != tick or len(rows) != 25:
         raise ValueError("missing 25-year checkpoints")
     last = rows[-1]
