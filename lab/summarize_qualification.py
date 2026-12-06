@@ -70,16 +70,21 @@ def summarize(root, arm, out, years=25):
               "annual_population": [int(row["living"]) for row in rows]}
     result.update({key: int(last[key]) for key in ("living", "peak", "births", "deaths",
                     "discoveries", "annual_attempts", "annual_advances", *CAUSES)})
-    if arm == "E":
+    if arm in ("E", "F"):
         if created != int(last["created"]) or created != 20 * int(last["genesis_count"]) or founders:
             raise ValueError("Genesis accounting mismatch")
         result.update(created=created, genesis_count=int(last["genesis_count"]))
-    if arm in ("D", "E"):
+    if arm in ("D", "E", "F"):
         audit = json.loads((out / "personality-audit.json").read_text())
         if audit["mortal_identities"] != result["births"] + created or audit.get("created", 0) != created or audit["living_mortals"]+2 != result["living"]:
             raise ValueError("personality audit totals disagree with simulation")
         result["personality_audit"] = audit
         result["natural_experience_coverage"] = "nonempty" if audit["receipts"] else "no_events_observed"
+    if arm == "F":
+        spectrum = json.loads((out / "spectrum-audit.json").read_text())
+        if spectrum["checkpoint_tick"] != tick or spectrum["events"] != years:
+            raise ValueError("spectrum history does not cover qualification horizon")
+        result["spectrum_audit"] = spectrum
     # Preserve every measured annual field for calibration; do not invent
     # rates or merge cumulative counters from different seeds.
     with (out / "annual-statistics.csv").open("x", newline="", encoding="utf-8") as stream:

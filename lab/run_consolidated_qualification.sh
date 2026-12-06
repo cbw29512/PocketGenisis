@@ -2,7 +2,7 @@
 set -euo pipefail
 # Run only fresh, disposable experiments, never point this at a live world.
 seed=${1:?seed required}
-arm=${2:?arm A/B/C/D/E required}
+arm=${2:?arm A/B/C/D/E/F required}
 out=${3:?fresh output directory required}
 years=${4:-25}
 [[ "$years" == 25 || "$years" == 100 ]] || { echo "supported qualification horizons: 25 or 100 years" >&2; exit 1; }
@@ -19,11 +19,15 @@ case "$arm" in
     C) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT) ;;
     D) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT
               -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) ;;
-    E) flags+=(-DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT
+    E|F) flags+=(-DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT
               -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
               -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) ;;
     *) echo "invalid arm" >&2; exit 1 ;;
 esac
+# Arm F changes only the annual event policy relative to Arm E.
+if [[ "$arm" == F ]]; then
+    flags+=(-DPG_LAB_SPECTRUM_EXPERIMENT)
+fi
 revision=$(git rev-parse HEAD)
 printf '%s\n' "$revision" >"$out/source-revision.txt"
 printf '%s\n' "${flags[@]}" >"$out/flags.txt"
@@ -37,7 +41,7 @@ run(){
     "$binary" --seed "$seed" --cadence 43200 --output "$out/run" "$@" \
         >>"$out/status.jsonl" 2>>"$out/engine.log"
 }
-if [[ "$arm" == D || "$arm" == E ]]; then
+if [[ "$arm" == D || "$arm" == E || "$arm" == F ]]; then
     run --years "$split"
     run --resume --years "$years"
 else
@@ -46,8 +50,11 @@ fi
 # A no-op reopen validates the committed manifest prefix and checkpoint.
 run --resume --years "$years"
 root="$out/run/seed-$seed"
-if [[ "$arm" == D || "$arm" == E ]]; then
+if [[ "$arm" == D || "$arm" == E || "$arm" == F ]]; then
     python3 lab/audit_personality_prefix.py "$root" --through-tick "$through" >"$out/personality-audit.json"
+fi
+if [[ "$arm" == F ]]; then
+    python3 lab/audit_spectrum_prefix.py "$root" "$through" >"$out/spectrum-audit.json"
 fi
 python3 lab/summarize_qualification.py "$root" "$arm" "$out" "$years" >"$out/summary.json"
 cat "$out/summary.json"
