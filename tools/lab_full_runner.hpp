@@ -4,6 +4,7 @@
 #include "lab_full_food_watch.hpp"
 #include "lab_full_statistics.hpp"
 #include "lab_evidence.hpp"
+#include "lab_full_lifetime_evidence.hpp"
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
 #include "lab_material_evidence.hpp"
 #endif
@@ -26,9 +27,9 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         const storage::lab_full_history::DiskIndex& history,
         const storage::ReplayLineage& lineage,std::uint64_t requested_seed,
         std::uint64_t cadence,std::uint64_t segment_end,std::uint64_t experiment_target,
-        std::uint64_t peak,const std::filesystem::path& directory) {
+        std::uint64_t peak,const std::filesystem::path& directory,LifetimeEvidence& lifetime) {
     const auto prefix=(directory/("seed-"+std::to_string(requested_seed))).string();
-    Evidence evidence(prefix,sim.state(),"natural");
+    Evidence evidence(prefix,sim.state(),"natural",&lifetime.names,&lifetime.completed);
     std::ofstream csv(prefix+".years.csv"),json(prefix+".years.json"),research(prefix+".research.csv");
     for(auto* out:{&csv,&json,&research})out->exceptions(std::ios::badbit|std::ios::failbit);
     write_csv_header(csv);write_research_header(research);

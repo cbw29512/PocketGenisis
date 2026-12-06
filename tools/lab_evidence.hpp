@@ -70,7 +70,9 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 class Evidence {
     std::ofstream people_,events_,land_,services_,hall_;
     BuildingEvidence building_evidence_;
-    identity::Registry names_;
+    identity::Registry local_names_;
+    identity::Registry& names_;
+    hall::Record* lifetime_completed_{};
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     std::ofstream falls_;
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
@@ -180,9 +182,12 @@ class Evidence {
         out<<'\n';
     }
 public:
-    Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
+    Evidence(const std::string& prefix,const integrated::State& s,const std::string& site,
+             identity::Registry* lifetime_names=nullptr,hall::Record* lifetime_completed=nullptr):
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
-        services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),building_evidence_(prefix,s),names_(s.world.seed),regional_(prefix),ecology_(prefix)
+        services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),building_evidence_(prefix,s),local_names_(s.world.seed),
+        names_(lifetime_names?*lifetime_names:local_names_),lifetime_completed_(lifetime_completed),
+        regional_(prefix),ecology_(prefix)
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
         ,personality_events_(prefix)
 #endif
@@ -213,7 +218,12 @@ public:
 #endif
 #endif
 #endif
-        names_.rebuild(s.world);
+        if(bool(lifetime_names)!=bool(lifetime_completed))
+            throw std::runtime_error("incomplete lifetime evidence owner");
+        if(lifetime_names){
+            if(!names_.covers(s.world.seed,s.world.next_citizen_id))
+                throw std::runtime_error("lifetime identity cursor mismatch");
+        }else names_.rebuild(s.world);
         next_id_=s.world.next_citizen_id;deaths_=s.world.archive_count;
         for(auto* f:{&people_,&events_,&land_,&services_,&hall_})f->exceptions(std::ios::badbit|std::ios::failbit);
         people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance";
@@ -345,6 +355,7 @@ public:
         for(std::size_t i=deaths_;i<w.archive_count;++i){
             const auto& d=w.archive[i];
             person(people_,s,d.citizen,"death",unsigned(d.cause));
+            if(lifetime_completed_)hall::consider(*lifetime_completed_,d.citizen,d.death_tick);
         }
         next_id_=w.next_citizen_id;deaths_=w.archive_count;
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
@@ -381,7 +392,8 @@ public:
         building_evidence_.step(sim);
     }
     void snapshot(const integrated::State& s){
-        hall::snapshot(hall_,s.world,s.knowledge,names_);hall_.flush();
+        hall::snapshot(hall_,s.world,s.knowledge,names_,
+                       lifetime_completed_?*lifetime_completed_:hall::Record{});hall_.flush();
         building_evidence_.snapshot(s);
         regional_.sample(s);
         ecology_.sample(s);
