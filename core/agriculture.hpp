@@ -170,7 +170,7 @@ inline career::registry::Role role_for_task(Task action) noexcept {
 }
 namespace detail {
 inline Task commit_work(World& w,[[maybe_unused]] const discovery::State& knowledge,
-        const construction::State& sites,State& s,Citizen& c,unsigned slot,Task action) noexcept {
+        const construction::State& sites,State& s,[[maybe_unused]] Citizen& c,unsigned slot,Task action) noexcept {
     auto& stock=w.tiles[sites.sites[slot].tile];
 #ifdef PG_LAB_FARM_WORK_EVIDENCE
     const unsigned before_food=stock.food,before_water=stock.water,before_stage=s.stage;

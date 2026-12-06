@@ -22,7 +22,10 @@ inline constexpr std::size_t surface_bytes=3+std::size_t(width)*height*3;
 inline constexpr std::uint16_t version=1;
 inline constexpr std::size_t surface_bytes=0;
 #endif
-#if defined(PG_LAB_FAMILY_WINDOW_EXPERIMENT)
+#if defined(PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT)
+// Reject component-only cross-treatment restores as well as full saves.
+inline constexpr std::uint16_t rules=200+family_rules::version;
+#elif defined(PG_LAB_FAMILY_WINDOW_EXPERIMENT)
 inline constexpr std::uint16_t rules=100+family_rules::version;
 #elif defined(PG_LAB_PRIMITIVE_MORTALITY)
 inline constexpr std::uint16_t rules=2;
