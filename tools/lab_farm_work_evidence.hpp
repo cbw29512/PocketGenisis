@@ -38,7 +38,7 @@ public:
     explicit FarmWorkEvidence(const std::string& prefix):out_(prefix+".farm-work.csv"){
         if(farm_work::sink)throw std::runtime_error("farm work observer already installed");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
-        out_<<"tick,actor_id,learner_id,site_slot,tile,task,stage_before,stage_after,food_before,food_after,water_before,water_after\n";
+        out_<<"tick,actor_id,learner_id,site_slot,tile,task,stage_before,stage_after,food_before,food_after,water_before,water_after,community_id,retained_level,actor_knows,lesson_mask,role_id\n";
         farm_work::context=this;farm_work::sink=collect;
     }
     FarmWorkEvidence(const FarmWorkEvidence&)=delete;
@@ -51,11 +51,16 @@ public:
             if(!r.actor_id||r.actor_id==r.learner_id||(r.learner_id&&r.learner_id<3)||
                r.site_slot>=construction::site_count||
                construction::kind_at(r.site_slot)!=construction::field||
-               r.tile>=std::size_t(width)*height||r.stage_before>4||r.stage_after>4)
+               r.tile>=std::size_t(width)*height||r.stage_before>4||r.stage_after>4||
+               r.retained_level>5||r.lesson_mask>7||
+               (r.retained_level&&!r.community)||
+               (r.actor_id>=3&&r.role_id!=static_cast<unsigned>(agriculture::role_for_task(static_cast<agriculture::Task>(r.task))))||
+               (r.actor_id<3&&r.role_id))
                 throw std::runtime_error("invalid farm work receipt");
             out_<<r.tick<<','<<r.actor_id<<','<<r.learner_id<<','<<r.site_slot<<','<<r.tile<<','
                 <<task_name(r.task)<<','<<r.stage_before<<','<<r.stage_after<<','<<r.food_before
-                <<','<<r.food_after<<','<<r.water_before<<','<<r.water_after<<'\n';
+                <<','<<r.food_after<<','<<r.water_before<<','<<r.water_after<<','<<r.community<<','<<r.retained_level
+                <<','<<(r.actor_knows?1:0)<<','<<r.lesson_mask<<','<<r.role_id<<'\n';
         }
         count_=0;
     }

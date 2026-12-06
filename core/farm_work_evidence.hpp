@@ -8,6 +8,10 @@ struct Receipt {
     std::uint64_t tick{},actor_id{},learner_id{};
     unsigned site_slot{},tile{},task{},stage_before{},stage_after{};
     unsigned food_before{},food_after{},water_before{},water_after{};
+    std::uint64_t community{};
+    unsigned retained_level{};
+    bool actor_knows{};
+    unsigned lesson_mask{},role_id{};
 };
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;
