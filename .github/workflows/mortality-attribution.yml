@@ -1,0 +1,21 @@
+name: Mortality attribution
+on:
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'tests/mortality_attribution_test.cpp'
+      - 'tests/natural_balance_mortality_test.cpp'
+      - '.github/workflows/mortality-attribution.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run mortality regression
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/mortality_attribution_test.cpp -o /tmp/pg-attribution
+          /tmp/pg-attribution
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/natural_balance_mortality_test.cpp -o /tmp/pg-longevity
+          /tmp/pg-longevity

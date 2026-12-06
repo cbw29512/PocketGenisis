@@ -66,9 +66,10 @@ inline bool step_world_observed(World& w,Production& produced,const Validate& va
     produced={};
     if(!step_survival_checked(w,validate,work,reserve_food,protect_watchers,sanctuary)) return false;
     observe(TickPhase::survival);
-    advance_diseases(w,protect_watchers);
+    DiseaseFatalities disease_fatalities;
+    advance_diseases(w,protect_watchers,&disease_fatalities);
     observe(TickPhase::disease);
-    update_mortality(w,recovery,old_age,protect_watchers);
+    if(!update_mortality(w,recovery,old_age,protect_watchers,&disease_fatalities)) return false;
     observe(TickPhase::mortality);
     update_lifecycle(w,admit,protect_watchers);
     observe(TickPhase::lifecycle);

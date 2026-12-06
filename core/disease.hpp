@@ -8,6 +8,7 @@
 #include "annual_world_policy.hpp"
 #endif
 #include <algorithm>
+#include <bitset>
 #include <cstdlib>
 
 namespace genesis {
@@ -96,7 +97,12 @@ inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
 #endif
     return success;
 }
-inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
+// Transient per-tick proof indexed by stable live slot; never persisted.
+// Only the authoritative disease damage transaction may mark a fatality.
+using DiseaseFatalities = std::bitset<descendant_capacity>;
+inline void advance_diseases(World& w,bool protect_watchers=false,
+                             DiseaseFatalities* fatalities=nullptr) noexcept {
+    if(fatalities) fatalities->reset();
     if(w.tick%60) return;
     const auto n=w.descendant_count+2;
     // Snapshot every strain and the alive population before any damage or
@@ -136,6 +142,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
                 c.health=static_cast<std::uint8_t>(hit.health_after);
                 // Preserve infection provenance at a fatal pulse.
                 if(!c.health) {
+                    if(fatalities&&i>=2) fatalities->set(i-2);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                     observe_disease(w,c,k,DiseaseEventKind::fatal);
 #endif
