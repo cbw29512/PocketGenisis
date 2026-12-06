@@ -31,8 +31,8 @@ def run(root, through):
         raise ValueError("negative checkpoint tick")
     seed = int(info["requested_seed"])
     genesis = "genesis_policy_version" in info
-    if genesis and (info["genesis_policy_version"], info["genesis_cohort_size"],
-                    info["genesis_initial_age"]) != ("7", "20", "18"):
+    if genesis and (info["genesis_policy_version"] not in ("7", "8") or
+                    (info["genesis_cohort_size"], info["genesis_initial_age"]) != ("20", "18")):
         raise ValueError("unsupported Genesis policy")
     audit = Audit(int(info["accepted_seed"]), genesis=genesis)
     segments = []

@@ -220,6 +220,18 @@ inline bool valid_origin([[maybe_unused]] const Citizen& c) noexcept {
 inline bool valid_arrival(const Citizen& c,std::uint64_t tick) noexcept {
     return c.birth_tick<=tick&&(c.birth_tick!=0||founder_created(c));
 }
+// Exact age for historical longevity displays. Preserve the actual arrival
+// tick for event chronology, and saturate only at the integer boundary.
+inline std::uint64_t biological_age_ticks(const Citizen& c,std::uint64_t tick) noexcept {
+    if(tick<c.birth_tick)return 0;
+    const auto elapsed=tick-c.birth_tick;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    const auto offset=std::uint64_t(c.initial_age_years)*ticks_per_year;
+    return elapsed>UINT64_MAX-offset?UINT64_MAX:elapsed+offset;
+#else
+    return elapsed;
+#endif
+}
 inline std::uint64_t biological_age_years(const Citizen& c,std::uint64_t tick) noexcept {
     if(tick<c.birth_tick)return 0;
     const auto elapsed=(tick-c.birth_tick)/ticks_per_year;

@@ -5,7 +5,7 @@
 #if defined(PG_LAB_HIGHER_FERTILITY_EXPERIMENT) && !defined(PG_LAB_FAMILY_WINDOW_EXPERIMENT)
 #error "Higher fertility requires the isolated family window"
 #endif
-#include "age_fertility.hpp"
+#include "citizen_fertility.hpp"
 #include "parent_tiles.hpp"
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
 #if !defined(PG_LAB_PRIMITIVE_MORTALITY) || defined(ARDUINO) || defined(ESP_PLATFORM)
@@ -59,8 +59,7 @@ inline bool window_open(std::uint64_t seed,const Citizen& c,std::uint64_t tick) 
 struct Odds {unsigned base{},fertility{},effective{};};
 inline Odds odds(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept {
     const auto fertility=age_fertility::pair(
-        (a.id==1||a.id==2)?age_fertility::scale:age_fertility::relative(biological_age_years(a,tick)),
-        (b.id==1||b.id==2)?age_fertility::scale:age_fertility::relative(biological_age_years(b,tick)));
+        age_fertility::for_citizen(a,tick),age_fertility::for_citizen(b,tick));
     // Keep the existing motivation curve when that profile is enabled.
     // A single d1000 draw combines local conditions and age, without
     // a second fertility draw. The midpoint is the 250-face baseline.

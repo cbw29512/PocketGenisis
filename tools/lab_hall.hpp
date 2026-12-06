@@ -7,7 +7,7 @@ inline constexpr const char* header="snapshot_tick,category,pixel_id,name_v1,eve
 struct Record {std::uint64_t id{},age{},tick{};};
 inline void consider(Record& best,const Citizen& c,std::uint64_t tick) noexcept {
     if(c.id<=2||tick<c.birth_tick)return;
-    const auto age=tick-c.birth_tick;
+    const auto age=biological_age_ticks(c,tick);
     if(!best.id||age>best.age||(age==best.age&&c.id<best.id))best={c.id,age,tick};
 }
 inline void snapshot(std::ostream& out,const World& w,const discovery::State& research,
