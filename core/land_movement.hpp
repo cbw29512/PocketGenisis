@@ -62,6 +62,15 @@ inline bool move_toward(const World& world,Citizen& citizen,int target_x,int tar
     if(start==goal)return false;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(world.surface_rules!=0){
+    // A legal adjacent destination is the unique length-one shortest path.
+    // The admission checks above already verified both endpoints and Eden.
+    // Skip BFS and scratch writes without changing any selected step.
+    if(std::abs(start_x-target_x)+std::abs(start_y-target_y)==1){
+        citizen.x=static_cast<std::uint16_t>(target_x);
+        citizen.y=static_cast<std::uint16_t>(target_y);
+        citizen.action=Action::move;
+        return true;
+    }
     constexpr int radius=12;
     constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
     auto& queue=world.surface_queue;

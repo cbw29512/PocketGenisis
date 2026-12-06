@@ -6,6 +6,8 @@ on:
       - 'tests/mortality_attribution_test.cpp'
       - 'tests/care_selection_parity_test.cpp'
       - 'tests/spatial_parity_test.cpp'
+      - 'tests/shelter_test.cpp'
+      - 'tests/land_movement_test.cpp'
       - 'tests/reference_spatial_phases.hpp'
       - 'tests/natural_balance_mortality_test.cpp'
       - '.github/workflows/mortality-attribution.yml'
@@ -28,3 +30,9 @@ jobs:
           /tmp/pg-care-parity
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/spatial_parity_test.cpp -o /tmp/pg-spatial-parity
           /tmp/pg-spatial-parity
+      - name: Verify shelter and physical movement regressions
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/shelter_test.cpp -o /tmp/pg-shelter
+          /tmp/pg-shelter
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -DPG_PHYSICAL_SURFACE_PROBE -Icore tests/land_movement_test.cpp -o /tmp/pg-movement
+          /tmp/pg-movement
