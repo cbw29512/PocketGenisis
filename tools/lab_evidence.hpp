@@ -96,6 +96,24 @@ class Evidence {
     AnimalHarvestEvidence harvest_evidence_;
 #endif
     std::size_t deaths_{};
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    std::ofstream genesis_events_;
+    std::uint64_t genesis_seen_{};
+    void genesis_event(const integrated::State& s){
+        const auto& g=s.garden;const auto& w=s.world;
+        if(g.genesis_count!=genesis_seen_+1||g.last_genesis_tick!=w.tick||
+           g.last_genesis_id<3||w.next_citizen_id-g.last_genesis_id!=genesis_cohort_size)
+            throw std::runtime_error("inconsistent Genesis event receipt");
+        for(unsigned i=0;i<genesis_cohort_size;++i){
+            const auto* c=live_citizen(w,g.last_genesis_id+i);
+            if(!c||!founder_created(*c)||c->genesis_generation_id!=g.last_genesis_id||c->birth_tick!=w.tick)
+                throw std::runtime_error("missing created mortal in Genesis receipt");
+        }
+        genesis_events_<<w.tick<<','<<g.last_genesis_id<<','<<g.genesis_count<<','
+                       <<genesis_cohort_size<<','<<(w.tick?"extinction_recovery":"initial_genesis")<<'\n';
+        genesis_events_.flush();genesis_seen_=g.genesis_count;
+    }
+#endif
     std::uint64_t next_id_{3};
     void person(std::ostream& out,const integrated::State& s,const Citizen& c,
                        const char* kind,unsigned cause=0){
@@ -155,7 +173,11 @@ class Evidence {
         const auto xp=skills::experience(c.skills,skills::Id::gathering);
         out<<','<<xp<<','<<skills::level(xp);
         #endif
-        out<<','<<names_.display(c.id)<<','<<names_.get(c.id).namesake<<'\n';
+        out<<','<<names_.display(c.id)<<','<<names_.get(c.id).namesake;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        out<<','<<c.genesis_generation_id<<','<<unsigned(c.initial_age_years);
+#endif
+        out<<'\n';
     }
 public:
     Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
@@ -237,7 +259,15 @@ public:
 #ifdef PG_SKILLS_PROBE
         people_<<",gathering_xp,gathering_level";
 #endif
-        people_<<",name_v1,namesake_parent_id\n";
+        people_<<",name_v1,namesake_parent_id";
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        people_<<",genesis_generation_id,initial_age_years";
+        genesis_events_.open(prefix+".genesis-events.csv");
+        genesis_events_.exceptions(std::ios::badbit|std::ios::failbit);
+        genesis_events_<<"tick,generation_id,generation_number,created,reason\n";
+        genesis_seen_=s.world.tick?s.garden.genesis_count:0;
+#endif
+        people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
         hall_<<hall::header;
         services_<<"tick,completed_sites,huts,fields,cooked_meals,cooking_fuel,cooking_relief,shelter_extra_health,stored_food,food_deposited,food_withdrawn,food_spoiled,care_withdrawals,crop_harvests,crop_food,crop_water,crop_distributed,irrigation_water,managed_animals,livestock_meat,fodder_balance,manure_applied";
@@ -269,6 +299,13 @@ public:
         land_.flush();
         std::cerr<<"LAB_GEOGRAPHY site="<<site<<" map_hash="<<terrain_probe::fingerprint(s.terrain)
                  <<" spawn_a="<<s.founding.report.spawn_a<<" spawn_b="<<s.founding.report.spawn_b<<'\n';
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        if(!s.world.tick){
+            genesis_event(s);
+            for(std::size_t i=0;i<s.world.descendant_count;++i)
+                person(people_,s,s.world.descendants[i],"creation");
+        }
+#endif
         snapshot(s);
     }
     void step(const integrated::Simulation& sim){
@@ -288,11 +325,14 @@ public:
         harvest_evidence_.drain();
 #endif
         const auto& s=sim.state();const auto& w=s.world;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        if(s.garden.genesis_count!=genesis_seen_)genesis_event(s);
+#endif
         // Every new identity receives a birth record or a fatal-birth death
         // record even if no periodic sample occurs during its lifetime.
         for(auto id=next_id_;id<w.next_citizen_id;++id){
             if(const auto* c=live_citizen(w,id)){
-                names_.add(*c);person(people_,s,*c,"birth");
+                names_.add(*c);person(people_,s,*c,founder_created(*c)?"creation":"birth");
             }else{
                 // Fatal births still have a real identity in the new death records.
                 const Citizen* dead=nullptr;
@@ -384,6 +424,9 @@ public:
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        genesis_events_.flush();
+#endif
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
         personality_events_.flush();
 #endif

@@ -50,6 +50,11 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         if(!fs::is_regular_file(fs::symlink_status(experience_file))||!fs::file_size(experience_file))
             throw std::runtime_error("missing required personality experience evidence");
 #endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        const auto genesis_file=path/("seed-"+std::to_string(seed)+".genesis-events.csv");
+        if(!fs::is_regular_file(fs::symlink_status(genesis_file))||!fs::file_size(genesis_file))
+            throw std::runtime_error("missing required Genesis evidence");
+#endif
         ledger.committed.push_back(s);ledger.peak=std::max(ledger.peak,s.peak);
     }
     std::sort(ledger.committed.begin(),ledger.committed.end(),

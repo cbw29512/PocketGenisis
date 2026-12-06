@@ -1,5 +1,5 @@
-#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
-#error "Genesis origin is codec qualification only; atomic cohort/evidence integration is pending"
+#if defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT) && defined(PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT)
+#error "Combined Genesis/personality evidence replay requires qualification"
 #endif
 #include "lab_full_engine_cli.hpp"
 #include "lab_spectrum_catalog.hpp"

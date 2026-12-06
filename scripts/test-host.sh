@@ -76,5 +76,12 @@ bash lab/test_full_engine_resume.sh "$build_dir/lab-thermal"
 bash lab/test_full_engine_resume.sh "$build_dir/lab-personality"
 bash lab/test_personality_segment_resume.sh "$build_dir/lab-personality"
 
+# Qualify the actual Genesis full-engine runner with the existing normal-cadence replay.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-genesis"
+bash lab/test_full_engine_year_resume.sh "$build_dir/lab-genesis"
+bash lab/test_genesis_segment_resume.sh "$build_dir/lab-genesis"
+
 # Validate the read-only experimental observatory export and building history.
 python3 -m unittest discover -s lab -p 'test_observatory*.py'
