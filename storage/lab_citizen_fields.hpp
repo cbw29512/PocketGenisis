@@ -34,6 +34,10 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     for(auto& skill:c.skills){
         io.field(skill.id);io.field(skill.xp);io.field(skill.remainder);
     }
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    for(auto& count:c.career_time.ticks)io.field(count);
+    io.field(c.career_time.last_tick);
+#endif
     io.field(c.hunger);io.field(c.thirst);
     io.field(c.remembered.food);io.field(c.remembered.water);
     io.field(c.carried.food_until);io.field(c.carried.food);io.field(c.carried.water);
@@ -61,6 +65,9 @@ inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
 #endif
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     +8
+#endif
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    +career::work_time::wire_bytes
 #endif
     ;
 }

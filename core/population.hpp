@@ -26,6 +26,9 @@
 namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
     if(!valid_origin(c))return false;
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    if(!valid_career_time(c,c.career_time.last_tick))return false;
+#endif
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     if(c.last_conception_tick&&(c.id<3||c.last_conception_tick<c.birth_tick||
        biological_age_years(c,c.last_conception_tick)<18||c.last_conception_tick%600))return false;

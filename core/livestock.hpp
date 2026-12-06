@@ -177,7 +177,7 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
         return completed!=Task::none;
     };
 #ifdef PG_D1000_RESEARCH_PROBE
-    if(c.id>=3)return career::registry::admit_project(career::registry::Role::livestock_handler,c,w.tick,apply)?
+    if(c.id>=3)return career::registry::admit_paid_task(career::registry::Role::livestock_handler,c,w.tick,apply)?
         completed:Task::none;
 #endif
     return apply()?completed:Task::none;

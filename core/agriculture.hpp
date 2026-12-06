@@ -272,7 +272,7 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
             completed=detail::commit_work(w,knowledge,sites,s,c,slot,action);
             return completed!=Task::none;
         };
-        return career::registry::admit_project(role_for_task(action),c,w.tick,apply)?
+        return career::registry::admit_paid_task(role_for_task(action),c,w.tick,apply)?
             completed:Task::none;
     }
 #endif
