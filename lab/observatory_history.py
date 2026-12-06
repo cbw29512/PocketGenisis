@@ -4,7 +4,7 @@ import json
 import logging
 from pathlib import Path
 
-from observatory_evidence import DEATH_CAUSES
+from observatory_evidence import DEATH_CAUSES, biological_age_ticks
 from observatory_snapshot import build_snapshot
 
 LOG = logging.getLogger(__name__)
@@ -22,7 +22,8 @@ def lifetime(snapshot, ident):
         "world_id": snapshot["manifest"]["world_id"],
         "history_through_tick": end,
         "pixel": p,
-        "age_ticks_at_death_or_snapshot": (end if death is None else death) - p["birth_tick"],
+        "age_ticks_at_death_or_snapshot": biological_age_ticks(
+            p, end if death is None else death, snapshot["manifest"].get("ticks_per_year", 43200)),
         "death_cause_name": DEATH_CAUSES[p["death_cause"]] if death is not None else None,
         "children": sorted((q["pixel_id"] for q in people.values()
                             if p["pixel_id"] in q["parent_ids"]), key=int),
