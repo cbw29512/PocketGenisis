@@ -5,7 +5,6 @@ import logging
 from collections import Counter
 from pathlib import Path
 
-from demographic_cohorts import AGES
 from disease_segment_statistics import summarize
 from observatory_evidence import DEATH_CAUSES, final_row, rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
@@ -14,7 +13,7 @@ from report_demographics import survival
 LOG = logging.getLogger(__name__)
 
 
-def individual_records(segments, prefix, year):
+def individual_records(segments, prefix):
     people = {}
     for start, end, folder in segments:
         for row in rows(folder / f"{prefix}.pixels.csv",
@@ -63,7 +62,7 @@ def run(root, through):
     if not year:
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
-    people = individual_records(segments, prefix, year)
+    people = individual_records(segments, prefix)
     last = final_row(segments[-1][2] / f"{prefix}.years.csv",
                      ("living", "births", "created", "deaths", *DEATH_CAUSES.values()), through)
     live = [p for p in people if not p["dead"]]
@@ -91,7 +90,9 @@ def run(root, through):
                 source_revision=info["source_revision"], requested_seed=info["requested_seed"],
                 **observed, live_births=len(births), fatal_deliveries=len(fatal),
                 birth_cohort_survival=survival(births, through, year),
-                fixed_birth_cohort_to_15=survival(eligible, through, year),
+                fixed_birth_cohort_to_15={age: row for age, row in
+                                         survival(eligible, through, year).items()
+                                         if int(age) <= 15},
                 deaths_by_biological_age=dict(age_deaths),
                 mortal_person_years=sum(p["last"]-p["birth"] for p in people)/year,
                 disease_evidence=summarize(segments, prefix, causes["disease"]),

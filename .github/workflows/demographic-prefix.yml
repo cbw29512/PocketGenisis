@@ -8,6 +8,7 @@ on:
       - 'lab/observatory_segment_prefix.py'
       - 'lab/observatory_evidence.py'
       - 'lab/report_demographics.py'
+      - 'lab/run_consolidated_qualification.sh'
       - '.github/workflows/demographic-prefix.yml'
 permissions:
   contents: read

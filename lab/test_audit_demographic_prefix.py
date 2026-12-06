@@ -57,6 +57,9 @@ class DemographicPrefixTest(unittest.TestCase):
         self.assertEqual(result["birth_cohort_survival"]["1"]["eligible_births"], 1)
         self.assertEqual(result["birth_cohort_survival"]["1"]["reached_age"], 0)
         self.assertEqual(result["deaths_by_biological_age"]["15_to_64"], 1)
+        self.assertEqual(set(result["fixed_birth_cohort_to_15"]), {"1", "2", "5", "15"})
+        self.assertTrue(all(row["eligible_births"] == 1 for row in
+                            result["fixed_birth_cohort_to_15"].values()))
         self.assertEqual(result["disease_evidence"]["opportunities"]["introduction_gate"]["attempts"], 1)
         self.assertEqual(result["disease_evidence"]["opportunities"]["introduction_exposure"]["skipped"], 1)
 
