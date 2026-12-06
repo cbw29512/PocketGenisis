@@ -1,3 +1,4 @@
+#define PG_LAB_CAREER_EVIDENCE
 #define PG_SHELTER_CONDITION_PROBE
 #define PG_BUILDING_UPKEEP_PROBE
 #include "../storage/integrated_checkpoint.hpp"
@@ -6,8 +7,17 @@
 #include <stdexcept>
 using namespace genesis;
 static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+struct Capture {
+    career::position::Receipt last{};
+    unsigned count{};
+    static void collect(void* context,const career::position::Receipt& r) noexcept {
+        auto& self=*static_cast<Capture*>(context);self.last=r;++self.count;
+    }
+};
 int main(){
     try{
+        Capture observed{};
+        career::position::context=&observed;career::position::sink=Capture::collect;
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(42),"create");
         auto s=std::make_unique<integrated::State>(sim->state());
@@ -60,12 +70,14 @@ int main(){
         s->knowledge.known[0]=0;
         infrastructure::reconcile_roles(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep.roles);
         check(!role.manager&&role.vacancies==1,"loss of qualification creates vacancy");
+        check(observed.last.event==career::position::Event::qualification_lost&&observed.last.pixel_id==1&&observed.last.vacancies==1,"actual knowledge-loss departure receipt");
         // Age until a real maintenance task is needed; succession is earned by repair.
         w.tick+=20*infrastructure::wear_interval;
         check(infrastructure::sync_shelters(s->shelter_conditions,s->sites,w.tick),"new wear creates work");
         learner.action=Action::idle;
         check(infrastructure::maintain(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep,learner),"qualified successor repairs");
         check(role.manager==3&&role.assignments==2&&role.vacancies==1,"career registry vacancy filled by actual mortal repair");
+        check(observed.last.event==career::position::Event::appointed&&observed.last.pixel_id==3&&observed.last.since==role.since&&observed.last.building_id==hut.started,"actual appointment receipt");
         check(!infrastructure::accept_responsibility(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep.roles,construction::hut,learner),
               "career registry prevents duplicate appointment");
         check(infrastructure::valid_responsibilities(w,s->knowledge,s->sites,s->shelter_conditions,s->upkeep.roles),"valid role accounting");
@@ -77,6 +89,7 @@ int main(){
         dw.descendants[0]=Citizen{};dw.descendant_count=0;
         infrastructure::reconcile_roles(dw,departed->knowledge,departed->sites,departed->shelter_conditions,departed->upkeep.roles);
         check(!departed->upkeep.roles[construction::hut].manager&&departed->upkeep.roles[construction::hut].vacancies==2,"death releases role");
+        check(observed.last.event==career::position::Event::death&&observed.last.pixel_id==3&&observed.last.since==role.since,"death releases actual career position");
         check(infrastructure::valid_upkeep(dw,departed->upkeep,departed->shelter_conditions),"deceased worker retained in repair record");
         // Absence is measured from the manager's presence, not a helper's last repair.
         auto away=std::make_unique<integrated::State>(*s);
@@ -84,7 +97,9 @@ int main(){
         away->world.tick+=infrastructure::wear_interval;
         infrastructure::reconcile_roles(away->world,away->knowledge,away->sites,away->shelter_conditions,away->upkeep.roles);
         check(!away->upkeep.roles[construction::hut].manager,"sustained absence opens vacancy");
+        check(observed.last.event==career::position::Event::absence,"actual sustained departure receipt");
         check(infrastructure::valid_upkeep(w,s->upkeep,s->shelter_conditions),"mortal provenance");
+        career::position::sink=nullptr;career::position::context=nullptr;
         auto a=std::make_unique<integrated::Simulation>();
         check(a->restore(*s,{}),"restore controlled fixture");
         namespace cp=storage::integrated_checkpoint;

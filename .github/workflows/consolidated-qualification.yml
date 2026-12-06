@@ -6,6 +6,11 @@ on:
       - '.github/workflows/consolidated-qualification.yml'
       - 'lab/run_consolidated_qualification.sh'
       - 'core/agriculture.hpp'
+      - 'core/building_responsibility.hpp'
+      - 'core/career_position_evidence.hpp'
+      - 'tools/lab_career_position_evidence.hpp'
+      - 'lab/audit_career_positions.py'
+      - 'lab/test_audit_career_positions.py'
       - 'core/career_role_registry.hpp'
       - 'core/farm_work_evidence.hpp'
       - 'tools/lab_farm_work_evidence.hpp'
@@ -36,6 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Audit chronology verifier regression fixtures
         run: |
+          python3 -m unittest discover -s lab -p test_audit_career_positions.py
           python3 -m unittest discover -s lab -p test_audit_spectrum_prefix.py
           python3 -m unittest discover -s lab -p test_observatory_statistic_coverage.py
       - name: Run fresh 25-year simulation and verify checkpoint/evidence
