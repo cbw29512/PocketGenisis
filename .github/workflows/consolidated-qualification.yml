@@ -8,6 +8,8 @@ on:
       - 'lab/summarize_qualification.py'
       - 'lab/audit_spectrum_prefix.py'
       - 'lab/test_audit_spectrum_prefix.py'
+      - 'lab/audit_statistic_coverage.py'
+      - 'lab/test_observatory_statistic_coverage.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +30,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Audit chronology verifier regression fixtures
-        run: python3 -m unittest discover -s lab -p test_audit_spectrum_prefix.py
+        run: |
+          python3 -m unittest discover -s lab -p test_audit_spectrum_prefix.py
+          python3 -m unittest discover -s lab -p test_observatory_statistic_coverage.py
       - name: Run fresh 25-year simulation and verify checkpoint/evidence
         env:
           SEED: ${{ matrix.seed }}
