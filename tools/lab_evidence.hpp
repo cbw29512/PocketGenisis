@@ -4,6 +4,7 @@
 #include "lab_ecology_evidence.hpp"
 #include "lab_hall.hpp"
 #include "lab_building_evidence.hpp"
+#include "lab_pixel_audit_fields.hpp"
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
 #include "lab_personality_parenthood_evidence.hpp"
 #endif
@@ -179,6 +180,7 @@ class Evidence {
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
         out<<','<<c.genesis_generation_id<<','<<unsigned(c.initial_age_years);
 #endif
+        pixel_audit::values(out,c);
         out<<'\n';
     }
 public:
@@ -277,6 +279,7 @@ public:
         genesis_events_<<"tick,generation_id,generation_number,created,reason\n";
         genesis_seen_=s.world.tick?s.garden.genesis_count:0;
 #endif
+        pixel_audit::header(people_);
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
         hall_<<hall::header;
