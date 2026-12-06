@@ -54,11 +54,11 @@ inline std::uint32_t roll(std::uint64_t seed,std::uint64_t id,std::uint64_t age)
 }
 inline bool due(std::uint64_t seed,std::uint64_t id,std::uint64_t birth_tick,
                 std::uint64_t tick,std::uint64_t ticks_per_year,
-                unsigned typical_age,bool alive) noexcept {
+                unsigned typical_age,bool alive,unsigned initial_age=0) noexcept {
     if(id<=2||!alive||tick<=birth_tick||!ticks_per_year||!typical_age)return false;
     const auto elapsed=tick-birth_tick;
     if(elapsed%ticks_per_year)return false;
-    const auto age=elapsed/ticks_per_year;
+    const auto age=elapsed/ticks_per_year+initial_age;
     // A zero hazard cannot kill; skip the isolated RNG work in that case.
     const auto probability=risk(age,typical_age);
     return probability!=0&&roll(seed,id,age)<probability;

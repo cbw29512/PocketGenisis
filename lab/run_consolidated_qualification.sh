@@ -2,8 +2,12 @@
 set -euo pipefail
 # Run only fresh, disposable experiments, never point this at a live world.
 seed=${1:?seed required}
-arm=${2:?arm A/B/C/D required}
+arm=${2:?arm A/B/C/D/E required}
 out=${3:?fresh output directory required}
+years=${4:-25}
+[[ "$years" == 25 || "$years" == 100 ]] || { echo "supported qualification horizons: 25 or 100 years" >&2; exit 1; }
+split=$((years*4/5))
+through=$((years*43200))
 [[ "$seed" =~ ^[123]$ ]] || { echo "invalid qualification seed" >&2; exit 1; }
 [[ ! -e "$out" ]] || { echo "refusing existing output" >&2; exit 1; }
 mkdir -p "$out"
@@ -15,6 +19,9 @@ case "$arm" in
     C) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT) ;;
     D) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT
               -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) ;;
+    E) flags+=(-DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT
+              -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+              -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) ;;
     *) echo "invalid arm" >&2; exit 1 ;;
 esac
 revision=$(git rev-parse HEAD)
@@ -30,17 +37,17 @@ run(){
     "$binary" --seed "$seed" --cadence 43200 --output "$out/run" "$@" \
         >>"$out/status.jsonl" 2>>"$out/engine.log"
 }
-if [[ "$arm" == D ]]; then
-    run --years 20
-    run --resume --years 25
+if [[ "$arm" == D || "$arm" == E ]]; then
+    run --years "$split"
+    run --resume --years "$years"
 else
-    run --years 25
+    run --years "$years"
 fi
 # A no-op reopen validates the committed manifest prefix and checkpoint.
-run --resume --years 25
+run --resume --years "$years"
 root="$out/run/seed-$seed"
-if [[ "$arm" == D ]]; then
-    python3 lab/audit_personality_prefix.py "$root" --through-tick 1080000 >"$out/personality-audit.json"
+if [[ "$arm" == D || "$arm" == E ]]; then
+    python3 lab/audit_personality_prefix.py "$root" --through-tick "$through" >"$out/personality-audit.json"
 fi
-python3 lab/summarize_qualification.py "$root" "$arm" "$out" >"$out/summary.json"
+python3 lab/summarize_qualification.py "$root" "$arm" "$out" "$years" >"$out/summary.json"
 cat "$out/summary.json"

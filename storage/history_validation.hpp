@@ -24,7 +24,7 @@ inline bool validate_resident(const World& w,const Index& index,ResidentDeaths& 
     if(!resident.build(w))return false;
     auto mortal=[&](const Citizen& c) {
         return c.id>=3&&c.id<w.next_citizen_id&&valid_pair(c.parent1,c.parent2)&&c.parent2<c.id&&
-               c.birth_tick&&c.birth_tick<=w.tick&&
+               valid_arrival(c,w.tick)&&
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
                c.last_conception_tick<=w.tick&&
 #endif
@@ -64,7 +64,7 @@ template<class Index> inline bool valid_resident_history(const World& w,const In
 }
 // Full checkpoint audit checks every external record as well as the tail.
 // Index.visit enumerates increasing IDs, as required by archive fingerprinting.
-template<class Index> inline bool valid_history_view(const World& w,const Index& index) {
+template<class Index> inline bool valid_history_view(const World& w,const Index& index,GenesisChronology* summary=nullptr) {
     ResidentDeaths resident{};
     if(!detail::validate_resident(w,index,resident))return false;
     auto lookup=[&](std::uint64_t id){return detail::history_person(w,index,resident,id);};
@@ -74,11 +74,11 @@ template<class Index> inline bool valid_history_view(const World& w,const Index&
         if(c.id<=prior||seen>=index.count())return false;
         prior=c.id;++seen;
         return c.id<w.next_citizen_id&&valid_pair(c.parent1,c.parent2)&&
-               c.parent2<c.id&&c.birth_tick&&c.birth_tick<=w.tick&&
+               c.parent2<c.id&&valid_arrival(c,w.tick)&&
                c.lifespan_years>=60&&c.lifespan_years<=80&&valid_agent(c)&&
                d.death_tick<=w.tick&&valid_death_outcome(d)&&
                valid_genealogy(c,d.death_tick,w.next_citizen_id,lookup);
     });
-    return complete&&seen==index.count();
+    return complete&&seen==index.count()&&valid_genesis_chronology(w.next_citizen_id,lookup,summary);
 }
 } // namespace genesis::storage

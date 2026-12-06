@@ -17,7 +17,7 @@ for source in tests/*_test.cpp; do
         extra=(-fwrapv -ffp-contract=off)
     fi
     if [[ "$name" == terrain_surface_test || "$name" == land_movement_test ]]; then extra+=(-DPG_PHYSICAL_SURFACE_PROBE); fi
-    if [[ "$name" == lab_full_spectrum_policy_test || "$name" == thermal_survival_test || "$name" == thermal_shelter_test || "$name" == raw_hide_checkpoint_test || "$name" == personality_persistence_test || "$name" == personality_parenthood_test || "$name" == personality_parenthood_writer_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
+    if [[ "$name" == lab_full_spectrum_policy_test || "$name" == thermal_survival_test || "$name" == thermal_shelter_test || "$name" == raw_hide_checkpoint_test || "$name" == personality_persistence_test || "$name" == personality_parenthood_test || "$name" == personality_parenthood_writer_test || "$name" == genesis_cohort_test || "$name" == genesis_origin_test || "$name" == genesis_integrated_test || "$name" == genesis_fertility_test || "$name" == genesis_archive_recovery_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
     # Real founding cohort uses the same audited terrain hash as full-lab builds.
     if [[ "$name" == garden_twenty_viable_test || "$name" == family_window_test ]]; then extra=(-O2 -fwrapv -ffp-contract=off); fi
     "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic "${extra[@]}" \
@@ -75,6 +75,28 @@ bash lab/test_full_engine_resume.sh "$build_dir/lab-thermal"
     -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-personality"
 bash lab/test_full_engine_resume.sh "$build_dir/lab-personality"
 bash lab/test_personality_segment_resume.sh "$build_dir/lab-personality"
+
+# Qualify the actual Genesis full-engine runner with the existing normal-cadence replay.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-genesis"
+bash lab/test_full_engine_year_resume.sh "$build_dir/lab-genesis"
+bash lab/test_genesis_segment_resume.sh "$build_dir/lab-genesis"
+
+# Run identical age-gate fixture against both conception scheduling paths.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT \
+    -fsanitize=undefined -fno-sanitize-recover=undefined -Icore \
+    tests/genesis_fertility_test.cpp -o "$build_dir/genesis-fertility-window"
+"$build_dir/genesis-fertility-window"
+
+# Combined profile: reuse existing replay and evidence regression entry points.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT \
+    -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-genesis-personality"
+bash lab/test_genesis_segment_resume.sh "$build_dir/lab-genesis-personality"
+bash lab/test_personality_segment_resume.sh "$build_dir/lab-genesis-personality"
 
 # Validate the read-only experimental observatory export and building history.
 python3 -m unittest discover -s lab -p 'test_observatory*.py'

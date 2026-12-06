@@ -10,7 +10,11 @@
 namespace genesis::storage::lab_garden {
 inline constexpr std::uint32_t magic=0x47444750; // PGDG
 inline constexpr std::uint16_t version=1,rules=garden::population_rules_version;
-inline constexpr std::size_t fixed_bytes=73;
+inline constexpr std::size_t fixed_bytes=73
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    +24
+#endif
+    ;
 inline constexpr std::size_t limit=fixed_bytes+garden::pending_child_capacity*16;
 struct Context {
     std::uint64_t seed{},tick{},next_citizen_id{};
@@ -48,6 +52,9 @@ inline Bytes encode(const World& world,const garden::State& state) {
     out.field(static_cast<std::uint8_t>(sanctuary.phase));
     out.field(state.pending_count);out.field(state.next_birth_id);
     out.field(state.archive_count_seen);
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    out.field(state.last_genesis_id);out.field(state.last_genesis_tick);out.field(state.genesis_count);
+#endif
     for(std::size_t i=0;i<state.pending_count;++i) {
         out.field(state.pending[i].id);out.field(state.pending[i].adulthood_tick);
     }
@@ -73,6 +80,10 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const World& world) {
     in.field(sanctuary.columns);in.field(sanctuary.rows);in.field(phase);
     in.field(result->state.pending_count);in.field(result->state.next_birth_id);
     in.field(result->state.archive_count_seen);
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    in.field(result->state.last_genesis_id);in.field(result->state.last_genesis_tick);
+    in.field(result->state.genesis_count);
+#endif
     if(m!=magic||v!=version||law!=rules||x!=width||y!=height||
        capacity!=garden::pending_child_capacity||
        result->state.pending_count>garden::pending_child_capacity||

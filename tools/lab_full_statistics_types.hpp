@@ -18,6 +18,9 @@ struct YearRow {
     std::uint64_t year{},tick{},cadence{};
     std::uint64_t living{},peak{},births{},deaths{},pregnancies{},lost_gestations{},archive_count{};
     std::uint64_t external_archive_count{},resident_archive_count{};
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    std::uint64_t created{},genesis_count{};
+#endif
     std::uint64_t starvation{},dehydration{},old_age{},childbirth{},disease{},parental_childbirth{};
     std::uint64_t infants{},children{},adolescents{},adults{},elders{};
     std::uint64_t active_remaining{},history_remaining{},gestation_remaining{};

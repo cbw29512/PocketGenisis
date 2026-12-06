@@ -44,6 +44,9 @@ public:
         constexpr const char* ends[]={"an","ara","en","eth","ia","in","is","on","ora","ren","ris","un","ya","iel","as","el"};
         names_.emplace(c.id,Name{std::string(starts[(h>>16)&15])+ends[(h>>24)&15],0});
     }
+    bool covers(std::uint64_t seed,std::uint64_t next_id) const noexcept {
+        return seed==seed_&&next_id>=3&&names_.size()==next_id-1;
+    }
     const Name* find(std::uint64_t id) const noexcept {
         const auto it=names_.find(id);return it==names_.end()?nullptr:&it->second;
     }

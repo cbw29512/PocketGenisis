@@ -44,7 +44,11 @@ inline void write_csv_header(std::ostream& out) {
          "world_event_enabled,world_event_evaluated,world_event_duration_years,"
          "active_food_percent,active_water_percent,active_wood_percent,active_fish_births_percent,"
          "active_wildlife_births_percent,active_disease_exposure_percent,active_winter_forage_percent,"
-         "active_summer_evaporation_percent,active_livestock_births_percent\n";
+         "active_summer_evaporation_percent,active_livestock_births_percent";
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    out<<",created,genesis_count";
+#endif
+    out<<'\n';
 }
 inline void write_csv_row(std::ostream& out,const YearRow& row) {
     out<<row.requested_seed<<','<<row.accepted_seed<<','<<row.admission_attempts<<','
@@ -89,6 +93,10 @@ inline void write_csv_row(std::ostream& out,const YearRow& row) {
        <<row.world_event_wood_percent<<','<<row.world_event_fish_percent<<','
        <<row.world_event_wildlife_percent<<','<<row.world_event_disease_percent<<','
        <<row.world_event_winter_percent<<','<<row.world_event_summer_percent<<','
-       <<row.world_event_livestock_percent<<'\n';
+       <<row.world_event_livestock_percent;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    out<<','<<row.created<<','<<row.genesis_count;
+#endif
+    out<<'\n';
 }
 }

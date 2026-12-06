@@ -133,6 +133,10 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
     out<<"personality_law_version="<<personality_development::version
        <<"\nparenthood_policy_version="<<personality_development::parenthood::version<<"\n";
 #endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    out<<"genesis_policy_version="<<garden::population_rules_version
+       <<"\ngenesis_cohort_size="<<genesis_cohort_size<<"\ngenesis_initial_age="<<genesis_initial_age<<"\n";
+#endif
     return out.str();
 }
 inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){

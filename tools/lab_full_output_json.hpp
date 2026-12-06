@@ -15,6 +15,9 @@ inline void write_json_row(std::ostream& out,const YearRow& row) {
        <<",\"living\":"<<row.living
        <<",\"peak\":"<<row.peak
        <<",\"births\":"<<row.births
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+       <<",\"created\":"<<row.created<<",\"genesis_count\":"<<row.genesis_count
+#endif
        <<",\"deaths\":"<<row.deaths
        <<",\"pregnancies\":"<<row.pregnancies
        <<",\"lost_gestations\":"<<row.lost_gestations

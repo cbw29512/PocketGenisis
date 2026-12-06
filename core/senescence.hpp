@@ -29,7 +29,7 @@ inline bool due(std::uint64_t seed,const Citizen& c,std::uint64_t tick) noexcept
     if(c.id<=2||tick<=c.birth_tick||!c.health)return false;
     const auto elapsed=tick-c.birth_tick;
     if(elapsed%ticks_per_year)return false;
-    const auto age=elapsed/ticks_per_year;
+    const auto age=biological_age_years(c,tick);
     const auto probability=risk(age);
     return probability&&roll(seed,c.id,age)<probability;
 }

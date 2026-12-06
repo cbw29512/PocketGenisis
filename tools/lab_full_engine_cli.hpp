@@ -49,13 +49,24 @@ inline Request parse(int argc,char** argv) {
 inline void report(const integrated::State& state,const history::DiskIndex& archive,
                    const char* status) {
     const auto room=admission_headroom(state.world);
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    const auto issued=state.world.next_citizen_id-3;
+    if(!state.garden.genesis_count||state.garden.genesis_count>issued/genesis_cohort_size)
+        throw std::runtime_error("invalid Genesis status counters");
+    const auto created=state.garden.genesis_count*genesis_cohort_size;
+#endif
     std::cout<<"{\"scope\":\"full_engine_lab\",\"status\":\""<<status
              <<"\",\"tick\":"<<state.world.tick
              <<",\"requested_seed\":"<<state.founding.requested_seed
              <<",\"accepted_seed\":"<<state.world.seed
              <<",\"cadence\":"<<state.cadence
              <<",\"living\":"<<state.world.descendant_count+2
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+             <<",\"births\":"<<issued-created<<",\"created\":"<<created
+             <<",\"genesis_count\":"<<state.garden.genesis_count
+#else
              <<",\"births\":"<<state.world.next_citizen_id-3
+#endif
              <<",\"deaths\":"<<archive.count()+state.world.archive_count
              <<",\"external_deaths\":"<<archive.count()
              <<",\"resident_deaths\":"<<state.world.archive_count

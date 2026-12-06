@@ -37,7 +37,7 @@ inline void attempt_window(World& w,const Admission& admit,const Eligible& eligi
         auto reason=busy[s]?Rejection::busy:family_rules::eligibility(w,c);
         if(reason==Rejection::none&&(!admit(c)||!eligible(c,w.tick)))
             reason=Rejection::admission;
-        if(reason==Rejection::none&&!age_fertility::for_parent(c.id,c.birth_tick,w.tick,ticks_per_year))
+        if(reason==Rejection::none&&!age_fertility::for_citizen(c,w.tick))
             reason=Rejection::age;
         reasons[s]=reason;
         if(reason!=Rejection::none)busy[s]=true;

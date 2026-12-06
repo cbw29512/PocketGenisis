@@ -43,12 +43,16 @@ def build_snapshot(folder, world_id, revision=None):
         raise ValueError("Only completed civilization runs are supported")
     tick = uint(final["tick"], "tick")
     summary = metrics(final, WORLD)
+    if "created" in final or "genesis_count" in final:
+        if not {"created", "genesis_count"} <= final.keys():
+            raise ValueError("Incomplete Genesis population accounting")
+        summary.update(metrics(final, ("created", "genesis_count")))
     economy = metrics(final_row(folder / "world.services.csv", ECONOMY, tick),
                       ECONOMY, OPTIONAL)
     ecological = metrics(final_row(folder / "world.ecology.csv", SPECIES, tick), SPECIES)
     if sum(ecological[k] for k in SPECIES[:-1]) != summary["wildlife"] or ecological["fish"] != summary["fish"]:
         raise ValueError("Ecology does not reconcile with world snapshot")
-    if summary["births"] + 2 != summary["living"] + summary["deaths"]:
+    if summary["births"] + summary.get("created", 0) + 2 != summary["living"] + summary["deaths"]:
         raise ValueError("Population does not reconcile")
     people = directory(folder / "world.pixels.csv", tick, summary)
     hall = hall_of_fame(folder / "world.hall.csv", tick, people, summary["discoveries"])

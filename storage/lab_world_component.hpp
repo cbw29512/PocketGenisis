@@ -10,7 +10,9 @@
 namespace genesis::storage::lab_biology {
 inline constexpr std::uint32_t magic=0x424c4750; // PGLB
 #ifdef PG_PHYSICAL_SURFACE_PROBE
-#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+inline constexpr std::uint16_t version=4;
+#elif defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
 inline constexpr std::uint16_t version=3;
 #else
 inline constexpr std::uint16_t version=2;
@@ -69,12 +71,20 @@ inline bool valid(const World& world) noexcept {
 #endif
     return valid_population(world)&&portable::valid_ledger(world);
 }
-template<class Index> inline bool valid_external(const World& world,const Index& history) {
+template<class Index> inline bool valid_external(const World& world,const Index& history,
+        [[maybe_unused]] GenesisChronology* summary=nullptr) {
 #ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
     if(world.supplies.external_dead_food!=history.dead_food()||
        world.supplies.external_dead_water!=history.dead_water())return false;
 #endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    // Until a bounded generation ledger is qualified, enforce the full
+    // chronology on both
+    // direct encode and decode, not only the outer checkpoint restore.
+    return valid_history_view(world,history,summary)&&portable::valid_ledger(world);
+#else
     return valid_resident_history(world,history)&&portable::valid_ledger(world);
+#endif
 }
 inline std::size_t encoded_size(const World& world) {
     return fixed_bytes+world.descendant_count*citizen_bytes+
@@ -93,8 +103,8 @@ inline Bytes encode(const World& world) {
     if(out.bytes.size()!=bytes)throw std::runtime_error("lab biology schema size mismatch");
     return std::move(out.bytes);
 }
-template<class Index> inline Bytes encode_external(const World& world,const Index& history) {
-    if(!valid_external(world,history))
+template<class Index> inline Bytes encode_external(const World& world,const Index& history,GenesisChronology* summary=nullptr) {
+    if(!valid_external(world,history,summary))
         throw std::runtime_error("invalid lab biological world with external history");
     Writer out;const auto bytes=encoded_size(world);out.bytes.reserve(bytes);
     write_header(out);world_fields(out,world);out.field(crc32(out.bytes,out.bytes.size()));
@@ -126,7 +136,8 @@ inline std::unique_ptr<World> decode(const Bytes& bytes,std::uint64_t seed,std::
     return world;
 }
 template<class Index> inline std::unique_ptr<World> decode_external(
-    const Bytes& bytes,std::uint64_t seed,std::uint64_t tick,const Index& history) {
+    const Bytes& bytes,std::uint64_t seed,std::uint64_t tick,const Index& history,
+    GenesisChronology* summary=nullptr) {
     const auto payload=checked_payload(bytes);
     Reader in{payload,0,payload.size()};read_header(in);
     auto world=std::make_unique<World>();world_fields(in,*world);
@@ -135,7 +146,7 @@ template<class Index> inline std::unique_ptr<World> decode_external(
     world->supplies.external_dead_water=history.dead_water();
 #endif
     if(in.pos!=payload.size()||world->seed!=seed||world->tick!=tick||
-       !valid_external(*world,history))
+       !valid_external(*world,history,summary))
         throw std::runtime_error("invalid biological component payload or external identity");
     return world;
 }

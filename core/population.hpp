@@ -25,9 +25,10 @@
 #endif
 namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
+    if(!valid_origin(c))return false;
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     if(c.last_conception_tick&&(c.id<3||c.last_conception_tick<c.birth_tick||
-       c.last_conception_tick-c.birth_tick<18*ticks_per_year||c.last_conception_tick%600))return false;
+       biological_age_years(c,c.last_conception_tick)<18||c.last_conception_tick%600))return false;
 #endif
     if(c.x>=width || c.y>=height || c.hunger>100 || c.thirst>100 || c.health>100 ||
 #ifdef PG_FATIGUE_PROBE
@@ -138,6 +139,9 @@ inline bool valid_gestations(const World& w) noexcept {
     std::uint64_t previous_due=0;
     for(std::size_t i=0;i<w.pregnancy_count;++i) {
         const auto& p=w.pregnancies[i];
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        if(p.parent1==1)return false;
+#endif
 #ifdef PG_REALISTIC_GESTATION_PROBE
         // A calibrated pregnancy has a real, reconstructible conception tick.
         if(p.due_tick<gestation_ticks||(p.due_tick-gestation_ticks)%600)return false;
@@ -167,7 +171,7 @@ inline bool valid_population(const World& w) noexcept {
     std::array<std::uint16_t,history_capacity> index{};
     auto identity=[&](const Citizen& c,std::uint16_t entry) {
         if(c.id<3||c.id>=w.next_citizen_id||!valid_pair(c.parent1,c.parent2)||
-           c.parent2>=c.id||c.birth_tick==0||c.birth_tick>w.tick||
+           c.parent2>=c.id||!valid_arrival(c,w.tick)||
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
            c.last_conception_tick>w.tick||
 #endif
@@ -223,6 +227,6 @@ inline bool valid_population(const World& w) noexcept {
         if(!valid_genealogy(w.descendants[i],w.tick,w.next_citizen_id,lookup)) return false;
     for(std::size_t i=0;i<w.archive_count;++i)
         if(!valid_genealogy(w.archive[i].citizen,w.archive[i].death_tick,w.next_citizen_id,lookup)) return false;
-    return valid_gestations(w);
+    return valid_gestations(w)&&valid_genesis_chronology(w.next_citizen_id,lookup);
 }
 } // namespace genesis

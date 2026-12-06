@@ -11,7 +11,11 @@ namespace p=d::parenthood;
 inline bool complete(const World& w,std::uint64_t first,
                      const d::Receipt* records,std::size_t count) noexcept {
     if(first<3||first>w.next_citizen_id||(!records&&count)||
-       w.next_citizen_id-first>pregnancy_capacity||count>2*pregnancy_capacity)
+       w.next_citizen_id-first>pregnancy_capacity
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+       +genesis_cohort_size
+#endif
+       ||count>2*pregnancy_capacity)
         return false;
     std::size_t cursor=0;
     // IDs are allocated by actual delivery in chronological order. Fatal
@@ -21,6 +25,10 @@ inline bool complete(const World& w,std::uint64_t first,
         if(!child)continue;
         if(child->birth_tick!=w.tick||!child->health||
            child->birth_outcome==BirthOutcome::fatal||id>=p::source_tag)return false;
+        if(founder_created(*child)){
+            if(!valid_origin(*child))return false;
+            continue; // Creation is not a biological delivery or parenthood experience.
+        }
         for(auto parent_id:{child->parent1,child->parent2}){
             if(parent_id<3)continue;
             const auto* parent=live_citizen(w,parent_id);
