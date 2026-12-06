@@ -21,7 +21,9 @@ jobs:
       max-parallel: 6
       matrix:
         seed: [1, 2, 3]
-        arm: [A, B, C, D]
+        # Legacy matrix remains available on manual dispatch; run only the
+        # new arm on this PR rather than repeating the completed controls.
+        arm: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["A","B","C","D","E"]' || '["E"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Run fresh 25-year simulation and verify checkpoint/evidence

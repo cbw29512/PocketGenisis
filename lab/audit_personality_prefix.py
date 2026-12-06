@@ -30,7 +30,11 @@ def run(root, through):
     if through < 0:
         raise ValueError("negative checkpoint tick")
     seed = int(info["requested_seed"])
-    audit = Audit(int(info["accepted_seed"]))
+    genesis = "genesis_policy_version" in info
+    if genesis and (info["genesis_policy_version"], info["genesis_cohort_size"],
+                    info["genesis_initial_age"]) != ("7", "20", "18"):
+        raise ValueError("unsupported Genesis policy")
+    audit = Audit(int(info["accepted_seed"]), genesis=genesis)
     segments = []
     for path in (root / "segments").glob("*.segment"):
         data = meta(path / "segment.meta")
@@ -49,7 +53,8 @@ def run(root, through):
     return {"scope": "semantic_replay_of_supplied_verified_prefix",
             "checkpoint_tick": through, "mortal_identities": audit.next_id-3,
             "living_mortals": len(audit.live), "receipts": audit.receipts,
-            "changed": audit.changed, "unchanged": audit.receipts-audit.changed}
+            "changed": audit.changed, "unchanged": audit.receipts-audit.changed,
+            "genesis_count": audit.generations, "created": 20*audit.generations}
 
 
 def main():

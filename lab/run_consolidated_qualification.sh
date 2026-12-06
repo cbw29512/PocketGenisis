@@ -2,7 +2,7 @@
 set -euo pipefail
 # Run only fresh, disposable experiments, never point this at a live world.
 seed=${1:?seed required}
-arm=${2:?arm A/B/C/D required}
+arm=${2:?arm A/B/C/D/E required}
 out=${3:?fresh output directory required}
 [[ "$seed" =~ ^[123]$ ]] || { echo "invalid qualification seed" >&2; exit 1; }
 [[ ! -e "$out" ]] || { echo "refusing existing output" >&2; exit 1; }
@@ -15,6 +15,9 @@ case "$arm" in
     C) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT) ;;
     D) flags+=(-DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT
               -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) ;;
+    E) flags+=(-DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT
+              -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+              -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) ;;
     *) echo "invalid arm" >&2; exit 1 ;;
 esac
 revision=$(git rev-parse HEAD)
@@ -30,7 +33,7 @@ run(){
     "$binary" --seed "$seed" --cadence 43200 --output "$out/run" "$@" \
         >>"$out/status.jsonl" 2>>"$out/engine.log"
 }
-if [[ "$arm" == D ]]; then
+if [[ "$arm" == D || "$arm" == E ]]; then
     run --years 20
     run --resume --years 25
 else
@@ -39,7 +42,7 @@ fi
 # A no-op reopen validates the committed manifest prefix and checkpoint.
 run --resume --years 25
 root="$out/run/seed-$seed"
-if [[ "$arm" == D ]]; then
+if [[ "$arm" == D || "$arm" == E ]]; then
     python3 lab/audit_personality_prefix.py "$root" --through-tick 1080000 >"$out/personality-audit.json"
 fi
 python3 lab/summarize_qualification.py "$root" "$arm" "$out" >"$out/summary.json"

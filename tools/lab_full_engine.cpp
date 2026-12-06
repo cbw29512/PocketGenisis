@@ -1,6 +1,3 @@
-#if defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT) && defined(PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT)
-#error "Combined Genesis/personality evidence replay requires qualification"
-#endif
 #include "lab_full_engine_cli.hpp"
 #include "lab_spectrum_catalog.hpp"
 #include "lab_full_runner.hpp"

@@ -33,7 +33,7 @@ def summarize(root, arm, out):
             row = list(csv.DictReader(stream))[-1]
         if int(row["tick"]) != end:
             raise ValueError("missing annual boundary statistics")
-        if int(row["living"]) + int(row["deaths"]) != int(row["births"]) + 2:
+        if int(row["living"]) + int(row["deaths"]) != int(row["births"]) + int(row.get("created", 0)) + 2:
             raise ValueError("population identity conservation failed")
         if sum(int(row[k]) for k in CAUSES) != int(row["deaths"]):
             raise ValueError("death causes do not reconcile")
@@ -41,11 +41,14 @@ def summarize(root, arm, out):
     if previous != tick or len(rows) != 25:
         raise ValueError("missing 25-year checkpoints")
     last = rows[-1]
-    founders, mortals = 0, 0
+    founders, mortals, created = 0, 0, 0
     for _, _, path in segments:
         with (path / f"{prefix}.pixels.csv").open(newline="", encoding="utf-8") as stream:
             for row in csv.DictReader(stream):
-                if row["event"] == "birth" or (row["event"] == "death" and row["birth_tick"] == row["tick"]):
+                if row["event"] == "creation":
+                    created += 1
+                if row["event"] == "birth" or (row["event"] == "death" and row["birth_tick"] == row["tick"]
+                                               and int(row.get("genesis_generation_id", 0)) == 0):
                     if (row["parent1"], row["parent2"]) == ("1", "2"):
                         founders += 1
                     else:
@@ -61,9 +64,13 @@ def summarize(root, arm, out):
               "annual_population": [int(row["living"]) for row in rows]}
     result.update({key: int(last[key]) for key in ("living", "peak", "births", "deaths",
                     "discoveries", "annual_attempts", "annual_advances", *CAUSES)})
-    if arm == "D":
+    if arm == "E":
+        if created != int(last["created"]) or created != 20 * int(last["genesis_count"]) or founders:
+            raise ValueError("Genesis accounting mismatch")
+        result.update(created=created, genesis_count=int(last["genesis_count"]))
+    if arm in ("D", "E"):
         audit = json.loads((out / "personality-audit.json").read_text())
-        if audit["mortal_identities"] != result["births"] or audit["living_mortals"]+2 != result["living"]:
+        if audit["mortal_identities"] != result["births"] + created or audit.get("created", 0) != created or audit["living_mortals"]+2 != result["living"]:
             raise ValueError("personality audit totals disagree with simulation")
         result["personality_audit"] = audit
         result["natural_experience_coverage"] = "nonempty" if audit["receipts"] else "no_events_observed"
