@@ -66,7 +66,7 @@ public:
         for(std::size_t i=0;i<size_;++i){
             const auto& r=pending_[i];
             if(!r.actor||r.level>5||(r.level&&!r.community)||
-               r.source_tile>=width*height||r.pen_tile>=width*height||
+               r.source_tile>=std::size_t(width)*height||r.pen_tile>=std::size_t(width)*height||
                r.species>=wildlife::species_count||
                r.role!=(r.actor>=3?unsigned(career::registry::Role::livestock_handler):0u))
                 throw std::runtime_error("invalid livestock work attribution");

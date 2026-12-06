@@ -100,7 +100,7 @@ inline Choice choose(const World& w,const discovery::State& knowledge,const cons
         return {Task::store_fodder,0};
     return {};
 }
-namespace detail {
+namespace work_detail {
 inline Task commit_work(World& w,const construction::State& sites,
                         wildlife::Wildlife& wild,State& s,Citizen& c,Choice choice) noexcept {
     if(choice.task==Task::store_fodder) {
@@ -159,7 +159,7 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
         const auto pen=sites.sites[construction::enclosure].tile;
         const auto before=work_stocks(w,wild,s,source,pen,choice.group);
 #endif
-        completed=detail::commit_work(w,sites,wild,s,c,choice);
+        completed=work_detail::commit_work(w,sites,wild,s,c,choice);
 #ifdef PG_LAB_CAREER_EVIDENCE
         if(completed!=Task::none){
 #ifdef PG_D1000_RESEARCH_PROBE
