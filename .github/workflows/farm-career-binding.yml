@@ -4,6 +4,11 @@ on:
     paths:
       - 'core/agriculture.hpp'
       - 'core/livestock.hpp'
+      - 'core/food_store.hpp'
+      - 'core/cooking.hpp'
+      - 'core/food_work_evidence.hpp'
+      - 'tools/lab_food_work_evidence.hpp'
+      - 'tests/food_career_binding_test.cpp'
       - 'core/livestock_work_evidence.hpp'
       - 'tools/lab_livestock_work_evidence.hpp'
       - 'tests/livestock_career_binding_test.cpp'
@@ -32,3 +37,5 @@ jobs:
           /tmp/pg-knowledge
           g++ "${flags[@]}" tests/livestock_career_binding_test.cpp -o /tmp/pg-livestock-career
           /tmp/pg-livestock-career
+          g++ "${flags[@]}" tests/food_career_binding_test.cpp -o /tmp/pg-food-career
+          /tmp/pg-food-career

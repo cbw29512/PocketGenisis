@@ -34,9 +34,26 @@ struct MealPolicy {
         auto& fuel=w.tiles[fire.tile].wood;
         if(!fuel) return;
         // Actual fuel expenditure, bounded additional nutrition; no new food.
+#ifdef PG_LAB_CAREER_EVIDENCE
+        const auto stocks=[&]() noexcept -> food_work::Stocks {
+            return {0,0,0,fuel,recipient.hunger};
+        };
+        const auto before=stocks();
+#endif
         const auto relief=std::min<unsigned>(bonus,recipient.hunger);
         --fuel;recipient.hunger=static_cast<std::uint8_t>(recipient.hunger-relief);
         ++cooked.meals;++cooked.wood;cooked.relief+=relief;
+#ifdef PG_LAB_CAREER_EVIDENCE
+#ifdef PG_D1000_RESEARCH_PROBE
+        const auto retained=technology_effects::retained(research,provider,discovery::cooking);
+        const auto community=retained.community;
+        const auto level=retained.level;
+#else
+        constexpr unsigned community=0,level=0;
+#endif
+        food_work::record({w.tick,provider.id,recipient.id,community,level,
+            construction::location(provider),fire.tile,0,food_work::Task::cook,before,stocks()});
+#endif
     }
 };
 #ifdef PG_STORE_USE_PROBE

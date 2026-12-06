@@ -7,6 +7,7 @@
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "lab_career_position_evidence.hpp"
 #include "lab_livestock_work_evidence.hpp"
+#include "lab_food_work_evidence.hpp"
 #endif
 #ifdef PG_LAB_FARM_WORK_EVIDENCE
 #include "lab_farm_work_evidence.hpp"
@@ -81,6 +82,7 @@ class Evidence {
 #ifdef PG_LAB_CAREER_EVIDENCE
     CareerPositionEvidence career_positions_;
     LivestockWorkEvidence livestock_work_;
+    FoodWorkEvidence food_work_;
 #endif
     identity::Registry local_names_;
     identity::Registry& names_;
@@ -203,7 +205,7 @@ public:
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
         services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),building_evidence_(prefix,s),
 #ifdef PG_LAB_CAREER_EVIDENCE
-        career_positions_(prefix),livestock_work_(prefix),
+        career_positions_(prefix),livestock_work_(prefix),food_work_(prefix),
 #endif
         local_names_(s.world.seed),
         names_(lifetime_names?*lifetime_names:local_names_),lifetime_completed_(lifetime_completed),
@@ -418,7 +420,7 @@ public:
 #endif
         building_evidence_.step(sim);
 #ifdef PG_LAB_CAREER_EVIDENCE
-        career_positions_.drain();livestock_work_.drain();
+        career_positions_.drain();livestock_work_.drain();food_work_.drain();
 #endif
     }
     void snapshot(const integrated::State& s){
@@ -426,7 +428,7 @@ public:
                        lifetime_completed_?*lifetime_completed_:hall::Record{});hall_.flush();
         building_evidence_.snapshot(s);
 #ifdef PG_LAB_CAREER_EVIDENCE
-        career_positions_.flush();livestock_work_.flush();
+        career_positions_.flush();livestock_work_.flush();food_work_.flush();
 #endif
         regional_.sample(s);
         ecology_.sample(s);
