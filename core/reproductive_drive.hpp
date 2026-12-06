@@ -43,8 +43,12 @@ inline void advance(World& w) noexcept {
     local.sort();
     const auto apply=[&](Citizen& c) noexcept {
         const auto adult=life_stage(c,w.tick)==LifeStage::adult;
+        // Non-adults always reset; unsuitable adults always lose eight
+        // points. Neither result depends on neighborhood density.
+        if(!adult){update(c,false,false,0);return;}
+        if(!viable(w,c)){update(c,true,false,0);return;}
         const auto nearby=local.nearby(c,radius);
-        update(c,adult,viable(w,c),nearby?nearby-1:0);
+        update(c,true,true,nearby?nearby-1:0);
     };
     for(auto& c:w.founders) apply(c);
     for(std::size_t i=0;i<w.descendant_count;++i) apply(w.descendants[i]);

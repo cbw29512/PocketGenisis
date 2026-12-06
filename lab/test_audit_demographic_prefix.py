@@ -31,11 +31,11 @@ class DemographicPrefixTest(unittest.TestCase):
         self.write_people()
         self.write("years", ("tick", "living", "births", "created", "deaths", *DEATH_CAUSES.values()),
                    [(2000, 3, 3, 1, 3, 0, 1, 1, 1, 0, 0)])
-        self.write("disease", ("tick", "event", "strain"), [])
+        self.write("disease", ("tick", "event", "strain", "pixel_id"), [])
         self.write("disease-rolls", ("tick", "roll_kind", "drawn", "success", "winning_faces",
-                                    "total_faces", "skip_reason"),
-                   [(100, "introduction_gate", 1, 0, 5, 10000, ""),
-                    (200, "introduction_exposure", 0, "", "", "", "immune")])
+                                    "total_faces", "skip_reason", "strain", "pixel_id"),
+                   [(100, "introduction_gate", 1, 1, 5, 10000, "", 0, 0),
+                    (100, "introduction_exposure", 0, "", "", "", "immune", 0, 3)])
 
     def meta(self, path, values):
         path.write_text("".join(f"{k}={v}\n" for k, v in values.items()))
@@ -72,6 +72,12 @@ class DemographicPrefixTest(unittest.TestCase):
         self.write_people()
         (self.folder / "seed-1.disease.csv").unlink()
         with self.assertRaises(OSError):
+            run(self.root, 2000)
+
+    def test_missing_disease_receipt(self):
+        self.write("disease", ("tick", "event", "strain", "pixel_id"),
+                   [(100, "transmission", 0, 3)])
+        with self.assertRaisesRegex(ValueError, "receipts do not reconcile"):
             run(self.root, 2000)
 
     def test_missing_prefix(self):

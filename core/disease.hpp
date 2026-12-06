@@ -109,12 +109,15 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
     // recovery. Counts preserve contacts with citizens who die during this pulse.
     detail::TileCounts alive{};
     std::array<detail::TileCounts,disease_count> infectious{};
+    std::array<bool,disease_count> has_immunity{};
     for(std::size_t i=protect_watchers?2:0;i<n;++i) {
         const auto& c=disease_citizen(w,i);
         if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
         alive.add(c);
-        for(std::size_t k=0;k<disease_count;++k)
+        for(std::size_t k=0;k<disease_count;++k){
             if(c.diseases[k].illness) infectious[k].add(c);
+            has_immunity[k]=has_immunity[k]||c.diseases[k].immunity!=0;
+        }
     }
     bool has_any=false;
     for(auto& source:infectious) {
@@ -133,7 +136,10 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
         const auto& rule=disease_rules[k];
         const bool has_source=infectious[k].count!=0;
         bool any=false;
-        for(std::size_t i=protect_watchers?2:0;i<n;++i) {
+        // With no infectious source or expiring immunity, the entire
+        // per-citizen pass is a no-op. Environmental admission still runs
+        // below with the same draw order, even for a completely idle strain.
+        if(has_source||has_immunity[k]) for(std::size_t i=protect_watchers?2:0;i<n;++i) {
             auto& c=disease_citizen(w,i);auto& d=c.diseases[k];
             if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
             if(d.illness) {

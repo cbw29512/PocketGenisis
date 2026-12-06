@@ -7,6 +7,7 @@ on:
       - 'tests/care_selection_parity_test.cpp'
       - 'tests/spatial_parity_test.cpp'
       - 'tests/shelter_test.cpp'
+      - 'tests/reproductive_drive_test.cpp'
       - 'tests/land_movement_test.cpp'
       - 'tests/reference_spatial_phases.hpp'
       - 'tests/natural_balance_mortality_test.cpp'
@@ -36,3 +37,7 @@ jobs:
           /tmp/pg-shelter
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -DPG_PHYSICAL_SURFACE_PROBE -Icore tests/land_movement_test.cpp -o /tmp/pg-movement
           /tmp/pg-movement
+      - name: Verify reproductive statistical parity
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/reproductive_drive_test.cpp -o /tmp/pg-drive-parity
+          /tmp/pg-drive-parity

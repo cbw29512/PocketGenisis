@@ -1,5 +1,6 @@
 #pragma once
 #include "founder_policy.hpp"
+#include <cstdlib>
 
 namespace genesis {
 inline bool land_walkable([[maybe_unused]] const World& world,int x,int y) noexcept {
