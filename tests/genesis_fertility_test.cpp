@@ -13,7 +13,7 @@ static void check(bool ok,const char* msg){if(!ok)throw std::runtime_error(msg);
 struct Evidence {unsigned draws{},fertility{};};
 static void draw(void* ctx,const a::RollEvidence& e) noexcept {
     auto& seen=*static_cast<Evidence*>(ctx);
-    ++seen.draws;seen.fertility=e.fertility;
+    ++seen.draws;seen.fertility=e.fertility_bps;
 }
 int main(){
     try{
