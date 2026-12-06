@@ -2,6 +2,7 @@
 import csv
 
 from observatory_evidence import rows, uint
+from observatory_folklore import story
 
 LEGACY = ("year", "tick", "event", "roll", "faces", "headline",
           "selected_candidate", "enabled", "duration_years", "expires_tick")
@@ -74,6 +75,11 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
         if not details["title"] or (legacy and not all(
                 details[key] for key in ("selected_candidate", "effective_event"))):
             raise ValueError("Missing event identity")
+        # Fictional flavor is separate from factual event evidence.
+        # Legacy, adverse, favorable and reserved events get no story.
+        if (spectrum and details["band"] == "neutral"
+                and details["status"] == "neutral" and not duration):
+            details["folklore"] = story(world_id, year, face)
         events.append({"event_id": f"{world_id}:annual:{year}", "year": year,
                        "tick": tick, "face": face, "duration_years": duration,
                        "expires_tick": expiry or None, **details,
