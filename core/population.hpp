@@ -139,6 +139,9 @@ inline bool valid_gestations(const World& w) noexcept {
     std::uint64_t previous_due=0;
     for(std::size_t i=0;i<w.pregnancy_count;++i) {
         const auto& p=w.pregnancies[i];
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        if(p.parent1==1)return false;
+#endif
 #ifdef PG_REALISTIC_GESTATION_PROBE
         // A calibrated pregnancy has a real, reconstructible conception tick.
         if(p.due_tick<gestation_ticks||(p.due_tick-gestation_ticks)%600)return false;

@@ -17,7 +17,7 @@ for source in tests/*_test.cpp; do
         extra=(-fwrapv -ffp-contract=off)
     fi
     if [[ "$name" == terrain_surface_test || "$name" == land_movement_test ]]; then extra+=(-DPG_PHYSICAL_SURFACE_PROBE); fi
-    if [[ "$name" == lab_full_spectrum_policy_test || "$name" == thermal_survival_test || "$name" == thermal_shelter_test || "$name" == raw_hide_checkpoint_test || "$name" == personality_persistence_test || "$name" == personality_parenthood_test || "$name" == personality_parenthood_writer_test || "$name" == genesis_cohort_test || "$name" == genesis_origin_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
+    if [[ "$name" == lab_full_spectrum_policy_test || "$name" == thermal_survival_test || "$name" == thermal_shelter_test || "$name" == raw_hide_checkpoint_test || "$name" == personality_persistence_test || "$name" == personality_parenthood_test || "$name" == personality_parenthood_writer_test || "$name" == genesis_cohort_test || "$name" == genesis_origin_test || "$name" == genesis_integrated_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
     # Real founding cohort uses the same audited terrain hash as full-lab builds.
     if [[ "$name" == garden_twenty_viable_test || "$name" == family_window_test ]]; then extra=(-O2 -fwrapv -ffp-contract=off); fi
     "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic "${extra[@]}" \
