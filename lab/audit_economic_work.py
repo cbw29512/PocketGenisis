@@ -1,0 +1,138 @@
+"""Reconcile completed economic work with independent engine counters.
+
+No task count is interpreted as a year of employment or a skill rank.
+Stream receipts by segment; memory does not grow with lifetime population.
+"""
+import argparse
+import json
+import logging
+from collections import Counter
+from pathlib import Path
+
+from observatory_evidence import rows, uint, pixel_id
+from observatory_segment_prefix import committed_prefix
+
+LOG = logging.getLogger(__name__)
+METRICS = ("crop_harvests", "crop_units", "livestock_meat",
+           "food_deposited", "meals", "cooking_wood")
+STOCKS = {
+    "farm-work": ("food", "water", "stage"),
+    "livestock-work": ("herd", "wild", "meat", "source_food", "source_water",
+                       "pen_food", "pen_water", "fodder"),
+    "food-work": ("food", "balance", "pending", "fuel", "hunger"),
+}
+ROLES = {
+    "farm-work": {"plant": 4, "tend": 4, "harvest": 4, "distribute": 5, "supply_seed": 5},
+    "livestock-work": dict.fromkeys(("capture", "harvest", "supply_food", "supply_water",
+                                     "store_fodder"), 6),
+    "food-work": {"deposit": 7, "start_drying": 8, "cook": 0},
+}
+
+
+def transaction(table, row):
+    task = row["task"]
+    actor = int(pixel_id(row["actor_id"]))
+    role = uint(row["role_id"], "role")
+    level = uint(row["retained_level"], "retained level", 5)
+    community = int(pixel_id(row["community_id"]))
+    if (task not in ROLES[table] or not actor or (level and not community) or
+            role != (ROLES[table][task] if actor >= 3 else 0)):
+        raise ValueError("Invalid work attribution")
+    a = {k: uint(row[k+"_before"], k) for k in STOCKS[table]}
+    b = {k: uint(row[k+"_after"], k) for k in STOCKS[table]}
+    d = {k: b[k]-a[k] for k in a}
+    totals = Counter()
+    valid = False
+    if table == "farm-work":
+        known = uint(row["actor_knows"], "actor knows", 1)
+        learned = uint(row["lesson_mask"], "lesson mask", 7)
+        if not known and learned != 7:
+            raise ValueError("Unqualified farm work")
+        if task == "plant":
+            valid = a["stage"] == 0 and d == {"stage": 1, "food": -2, "water": -1}
+        elif task == "tend":
+            valid = 1 <= a["stage"] <= 3 and d == {"stage": 1, "food": 0, "water": -1}
+        elif task == "harvest":
+            valid = a["stage"] == 4 and b["stage"] == 0 and 2 <= d["food"] <= 8 and not d["water"]
+            totals.update(crop_harvests=1, crop_units=d["food"])
+        else:
+            valid = not d["stage"] and not d["water"] and (
+                d["food"] > 0 if task == "supply_seed" else d["food"] < 0)
+    elif table == "livestock-work":
+        if task == "capture":
+            valid = d["herd"] == 1 and d["wild"] == -1
+        elif task == "harvest":
+            valid = d["herd"] == -1 and d["meat"] > 0
+            totals["livestock_meat"] = d["meat"]
+        elif task == "store_fodder":
+            valid = d["fodder"] > 0 and d["fodder"] == -d["source_food"]
+        else:
+            stock = task.removeprefix("supply_")
+            valid = d["pen_"+stock] > 0 and d["pen_"+stock] == -d["source_"+stock]
+    else:
+        recipient = int(pixel_id(row["recipient_id"]))
+        if task == "cook":
+            valid = bool(recipient) and d["fuel"] == -1 and -6 <= d["hunger"] <= -1
+            totals.update(meals=1, cooking_wood=1)
+        elif task == "deposit":
+            valid = not recipient and d["food"] == -1 and d["balance"] == 1 and not d["pending"] and not d["fuel"]
+            totals["food_deposited"] = 1
+        else:
+            valid = not recipient and d["food"] == -1 and d["fuel"] == -1 and a["pending"] == 0 and b["pending"] == 1 and not d["balance"]
+            totals["food_deposited"] = 1
+    if not valid:
+        raise ValueError(f"Invalid resource transaction: {table}/{task}")
+    return actor, role, totals
+
+
+def audit(root, through):
+    info, segments = committed_prefix(root, through)
+    prefix = f"seed-{info['requested_seed']}"
+    previous = dict.fromkeys(METRICS, 0)
+    activity, role_counts = Counter(), Counter()
+    for start, end, folder in segments:
+        totals = Counter()
+        for table, stock in STOCKS.items():
+            required = ("tick", "actor_id", "role_id", "task", "retained_level", "community_id")
+            required += tuple(f"{key}_{side}" for key in stock for side in ("before", "after"))
+            required += ("actor_knows", "lesson_mask") if table == "farm-work" else ()
+            required += ("recipient_id",) if table == "food-work" else ()
+            for row in rows(folder / f"{prefix}.{table}.csv", required):
+                if not start <= uint(row["tick"], "tick") <= end:
+                    raise ValueError("Work receipt outside segment")
+                _, role, delta = transaction(table, row)
+                totals.update(delta)
+                activity[f"{table}/{row['task']}"] += 1
+                if role:
+                    role_counts[str(role)] += 1
+        snapshots = list(rows(folder / f"{prefix}.years.csv", ("tick", *METRICS)))
+        if not snapshots or int(snapshots[0]["tick"]) != start or int(snapshots[-1]["tick"]) != end:
+            raise ValueError("Missing work accounting boundary")
+        initial, final = ({k: uint(row[k], k) for k in METRICS}
+                          for row in (snapshots[0], snapshots[-1]))
+        if initial != previous or any(final[k]-initial[k] != totals[k] for k in METRICS):
+            raise ValueError(f"Economic receipts do not reconcile at tick {end}: "
+                             f"expected {totals}, observed {dict((k, final[k]-initial[k]) for k in METRICS)}")
+        previous = final
+    return dict(checkpoint_tick=through, source_revision=info["source_revision"],
+                scope="completed_tasks_not_employment_or_experience_years",
+                tasks=dict(activity), registered_role_tasks=dict(role_counts),
+                reconciled_engine_totals=previous)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--through-tick", type=int, required=True)
+    args = parser.parse_args()
+    try:
+        print(json.dumps(audit(args.root, args.through_tick), sort_keys=True))
+        return 0
+    except (OSError, KeyError, TypeError, ValueError):
+        LOG.exception("Economic work audit failed")
+        return 1
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    raise SystemExit(main())

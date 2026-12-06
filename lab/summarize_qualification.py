@@ -108,6 +108,10 @@ def summarize(root, arm, out, years=25):
         if spectrum["checkpoint_tick"] != tick or spectrum["events"] != years:
             raise ValueError("spectrum history does not cover qualification horizon")
         result["spectrum_audit"] = spectrum
+    economic = json.loads((out / "economic-work-audit.json").read_text())
+    if economic["checkpoint_tick"] != tick or economic["source_revision"] != info["source_revision"]:
+        raise ValueError("Economic work audit provenance mismatch")
+    result["economic_work_audit"] = economic
     # The runner has already reopened and verified the committed prefix.
     # Inventory every CSV field, including new producer fields not named here.
     audit_coverage = coverage(segments, prefix)
