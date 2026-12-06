@@ -10,7 +10,7 @@ inline constexpr std::uint16_t sanctuary_columns=1,sanctuary_rows=1;
 // Minimum reproductive future, not a carrying capacity or instant birth grant.
 inline constexpr std::size_t observing_descendants=20;
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
-inline constexpr std::uint16_t population_rules_version=6;
+inline constexpr std::uint16_t population_rules_version=7;
 #else
 inline constexpr std::uint16_t population_rules_version=5;
 #endif
@@ -30,7 +30,7 @@ struct State {
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
     // Receipt for the most recently committed generation. The complete
     // immutable roster is retained in the Citizens and their death archive.
-    std::uint64_t last_genesis_id{},last_genesis_tick{};
+    std::uint64_t last_genesis_id{},last_genesis_tick{},genesis_count{};
 #endif
 };
 static_assert(pending_child_capacity<0xFFFF,"Garden queue count must fit 16 bits");
@@ -74,7 +74,8 @@ inline bool valid_before_tick(const World& world,const State& state) noexcept {
     for(const auto& founder:world.founders)
         if(!founder_policy::contains(state.sanctuary,founder.x,founder.y))return false;
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
-    if(state.pending_count||!world.descendant_count||state.last_genesis_id<3||
+    if(state.pending_count||!world.descendant_count||!state.genesis_count||
+       state.genesis_count>(world.next_citizen_id-3)/genesis_cohort_size||state.last_genesis_id<3||
        state.last_genesis_id>=world.next_citizen_id||
        world.next_citizen_id-state.last_genesis_id<genesis_cohort_size||
        state.last_genesis_tick>world.tick||
@@ -112,6 +113,21 @@ inline bool valid_for_world(const World& world,const State& state) noexcept {
     }
     for(std::size_t i=0;i<world.pregnancy_count;++i)
         if(world.pregnancies[i].parent1==1)return false;
+    // With no retired records, verify the receipt against actual anchors.
+    // External checkpoint validation checks the full retired prefix instead.
+    if(world.next_citizen_id-3==world.descendant_count+world.archive_count){
+        GenesisChronology observed{};
+        const auto inspect=[&](const Citizen& c){
+            if(founder_created(c)&&c.id==c.genesis_generation_id){
+                ++observed.generations;
+                if(c.id>observed.last_id){observed.last_id=c.id;observed.last_tick=c.birth_tick;}
+            }
+        };
+        for(std::size_t i=0;i<world.descendant_count;++i)inspect(world.descendants[i]);
+        for(std::size_t i=0;i<world.archive_count;++i)inspect(world.archive[i].citizen);
+        if(observed.generations!=state.genesis_count||observed.last_id!=state.last_genesis_id||
+           observed.last_tick!=state.last_genesis_tick)return false;
+    }
     return true;
 #else
     std::size_t reproductive_candidates=0;
@@ -157,12 +173,13 @@ template<class Validate> inline bool create_generation(World& w,State& state,
                                                        const Validate& validate) noexcept {
     std::uint64_t id=0,tick=0;
     const auto reserve=[&](const genesis_cohort::Proposal& p) noexcept {
-        if(p.generation_id<=state.last_genesis_id||p.creation_tick<state.last_genesis_tick)return false;
+        if(state.genesis_count==UINT64_MAX||p.generation_id<=state.last_genesis_id||
+           p.creation_tick<state.last_genesis_tick)return false;
         id=p.generation_id;tick=p.creation_tick;return true;
     };
     const auto result=genesis_cohort::commit(w,state.sanctuary,validate,reserve);
     if(result.status!=genesis_cohort::CommitStatus::committed)return false;
-    state.last_genesis_id=id;state.last_genesis_tick=tick;
+    state.last_genesis_id=id;state.last_genesis_tick=tick;++state.genesis_count;
     state.sanctuary.phase=founder_policy::Phase::observing;
     state.next_birth_id=w.next_citizen_id;
     state.archive_count_seen=static_cast<std::uint32_t>(w.archive_count);

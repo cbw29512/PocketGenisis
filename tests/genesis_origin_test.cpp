@@ -86,7 +86,9 @@ int main(){
         for(unsigned i=1;i<g::size;++i)
             external->descendants[i-1]=external->descendants[i];
         external->descendants[--external->descendant_count]=Citizen{};
-        check(storage::valid_history_view(*external,index),"split live/archive cohort rejected");
+        GenesisChronology chronology{};
+        check(storage::valid_history_view(*external,index,&chronology)&&chronology.generations==1&&
+              chronology.last_id==3&&chronology.last_tick==0,"split live/archive cohort rejected");
         const auto external_bytes=b::encode_external(*external,index);
         auto external_restored=b::decode_external(external_bytes,w.seed,1,index);
         check(storage::valid_history_view(*external_restored,index)&&

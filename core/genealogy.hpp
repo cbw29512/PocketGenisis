@@ -8,16 +8,19 @@ struct PersonRecord {
     bool dead{};
     std::uint64_t death_tick{};
 };
+struct GenesisChronology {std::uint64_t generations{},last_id{},last_tick{};};
 // Full checkpoint boundary: stream stable IDs in creation order. Require
 // a complete twenty-member cohort and actual extinction before a new one.
 // Lookup may return a borrowed disk scratch record; never retain its pointer.
 // This scan runs at full validation/restore, not the trusted replay tick.
 template<class Lookup> inline bool valid_genesis_chronology(
-    [[maybe_unused]] std::uint64_t next_id,[[maybe_unused]] const Lookup& lookup) {
+    [[maybe_unused]] std::uint64_t next_id,[[maybe_unused]] const Lookup& lookup,
+    [[maybe_unused]] GenesisChronology* summary=nullptr) {
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
     if(next_id<3)return false;
     std::uint64_t generation=0,arrival=0,latest_death=0;
     unsigned remaining=0;
+    std::uint64_t generations=0;
     bool prior_living=false;
     for(std::uint64_t id=3;id<next_id;++id){
         const auto record=lookup(id);
@@ -27,7 +30,7 @@ template<class Lookup> inline bool valid_genesis_chronology(
             if(c.genesis_generation_id!=id||next_id-id<genesis_cohort_size||
                (id==3)!=(c.birth_tick==0)||prior_living||
                (generation&&latest_death>c.birth_tick))return false;
-            generation=id;arrival=c.birth_tick;remaining=genesis_cohort_size;
+            generation=id;arrival=c.birth_tick;remaining=genesis_cohort_size;++generations;
         }
         if(!generation||c.birth_tick<arrival)return false;
         if(remaining){
@@ -40,7 +43,9 @@ template<class Lookup> inline bool valid_genesis_chronology(
             latest_death=std::max(latest_death,record.death_tick);
         }else prior_living=true;
     }
-    return remaining==0;
+    if(remaining)return false;
+    if(summary)*summary={generations,generation,arrival};
+    return true;
 #else
     return true;
 #endif

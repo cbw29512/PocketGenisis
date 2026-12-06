@@ -64,7 +64,7 @@ template<class Index> inline bool valid_resident_history(const World& w,const In
 }
 // Full checkpoint audit checks every external record as well as the tail.
 // Index.visit enumerates increasing IDs, as required by archive fingerprinting.
-template<class Index> inline bool valid_history_view(const World& w,const Index& index) {
+template<class Index> inline bool valid_history_view(const World& w,const Index& index,GenesisChronology* summary=nullptr) {
     ResidentDeaths resident{};
     if(!detail::validate_resident(w,index,resident))return false;
     auto lookup=[&](std::uint64_t id){return detail::history_person(w,index,resident,id);};
@@ -79,6 +79,6 @@ template<class Index> inline bool valid_history_view(const World& w,const Index&
                d.death_tick<=w.tick&&valid_death_outcome(d)&&
                valid_genealogy(c,d.death_tick,w.next_citizen_id,lookup);
     });
-    return complete&&seen==index.count()&&valid_genesis_chronology(w.next_citizen_id,lookup);
+    return complete&&seen==index.count()&&valid_genesis_chronology(w.next_citizen_id,lookup,summary);
 }
 } // namespace genesis::storage

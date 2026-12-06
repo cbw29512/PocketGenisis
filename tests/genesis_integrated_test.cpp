@@ -14,7 +14,7 @@ int main(){
         check(sim->configure_cadence(ticks_per_year),"cadence binding rejected");
         const auto& s=sim->state();
         check(s.world.tick==0&&s.world.descendant_count==20&&s.world.next_citizen_id==23&&
-              s.garden.last_genesis_id==3&&!s.garden.last_genesis_tick&&!s.garden.pending_count&&
+              s.garden.genesis_count==1&&s.garden.last_genesis_id==3&&!s.garden.last_genesis_tick&&!s.garden.pending_count&&
               !s.world.pregnancy_count&&s.garden.sanctuary.phase==founder_policy::Phase::observing,
               "initial cohort not committed at tick zero");
         for(unsigned i=0;i<20;++i){
@@ -52,8 +52,10 @@ int main(){
         world->descendants[0]=Citizen{};world->descendant_count=0;
         check(garden::complete_integrated_tick(*world,eden)&&world->descendant_count==20&&
               world->archive_count==20&&world->next_citizen_id==43&&eden.last_genesis_id==23&&
-              eden.last_genesis_tick==1&&valid_population(*world),"extinction recovery failed");
+              eden.last_genesis_tick==1&&eden.genesis_count==2&&valid_population(*world),"extinction recovery failed");
         check(garden::valid_for_world(*world,eden),"recovery Garden invalid");
+        --eden.genesis_count;
+        check(!garden::valid_for_world(*world,eden),"forged generation count accepted");
         std::cout<<"PASS integrated immediate Genesis, full checkpoint replay, zero-only Garden recovery\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL Genesis integration: "<<e.what()<<'\n';return 1;}

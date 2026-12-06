@@ -17,8 +17,15 @@ inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& 
        !valid_discovery_provenance(state,index))
         throw std::runtime_error("invalid full-engine external-history state");
     const auto seed=state.world.seed,tick=state.world.tick,cadence=state.cadence;
+    GenesisChronology chronology{};
+    auto biology=lab_biology::encode_external(state.world,index,&chronology);
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    if(chronology.generations!=state.garden.genesis_count||chronology.last_id!=state.garden.last_genesis_id||
+       chronology.last_tick!=state.garden.last_genesis_tick)
+        throw std::runtime_error("Genesis receipt disagrees with lifetime history");
+#endif
     const std::array<Bytes,lab_full_checkpoint::component_count> parts={
-        lab_biology::encode_external(state.world,index),lab_economy::encode(state),
+        std::move(biology),lab_economy::encode(state),
         lab_ecology::encode(state,{seed,tick,livestock::captures(state.animals),state.animals.meat_produced}),
         lab_infrastructure::encode_external(state),lab_research_state::encode(state),
         annual_event_component::encode(state.falls,seed,tick),
@@ -70,8 +77,14 @@ template<class Index> inline std::unique_ptr<Snapshot> decode(const Bytes& bytes
     lab_ecology::install(*state,*ecology);lab_infrastructure::install(*state,*infrastructure);
     lab_garden::install(*state,*garden);
     annual_event_component::decode(parts[5],header.context.seed,header.context.tick,state->falls);
-    if(!valid_history_view(state->world,index))
+    GenesisChronology chronology{};
+    if(!valid_history_view(state->world,index,&chronology))
         throw std::runtime_error("full archive genealogy validation failed");
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    if(chronology.generations!=state->garden.genesis_count||chronology.last_id!=state->garden.last_genesis_id||
+       chronology.last_tick!=state->garden.last_genesis_tick)
+        throw std::runtime_error("restored Genesis receipt disagrees with lifetime history");
+#endif
     auto snapshot=std::make_unique<Snapshot>();
     snapshot->context=header.context;snapshot->history=history;snapshot->state=std::move(state);
     if(!valid(*snapshot,index))throw std::runtime_error("full archive integrated validation failed");

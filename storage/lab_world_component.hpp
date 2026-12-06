@@ -71,7 +71,8 @@ inline bool valid(const World& world) noexcept {
 #endif
     return valid_population(world)&&portable::valid_ledger(world);
 }
-template<class Index> inline bool valid_external(const World& world,const Index& history) {
+template<class Index> inline bool valid_external(const World& world,const Index& history,
+        [[maybe_unused]] GenesisChronology* summary=nullptr) {
 #ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
     if(world.supplies.external_dead_food!=history.dead_food()||
        world.supplies.external_dead_water!=history.dead_water())return false;
@@ -80,7 +81,7 @@ template<class Index> inline bool valid_external(const World& world,const Index&
     // The new profile is not yet enabled in the runner. Until a bounded
     // generation ledger is qualified, enforce the full chronology on both
     // direct encode and decode, not only the outer checkpoint restore.
-    return valid_history_view(world,history)&&portable::valid_ledger(world);
+    return valid_history_view(world,history,summary)&&portable::valid_ledger(world);
 #else
     return valid_resident_history(world,history)&&portable::valid_ledger(world);
 #endif
@@ -102,8 +103,8 @@ inline Bytes encode(const World& world) {
     if(out.bytes.size()!=bytes)throw std::runtime_error("lab biology schema size mismatch");
     return std::move(out.bytes);
 }
-template<class Index> inline Bytes encode_external(const World& world,const Index& history) {
-    if(!valid_external(world,history))
+template<class Index> inline Bytes encode_external(const World& world,const Index& history,GenesisChronology* summary=nullptr) {
+    if(!valid_external(world,history,summary))
         throw std::runtime_error("invalid lab biological world with external history");
     Writer out;const auto bytes=encoded_size(world);out.bytes.reserve(bytes);
     write_header(out);world_fields(out,world);out.field(crc32(out.bytes,out.bytes.size()));
