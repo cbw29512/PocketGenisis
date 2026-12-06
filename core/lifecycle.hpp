@@ -16,7 +16,7 @@
 #if !defined(PG_DISPOSABLE_SCALE_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
 #error "Age fertility requires an isolated disposable host profile"
 #endif
-#include "age_fertility.hpp"
+#include "citizen_fertility.hpp"
 #endif
 #ifdef PG_ANNUAL_FAMILY_PROBE
 #include "annual_family.hpp"
@@ -39,8 +39,7 @@ inline const Citizen& active_at(const World& w,std::size_t i) noexcept {
 #ifdef PG_AGE_FERTILITY_LAB_PROBE
 inline bool age_allows_conception(const World& w,const Citizen& a,const Citizen& b) noexcept {
     const auto multiplier=age_fertility::pair(
-        age_fertility::for_parent(a.id,a.birth_tick,w.tick,ticks_per_year),
-        age_fertility::for_parent(b.id,b.birth_tick,w.tick,ticks_per_year));
+        age_fertility::for_citizen(a,w.tick),age_fertility::for_citizen(b,w.tick));
     return age_fertility::passes(w.seed,w.tick,a.id,b.id,multiplier);
 }
 #endif

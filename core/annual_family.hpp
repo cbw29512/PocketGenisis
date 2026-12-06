@@ -86,7 +86,7 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
     for(std::size_t i=0;i<w.descendant_count;++i){
         const auto& c=w.descendants[i];const auto s=i+2;
         if(busy[s]||!viable(c)||
-           !age_fertility::for_parent(c.id,c.birth_tick,w.tick,ticks_per_year)){
+           !age_fertility::for_citizen(c,w.tick)){
             busy[s]=true;continue;
         }
         index.add(c,s);has_due=has_due||c.id%slots==residue;

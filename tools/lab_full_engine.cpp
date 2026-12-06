@@ -107,6 +107,9 @@ int main(int argc,char** argv) {
                      <<" peak="<<peak<<" peak_rss_kb="<<lab::peak_rss_kb()<<" wall_ms=0\n";
             cli::report(sim->state(),*archive,"complete");return 0;
         }
+        // Reconstruct names and record longevity once from the verified
+        // lifetime history, not once per year or from the resident tail alone.
+        lab::LifetimeEvidence lifetime(sim->state().world,*archive);
         const auto began=std::chrono::steady_clock::now();
         while(sim->state().world.tick<request.target) {
             const auto start=sim->state().world.tick;
@@ -115,12 +118,16 @@ int main(int argc,char** argv) {
             const auto paths=run::new_segment_paths(segments_dir,start,end);
             fs::create_directory(paths.first);
             const auto result=lab::run_segment(*sim,*archive,*lineage,request.seed,
-                request.cadence,end,request.target,peak,paths.first);
+                request.cadence,end,request.target,peak,paths.first,lifetime);
             const auto segment_meta=run::segment_meta(request.seed,sim->state().world.seed,
                 request.cadence,start,result.end_tick,result.peak,result.status,paths.first);
             run::write_atomic(paths.first/"segment.meta",segment_meta);
             run::sync_segment_contents(paths.first);
-            run::rename_synced(paths.first,paths.second);
+            // A storage-pressure boundary can end before the planned year.
+            // Publish a name matching its actual committed tick range.
+            const auto committed=result.end_tick==end?paths.second:
+                run::new_segment_paths(segments_dir,start,result.end_tick).second;
+            run::rename_synced(paths.first,committed);
             // Commit the complete new-year state before publishing any history
             // retirement segment. A pending segment must always match the
             // resident archive in the last committed checkpoint.

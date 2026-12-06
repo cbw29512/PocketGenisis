@@ -16,16 +16,14 @@ inline Bytes disk_row(const DeathRecord& death) {
     lab_biology::citizen_fields(out,death.citizen);
     out.field(death.death_tick);out.field(death.cause);
     out.field(crc32(out.bytes,out.bytes.size()));
+    if(out.bytes.size()!=record_bytes+4)
+        throw std::runtime_error("full-lab disk history wire size mismatch");
     return std::move(out.bytes);
 }
-inline std::size_t disk_row_size() {
-    static const auto size=disk_row(DeathRecord{
-        []{
-            Citizen c{};c.id=3;c.parent1=1;c.parent2=2;c.birth_tick=1;
-            c.health=0;c.thirst=100;return c;
-        }(),2,DeathCause::dehydration}).size();
-    return size;
-}
+// Fixed wire width follows the versioned Citizen codec, not a fabricated
+// valid death record. A synthetic Founder birth is illegal in the Genesis
+// origin profile and must never be needed just to calculate a byte count.
+inline constexpr std::size_t disk_row_size() noexcept {return record_bytes+4;}
 inline off_t disk_row_offset(std::uint64_t id) {
     const auto size=static_cast<std::uint64_t>(disk_row_size());
     const auto maximum=static_cast<std::uint64_t>(std::numeric_limits<off_t>::max());

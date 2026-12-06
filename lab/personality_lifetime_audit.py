@@ -11,6 +11,8 @@ from personality_replay import TAG, TRAITS, event_roll, resolve, traits
 
 PERSON_FIELDS = {"tick", "pixel_id", "event", "health", "death_cause", "birth_tick",
                  "parent1", "parent2", "personality_sequence", "personality_tick"} | set(TRAITS) | {"birth_" + t for t in TRAITS}
+GENESIS_FIELDS = {"tick", "generation_id", "generation_number", "created", "reason"}
+ORIGIN_FIELDS = {"genesis_generation_id", "initial_age_years"}
 RECEIPT_FIELDS = {"tick", "pixel_id", "child_id", "event_id", "sequence", "law_version",
                   "experience", "impact", "significance", "roll_zero_based", "trait",
                   "requested_delta", "applied_delta"} | {p + t for p in ("before_", "after_") for t in TRAITS}
@@ -24,6 +26,8 @@ class Person:
     parents: tuple
     sequence: int = 0
     last: int = 0
+    generation: int = 0
+    initial_age: int = 0
 
 
 def require(condition, message):
@@ -59,13 +63,15 @@ def merge_ticks(people, events):
 
 
 class Audit:
-    def __init__(self, seed):
+    def __init__(self, seed, genesis=False):
         self.seed = seed
         self.live = {}
         self.next_id = 3
         self.receipts = 0
         self.changed = 0
         self.end = 0
+        self.genesis = genesis
+        self.generations = 0
 
     def check_person(self, row, person):
         require(traits(row, "birth_") == person.natal and traits(row) == person.current
@@ -74,18 +80,29 @@ class Audit:
                 and int(row["personality_sequence"]) == person.sequence
                 and int(row["personality_tick"]) == person.last, "Pixel state disagrees with history")
 
-    def tick(self, tick, rows, receipts):
-        births, deaths, samples = {}, {}, {}
+        if self.genesis:
+            require(int(row["genesis_generation_id"]) == person.generation
+                    and int(row["initial_age_years"]) == person.initial_age, "origin changed")
+
+    def tick(self, tick, rows, receipts, creation_events=()):
+        births, deaths, samples, creations = {}, {}, {}, {}
         previously_live = set(self.live)
         for row in rows:
             ident = int(row["pixel_id"])
             kind = row["event"]
-            require(kind in ("birth", "death", "sample") and ident >= 1, "invalid Pixel event")
-            table = {"birth": births, "death": deaths, "sample": samples}[kind]
+            tables = {"birth": births, "death": deaths, "sample": samples}
+            if self.genesis:
+                tables["creation"] = creations
+            require(kind in tables and ident >= 1, "invalid Pixel event")
+            table = tables[kind]
             require(ident not in table, "duplicate Pixel row")
             table[ident] = row
         # Fatal deliveries appear only in the death stream.
-        fatal = {i: r for i, r in deaths.items() if int(r["birth_tick"]) == tick}
+        fatal = {i: r for i, r in deaths.items() if int(r["birth_tick"]) == tick
+                 and i not in previously_live}
+        if self.genesis:
+            require(all(int(r["genesis_generation_id"]) == 0 for r in (*births.values(), *fatal.values())),
+                    "creation mislabeled as biological birth")
         require(not births.keys() & deaths.keys(), "birth/death overlap")
         for ident in sorted(births.keys() | fatal.keys()):
             require(ident == self.next_id, "missing or duplicate birth identity")
@@ -107,6 +124,26 @@ class Audit:
                 continue
             require(ident in self.live, "death without living identity")
             self.check_person(row, self.live.pop(ident))
+        if self.genesis:
+            require(len(creation_events) == bool(creations), "missing or extra Genesis receipt")
+            if creations:
+                require(not self.live and len(creations) == 20 and not creations.keys() & deaths.keys(),
+                        "Genesis without extinction or incomplete cohort")
+                event = creation_events[0]
+                first = self.next_id
+                require(int(event["generation_id"]) == first and int(event["generation_number"]) == self.generations + 1
+                        and int(event["created"]) == 20 and (self.generations == 0) == (tick == 0)
+                        and event["reason"] == ("initial_genesis" if tick == 0 else "extinction_recovery"),
+                        "invalid Genesis receipt")
+                require(set(creations) == set(range(first, first+20)), "noncontiguous creation cohort")
+                for ident, row in sorted(creations.items()):
+                    natal = traits(row, "birth_")
+                    person = Person(natal, natal, tick, (1, 2), generation=first, initial_age=18)
+                    self.check_person(row, person)
+                    require(int(row["health"]) == 100, "invalid created health")
+                    self.live[ident] = person
+                self.next_id += 20
+                self.generations += 1
         expected = [(parent, child) for child in sorted(births)
                     for parent in self.live[child].parents if parent in self.live and parent >= 3]
         require(len(receipts) == len(expected), "missing or extra parenthood receipt")
@@ -139,16 +176,29 @@ class Audit:
     def segment(self, prefix, start, end):
         require(start == self.end and end > start, "discontinuous segment prefix")
         first = last = None
-        for tick, rows, receipts in merge_ticks(groups(prefix.with_suffix(".pixels.csv"), PERSON_FIELDS),
+        origins = PERSON_FIELDS | ORIGIN_FIELDS if self.genesis else PERSON_FIELDS
+        event_groups = iter(groups(prefix.with_suffix(".genesis-events.csv"), GENESIS_FIELDS)) if self.genesis else iter(())
+        pending = next(event_groups, None)
+        for tick, rows, receipts in merge_ticks(groups(prefix.with_suffix(".pixels.csv"), origins),
                                                groups(prefix.with_suffix(".personality-events.csv"), RECEIPT_FIELDS)):
             require(start <= tick <= end, "row outside segment")
             if first is None:
                 first = tick
                 require(tick == start and rows and not receipts
-                        and all(r["event"] == "sample" for r in rows), "missing origin sample")
+                        and all(r["event"] == "sample" or (self.genesis and start == 0 and r["event"] == "creation")
+                                for r in rows), "missing origin sample")
             if tick == end:
                 require(any(r["event"] == "sample" for r in rows), "missing end sample")
-            self.tick(tick, rows, receipts)
+            creation_events = []
+            if pending is not None:
+                require(pending[0] >= tick, "unmatched Genesis receipt")
+                if pending[0] == tick:
+                    creation_events = pending[1]
+                    pending = next(event_groups, None)
+            self.tick(tick, rows, receipts, creation_events)
+            if self.genesis and tick == 0:
+                require(self.generations == 1 and len(self.live) == 20, "missing initial cohort")
             last = tick
+        require(pending is None, "unmatched trailing Genesis receipt")
         require(first == start and last == end, "incomplete segment boundaries")
         self.end = end

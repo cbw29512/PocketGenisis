@@ -31,6 +31,9 @@ int main() {
         constexpr std::uint64_t seed=47,profile=0x123456789abcdef0ULL;
         history::Segment first{profile,seed,0,{death(5,100),death(3,200),death(4,200)}};
         check(history::valid_segment(first),"valid full-lab history rejected");
+        static_assert(history::disk_row_size()==history::record_bytes+4);
+        check(history::disk_row(first.records[0]).size()==history::disk_row_size(),
+              "legacy disk row size differs from wire contract");
         const auto bytes=history::encode(first);
         const auto decoded=history::decode(bytes,profile);
         check(history::encode(decoded)==bytes,"full-lab history roundtrip changed bytes");

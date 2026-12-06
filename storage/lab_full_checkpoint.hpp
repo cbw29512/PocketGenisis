@@ -68,6 +68,10 @@ inline constexpr std::uint64_t profile_identity() noexcept {
 #endif
     h=mix(h,lab_biology::citizen_bytes);
 #endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    h=mix(h,genesis_initial_age);h=mix(h,genesis_cohort_size);
+    h=mix(h,lab_biology::citizen_bytes);
+#endif
     h=mix(h,lab_biology::magic);h=mix(h,lab_biology::version);h=mix(h,lab_biology::rules);
     h=mix(h,lab_economy::magic);h=mix(h,lab_economy::version);h=mix(h,lab_economy::rules);
     h=mix(h,lab_economy::rule_identity());

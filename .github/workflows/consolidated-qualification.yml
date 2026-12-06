@@ -6,6 +6,8 @@ on:
       - '.github/workflows/consolidated-qualification.yml'
       - 'lab/run_consolidated_qualification.sh'
       - 'lab/summarize_qualification.py'
+      - 'lab/audit_spectrum_prefix.py'
+      - 'lab/test_audit_spectrum_prefix.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,9 +23,12 @@ jobs:
       max-parallel: 6
       matrix:
         seed: [1, 2, 3]
-        arm: [A, B, C, D]
+        # Matched control E and spectrum F differ only in annual event policy.
+        arm: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["A","B","C","D","E","F"]' || '["E","F"]') }}
     steps:
       - uses: actions/checkout@v4
+      - name: Audit chronology verifier regression fixtures
+        run: python3 -m unittest discover -s lab -p test_audit_spectrum_prefix.py
       - name: Run fresh 25-year simulation and verify checkpoint/evidence
         env:
           SEED: ${{ matrix.seed }}

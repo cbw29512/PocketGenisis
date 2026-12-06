@@ -18,6 +18,13 @@ inline void capture_population(const integrated::State& state,YearRow& row,
     if(external.external_count>std::numeric_limits<std::uint64_t>::max()-world.archive_count)
         throw std::runtime_error("cumulative death count overflow");
     row.living=world.descendant_count+2;row.births=world.next_citizen_id-3;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    row.genesis_count=state.garden.genesis_count;
+    if(!row.genesis_count||row.genesis_count>row.births/genesis_cohort_size)
+        throw std::runtime_error("invalid Genesis population counters");
+    row.created=row.genesis_count*genesis_cohort_size;
+    row.births-=row.created;
+#endif
     row.external_archive_count=external.external_count;
     row.resident_archive_count=world.archive_count;
     row.deaths=external.external_count+world.archive_count;

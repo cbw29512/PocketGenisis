@@ -17,8 +17,12 @@ inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& 
        !valid_discovery_provenance(state,index))
         throw std::runtime_error("invalid full-engine external-history state");
     const auto seed=state.world.seed,tick=state.world.tick,cadence=state.cadence;
+    GenesisChronology chronology{};
+    auto biology=lab_biology::encode_external(state.world,index,&chronology);
+    if(!genesis_receipt_matches(state,chronology))
+        throw std::runtime_error("Genesis receipt disagrees with lifetime history");
     const std::array<Bytes,lab_full_checkpoint::component_count> parts={
-        lab_biology::encode_external(state.world,index),lab_economy::encode(state),
+        std::move(biology),lab_economy::encode(state),
         lab_ecology::encode(state,{seed,tick,livestock::captures(state.animals),state.animals.meat_produced}),
         lab_infrastructure::encode_external(state),lab_research_state::encode(state),
         annual_event_component::encode(state.falls,seed,tick),
@@ -52,7 +56,14 @@ template<class Index> inline std::unique_ptr<Snapshot> decode(const Bytes& bytes
     for(std::size_t i=0;i<parts.size();++i)
         parts[i]=lab_full_checkpoint::take(in,header.lengths[i]);
     if(in.pos!=in.limit)throw std::runtime_error("trailing full archive checkpoint data");
-    auto world=lab_biology::decode_external(parts[0],header.context.seed,header.context.tick,index);
+    GenesisChronology chronology{};
+    auto world=lab_biology::decode_external(parts[0],header.context.seed,header.context.tick,index,&chronology);
+#ifndef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    // Legacy biology checks resident records only; still audit the complete
+    // immutable prefix exactly once before accepting a composite restore.
+    if(!valid_history_view(*world,index,&chronology))
+        throw std::runtime_error("full archive genealogy validation failed");
+#endif
     if(world->next_citizen_id!=history.next_id||world->descendant_count!=history.descendants||
        world->archive_count!=history.archive)
         throw std::runtime_error("full archive resident counts mismatch");
@@ -70,11 +81,15 @@ template<class Index> inline std::unique_ptr<Snapshot> decode(const Bytes& bytes
     lab_ecology::install(*state,*ecology);lab_infrastructure::install(*state,*infrastructure);
     lab_garden::install(*state,*garden);
     annual_event_component::decode(parts[5],header.context.seed,header.context.tick,state->falls);
-    if(!valid_history_view(state->world,index))
-        throw std::runtime_error("full archive genealogy validation failed");
+    // Biology has already validated the complete history of this exact
+    // decoded World. Remaining component installation cannot change identities.
+    if(!genesis_receipt_matches(*state,chronology))
+        throw std::runtime_error("restored Genesis receipt disagrees with lifetime history");
     auto snapshot=std::make_unique<Snapshot>();
     snapshot->context=header.context;snapshot->history=history;snapshot->state=std::move(state);
-    if(!valid(*snapshot,index))throw std::runtime_error("full archive integrated validation failed");
+    if(!detail::valid_composite(*snapshot,index,[&](const World& current){
+        return valid_resident_history(current,index)&&portable::valid_ledger(current);
+    }))throw std::runtime_error("full archive integrated validation failed");
     return snapshot;
 }
 template<class Index> inline bool install(integrated::Simulation& sim,

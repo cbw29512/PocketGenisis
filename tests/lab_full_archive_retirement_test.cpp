@@ -1,6 +1,8 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../tools/lab_full_archive_retirement.hpp"
 #include "../tools/lab_full_statistics_population.hpp"
+#include "../tools/lab_full_lifetime_evidence.hpp"
+#include <sstream>
 #include <filesystem>
 #include <iostream>
 #include <memory>
@@ -47,6 +49,10 @@ int main() {
               "initial replay lineage validation failed");
         auto invalid_world=state->world;++invalid_world.next_citizen_id;
         check(!lineage.valid(invalid_world),"constant-time lineage check missed identity drift");
+        full_engine::LifetimeEvidence before_evidence(state->world,index);
+        std::ostringstream before_hall;
+        lab::hall::snapshot(before_hall,state->world,state->knowledge,before_evidence.names,
+                            before_evidence.completed);
         disk.save(*state,index,true);
 
         // Simulate a crash after immutable segment publication but before the
@@ -123,6 +129,16 @@ int main() {
         check(!archive::valid(*verified.snapshot,verified.history),
               "archived infant discovery passed checkpoint validation");
         restored_first.tick=state->world.tick;
+        // Retired original discoverer and longevity leader must retain their
+        // names and historical records in a new process and yearly segment.
+        full_engine::LifetimeEvidence after_evidence(verified.snapshot->state->world,verified.history);
+        std::ostringstream after_hall;
+        lab::hall::snapshot(after_hall,verified.snapshot->state->world,verified.snapshot->state->knowledge,
+                            after_evidence.names,after_evidence.completed);
+        check(before_evidence.names.display(3)==after_evidence.names.display(3)&&
+              before_evidence.names.display(5002)==after_evidence.names.display(5002)&&
+              before_hall.str()==after_hall.str()&&after_evidence.completed.id==3,
+              "retirement changed permanent identity or Hall history");
         full_engine::YearRow before_row{},after_row{};
         full_engine::capture_population(*state,before_row);
         const full_engine::HistorySummary summary{verified.history.count(),verified.history.causes()};

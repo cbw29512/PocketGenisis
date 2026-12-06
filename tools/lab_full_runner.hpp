@@ -4,6 +4,8 @@
 #include "lab_full_food_watch.hpp"
 #include "lab_full_statistics.hpp"
 #include "lab_evidence.hpp"
+#include "lab_full_lifetime_evidence.hpp"
+#include "lab_full_archive_pressure.hpp"
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
 #include "lab_material_evidence.hpp"
 #endif
@@ -26,9 +28,9 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         const storage::lab_full_history::DiskIndex& history,
         const storage::ReplayLineage& lineage,std::uint64_t requested_seed,
         std::uint64_t cadence,std::uint64_t segment_end,std::uint64_t experiment_target,
-        std::uint64_t peak,const std::filesystem::path& directory) {
+        std::uint64_t peak,const std::filesystem::path& directory,LifetimeEvidence& lifetime) {
     const auto prefix=(directory/("seed-"+std::to_string(requested_seed))).string();
-    Evidence evidence(prefix,sim.state(),"natural");
+    Evidence evidence(prefix,sim.state(),"natural",&lifetime.names,&lifetime.completed);
     std::ofstream csv(prefix+".years.csv"),json(prefix+".years.json"),research(prefix+".research.csv");
     for(auto* out:{&csv,&json,&research})out->exceptions(std::ios::badbit|std::ios::failbit);
     write_csv_header(csv);write_research_header(research);
@@ -92,13 +94,15 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
             (!headroom.history_remaining&&!state.world.archive_count);
         const bool at_segment_end=state.world.tick==segment_end;
         const bool at_experiment_target=state.world.tick==experiment_target;
-        if(!capped&&!at_segment_end)continue;
+        const bool archive_boundary=needs_genesis_archive_boundary(state.world,headroom);
+        if(!capped&&!at_segment_end&&!archive_boundary)continue;
         if(!integrated::valid_with_population(state,lineage))
             throw std::runtime_error("external-history segment boundary invariant failed");
         elapsed=static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now()-year_began).count());
         evidence.snapshot(state);
-        status=at_experiment_target?"complete":capped?"capacity_stop":"year";
+        status=at_experiment_target?"complete":capped?"capacity_stop":
+               at_segment_end?"year":"archive_boundary";
         emit(status.c_str());break;
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
