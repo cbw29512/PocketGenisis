@@ -1,3 +1,4 @@
+#define PG_LAB_CAREER_TIME_EXPERIMENT
 #include "../tools/lab_full_profile.hpp"
 #include "../core/integrated_profile.hpp"
 #include "../storage/lab_world_component.hpp"
@@ -35,6 +36,9 @@ int main(){
         p.parental_aptitude={-5,-2,0,3,5};p.childhood_meals=1025;
         p.food_exposure=123;p.water_exposure=56;p.recovery_ticks=3;
         check(skills::award(p.skills,skills::Id::gathering,25000),"skill fixture");
+        check(career::work_time::credit(p.career_time,4,w.tick-2),"paid farm tick");
+        check(!career::work_time::credit(p.career_time,7,w.tick-2),"no double paid tick");
+        check(career::work_time::credit(p.career_time,7,w.tick-1),"paid storage tick");
         p.skills[0].remainder=7;p.hunger=12;p.thirst=13;
         p.remembered={111,222};p.carried={w.tick+100,1,1};
         p.fatigue=18;p.rest_intent=1;p.reproductive_drive=67;
@@ -45,6 +49,7 @@ int main(){
         dead.citizen.birth_tick=1;dead.citizen.health=0;dead.citizen.thirst=100;
         dead.citizen.carried={w.tick+50,1,0};dead.citizen.skills=p.skills;
         dead.death_tick=w.tick-1;dead.cause=DeathCause::dehydration;
+        check(career::work_time::credit(dead.citizen.career_time,6,w.tick-2),"archived paid tick");
         w.supplies={8,6,5,5,2,1,1};
         w.pregnancy_count=1;w.pregnancies[0]={4,5,w.tick+gestation_ticks};
         w.lost_gestations=2;w.tiles[0]={13,25,37,49};w.streams[research].next();
@@ -53,6 +58,8 @@ int main(){
         auto loaded=b::decode(bytes,w.seed,w.tick);
         check(b::encode(*loaded)==bytes,"exact biological roundtrip");
         const auto& q=loaded->descendants[0];
+        check(q.career_time.ticks==p.career_time.ticks&&q.career_time.last_tick==p.career_time.last_tick&&
+              loaded->archive[0].citizen.career_time.ticks==dead.citizen.career_time.ticks,"career time roundtrip through death archive");
         check(q.personality==p.personality&&q.endurance==31&&q.perception==42&&
               q.constitution==53&&q.strength==64&&q.intelligence==75&&
               q.parental_aptitude==p.parental_aptitude&&q.childhood_meals==1025&&
@@ -87,6 +94,10 @@ int main(){
         ++w.supplies.gathered_food;
         rejects([&]{(void)b::encode(w);},"unbalanced supplies rejected");
         --w.supplies.gathered_food;
+        const auto saved=p.career_time;
+        p.career_time.last_tick=w.tick+1;
+        rejects([&]{(void)b::encode(w);},"future paid tick rejected");
+        p.career_time=saved;
         // Run the actual pending gestation transaction in both worlds.
         // No regenerated map, fabricated new ID or additional RNG draw.
         w.tick=w.pregnancies[0].due_tick;loaded->tick=loaded->pregnancies[0].due_tick;
