@@ -54,6 +54,9 @@ int main(){
         auto archived=w.descendants[0];archived.health=0;archived.thirst=100;
         namespace history=storage::lab_full_history;
         history::Segment segment{123,w.seed,0,{{archived,1,DeathCause::dehydration}}};
+        static_assert(history::disk_row_size()==history::record_bytes+4);
+        check(history::disk_row(segment.records[0]).size()==history::disk_row_size(),
+              "Genesis disk row size differs from wire contract");
         const auto history_bytes=history::encode(segment);
         const auto decoded=history::decode(history_bytes,123);
         check(history::encode(decoded)==history_bytes&&
