@@ -2,7 +2,8 @@
 #include "ecology.hpp"
 // Frozen pre-optimization phases from 6e15595 for deterministic parity only.
 namespace genesis {
-inline void reference_disease(World& w) noexcept {
+inline void reference_disease(World& w,DiseaseFatalities* fatalities=nullptr) noexcept {
+    if(fatalities) fatalities->reset();
     if(w.tick%60) return;
     const auto n=w.descendant_count+2;
     // Snapshot contagious sources before progression; prevent same-pulse cascades.
@@ -23,7 +24,10 @@ inline void reference_disease(World& w) noexcept {
                 const int floor=i<2?1:0;
                 c.health=static_cast<std::uint8_t>(std::max(floor,int(c.health)-int(stressed_disease_damage(rule.damage,c.hunger,c.thirst))));
                 // Preserve infection provenance at a fatal pulse.
-                if(!c.health) continue;
+                if(!c.health) {
+                    if(fatalities&&i>=2) fatalities->set(i-2);
+                    continue;
+                }
                 if(--d.illness==0&&disease_roll(w,7500)) d.immunity=static_cast<std::uint16_t>(rule.immunity);
             } else if(d.immunity) {
                 --d.immunity;

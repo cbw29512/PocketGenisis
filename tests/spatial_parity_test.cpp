@@ -30,8 +30,12 @@ int main() {
             check(valid_population(a),"valid mixed fixture");
             b=a;
             // Snapshot semantics include deaths and both strains, before mortality.
-            advance_diseases(a);reference_disease(b);
-            update_mortality(a);update_mortality(b);
+            DiseaseFatalities actual_fatal,reference_fatal;
+            advance_diseases(a,false,&actual_fatal);reference_disease(b,&reference_fatal);
+            check(actual_fatal==reference_fatal,"fatal disease provenance parity");
+            check(update_mortality(a,NoRecoveryBonus{},ExistingOldAge{},false,&actual_fatal)&&
+                  update_mortality(b,NoRecoveryBonus{},ExistingOldAge{},false,&reference_fatal),
+                  "both mortality transactions accepted");
             // Clear pregnancies whose parents died using normal lifecycle on a
             // non-conception tick, then compare the actual opportunity separately.
             ++a.tick;++b.tick;

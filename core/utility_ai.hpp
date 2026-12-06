@@ -56,8 +56,9 @@ inline Contexts local_contexts(const World& w) noexcept {
             const auto id=carers[k];
             if(!id||(k>0&&id==carers[0])||(k>1&&id==carers[1]))continue;
             const auto slot=live_slot(w,id);
-            const auto* adult=live_citizen(w,id);
-            if(!adult||!adult->health||slot>=result.size())continue;
+            if(slot>=result.size())continue;
+            const auto* adult=slot<2?&w.founders[slot]:&w.descendants[slot-2];
+            if(!adult->health)continue;
             const int dx=int(adult->x)-int(child.x),dy=int(adult->y)-int(child.y);
             // Local perception (same or adjacent tile); not a care execution rule.
             if(std::abs(dx)+std::abs(dy)>1)continue;
