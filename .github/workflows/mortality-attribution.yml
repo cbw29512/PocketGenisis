@@ -11,6 +11,8 @@ on:
       - 'tests/local_conflict_execution_test.cpp'
       - 'tests/local_conflict_runtime_test.cpp'
       - 'tools/lab_conflict_evidence.hpp'
+      - 'tools/lab_conflict_pulse_evidence.hpp'
+      - 'lab/audit_conflict_pulses.py'
       - 'tools/lab_evidence.hpp'
       - 'tools/lab_full_run_io.hpp'
       - 'tools/lab_full_run_segments.hpp'

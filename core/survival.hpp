@@ -2,6 +2,9 @@
 #include "founder_recovery.hpp"
 #include "land_movement.hpp"
 #include "resource_search.hpp"
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+#include "local_conflict_observation.hpp"
+#endif
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
 #include "family_partner_seek.hpp"
 #endif
@@ -223,6 +226,10 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
         if(founder_policy::protects_sanctuary_needs(w,founder,sanctuary))
             founder_policy::apply_sanctuary_abundance(founder);
     const auto requests=prepare_care(w,protect_watchers,sanctuary);
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    // Observe the remaining self-care candidates before serial consumption.
+    if(!local_conflict::observation::capture(w,requests,sanctuary))return false;
+#endif
 #ifdef PG_UTILITY_AI_PROBE
     // One bounded pass before actions; stable slots until mortality.
     const auto motivations=utility_ai::local_contexts(w);

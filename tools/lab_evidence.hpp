@@ -30,6 +30,7 @@
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
 #include "lab_conflict_evidence.hpp"
+#include "lab_conflict_pulse_evidence.hpp"
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
 #include "lab_family_evidence.hpp"
@@ -118,6 +119,7 @@ class Evidence {
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     ConflictEvidence conflicts_;
+    ConflictPulseEvidence conflict_pulses_;
     local_conflict::runtime::Binding conflict_runtime_;
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
@@ -242,7 +244,7 @@ public:
         ,work_accidents_(prefix)
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
-        ,conflicts_(prefix),conflict_runtime_(&conflicts_,
+        ,conflicts_(prefix),conflict_pulses_(prefix),conflict_runtime_(&conflicts_,
             [](void* c,const local_conflict::EncounterReceipt* r,std::size_t n) noexcept {
                 return static_cast<ConflictEvidence*>(c)->reserve(r,n);
             })
@@ -390,6 +392,7 @@ public:
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
         conflicts_.drain();
+        conflict_pulses_.drain(sim.state().world.tick,conflict_runtime_.pulse());
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
         family_.drain();
@@ -528,6 +531,7 @@ public:
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
         conflicts_.flush();
+        conflict_pulses_.flush();
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
         family_.flush();

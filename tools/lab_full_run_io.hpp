@@ -119,6 +119,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     namespace c=local_conflict::runtime;
+    out<<"conflict_observation_version="<<local_conflict::observation::version<<"\n";
     out<<"conflict_runtime_version="<<c::version<<"\nconflict_interval="<<c::interval
        <<"\nconflict_gate_faces="<<c::rules.decisions.winning_faces
        <<"\nconflict_escalation_faces="<<c::rules.escalation_faces
@@ -199,7 +200,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     namespace c=local_conflict::runtime;
-    if(field(m,"conflict_runtime_version")!=c::version||field(m,"conflict_interval")!=c::interval||
+    if(field(m,"conflict_observation_version")!=local_conflict::observation::version||
+       field(m,"conflict_runtime_version")!=c::version||field(m,"conflict_interval")!=c::interval||
        field(m,"conflict_gate_faces")!=c::rules.decisions.winning_faces||
        field(m,"conflict_escalation_faces")!=c::rules.escalation_faces||
        field(m,"conflict_max_damage")!=c::rules.maximum_damage)

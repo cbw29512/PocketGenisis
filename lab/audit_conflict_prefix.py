@@ -2,6 +2,7 @@
 from collections import Counter
 from conflict_replay import FIELDS, replay, BLOCKED, FATAL, INJURED, MASK
 from observatory_evidence import rows, uint
+from audit_conflict_pulses import audit_pulses
 
 
 def audit(info, segments, prefix, people):
@@ -24,6 +25,7 @@ def audit(info, segments, prefix, people):
         raise ValueError("Duplicate conflict identity record")
     fatalities = {(p["id"], p["last"]) for p in people if p["dead"] and p["cause"] == 9}
     seen, totals = set(), Counter()
+    pairs, claimants = Counter(), Counter()
     previous_tick, previous_event, participants = 0, 0, set()
     for start, end, folder in segments:
         for raw in rows(folder/f"{prefix}.conflicts.csv", FIELDS):
@@ -55,6 +57,8 @@ def audit(info, segments, prefix, people):
                 participants.add(ident)
             previous_tick, previous_event = tick, event
             replay(r, seed)
+            pairs[tick] += 1
+            claimants[tick] += r["claimants"]
             totals["opportunities"] += 1
             totals["blocked"] += int(r["disposition"] == BLOCKED)
             totals["drawn"] += int(r["gate_roll"] < 1000)
@@ -67,7 +71,9 @@ def audit(info, segments, prefix, people):
                 seen.add((r["other_id"], tick))
     if seen != fatalities:
         raise ValueError("Conflict receipts disagree with death archive")
-    return dict(**{k: totals[k] for k in ("opportunities", "blocked", "drawn",
+    coverage = (audit_pulses(info, segments, prefix, pairs, claimants)
+                if "conflict_observation_version" in info else None)
+    return dict(**({"pulse_coverage": coverage} if coverage is not None else {}), **{k: totals[k] for k in ("opportunities", "blocked", "drawn",
                  "gate_winning_faces", "gate_successes", "injuries", "fatalities", "damage")},
                 expected_gate_successes=totals["gate_winning_faces"]/1000,
                 scope="recorded_local_conflict_proposals_only")

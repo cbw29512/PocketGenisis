@@ -6,6 +6,7 @@ import unittest
 
 from conflict_replay import FIELDS, allocation, replay
 from audit_conflict_prefix import audit
+from audit_conflict_pulses import audit_pulses, FIELDS as PULSE_FIELDS
 
 
 class ConflictReplayTest(unittest.TestCase):
@@ -15,6 +16,46 @@ class ConflictReplayTest(unittest.TestCase):
         self.assertEqual(allocation([30]*3, [0]*3, [50]*6), [0, 0, 0])
         self.assertGreater(allocation([30]*3, [1]*3, [50]*5+[0])[0],
                            allocation([30]*3, [1]*3, [50]*5+[100])[0])
+
+    def test_pulse_accounting(self):
+        info = dict(conflict_observation_version="1", conflict_interval="600",
+                    active_capacity="4096", map_width="100", map_height="60")
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder/"seed.conflict-pulses.csv"
+            segments = [(0, 1200, folder)]
+            valid = [(600, 3, 1, 2, 0, 0), (1200, 0, 0, 0, 1, 2)]
+            def write(records):
+                with path.open("w", newline="") as stream:
+                    writer = csv.writer(stream)
+                    writer.writerow(PULSE_FIELDS)
+                    writer.writerows(records)
+            write(valid)
+            result = audit_pulses(info, segments, "seed", {1200: 1}, {1200: 2})
+            self.assertEqual((result["pulses"], result["pre_contested_tiles"],
+                              result["late_pairs"]), (2, 1, 1))
+            for corrupt in (valid[:1], valid[::-1], valid+[valid[-1]],
+                            [(600, 3, 1, 1, 0, 0), valid[1]],
+                            [(600, 3, 0, 2, 0, 0), valid[1]],
+                            [(600, 3, 1, 2, 0, 2), valid[1]],
+                            [valid[0], (1200, 0, 0, 0, 0, 0)]):
+                write(corrupt)
+                with self.assertRaises(ValueError):
+                    audit_pulses(info, segments, "seed", {1200: 1}, {1200: 2})
+
+            write(valid)
+            for invalid_segments in ([(600, 1200, folder)], segments+segments,
+                                     [(0, 1200, folder), (1800, 2400, folder)]):
+                with self.assertRaises(ValueError):
+                    audit_pulses(info, invalid_segments, "seed", {1200: 1}, {1200: 2})
+            with self.assertRaisesRegex(ValueError, "no matching scheduled pulse"):
+                audit_pulses(info, segments, "seed", {1200: 1, 1800: 1}, {1200: 2, 1800: 2})
+            with self.assertRaises(ValueError):
+                audit_pulses(dict(info, map_width="0"), segments, "seed", {1200: 1}, {1200: 2})
+            write([(600, 4, 2, 4, 0, 0), valid[1]])
+            with self.assertRaisesRegex(ValueError, "Impossible"):
+                audit_pulses(dict(info, map_width="1", map_height="1"), segments,
+                             "seed", {1200: 1}, {1200: 2})
 
     def test_cpp_fixture_and_archive(self):
         location = os.environ.get("PG_CONFLICT_FIXTURE")

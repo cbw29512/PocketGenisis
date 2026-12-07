@@ -48,6 +48,9 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         const auto conflict_file=path/("seed-"+std::to_string(seed)+".conflicts.csv");
         if(!fs::is_regular_file(fs::symlink_status(conflict_file))||!fs::file_size(conflict_file))
             throw std::runtime_error("missing required conflict evidence");
+        const auto pulse_file=path/("seed-"+std::to_string(seed)+".conflict-pulses.csv");
+        if(!fs::is_regular_file(fs::symlink_status(pulse_file))||!fs::file_size(pulse_file))
+            throw std::runtime_error("missing required conflict pulse evidence");
 #endif
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
         // A self-consistent manifest is insufficient if required experience
