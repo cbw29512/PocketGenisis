@@ -6,6 +6,10 @@ on:
       - '.github/workflows/consolidated-qualification.yml'
       - 'lab/run_consolidated_qualification.sh'
       - 'core/agriculture.hpp'
+      - 'core/predator_runtime.hpp'
+      - 'core/mortality.hpp'
+      - 'lab/audit_predator_prefix.py'
+      - 'lab/test_audit_predator_prefix.py'
       - 'core/reachable_resource.hpp'
       - 'tests/reachable_resource_test.cpp'
       - 'tools/lab_full_profile.hpp'
@@ -71,8 +75,8 @@ jobs:
       max-parallel: 6
       matrix:
         seed: [1, 2, 3]
-        # E is the control; F changes event policy; G changes disease admission.
-        arm: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["A","B","C","D","E","F","G"]' || '["E","F","G"]') }}
+        # E is the control; F changes event policy; G changes disease admission; H adds wilderness hazards.
+        arm: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["A","B","C","D","E","F","G","H"]' || '["E","F","G","H"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Audit chronology verifier regression fixtures
@@ -81,6 +85,7 @@ jobs:
           python3 -m unittest discover -s lab -p test_audit_economic_work.py
           python3 -m unittest discover -s lab -p test_audit_career_time.py
           python3 -m unittest discover -s lab -p test_compare_calibration_arms.py
+          python3 -m unittest discover -s lab -p test_audit_predator_prefix.py
           python3 -m unittest discover -s lab -p test_audit_spectrum_prefix.py
           python3 -m unittest discover -s lab -p test_observatory_statistic_coverage.py
       - name: Qualify knowledge representation and real research replay
@@ -101,7 +106,7 @@ jobs:
           ARM: ${{ matrix.arm }}
         run: bash lab/run_consolidated_qualification.sh "$SEED" "$ARM" "$RUNNER_TEMP/pg-qualification"
       - name: Publish compact qualified calibration inputs
-        if: success() && (matrix.arm == 'E' || matrix.arm == 'F' || matrix.arm == 'G')
+        if: success() && (matrix.arm == 'E' || matrix.arm == 'F' || matrix.arm == 'G' || matrix.arm == 'H')
         uses: actions/upload-artifact@v4
         with:
           name: calibration-input-${{ matrix.seed }}-${{ matrix.arm }}
@@ -130,20 +135,21 @@ jobs:
         with:
           pattern: calibration-input-*
           path: ${{ runner.temp }}/calibration-inputs
-      - name: Compare all matched seeds and both treatments
+      - name: Compare all matched seeds and all three treatments
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/calibration"
           mkdir -p "$root"
           for seed in 1 2 3; do
             mkdir -p "$root/seed-$seed"
-            for arm in E F G; do
+            for arm in E F G H; do
               mv "$RUNNER_TEMP/calibration-inputs/calibration-input-$seed-$arm" "$root/seed-$seed/$arm"
               test "$(cat "$root/seed-$seed/$arm/source-revision.txt")" = "$(git rev-parse HEAD)"
             done
           done
           python3 lab/compare_calibration_arms.py "$root" --treatment F --years 25 > "$root/comparison-F.json"
           python3 lab/compare_calibration_arms.py "$root" --treatment G --years 25 > "$root/comparison-G.json"
+          python3 lab/compare_calibration_arms.py "$root" --treatment H --years 25 > "$root/comparison-H.json"
       - name: Publish verified paired statistical reports
         uses: actions/upload-artifact@v4
         with:

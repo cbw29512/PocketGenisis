@@ -22,6 +22,9 @@
 #ifdef PG_LAB_DISEASE_EVIDENCE
 #include "lab_disease_evidence.hpp"
 #endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+#include "lab_predator_evidence.hpp"
+#endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
 #include "lab_family_evidence.hpp"
 #endif
@@ -100,6 +103,9 @@ class Evidence {
 #endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
     DiseaseEvidence disease_;
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+    PredatorEvidence predators_;
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
     FamilyEvidence family_;
@@ -215,6 +221,9 @@ public:
 #endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         ,disease_(prefix)
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+        ,predators_(prefix)
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
         ,family_(prefix)
@@ -351,6 +360,9 @@ public:
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.drain();
 #endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+        predators_.drain();
+#endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
         family_.drain();
 #endif
@@ -479,6 +491,9 @@ public:
 #endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.flush();
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+        predators_.flush();
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
         family_.flush();

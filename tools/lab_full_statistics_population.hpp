@@ -41,6 +41,9 @@ inline void capture_population(const integrated::State& state,YearRow& row,
     add(row.childbirth,external.external_causes[3]);
     add(row.disease,external.external_causes[4]);
     add(row.parental_childbirth,external.external_causes[5]);
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+    add(row.wildlife_deaths,external.external_causes[6]);
+#endif
     for(std::size_t i=0;i<world.archive_count;++i) {
         switch(world.archive[i].cause) {
         case DeathCause::starvation:add(row.starvation,1);break;
@@ -49,12 +52,18 @@ inline void capture_population(const integrated::State& state,YearRow& row,
         case DeathCause::childbirth:add(row.childbirth,1);break;
         case DeathCause::disease:add(row.disease,1);break;
         case DeathCause::parental_childbirth:add(row.parental_childbirth,1);break;
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+        case DeathCause::wildlife:add(row.wildlife_deaths,1);break;
+#endif
         default:throw std::runtime_error("unknown resident death cause");
         }
     }
     std::uint64_t causes=0,external_total=0;
     for(const auto value:{row.starvation,row.dehydration,row.old_age,row.childbirth,
                           row.disease,row.parental_childbirth})add(causes,value);
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+    add(causes,row.wildlife_deaths);
+#endif
     for(const auto value:external.external_causes)add(external_total,value);
     if(causes!=row.deaths||external_total!=external.external_count)
         throw std::runtime_error("cumulative death-cause accounting mismatch");

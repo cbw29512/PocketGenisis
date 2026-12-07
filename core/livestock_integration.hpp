@@ -1,5 +1,8 @@
 #pragma once
 #include "livestock_planning.hpp"
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+#include "predator_runtime.hpp"
+#endif
 #ifdef PG_GARDEN_SANCTUARY_PROBE
 #include "founder_policy.hpp"
 #endif
@@ -138,7 +141,11 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
             policy,food,recovery,renewal,old_age,
-            founder_policy::MortalParentAdmission{},true,sanctuary)) return false;
+            founder_policy::MortalParentAdmission{},true,sanctuary
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+            ,hazards::runtime::Wilderness{wild,sanctuary}
+#endif
+            )) return false;
 #else
     if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
             policy,food,recovery,renewal,old_age)) return false;

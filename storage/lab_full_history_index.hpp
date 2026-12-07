@@ -9,7 +9,7 @@ namespace genesis::storage::lab_full_history {
 class DiskIndex {
     struct PrefixState {
         std::uint64_t count{},fingerprint{};
-        std::array<std::uint64_t,6> causes{};
+        std::array<std::uint64_t,death_cause_count> causes{};
     };
     std::unique_ptr<Fd> fd_;
     std::string directory_;
@@ -17,7 +17,7 @@ class DiskIndex {
     std::uint64_t fingerprint_{UINT64_C(14695981039346656037)};
     DeathRecord last_{};
     mutable DeathRecord lookup_{};
-    std::array<std::uint64_t,6> causes_{};
+    std::array<std::uint64_t,death_cause_count> causes_{};
     std::uint64_t dead_food_{},dead_water_{};
     std::vector<PrefixState> prefixes_;
     // Compact in-memory ID directory; complete Citizen records remain on disk.
@@ -136,7 +136,7 @@ public:
     }
 
     bool matches_prefix(std::uint64_t count,std::uint64_t fingerprint,
-                        const std::array<std::uint64_t,6>& causes) const noexcept {
+                        const std::array<std::uint64_t,death_cause_count>& causes) const noexcept {
         const auto found=std::lower_bound(prefixes_.begin(),prefixes_.end(),count,
             [](const PrefixState& row,std::uint64_t key){return row.count<key;});
         return found!=prefixes_.end()&&found->count==count&&
@@ -147,7 +147,7 @@ public:
     std::uint64_t next_id() const noexcept{return next_id_;}
     std::uint64_t profile_identity() const noexcept{return profile_identity_;}
     std::uint64_t fingerprint() const noexcept{return fingerprint_;}
-    const std::array<std::uint64_t,6>& causes() const noexcept{return causes_;}
+    const std::array<std::uint64_t,death_cause_count>& causes() const noexcept{return causes_;}
     const DeathRecord* last() const noexcept{return count_?&last_:nullptr;}
     std::uint64_t dead_food() const noexcept{return dead_food_;}
     std::uint64_t dead_water() const noexcept{return dead_water_;}

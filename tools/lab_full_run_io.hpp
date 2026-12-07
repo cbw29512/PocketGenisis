@@ -114,6 +114,9 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\nticks_per_year="<<ticks_per_year<<"\nmap_width="<<width<<"\nmap_height="<<height
        <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n"
        <<"disease_roll_evidence_version=2\n";
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+    out<<"predator_runtime_version="<<hazards::runtime::version<<"\n";
+#endif
 #ifdef PG_LAB_SANCTUARY_RESOURCE_FIX
     out<<"sanctuary_resource_rules_version="<<sanctuary_resource_rules_version<<"\n";
 #endif
@@ -175,6 +178,10 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
 #ifdef PG_LAB_SANCTUARY_RESOURCE_FIX
     if(field(m,"sanctuary_resource_rules_version")!=sanctuary_resource_rules_version)
         throw std::runtime_error("sanctuary resource rules mismatch");
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+    if(field(m,"predator_runtime_version")!=hazards::runtime::version)
+        throw std::runtime_error("predator runtime policy mismatch");
 #endif
     if(field(m,"disease_roll_evidence_version")!=2)
         throw std::runtime_error("disease roll evidence schema mismatch");

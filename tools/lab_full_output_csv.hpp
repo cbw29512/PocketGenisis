@@ -26,6 +26,9 @@ inline void write_csv_header(std::ostream& out) {
          "living,peak,births,deaths,pregnancies,lost_gestations,archive_count,"
          "external_archive_count,resident_archive_count,"
          "starvation,dehydration,old_age,childbirth,disease,parental_childbirth,"
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+         "wildlife_deaths,"
+#endif
          "infants,children,adolescents,adults,elders,"
          "active_remaining,history_remaining,gestation_remaining,"
          "food,water,wood,stone,wildlife,fish,"
@@ -58,6 +61,9 @@ inline void write_csv_row(std::ostream& out,const YearRow& row) {
        <<row.external_archive_count<<','<<row.resident_archive_count<<','
        <<row.starvation<<','<<row.dehydration<<','<<row.old_age<<','<<row.childbirth<<','
        <<row.disease<<','<<row.parental_childbirth<<','
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+       <<row.wildlife_deaths<<','
+#endif
        <<row.infants<<','<<row.children<<','<<row.adolescents<<','<<row.adults<<','<<row.elders<<','
        <<row.active_remaining<<','<<row.history_remaining<<','<<row.gestation_remaining<<','
        <<row.food<<','<<row.water<<','<<row.wood<<','<<row.stone<<','<<row.wildlife<<','<<row.fish<<','

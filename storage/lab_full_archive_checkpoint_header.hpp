@@ -4,9 +4,13 @@
 #include "replay_lineage.hpp"
 
 namespace genesis::storage::lab_full_archive_checkpoint {
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+inline constexpr std::uint16_t version=4;
+#else
 inline constexpr std::uint16_t version=3;
+#endif
 using Context=lab_full_checkpoint::Context;
-using Causes=std::array<std::uint64_t,6>;
+using Causes=std::array<std::uint64_t,death_cause_count>;
 struct History {
     std::uint64_t requested_seed{},count{},fingerprint{},next_id{};
     std::uint32_t descendants{},archive{};
@@ -102,7 +106,7 @@ template<class Index> inline bool valid(const Snapshot& snapshot,const Index& in
     })&&genesis_receipt_matches(*snapshot.state,chronology);
 }
 inline Header inspect(const Bytes& bytes) {
-    if(bytes.size()<169||bytes.size()>lab_full_checkpoint::limit)
+    if(bytes.size()<169+8*(death_cause_count-6)||bytes.size()>lab_full_checkpoint::limit)
         throw std::runtime_error("invalid full archive checkpoint size");
     const auto end=bytes.size()-4;
     Reader tail{bytes,end,bytes.size()};std::uint32_t checksum{};tail.field(checksum);

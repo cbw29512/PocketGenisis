@@ -16,7 +16,7 @@ inline bool valid_death_outcome(const DeathRecord& d) noexcept {
 #endif
     if(c.id<3||d.death_tick<c.birth_tick||
        static_cast<unsigned>(d.cause)<1||
-       static_cast<unsigned>(d.cause)>static_cast<unsigned>(DeathCause::parental_childbirth)||
+       static_cast<unsigned>(d.cause)>death_cause_count||
        (d.cause==DeathCause::old_age?c.health==0:c.health!=0)) return false;
     if(d.cause==DeathCause::disease&&!is_ill(c)) return false;
     if((d.cause==DeathCause::childbirth)!=(c.birth_outcome==BirthOutcome::fatal)) return false;

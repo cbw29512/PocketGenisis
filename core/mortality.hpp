@@ -1,5 +1,8 @@
 #pragma once
 #include "disease.hpp"
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+#include "wildlife_fatality_owner.hpp"
+#endif
 #if defined(PG_LAB_PRIMITIVE_MORTALITY) && (!defined(PG_DISPOSABLE_SCALE_PROBE) || !defined(PG_ANNUAL_SENESCENCE_PROBE) || defined(PG_NATURAL_BALANCE_LAB_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL))
 #error "Primitive mortality selection is confined to the full disposable host profile"
 #endif
@@ -65,15 +68,34 @@ struct ExistingOldAge {
 template<class Recovery=NoRecoveryBonus,class OldAge=ExistingOldAge>
 inline bool update_mortality(World& w,const Recovery& recovery={},
                              const OldAge& old_age={},bool protect_watchers=false,
-                             const DiseaseFatalities* disease_fatalities=nullptr) noexcept {
+                             const DiseaseFatalities* disease_fatalities=nullptr
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+                             ,const hazard_death::WildlifeFatalities* wildlife_fatalities=nullptr
+#endif
+                             ) noexcept {
+    // Validate the actual array and worst-case archive admission before any mutation.
+    if(w.descendant_count>w.descendants.size()||w.archive_count>w.archive.size()||
+       w.descendant_count>w.archive.size()-w.archive_count)return false;
+    const auto old_count=std::min(w.descendant_count,w.descendants.size());
+    #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+    if(wildlife_fatalities&&wildlife_fatalities->beyond(w.descendant_count))return false;
+    #endif
     // Reject unowned zero-health transitions before this phase mutates
     // health or archives. Slots have not been compacted since disease.
     // An illness flag alone is not proof that disease caused the death.
-    for(std::size_t i=0;i<w.descendant_count;++i) {
+    for(std::size_t i=0;i<old_count;++i) {
         const auto& c=w.descendants[i];
-        const bool recorded=disease_fatalities&&(*disease_fatalities)[i];
+        const bool disease_recorded=disease_fatalities&&(*disease_fatalities)[i];
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+        const bool wildlife_recorded=wildlife_fatalities&&wildlife_fatalities->has(i);
+        if(wildlife_recorded&&(disease_recorded||!wildlife_fatalities->matches(w,i)))return false;
+#else
+        constexpr bool wildlife_recorded=false;
+#endif
+        const bool recorded=disease_recorded||wildlife_recorded;
         if(recorded!=(c.health==0)||
-           (recorded&&(!is_ill(c)||founder_policy::protected_citizen(c,w.tick,protect_watchers))))
+           (disease_recorded&&!is_ill(c))||
+           (recorded&&founder_policy::protected_citizen(c,w.tick,protect_watchers)))
             return false;
     }
     // Apply an optional local recovery benefit only after real natural healing.
@@ -90,7 +112,6 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
     };
     if(!protect_watchers) for(auto& f:w.founders) heal(f,true);
     std::size_t write=0;
-    const auto old_count=w.descendant_count;
     for(std::size_t i=0;i<old_count;++i) {
         auto& c=w.descendants[i];
         if(founder_policy::protected_citizen(c,w.tick,protect_watchers)) {
@@ -99,7 +120,13 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
             continue;
         }
         const bool disease_death=disease_fatalities&&(*disease_fatalities)[i];
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+        const bool wildlife_death=wildlife_fatalities&&wildlife_fatalities->has(i);
+        const auto injury=wildlife_death?DeathCause::wildlife:
+            disease_death?DeathCause::disease:heal(c,false);
+#else
         const auto injury=disease_death?DeathCause::disease:heal(c,false);
+#endif
         const bool expired=c.health!=0&&old_age(w,c);
         if(c.health==0||expired) {
             const auto cause=c.health!=0?DeathCause::old_age:

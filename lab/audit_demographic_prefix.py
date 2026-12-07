@@ -13,7 +13,7 @@ from report_demographics import survival
 LOG = logging.getLogger(__name__)
 
 
-def individual_records(segments, prefix):
+def individual_records(segments, prefix, cause_names=DEATH_CAUSES):
     people = {}
     for start, end, folder in segments:
         for row in rows(folder / f"{prefix}.pixels.csv",
@@ -28,7 +28,7 @@ def individual_records(segments, prefix):
             if not start <= tick <= end or born > tick or ident == 0:
                 raise ValueError("Invalid individual chronology")
             if (event not in ("birth", "creation", "death", "sample")
-                    or (event == "death" and cause not in DEATH_CAUSES)
+                    or (event == "death" and cause not in cause_names)
                     or (event != "death" and cause != 0)):
                 raise ValueError("Invalid individual event")
             if ident <= 2:
@@ -62,18 +62,22 @@ def run(root, through):
     if not year:
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
-    people = individual_records(segments, prefix)
+    predator = info.get('predator_runtime_version') == '1'
+    cause_names = dict(DEATH_CAUSES)
+    if predator:
+        cause_names[7] = 'wildlife_deaths'
+    people = individual_records(segments, prefix, cause_names)
     last = final_row(segments[-1][2] / f"{prefix}.years.csv",
-                     ("living", "births", "created", "deaths", *DEATH_CAUSES.values()), through)
+                     ("living", "births", "created", "deaths", *cause_names.values()), through)
     live = [p for p in people if not p["dead"]]
     dead = [p for p in people if p["dead"]]
     births = [p for p in people if p["live_birth"]]
     fatal = [p for p in people if p["origin"] == "death"]
     created = [p for p in people if p["origin"] == "creation"]
-    causes = Counter(DEATH_CAUSES[p["cause"]] for p in dead)
+    causes = Counter(cause_names[p["cause"]] for p in dead)
     observed = dict(living=len(live)+2, births=len(births)+len(fatal),
                     created=len(created), deaths=len(dead))
-    observed.update({name: causes[name] for name in DEATH_CAUSES.values()})
+    observed.update({name: causes[name] for name in cause_names.values()})
     if (any(uint(last[k], k) != v for k, v in observed.items())
             or any(p["last"] != through for p in live)
             or set(p["id"] for p in people) != set(range(3, len(people)+3))):
@@ -86,6 +90,10 @@ def run(root, through):
             "under1" if age < 1 else "1_to_4" if age < 5 else
             "5_to_14" if age < 15 else "15_to_64" if age < 65 else "65_plus")
         age_deaths[key] += 1
+    wildlife = {}
+    if predator:
+        from audit_predator_prefix import audit
+        wildlife["wildlife_evidence"] = audit(info, segments, prefix, people)
     return dict(scope="supplied_verified_prefix", checkpoint_tick=through,
                 source_revision=info["source_revision"], requested_seed=info["requested_seed"],
                 **observed, live_births=len(births), fatal_deliveries=len(fatal),
@@ -97,7 +105,8 @@ def run(root, through):
                 mortal_person_years=sum(p["last"]-p["birth"] for p in people)/year,
                 disease_evidence=summarize(segments, prefix, causes["disease"], info,
                     [(p["id"], p["last"]) for p in dead if p["cause"] == 5]),
-                unsupported_causes=["wildlife", "accident", "violence", "warfare", "disaster"])
+                unsupported_causes=([] if predator else ["wildlife"])+["accident", "violence", "warfare", "disaster"],
+                **wildlife)
 
 
 def main():
