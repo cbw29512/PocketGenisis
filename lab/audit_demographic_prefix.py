@@ -6,6 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from disease_segment_statistics import summarize
+from age_exposure import summarize_age_exposure
 from observatory_evidence import DEATH_CAUSES, final_row, rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 from report_demographics import survival
@@ -99,6 +100,21 @@ def run(root, through):
             "under1" if age < 1 else "1_to_4" if age < 5 else
             "5_to_14" if age < 15 else "15_to_64" if age < 65 else "65_plus")
         age_deaths[key] += 1
+    # Same authoritative lifetime records, including created adults and
+    # external archive history. Fatal deliveries have no postnatal exposure.
+    exposure = summarize_age_exposure(people, through, year)
+    if (exposure["total_person_ticks"] != sum(p["last"]-p["birth"] for p in people)
+            or exposure["total_deaths"] != len(dead)-len(fatal)):
+        raise ValueError("Age exposure does not reconcile with mortality ledger")
+    # Preserve named categories; a disabled or missing pathway is not zero risk.
+    supported = set(DEATH_CAUSES.values())
+    supported.update(name for enabled, name in (
+        (predator, "wildlife_deaths"), (accident, "accident_deaths"),
+        (conflict, "violence_deaths")) if enabled)
+    total = exposure["total_deaths"]
+    shares = {name: (100 * (causes[name] - (len(fatal) if name == "childbirth" else 0))
+                    / total if total else None)
+              for name in cause_names.values() if name in supported}
     wildlife = {}
     if predator:
         from audit_predator_prefix import audit
@@ -123,6 +139,8 @@ def run(root, through):
                                          survival(eligible, through, year).items()
                                          if int(age) <= 15},
                 deaths_by_biological_age=dict(age_deaths),
+                age_mortality_exposure=exposure,
+                postnatal_death_shares_percent=shares,
                 mortal_person_years=sum(p["last"]-p["birth"] for p in people)/year,
                 disease_evidence=summarize(segments, prefix, causes["disease"], info,
                     [(p["id"], p["last"]) for p in dead if p["cause"] == 5]),
