@@ -9,7 +9,13 @@ from pathlib import Path
 LOG = logging.getLogger(__name__)
 SEEDS = (1, 2, 3)
 FLAGS = {"F": "-DPG_LAB_SPECTRUM_EXPERIMENT",
-         "G": "-DPG_LAB_DISEASE_INTRODUCTION_EXPERIMENT"}
+         "G": "-DPG_LAB_DISEASE_INTRODUCTION_EXPERIMENT",
+         "H": "-DPG_LAB_PREDATOR_RUNTIME_EXPERIMENT"}
+HAZARD_SCHEMA = "-DPG_LAB_WILDLIFE_FATALITY_EXPERIMENT"
+
+
+def treatment_flags(arm):
+    return {FLAGS[arm], HAZARD_SCHEMA} if arm == "H" else {FLAGS[arm]}
 AGES = ("1", "5", "15")
 
 
@@ -34,6 +40,21 @@ def read_run(folder, arm, seed, years):
             not math.isclose(gate["expected_successes"], gate["attempts"]*faces/10000,
                              rel_tol=1e-12, abs_tol=1e-12)):
         raise ValueError("Disease gate exposure disagrees with treatment")
+    # H's additional outcomes are only measured in H, not imputed in E.
+    wildlife = data["demographic_audit"].get("wildlife_evidence")
+    if arm == "H":
+        if (not wildlife or wildlife["scope"] != "recorded_wilderness_exposure_only" or
+                wildlife["fatalities"] != data["wildlife_deaths"] or
+                wildlife["fatalities"] != data["demographic_audit"]["wildlife_deaths"] or
+                not 0 <= wildlife["encounters"] <= wildlife["opportunities"] or
+                not 0 <= wildlife["predator_threats"] <= wildlife["encounters"] or
+                wildlife["attacks"] != wildlife["escapes"] + wildlife["injuries"] + wildlife["fatalities"] or
+                not 0 <= wildlife["attacks"] <= wildlife["predator_threats"] or
+                not math.isclose(wildlife["expected_encounters"],
+                                 wildlife["gate_winning_faces"]/1000, rel_tol=1e-12)):
+            raise ValueError("Invalid audited wilderness treatment")
+    elif wildlife is not None or "wildlife_deaths" in data:
+        raise ValueError("Unexpected wildlife treatment in baseline")
     return data, set(flags), compiler
 
 
@@ -104,7 +125,7 @@ def compare(root, treatment, years):
     for seed in SEEDS:
         control, cf, cc = read_run(root / f"seed-{seed}" / "E", "E", seed, years)
         changed, tf, tc = read_run(root / f"seed-{seed}" / treatment, treatment, seed, years)
-        if (cf & set(FLAGS.values()) or tf != cf | {FLAGS[treatment]} or cc != tc
+        if (cf & (set(FLAGS.values()) | {HAZARD_SCHEMA}) or tf != cf | treatment_flags(treatment) or cc != tc
                 or control["revision"] != changed["revision"]
                 or control["accepted_seed"] != changed["accepted_seed"]
                 or control["land_sha256"] != changed["land_sha256"]
@@ -122,6 +143,10 @@ def compare(root, treatment, years):
                           land_sha256=control["land_sha256"], control=a, treatment=b,
                           delta={k: b[k]-a[k] if a[k] is not None and b[k] is not None else None
                                  for k in a}))
+        if treatment == "H":
+            evidence = changed["demographic_audit"]["wildlife_evidence"]
+            pairs[-1]["wildlife_treatment_only"] = dict(evidence,
+                deaths_per_1000_person_years=rate(evidence["fatalities"], b["mortal_person_years"], 1000))
     summary = {}
     for key in pairs[0]["delta"]:
         values = [p["delta"][key] for p in pairs if p["delta"][key] is not None]
@@ -130,7 +155,8 @@ def compare(root, treatment, years):
     return dict(scope="descriptive_matched_seed_calibration_not_historical_validation",
                 revision=common[0], control="E", treatment=treatment, years=years,
                 profiles={"E": profiles[0], treatment: profiles[1]},
-                treatment_flag=FLAGS[treatment], pairs=pairs, paired_deltas=summary,
+                treatment_flag=FLAGS[treatment], treatment_flags=sorted(treatment_flags(treatment)),
+                pairs=pairs, paired_deltas=summary,
                 limitations=["three_seed_screening_only", "no_automatic_coefficient_selection",
                              "unavailable_denominators_are_null", "unsupported_hazards_not_measured"])
 

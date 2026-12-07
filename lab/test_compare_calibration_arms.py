@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from compare_calibration_arms import compare, FLAGS
+from compare_calibration_arms import compare, FLAGS, HAZARD_SCHEMA
 
 
 class ComparisonTest(unittest.TestCase):
@@ -33,10 +33,18 @@ class ComparisonTest(unittest.TestCase):
                     expected_successes=30 if arm=="G" else 0.3,skipped=0)}))
         data["economic_work_audit"] = dict(audit, reconciled_engine_totals={"meals":0})
         data["career_time_audit"] = dict(audit, paid_ticks={"4":0})
+        if arm == "H":
+            data["wildlife_deaths"] = 0
+            data["demographic_audit"]["wildlife_deaths"] = 0
+            data["demographic_audit"]["wildlife_evidence"] = dict(
+                scope="recorded_wilderness_exposure_only", opportunities=10,
+                gate_winning_faces=100, expected_encounters=0.1, encounters=1,
+                predator_threats=1, attacks=1, escapes=1, injuries=0, fatalities=0, damage=0)
         (folder/"summary.json").write_text(json.dumps(data))
         (folder/"source-revision.txt").write_text(revision+"\n")
         (folder/"compiler.txt").write_text("fixture compiler\n")
-        (folder/"flags.txt").write_text("-DTEST\n"+(FLAGS[arm]+"\n" if arm!="E" else ""))
+        (folder/"flags.txt").write_text("-DTEST\n"+(FLAGS[arm]+"\n" if arm!="E" else "")+
+                                       (HAZARD_SCHEMA+"\n" if arm=="H" else ""))
 
     def test_pairing_and_null_denominator(self):
         report = compare(self.root,"G",25)
@@ -78,3 +86,19 @@ class ComparisonTest(unittest.TestCase):
         path.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError,"Invalid annual research"):
             compare(self.root,"G",25)
+
+    def test_hazard_treatment_only(self):
+        for seed in (1,2,3):
+            self.write(seed,"H")
+        report = compare(self.root,"H",25)
+        self.assertEqual(report["pairs"][0]["wildlife_treatment_only"]["opportunities"],10)
+        self.assertNotIn("wildlife_deaths",report["pairs"][0]["control"])
+        self.assertEqual(report["paired_deltas"]["deaths"]["pairs"],3)
+
+    def test_hazard_missing_schema(self):
+        for seed in (1,2,3):
+            self.write(seed,"H")
+        path = self.root/"seed-1"/"H"/"flags.txt"
+        path.write_text(path.read_text().replace(HAZARD_SCHEMA+"\n",""))
+        with self.assertRaisesRegex(ValueError,"Unmatched treatment pair"):
+            compare(self.root,"H",25)
