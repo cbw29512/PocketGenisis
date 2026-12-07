@@ -77,12 +77,15 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     json<<'[';emit("start");
     std::string status="checkpoint";
     SegmentTiming timing;
+    phase_profile::Timing phases;
     while(sim.state().world.tick<segment_end) {
         const auto lots_before=sim.state().reserve.lots;
         timing.begin();
+        phases.begin();
         if(!sim.step_with_population(cadence,trusted_tick))
             throw std::runtime_error("external-history simulation step failed at "+
                                      std::to_string(sim.state().world.tick));
+        phases.finish();
         timing.engine();
         evidence.step(sim);timing.evidence();const auto& state=sim.state();
         food.account(lots_before,state.reserve.lots,state.world.tick);
@@ -112,6 +115,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
     timing.report(std::cerr,requested_seed,sim.state().world.tick);
+    phases.report(std::cerr,requested_seed,sim.state().world.tick);
     return {sim.state().world.tick,peak,status};
 }
 }

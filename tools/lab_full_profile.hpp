@@ -13,6 +13,8 @@
 #define PG_DISPOSABLE_SCALE_PROBE
 #define PG_DISPOSABLE_4096_PROBE
 #define PG_LAB_DISEASE_EVIDENCE
+// Host-only optional wall-clock phase diagnostics; not a persisted law.
+#define PG_LAB_PHASE_PROFILE
 
 #define PG_INFANT_CARE_PROBE
 #define PG_SHELTER_CONDITION_PROBE
