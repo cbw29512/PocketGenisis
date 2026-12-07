@@ -10,6 +10,11 @@ on:
       - 'tests/local_conflict_pairs_test.cpp'
       - 'tests/local_conflict_execution_test.cpp'
       - 'tools/lab_conflict_evidence.hpp'
+      - 'lab/conflict_replay.py'
+      - 'lab/audit_conflict_prefix.py'
+      - 'lab/test_conflict_replay.py'
+      - 'lab/audit_predator_prefix.py'
+      - 'lab/observatory_evidence.py'
       - 'tests/work_accident_runtime_test.cpp'
       - 'core/work_accident_runtime.hpp'
       - 'core/work_accident_exposure.hpp'
@@ -49,7 +54,8 @@ jobs:
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_pairs_test.cpp -o /tmp/pg-local-conflict-pairs
           /tmp/pg-local-conflict-pairs
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_execution_test.cpp -o /tmp/pg-local-conflict-execution
-          /tmp/pg-local-conflict-execution
+          /tmp/pg-local-conflict-execution /tmp/pg-conflict-fixture
+          PG_CONFLICT_FIXTURE=/tmp/pg-conflict-fixture python3 -m unittest discover -s lab -p test_conflict_replay.py
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/work_accident_runtime_test.cpp -o /tmp/pg-work-accident
           /tmp/pg-work-accident
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/predator_runtime_test.cpp -o /tmp/pg-predator-runtime
