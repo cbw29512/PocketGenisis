@@ -108,7 +108,22 @@ int main(){
         auto high=std::make_unique<d::State>(*state);
         high->experiments[0].tech=1500;high->job.tech=1500;
         rejects([&]{(void)c::encode(*world,*high,d::probe_cadence);},"unregistered high experiment ID accepted");
-        auto wrong_schema=bytes;wrong_schema[4]=4;refresh_crc(wrong_schema);
+        auto wrong_schema=bytes;wrong_schema[4]=c::version-1;refresh_crc(wrong_schema);
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        // Independently exercise the actual sparse wire decoder with a
+        // duplicate ID. No enclosing checksum can excuse malformed state.
+        storage::Writer malformed_book;
+        malformed_book.field(d::TechId{2});
+        for(unsigned i=0;i<2;++i){
+            malformed_book.field(d::TechId{0});
+            c::annual_fields(malformed_book,annual_research::AnnualState{});
+        }
+        rejects([&]{
+            storage::Reader in{malformed_book.bytes,0,malformed_book.bytes.size()};
+            d::SparseAnnualBook<d::tech_count> decoded;
+            c::community_annual_fields(in,decoded);
+        },"duplicate sparse technology accepted");
+#endif
         rejects([&]{(void)c::decode(wrong_schema,*world,d::probe_cadence);},"prior word schema accepted");
         auto bad=std::make_unique<d::State>(*state);
         bad->holders[0].known.data[0]|=UINT64_C(1)<<63;
