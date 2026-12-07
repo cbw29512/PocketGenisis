@@ -64,6 +64,9 @@ inline bool finish(World& w,const founder_policy::Sanctuary* sanctuary,bool& fat
     fatalities=false;
     if(!w.tick||w.tick%interval)return true;
     if(!active||!sanctuary||!founder_policy::valid(*sanctuary))return false;
+    // Enforce the same directed Eden boundary even when invoked by a
+    // dedicated host fixture or another qualified late-phase caller.
+    const SanctuaryMovementScope boundary{w,sanctuary};
     return execute_phase(w,active->phase(),rules,sanctuary,available,
         [](const EncounterReceipt* r,std::size_t n) noexcept{return active->reserve(r,n);},
         fatalities,true);

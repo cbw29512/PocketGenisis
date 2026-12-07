@@ -9,6 +9,7 @@ on:
       - 'tests/local_conflict_test.cpp'
       - 'tests/local_conflict_pairs_test.cpp'
       - 'tests/local_conflict_execution_test.cpp'
+      - 'tests/local_conflict_runtime_test.cpp'
       - 'tools/lab_conflict_evidence.hpp'
       - 'tools/lab_evidence.hpp'
       - 'tools/lab_full_run_io.hpp'
@@ -103,3 +104,11 @@ jobs:
             -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
             tools/lab_full_engine.cpp -o /tmp/pg-conflict-live
           bash lab/test_conflict_segment_resume.sh /tmp/pg-conflict-live
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore \
+            -DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT \
+            -DPG_LAB_WILDLIFE_FATALITY_EXPERIMENT -DPG_LAB_SHARED_HAZARD_EXPERIMENT \
+            -DPG_LAB_CONFLICT_RUNTIME_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500 \
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
+            tests/local_conflict_runtime_test.cpp -o /tmp/pg-conflict-runtime
+          /tmp/pg-conflict-runtime /tmp/pg-conflict-runtime-fixture
+          PG_CONFLICT_FIXTURE=/tmp/pg-conflict-runtime-fixture python3 -m unittest discover -s lab -p test_conflict_replay.py
