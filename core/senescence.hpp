@@ -50,25 +50,22 @@ inline std::uint32_t roll(std::uint64_t seed,std::uint64_t id,std::uint64_t age)
     Rng annual{person.next()^age};
     std::uint32_t value{};annual.bounded(1000,value);return value;
 }
+template<class Chance>
 inline bool birthday_due(std::uint64_t seed,const Citizen& c,std::uint64_t tick,
-        unsigned (*chance)(std::uint64_t,unsigned,unsigned) noexcept,
-        unsigned gain=0,unsigned loss=0) noexcept {
+        const Chance& chance) noexcept {
     if(c.id<=2||tick<=c.birth_tick||!c.health)return false;
     if((tick-c.birth_tick)%ticks_per_year)return false;
     const auto age=biological_age_years(c,tick);
-    const auto probability=chance(age,gain,loss);
+    const auto probability=chance(age);
     return probability&&roll(seed,c.id,age)<probability;
 }
 inline bool threshold_due(std::uint64_t seed,const Citizen& c,std::uint64_t tick,
         unsigned gain=0,unsigned loss=0) noexcept {
-    return birthday_due(seed,c,tick,threshold_risk,gain,loss);
+    return birthday_due(seed,c,tick,[=](std::uint64_t age) noexcept {
+        return threshold_risk(age,gain,loss);
+    });
 }
 inline bool due(std::uint64_t seed,const Citizen& c,std::uint64_t tick) noexcept {
-    if(c.id<=2||tick<=c.birth_tick||!c.health)return false;
-    const auto elapsed=tick-c.birth_tick;
-    if(elapsed%ticks_per_year)return false;
-    const auto age=biological_age_years(c,tick);
-    const auto probability=risk(age);
-    return probability&&roll(seed,c.id,age)<probability;
+    return birthday_due(seed,c,tick,risk);
 }
 }
