@@ -1,6 +1,9 @@
 #pragma once
 #include "career_employment.hpp"
 #include "world.hpp"
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+#include "work_accident_exposure.hpp"
+#endif
 
 namespace genesis::career::registry {
 // Stable IDs for existing executable role owners. A temporary project
@@ -52,9 +55,16 @@ inline bool admit_paid_task(Role role,Citizen& worker,std::uint64_t tick,Commit&
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
     static_assert(unsigned(Role::farmer)==work_time::first_role&&unsigned(Role::food_preserver)==work_time::last_role);
     if(!work_time::can_credit(worker.career_time,unsigned(role),tick))return false;
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    if(!work_accident::available())return false;
+#endif
     return admit_project(role,worker,tick,[&]() noexcept {
         if(!commit())return false;
-        return work_time::credit(worker.career_time,unsigned(role),tick);
+        if(!work_time::credit(worker.career_time,unsigned(role),tick))return false;
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+        work_accident::record(worker,tick,unsigned(role));
+#endif
+        return true;
     });
 #else
     return admit_project(role,worker,tick,commit);

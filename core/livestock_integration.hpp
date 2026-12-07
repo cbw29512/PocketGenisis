@@ -1,5 +1,11 @@
 #pragma once
 #include "livestock_planning.hpp"
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+#error "Qualify work accident and wilderness pilots separately before combination"
+#endif
+#include "work_accident_runtime.hpp"
+#endif
 #ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
 #include "predator_runtime.hpp"
 #endif
@@ -110,6 +116,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     const auto research_paused_now=[&]() noexcept {
         return discovery::economy_paused(research);
     };
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    work_accident::Capture accident_exposures;
 #endif
     const bool busy=research_paused_now()||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
@@ -222,6 +231,14 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
             manure::work(w,research,sites,farms,animals.organic,worker,policy.soil_task);
         }
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    bool fatality=false;
+    if(!work_accident::finish(w,accident_exposures.pending(),sanctuary,fatality))return false;
+    if(fatality){
+        discovery::reconcile_holders(w,research);
+        discovery::mirror_experiment(research);
+    }
 #endif
     pulse(w,sites,animals,wildlife::sustainable_candidate,true);
     wildlife::advance(w,wild,ecology,wildlife::predator_candidate,false
