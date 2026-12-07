@@ -1,0 +1,155 @@
+"""Replay paid task receipts against each Pixel's persisted work counters.
+
+Memory is bounded by live identities and events on one tick, not lifetime
+history. Read only a checkpoint-verified committed prefix.
+"""
+import argparse
+import heapq
+import itertools
+import json
+import logging
+from collections import Counter
+from pathlib import Path
+
+from audit_economic_work import ROLES
+from observatory_evidence import rows, uint, pixel_id
+from observatory_segment_prefix import committed_prefix
+
+LOG = logging.getLogger(__name__)
+ROLES_TRACKED = tuple(range(4, 9))
+COUNTERS = tuple(f"career_role_{role}_paid_ticks" for role in ROLES_TRACKED)
+STAMP = "career_last_paid_tick"
+MAX_U64 = (1 << 64) - 1
+
+
+def work_rows(folder, prefix, table):
+    for row in rows(folder / f"{prefix}.{table}.csv",
+                    ("tick", "actor_id", "role_id", "task")):
+        actor = int(pixel_id(row["actor_id"]))
+        role = uint(row["role_id"], "role")
+        expected = ROLES[table].get(row["task"])
+        if expected is None or not actor or role != (expected if actor >= 3 else 0):
+            raise ValueError("Invalid career task attribution")
+        if role:
+            yield uint(row["tick"], "tick"), actor, role
+
+
+def pixel_rows(folder, prefix):
+    for row in rows(folder / f"{prefix}.pixels.csv",
+                    ("tick", "event", "pixel_id", "birth_tick", "death_cause",
+                     *COUNTERS, STAMP)):
+        yield uint(row["tick"], "tick"), row
+
+
+def audit(root, through):
+    info, segments = committed_prefix(root, through)
+    if info.get("career_work_time_version") != "1":
+        raise ValueError("Career time pilot required")
+    year = uint(info["ticks_per_year"], "ticks per year")
+    if not year:
+        raise ValueError("Invalid calendar")
+    prefix = f"seed-{info['requested_seed']}"
+    # identity -> (arrival, initial age, five counters, last credited tick)
+    active = {i: (0, 0, [0]*5, 0) for i in (1, 2)}
+    next_id = 3
+    paid = Counter()
+    retired = Counter()
+    samples = 0
+    for start, end, folder in segments:
+        initial = set()
+        final = set()
+        work = heapq.merge(*(work_rows(folder, prefix, t) for t in ROLES), key=lambda r: r[0])
+        events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix))
+        tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
+        for tick, group in itertools.groupby(heapq.merge(events, tasks, key=lambda r: r[0]),
+                                              key=lambda r: r[0]):
+            if not start <= tick <= end:
+                raise ValueError("Career evidence outside committed segment")
+            records, actions = [], []
+            for _, kind, row in group:
+                (actions if kind else records).append(row)
+            # Initial/fresh origins precede actual work; death and sample rows
+            # reflect the completed engine tick. Fatal delivery has no live origin.
+            origins = [r for r in records if r["event"] in ("birth", "creation") or
+                       (r["event"] == "death" and r["death_cause"] == "4" and
+                        int(r["birth_tick"]) == tick and int(r["pixel_id"]) not in active)]
+            for row in sorted(origins, key=lambda r: int(r["pixel_id"])):
+                ident = int(pixel_id(row["pixel_id"]))
+                born = uint(row["birth_tick"], "birth")
+                age = uint(row.get("initial_age_years", "0"), "initial age", 18)
+                if ident != next_id or born != tick or (age != (18 if row["event"] == "creation" else 0)):
+                    raise ValueError("Invalid career identity origin")
+                active[ident] = (born, age, [0]*5, 0)
+                next_id += 1
+            for actor, role in actions:
+                if tick <= start or actor not in active:
+                    raise ValueError("Work before origin or after death/boundary")
+                born, age, counts, last = active[actor]
+                if tick <= last or tick-born < max(0, 18-age)*year:
+                    raise ValueError("Duplicate or underage paid work")
+                counts[role-4] += 1
+                active[actor] = (born, age, counts, tick)
+                paid[str(role)] += 1
+            seen_samples = set()
+            for row in records:
+                ident = int(pixel_id(row["pixel_id"]))
+                kind = row["event"]
+                if ident not in active or kind not in ("birth", "creation", "death", "sample"):
+                    raise ValueError("Invalid career lifetime transition")
+                born, age, counts, last = active[ident]
+                observed = [uint(row[k], k, MAX_U64) for k in COUNTERS]
+                stamp = uint(row[STAMP], STAMP, MAX_U64)
+                if (born != uint(row["birth_tick"], "birth") or
+                        age != uint(row.get("initial_age_years", "0"), "initial age", 18) or
+                        observed != counts or stamp != last):
+                    raise ValueError(f"Paid work counter mismatch for Pixel {ident} at {tick}")
+                if kind == "death":
+                    if ident < 3:
+                        raise ValueError("Founder death")
+                    for role, count in zip(ROLES_TRACKED, counts):
+                        retired[str(role)] += count
+                    del active[ident]
+                elif kind == "sample":
+                    if ident in seen_samples:
+                        raise ValueError("Duplicate career sample")
+                    seen_samples.add(ident)
+                    samples += 1
+                elif any(counts):
+                    raise ValueError("New identity inherited work time")
+            if tick == start:
+                initial = seen_samples
+                if initial != set(active):
+                    raise ValueError("Missing initial career snapshot")
+            if tick == end:
+                final = seen_samples
+        if not initial or final != set(active):
+            raise ValueError("Missing boundary career snapshot")
+    living = Counter()
+    for _, _, counts, _ in active.values():
+        for role, count in zip(ROLES_TRACKED, counts):
+            living[str(role)] += count
+    if any(paid[str(r)] != retired[str(r)] + living[str(r)] for r in ROLES_TRACKED):
+        raise ValueError("Lifetime work totals do not reconcile")
+    return dict(checkpoint_tick=through, source_revision=info["source_revision"],
+                scope="paid_action_ticks_not_full_time_equivalent_years",
+                living_mortals=len(active)-2, mortal_identities=next_id-3,
+                samples_verified=samples, paid_ticks={str(r): paid[str(r)] for r in ROLES_TRACKED},
+                living_paid_ticks=dict(living), archived_paid_ticks={str(r): retired[str(r)] for r in ROLES_TRACKED})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--through-tick", type=int, required=True)
+    args = parser.parse_args()
+    try:
+        print(json.dumps(audit(args.root, args.through_tick), sort_keys=True))
+        return 0
+    except (OSError, ValueError, KeyError, TypeError):
+        LOG.exception("Career work time audit failed")
+        return 1
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    raise SystemExit(main())

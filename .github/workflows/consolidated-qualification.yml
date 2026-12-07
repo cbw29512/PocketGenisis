@@ -20,6 +20,10 @@ on:
       - 'tools/lab_career_position_evidence.hpp'
       - 'lab/audit_career_positions.py'
       - 'lab/audit_economic_work.py'
+      - 'lab/audit_career_time.py'
+      - 'lab/compare_calibration_arms.py'
+      - 'lab/test_compare_calibration_arms.py'
+      - 'lab/test_audit_career_time.py'
       - 'lab/test_audit_economic_work.py'
       - 'lab/test_audit_career_positions.py'
       - 'core/career_role_registry.hpp'
@@ -59,6 +63,8 @@ jobs:
         run: |
           python3 -m unittest discover -s lab -p test_audit_career_positions.py
           python3 -m unittest discover -s lab -p test_audit_economic_work.py
+          python3 -m unittest discover -s lab -p test_audit_career_time.py
+          python3 -m unittest discover -s lab -p test_compare_calibration_arms.py
           python3 -m unittest discover -s lab -p test_audit_spectrum_prefix.py
           python3 -m unittest discover -s lab -p test_observatory_statistic_coverage.py
       - name: Run fresh 25-year simulation and verify checkpoint/evidence
@@ -66,10 +72,54 @@ jobs:
           SEED: ${{ matrix.seed }}
           ARM: ${{ matrix.arm }}
         run: bash lab/run_consolidated_qualification.sh "$SEED" "$ARM" "$RUNNER_TEMP/pg-qualification"
+      - name: Publish compact qualified calibration inputs
+        if: success() && (matrix.arm == 'E' || matrix.arm == 'F' || matrix.arm == 'G')
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-input-${{ matrix.seed }}-${{ matrix.arm }}
+          path: |
+            ${{ runner.temp }}/pg-qualification/summary.json
+            ${{ runner.temp }}/pg-qualification/source-revision.txt
+            ${{ runner.temp }}/pg-qualification/flags.txt
+            ${{ runner.temp }}/pg-qualification/compiler.txt
+          if-no-files-found: error
+          retention-days: 7
       - name: Preserve evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: qualification-seed-${{ matrix.seed }}-arm-${{ matrix.arm }}
           path: ${{ runner.temp }}/pg-qualification/
+          retention-days: 7
+  calibration-comparison:
+    needs: matched-seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download qualified compact inputs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: calibration-input-*
+          path: ${{ runner.temp }}/calibration-inputs
+      - name: Compare all matched seeds and both treatments
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/calibration"
+          mkdir -p "$root"
+          for seed in 1 2 3; do
+            mkdir -p "$root/seed-$seed"
+            for arm in E F G; do
+              mv "$RUNNER_TEMP/calibration-inputs/calibration-input-$seed-$arm" "$root/seed-$seed/$arm"
+              test "$(cat "$root/seed-$seed/$arm/source-revision.txt")" = "$(git rev-parse HEAD)"
+            done
+          done
+          python3 lab/compare_calibration_arms.py "$root" --treatment F --years 25 > "$root/comparison-F.json"
+          python3 lab/compare_calibration_arms.py "$root" --treatment G --years 25 > "$root/comparison-G.json"
+      - name: Publish verified paired statistical reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: matched-calibration-comparisons
+          path: ${{ runner.temp }}/calibration/comparison-*.json
+          if-no-files-found: error
           retention-days: 7

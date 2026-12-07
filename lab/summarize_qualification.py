@@ -70,7 +70,8 @@ def summarize(root, arm, out, years=25):
                   (segments[0][2] / f"{prefix}.land.csv").read_bytes()).hexdigest(),
               "annual_population": [int(row["living"]) for row in rows]}
     result.update({key: int(last[key]) for key in ("living", "peak", "births", "deaths",
-                    "discoveries", "annual_attempts", "annual_advances", *CAUSES)})
+                    "discoveries", "annual_attempts", "annual_advances", "annual_failures",
+                    "configured_ppm", "effective_ppm", *CAUSES)})
     if arm in ("E", "F", "G"):
         if created != int(last["created"]) or created != 20 * int(last["genesis_count"]) or founders:
             raise ValueError("Genesis accounting mismatch")
@@ -112,6 +113,15 @@ def summarize(root, arm, out, years=25):
     if economic["checkpoint_tick"] != tick or economic["source_revision"] != info["source_revision"]:
         raise ValueError("Economic work audit provenance mismatch")
     result["economic_work_audit"] = economic
+    career_time = json.loads((out / "career-time-audit.json").read_text())
+    if (career_time["checkpoint_tick"] != tick or
+            career_time["source_revision"] != info["source_revision"] or
+            career_time["living_mortals"] + 2 != result["living"] or
+            career_time["mortal_identities"] != result["births"] + result.get("created", 0) or
+            any(count != economic["registered_role_tasks"].get(role, 0)
+                for role, count in career_time["paid_ticks"].items())):
+        raise ValueError("Career time audit disagrees with population/economic totals")
+    result["career_time_audit"] = career_time
     # The runner has already reopened and verified the committed prefix.
     # Inventory every CSV field, including new producer fields not named here.
     audit_coverage = coverage(segments, prefix)
