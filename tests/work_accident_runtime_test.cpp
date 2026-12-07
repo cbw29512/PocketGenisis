@@ -86,6 +86,9 @@ int main(){
               w->archive[0].cause==DeathCause::wildlife&&w->descendant_count==2,
               "early wildlife archive before late work");
         hazards::runtime::sink=nullptr;hazards::runtime::context=nullptr;
+        // Controlled fixture: restore paid-work eligibility after the early
+        // mortality boundary; production eligibility remains unchanged.
+        c.hunger=0;
 #else
         for(unsigned seed=1;seed<100000;++seed){
             w->seed=seed;
