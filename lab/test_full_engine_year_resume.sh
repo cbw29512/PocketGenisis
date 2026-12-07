@@ -4,11 +4,46 @@ binary=${1:?supply the compiled lab-full-engine binary}
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 mkdir -p "$scratch/resumed" "$scratch/direct"
+# The control stays uninstrumented even when the caller exports profiling.
+unset PG_PROFILE_PHASES PG_PROFILE_SEGMENTS
 
 # Stop cleanly at one year, then continue the same experiment to year two.
-"$binary" --seed 47 --years 1 --cadence 43200 --output "$scratch/resumed"
-"$binary" --resume --seed 47 --years 2 --cadence 43200 --output "$scratch/resumed"
-"$binary" --seed 47 --years 2 --cadence 43200 --output "$scratch/direct"
+"$binary" --seed 47 --years 1 --cadence 43200 --output "$scratch/resumed" 2>"$scratch/control.log"
+"$binary" --resume --seed 47 --years 2 --cadence 43200 --output "$scratch/resumed" 2>>"$scratch/control.log"
+# Neither diagnostic should appear in the disabled control.
+if grep -E '^LAB_(ENGINE_PHASES|SEGMENT_TIMING) ' "$scratch/control.log"; then
+    echo "unexpected profiling in uninstrumented control" >&2
+    exit 1
+fi
+PG_PROFILE_PHASES=1 PG_PROFILE_SEGMENTS=1 "$binary" --seed 47 --years 2 --cadence 43200 --output "$scratch/direct" 2>"$scratch/profile.log"
+check_profile() {
+python3 - "$@" <<'PY'
+import pathlib
+import sys
+
+phases = {"prelude_ns", "survival_ns", "disease_ns", "mortality_ns",
+          "lifecycle_ns", "renewal_ns", "research_construction_ns",
+          "economy_ns", "animal_ecology_ns", "finalization_ns"}
+
+def records(prefix):
+    return [dict(part.split("=", 1) for part in line.split()[1:])
+            for line in pathlib.Path(sys.argv[1]).read_text().splitlines()
+            if line.startswith(prefix + " ")]
+
+fine, coarse = records("LAB_ENGINE_PHASES"), records("LAB_SEGMENT_TIMING")
+start, *ends = map(int, sys.argv[2:])
+assert len(fine) == len(coarse) == len(ends)
+for row, total, tick in zip(fine, coarse, ends):
+    assert set(row) == phases | {"seed", "end_tick", "ticks"}
+    assert row["seed"] == total["seed"] == "47"
+    assert int(row["end_tick"]) == int(total["end_tick"]) == tick
+    assert int(row["ticks"]) == int(total["ticks"]) == tick - start
+    start = tick
+    elapsed = [int(row[name]) for name in phases]
+    assert min(elapsed) >= 0 and 0 < sum(elapsed) <= int(total["engine_ns"])
+PY
+}
+check_profile "$scratch/profile.log" 0 43200 86400
 
 resumed="$scratch/resumed/seed-47"
 direct="$scratch/direct/seed-47"
@@ -83,8 +118,10 @@ PY
 "$binary" --resume --seed 47 --years 2 --cadence 43200 --output "$scratch/direct"
 # Resume inside year three, both before and after a partial checkpoint.
 # Completed-year counters must not be mistaken for the scheduled event year.
-"$binary" --resume --seed 47 --target-tick 86460 --cadence 43200 --output "$scratch/resumed"
-"$binary" --resume --seed 47 --target-tick 86520 --cadence 43200 --output "$scratch/resumed"
+PG_PROFILE_PHASES=1 PG_PROFILE_SEGMENTS=1 "$binary" --resume --seed 47 --target-tick 86460 --cadence 43200 --output "$scratch/resumed" 2>"$scratch/partial-profile.log"
+PG_PROFILE_PHASES=1 PG_PROFILE_SEGMENTS=1 "$binary" --resume --seed 47 --target-tick 86520 --cadence 43200 --output "$scratch/resumed" 2>>"$scratch/partial-profile.log"
+# Each resumed segment must reset its counters and count exactly 60 ticks.
+check_profile "$scratch/partial-profile.log" 86400 86460 86520
 "$binary" --resume --seed 47 --target-tick 86520 --cadence 43200 --output "$scratch/direct"
 cmp "$resumed/checkpoint/full-world.pglf" "$direct/checkpoint/full-world.pglf"
 python3 - "$resumed" <<'PY'
