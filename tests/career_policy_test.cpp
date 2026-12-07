@@ -31,6 +31,11 @@ int main(){
         check(cp::consideration_bps(surplus)==1005,"surplus and unmet demand jointly drive review");
         auto obsolete=stable;obsolete.current={0,10};
         check(cp::consideration_bps(obsolete)==2000,"complete redundancy plus real vacancy");
+        check(cp::personalized_consideration_bps(stable,50)==5&&
+              cp::personalized_consideration_bps(stable,150)==15&&
+              cp::personalized_consideration_bps(obsolete,50)==1000&&
+              cp::personalized_consideration_bps(obsolete,150)==3000,
+              "personality scales actual demand-driven consideration");
         auto master=surplus;master.current_rank=cp::Rank::master;
         check(cp::consideration_bps(master)==507,"experienced worker retention");
         auto weak=surplus;weak.primary_score=5;
@@ -89,6 +94,19 @@ int main(){
         }
         check(calm>=60&&calm<=150,"stable cohort plausible 0.1 percent");
         check(pressured>=19000&&pressured<=21000,"obsolete cohort plausible 20 percent");
+        check(cp::personalized_consideration_bps(no_alternative,150)==0,
+              "personality cannot create a vacancy");
+        check(cp::personalized_consideration_bps(stable,151)==0,"invalid factor");
+        unsigned reluctant=0,curious=0;
+        for(unsigned i=3;i<n+3;++i){
+            cp::ReviewStamp a{18},b{18};
+            const auto x=cp::review_with_origin(43,i,birth,0,birth+19*year,year,a,obsolete,55,50);
+            const auto y=cp::review_with_origin(43,i,birth,0,birth+19*year,year,b,obsolete,55,150);
+            reluctant+=x==cp::Decision::reconsider;curious+=y==cp::Decision::reconsider;
+            if(x==cp::Decision::reconsider)check(y==cp::Decision::reconsider,"paired monotone trait effect");
+        }
+        check(reluctant>9500&&reluctant<10500&&curious>29000&&curious<31000,
+              "personalized cohort frequencies");
         auto displaced=no_alternative;displaced.current_available=false;
         check(cp::displacement(displaced)==cp::Decision::seek_work,"closed role requires reassessment");
         auto retirement=stable;retirement.support_available=true;retirement.retirement_chance_bps=10000;
