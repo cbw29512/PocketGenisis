@@ -1,5 +1,6 @@
 #pragma once
 #include "population.hpp"
+#include "founder_policy.hpp"
 #include "resource_search.hpp"
 #include "survival_priority.hpp"
 #include "personality_policy.hpp"
