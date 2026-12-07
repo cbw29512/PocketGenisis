@@ -6,7 +6,8 @@ FIELDS = ("tick", "pre_eligible", "pre_contested_tiles", "pre_contested_claimant
           "late_pairs", "late_claimants")
 
 
-def audit_pulses(info, segments, prefix, pairs, claimants):
+def audit_pulse_stream(info, segments, prefix, aggregates):
+    """Reconcile a sorted, single-pass stream of (tick, pairs, claimants)."""
     if info.get("conflict_observation_version") != "1":
         raise ValueError("Unsupported conflict observation policy")
     interval = uint(info["conflict_interval"], "interval")
@@ -16,9 +17,10 @@ def audit_pulses(info, segments, prefix, pairs, claimants):
     if interval != 600 or not cap or not width or not height:
         raise ValueError("Invalid conflict observation limits")
     total = Counter()
-    # Copy only nonempty receipt aggregates; pop as pulses reconcile.
-    remaining_pairs = dict(pairs)
-    remaining_claimants = dict(claimants)
+    # Hold at most one nonempty encounter aggregate ahead of the pulse.
+    # The production caller supplies validated rows, not a lifetime map.
+    pending = iter(aggregates)
+    current = next(pending, None)
     previous_end = 0
     for start, end, folder in segments:
         if start != previous_end or end <= start:
@@ -38,8 +40,18 @@ def audit_pulses(info, segments, prefix, pairs, claimants):
                     bool(r["pre_contested_tiles"]) == bool(r["pre_contested_claimants"]) and
                     bool(r["late_pairs"]) == bool(r["late_claimants"])):
                 raise ValueError("Impossible conflict pulse counts")
-            if (r["late_pairs"] != remaining_pairs.pop(tick, 0) or
-                    r["late_claimants"] != remaining_claimants.pop(tick, 0)):
+            if current is not None and current[0] < tick:
+                raise ValueError("Encounter receipts have no matching scheduled pulse")
+            if current is not None and current[0] == tick:
+                _, pair_count, claimant_count = current
+                if pair_count <= 0 or claimant_count < 2*pair_count:
+                    raise ValueError("Impossible encounter aggregate")
+                current = next(pending, None)
+                if current is not None and current[0] <= tick:
+                    raise ValueError("Duplicate or out-of-order encounter aggregate")
+            else:
+                pair_count = claimant_count = 0
+            if (r["late_pairs"], r["late_claimants"]) != (pair_count, claimant_count):
                 raise ValueError("Conflict pulse disagrees with encounter receipts")
             for key in FIELDS[1:]:
                 total[key] += r[key]
@@ -47,7 +59,15 @@ def audit_pulses(info, segments, prefix, pairs, claimants):
             expected += interval
         if expected <= end:
             raise ValueError("Missing scheduled conflict pulse")
-    if remaining_pairs or remaining_claimants:
+    if current is not None:
         raise ValueError("Encounter receipts have no matching scheduled pulse")
     return {**{k: total[k] for k in ("pulses", *FIELDS[1:])},
             "scope": "projected_pre_action_claims_vs_recorded_late_pairs"}
+
+
+def audit_pulses(info, segments, prefix, pairs, claimants):
+    """Compatibility adapter for existing small fixture maps."""
+    keys = sorted(set(pairs) | set(claimants))
+    return audit_pulse_stream(info, segments, prefix,
+                              ((tick, pairs.get(tick, 0), claimants.get(tick, 0))
+                               for tick in keys))
