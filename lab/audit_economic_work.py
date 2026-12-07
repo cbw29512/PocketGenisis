@@ -71,7 +71,9 @@ def transaction(table, row):
                      only_changes("herd", "meat"))
             totals["livestock_meat"] = d["meat"]
         elif task == "store_fodder":
-            valid = d["fodder"] > 0 and d["fodder"] == -d["source_food"]
+            # Existing livestock::choose requires a distinct adjacent source tile.
+            valid = (d["fodder"] > 0 and d["fodder"] == -d["source_food"] and
+                     only_changes("fodder", "source_food"))
         else:
             stock = task.removeprefix("supply_")
             valid = (d["pen_"+stock] > 0 and d["pen_"+stock] == -d["source_"+stock] and

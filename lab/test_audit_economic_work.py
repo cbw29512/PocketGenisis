@@ -68,7 +68,8 @@ class EconomicWorkAuditTest(unittest.TestCase):
 
     def test_cook_is_not_job(self):
         row = dict(self.deposit, task="cook", role_id=0, recipient_id=4,
-                   fuel_before=2, fuel_after=1, hunger_before=12, hunger_after=6)
+                   fuel_before=2, fuel_after=1, hunger_before=12, hunger_after=6,
+                   food_before=0, food_after=0, balance_before=0, balance_after=0)
         _, role, totals = transaction("food-work", {k: str(v) for k,v in row.items()})
         self.assertEqual(role, 0)
         self.assertEqual(totals, {"meals": 1, "cooking_wood": 1})
@@ -97,7 +98,8 @@ class EconomicWorkAuditTest(unittest.TestCase):
         cases = {"capture": {"herd": 1, "wild": -1},
                  "harvest": {"herd": -1, "meat": 2},
                  "supply_food": {"source_food": -2, "pen_food": 2},
-                 "supply_water": {"source_water": -2, "pen_water": 2}}
+                 "supply_water": {"source_water": -2, "pen_water": 2},
+                 "store_fodder": {"source_food": -2, "fodder": 2}}
         for task, deltas in cases.items():
             row = dict(baseline, task=task, **{k+"_after": 10+v for k, v in deltas.items()})
             transaction("livestock-work", {k: str(v) for k, v in row.items()})

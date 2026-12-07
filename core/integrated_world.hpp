@@ -418,6 +418,7 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
             sim.ready_=false;
             return false;
         }
+        phase_profile::mark(phase_profile::Phase::finalization);
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
         if(!exceptional::advance(s.world,s.falls,sim.observation_.fall)){
             sim.ready_=false;return false;
