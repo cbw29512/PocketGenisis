@@ -46,11 +46,16 @@ inline constexpr std::uint16_t sanctuary_rules=1000+base_rules;
 inline constexpr std::uint16_t sanctuary_rules=base_rules;
 #endif
 #ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
-inline constexpr std::uint16_t rules=4000+sanctuary_rules;
+inline constexpr std::uint16_t hazard_rules=4000+sanctuary_rules;
 #elif defined(PG_LAB_WILDLIFE_FATALITY_EXPERIMENT)
-inline constexpr std::uint16_t rules=2000+sanctuary_rules;
+inline constexpr std::uint16_t hazard_rules=2000+sanctuary_rules;
 #else
-inline constexpr std::uint16_t rules=sanctuary_rules;
+inline constexpr std::uint16_t hazard_rules=sanctuary_rules;
+#endif
+#ifdef PG_LAB_OLD_AGE_THRESHOLD_EXPERIMENT
+inline constexpr std::uint16_t rules=8000+hazard_rules;
+#else
+inline constexpr std::uint16_t rules=hazard_rules;
 #endif
 inline constexpr std::size_t fixed_bytes=4+2+2+2+2+2+2+8*4+
     stream_count*8+std::size_t(width)*height*8+surface_bytes+

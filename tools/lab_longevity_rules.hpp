@@ -11,7 +11,12 @@ inline void write_longevity_rules(const std::string& prefix){
     out.exceptions(std::ios::badbit|std::ios::failbit);
     out<<"{\n  \"schema\": 1,\n  \"scope\": \"compiled_lab_rules\",\n"
        <<"  \"ticks_per_year\": "<<ticks_per_year<<",\n";
-#if defined(PG_NATURAL_BALANCE_LAB_PROBE)
+#if defined(PG_LAB_OLD_AGE_THRESHOLD_EXPERIMENT)
+    out<<"  \"mortality_policy\": \"threshold_senescence_d1000\",\n"
+       <<"  \"biological_median_years\": null,\n"
+       <<"  \"primitive_old_age_onset_years\": "<<senescence::primitive_onset<<",\n"
+       <<"  \"old_age_50_percent_offset_years\": 50,\n";
+#elif defined(PG_NATURAL_BALANCE_LAB_PROBE) || defined(PG_LAB_PRIMITIVE_MORTALITY) || defined(PG_ELECROW_GENESIS_TRIAL)
     out<<"  \"mortality_policy\": \"natural_balance\",\n"
        <<"  \"biological_median_years\": "
        <<natural_balance_mortality::primitive_lab_median<<",\n";

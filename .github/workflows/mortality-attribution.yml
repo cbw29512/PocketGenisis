@@ -73,6 +73,8 @@ jobs:
           PG_CONFLICT_FIXTURE=/tmp/pg-conflict-fixture python3 -m unittest discover -s lab -p test_conflict_replay.py
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/work_accident_runtime_test.cpp -o /tmp/pg-work-accident
           /tmp/pg-work-accident
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore -DPG_LAB_PREDATOR_RUNTIME_EXPERIMENT -DPG_LAB_COMBINED_HAZARD_EXPERIMENT tests/work_accident_runtime_test.cpp -o /tmp/pg-combined-hazard
+          /tmp/pg-combined-hazard
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/predator_runtime_test.cpp -o /tmp/pg-predator-runtime
           /tmp/pg-predator-runtime
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/natural_balance_mortality_test.cpp -o /tmp/pg-longevity

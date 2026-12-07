@@ -45,6 +45,7 @@ def audit(info, segments, prefix, people):
                           ("active_capacity", "map_width", "map_height"))
     if not cap or not width or not height:
         raise ValueError("Invalid work accident profile")
+    namespace = 1 << 63 if info.get("combined_hazard_version") == "1" else 0
     fatalities = {(p["id"], p["last"]) for p in people
                   if p["dead"] and p["cause"] == 8}
     seen = set()
@@ -61,7 +62,7 @@ def audit(info, segments, prefix, people):
             tick, actor, role = task
             if ((r["tick"],r["actor_id"],r["role_id"]) != task or
                     not previous < tick <= end or not 4 <= role <= 8 or
-                    r["event_id"] != tick*cap+1 or r["x"] >= width or r["y"] >= height):
+                    r["event_id"] != (namespace | (tick*cap+1)) or r["x"] >= width or r["y"] >= height):
                 raise ValueError("Work accident exposure identity mismatch")
             previous = tick
             replay(seed, r)

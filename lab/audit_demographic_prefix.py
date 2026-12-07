@@ -70,7 +70,10 @@ def run(root, through):
     cause_names = dict(DEATH_CAUSES)
     accident = info.get('work_accident_version') == '1'
     conflict = info.get('conflict_runtime_version') == '1'
-    if sum((predator, accident, conflict)) > 1:
+    combined = info.get('combined_hazard_version') == '1'
+    if (('combined_hazard_version' in info and not combined) or
+            combined != (predator and accident) or
+            (conflict and (predator or accident))):
         raise ValueError('Combined hazard profiles not qualified')
     if predator or accident or conflict:
         cause_names[7] = 'wildlife_deaths'
@@ -120,7 +123,10 @@ def run(root, through):
         from audit_predator_prefix import audit
         wildlife["wildlife_evidence"] = audit(info, segments, prefix, people)
     if accident:
-        if any(causes[k] for k in ("wildlife_deaths","violence_deaths","warfare_deaths","disaster_deaths")):
+        inactive = ("violence_deaths", "warfare_deaths", "disaster_deaths")
+        if not predator:
+            inactive += ("wildlife_deaths",)
+        if any(causes[k] for k in inactive):
             raise ValueError("Inactive hazard caused death")
         from audit_work_accidents import audit
         wildlife["work_accident_evidence"] = audit(info, segments, prefix, people)
