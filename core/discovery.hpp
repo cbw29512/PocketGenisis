@@ -531,13 +531,16 @@ inline Event teach(const World& w,State& s,
         const auto& learner_c=w.descendants[i];
         if(!founder_policy::may_work(learner_c,w.tick)||!available(learner_c)||
            inside_sanctuary(learner_c,sanctuary)||is_researcher(s,learner_c.id))continue;
-        bool near_founder=false;
+        // Select an actual nearby archive custodian, not a fixed Founder ID.
+        // Stable lowest ID breaks ties; the original contact admission is unchanged.
+        std::uint64_t teacher_id=0;
         for(const auto& founder:w.founders) {
             const int distance=std::abs(int(learner_c.x)-int(founder.x))+
                                std::abs(int(learner_c.y)-int(founder.y));
-            near_founder=near_founder||(founder_policy::is_founder(founder.id)&&distance<=1);
+            if(founder_policy::is_founder(founder.id)&&distance<=1&&
+               (!teacher_id||founder.id<teacher_id))teacher_id=founder.id;
         }
-        if(!near_founder)continue;
+        if(!teacher_id)continue;
         const auto* prior=holder_at(s,learner_c.id);
         const Mask known=prior?prior->known:0;
         for(unsigned k=0;k<tech_count;++k) {
@@ -562,7 +565,7 @@ inline Event teach(const World& w,State& s,
             receipt.tick=w.tick;receipt.actor=learner_c.id;
             receipt.community=evidence_community(s,learner->community);
             receipt.kind=EventKind::taught;receipt.tech=static_cast<TechId>(k);
-            receipt.teacher_id=w.founders[0].id;
+            receipt.teacher_id=teacher_id;
             observe_research(receipt);
 #endif
             return {EventKind::taught,static_cast<TechId>(k),learner_c.id};

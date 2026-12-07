@@ -59,6 +59,23 @@ int main(){
               no_visit.holder_count==0,
               "Founder archive taught a mortal who was not near the Garden");
 
+        // Only the second Founder is within the admitted contact radius.
+        // This fixture exercises attribution without changing archive policy.
+        World second_only=world;
+        second_only.founders[0].x=10;second_only.founders[0].y=10;
+        d::State second_state{};
+        second_state.first[d::fire]={1,3};
+        second_state.founder_archive=d::tech_bit(d::fire);
+        const auto second=d::teach(second_only,second_state,&sanctuary);
+        check(second.kind==d::EventKind::taught&&second_state.teachings==1&&
+              !second_state.attempts&&!second_state.successes,
+              "nearby second Founder can relay archive knowledge");
+        check(receipts.count==2&&receipts.rows[1].teacher_id==2&&
+              receipts.rows[1].actor==3&&receipts.rows[1].community!=0,
+              "archive teaching incorrectly attributed to distant Founder");
+        check(second_state.founder_archive==state.founder_archive&&
+              second_state.communities[second_state.holders[0].community].annual[d::fire].level==1,
+              "source attribution must not grant extra knowledge");
         const auto dead=world.descendants[0];
         world.archive[0]={dead,world.tick,DeathCause::disease};
         world.archive_count=1;world.descendant_count=0;
