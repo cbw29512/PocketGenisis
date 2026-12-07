@@ -10,6 +10,14 @@ int main(){
     static_assert(region(width*height-1)==columns*rows-1);
     static_assert(region(width*height)==columns*rows);
     static_assert(region(std::numeric_limits<std::size_t>::max())==columns*rows);
+    for(unsigned season=0;season<4;++season){
+        const unsigned drought=season==1?15:5;
+        for(unsigned roll=0;roll<=100;++roll){
+            const auto old=roll<drought?Kind::drought:roll<drought+20?Kind::dry:
+                           roll>=80?Kind::rain:Kind::normal;
+            assert(classify(roll,season)==old);
+        }
+    }
     Cache cache{42};
     const auto first=cache.at(0,0);
     assert(static_cast<unsigned>(first)<=static_cast<unsigned>(Kind::rain));

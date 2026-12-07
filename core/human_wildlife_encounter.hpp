@@ -1,5 +1,6 @@
 #pragma once
 #include "wildlife.hpp"
+#include "probability.hpp"
 
 namespace genesis::wildlife::human_encounter {
 // Pure proposal layer. No mutation, new saved state, or rewards.
@@ -69,17 +70,19 @@ inline Result resolve(const Exposure& e,unsigned gate_roll,
     // Provisional encounter categories, not calibrated injury probabilities.
     // Threats are handed to the existing predator/shared injury path later.
     // A rabbit never receives the dangerous-species threat category.
-    Outcome out=Outcome::peaceful_observation;
-    if(outcome_roll<15)out=dangerous(s)?Outcome::threat:Outcome::animal_departure;
-    else if(outcome_roll<25)out=Outcome::retreat;
-    else if(outcome_roll<35)out=hunting_candidate(s)?Outcome::hunt_opportunity:Outcome::animal_departure;
-    else if(outcome_roll<45)out=Outcome::animal_departure;
-    else if(outcome_roll<65)out=Outcome::peaceful_observation;
-    else if(outcome_roll<75)out=Outcome::learning_opportunity;
-    else if(outcome_roll<85)out=Outcome::tracks;
-    else if(outcome_roll<95)out=Outcome::behavior_observation;
-    else if(outcome_roll<99)out=taming_candidate(s)?Outcome::taming_opportunity:Outcome::behavior_observation;
-    else out=Outcome::exceptional;
+    constexpr std::array<unsigned,10> faces{{15,10,10,10,20,10,10,10,4,1}};
+    const std::array<Outcome,10> outcomes{{
+        dangerous(s)?Outcome::threat:Outcome::animal_departure,
+        Outcome::retreat,
+        hunting_candidate(s)?Outcome::hunt_opportunity:Outcome::animal_departure,
+        Outcome::animal_departure,Outcome::peaceful_observation,
+        Outcome::learning_opportunity,Outcome::tracks,Outcome::behavior_observation,
+        taming_candidate(s)?Outcome::taming_opportunity:Outcome::behavior_observation,
+        Outcome::exceptional
+    }};
+    std::size_t category{};
+    if(!probability::select_face<outcome_faces>(faces,outcome_roll,category))return {};
+    const auto out=outcomes[category];
     return {out,s};
 }
 }
