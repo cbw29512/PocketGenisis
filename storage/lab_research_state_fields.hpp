@@ -46,8 +46,18 @@ inline constexpr std::uint64_t rule_identity() noexcept {
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     hash=mix_identity(hash,probability::population_policy_version);
 #endif
+#ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+    hash=mix_identity(hash,UINT64_C(0x4b4e4f57574f5244));
+    hash=mix_identity(hash,discovery::mask_wire_bytes);
+    hash=mix_identity(hash,sizeof(discovery::TechId));
+#endif
     for(const auto& rule:discovery::rules) {
-        hash=mix_identity(hash,rule.prerequisites);hash=mix_identity(hash,rule.wood);
+#ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+        for(auto word:rule.prerequisites.data)hash=mix_identity(hash,word);
+#else
+        hash=mix_identity(hash,rule.prerequisites);
+#endif
+        hash=mix_identity(hash,rule.wood);
         hash=mix_identity(hash,rule.stone);hash=mix_identity(hash,rule.food);
         hash=mix_identity(hash,rule.chance);
     }
@@ -89,16 +99,24 @@ inline void experiment_fields(Reader& io,discovery::Experiment& e){
     io.field(e.owner);io.field(e.tech);io.field(e.work);boolean(io,e.active);
     io.field(e.last_work_tick);io.field(e.researcher);io.field(e.community);
 }
+// Encode every declared knowledge word, including padding for semantic validation.
+template<class IO,class M> inline void mask_fields(IO& io,M& mask){
+#ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+    for(auto& word:mask.data)io.field(word);
+#else
+    io.field(mask);
+#endif
+}
 // Explicit scalar fields only. The compatibility job mirror is reconstructed
 // from experiments; excluded_worker is transient and must be zero at a boundary.
 template<class IO,class S> inline void fields(IO& io,S& s){
-    io.field(s.next_community);io.field(s.seen_archive);io.field(s.founder_archive);
+    io.field(s.next_community);io.field(s.seen_archive);mask_fields(io,s.founder_archive);
     io.field(s.rediscoveries);io.field(s.losses);io.field(s.teachings);
     io.field(s.material_wood);io.field(s.material_stone);io.field(s.material_food);
     io.field(s.abandoned_labor);io.field(s.attempts);io.field(s.successes);
     io.field(s.failures);io.field(s.abandoned);
     io.field(s.last_opportunity);io.field(s.last_teaching);
-    for(auto& mask:s.known)io.field(mask);
+    for(auto& mask:s.known)mask_fields(io,mask);
     for(auto& first:s.first){io.field(first.tick);io.field(first.founder);}
     count(io,s.community_count);count(io,s.holder_count);count(io,s.experiment_count);
     for(std::uint32_t i=0;i<s.community_count;++i){
@@ -109,7 +127,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     }
     for(std::uint32_t i=0;i<s.holder_count;++i){
         auto& holder=s.holders[i];
-        io.field(holder.id);io.field(holder.known);io.field(holder.community);
+        io.field(holder.id);mask_fields(io,holder.known);io.field(holder.community);
         io.field(holder.contributed_year);
     }
     for(std::uint32_t i=0;i<s.experiment_count;++i)experiment_fields(io,s.experiments[i]);

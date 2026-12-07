@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "technology_id.hpp"
 namespace genesis::discovery {
 // Diagnostic-only receipt. A zero threshold with admitted=false is not a
 // zero-probability annual attempt. The scheduler may draw before admission.
@@ -7,7 +8,7 @@ enum class EventKind : std::uint8_t;
 struct ResearchReceipt {
     std::uint64_t tick{},actor{},community{};
     EventKind kind{};
-    std::uint8_t tech{};
+    TechId tech{};
     unsigned work{};
     bool drawn{},admitted{};
     std::uint32_t roll{},winning_faces{},contributors{};
