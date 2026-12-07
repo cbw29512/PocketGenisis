@@ -64,7 +64,9 @@ int main(){
         // Add one completed annual result alongside the two active experiments.
         const auto first=state->experiments[0];
         const auto other=first.tech==d::fire?d::stone_tools:d::fire;
-        auto& annual=state->communities[first.community].annual[other];
+        auto* reserved=d::reserve_annual(*state,first.community,other);
+        check(reserved!=nullptr,"reserve real research record");
+        auto& annual=*reserved;
         const auto result=annual_research::resolve(
             annual,world->tick/d::normal_cadence,5,{5000,0,1,true,true},0);
         check(result.outcome==annual_research::Outcome::advanced,"annual research fixture failed");
@@ -92,7 +94,14 @@ int main(){
               "out-of-range technology ID admitted");
         const auto bytes=c::encode(*world,*state,d::probe_cadence);
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        static_assert(c::version==6&&d::mask_wire_bytes==8&&sizeof(d::TechId)==2);
+        check(state->communities[first.community].annual.size()==2,"only admitted records allocated");
+        check(state->communities[first.community].annual[d::heat_drying].level==0&&
+              state->communities[first.community].annual.size()==2,"absent read cannot allocate");
+#else
         static_assert(c::version==5&&d::mask_wire_bytes==8&&sizeof(d::TechId)==2);
+#endif
         static_assert(sizeof(d::Event{}.tech)==2&&sizeof(d::Experiment{}.tech)==2);
         check(!d::valid_technology(static_cast<d::Tech>(1500)),"unregistered high technology ID accepted");
         check(bytes.size()==c::encoded_size(*state),"word-sized research payload");
