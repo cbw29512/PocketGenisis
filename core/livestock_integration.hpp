@@ -158,6 +158,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     re=discovery::advance(w,research,cadence);
 #endif
     research.excluded_worker=0;
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    if(research.research_storage_fault)return false;
+#endif
     if(re.kind==discovery::EventKind::none) ce=construction::advance(w,research,sites);
     else construction::discard_pending(sites);
 #else

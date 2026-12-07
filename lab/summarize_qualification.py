@@ -17,6 +17,9 @@ def summarize(root, arm, out, years=25):
         raise ValueError("unsupported qualification horizon")
     info = meta(root / "run.meta")
     tick = years * int(info["ticks_per_year"])
+    if (arm == "H") != (info.get("predator_runtime_version") == "1"):
+        raise ValueError("Predator treatment identity mismatch")
+    causes = CAUSES + (("wildlife_deaths",) if arm == "H" else ())
     final = meta(root / f"final-{tick}.meta")
     if final["status"] != "complete" or int(final["tick"]) != tick:
         raise ValueError("incomplete qualification run")
@@ -38,7 +41,7 @@ def summarize(root, arm, out, years=25):
             raise ValueError("missing annual boundary statistics")
         if int(row["living"]) + int(row["deaths"]) != int(row["births"]) + int(row.get("created", 0)) + 2:
             raise ValueError("population identity conservation failed")
-        if sum(int(row[k]) for k in CAUSES) != int(row["deaths"]):
+        if sum(int(row[k]) for k in causes) != int(row["deaths"]):
             raise ValueError("death causes do not reconcile")
         # Storage-pressure boundaries may split a year without advancing
         # the calendar. Every boundary reconciles, but annual charts do not
@@ -71,18 +74,18 @@ def summarize(root, arm, out, years=25):
               "annual_population": [int(row["living"]) for row in rows]}
     result.update({key: int(last[key]) for key in ("living", "peak", "births", "deaths",
                     "discoveries", "annual_attempts", "annual_advances", "annual_failures",
-                    "configured_ppm", "effective_ppm", *CAUSES)})
-    if arm in ("E", "F", "G"):
+                    "configured_ppm", "effective_ppm", *causes)})
+    if arm in ("E", "F", "G", "H"):
         if created != int(last["created"]) or created != 20 * int(last["genesis_count"]) or founders:
             raise ValueError("Genesis accounting mismatch")
         result.update(created=created, genesis_count=int(last["genesis_count"]))
-    if arm in ("D", "E", "F", "G"):
+    if arm in ("D", "E", "F", "G", "H"):
         audit = json.loads((out / "personality-audit.json").read_text())
         if audit["mortal_identities"] != result["births"] + created or audit.get("created", 0) != created or audit["living_mortals"]+2 != result["living"]:
             raise ValueError("personality audit totals disagree with simulation")
         result["personality_audit"] = audit
         result["natural_experience_coverage"] = "nonempty" if audit["receipts"] else "no_events_observed"
-    if arm in ("E", "F", "G"):
+    if arm in ("E", "F", "G", "H"):
         demographic = json.loads((out / "demographic-audit.json").read_text())
         if (demographic["checkpoint_tick"] != tick or
                 demographic["source_revision"] != info["source_revision"] or
@@ -94,6 +97,9 @@ def summarize(root, arm, out, years=25):
             if (not disease["raw_dice_faces_recorded"] or disease["verified_draws"] !=
                     sum(r["attempts"] for r in disease["opportunities"].values())):
                 raise ValueError("Incomplete verified disease draws")
+        if arm == "H" and (demographic["wildlife_deaths"] != result["wildlife_deaths"] or
+                            demographic["wildlife_evidence"]["fatalities"] != result["wildlife_deaths"]):
+            raise ValueError("Wildlife mortality accounting mismatch")
         result["demographic_audit"] = demographic
     if arm == "G":
         if any(info.get(key) != value for key, value in (

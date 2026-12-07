@@ -64,7 +64,9 @@ int main(){
         // Add one completed annual result alongside the two active experiments.
         const auto first=state->experiments[0];
         const auto other=first.tech==d::fire?d::stone_tools:d::fire;
-        auto& annual=state->communities[first.community].annual[other];
+        auto* reserved=d::reserve_annual(*state,first.community,other);
+        check(reserved!=nullptr,"reserve real research record");
+        auto& annual=*reserved;
         const auto result=annual_research::resolve(
             annual,world->tick/d::normal_cadence,5,{5000,0,1,true,true},0);
         check(result.outcome==annual_research::Outcome::advanced,"annual research fixture failed");
@@ -92,14 +94,36 @@ int main(){
               "out-of-range technology ID admitted");
         const auto bytes=c::encode(*world,*state,d::probe_cadence);
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        static_assert(c::version==6&&d::mask_wire_bytes==8&&sizeof(d::TechId)==2);
+        check(state->communities[first.community].annual.size()==2,"only admitted records allocated");
+        check(state->communities[first.community].annual[d::heat_drying].level==0&&
+              state->communities[first.community].annual.size()==2,"absent read cannot allocate");
+#else
         static_assert(c::version==5&&d::mask_wire_bytes==8&&sizeof(d::TechId)==2);
+#endif
         static_assert(sizeof(d::Event{}.tech)==2&&sizeof(d::Experiment{}.tech)==2);
         check(!d::valid_technology(static_cast<d::Tech>(1500)),"unregistered high technology ID accepted");
         check(bytes.size()==c::encoded_size(*state),"word-sized research payload");
         auto high=std::make_unique<d::State>(*state);
         high->experiments[0].tech=1500;high->job.tech=1500;
         rejects([&]{(void)c::encode(*world,*high,d::probe_cadence);},"unregistered high experiment ID accepted");
-        auto wrong_schema=bytes;wrong_schema[4]=4;refresh_crc(wrong_schema);
+        auto wrong_schema=bytes;wrong_schema[4]=c::version-1;refresh_crc(wrong_schema);
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        // Independently exercise the actual sparse wire decoder with a
+        // duplicate ID. No enclosing checksum can excuse malformed state.
+        storage::Writer malformed_book;
+        malformed_book.field(d::TechId{2});
+        for(unsigned i=0;i<2;++i){
+            malformed_book.field(d::TechId{0});
+            c::annual_fields(malformed_book,annual_research::AnnualState{});
+        }
+        rejects([&]{
+            storage::Reader in{malformed_book.bytes,0,malformed_book.bytes.size()};
+            d::SparseAnnualBook<d::tech_count> decoded;
+            c::community_annual_fields(in,decoded);
+        },"duplicate sparse technology accepted");
+#endif
         rejects([&]{(void)c::decode(wrong_schema,*world,d::probe_cadence);},"prior word schema accepted");
         auto bad=std::make_unique<d::State>(*state);
         bad->holders[0].known.data[0]|=UINT64_C(1)<<63;

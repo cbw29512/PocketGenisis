@@ -6,7 +6,9 @@
 
 namespace genesis::storage::lab_research_state {
 inline constexpr std::uint32_t magic=0x53524750; // PGRS
-#ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+inline constexpr std::uint16_t version=6,rules=6;
+#elif defined(PG_LAB_WORD_KNOWLEDGE_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=5;
 #else
 inline constexpr std::uint16_t version=3,rules=3;
@@ -15,8 +17,15 @@ inline constexpr std::size_t annual_bytes=51;
 inline constexpr std::size_t fixed_bytes=203+sizeof(discovery::TechId)+3*discovery::mask_wire_bytes+std::size_t(discovery::tech_count)*16;
 inline constexpr std::size_t experiment_bytes=21+sizeof(discovery::TechId);
 inline constexpr std::size_t holder_bytes=18+discovery::mask_wire_bytes;
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+inline constexpr std::size_t community_header_bytes=24+sizeof(discovery::TechId);
+inline constexpr std::size_t sparse_record_bytes=annual_bytes+sizeof(discovery::TechId);
+inline constexpr std::size_t limit=fixed_bytes+std::size_t(descendant_capacity)*
+    (community_header_bytes+std::size_t(discovery::tech_count)*sparse_record_bytes+holder_bytes+experiment_bytes);
+#else
 inline constexpr std::size_t limit=fixed_bytes+std::size_t(descendant_capacity)*
     (24+std::size_t(discovery::tech_count)*annual_bytes+holder_bytes+experiment_bytes);
+#endif
 static_assert(descendant_capacity<0xFFFF&&history_capacity<0xFFFF,
               "research component counts require 16-bit capacity fields");
 inline bool same(const discovery::Experiment& a,const discovery::Experiment& b) noexcept {
@@ -25,9 +34,17 @@ inline bool same(const discovery::Experiment& a,const discovery::Experiment& b) 
         a.community==b.community;
 }
 inline std::size_t encoded_size(const discovery::State& s) noexcept {
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    std::size_t size=fixed_bytes+std::size_t(s.community_count)*community_header_bytes+
+        std::size_t(s.holder_count)*holder_bytes+std::size_t(s.experiment_count)*experiment_bytes;
+    for(std::uint32_t i=0;i<s.community_count;++i)
+        size+=s.communities[i].annual.size()*sparse_record_bytes;
+    return size;
+#else
     return fixed_bytes+std::size_t(s.community_count)*
         (24+std::size_t(discovery::tech_count)*annual_bytes)+
         std::size_t(s.holder_count)*holder_bytes+std::size_t(s.experiment_count)*experiment_bytes;
+#endif
 }
 // This component is admitted only at a completed tick, after holder
 // reconciliation and after the caller has cleared its transient worker lease.

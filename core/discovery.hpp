@@ -3,6 +3,12 @@
 #include "founder_policy.hpp"
 #include "probability.hpp"
 #include "technology_id.hpp"
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+#ifndef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+#error "Sparse research requires word knowledge and widened host IDs"
+#endif
+#include "sparse_annual_research.hpp"
+#endif
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
 #if !defined(PG_D1000_RESEARCH_PROBE) || !defined(PG_DISPOSABLE_4096_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
 #error "Word knowledge requires the disposable mortal host profile"
@@ -109,7 +115,11 @@ struct Community {
     // Distinct mortals who performed paid research work in this community
     // during the current simulation year. Year zero is stored as one.
     std::uint64_t contributors_year{},contributors{};
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    SparseAnnualBook<tech_count> annual{};
+#else
     std::array<genesis::annual_research::AnnualState,tech_count> annual{};
+#endif
 };
 struct Holder {
     std::uint64_t id{};
@@ -135,6 +145,9 @@ struct State {
     std::uint32_t experiment_count{};
     // Set by the caller for a citizen already assigned to construction this tick.
     std::uint64_t excluded_worker{};
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    bool research_storage_fault{}; // transient fail-closed flag, never persisted
+#endif
 #endif
     // Founder masks stay addressable for construction and farming checks.
     // Mortal research does not write them: Watchers do not hold inventions.
@@ -144,6 +157,24 @@ struct State {
     std::uint64_t attempts{},successes{},failures{},abandoned{},last_opportunity{},last_teaching{};
 };
 #ifdef PG_D1000_RESEARCH_PROBE
+// Only the real research/teaching transaction owner creates a record.
+inline annual_research::AnnualState* reserve_annual(State& s,unsigned community,unsigned tech) noexcept {
+    if(community>=s.community_count||tech>=tech_count)return nullptr;
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    auto* record=s.communities[community].annual.ensure(tech);
+    if(!record)s.research_storage_fault=true;
+    return record;
+#else
+    return &s.communities[community].annual[tech];
+#endif
+}
+inline void lose_annual_level(Community& community,unsigned tech) noexcept {
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    if(auto* record=community.annual.find(tech))record->level=0;
+#else
+    community.annual[tech].level=0;
+#endif
+}
 inline constexpr std::uint16_t founder_archive_version=1;
 inline Mask first_discovery_archive(const State& s) noexcept {
     Mask archive{};
@@ -410,7 +441,7 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
                     if(s.holders[i].community==c&&(s.holders[i].known&bit)) { still=true;break; }
                 if(still) continue;
             }
-            s.communities[c].annual[k].level=0;
+            lose_annual_level(s.communities[c],k);
         }
     }
     bool abandoned=false;
@@ -430,6 +461,9 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
     return abandoned;
 }
 inline bool records_valid(const World& w,const State& s) noexcept {
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    if(s.research_storage_fault)return false;
+#endif
     if(s.holder_count>descendant_capacity||s.community_count>descendant_capacity) return false;
     if(s.experiment_count>descendant_capacity) return false;
     if(s.experiment_count==0) {
@@ -443,6 +477,9 @@ inline bool records_valid(const World& w,const State& s) noexcept {
            !find_mortal(w,e.researcher)) return false;
         if(e.community!=no_community) {
             if(e.community>=s.community_count) return false;
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+            if(!s.communities[e.community].annual.find(e.tech))return false;
+#endif
             const auto* holder=holder_at(s,e.researcher);
             if(!holder||holder->community!=e.community) return false;
         }
@@ -472,8 +509,10 @@ inline bool records_valid(const World& w,const State& s) noexcept {
            community.contributors_year>current_contributor_year||
            community.contributors>descendant_capacity+history_capacity||
            (community.contributors_year==0)!=(community.contributors==0)) return false;
-        for(unsigned k=0;k<tech_count;++k) {
-            const auto& tech=s.communities[c].annual[k];
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        if(!community.annual.valid())return false;
+#endif
+        for(const auto& tech:community.annual) {
             if(tech.level>5||tech.historical_max>5||tech.level>tech.historical_max) return false;
             if(!genesis::annual_research::exposure_valid(tech.configured_ppm,tech.attempts)||
                !genesis::annual_research::exposure_valid(tech.effective_ppm,tech.attempts)||
@@ -510,7 +549,9 @@ inline Event teach(const World& w,State& s,
             if(!learner||!ensure_community(w,s,*learner,learner_c))continue;
             learner=&s.holders[holder_index(s,learner_c.id)];
             if(learner->community==no_community||learner->community>=s.community_count)continue;
-            auto& annual=s.communities[learner->community].annual[k];
+            auto* reserved=reserve_annual(s,learner->community,k);
+            if(!reserved)return {};
+            auto& annual=*reserved;
             if(annual.level>=1)continue;
             annual.level=1;
             if(annual.historical_max<1)annual.historical_max=1;
@@ -568,7 +609,9 @@ inline Event teach(const World& w,State& s,
                         auto& learner=s.holders[learner_at];
                         if(learner.community==no_community) learner.community=teacher_community;
                         if(learner.community>=s.community_count) continue;
-                        auto& annual=s.communities[learner.community].annual[k];
+                        auto* reserved=reserve_annual(s,learner.community,k);
+                        if(!reserved)return {};
+                        auto& annual=*reserved;
                         // Basic retained knowledge only. Attempts and the teacher's
                         // higher level are not copied.
                         if(annual.level<1) annual.level=1;
@@ -670,7 +713,9 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
         Event done{EventKind::failed,tech_id,id};
         if(holder&&ensure_community(w,s,*holder,*c)) {
             holder=&s.holders[holder_index(s,id)];
-            auto& annual=s.communities[holder->community].annual[tech];
+            auto* reserved=reserve_annual(s,holder->community,tech);
+            if(!reserved){mirror_experiment(s);return {};}
+            auto& annual=*reserved;
             // One application. Counterweight is this community's retained level.
             // Workforce input is the number of distinct mortals who actually
             // completed paid research work in this community during this year.
@@ -722,6 +767,9 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
     }
     if(notable.kind==EventKind::none) {
         const auto shared=teach(w,s,sanctuary);
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        if(s.research_storage_fault){mirror_experiment(s);return {};}
+#endif
         if(shared.kind!=EventKind::none) { mirror_experiment(s);return shared; }
     } else { mirror_experiment(s);return notable; }
     if(w.tick-s.last_opportunity<cadence) { mirror_experiment(s);return {}; }
@@ -757,6 +805,9 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
         // The actual experiment and paid inputs are the authoritative
         // reservation. A rejected admission must not consume project stock.
         const auto assign=[&]() noexcept {
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+            if(!reserve_annual(s,row->community,k))return false;
+#endif
             tile.wood=static_cast<std::uint16_t>(tile.wood-rule.wood);
             tile.stone=static_cast<std::uint16_t>(tile.stone-rule.stone);
             tile.food=static_cast<std::uint16_t>(tile.food-rule.food);
@@ -768,8 +819,12 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
             job.community=row->community;
             ++s.attempts;started=true;return true;
         };
-        if(!career::registry::admit_project(career::registry::Role::researcher,c,w.tick,assign))
+        if(!career::registry::admit_project(career::registry::Role::researcher,c,w.tick,assign)){
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+            if(s.research_storage_fault){mirror_experiment(s);return {};}
+#endif
             continue;
+        }
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
         observe_research({w.tick,c.id,evidence_community(s,row->community),EventKind::started,k});
 #endif

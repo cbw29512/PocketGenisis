@@ -73,13 +73,17 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
                              ,const hazard_death::WildlifeFatalities* wildlife_fatalities=nullptr
 #endif
                              ) noexcept {
+    // Validate the actual array and worst-case archive admission before any mutation.
+    if(w.descendant_count>w.descendants.size()||w.archive_count>w.archive.size()||
+       w.descendant_count>w.archive.size()-w.archive_count)return false;
+    const auto old_count=std::min(w.descendant_count,w.descendants.size());
     #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
     if(wildlife_fatalities&&wildlife_fatalities->beyond(w.descendant_count))return false;
     #endif
     // Reject unowned zero-health transitions before this phase mutates
     // health or archives. Slots have not been compacted since disease.
     // An illness flag alone is not proof that disease caused the death.
-    for(std::size_t i=0;i<w.descendant_count;++i) {
+    for(std::size_t i=0;i<old_count;++i) {
         const auto& c=w.descendants[i];
         const bool disease_recorded=disease_fatalities&&(*disease_fatalities)[i];
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
@@ -108,7 +112,6 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
     };
     if(!protect_watchers) for(auto& f:w.founders) heal(f,true);
     std::size_t write=0;
-    const auto old_count=w.descendant_count;
     for(std::size_t i=0;i<old_count;++i) {
         auto& c=w.descendants[i];
         if(founder_policy::protected_citizen(c,w.tick,protect_watchers)) {

@@ -77,6 +77,7 @@ struct Wilderness {
     bool due(const World& w) const noexcept {return runtime::due(w.tick);}
     bool operator()(World& w,hazard_death::WildlifeFatalities& fatalities,bool protect_watchers) const noexcept {
         if(!due(w))return true;
+        if(w.descendant_count>w.descendants.size())return false;
         // Low-half event IDs are unique by tick and stable pre-compaction slot.
         if(w.tick>((UINT64_C(1)<<63)-1-descendant_capacity)/descendant_capacity)return false;
         for(std::size_t i=0;i<w.descendant_count;++i){

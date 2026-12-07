@@ -309,7 +309,12 @@ public:
         if(attempted_) return false;
         attempted_=true;
         if(!world_step::compatible_persistable_laws(s.laws,s.cadence)||!valid(s)) return false;
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        try {state_=s;}catch(const std::exception&){return false;}
+        observation_=o;
+#else
         state_=s;observation_=o;
+#endif
         state_.laws=world_step::persistable_laws(state_.cadence);
         climate_=regional_weather::Cache{s.world.seed};
         ready_=true;return true;
