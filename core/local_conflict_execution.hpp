@@ -19,7 +19,7 @@ struct Phase {
 template<class Availability,class Reserve>
 inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
         const founder_policy::Sanctuary* sanctuary,const Availability& available,
-        const Reserve& reserve,bool& fatalities) noexcept {
+        const Reserve& reserve,bool& fatalities,bool water_only=false) noexcept {
     static_assert(noexcept(available(std::declval<const World&>(),Pair{},std::uint64_t{})),
                   "availability must be noexcept");
     static_assert(noexcept(reserve(static_cast<const EncounterReceipt*>(nullptr),std::size_t{})),
@@ -38,6 +38,7 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
     // Stage every pair before mutating any target. Discovery owns disjoint
     // participants and the canonical one-pair-per-stock selection.
     if(!discover_pairs(w,phase.pairs,sanctuary,[&](Pair pair) noexcept {
+        if(water_only&&pair.resource!=Resource::water)return true;
         if(phase.size==phase.receipts.size())return false;
         auto& row=phase.receipts[phase.size];
         const auto& view=static_cast<const World&>(w);

@@ -1,5 +1,8 @@
 #pragma once
 #include "livestock_planning.hpp"
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+#include "local_conflict_runtime.hpp"
+#endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
 #ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
 #error "Qualify work accident and wilderness pilots separately before combination"
@@ -236,6 +239,14 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     bool fatality=false;
     if(!work_accident::finish(w,accident_exposures.pending(),sanctuary,fatality))return false;
     if(fatality){
+        discovery::reconcile_holders(w,research);
+        discovery::mirror_experiment(research);
+    }
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    bool conflict_fatality=false;
+    if(!local_conflict::runtime::finish(w,sanctuary,conflict_fatality))return false;
+    if(conflict_fatality){
         discovery::reconcile_holders(w,research);
         discovery::mirror_experiment(research);
     }
