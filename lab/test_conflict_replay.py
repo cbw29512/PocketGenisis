@@ -6,7 +6,7 @@ import unittest
 
 from conflict_replay import FIELDS, allocation, replay
 from audit_conflict_prefix import audit
-from audit_conflict_pulses import audit_pulses, FIELDS as PULSE_FIELDS
+from audit_conflict_pulses import audit_pulses, audit_pulse_stream, FIELDS as PULSE_FIELDS
 
 
 class ConflictReplayTest(unittest.TestCase):
@@ -44,6 +44,17 @@ class ConflictReplayTest(unittest.TestCase):
                     audit_pulses(info, segments, "seed", {1200: 1}, {1200: 2})
 
             write(valid)
+            # Single-pass aggregate iterator, zero-pulse gaps, duplicates,
+            # out-of-order and trailing aggregates must reconcile exactly.
+            self.assertEqual(result, audit_pulse_stream(info, segments, "seed",
+                                                       iter([(1200, 1, 2)])))
+            for bad in ([(600, 1, 2), (1200, 1, 2)],
+                        [(1200, 1, 2), (1200, 1, 2)],
+                        [(1200, 1, 2), (600, 1, 2)],
+                        [(1200, 1, 2), (1800, 1, 2)],
+                        [(1200, 0, 0)], [(1200, 1, 1)], []):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    audit_pulse_stream(info, segments, "seed", iter(bad))
             for invalid_segments in ([(600, 1200, folder)], segments+segments,
                                      [(0, 1200, folder), (1800, 2400, folder)]):
                 with self.assertRaises(ValueError):
@@ -91,6 +102,19 @@ class ConflictReplayTest(unittest.TestCase):
             segments = [(0, tick, folder)]
             result = audit(info, segments, "seed", people)
             self.assertEqual((result["opportunities"], result["fatalities"]), (1, 1))
+            # Exercise the actual C++ receipt through the streaming join.
+            with (folder/"seed.conflict-pulses.csv").open("w", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(PULSE_FIELDS)
+                for at in range(600, tick+1, 600):
+                    writer.writerow((at, 0, 0, 0, int(at == tick),
+                                     r["claimants"] if at == tick else 0))
+            streaming = audit(dict(info, conflict_observation_version="1"),
+                              segments, "seed", people)
+            self.assertEqual(streaming["pulse_coverage"]["pulses"], tick//600)
+            self.assertEqual(streaming["pulse_coverage"]["late_claimants"], r["claimants"])
+            self.assertEqual({k: v for k, v in streaming.items() if k != "pulse_coverage"},
+                             result)
             # Same-tick death is permitted only for the actual fatal target.
             with self.assertRaisesRegex(ValueError, "died before late phase"):
                 audit(info, segments, "seed", [dict(p, cause=0) for p in people])
