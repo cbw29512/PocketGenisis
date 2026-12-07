@@ -9,6 +9,7 @@ on:
       - 'tests/local_conflict_test.cpp'
       - 'tests/local_conflict_pairs_test.cpp'
       - 'tests/local_conflict_execution_test.cpp'
+      - 'tools/lab_conflict_evidence.hpp'
       - 'tests/work_accident_runtime_test.cpp'
       - 'core/work_accident_runtime.hpp'
       - 'core/work_accident_exposure.hpp'

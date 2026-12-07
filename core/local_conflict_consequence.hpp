@@ -27,6 +27,9 @@ struct EncounterReceipt {
     std::uint64_t tick{},event{};
     PhysicalPolicy policy{};
     std::array<bool,count> actor_available{},other_available{};
+    // Raw inputs remain available even when an assessment is blocked.
+    personality_policy::Traits actor_traits{},other_traits{};
+    unsigned actor_need{},other_need{},actor_health{};
     Receipt actor{};
     Assessment other{};
     Choice other_choice{count};
@@ -52,6 +55,10 @@ inline bool plan_encounter(const World& w,const Pair& pair,
        b->x!=pair.x||b->y!=pair.y)return false;
     auto& r=result;r.pair=pair;r.tick=w.tick;r.policy=rules;
     r.actor_available=actor_available;r.other_available=other_available;
+    r.actor_traits=a->personality;r.other_traits=b->personality;
+    r.actor_health=a->health;
+    const bool water=pair.resource==Resource::water;
+    r.actor_need=water?a->thirst:a->hunger;r.other_need=water?b->thirst:b->hunger;
     // Identity is source-scoped; no combined hazard profile is admitted here.
     r.event=w.tick*tile_groups+2*(std::uint64_t(pair.y)*width+pair.x)+
             unsigned(pair.resource)+1;
