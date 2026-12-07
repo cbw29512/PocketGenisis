@@ -29,6 +29,9 @@ inline void write_csv_header(std::ostream& out) {
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
          "wildlife_deaths,"
 #endif
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+         "accident_deaths,violence_deaths,warfare_deaths,disaster_deaths,"
+#endif
          "infants,children,adolescents,adults,elders,"
          "active_remaining,history_remaining,gestation_remaining,"
          "food,water,wood,stone,wildlife,fish,"
@@ -63,6 +66,9 @@ inline void write_csv_row(std::ostream& out,const YearRow& row) {
        <<row.disease<<','<<row.parental_childbirth<<','
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
        <<row.wildlife_deaths<<','
+#endif
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+       <<row.accident_deaths<<','<<row.violence_deaths<<','<<row.warfare_deaths<<','<<row.disaster_deaths<<','
 #endif
        <<row.infants<<','<<row.children<<','<<row.adolescents<<','<<row.adults<<','<<row.elders<<','
        <<row.active_remaining<<','<<row.history_remaining<<','<<row.gestation_remaining<<','

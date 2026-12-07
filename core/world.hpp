@@ -190,12 +190,20 @@ static_assert(history_capacity<0x8000 && descendant_capacity<=history_capacity);
 #if defined(PG_LAB_WILDLIFE_FATALITY_EXPERIMENT) && (!defined(PG_DISPOSABLE_4096_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL))
 #error "Wildlife fatality schema requires disposable host profile"
 #endif
+#if defined(PG_LAB_SHARED_HAZARD_EXPERIMENT) && !defined(PG_LAB_WILDLIFE_FATALITY_EXPERIMENT)
+#error "Shared hazard schema requires the qualified wildlife host profile"
+#endif
 enum class DeathCause : std::uint8_t { starvation=1, dehydration=2, old_age=3, childbirth=4, disease=5, parental_childbirth=6
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
     , wildlife=7
 #endif
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+    , accident=8, violence=9, warfare=10, disaster=11
+#endif
 };
-#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+inline constexpr unsigned death_cause_count=11;
+#elif defined(PG_LAB_WILDLIFE_FATALITY_EXPERIMENT)
 inline constexpr unsigned death_cause_count=7;
 #else
 inline constexpr unsigned death_cause_count=6;

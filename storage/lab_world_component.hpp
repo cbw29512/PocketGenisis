@@ -45,7 +45,9 @@ inline constexpr std::uint16_t sanctuary_rules=1000+base_rules;
 #else
 inline constexpr std::uint16_t sanctuary_rules=base_rules;
 #endif
-#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+inline constexpr std::uint16_t rules=4000+sanctuary_rules;
+#elif defined(PG_LAB_WILDLIFE_FATALITY_EXPERIMENT)
 inline constexpr std::uint16_t rules=2000+sanctuary_rules;
 #else
 inline constexpr std::uint16_t rules=sanctuary_rules;

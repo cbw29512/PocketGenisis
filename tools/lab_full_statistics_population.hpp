@@ -44,6 +44,12 @@ inline void capture_population(const integrated::State& state,YearRow& row,
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
     add(row.wildlife_deaths,external.external_causes[6]);
 #endif
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+    add(row.accident_deaths,external.external_causes[7]);
+    add(row.violence_deaths,external.external_causes[8]);
+    add(row.warfare_deaths,external.external_causes[9]);
+    add(row.disaster_deaths,external.external_causes[10]);
+#endif
     for(std::size_t i=0;i<world.archive_count;++i) {
         switch(world.archive[i].cause) {
         case DeathCause::starvation:add(row.starvation,1);break;
@@ -55,6 +61,12 @@ inline void capture_population(const integrated::State& state,YearRow& row,
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
         case DeathCause::wildlife:add(row.wildlife_deaths,1);break;
 #endif
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+        case DeathCause::accident:add(row.accident_deaths,1);break;
+        case DeathCause::violence:add(row.violence_deaths,1);break;
+        case DeathCause::warfare:add(row.warfare_deaths,1);break;
+        case DeathCause::disaster:add(row.disaster_deaths,1);break;
+#endif
         default:throw std::runtime_error("unknown resident death cause");
         }
     }
@@ -63,6 +75,12 @@ inline void capture_population(const integrated::State& state,YearRow& row,
                           row.disease,row.parental_childbirth})add(causes,value);
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
     add(causes,row.wildlife_deaths);
+#endif
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+    add(causes,row.accident_deaths);
+    add(causes,row.violence_deaths);
+    add(causes,row.warfare_deaths);
+    add(causes,row.disaster_deaths);
 #endif
     for(const auto value:external.external_causes)add(external_total,value);
     if(causes!=row.deaths||external_total!=external.external_count)

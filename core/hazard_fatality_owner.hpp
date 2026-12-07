@@ -1,0 +1,62 @@
+#pragma once
+#include "hazard_death.hpp"
+#include "founder_policy.hpp"
+#include <array>
+#include <bitset>
+
+namespace genesis::hazard_death {
+// Transient, stable-slot ownership before mortality compaction. An admitted
+// caller supplies an admitted physical injury, not a named event.
+// The source is accepted only when its archive schema is compiled in.
+inline constexpr bool enabled(Cause cause) noexcept {
+    return unsigned(cause)>=7&&unsigned(cause)<=death_cause_count;
+}
+class HazardFatalities {
+    std::bitset<descendant_capacity> present_{};
+    std::array<Record,descendant_capacity> records_{};
+public:
+    bool has(std::size_t slot) const noexcept {
+        return slot<present_.size()&&present_[slot];
+    }
+    bool beyond(std::size_t count) const noexcept {
+        return count>present_.size()||(present_>>count).any();
+    }
+    bool matches(const World& w,std::size_t slot) const noexcept {
+        if(slot>=w.descendant_count||!has(slot))return false;
+        const auto& c=w.descendants[slot];const auto& r=records_[slot];
+        return valid(r)&&enabled(r.cause)&&r.tick==w.tick&&
+            r.pixel_id==c.id&&r.x==c.x&&r.y==c.y&&!c.health;
+    }
+    const Record* record(std::size_t slot) const noexcept {
+        return has(slot)?&records_[slot]:nullptr;
+    }
+    // Reuse common injury arithmetic, including protection and saturation.
+    // A receipt from another actor/tick cannot be used to mutate this actor.
+    // The actual exposure owner still verifies local conditions and dice
+    // before supplying requested damage.
+    bool apply(World& w,std::size_t slot,std::uint64_t event_id,injury::Source source,
+               unsigned damage,bool protect_watchers,const founder_policy::Sanctuary* sanctuary) noexcept {
+        if(!enabled(from_source(source)))return false;
+        if(slot>=w.descendant_count||slot>=descendant_capacity||has(slot)||!event_id||!w.tick)
+            return false;
+        auto& c=w.descendants[slot];
+        if(c.id<3||!c.health||c.birth_tick>w.tick||c.x>=width||c.y>=height||!damage||
+           founder_policy::protected_citizen(c,w.tick,protect_watchers)||
+           (sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y)))return false;
+        const auto hit=injury::resolve({source,c.health,damage,false,false});
+        if(hit.outcome==injury::Outcome::fatal){
+            Record evidence{};
+            if(!propose(c,event_id,w.tick,hit,false,evidence))return false;
+            records_[slot]=evidence;present_.set(slot);
+        }else if(hit.outcome!=injury::Outcome::injured)return false;
+        c.health=static_cast<std::uint8_t>(hit.health_after);
+        return true;
+    }
+    // Preserve the qualified wildlife call site and its exact behavior.
+    bool apply(World& w,std::size_t slot,std::uint64_t event_id,unsigned damage,
+               bool protect_watchers,const founder_policy::Sanctuary* sanctuary) noexcept {
+        return apply(w,slot,event_id,injury::Source::wildlife,damage,protect_watchers,sanctuary);
+    }
+};
+using WildlifeFatalities=HazardFatalities;
+}
