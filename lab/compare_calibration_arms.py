@@ -6,6 +6,8 @@ import math
 import statistics
 from pathlib import Path
 
+from accident_calibration_evidence import validate_role_exposure
+
 LOG = logging.getLogger(__name__)
 SEEDS = (1, 2, 3)
 FLAGS = {"F": "-DPG_LAB_SPECTRUM_EXPERIMENT",
@@ -61,6 +63,8 @@ def read_run(folder, arm, seed, years):
         raise ValueError("Unexpected wildlife treatment in baseline")
     accident = data["demographic_audit"].get("work_accident_evidence")
     if arm == "I":
+        if accident:
+            validate_role_exposure(accident, data["career_time_audit"]["paid_ticks"])
         if (not accident or accident["scope"] != "actual_completed_paid_task_exposure" or
                 accident["fatalities"] != data["accident_deaths"] or
                 accident["accidents"] != accident["injuries"] + accident["fatalities"] or
