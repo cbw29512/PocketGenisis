@@ -85,6 +85,27 @@ int main(int argc,char** argv){
         w->tick=pulse-1;
         check(runtime::finish(*w,&eden,fatalities)&&!capture.calls,
               "no exposure outside the scheduled pulse");
+        // Compare early rejection against the original complete projection.
+        for(unsigned stock=0;stock<=3;++stock){
+            w->tiles[tile].water=static_cast<std::uint16_t>(stock);
+            for(unsigned thirst: {0u,11u,12u,25u,100u}){
+                for(unsigned hunger: {0u,25u,100u}){
+                    auto candidate=w->descendants[0];
+                    candidate.thirst=static_cast<std::uint8_t>(thirst);
+                    candidate.hunger=static_cast<std::uint8_t>(hunger);
+                    for(unsigned carried: {0u,1u}){
+                        candidate.carried.water=static_cast<std::uint8_t>(carried);
+                        auto projected=candidate;accrue_needs(*w,projected);
+                        conflict::Resource resource{};
+                        const bool reference=conflict::claim(*w,projected,resource,&eden)&&
+                                             resource==conflict::Resource::water;
+                        check(conflict::observation::projected_water_claim(*w,candidate,&eden)==reference,
+                              "early rejection preserves exact projected claim");
+                    }
+                }
+            }
+        }
+        w->tiles[tile].water=1;
         // Observe actual local stock before either claimant consumes it.
         CareRequests requests{};
         requests[3]=1; // a care-assigned adult is not a self-care claim

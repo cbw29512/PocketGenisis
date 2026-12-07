@@ -38,14 +38,13 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
     // Stage every pair before mutating any target. Discovery owns disjoint
     // participants and the canonical one-pair-per-stock selection.
     if(!discover_pairs(w,phase.pairs,sanctuary,[&](Pair pair) noexcept {
-        if(water_only&&pair.resource!=Resource::water)return true;
         if(phase.size==phase.receipts.size())return false;
         auto& row=phase.receipts[phase.size];
         const auto& view=static_cast<const World&>(w);
         if(!plan_encounter(view,pair,rules,available(view,pair,pair.actor),
                            available(view,pair,pair.other),sanctuary,row))return false;
         ++phase.size;return true;
-    }))return false;
+    },water_only))return false;
     if(phase.size&&!reserve(phase.receipts.data(),phase.size))return false;
     phase.last_tick=w.tick;
     hazard_death::HazardFatalities proof{};

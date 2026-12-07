@@ -54,11 +54,27 @@ int main(){
             check(conflict::discover_pairs(*w,*scratch,&eden,[&](auto p) noexcept{return next(p);}),
                   "seeded ordering");
             actors[next.pairs[0].actor-3]=true;
+            // Compare hoisted rank with the original unoptimized sequence.
+            for(std::uint64_t id=3;id<11;++id){
+                Rng x{w->seed^conflict::pair_domain};Rng y{x.next()^w->tick};
+                Rng z{y.next()^id};
+                check(conflict::pair_rank_from_prefix(conflict::pair_rank_prefix(*w),id)==z.next(),
+                      "rank prefix preserves original word sequence");
+            }
+            Capture filtered;
+            check(conflict::discover_pairs(*w,*scratch,&eden,[&](auto p) noexcept{return filtered(p);},true)&&
+                  filtered.size==1&&scratch->size==2&&
+                  filtered.pairs[0].actor==next.pairs[1].actor&&
+                  filtered.pairs[0].other==next.pairs[1].other&&
+                  filtered.pairs[0].claimant_count==next.pairs[1].claimant_count,
+                  "water-only discovery preserves selected pair and avoids food scratch");
         }
         check(actors[0]&&actors[1]&&actors[2],"actor not permanently fixed by lowest ID");
         w->descendants[1].id=3;Capture invalid;
         check(!conflict::discover_pairs(*w,*scratch,&eden,[&](auto p) noexcept{return invalid(p);})&&
               !invalid.size,"duplicate identity refused before any publication");
+        check(!conflict::discover_pairs(*w,*scratch,&eden,[&](auto p) noexcept{return invalid(p);},true)&&
+              !invalid.size,"filtered discovery still validates all identities");
         check(w->tiles[10*width+10].food==1&&w->archive_count==0,
               "no mutation to stock or mortality");
         std::cout<<"PASS bounded local conflict pair discovery\n";return 0;

@@ -95,12 +95,14 @@ inline Rng event_rng(std::uint64_t seed,const Assessment& a) noexcept {
     Rng x{seed^domain};Rng y{x.next()^a.actor};Rng z{y.next()^a.other};
     Rng t{z.next()^a.tick};return Rng{t.next()^unsigned(a.resource)};
 }
-inline Receipt evaluate(const World& w,const Contact& c,const Policy& p,
-                        const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
-    Receipt r{};r.exposure=assess(w,c,p,sanctuary);
+namespace detail {
+// Internal path consumes the assessment already produced from this immutable
+// phase snapshot. The public entry still performs all admission checks.
+inline Receipt evaluate_assessed(std::uint64_t seed,const Assessment& a,const Policy& p) noexcept {
+    Receipt r{};r.exposure=a;
     if(!r.exposure.admitted)return r;
     r.winning_faces=p.winning_faces;
-    auto rng=event_rng(w.seed,r.exposure);
+    auto rng=event_rng(seed,r.exposure);
     std::uint32_t die{};rng.bounded(faces,die);r.gate_roll=die;
     if(die>=p.winning_faces)return r;
     unsigned active=0;std::size_t only=count;
@@ -112,5 +114,10 @@ inline Receipt evaluate(const World& w,const Contact& c,const Policy& p,
         r.choice_roll=die;r.choice=static_cast<Choice>(selected);
     }
     return r;
+}
+} // namespace detail
+inline Receipt evaluate(const World& w,const Contact& c,const Policy& p,
+                        const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
+    return detail::evaluate_assessed(w.seed,assess(w,c,p,sanctuary),p);
 }
 }
