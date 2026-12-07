@@ -117,6 +117,14 @@ int main(int argc,char** argv){
               w->tiles[tile+1].water==100,"boundary restored; no invented water debit");
         check(binding.pulse().completed&&binding.pulse().late_pairs==1&&
               binding.pulse().late_claimants==2,"paired late observation");
+        check(conflict::observation::valid_counts(binding.pulse()),"valid combined pulse");
+        auto malformed=binding.pulse();
+        malformed.contested_tiles=0;
+        check(!conflict::observation::valid_counts(malformed),"orphan pre-claimants");
+        malformed=binding.pulse();malformed.late_pairs=0;
+        check(!conflict::observation::valid_counts(malformed),"orphan late claimants");
+        malformed=binding.pulse();malformed.eligible=descendant_capacity+1;
+        check(!conflict::observation::valid_counts(malformed),"capacity exceeded");
         writer.flush();
         check(!runtime::finish(*w,&eden,fatalities)&&capture.calls==2,
               "same pulse cannot run twice");

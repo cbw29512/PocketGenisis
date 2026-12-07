@@ -19,6 +19,8 @@ public:
         }
         if(!tick||pulse.tick!=tick||!pulse.completed)
             throw std::runtime_error("Missing paired conflict pulse observation");
+        if(!local_conflict::observation::valid_counts(pulse))
+            throw std::runtime_error("Impossible conflict pulse counts");
         out_<<pulse.tick<<','<<pulse.eligible<<','<<pulse.contested_tiles<<','
             <<pulse.contested_claimants<<','<<pulse.late_pairs<<','<<pulse.late_claimants<<'\n';
         pulse={};
