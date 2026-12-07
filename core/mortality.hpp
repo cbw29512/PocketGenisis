@@ -78,8 +78,8 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
                              const DiseaseFatalities* disease_fatalities=nullptr
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
                              ,const hazard_death::HazardFatalities* hazard_fatalities=nullptr
-#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
-                             ,bool post_work_only=false
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+                             ,bool late_hazard_only=false
 #endif
 #endif
                              ) noexcept {
@@ -110,8 +110,8 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
     }
     // Apply an optional local recovery benefit only after real natural healing.
     auto heal=[&](Citizen& c,bool immortal) {
-        #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
-        if(post_work_only)return DeathCause::starvation; // no second healing/deprivation
+        #ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+        if(late_hazard_only)return DeathCause::starvation; // no second healing/deprivation
         #endif
         const auto prior=c.health;
         #ifdef PG_DEPRIVATION_CLOCK_PROBE
@@ -142,8 +142,8 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
         const auto injury=disease_death?DeathCause::disease:heal(c,false);
 #endif
         const bool expired=c.health!=0&&
-#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
-            !post_work_only&&
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+            !late_hazard_only&&
 #endif
             old_age(w,c);
         if(c.health==0||expired) {
@@ -157,8 +157,8 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
     }
     for(std::size_t i=write;i<old_count;++i) w.descendants[i]=Citizen{};
     w.descendant_count=write;
-#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
-    if(post_work_only)sort_current_deaths(w);
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+    if(late_hazard_only)sort_current_deaths(w);
 #endif
     return true;
 }

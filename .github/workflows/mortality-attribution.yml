@@ -7,6 +7,7 @@ on:
       - 'tests/wildlife_fatality_owner_test.cpp'
       - 'tests/shared_hazard_attribution_test.cpp'
       - 'tests/local_conflict_test.cpp'
+      - 'tests/local_conflict_pairs_test.cpp'
       - 'tests/work_accident_runtime_test.cpp'
       - 'core/work_accident_runtime.hpp'
       - 'core/work_accident_exposure.hpp'
@@ -43,6 +44,8 @@ jobs:
           /tmp/pg-shared-hazards
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_test.cpp -o /tmp/pg-local-conflict
           /tmp/pg-local-conflict
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_pairs_test.cpp -o /tmp/pg-local-conflict-pairs
+          /tmp/pg-local-conflict-pairs
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/work_accident_runtime_test.cpp -o /tmp/pg-work-accident
           /tmp/pg-work-accident
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/predator_runtime_test.cpp -o /tmp/pg-predator-runtime

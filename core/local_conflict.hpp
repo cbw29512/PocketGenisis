@@ -54,6 +54,18 @@ inline bool has_portion(const Citizen& c,bool water,std::uint64_t tick) noexcept
     (void)c;(void)water;(void)tick;return false;
 #endif
 }
+// Shared claim predicate for both explicit contact and bounded pair discovery.
+inline bool claim(const World& w,const Citizen& c,Resource& resource,
+                  const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(!participant(c,w.tick,sanctuary))return false;
+    const auto tile=std::size_t(c.y)*width+c.x;
+    if(!resource_accessible(w,tile))return false;
+    const bool water=priority::water_first(c);
+    if((water?c.thirst:c.hunger)<12||has_portion(c,water,w.tick))return false;
+    if((water?w.tiles[tile].water:w.tiles[tile].food)!=1)return false;
+    resource=water?Resource::water:Resource::food;
+    return true;
+}
 inline Assessment assess(const World& w,const Contact& c,const Policy& p,
                          const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(!w.tick||w.descendant_count>w.descendants.size()||c.actor==c.other||
@@ -61,18 +73,12 @@ inline Assessment assess(const World& w,const Contact& c,const Policy& p,
        !p.winning_faces||p.winning_faces>=faces||
        (sanctuary&&!founder_policy::valid(*sanctuary)))return {};
     const auto* a=live_citizen(w,c.actor);const auto* b=live_citizen(w,c.other);
-    if(!a||!b||!participant(*a,w.tick,sanctuary)||!participant(*b,w.tick,sanctuary)||
-       a->x!=b->x||a->y!=b->y)return {};
-    const auto tile=std::size_t(a->y)*width+a->x;
-    if(!resource_accessible(w,tile))return {};
+    Resource ar{},br{};
+    if(!a||!b||!claim(w,*a,ar,sanctuary)||!claim(w,*b,br,sanctuary)||
+       ar!=c.resource||br!=c.resource||a->x!=b->x||a->y!=b->y)return {};
     const bool water=c.resource==Resource::water;
     const unsigned na=water?a->thirst:a->hunger,nb=water?b->thirst:b->hunger;
-    const unsigned stock=water?w.tiles[tile].water:w.tiles[tile].food;
-    // Only a real final portion and a shared first-priority urgent need.
-    // No claim that other reachable reserves or food providers are absent.
-    if(stock!=1||na<12||nb<12||priority::water_first(*a)!=water||
-       priority::water_first(*b)!=water||has_portion(*a,water,w.tick)||
-       has_portion(*b,water,w.tick))return {};
+    constexpr unsigned stock=1; // Both claims independently verified the stock.
     Assessment out{};
     using I=personality_policy::Intent;
     constexpr std::array<I,count> intents{{I::retreat,I::negotiate,I::confront}};

@@ -1,7 +1,6 @@
 #pragma once
 #include "work_accident_exposure.hpp"
-#include "mortality.hpp"
-#include "population.hpp"
+#include "late_hazard_mortality.hpp"
 
 namespace genesis::work_accident {
 inline constexpr std::uint64_t domain=UINT64_C(0x574f524b41434331);
@@ -32,19 +31,6 @@ inline Receipt propose(const World& w,const Citizen& worker,Exposure exposure) n
     }
     return result;
 }
-// Only cancel lost gestations. Do NOT call update_lifecycle again, since
-// that would grant another birth or conception opportunity this tick.
-inline void cancel_lost_gestations(World& w) noexcept {
-    std::size_t write=0;
-    for(std::size_t i=0;i<w.pregnancy_count;++i){
-        const auto p=w.pregnancies[i];
-        if(!live_citizen(w,p.parent1)||!live_citizen(w,p.parent2)){
-            if(w.lost_gestations<UINT64_MAX)++w.lost_gestations;
-        }else w.pregnancies[write++]=p;
-    }
-    for(auto i=write;i<w.pregnancy_count;++i)w.pregnancies[i]={};
-    w.pregnancy_count=write;
-}
 inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctuary* sanctuary,
                    bool& fatality) noexcept {
     fatality=false;
@@ -71,8 +57,7 @@ inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctua
                     receipt.damage,true,sanctuary))return false;
     if(w.descendants[slot-2].health!=receipt.after)return false;
     if(receipt.after)return true;
-    if(!update_mortality(w,NoRecoveryBonus{},ExistingOldAge{},true,nullptr,&proof,true))
-        return false;
-    cancel_lost_gestations(w);fatality=true;return true;
+    if(!hazard_death::finalize_late(w,proof))return false;
+    fatality=true;return true;
 }
 }
