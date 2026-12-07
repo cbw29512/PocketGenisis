@@ -1,0 +1,64 @@
+#pragma once
+#if !defined(PG_LAB_SHARED_HAZARD_EXPERIMENT) || !defined(PG_LAB_WILDLIFE_FATALITY_EXPERIMENT)
+#error "Conflict consequence pilot requires shared hazard attribution"
+#endif
+#include "local_conflict_consequence.hpp"
+#include "late_hazard_mortality.hpp"
+#include <utility>
+
+namespace genesis::local_conflict {
+// One scratch owner per experimental world, reset only at a committed
+// checkpoint boundary. Not part of the Citizen or checkpoint schema.
+// The caller must reserve durable evidence for the entire planned batch.
+struct Phase {
+    PairScratch pairs{};
+    std::array<EncounterReceipt,descendant_capacity/2> receipts{};
+    std::size_t size{};
+    std::uint64_t last_tick{};
+};
+template<class Availability,class Reserve>
+inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
+        const founder_policy::Sanctuary* sanctuary,const Availability& available,
+        const Reserve& reserve,bool& fatalities) noexcept {
+    static_assert(noexcept(available(std::declval<const World&>(),Pair{},std::uint64_t{})),
+                  "availability must be noexcept");
+    static_assert(noexcept(reserve(static_cast<const EncounterReceipt*>(nullptr),std::size_t{})),
+                  "evidence reservation must be noexcept");
+    fatalities=false;
+    if(!valid(rules)||!w.tick||w.tick<=phase.last_tick||
+       w.tick>(UINT64_MAX-tile_groups)/tile_groups||
+       w.descendant_count>w.descendants.size()||w.archive_count>w.archive.size()||
+       w.descendant_count>w.archive.size()-w.archive_count||
+       w.pregnancy_count>w.pregnancies.size())return false;
+    // Ordinary mortality must already have completed; no unowned dead
+    // target may make the shared finalizer fail after applying an injury.
+    for(std::size_t i=0;i<w.descendant_count;++i)
+        if(!w.descendants[i].health||w.descendants[i].health>100)return false;
+    phase.size=0;
+    // Stage every pair before mutating any target. Discovery owns disjoint
+    // participants and the canonical one-pair-per-stock selection.
+    if(!discover_pairs(w,phase.pairs,sanctuary,[&](Pair pair) noexcept {
+        if(phase.size==phase.receipts.size())return false;
+        auto& row=phase.receipts[phase.size];
+        const auto& view=static_cast<const World&>(w);
+        if(!plan_encounter(view,pair,rules,available(view,pair,pair.actor),
+                           available(view,pair,pair.other),sanctuary,row))return false;
+        ++phase.size;return true;
+    }))return false;
+    if(phase.size&&!reserve(phase.receipts.data(),phase.size))return false;
+    phase.last_tick=w.tick;
+    hazard_death::HazardFatalities proof{};
+    for(std::size_t i=0;i<phase.size;++i){
+        const auto& row=phase.receipts[i];
+        if(!row.damage)continue;
+        const auto slot=live_slot(w,row.pair.other);
+        if(slot<2||slot==live_capacity||
+           w.descendants[slot-2].health!=row.before||
+           !proof.apply(w,slot-2,row.event,injury::Source::violence,row.damage,true,sanctuary)||
+           w.descendants[slot-2].health!=row.after)return false;
+        fatalities|=!row.after;
+    }
+    // Only the common mortality owner compacts slots or writes death records.
+    return !fatalities||hazard_death::finalize_late(w,proof);
+}
+}

@@ -1,0 +1,95 @@
+#define PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+#define PG_LAB_SHARED_HAZARD_EXPERIMENT
+#include "../tools/lab_full_profile.hpp"
+#include "../core/integrated_world.hpp"
+#include "../core/local_conflict_execution.hpp"
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+using namespace genesis;
+namespace conflict=local_conflict;
+static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+int main(){
+    try{
+        auto w=std::make_unique<World>();initialize(*w,42);
+        w->tick=20*ticks_per_year;w->descendant_count=3;w->next_citizen_id=6;
+        for(unsigned i=0;i<3;++i){
+            auto& c=w->descendants[i];c.id=3+i;c.birth_tick=1;
+            c.parent1=1;c.parent2=2;c.x=i<2?10:11;c.y=10;
+            c.health=i<2?10:83;c.thirst=25;c.personality.fill(50);
+        }
+        w->tiles[10*width+10].water=1;
+        w->pregnancy_count=1;w->pregnancies[0]={3,4,w->tick+gestation_ticks};
+        const conflict::PhysicalPolicy policy{{500,{30,30,30}},500,100};
+        const std::array<bool,conflict::count> confront{{false,false,true}};
+        const std::array<bool,conflict::count> retreat{{true,false,false}};
+        const auto only_confront=[&](const World&,conflict::Pair,std::uint64_t) noexcept {
+            return confront;
+        };
+        auto phase=std::make_unique<conflict::Phase>();
+        conflict::EncounterReceipt lethal{};
+        bool found=false,miss=false,escaped=false;
+        for(unsigned seed=1;seed<10000&&(!found||!miss||!escaped);++seed){
+            w->seed=seed;
+            check(conflict::discover_pairs(*w,phase->pairs,nullptr,[&](auto p) noexcept {
+                conflict::EncounterReceipt r{};
+                if(!conflict::plan_encounter(*w,p,policy,confront,confront,nullptr,r))return false;
+                if(r.disposition==conflict::Disposition::fatal){lethal=r;found=true;}
+                if(r.disposition==conflict::Disposition::missed)miss=true;
+                if(r.disposition==conflict::Disposition::escalation_missed)escaped=true;
+                return true;
+            }),"real pair proposal");
+        }
+        check(found&&miss&&escaped,"actual lethal, missed and non-escalation draws");
+        // Locate the exact seeded lethal case again (no forced dice).
+        for(unsigned seed=1;seed<10000;++seed){
+            w->seed=seed;bool match=false;
+            check(conflict::discover_pairs(*w,phase->pairs,nullptr,[&](auto p) noexcept {
+                conflict::EncounterReceipt r{};
+                if(!conflict::plan_encounter(*w,p,policy,confront,confront,nullptr,r))return false;
+                if(r.disposition==conflict::Disposition::fatal){lethal=r;match=true;}
+                return true;
+            }),"replay proposal");
+            if(match)break;
+        }
+        conflict::EncounterReceipt peaceful{};
+        check(conflict::plan_encounter(*w,lethal.pair,policy,confront,retreat,nullptr,peaceful)&&
+              peaceful.disposition==conflict::Disposition::non_escalating&&!peaceful.damage&&
+              peaceful.escalation_roll==conflict::no_gate,"counterparty retreat prevents escalation");
+        conflict::EncounterReceipt blocked{};
+        check(conflict::plan_encounter(*w,lethal.pair,policy,confront,{},nullptr,blocked)&&
+              blocked.disposition==conflict::Disposition::blocked&&!blocked.damage&&
+              blocked.actor_available==confront&&blocked.other_roll==conflict::no_choice_roll,
+              "blocked response preserves eligibility without a physical draw");
+        bool fatality=false;
+        w->descendants[2].health=0;
+        check(!conflict::execute_phase(*w,*phase,policy,nullptr,only_confront,
+             [](const auto*,std::size_t) noexcept{return true;},fatality)&&
+             !phase->last_tick&&!w->archive_count,"reject unfinished ordinary mortality");
+        w->descendants[2].health=83;
+        check(!conflict::execute_phase(*w,*phase,policy,nullptr,only_confront,
+             [](const auto*,std::size_t) noexcept{return false;},fatality)&&
+             !w->archive_count&&w->descendant_count==3&&!phase->last_tick,
+             "evidence refusal precedes mutation");
+        const auto streams=w->streams;
+        unsigned rows=0;
+        check(conflict::execute_phase(*w,*phase,policy,nullptr,only_confront,
+             [&](const auto* r,std::size_t n) noexcept {
+                 rows=unsigned(n);return n==1&&r[0].event==lethal.event&&
+                    r[0].pair.other==lethal.pair.other&&r[0].damage==10&&
+                    r[0].escalation_roll<policy.escalation_faces;
+             },fatality)&&fatality,"execute actual lethal encounter");
+        check(rows==1&&w->archive_count==1&&w->archive[0].cause==DeathCause::violence&&
+              w->archive[0].citizen.id==lethal.pair.other&&w->descendant_count==2,
+              "shared archive and accurate cause");
+        check(!w->pregnancy_count&&w->lost_gestations==1&&
+              w->descendants[1].id==5&&w->descendants[1].health==83&&
+              w->tiles[10*width+10].water==1,"no extra aging, healing or stock debit");
+        check(!conflict::execute_phase(*w,*phase,policy,nullptr,only_confront,
+             [](const auto*,std::size_t) noexcept{return true;},fatality),
+             "same tick cannot execute twice");
+        for(std::size_t i=0;i<streams.size();++i)
+            check(streams[i].state==w->streams[i].state,"shared streams untouched");
+        std::cout<<"PASS conflict escalation, evidence reservation and shared mortality\n";return 0;
+    }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
+}

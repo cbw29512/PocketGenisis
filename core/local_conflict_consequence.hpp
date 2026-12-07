@@ -1,0 +1,93 @@
+#pragma once
+#include "local_conflict_pairs.hpp"
+#include "injury.hpp"
+
+namespace genesis::local_conflict {
+// Caller selects experimental parameters explicitly. Neither confrontation
+// nor a successful opportunity gate by itself is a physical encounter.
+struct PhysicalPolicy {
+    Policy decisions{};
+    unsigned escalation_faces{},maximum_damage{};
+};
+inline bool valid(const PhysicalPolicy& p) noexcept {
+    if(!p.decisions.winning_faces||p.decisions.winning_faces>=faces||
+       !p.escalation_faces||p.escalation_faces>=faces||
+       !p.maximum_damage||p.maximum_damage>100)return false;
+    bool any=false;
+    for(auto n:p.decisions.baseline){if(n>100)return false;any|=n!=0;}
+    return any;
+}
+enum class Disposition : std::uint8_t {
+    blocked, missed, non_escalating, escalation_missed, injured, fatal
+};
+inline constexpr std::uint64_t response_domain=UINT64_C(0x434f4e4652455331);
+inline constexpr std::uint64_t tile_groups=2*std::uint64_t(width)*height;
+struct EncounterReceipt {
+    Pair pair{};
+    std::uint64_t tick{},event{};
+    PhysicalPolicy policy{};
+    std::array<bool,count> actor_available{},other_available{};
+    Receipt actor{};
+    Assessment other{};
+    Choice other_choice{count};
+    unsigned other_roll{no_choice_roll},escalation_roll{no_gate},damage_roll{no_gate};
+    unsigned before{},after{},damage{};
+    Disposition disposition{Disposition::blocked};
+};
+inline bool plan_encounter(const World& w,const Pair& pair,
+        const PhysicalPolicy& rules,const std::array<bool,count>& actor_available,
+        const std::array<bool,count>& other_available,
+        const founder_policy::Sanctuary* sanctuary,EncounterReceipt& result) noexcept {
+    result={};
+    if(!valid(rules)||!w.tick||w.tick>(UINT64_MAX-tile_groups)/tile_groups||
+       pair.x>=width||pair.y>=height||pair.claimant_count<2||
+       w.descendant_count>w.descendants.size()||pair.claimant_count>w.descendant_count||
+       pair.actor==pair.other||pair.actor<3||pair.other<3||
+       unsigned(pair.resource)>unsigned(Resource::water)||
+       (sanctuary&&!founder_policy::valid(*sanctuary)))return false;
+    const auto* a=live_citizen(w,pair.actor);const auto* b=live_citizen(w,pair.other);
+    Resource ar{},br{};
+    if(!a||!b||!claim(w,*a,ar,sanctuary)||!claim(w,*b,br,sanctuary)||
+       ar!=pair.resource||br!=pair.resource||a->x!=pair.x||a->y!=pair.y||
+       b->x!=pair.x||b->y!=pair.y)return false;
+    auto& r=result;r.pair=pair;r.tick=w.tick;r.policy=rules;
+    r.actor_available=actor_available;r.other_available=other_available;
+    // Identity is source-scoped; no combined hazard profile is admitted here.
+    r.event=w.tick*tile_groups+2*(std::uint64_t(pair.y)*width+pair.x)+
+            unsigned(pair.resource)+1;
+    r.before=r.after=b->health;
+    const Contact ca{pair.actor,pair.other,pair.resource,actor_available};
+    const Contact cb{pair.other,pair.actor,pair.resource,other_available};
+    r.actor.exposure=assess(w,ca,rules.decisions,sanctuary);
+    r.other=assess(w,cb,rules.decisions,sanctuary);
+    // Preserve explicit availability even for a blocked proposal.
+    if(!r.actor.exposure.admitted||!r.other.admitted)return true;
+    r.actor=evaluate(w,ca,rules.decisions,sanctuary);
+    if(r.actor.gate_roll>=rules.decisions.winning_faces){
+        r.disposition=Disposition::missed;return true;
+    }
+    if(r.actor.choice!=confront){r.disposition=Disposition::non_escalating;return true;}
+    // Counterparty has a separate personality response, not automatic consent.
+    // Only one opportunity gate is drawn for the pair.
+    auto primary=event_rng(w.seed,r.actor.exposure);
+    Rng rng{primary.next()^response_domain};
+    unsigned active=0;std::size_t selected=count;
+    for(std::size_t i=0;i<count;++i)if(r.other.distribution.count[i]){++active;selected=i;}
+    std::uint32_t die{};
+    if(active>1){
+        rng.bounded(decision_probability::faces,die);r.other_roll=die;
+        if(!decision_probability::select(r.other.distribution,die,selected))return false;
+    }
+    if(!active||selected>=count)return false;
+    r.other_choice=static_cast<Choice>(selected);
+    if(r.other_choice!=confront){r.disposition=Disposition::non_escalating;return true;}
+    rng.bounded(faces,die);r.escalation_roll=die;
+    if(die>=rules.escalation_faces){r.disposition=Disposition::escalation_missed;return true;}
+    rng.bounded(faces,die);r.damage_roll=die;
+    const auto hit=injury::resolve({injury::Source::violence,b->health,
+                                 1+die*rules.maximum_damage/faces,false,false});
+    r.after=hit.health_after;r.damage=hit.damage;
+    r.disposition=r.after?Disposition::injured:Disposition::fatal;
+    return true;
+}
+}
