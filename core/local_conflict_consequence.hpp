@@ -69,7 +69,9 @@ inline bool plan_encounter(const World& w,const Pair& pair,
     r.other=assess(w,cb,rules.decisions,sanctuary);
     // Preserve explicit availability even for a blocked proposal.
     if(!r.actor.exposure.admitted||!r.other.admitted)return true;
-    r.actor=evaluate(w,ca,rules.decisions,sanctuary);
+    // Both parties have already passed admission against the same snapshot.
+    // Reuse the exact actor assessment instead of repeating lookup/claims.
+    r.actor=detail::evaluate_assessed(w.seed,r.actor.exposure,rules.decisions);
     if(r.actor.gate_roll>=rules.decisions.winning_faces){
         r.disposition=Disposition::missed;return true;
     }

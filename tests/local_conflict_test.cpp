@@ -45,10 +45,11 @@ int main(){
               "risk affects retreat, not aggression affinity");
         bool admitted=false,missed=false;
         const auto streams=w->streams;
-        for(unsigned seed=1;seed<1000&&(!admitted||!missed);++seed){
+        for(unsigned seed=1;seed<1000;++seed){
             w->seed=seed;
             const auto r=conflict::evaluate(*w,contact,p);
-            const auto again=conflict::evaluate(*w,contact,p);
+            const auto again=conflict::detail::evaluate_assessed(w->seed,
+                conflict::assess(*w,contact,p),p);
             check(r.gate_roll==again.gate_roll&&r.choice_roll==again.choice_roll&&
                   r.choice==again.choice,"deterministic private rolls");
             if(r.gate_roll<p.winning_faces){
