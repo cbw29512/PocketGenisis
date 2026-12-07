@@ -9,13 +9,14 @@
 #error "Explicit experimental conflict coefficients required"
 #endif
 #include "local_conflict_execution.hpp"
+#include "local_conflict_observation.hpp"
 #include "land_movement.hpp"
 #include <memory>
 #include <stdexcept>
 
 namespace genesis::local_conflict::runtime {
 inline constexpr unsigned version=1;
-inline constexpr std::uint64_t interval=600;
+inline constexpr std::uint64_t interval=observation::interval;
 inline constexpr PhysicalPolicy rules{{PG_CONFLICT_GATE_FACES,{30,30,30}},
     PG_CONFLICT_ESCALATION_FACES,PG_CONFLICT_MAX_DAMAGE};
 static_assert(rules.decisions.winning_faces>0&&rules.decisions.winning_faces<faces);
@@ -30,16 +31,18 @@ inline Binding* active=nullptr;
 // Segment owner allocates scratch once. Tick remains allocation-free.
 class Binding {
     std::unique_ptr<Phase> phase_=std::make_unique<Phase>();
+    observation::Pulse pulse_{};
     void* context_;
     Sink sink_;
 public:
     Binding(void* context,Sink sink):context_(context),sink_(sink){
-        if(active||!context||!sink)throw std::runtime_error("invalid conflict evidence binding");
-        active=this;
+        if(active||observation::active||!context||!sink)throw std::runtime_error("invalid conflict evidence binding");
+        active=this;observation::active=&pulse_;
     }
     Binding(const Binding&)=delete;
     Binding& operator=(const Binding&)=delete;
-    ~Binding(){active=nullptr;}
+    ~Binding(){observation::active=nullptr;active=nullptr;}
+    observation::Pulse& pulse() noexcept{return pulse_;}
     Phase& phase() noexcept{return *phase_;}
     bool reserve(const EncounterReceipt* r,std::size_t n) const noexcept{
         return sink_(context_,r,n);
@@ -67,8 +70,19 @@ inline bool finish(World& w,const founder_policy::Sanctuary* sanctuary,bool& fat
     // Enforce the same directed Eden boundary even when invoked by a
     // dedicated host fixture or another qualified late-phase caller.
     const SanctuaryMovementScope boundary{w,sanctuary};
-    return execute_phase(w,active->phase(),rules,sanctuary,available,
+    auto& pulse=active->pulse();
+    if(pulse.tick&&pulse.tick!=w.tick)return false;
+    if(!execute_phase(w,active->phase(),rules,sanctuary,available,
         [](const EncounterReceipt* r,std::size_t n) noexcept{return active->reserve(r,n);},
-        fatalities,true);
+        fatalities,true))return false;
+    // Standalone consequence fixtures may omit the earlier survival phase;
+    // the real segment evidence owner requires both observations.
+    if(pulse.tick){
+        pulse.late_pairs=active->phase().size;
+        for(std::size_t i=0;i<pulse.late_pairs;++i)
+            pulse.late_claimants+=active->phase().receipts[i].pair.claimant_count;
+        pulse.completed=true;
+    }
+    return true;
 }
 }

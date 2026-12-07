@@ -44,6 +44,7 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,world_step::persistable_rules_id);
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     for(const auto value:local_conflict::runtime::identity_parameters)h=mix(h,value);
+    h=mix(h,local_conflict::observation::version);
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     h=mix(h,work_accident::domain);h=mix(h,work_accident::version);
