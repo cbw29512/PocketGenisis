@@ -4,6 +4,10 @@ on:
     paths:
       - 'core/**'
       - 'tests/mortality_attribution_test.cpp'
+      - 'tests/wildlife_fatality_owner_test.cpp'
+      - 'storage/lab_full_history_index.hpp'
+      - 'storage/lab_full_archive_checkpoint_header.hpp'
+      - 'tools/lab_full_statistics_population.hpp'
       - 'tests/care_selection_parity_test.cpp'
       - 'tests/spatial_parity_test.cpp'
       - 'tests/shelter_test.cpp'
@@ -25,6 +29,8 @@ jobs:
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/mortality_attribution_test.cpp -o /tmp/pg-attribution
           /tmp/pg-attribution
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_fatality_owner_test.cpp -o /tmp/pg-wildlife-fatality
+          /tmp/pg-wildlife-fatality
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/natural_balance_mortality_test.cpp -o /tmp/pg-longevity
           /tmp/pg-longevity
       - name: Verify optimized caregiver and disease reference parity

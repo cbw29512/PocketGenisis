@@ -11,7 +11,7 @@ namespace genesis::lab::full_engine {
 inline constexpr std::uint64_t default_cadence=60;
 struct HistorySummary {
     std::uint64_t external_count{};
-    std::array<std::uint64_t,6> external_causes{};
+    std::array<std::uint64_t,death_cause_count> external_causes{};
 };
 struct YearRow {
     std::uint64_t requested_seed{},accepted_seed{},admission_attempts{};
@@ -22,6 +22,9 @@ struct YearRow {
     std::uint64_t created{},genesis_count{};
 #endif
     std::uint64_t starvation{},dehydration{},old_age{},childbirth{},disease{},parental_childbirth{};
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+    std::uint64_t wildlife_deaths{};
+#endif
     std::uint64_t infants{},children{},adolescents{},adults{},elders{};
     std::uint64_t active_remaining{},history_remaining{},gestation_remaining{};
     std::uint64_t food{},water{},wood{},stone{},wildlife{},fish{};
