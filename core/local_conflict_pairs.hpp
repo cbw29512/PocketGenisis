@@ -22,9 +22,16 @@ struct PairScratch {
     std::array<Claim,descendant_capacity> claims{};
     std::size_t size{};
 };
+// Seed/tick prefix is invariant across all claimants in one snapshot.
+// Preserve the exact original three SplitMix64 words and their domains.
+inline std::uint64_t pair_rank_prefix(const World& w) noexcept {
+    Rng a{w.seed^pair_domain};Rng b{a.next()^w.tick};return b.next();
+}
+inline std::uint64_t pair_rank_from_prefix(std::uint64_t prefix,std::uint64_t id) noexcept {
+    Rng c{prefix^id};return c.next();
+}
 inline std::uint64_t pair_rank(const World& w,std::uint64_t id) noexcept {
-    Rng a{w.seed^pair_domain};Rng b{a.next()^w.tick};
-    Rng c{b.next()^id};return c.next();
+    return pair_rank_from_prefix(pair_rank_prefix(w),id);
 }
 // Snapshot only. The caller must choose a qualified phase, revalidate
 // before executing any action, and determine actual available responses.
@@ -33,11 +40,12 @@ inline std::uint64_t pair_rank(const World& w,std::uint64_t id) noexcept {
 template<class Visit>
 inline bool discover_pairs(const World& w,PairScratch& scratch,
                            const founder_policy::Sanctuary* sanctuary,
-                           const Visit& visit) noexcept {
+                           const Visit& visit,bool water_only=false) noexcept {
     static_assert(noexcept(visit(Pair{})),"pair visitor must be noexcept");
     scratch.size=0;
     if(!w.tick||w.descendant_count>w.descendants.size()||
        (sanctuary&&!founder_policy::valid(*sanctuary)))return false;
+    const auto rank_prefix=pair_rank_prefix(w);
     std::uint64_t prior=2;
     for(std::size_t i=0;i<w.descendant_count;++i){
         const auto& c=w.descendants[i];
@@ -47,8 +55,11 @@ inline bool discover_pairs(const World& w,PairScratch& scratch,
         prior=c.id;
         Resource resource{};
         if(!claim(w,c,resource,sanctuary))continue;
+        // Do not rank or sort a resource that this phase cannot resolve.
+        // Identity validation above still covers every live Pixel.
+        if(water_only&&resource!=Resource::water)continue;
         const auto key=2*(std::size_t(c.y)*width+c.x)+unsigned(resource);
-        scratch.claims[scratch.size++]={c.id,pair_rank(w,c.id),
+        scratch.claims[scratch.size++]={c.id,pair_rank_from_prefix(rank_prefix,c.id),
                                       static_cast<std::uint16_t>(key)};
     }
     const auto first=scratch.claims.begin(),last=first+scratch.size;
