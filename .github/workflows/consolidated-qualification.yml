@@ -81,7 +81,7 @@ jobs:
       matrix:
         seed: [1, 2, 3]
         # J and K combine disease admission with the separately qualified H/I hazard paths.
-        arm: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["A","B","C","D","E","F","G","H","I","J","K"]' || '["E","F","G","H","I","J","K"]') }}
+        arm: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["A","B","C","D","E","F","G","H","I","J","K","L"]' || '["E","F","G","H","I","J","K","L"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Audit chronology verifier regression fixtures
@@ -112,7 +112,7 @@ jobs:
           ARM: ${{ matrix.arm }}
         run: bash lab/run_consolidated_qualification.sh "$SEED" "$ARM" "$RUNNER_TEMP/pg-qualification"
       - name: Publish compact qualified calibration inputs
-        if: success() && (matrix.arm == 'E' || matrix.arm == 'F' || matrix.arm == 'G' || matrix.arm == 'H' || matrix.arm == 'I' || matrix.arm == 'J' || matrix.arm == 'K')
+        if: success() && (matrix.arm == 'E' || matrix.arm == 'F' || matrix.arm == 'G' || matrix.arm == 'H' || matrix.arm == 'I' || matrix.arm == 'J' || matrix.arm == 'K' || matrix.arm == 'L')
         uses: actions/upload-artifact@v4
         with:
           name: calibration-input-${{ matrix.seed }}-${{ matrix.arm }}
@@ -148,7 +148,7 @@ jobs:
           mkdir -p "$root"
           for seed in 1 2 3; do
             mkdir -p "$root/seed-$seed"
-            for arm in E F G H I J K; do
+            for arm in E F G H I J K L; do
               mv "$RUNNER_TEMP/calibration-inputs/calibration-input-$seed-$arm" "$root/seed-$seed/$arm"
               test "$(cat "$root/seed-$seed/$arm/source-revision.txt")" = "$(git rev-parse HEAD)"
             done
@@ -159,6 +159,7 @@ jobs:
           python3 lab/compare_calibration_arms.py "$root" --treatment I --years 25 > "$root/comparison-I.json"
           python3 lab/compare_calibration_arms.py "$root" --treatment J --years 25 > "$root/comparison-J.json"
           python3 lab/compare_calibration_arms.py "$root" --treatment K --years 25 > "$root/comparison-K.json"
+          python3 lab/compare_calibration_arms.py "$root" --treatment L --years 25 > "$root/comparison-L.json"
       - name: Publish verified paired statistical reports
         uses: actions/upload-artifact@v4
         with:

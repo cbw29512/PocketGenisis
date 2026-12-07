@@ -59,6 +59,13 @@ int main(){
             check(work_accident::finish(*w,capture.pending(),nullptr,fatality)&&fatality,
                   "actual work accident commits through shared mortality");
         }
+        check(observed.row.event==work_accident::event_id(w->tick),"actual work event identity");
+#ifdef PG_LAB_COMBINED_HAZARD_EXPERIMENT
+        check(observed.row.event>(w->tick+1)*descendant_capacity&&
+              (observed.row.event&(UINT64_C(1)<<63)),"work and wilderness event namespaces disjoint");
+#else
+        check(observed.row.event==w->tick*descendant_capacity+1,"isolated event identity preserved");
+#endif
         check(observed.count==1&&observed.row.work.role==7&&observed.row.roll==0&&
               observed.row.damage==50,"one real exposure");
         check(w->archive_count==1&&w->archive[0].cause==DeathCause::accident&&
