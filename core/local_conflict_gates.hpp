@@ -4,25 +4,27 @@
 
 namespace genesis::local_conflict::gates {
 // Context comes from actual encounter, relationship, resource, technology
-// and event owners. Signed modifiers are D1000 winning-face units.
-inline constexpr unsigned version=1,faces=probability::faces,no_draw=faces;
+// and event owners. Contextual deltas use D1000 faces; technology uses
+// basis points (10 bp per face) to preserve fractional level effects.
+inline constexpr unsigned version=2,faces=probability::faces,no_draw=faces;
 inline constexpr std::uint64_t domain=UINT64_C(0x434f4e4647415432);
 struct Delta {std::int32_t dispute{},escalation{};};
 struct Context {
     bool eligible{};
-    Delta personality{},relationship{},scarcity{},technology{},world_event{};
+    Delta personality{},relationship{},scarcity{},world_event{};
+    Delta technology_bp{}; // signed basis points, not whole faces
 };
 struct Thresholds {unsigned dispute{},escalation{};};
-inline constexpr unsigned clamp(std::int64_t value) noexcept {
-    return value<=0?0u:value>=faces?faces:static_cast<unsigned>(value);
-}
 inline constexpr Thresholds thresholds(const Context& c) noexcept {
     if(!c.eligible)return {};
-    // Sum before clamping so opposite signed modifiers cancel exactly.
-    return {clamp(1+std::int64_t(c.personality.dispute)+c.relationship.dispute+
-                  c.scarcity.dispute+c.technology.dispute+c.world_event.dispute),
-            clamp(1+std::int64_t(c.personality.escalation)+c.relationship.escalation+
-                  c.scarcity.escalation+c.technology.escalation+c.world_event.escalation)};
+    // Convert whole-face inputs to basis points, then sum once. Rounding a
+    // half-face technology penalty first would silently erase its effect.
+    const auto dispute=10*(std::int64_t(c.personality.dispute)+c.relationship.dispute+
+                           c.scarcity.dispute+c.world_event.dispute)+c.technology_bp.dispute;
+    const auto escalation=10*(std::int64_t(c.personality.escalation)+c.relationship.escalation+
+                              c.scarcity.escalation+c.world_event.escalation)+c.technology_bp.escalation;
+    return {probability::threshold(probability::adjusted_chance(10,dispute)),
+            probability::threshold(probability::adjusted_chance(10,escalation))};
 }
 struct Receipt {
     Context inputs{};

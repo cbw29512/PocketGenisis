@@ -14,17 +14,23 @@ int main(){
               !r.escalated,"peace suppresses baseline without a draw");
         c.world_event={5,5};
         check(joint_winning_pairs(thresholds(c))==36,"war modifier");
-        c.technology={-5,-5};
+        c.technology_bp={-50,-50};
         check(joint_winning_pairs(thresholds(c))==1,"opposite modifiers cancel");
-        c.technology={};c.world_event={-5,-5};c.relationship={24,24};
+        c.world_event={};c.technology_bp={5,5};
+        check(joint_winning_pairs(thresholds(c))==1,"half-face benefit not rounded up");
+        c.technology_bp={10,10};
+        check(joint_winning_pairs(thresholds(c))==4,"two half-face contributions accumulate");
+        c.technology_bp={-5,-5};
+        check(joint_winning_pairs(thresholds(c))==0,"half-face reduction reaches zero at native boundary");
+        c.technology_bp={};c.world_event={-5,-5};c.relationship={24,24};
         check(joint_winning_pairs(thresholds(c))==400,"hostility survives peaceful era");
         c.relationship={};c.world_event={};
         c.scarcity={999,999};
         check(evaluate(1,1,3,4,c,r)&&r.disputed&&r.escalated,"explicit certainty");
-        c.technology={0,-1000};
+        c.technology_bp={0,-10000};
         check(evaluate(1,1,3,4,c,r)&&r.disputed&&!r.escalated&&r.second==no_draw,
               "zero escalation leaves disagreement possible");
-        c.scarcity={};c.technology={};c.personality={499,499};
+        c.scarcity={};c.technology_bp={};c.personality={499,499};
         bool missed=false,disputed=false,fought=false;
         for(unsigned seed=1;seed<=1000;++seed){
             Receipt swapped{};
