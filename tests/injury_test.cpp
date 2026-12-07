@@ -34,6 +34,54 @@ int main(){
         check(resolve({Source::accident,101,1,false,false}).outcome==Outcome::invalid,"invalid health");
         check(resolve({static_cast<Source>(255),100,1,false,false}).outcome==Outcome::invalid,"invalid source");
         check(resolve({Source::violence,10,~0u,false,false}).damage==10,"large damage overflow");
+        // Synthetic rows prove the lookup and outcome contract; they are
+        // not selected gameplay probabilities or historical medical rates.
+        RecoveryRow primitive{},first_aid{},hospital{},future{};
+        for(unsigned severity=1;severity<=10;++severity){
+            primitive[severity-1]={120*severity,1000-100*severity};
+            first_aid[severity-1]={60*severity,1000-70*severity};
+            hospital[severity-1]={12*severity,1000-20*severity};
+            future[severity-1]={1,999};
+        }
+        check(!valid_recovery_policy(recovery_policy(primitive,0))&&
+              !valid_recovery_policy(recovery_policy(primitive,11)),"D10 bounds");
+        check(!valid_recovery_policy({0,10})&&!valid_recovery_policy({1,1000}),
+              "invalid recovery policy");
+        for(unsigned severity=1;severity<=10;++severity){
+            const auto a=recovery_policy(primitive,severity),b=recovery_policy(first_aid,severity),
+                c=recovery_policy(hospital,severity),d=recovery_policy(future,severity);
+            check(a.duration_ticks==120*severity&&a.winning_faces==1000-100*severity,
+                  "exact severity row selected");
+            check(a.duration_ticks>=b.duration_ticks&&b.duration_ticks>=c.duration_ticks&&
+                  c.duration_ticks>=d.duration_ticks&&a.winning_faces<=b.winning_faces&&
+                  b.winning_faces<=c.winning_faces&&c.winning_faces<=d.winning_faces,
+                  "medical progression");
+            check(!recovery_opportunity(50,20,a.duration_ticks-1,a).eligible,
+                  "no premature assessment");
+            check(!recovery_opportunity(50,20,a.duration_ticks,a,true).eligible,
+                  "no repeated assessment");
+            check(!recovery_opportunity(0,20,a.duration_ticks,a).eligible&&
+                  !recovery_opportunity(100,20,a.duration_ticks,a).eligible&&
+                  !recovery_opportunity(50,0,a.duration_ticks,a).eligible,
+                  "no resurrection, excess healing or unknown wound");
+            const auto slow=recovery_opportunity(50,20,a.duration_ticks,a),
+                aid=recovery_opportunity(50,20,b.duration_ticks,b),
+                care=recovery_opportunity(50,20,c.duration_ticks,c),
+                advanced=recovery_opportunity(50,20,d.duration_ticks,d);
+            for(unsigned roll=0;roll<1000;++roll){
+                const auto ra=resolve_recovery(slow,roll),rb=resolve_recovery(aid,roll),
+                    rc=resolve_recovery(care,roll),rd=resolve_recovery(advanced,roll);
+                check(ra.valid&&rb.valid&&rc.valid&&rd.valid&&
+                      ra.restored<=rb.restored&&rb.restored<=rc.restored&&rc.restored<=rd.restored,
+                      "matched D1000 medical progression");
+                check(rd.health_after==50+rd.restored&&rd.restored<=20&&
+                      rd.success==(roll<999),"restore attributed wound only, retain rare failure");
+            }
+            check(!resolve_recovery(advanced,1000).valid,"invalid die rejected");
+        }
+        check(resolve_recovery(recovery_opportunity(95,20,1,{1,999}),0).health_after==100,
+              "clamp restoration to missing health");
+        check(!resolve_recovery({true,50,51,999},0).valid,"forged opportunity rejected");
         std::cout<<"PASS shared injury arithmetic, cause receipt, protection and legacy equivalence\n";
         return 0;
     }catch(const std::exception& error){
