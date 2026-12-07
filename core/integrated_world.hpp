@@ -199,8 +199,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(!housing::valid(s.world,s.sites,s.shelter_conditions,s.residences))return false;
     #endif
     const auto& k=s.knowledge;
-    constexpr unsigned mask=(1u<<discovery::tech_count)-1u;
-    if((k.known[0]&~mask)||(k.known[1]&~mask)||
+    if(!discovery::valid_knowledge(k.known[0])||!discovery::valid_knowledge(k.known[1])||
        k.job.tech>=discovery::tech_count||
        k.job.work>discovery::work_required||
        (k.job.active&&k.job.work>=discovery::work_required)||

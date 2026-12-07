@@ -6,6 +6,12 @@ on:
       - '.github/workflows/consolidated-qualification.yml'
       - 'lab/run_consolidated_qualification.sh'
       - 'core/agriculture.hpp'
+      - 'core/discovery.hpp'
+      - 'core/technology_knowledge_set.hpp'
+      - 'storage/lab_research_state_component.hpp'
+      - 'storage/lab_research_state_fields.hpp'
+      - 'tests/technology_knowledge_set_test.cpp'
+      - 'tests/lab_research_state_component_test.cpp'
       - 'core/livestock.hpp'
       - 'core/food_store.hpp'
       - 'core/cooking.hpp'
@@ -67,6 +73,14 @@ jobs:
           python3 -m unittest discover -s lab -p test_compare_calibration_arms.py
           python3 -m unittest discover -s lab -p test_audit_spectrum_prefix.py
           python3 -m unittest discover -s lab -p test_observatory_statistic_coverage.py
+      - name: Qualify knowledge representation and real research replay
+        run: |
+          set -euo pipefail
+          flags=(-std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore)
+          g++ "${flags[@]}" tests/technology_knowledge_set_test.cpp -o /tmp/pg-knowledge-set
+          /tmp/pg-knowledge-set
+          g++ "${flags[@]}" -DPG_LAB_WORD_KNOWLEDGE_EXPERIMENT tests/lab_research_state_component_test.cpp -o /tmp/pg-research-words
+          /tmp/pg-research-words
       - name: Run fresh 25-year simulation and verify checkpoint/evidence
         env:
           SEED: ${{ matrix.seed }}
