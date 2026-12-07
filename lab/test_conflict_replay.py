@@ -36,7 +36,10 @@ class ConflictReplayTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     replay(tampered, seed)
         info = dict(conflict_runtime_version="1", accepted_seed=str(seed),
-                    active_capacity="4096", map_width="100", map_height="60")
+                    active_capacity="4096", map_width="100", map_height="60",
+                    conflict_interval="600", conflict_gate_faces=str(r["gate_faces"]),
+                    conflict_escalation_faces=str(r["escalation_faces"]),
+                    conflict_max_damage=str(r["max_damage"]))
         people = [dict(id=ident, birth=1, last=tick, dead=ident == victim,
                        cause=9 if ident == victim else 0)
                   for ident in (r["actor_id"], r["other_id"])]

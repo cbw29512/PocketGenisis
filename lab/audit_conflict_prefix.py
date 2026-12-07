@@ -12,6 +12,10 @@ def audit(info, segments, prefix, people):
                           ("active_capacity", "map_width", "map_height"))
     if not cap or not width or not height:
         raise ValueError("Invalid conflict profile")
+    interval, gate, escalation, damage = (uint(info[k], k) for k in
+        ("conflict_interval", "conflict_gate_faces", "conflict_escalation_faces", "conflict_max_damage"))
+    if interval != 600 or not 1 <= gate < 1000 or not 1 <= escalation < 1000 or not 1 <= damage <= 100:
+        raise ValueError("Invalid conflict runtime coefficients")
     identities = {p["id"]: p for p in people}
     if len(identities) != len(people):
         raise ValueError("Duplicate conflict identity record")
@@ -28,6 +32,10 @@ def audit(info, segments, prefix, people):
                     or r["x"] >= width or r["y"] >= height or r["claimants"] > cap
                     or event != tick*2*width*height+2*(r["y"]*width+r["x"])+r["resource"]+1):
                 raise ValueError("Invalid conflict exposure identity")
+            if (tick % interval or r["resource"] != 1 or
+                    (r["gate_faces"], r["escalation_faces"], r["max_damage"]) != (gate, escalation, damage) or
+                    any(r[f"base_{i}"] != 30 for i in range(3))):
+                raise ValueError("Conflict receipt differs from compiled runtime policy")
             for ident in (r["actor_id"], r["other_id"]):
                 person = identities.get(ident)
                 if (ident in participants or person is None

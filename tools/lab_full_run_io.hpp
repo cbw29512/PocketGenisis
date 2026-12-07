@@ -117,6 +117,13 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     out<<"work_accident_version="<<work_accident::version<<"\n";
 #endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    namespace c=local_conflict::runtime;
+    out<<"conflict_runtime_version="<<c::version<<"\nconflict_interval="<<c::interval
+       <<"\nconflict_gate_faces="<<c::rules.decisions.winning_faces
+       <<"\nconflict_escalation_faces="<<c::rules.escalation_faces
+       <<"\nconflict_max_damage="<<c::rules.maximum_damage<<"\n";
+#endif
 #ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
     out<<"predator_runtime_version="<<hazards::runtime::version<<"\n";
 #endif
@@ -189,6 +196,14 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     if(field(m,"work_accident_version")!=work_accident::version)
         throw std::runtime_error("work accident policy mismatch");
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    namespace c=local_conflict::runtime;
+    if(field(m,"conflict_runtime_version")!=c::version||field(m,"conflict_interval")!=c::interval||
+       field(m,"conflict_gate_faces")!=c::rules.decisions.winning_faces||
+       field(m,"conflict_escalation_faces")!=c::rules.escalation_faces||
+       field(m,"conflict_max_damage")!=c::rules.maximum_damage)
+        throw std::runtime_error("conflict runtime policy mismatch");
 #endif
     if(field(m,"disease_roll_evidence_version")!=2)
         throw std::runtime_error("disease roll evidence schema mismatch");
