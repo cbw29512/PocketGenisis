@@ -2,7 +2,10 @@
 #define PG_LAB_SHARED_HAZARD_EXPERIMENT
 #include "../tools/lab_full_profile.hpp"
 #include "../core/integrated_world.hpp"
-#include "../core/local_conflict_execution.hpp"
+#include "../tools/lab_conflict_evidence.hpp"
+#include <filesystem>
+#include <fstream>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -71,14 +74,37 @@ int main(){
              [](const auto*,std::size_t) noexcept{return false;},fatality)&&
              !w->archive_count&&w->descendant_count==3&&!phase->last_tick,
              "evidence refusal precedes mutation");
+        struct Directory {
+            std::string path="/tmp/pg-conflict-evidence-XXXXXX";
+            Directory(){if(!::mkdtemp(path.data()))throw std::runtime_error("mkdtemp failed");}
+            ~Directory(){std::error_code error;std::filesystem::remove_all(path,error);}
+        } directory;
+        const auto prefix=directory.path+"/seed";
+        lab::ConflictEvidence evidence(prefix);
+        auto corrupt=lethal;corrupt.damage=0;
+        check(!evidence.reserve(&corrupt,1),"corrupt injury receipt refused");
+        // Blocked inputs must survive even though no decision is admitted.
+        check(blocked.actor_need==25&&blocked.other_need==25&&
+              blocked.other_traits[0]==50,"blocked raw inputs preserved");
         const auto streams=w->streams;
         unsigned rows=0;
         check(conflict::execute_phase(*w,*phase,policy,nullptr,only_confront,
              [&](const auto* r,std::size_t n) noexcept {
                  rows=unsigned(n);return n==1&&r[0].event==lethal.event&&
                     r[0].pair.other==lethal.pair.other&&r[0].damage==10&&
-                    r[0].escalation_roll<policy.escalation_faces;
+                    r[0].escalation_roll<policy.escalation_faces&&evidence.reserve(r,n);
              },fatality)&&fatality,"execute actual lethal encounter");
+        check(!evidence.reserve(&lethal,1),"pending batch cannot be overwritten");
+        evidence.flush();
+        check(!evidence.reserve(&lethal,1),"already drained tick rejected");
+        std::ifstream stream(prefix+".conflicts.csv");
+        std::string heading,line,extra;
+        check(bool(std::getline(stream,heading))&&bool(std::getline(stream,line))&&
+              !std::getline(stream,extra)&&
+              heading.find("actor_trait_0")!=std::string::npos&&
+              heading.find("disposition")!=std::string::npos&&
+              std::count(heading.begin(),heading.end(),',')==std::count(line.begin(),line.end(),',')&&
+              line.substr(line.find_last_of(',')+1)=="5","one complete lethal CSV row");
         check(rows==1&&w->archive_count==1&&w->archive[0].cause==DeathCause::violence&&
               w->archive[0].citizen.id==lethal.pair.other&&w->descendant_count==2,
               "shared archive and accurate cause");
