@@ -26,6 +26,19 @@ inline constexpr bool valid_counts(const Pulse& p) noexcept {
         p.late_claimants<=descendant_capacity&&p.late_pairs<=tiles&&
         p.late_pairs<=p.late_claimants/2&&bool(p.late_pairs)==bool(p.late_claimants);
 }
+// Need accrual changes only the projected Citizen's needs and action.
+// Reject invariant impossibilities before copying or evaluating climate.
+inline bool projected_water_claim(World& w,const Citizen& original,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(original.x>=width||original.y>=height)return false;
+    const auto tile=std::size_t(original.y)*width+original.x;
+    if(w.tiles[tile].water!=1||!resource_accessible(w,tile)||
+       has_portion(original,true,w.tick))return false;
+    auto projected=original;
+    accrue_needs(w,projected);
+    Resource resource{};
+    return claim(w,projected,resource,sanctuary)&&resource==Resource::water;
+}
 inline Pulse* active=nullptr;
 inline bool capture(World& w,const CareRequests& requests,
                     const founder_policy::Sanctuary* sanctuary) noexcept {
@@ -40,12 +53,9 @@ inline bool capture(World& w,const CareRequests& requests,
     for(std::size_t i=0;i<w.descendant_count;++i){
         const auto& original=w.descendants[i];
         if(requests[i+2]||life_stage(original,w.tick)<LifeStage::adult)continue;
-        auto projected=original;
-        accrue_needs(w,projected);
-        Resource resource{};
-        if(!claim(w,projected,resource,sanctuary)||resource!=Resource::water)continue;
+        if(!projected_water_claim(w,original,sanctuary))continue;
         ++result.eligible;
-        const auto tile=std::size_t(projected.y)*width+projected.x;
+        const auto tile=std::size_t(original.y)*width+original.x;
         const auto n=++counts[tile];
         if(n==2){++result.contested_tiles;result.contested_claimants+=2;}
         else if(n>2)++result.contested_claimants;
