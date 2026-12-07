@@ -4,11 +4,36 @@ binary=${1:?supply the compiled lab-full-engine binary}
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 mkdir -p "$scratch/resumed" "$scratch/direct"
+# The control stays uninstrumented even when the caller exports profiling.
+unset PG_PROFILE_PHASES PG_PROFILE_SEGMENTS
 
 # Stop cleanly at one year, then continue the same experiment to year two.
 "$binary" --seed 47 --years 1 --cadence 43200 --output "$scratch/resumed"
 "$binary" --resume --seed 47 --years 2 --cadence 43200 --output "$scratch/resumed"
-"$binary" --seed 47 --years 2 --cadence 43200 --output "$scratch/direct"
+PG_PROFILE_PHASES=1 PG_PROFILE_SEGMENTS=1 "$binary" --seed 47 --years 2 --cadence 43200 --output "$scratch/direct" 2>"$scratch/profile.log"
+python3 - "$scratch/profile.log" <<'PY'
+import pathlib
+import sys
+
+phases = {"prelude_ns", "survival_ns", "disease_ns", "mortality_ns",
+          "lifecycle_ns", "renewal_ns", "research_construction_ns",
+          "economy_ns", "animal_ecology_ns", "finalization_ns"}
+
+def records(prefix):
+    return [dict(part.split("=", 1) for part in line.split()[1:])
+            for line in pathlib.Path(sys.argv[1]).read_text().splitlines()
+            if line.startswith(prefix + " ")]
+
+fine, coarse = records("LAB_ENGINE_PHASES"), records("LAB_SEGMENT_TIMING")
+assert len(fine) == len(coarse) == 2
+for row, total, tick in zip(fine, coarse, (43200, 86400)):
+    assert set(row) == phases | {"seed", "end_tick", "ticks"}
+    assert row["seed"] == total["seed"] == "47"
+    assert int(row["end_tick"]) == int(total["end_tick"]) == tick
+    assert int(row["ticks"]) == int(total["ticks"]) == 43200
+    elapsed = [int(row[name]) for name in phases]
+    assert min(elapsed) >= 0 and 0 < sum(elapsed) <= int(total["engine_ns"])
+PY
 
 resumed="$scratch/resumed/seed-47"
 direct="$scratch/direct/seed-47"

@@ -1,5 +1,6 @@
 #pragma once
 #include "livestock_planning.hpp"
+#include "tick_phase_profile.hpp"
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
 #include "local_conflict_runtime.hpp"
 #endif
@@ -150,8 +151,20 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     shelter::Recovery recovery{sites,sheltered,{},shelter_slots};
     re={};ce={};
     const bool building=construction::active(sites)>=0;
+    using phase_profile::Phase;
+    phase_profile::mark(Phase::survival);
+    const auto observe=[](TickPhase phase) noexcept {
+        switch(phase){
+        case TickPhase::survival:phase_profile::mark(Phase::disease);break;
+        case TickPhase::disease:phase_profile::mark(Phase::mortality);break;
+        case TickPhase::mortality:phase_profile::mark(Phase::lifecycle);break;
+        case TickPhase::lifecycle:phase_profile::mark(Phase::renewal);break;
+        case TickPhase::renewal:phase_profile::mark(Phase::research_construction);break;
+        case TickPhase::count:break;
+        }
+    };
 #ifdef PG_GARDEN_SANCTUARY_PROBE
-    if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
+    if(!detail::step_world_observed(w,p,validate,observe,
             policy,food,recovery,renewal,old_age,
             founder_policy::MortalParentAdmission{},true,sanctuary
 #ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
@@ -159,7 +172,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
             )) return false;
 #else
-    if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
+    if(!detail::step_world_observed(w,p,validate,observe,
             policy,food,recovery,renewal,old_age)) return false;
 #endif
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -189,6 +202,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         else construction::discard_pending(sites);
     }
 #endif
+    phase_profile::mark(Phase::economy);
     if(!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none) {
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -251,6 +265,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         discovery::mirror_experiment(research);
     }
 #endif
+    phase_profile::mark(Phase::animal_ecology);
     pulse(w,sites,animals,wildlife::sustainable_candidate,true);
     wildlife::advance(w,wild,ecology,wildlife::predator_candidate,false
 #ifdef PG_HABITAT_ECOLOGY_PROBE
