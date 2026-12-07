@@ -6,6 +6,8 @@ import math
 import statistics
 from pathlib import Path
 
+from accident_calibration_evidence import validate_accident_evidence
+
 LOG = logging.getLogger(__name__)
 SEEDS = (1, 2, 3)
 FLAGS = {"F": "-DPG_LAB_SPECTRUM_EXPERIMENT",
@@ -61,14 +63,10 @@ def read_run(folder, arm, seed, years):
         raise ValueError("Unexpected wildlife treatment in baseline")
     accident = data["demographic_audit"].get("work_accident_evidence")
     if arm == "I":
-        if (not accident or accident["scope"] != "actual_completed_paid_task_exposure" or
-                accident["fatalities"] != data["accident_deaths"] or
-                accident["accidents"] != accident["injuries"] + accident["fatalities"] or
-                not 0 <= accident["accidents"] <= accident["opportunities"] or
-                accident["opportunities"] != sum(data["career_time_audit"]["paid_ticks"].values()) or
-                not math.isclose(accident["expected_accidents"], accident["opportunities"]/1000) or
-                any(data[k] for k in ("wildlife_deaths","violence_deaths","warfare_deaths","disaster_deaths"))):
-            raise ValueError("Invalid audited accident treatment")
+        if not accident:
+            raise ValueError("Missing audited accident treatment")
+        validate_accident_evidence(accident, data["career_time_audit"]["paid_ticks"],
+                                   data, data["demographic_audit"])
     elif accident is not None or "accident_deaths" in data:
         raise ValueError("Unexpected accident treatment")
     return data, set(flags), compiler

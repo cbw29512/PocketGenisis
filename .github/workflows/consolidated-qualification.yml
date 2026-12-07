@@ -46,6 +46,7 @@ on:
       - 'lab/audit_economic_work.py'
       - 'lab/audit_career_time.py'
       - 'lab/compare_calibration_arms.py'
+      - 'lab/accident_calibration_evidence.py'
       - 'lab/test_compare_calibration_arms.py'
       - 'lab/test_audit_career_time.py'
       - 'lab/test_audit_economic_work.py'
@@ -140,7 +141,7 @@ jobs:
         with:
           pattern: calibration-input-*
           path: ${{ runner.temp }}/calibration-inputs
-      - name: Compare all matched seeds and all three treatments
+      - name: Compare all matched seeds and all four treatments
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/calibration"
