@@ -13,15 +13,25 @@ SEEDS = (1, 2, 3)
 FLAGS = {"F": "-DPG_LAB_SPECTRUM_EXPERIMENT",
          "G": "-DPG_LAB_DISEASE_INTRODUCTION_EXPERIMENT",
          "H": "-DPG_LAB_PREDATOR_RUNTIME_EXPERIMENT",
-         "I": "-DPG_LAB_WORK_ACCIDENT_EXPERIMENT"}
+         "I": "-DPG_LAB_WORK_ACCIDENT_EXPERIMENT",
+         "J": "-DPG_LAB_PREDATOR_RUNTIME_EXPERIMENT",
+         "K": "-DPG_LAB_WORK_ACCIDENT_EXPERIMENT",
+         "L": "-DPG_LAB_COMBINED_HAZARD_EXPERIMENT"}
 SHARED_SCHEMA = "-DPG_LAB_SHARED_HAZARD_EXPERIMENT"
 HAZARD_SCHEMA = "-DPG_LAB_WILDLIFE_FATALITY_EXPERIMENT"
 
 
 def treatment_flags(arm):
-    if arm == "I":
-        return {FLAGS[arm], HAZARD_SCHEMA, SHARED_SCHEMA}
-    return {FLAGS[arm], HAZARD_SCHEMA} if arm == "H" else {FLAGS[arm]}
+    flags = {FLAGS[arm]}
+    if arm in ("H", "I", "J", "K", "L"):
+        flags.add(HAZARD_SCHEMA)
+    if arm in ("I", "K", "L"):
+        flags.add(SHARED_SCHEMA)
+    if arm in ("J", "K", "L"):
+        flags.add(FLAGS["G"])
+    if arm == "L":
+        flags.update((FLAGS["H"], FLAGS["I"]))
+    return flags
 AGES = ("1", "5", "15")
 
 
@@ -41,14 +51,14 @@ def read_run(folder, arm, seed, years):
             raise ValueError("Mismatched audit provenance")
     # Verify the executed gate exposure as well as the treatment label.
     gate = data["demographic_audit"]["disease_evidence"]["opportunities"]["introduction_gate"]
-    faces = 500 if arm == "G" else 5
+    faces = 500 if arm in ("G", "J", "K", "L") else 5
     if (gate["attempts"] < 0 or gate["skipped"] or
             not math.isclose(gate["expected_successes"], gate["attempts"]*faces/10000,
                              rel_tol=1e-12, abs_tol=1e-12)):
         raise ValueError("Disease gate exposure disagrees with treatment")
     # H's additional outcomes are only measured in H, not imputed in E.
     wildlife = data["demographic_audit"].get("wildlife_evidence")
-    if arm == "H":
+    if arm in ("H", "J", "L"):
         if (not wildlife or wildlife["scope"] != "recorded_wilderness_exposure_only" or
                 wildlife["fatalities"] != data["wildlife_deaths"] or
                 wildlife["fatalities"] != data["demographic_audit"]["wildlife_deaths"] or
@@ -59,14 +69,14 @@ def read_run(folder, arm, seed, years):
                 not math.isclose(wildlife["expected_encounters"],
                                  wildlife["gate_winning_faces"]/1000, rel_tol=1e-12)):
             raise ValueError("Invalid audited wilderness treatment")
-    elif wildlife is not None or (arm != "I" and "wildlife_deaths" in data):
+    elif wildlife is not None or (arm not in ("I", "K", "L") and "wildlife_deaths" in data):
         raise ValueError("Unexpected wildlife treatment in baseline")
     accident = data["demographic_audit"].get("work_accident_evidence")
-    if arm == "I":
+    if arm in ("I", "K", "L"):
         if not accident:
             raise ValueError("Missing audited accident treatment")
         validate_accident_evidence(accident, data["career_time_audit"]["paid_ticks"],
-                                   data, data["demographic_audit"])
+                                   data, data["demographic_audit"], combined=arm == "L")
     elif accident is not None or "accident_deaths" in data:
         raise ValueError("Unexpected accident treatment")
     return data, set(flags), compiler
@@ -157,11 +167,11 @@ def compare(root, treatment, years):
                           land_sha256=control["land_sha256"], control=a, treatment=b,
                           delta={k: b[k]-a[k] if a[k] is not None and b[k] is not None else None
                                  for k in a}))
-        if treatment == "H":
+        if treatment in ("H", "J", "L"):
             evidence = changed["demographic_audit"]["wildlife_evidence"]
             pairs[-1]["wildlife_treatment_only"] = dict(evidence,
                 deaths_per_1000_person_years=rate(evidence["fatalities"], b["mortal_person_years"], 1000))
-        if treatment == "I":
+        if treatment in ("I", "K", "L"):
             evidence = changed["demographic_audit"]["work_accident_evidence"]
             pairs[-1]["accident_treatment_only"] = dict(evidence,
                 deaths_per_1000_person_years=rate(evidence["fatalities"], b["mortal_person_years"], 1000))

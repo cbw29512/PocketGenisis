@@ -5,6 +5,19 @@
 namespace genesis::work_accident {
 inline constexpr std::uint64_t domain=UINT64_C(0x574f524b41434331);
 inline constexpr unsigned faces=1000,winning_faces=1;
+#ifdef PG_LAB_COMBINED_HAZARD_EXPERIMENT
+#if !defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT) || !defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT)
+#error "Combined hazard profile requires both exposure owners"
+#endif
+// Wilderness reserves the low half. Work is late, after mortality compacts
+// slots; the high-half namespace prevents same-tick event ID collisions.
+inline constexpr std::uint64_t event_namespace=UINT64_C(1)<<63;
+#else
+inline constexpr std::uint64_t event_namespace=0;
+#endif
+inline constexpr std::uint64_t event_id(std::uint64_t tick) noexcept {
+    return event_namespace | (tick*descendant_capacity+1);
+}
 // This is a screening coefficient per completed task, not a calibrated
 // annual accident rate. Damage is a separate actual D1000 roll on success.
 struct Receipt {
@@ -19,7 +32,7 @@ inline Rng event_rng(std::uint64_t seed,std::uint64_t actor,std::uint64_t tick) 
     Rng a{seed^domain};Rng b{a.next()^actor};return {b.next()^tick};
 }
 inline Receipt propose(const World& w,const Citizen& worker,Exposure exposure) noexcept {
-    Receipt result{exposure,w.tick*descendant_capacity+1,0,faces,
+    Receipt result{exposure,event_id(w.tick),0,faces,
         worker.health,worker.health,0};
     auto rng=event_rng(w.seed,worker.id,w.tick);
     std::uint32_t roll{};rng.bounded(faces,roll);result.roll=roll;
@@ -38,7 +51,7 @@ inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctua
     const auto& e=pending.work;
     if(!e.actor)return true;
     if(e.tick!=w.tick||e.role<4||e.role>8||e.x>=width||e.y>=height||
-       w.tick>((UINT64_C(1)<<63)-1)/descendant_capacity||
+       w.tick>((UINT64_C(1)<<63)-2)/descendant_capacity||
        w.descendant_count>w.descendants.size()||w.archive_count>w.archive.size()||
        w.descendant_count>w.archive.size()-w.archive_count)return false;
     const auto slot=live_slot(w,e.actor);
@@ -48,8 +61,7 @@ inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctua
        !worker.career_time.ticks[e.role-4]||
        (sanctuary&&founder_policy::contains(*sanctuary,e.x,e.y)))return false;
     auto receipt=propose(w,worker,e);
-    // Source namespace is separate from the wilderness pilot. In this
-    // experimental profile combined scheduling is deliberately prohibited.
+    // Reserve independent work evidence before the late injury transaction.
     if(!sink||!sink(context,receipt))return false;
     if(!receipt.damage)return true;
     hazard_death::HazardFatalities proof{};

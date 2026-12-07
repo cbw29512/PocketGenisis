@@ -116,6 +116,9 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"disease_roll_evidence_version=2\n";
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     out<<"work_accident_version="<<work_accident::version<<"\n";
+#ifdef PG_LAB_COMBINED_HAZARD_EXPERIMENT
+    out<<"combined_hazard_version=1\n";
+#endif
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     namespace c=local_conflict::runtime;
@@ -197,6 +200,13 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     if(field(m,"work_accident_version")!=work_accident::version)
         throw std::runtime_error("work accident policy mismatch");
+#ifdef PG_LAB_COMBINED_HAZARD_EXPERIMENT
+    if(field(m,"combined_hazard_version")!=1)
+        throw std::runtime_error("combined hazard policy mismatch");
+#else
+    if(m.count("combined_hazard_version"))
+        throw std::runtime_error("unexpected combined hazard policy");
+#endif
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     namespace c=local_conflict::runtime;

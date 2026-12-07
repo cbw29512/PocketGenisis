@@ -25,7 +25,7 @@ def validate_role_exposure(evidence, paid_ticks):
         raise ValueError("Accident exposure role counts do not reconcile")
 
 
-def validate_accident_evidence(evidence, paid_ticks, summary, demographic):
+def validate_accident_evidence(evidence, paid_ticks, summary, demographic, combined=False):
     """Cross-check independent records without inferring unobserved injuries."""
     validate_role_exposure(evidence, paid_ticks)
     if evidence["scope"] != "actual_completed_paid_task_exposure":
@@ -42,6 +42,8 @@ def validate_accident_evidence(evidence, paid_ticks, summary, demographic):
     for cause in ("wildlife_deaths", "accident_deaths", "violence_deaths",
                   "warfare_deaths", "disaster_deaths"):
         expected = fatalities if cause == "accident_deaths" else 0
+        if combined and cause == "wildlife_deaths":
+            expected = demographic["wildlife_evidence"]["fatalities"]
         if any(type(source[cause]) is not int or source[cause] != expected
                for source in (summary, demographic)):
             raise ValueError("Accident cause evidence does not reconcile")
