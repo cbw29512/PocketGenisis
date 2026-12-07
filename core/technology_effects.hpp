@@ -33,17 +33,19 @@ struct Exposure {
     std::uint32_t faces{},baseline_faces{},effective_faces{};
     probability::BasisPoints configured_bp{};
 };
-constexpr Exposure success_exposure(bool eligible,Die die,
-        probability::BasisPoints baseline,std::int64_t benefit_bp) noexcept {
+constexpr Exposure signed_exposure(bool eligible,Die die,
+        probability::BasisPoints baseline,std::int64_t delta_bp) noexcept {
     const auto faces=static_cast<unsigned>(die);
     if(!eligible||(faces!=100&&faces!=1000)||baseline<0||
-       baseline>probability::full||benefit_bp<0)return {};
-    // Clamp before addition to avoid overflow even for a bad caller.
-    const auto room=probability::full-baseline;
-    const auto adjusted=baseline+static_cast<probability::BasisPoints>(
-        benefit_bp>room?room:benefit_bp);
+       baseline>probability::full)return {};
+    const auto adjusted=probability::adjusted_chance(baseline,delta_bp);
     const auto quantum=probability::full/faces;
     return {true,faces,static_cast<std::uint32_t>(baseline/quantum),
             static_cast<std::uint32_t>(adjusted/quantum),adjusted};
+}
+// Preserve the historical benefit-only API and its rejection of penalties.
+constexpr Exposure success_exposure(bool eligible,Die die,
+        probability::BasisPoints baseline,std::int64_t benefit_bp) noexcept {
+    return benefit_bp<0?Exposure{}:signed_exposure(eligible,die,baseline,benefit_bp);
 }
 }
