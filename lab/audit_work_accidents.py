@@ -1,0 +1,81 @@
+"""Reconcile actual paid work with accident exposure, dice and death archive."""
+import heapq
+from itertools import zip_longest
+from collections import Counter
+
+from audit_career_time import work_rows
+from audit_economic_work import ROLES
+from audit_predator_prefix import next_word, MASK
+from observatory_evidence import rows, uint
+
+DOMAIN = 0x574F524B41434331
+FIELDS = ("tick", "actor_id", "role_id", "x", "y", "event_id",
+          "winning_faces", "total_faces", "roll", "damage_roll",
+          "health_before", "health_after", "damage")
+
+
+def replay(seed, row):
+    _, a = next_word(seed ^ DOMAIN)
+    _, b = next_word(a ^ row["actor_id"])
+    state = b ^ row["tick"]
+
+    def die():
+        nonlocal state
+        state, value = next_word(state)
+        while value < (1 << 64) % 1000:
+            state, value = next_word(state)
+        return value % 1000
+
+    roll = die()
+    damage_roll = die() if roll == 0 else 1000
+    health = row["health_before"]
+    damage = min(health, 1 + damage_roll//10) if roll == 0 else 0
+    if (not 1 <= health <= 100 or
+            (row["winning_faces"], row["total_faces"], row["roll"],
+             row["damage_roll"], row["damage"], row["health_after"]) !=
+            (1, 1000, roll, damage_roll, damage, health-damage)):
+        raise ValueError("Work accident dice or damage mismatch")
+
+
+def audit(info, segments, prefix, people):
+    if info.get("work_accident_version") != "1":
+        raise ValueError("Missing work accident policy")
+    seed = uint(info["accepted_seed"], "seed", MASK)
+    cap, width, height = (uint(info[k], k) for k in
+                          ("active_capacity", "map_width", "map_height"))
+    if not cap or not width or not height:
+        raise ValueError("Invalid work accident profile")
+    fatalities = {(p["id"], p["last"]) for p in people
+                  if p["dead"] and p["cause"] == 8}
+    seen = set()
+    totals = Counter()
+    roles = Counter()
+    for start, end, folder in segments:
+        work = heapq.merge(*(work_rows(folder, prefix, t) for t in ROLES))
+        receipts = rows(folder/f"{prefix}.work-accidents.csv", FIELDS)
+        previous = start
+        for task, raw in zip_longest(work, receipts):
+            if task is None or raw is None:
+                raise ValueError("Missing or extra work accident exposure")
+            r = {k:uint(raw[k], k, MASK) for k in FIELDS}
+            tick, actor, role = task
+            if ((r["tick"],r["actor_id"],r["role_id"]) != task or
+                    not previous < tick <= end or not 4 <= role <= 8 or
+                    r["event_id"] != tick*cap+1 or r["x"] >= width or r["y"] >= height):
+                raise ValueError("Work accident exposure identity mismatch")
+            previous = tick
+            replay(seed, r)
+            roles[str(role)] += 1
+            totals["opportunities"] += 1
+            totals["accidents"] += int(r["roll"] == 0)
+            totals["injuries"] += int(r["damage"] > 0 and r["health_after"] > 0)
+            totals["fatalities"] += int(r["health_after"] == 0)
+            totals["damage"] += r["damage"]
+            if r["health_after"] == 0:
+                seen.add((actor,tick))
+    if seen != fatalities:
+        raise ValueError("Work accident receipts disagree with death archive")
+    return dict(**{k:totals[k] for k in ("opportunities","accidents","injuries","fatalities","damage")},
+                expected_accidents=totals["opportunities"]/1000,
+                role_opportunities=dict(roles),
+                scope="actual_completed_paid_task_exposure")

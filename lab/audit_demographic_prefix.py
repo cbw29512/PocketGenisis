@@ -64,8 +64,13 @@ def run(root, through):
     prefix = f"seed-{info['requested_seed']}"
     predator = info.get('predator_runtime_version') == '1'
     cause_names = dict(DEATH_CAUSES)
-    if predator:
+    accident = info.get('work_accident_version') == '1'
+    if predator and accident:
+        raise ValueError('Combined hazard profiles not qualified')
+    if predator or accident:
         cause_names[7] = 'wildlife_deaths'
+    if accident:
+        cause_names.update({8:'accident_deaths',9:'violence_deaths',10:'warfare_deaths',11:'disaster_deaths'})
     people = individual_records(segments, prefix, cause_names)
     last = final_row(segments[-1][2] / f"{prefix}.years.csv",
                      ("living", "births", "created", "deaths", *cause_names.values()), through)
@@ -94,6 +99,11 @@ def run(root, through):
     if predator:
         from audit_predator_prefix import audit
         wildlife["wildlife_evidence"] = audit(info, segments, prefix, people)
+    if accident:
+        if any(causes[k] for k in ("wildlife_deaths","violence_deaths","warfare_deaths","disaster_deaths")):
+            raise ValueError("Inactive hazard caused death")
+        from audit_work_accidents import audit
+        wildlife["work_accident_evidence"] = audit(info, segments, prefix, people)
     return dict(scope="supplied_verified_prefix", checkpoint_tick=through,
                 source_revision=info["source_revision"], requested_seed=info["requested_seed"],
                 **observed, live_births=len(births), fatal_deliveries=len(fatal),
@@ -105,7 +115,7 @@ def run(root, through):
                 mortal_person_years=sum(p["last"]-p["birth"] for p in people)/year,
                 disease_evidence=summarize(segments, prefix, causes["disease"], info,
                     [(p["id"], p["last"]) for p in dead if p["cause"] == 5]),
-                unsupported_causes=([] if predator else ["wildlife"])+["accident", "violence", "warfare", "disaster"],
+                unsupported_causes=([] if predator else ["wildlife"])+([] if accident else ["accident"])+["violence", "warfare", "disaster"],
                 **wildlife)
 
 

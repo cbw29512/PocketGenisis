@@ -37,9 +37,6 @@ inline void retire_parental_deaths(World& w) noexcept {
     w.descendant_count=write;
     // Deaths before delivery and fatal newborns can have lower/higher IDs.
     // Sort only the current tick's suffix; never disturb committed history.
-    auto first=w.archive_count;
-    while(first&&w.archive[first-1].death_tick==w.tick) --first;
-    std::sort(w.archive.begin()+first,w.archive.begin()+w.archive_count,
-        [](const DeathRecord& a,const DeathRecord& b){return a.citizen.id<b.citizen.id;});
+    sort_current_deaths(w);
 }
 } // namespace genesis
