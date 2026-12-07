@@ -12,7 +12,7 @@
 using namespace genesis;
 namespace conflict=local_conflict;
 static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
-int main(){
+int main(int argc,char** argv){
     try{
         auto w=std::make_unique<World>();initialize(*w,42);
         w->tick=20*ticks_per_year;w->descendant_count=3;w->next_citizen_id=6;
@@ -116,6 +116,14 @@ int main(){
              "same tick cannot execute twice");
         for(std::size_t i=0;i<streams.size();++i)
             check(streams[i].state==w->streams[i].state,"shared streams untouched");
+        if(argc==2){
+            const std::string destination=argv[1];
+            std::filesystem::copy_file(prefix+".conflicts.csv",destination+".conflicts.csv",
+                std::filesystem::copy_options::overwrite_existing);
+            std::ofstream meta(destination+".fixture");
+            meta.exceptions(std::ios::badbit|std::ios::failbit);
+            meta<<w->seed<<' '<<w->tick<<' '<<w->archive[0].citizen.id<<'\n';
+        }
         std::cout<<"PASS conflict escalation, evidence reservation and shared mortality\n";return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }

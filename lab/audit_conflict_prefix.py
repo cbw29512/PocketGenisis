@@ -1,0 +1,54 @@
+"""Audit recorded conflict exposure; cannot prove unrecorded claim completeness."""
+from collections import Counter
+from conflict_replay import FIELDS, replay, BLOCKED, FATAL, INJURED, MASK
+from observatory_evidence import rows, uint
+
+
+def audit(info, segments, prefix, people):
+    if info.get("conflict_runtime_version") != "1":
+        raise ValueError("Missing conflict policy identity")
+    seed = uint(info["accepted_seed"], "seed", MASK)
+    cap, width, height = (uint(info[k], k) for k in
+                          ("active_capacity", "map_width", "map_height"))
+    if not cap or not width or not height:
+        raise ValueError("Invalid conflict profile")
+    identities = {p["id"]: p for p in people}
+    if len(identities) != len(people):
+        raise ValueError("Duplicate conflict identity record")
+    fatalities = {(p["id"], p["last"]) for p in people if p["dead"] and p["cause"] == 9}
+    seen, totals = set(), Counter()
+    previous_tick, previous_event, participants = 0, 0, set()
+    for start, end, folder in segments:
+        for raw in rows(folder/f"{prefix}.conflicts.csv", FIELDS):
+            r = {k: uint(raw[k], k, MASK) for k in FIELDS}
+            tick, event = r["tick"], r["event_id"]
+            if tick != previous_tick:
+                participants.clear()
+            if (not start < tick <= end or tick < previous_tick or event <= previous_event
+                    or r["x"] >= width or r["y"] >= height or r["claimants"] > cap
+                    or event != tick*2*width*height+2*(r["y"]*width+r["x"])+r["resource"]+1):
+                raise ValueError("Invalid conflict exposure identity")
+            for ident in (r["actor_id"], r["other_id"]):
+                person = identities.get(ident)
+                if (ident in participants or person is None
+                        or not person["birth"] <= tick <= person["last"]):
+                    raise ValueError("Duplicate or nonliving conflict participant")
+                participants.add(ident)
+            previous_tick, previous_event = tick, event
+            replay(r, seed)
+            totals["opportunities"] += 1
+            totals["blocked"] += int(r["disposition"] == BLOCKED)
+            totals["drawn"] += int(r["gate_roll"] < 1000)
+            totals["gate_winning_faces"] += r["gate_faces"] if r["gate_roll"] < 1000 else 0
+            totals["gate_successes"] += int(r["gate_roll"] < r["gate_faces"])
+            totals["injuries"] += int(r["disposition"] == INJURED)
+            totals["fatalities"] += int(r["disposition"] == FATAL)
+            totals["damage"] += r["damage"]
+            if r["disposition"] == FATAL:
+                seen.add((r["other_id"], tick))
+    if seen != fatalities:
+        raise ValueError("Conflict receipts disagree with death archive")
+    return dict(**{k: totals[k] for k in ("opportunities", "blocked", "drawn",
+                 "gate_winning_faces", "gate_successes", "injuries", "fatalities", "damage")},
+                expected_gate_successes=totals["gate_winning_faces"]/1000,
+                scope="recorded_local_conflict_proposals_only")
