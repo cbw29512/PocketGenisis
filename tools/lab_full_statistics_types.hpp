@@ -25,6 +25,9 @@ struct YearRow {
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
     std::uint64_t wildlife_deaths{};
 #endif
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+    std::uint64_t accident_deaths{},violence_deaths{},warfare_deaths{},disaster_deaths{};
+#endif
     std::uint64_t infants{},children{},adolescents{},adults{},elders{};
     std::uint64_t active_remaining{},history_remaining{},gestation_remaining{};
     std::uint64_t food{},water{},wood{},stone{},wildlife{},fish{};

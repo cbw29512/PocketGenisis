@@ -18,6 +18,8 @@ int main(){
     try{
         auto sim=std::make_unique<integrated::State>();auto& w=sim->world;setup(w);
         auto proof=std::make_unique<hazard_death::WildlifeFatalities>();
+        check(!proof->apply(w,0,99,injury::Source::accident,100,false,nullptr)&&w.descendants[0].health==10,
+              "uncompiled cause must not mutate wildlife-only profile");
         founder_policy::Sanctuary eden{10,10,1,1};
         check(!proof->apply(w,0,1,100,true,&eden)&&w.descendants[0].health==10,
               "Eden cannot receive hazard damage");
