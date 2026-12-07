@@ -27,6 +27,13 @@ int main(){
               "invalid die accepted");
         check(te::success_exposure(true,te::Die::d100,9999,INT64_MAX).effective_faces==100,
               "wide accumulated benefit did not saturate safely");
+        check(te::signed_exposure(true,te::Die::d1000,5000,-5).configured_bp==4995&&
+              te::signed_exposure(true,te::Die::d1000,5000,-5).effective_faces==499,
+              "signed penalty must quantize only after accumulation");
+        check(te::signed_exposure(true,te::Die::d1000,5000,INT64_MIN).effective_faces==0,
+              "wide negative modifier must saturate");
+        check(!te::success_exposure(true,te::Die::d1000,5000,-5).eligible,
+              "legacy benefit-only behavior must remain unchanged");
         auto world=std::make_unique<World>();
         initialize(*world,41);
         auto state=std::make_unique<discovery::State>();

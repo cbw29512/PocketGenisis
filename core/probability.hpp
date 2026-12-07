@@ -15,6 +15,13 @@ constexpr TechnologyModifier ordinary_level(unsigned level) noexcept {
     return level <= 5 ? TechnologyModifier{BasisPoints(level*10), BasisPoints(level*5)}
                       : TechnologyModifier{};
 }
+// Shared signed adjustment: clamp once, preserving fractions until the die boundary.
+// Inputs may be accumulated in wide arithmetic; even INT64 extrema are safe.
+constexpr BasisPoints adjusted_chance(BasisPoints baseline,std::int64_t delta) noexcept {
+    if(baseline<0||baseline>full)return 0;
+    return delta<=-std::int64_t(baseline)?0:delta>=std::int64_t(full)-baseline?full:
+        static_cast<BasisPoints>(baseline+delta);
+}
 constexpr std::uint32_t threshold(BasisPoints chance) noexcept {
     // Round down only at the final roll boundary.
     return chance <= 0 ? 0u : chance >= full ? faces
