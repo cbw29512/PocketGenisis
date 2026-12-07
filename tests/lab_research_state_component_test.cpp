@@ -92,8 +92,15 @@ int main(){
               "out-of-range technology ID admitted");
         const auto bytes=c::encode(*world,*state,d::probe_cadence);
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
-        static_assert(c::version==4&&d::mask_wire_bytes==8);
+        static_assert(c::version==5&&d::mask_wire_bytes==8&&sizeof(d::TechId)==2);
+        static_assert(sizeof(d::Event{}.tech)==2&&sizeof(d::Experiment{}.tech)==2);
+        check(!d::valid_technology(static_cast<d::Tech>(1500)),"unregistered high technology ID accepted");
         check(bytes.size()==c::encoded_size(*state),"word-sized research payload");
+        auto high=std::make_unique<d::State>(*state);
+        high->experiments[0].tech=1500;high->job.tech=1500;
+        rejects([&]{(void)c::encode(*world,*high,d::probe_cadence);},"unregistered high experiment ID accepted");
+        auto wrong_schema=bytes;wrong_schema[4]=4;refresh_crc(wrong_schema);
+        rejects([&]{(void)c::decode(wrong_schema,*world,d::probe_cadence);},"prior word schema accepted");
         auto bad=std::make_unique<d::State>(*state);
         bad->holders[0].known.data[0]|=UINT64_C(1)<<63;
         rejects([&]{(void)c::encode(*world,*bad,d::probe_cadence);},"padding knowledge accepted");

@@ -2,6 +2,7 @@
 #include "world.hpp"
 #include "founder_policy.hpp"
 #include "probability.hpp"
+#include "technology_id.hpp"
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
 #if !defined(PG_D1000_RESEARCH_PROBE) || !defined(PG_DISPOSABLE_4096_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
 #error "Word knowledge requires the disposable mortal host profile"
@@ -20,7 +21,7 @@
 #include <cstdlib>
 
 namespace genesis::discovery {
-enum Tech : std::uint8_t { fire,stone_tools,shelter,cooking,food_storage,
+enum Tech : TechId { fire,stone_tools,shelter,cooking,food_storage,
 #ifdef PG_AGRICULTURE_PROBE
     farming,
 #endif
@@ -86,7 +87,9 @@ inline constexpr unsigned work_required=30;
 inline constexpr std::uint64_t normal_cadence=43200,probe_cadence=60,stall_limit=600;
 struct Record {std::uint64_t tick{},founder{};};
 struct Experiment {
-    std::uint8_t owner{},tech{},work{};
+    std::uint8_t owner{};
+    TechId tech{};
+    std::uint8_t work{};
     bool active{};
     std::uint64_t last_work_tick{};
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -154,7 +157,7 @@ inline bool founder_archive_valid(const State& s) noexcept {
 }
 #endif
 enum class EventKind : std::uint8_t { none,started,failed,discovered,learned,taught,abandoned,rediscovered };
-struct Event {EventKind kind{};std::uint8_t tech{};std::uint64_t founder{};};
+struct Event {EventKind kind{};TechId tech{};std::uint64_t founder{};};
 inline bool available(const Citizen& c) noexcept {
     return c.health>=50&&c.hunger<12&&c.thirst<12&&c.action==Action::idle;
 }
@@ -355,7 +358,7 @@ inline bool is_researcher(const State& s,std::uint64_t id) noexcept {
 }
 inline bool community_tech_open(const State& s,std::uint16_t community,Tech tech) noexcept {
     if(community==no_community) return true;
-    const auto kind=static_cast<std::uint8_t>(tech);
+    const auto kind=static_cast<TechId>(tech);
     for(std::uint32_t i=0;i<s.experiment_count;++i) {
         const auto& e=s.experiments[i];
         if(e.active&&e.community==community&&e.tech==kind) return false;
@@ -398,7 +401,7 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
     for(unsigned k=0;k<tech_count;++k) {
         const auto bit=tech_bit(static_cast<Tech>(k));
         if(!(lost&bit)) continue;
-        const bool held=surviving&bit;
+        const bool held=bool(surviving&bit);
         if(!held) ++s.losses;
         for(std::uint32_t c=0;c<s.community_count;++c) {
             if(held) {
@@ -517,11 +520,11 @@ inline Event teach(const World& w,State& s,
             ResearchReceipt receipt{};
             receipt.tick=w.tick;receipt.actor=learner_c.id;
             receipt.community=evidence_community(s,learner->community);
-            receipt.kind=EventKind::taught;receipt.tech=static_cast<std::uint8_t>(k);
+            receipt.kind=EventKind::taught;receipt.tech=static_cast<TechId>(k);
             receipt.teacher_id=w.founders[0].id;
             observe_research(receipt);
 #endif
-            return {EventKind::taught,static_cast<std::uint8_t>(k),learner_c.id};
+            return {EventKind::taught,static_cast<TechId>(k),learner_c.id};
         }
     }
 #endif
@@ -576,11 +579,11 @@ inline Event teach(const World& w,State& s,
                         ResearchReceipt receipt{};
                         receipt.tick=w.tick;receipt.actor=learner_c.id;
                         receipt.community=evidence_community(s,learner.community);
-                        receipt.kind=EventKind::taught;receipt.tech=static_cast<std::uint8_t>(k);
+                        receipt.kind=EventKind::taught;receipt.tech=static_cast<TechId>(k);
                         receipt.teacher_id=teacher_c.id;
                         observe_research(receipt);
 #endif
-                        return {EventKind::taught,static_cast<std::uint8_t>(k),learner_c.id};
+                        return {EventKind::taught,static_cast<TechId>(k),learner_c.id};
                     }
                 }
             }
@@ -730,13 +733,13 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
            c.id==s.excluded_worker) continue;
         const auto* holder=holder_at(s,c.id);
         const auto predicted=holder&&holder->community!=no_community?holder->community:community_on_tile(w,s,c);
-        std::uint8_t options[tech_count];
+        TechId options[tech_count];
         std::uint32_t n=0;
         for(unsigned k=0;k<tech_count;++k) {
             const auto tech=static_cast<Tech>(k);
             if(!mortal_eligible(s,holder,tech,w.tick)||!affordable(local(w,c),rules[k])) continue;
             if(!community_tech_open(s,predicted,tech)) continue;
-            options[n++]=static_cast<std::uint8_t>(k);
+            options[n++]=static_cast<TechId>(k);
         }
         if(!n||s.experiment_count>=descendant_capacity) continue;
         std::uint32_t pick{};
@@ -792,7 +795,7 @@ inline Event teach(const World& w,State& s,
         if(s.job.active&&s.job.owner==i&&s.job.tech==k) continue;
         if((s.known[1-i]&tech_bit(tech))&&eligible(s.known[i],tech)) {
             s.known[i]|=tech_bit(tech);s.last_teaching=w.tick;
-            return {EventKind::taught,static_cast<std::uint8_t>(k),w.founders[i].id};
+            return {EventKind::taught,static_cast<TechId>(k),w.founders[i].id};
         }
     }
     return {};
@@ -852,7 +855,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
             std::uint32_t pick{};w.streams[research].bounded(count,pick);
             const auto selected=candidates[pick];
             const auto owner=static_cast<std::uint8_t>(selected/tech_count);
-            const auto tech=static_cast<std::uint8_t>(selected%tech_count);
+            const auto tech=static_cast<TechId>(selected%tech_count);
             auto& c=w.founders[owner];auto& tile=local(w,c);const auto& rule=rules[tech];
             tile.wood-=rule.wood;tile.stone-=rule.stone;tile.food-=rule.food;
             s.job={owner,tech,0,true,w.tick};++s.attempts;s.last_opportunity=w.tick;

@@ -49,6 +49,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
     hash=mix_identity(hash,UINT64_C(0x4b4e4f57574f5244));
     hash=mix_identity(hash,discovery::mask_wire_bytes);
+    hash=mix_identity(hash,sizeof(discovery::TechId));
 #endif
     for(const auto& rule:discovery::rules) {
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT

@@ -43,10 +43,15 @@ int main(){
         auto& c=w.descendants[0];auto& other=w.descendants[1];
         // At age 25 both parents are at peak fertility: the configured
         // baseline must be the actual threshold, not just a manifest label.
-#ifdef PG_LAB_HIGHER_FERTILITY_EXPERIMENT
-        static_assert(b::rules==102&&f::baseline_faces==350);
+#ifdef PG_LAB_SANCTUARY_RESOURCE_FIX
+        constexpr unsigned expected_offset=1000;
 #else
-        static_assert(b::rules==101&&f::baseline_faces==250);
+        constexpr unsigned expected_offset=0;
+#endif
+#ifdef PG_LAB_HIGHER_FERTILITY_EXPERIMENT
+        static_assert(b::rules==102+expected_offset&&f::baseline_faces==350);
+#else
+        static_assert(b::rules==101+expected_offset&&f::baseline_faces==250);
 #endif
         c.reproductive_drive=other.reproductive_drive=50;
         check(a::odds(c,other,start).effective==f::baseline_faces,
