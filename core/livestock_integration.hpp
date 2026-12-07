@@ -5,8 +5,8 @@
 #include "local_conflict_runtime.hpp"
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
-#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
-#error "Qualify work accident and wilderness pilots separately before combination"
+#if defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT) && !defined(PG_LAB_COMBINED_HAZARD_EXPERIMENT)
+#error "Combined wilderness and occupational hazards require an explicit candidate profile"
 #endif
 #include "work_accident_runtime.hpp"
 #endif
