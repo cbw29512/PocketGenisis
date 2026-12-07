@@ -68,16 +68,18 @@ Inspected the current full-engine owners and the merged combined disease/wildlif
 | work_accident_runtime | D1000 paid-task gate and damage | Retain qualified Arm L; D10 severity conversion requires new rule identity |
 | regional_weather | Seed/epoch/region D100 | Migrated to exact table, seasonal counts unchanged |
 | birth_health | One D10000 delivery roll | Migrated to exact conditional category table; no additional roll |
-| parental_health | D10000 gate and separate parent selection | Preserve until explicit parity migration |
+| parental_health | D10000 category and conditional parent selection | Migrated exact severity table; original parent draw and damage unchanged |
 | annual_family_policy/window | Age/context fertility and eligible local partner | Preserve native dice and windows; no additional independent fertility lottery |
 | disease | Introduction, exposure, immunity and actual illness effects | Preserve existing 10000-face exception and causal evidence; new severity/treatment and contamination owners pending |
 | annual_research | Shared D1000 threshold | Already shared; actual future technology catalog integration pending |
 | local_conflict_gates | Conditional D1000 dispute/escalation | Already shared; combined runtime qualification pending |
 | career_policy | Annual 10000-face review and actual vacancy | Preserve precision; durable employment integration pending |
 | utility_ai | Bounded ticket over actual weights | Preserve exact weighted distribution, not force D1000 quantization |
-| annual_world_event/spectrum | Annual D1000 and conditional branch | Existing tables; reserved effects and event history coverage pending |
+| annual_world_event/spectrum | Annual D1000 and conditional branch | Shared band, catastrophic severity and extraordinary family face tables; reserved effects and history coverage pending |
 | wildlife_breeding | Deterministic cohort recruitment with resources | Separate future statistical demographic design; do not randomize conserved stock transactions |
 | mortality/senescence | Birthday age risk, separately selectable threshold | Preserve existing rules; no extra death lottery |
 | medical recovery | D10 severity and D1000 recovery proposal in separate PR | Actual episode persistence and care admission pending |
 
 Parity tests enumerate every wildlife species/category face, every seasonal weather face and all admitted delivery risk/face combinations. No new gameplay coefficient, RNG consumption, save format or runtime technology. Broader audit still requires every stochastic owner (including inherited traits, terrain generation, wildlife population and migration, neutral folklore, research, careers and resource failures), actual branch denominators, data/catalog IDs and restart evidence. No claim that all systems are migrated. Verify exact-head CI before merge and qualify new gameplay behavior independently.
+
+Follow-up parity migration: parental damage now uses the shared D10000 selector (severe/ordinary/none) while retaining one conditional parent draw and original damage/immortal floor. Annual spectrum uses shared D1000 band, catastrophic severity and extraordinary family selections; all named faces, event dates, RNG domains and existing consequences remain unchanged. Exhaustive regression covers 7,510,000 parent risk/face pairs, all 1,000 annual bands, all 10,000 catastrophe conditional pairs and 1,000 extraordinary conditional faces. No new precision, coefficients, state or feature activation. Exact-head CI pending.
