@@ -22,6 +22,7 @@ struct Receipt {
     unsigned species{wildlife::species_count},encounter_kind{};
     unsigned attack{no_roll},escape{no_roll},damage{no_roll};
     unsigned attack_threshold_bp{},escape_threshold_bp{},applied_damage{},outcome{};
+    unsigned severity() const noexcept {return injury::severity_from_damage(damage,applied_damage);}
 };
 using Sink=bool(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;

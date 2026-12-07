@@ -42,6 +42,12 @@ struct RecoveryPolicy {
     unsigned winning_faces{}; // D1000: 0..999 winning faces
 };
 inline constexpr unsigned severity_faces=10,recovery_faces=1000;
+// A legacy D1000 damage draw contains a uniform D10 coarse face and
+// a uniform D100 fine face. Expose severity only for actual applied injury.
+// This preserves all existing damage arithmetic and random stream identity.
+inline constexpr unsigned severity_from_damage(unsigned raw,unsigned applied) noexcept {
+    return applied&&raw<1000?1+raw/100:0;
+}
 using RecoveryRow=std::array<RecoveryPolicy,severity_faces>;
 inline constexpr bool valid_recovery_policy(RecoveryPolicy policy) noexcept {
     return policy.duration_ticks&&policy.winning_faces<recovery_faces;

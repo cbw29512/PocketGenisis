@@ -24,6 +24,7 @@ struct Receipt {
     Exposure work{};
     std::uint64_t event{};
     unsigned roll{},damage_roll{faces},before{},after{},damage{};
+    unsigned severity() const noexcept {return injury::severity_from_damage(damage_roll,damage);}
 };
 using Sink=bool(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;

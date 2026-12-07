@@ -16,7 +16,7 @@ public:
     explicit WorkAccidentEvidence(const std::string& prefix):out_(prefix+".work-accidents.csv"){
         if(work_accident::sink)throw std::runtime_error("duplicate work accident observer");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
-        out_<<"tick,actor_id,role_id,x,y,event_id,winning_faces,total_faces,roll,damage_roll,health_before,health_after,damage\n";
+        out_<<"tick,actor_id,role_id,x,y,event_id,winning_faces,total_faces,roll,damage_roll,health_before,health_after,damage,injury_severity\n";
         work_accident::context=this;work_accident::sink=collect;
     }
     WorkAccidentEvidence(const WorkAccidentEvidence&)=delete;
@@ -30,7 +30,7 @@ public:
             throw std::runtime_error("invalid work accident evidence");
         out_<<e.tick<<','<<e.actor<<','<<e.role<<','<<e.x<<','<<e.y<<','<<r.event<<','
             <<work_accident::winning_faces<<','<<work_accident::faces<<','<<r.roll<<','
-            <<r.damage_roll<<','<<r.before<<','<<r.after<<','<<r.damage<<'\n';
+            <<r.damage_roll<<','<<r.before<<','<<r.after<<','<<r.damage<<','<<r.severity()<<'\n';
         has_=false;
     }
     void flush(){drain();out_.flush();}
