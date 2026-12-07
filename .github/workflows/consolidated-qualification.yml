@@ -12,6 +12,9 @@ on:
       - 'tools/lab_full_run_io.hpp'
       - 'storage/lab_full_checkpoint.hpp'
       - 'core/technology_id.hpp'
+      - 'core/sparse_annual_research.hpp'
+      - 'core/livestock_integration.hpp'
+      - 'tests/sparse_annual_research_test.cpp'
       - 'core/research_event_evidence.hpp'
       - 'core/discovery.hpp'
       - 'core/technology_knowledge_set.hpp'
@@ -88,6 +91,10 @@ jobs:
           /tmp/pg-knowledge-set
           g++ "${flags[@]}" -DPG_LAB_WORD_KNOWLEDGE_EXPERIMENT tests/lab_research_state_component_test.cpp -o /tmp/pg-research-words
           /tmp/pg-research-words
+          g++ "${flags[@]}" tests/sparse_annual_research_test.cpp -o /tmp/pg-sparse-unit
+          /tmp/pg-sparse-unit
+          g++ "${flags[@]}" -DPG_LAB_WORD_KNOWLEDGE_EXPERIMENT -DPG_LAB_SPARSE_RESEARCH_EXPERIMENT tests/lab_research_state_component_test.cpp -o /tmp/pg-research-sparse
+          /tmp/pg-research-sparse
       - name: Run fresh 25-year simulation and verify checkpoint/evidence
         env:
           SEED: ${{ matrix.seed }}
