@@ -68,7 +68,43 @@ class EconomicWorkAuditTest(unittest.TestCase):
 
     def test_cook_is_not_job(self):
         row = dict(self.deposit, task="cook", role_id=0, recipient_id=4,
-                   fuel_before=2, fuel_after=1, hunger_before=12, hunger_after=6)
+                   fuel_before=2, fuel_after=1, hunger_before=12, hunger_after=6,
+                   food_before=0, food_after=0, balance_before=0, balance_after=0)
         _, role, totals = transaction("food-work", {k: str(v) for k,v in row.items()})
         self.assertEqual(role, 0)
         self.assertEqual(totals, {"meals": 1, "cooking_wood": 1})
+
+    def test_food_tasks_reject_unrelated_stock_changes(self):
+        cook = dict(self.deposit, task="cook", role_id=0, recipient_id=4,
+                    fuel_before=2, fuel_after=1, hunger_before=12, hunger_after=6,
+                    food_after=30, balance_after=0)
+        drying = dict(self.deposit, task="start_drying", role_id=8,
+                      fuel_before=2, fuel_after=1, pending_after=1, balance_after=0)
+        cases = ((self.deposit, ("pending", "fuel", "hunger")),
+                 (cook, ("food", "balance", "pending")),
+                 (drying, ("balance", "hunger")))
+        for row, forbidden in cases:
+            transaction("food-work", {k: str(v) for k, v in row.items()})
+            for field in forbidden:
+                with self.subTest(task=row["task"], field=field):
+                    forged = dict(row, **{field+"_after": row[field+"_after"]+1})
+                    with self.assertRaisesRegex(ValueError, "Invalid resource transaction"):
+                        transaction("food-work", {k: str(v) for k, v in forged.items()})
+
+    def test_livestock_tasks_reject_unrelated_stock_changes(self):
+        baseline = dict(actor_id=3, role_id=6, retained_level=1, community_id=7)
+        for stock in STOCKS["livestock-work"]:
+            baseline.update({stock+"_before": 10, stock+"_after": 10})
+        cases = {"capture": {"herd": 1, "wild": -1},
+                 "harvest": {"herd": -1, "meat": 2},
+                 "supply_food": {"source_food": -2, "pen_food": 2},
+                 "supply_water": {"source_water": -2, "pen_water": 2},
+                 "store_fodder": {"source_food": -2, "fodder": 2}}
+        for task, deltas in cases.items():
+            row = dict(baseline, task=task, **{k+"_after": 10+v for k, v in deltas.items()})
+            transaction("livestock-work", {k: str(v) for k, v in row.items()})
+            for field in set(STOCKS["livestock-work"])-deltas.keys():
+                with self.subTest(task=task, field=field):
+                    forged = dict(row, **{field+"_after": 11})
+                    with self.assertRaisesRegex(ValueError, "Invalid resource transaction"):
+                        transaction("livestock-work", {k: str(v) for k, v in forged.items()})
