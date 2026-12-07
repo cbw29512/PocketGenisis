@@ -43,6 +43,10 @@ def transaction(table, row):
     d = {k: b[k]-a[k] for k in a}
     totals = Counter()
     valid = False
+
+    def only_changes(*allowed):
+        # A valid debit/credit must not conceal unrelated stock changes.
+        return all(delta == 0 for key, delta in d.items() if key not in allowed)
     if table == "farm-work":
         known = uint(row["actor_knows"], "actor knows", 1)
         learned = uint(row["lesson_mask"], "lesson mask", 7)
@@ -60,25 +64,32 @@ def transaction(table, row):
                 d["food"] > 0 if task == "supply_seed" else d["food"] < 0)
     elif table == "livestock-work":
         if task == "capture":
-            valid = d["herd"] == 1 and d["wild"] == -1
+            valid = (d["herd"] == 1 and d["wild"] == -1 and
+                     only_changes("herd", "wild"))
         elif task == "harvest":
-            valid = d["herd"] == -1 and d["meat"] > 0
+            valid = (d["herd"] == -1 and d["meat"] > 0 and
+                     only_changes("herd", "meat"))
             totals["livestock_meat"] = d["meat"]
         elif task == "store_fodder":
             valid = d["fodder"] > 0 and d["fodder"] == -d["source_food"]
         else:
             stock = task.removeprefix("supply_")
-            valid = d["pen_"+stock] > 0 and d["pen_"+stock] == -d["source_"+stock]
+            valid = (d["pen_"+stock] > 0 and d["pen_"+stock] == -d["source_"+stock] and
+                     only_changes("pen_"+stock, "source_"+stock))
     else:
         recipient = int(pixel_id(row["recipient_id"]))
         if task == "cook":
-            valid = bool(recipient) and d["fuel"] == -1 and -6 <= d["hunger"] <= -1
+            valid = (bool(recipient) and d["fuel"] == -1 and -6 <= d["hunger"] <= -1 and
+                     only_changes("fuel", "hunger"))
             totals.update(meals=1, cooking_wood=1)
         elif task == "deposit":
-            valid = not recipient and d["food"] == -1 and d["balance"] == 1 and not d["pending"] and not d["fuel"]
+            valid = (not recipient and d["food"] == -1 and d["balance"] == 1 and
+                     only_changes("food", "balance"))
             totals["food_deposited"] = 1
         else:
-            valid = not recipient and d["food"] == -1 and d["fuel"] == -1 and a["pending"] == 0 and b["pending"] == 1 and not d["balance"]
+            valid = (not recipient and d["food"] == -1 and d["fuel"] == -1 and
+                     a["pending"] == 0 and b["pending"] == 1 and
+                     only_changes("food", "fuel", "pending"))
             totals["food_deposited"] = 1
     if not valid:
         raise ValueError(f"Invalid resource transaction: {table}/{task}")
