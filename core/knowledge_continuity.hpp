@@ -14,10 +14,9 @@ struct Evidence {
     std::uint8_t condition{}; // 0 destroyed, 100 intact
 };
 enum class Result : std::uint8_t { invalid, failed, learned };
-static_assert(discovery::tech_count<=16,"knowledge mask width");
-inline constexpr unsigned valid_bits=(1u<<unsigned(discovery::tech_count))-1u;
+inline constexpr auto valid_bits=discovery::knowledge_mask;
 inline bool valid(const Holder& h) noexcept {
-    return h.citizen_id && !(unsigned(h.known)&~valid_bits);
+    return h.citizen_id && discovery::valid_knowledge(h.known);
 }
 inline bool valid_tech(discovery::Tech t) noexcept {
     return unsigned(t)<unsigned(discovery::tech_count);

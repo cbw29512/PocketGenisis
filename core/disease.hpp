@@ -1,12 +1,15 @@
 #pragma once
+#include "injury.hpp"
+#include "disease_introduction_policy.hpp"
 #include "world.hpp"
 #include "founder_policy.hpp"
 #include "crowding.hpp"
 #include "spatial_lookup.hpp"
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
-#include "annual_world_event.hpp"
+#include "annual_world_policy.hpp"
 #endif
 #include <algorithm>
+#include <bitset>
 #include <cstdlib>
 
 namespace genesis {
@@ -38,6 +41,8 @@ struct DiseaseRollEvidence {
     // A selected but inadmissible citizen is not a probability draw.
     DiseaseSkipReason skip{DiseaseSkipReason::none};
     unsigned base_chance{},modifier_percent{100};
+    // Zero-based result of the existing draw; sentinel for a skipped opportunity.
+    unsigned roll{disease_introduction::faces};
 };
 using DiseaseRollSink=void(*)(void*,const DiseaseRollEvidence&) noexcept;
 inline DiseaseRollSink disease_roll_sink=nullptr;
@@ -76,8 +81,9 @@ inline unsigned exposure_risk(unsigned contacts,unsigned resistance) noexcept {
 inline Citizen& disease_citizen(World& w,std::size_t i) noexcept {
     return i<2?w.founders[i]:w.descendants[i-2];
 }
-inline bool disease_roll(World& w,unsigned chance) noexcept {
-    std::uint32_t roll{};w.streams[disease_events].bounded(10000,roll);
+inline bool disease_roll(World& w,unsigned chance,unsigned* observed=nullptr) noexcept {
+    std::uint32_t roll{};w.streams[disease_events].bounded(disease_introduction::faces,roll);
+    if(observed)*observed=roll;
     return roll<chance;
 }
 inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
@@ -87,27 +93,36 @@ inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
     // disease opportunity, forced recovery or artificial infection.
     const auto effective=modifier_percent==100?chance:
         static_cast<unsigned>(std::min<std::uint64_t>(10000,std::uint64_t(chance)*modifier_percent/100));
-    const bool success=disease_roll(w,effective);
+    unsigned roll{};
+    const bool success=disease_roll(w,effective,&roll);
 #ifdef PG_LAB_DISEASE_EVIDENCE
-    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,effective,success,DiseaseSkipReason::none,chance,modifier_percent});
+    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,effective,success,DiseaseSkipReason::none,chance,modifier_percent,roll});
 #else
     (void)kind;(void)strain;(void)id;
 #endif
     return success;
 }
-inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
+// Transient per-tick proof indexed by stable live slot; never persisted.
+// Only the authoritative disease damage transaction may mark a fatality.
+using DiseaseFatalities = std::bitset<descendant_capacity>;
+inline void advance_diseases(World& w,bool protect_watchers=false,
+                             DiseaseFatalities* fatalities=nullptr) noexcept {
+    if(fatalities) fatalities->reset();
     if(w.tick%60) return;
     const auto n=w.descendant_count+2;
     // Snapshot every strain and the alive population before any damage or
     // recovery. Counts preserve contacts with citizens who die during this pulse.
     detail::TileCounts alive{};
     std::array<detail::TileCounts,disease_count> infectious{};
+    std::array<bool,disease_count> has_immunity{};
     for(std::size_t i=protect_watchers?2:0;i<n;++i) {
         const auto& c=disease_citizen(w,i);
         if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
         alive.add(c);
-        for(std::size_t k=0;k<disease_count;++k)
+        for(std::size_t k=0;k<disease_count;++k){
             if(c.diseases[k].illness) infectious[k].add(c);
+            has_immunity[k]=has_immunity[k]||c.diseases[k].immunity!=0;
+        }
     }
     bool has_any=false;
     for(auto& source:infectious) {
@@ -117,8 +132,8 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     // Derive once per relevant pulse, not per citizen or strain. Normal
     // pulses with no infectious source or introduction opportunity skip it.
-    const auto exposure_percent=has_any||w.tick%3600==0?
-        annual_world::rates_at(w.seed,w.tick).disease_exposure:100u;
+    const auto exposure_percent=has_any||disease_introduction::opportunity(w.tick)?
+        annual_policy::rates_at(w.seed,w.tick).disease_exposure:100u;
 #else
     constexpr unsigned exposure_percent=100;
 #endif
@@ -126,14 +141,19 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
         const auto& rule=disease_rules[k];
         const bool has_source=infectious[k].count!=0;
         bool any=false;
-        for(std::size_t i=protect_watchers?2:0;i<n;++i) {
+        // With no infectious source or expiring immunity, the entire
+        // per-citizen pass is a no-op. Environmental admission still runs
+        // below with the same draw order, even for a completely idle strain.
+        if(has_source||has_immunity[k]) for(std::size_t i=protect_watchers?2:0;i<n;++i) {
             auto& c=disease_citizen(w,i);auto& d=c.diseases[k];
             if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
             if(d.illness) {
-                const int floor=i<2?1:0;
-                c.health=static_cast<std::uint8_t>(std::max(floor,int(c.health)-int(stressed_disease_damage(rule.damage,c.hunger,c.thirst))));
+                const auto hit=injury::resolve({injury::Source::disease,c.health,
+                    stressed_disease_damage(rule.damage,c.hunger,c.thirst),i<2,false});
+                c.health=static_cast<std::uint8_t>(hit.health_after);
                 // Preserve infection provenance at a fatal pulse.
                 if(!c.health) {
+                    if(fatalities&&i>=2) fatalities->set(i-2);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                     observe_disease(w,c,k,DiseaseEventKind::fatal);
 #endif
@@ -170,7 +190,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false) noexcept {
             any=any||d.illness!=0;
         }
         // Independent low-frequency environmental introduction, not a forced outbreak.
-        if(!any&&(!protect_watchers||n>2)&&w.tick%3600==0&&observed_disease_roll(w,5,DiseaseRollKind::introduction_gate,k)) {
+        if(!any&&(!protect_watchers||n>2)&&disease_introduction::opportunity(w.tick)&&observed_disease_roll(w,disease_introduction::winning_faces,DiseaseRollKind::introduction_gate,k)) {
             std::uint32_t selected{};w.streams[disease_events].bounded(static_cast<std::uint32_t>(n-(protect_watchers?2:0)),selected);
             if(protect_watchers) selected+=2;
             auto& c=disease_citizen(w,selected);auto& d=c.diseases[k];

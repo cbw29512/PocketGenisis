@@ -1,0 +1,166 @@
+name: Consolidated 25-year qualification
+on:
+  pull_request:
+    branches: [lab/full-engine]
+    paths:
+      - '.github/workflows/consolidated-qualification.yml'
+      - 'lab/run_consolidated_qualification.sh'
+      - 'core/agriculture.hpp'
+      - 'core/predator_runtime.hpp'
+      - 'core/work_accident_runtime.hpp'
+      - 'core/late_hazard_mortality.hpp'
+      - 'lab/audit_work_accidents.py'
+      - 'lab/test_audit_work_accidents.py'
+      - 'core/mortality.hpp'
+      - 'lab/audit_predator_prefix.py'
+      - 'lab/test_audit_predator_prefix.py'
+      - 'core/reachable_resource.hpp'
+      - 'tests/reachable_resource_test.cpp'
+      - 'tools/lab_full_profile.hpp'
+      - 'tools/lab_full_run_io.hpp'
+      - 'storage/lab_full_checkpoint.hpp'
+      - 'core/technology_id.hpp'
+      - 'core/sparse_annual_research.hpp'
+      - 'core/livestock_integration.hpp'
+      - 'tests/sparse_annual_research_test.cpp'
+      - 'core/research_event_evidence.hpp'
+      - 'core/discovery.hpp'
+      - 'core/technology_knowledge_set.hpp'
+      - 'storage/lab_research_state_component.hpp'
+      - 'storage/lab_research_state_fields.hpp'
+      - 'tests/technology_knowledge_set_test.cpp'
+      - 'tests/lab_research_state_component_test.cpp'
+      - 'core/livestock.hpp'
+      - 'core/food_store.hpp'
+      - 'core/cooking.hpp'
+      - 'core/food_work_evidence.hpp'
+      - 'tools/lab_food_work_evidence.hpp'
+      - 'tests/food_career_binding_test.cpp'
+      - 'core/livestock_work_evidence.hpp'
+      - 'tools/lab_livestock_work_evidence.hpp'
+      - 'tests/livestock_career_binding_test.cpp'
+      - 'core/building_responsibility.hpp'
+      - 'core/career_position_evidence.hpp'
+      - 'tools/lab_career_position_evidence.hpp'
+      - 'lab/audit_career_positions.py'
+      - 'lab/audit_economic_work.py'
+      - 'lab/audit_career_time.py'
+      - 'lab/compare_calibration_arms.py'
+      - 'lab/accident_calibration_evidence.py'
+      - 'lab/test_compare_calibration_arms.py'
+      - 'lab/test_audit_career_time.py'
+      - 'lab/test_audit_economic_work.py'
+      - 'lab/test_audit_career_positions.py'
+      - 'core/career_role_registry.hpp'
+      - 'core/career_work_time.hpp'
+      - 'storage/lab_citizen_fields.hpp'
+      - 'storage/lab_world_component.hpp'
+      - 'tests/career_work_time_test.cpp'
+      - 'tests/lab_world_component_test.cpp'
+      - 'core/farm_work_evidence.hpp'
+      - 'tools/lab_farm_work_evidence.hpp'
+      - 'tests/farm_career_binding_test.cpp'
+      - 'lab/summarize_qualification.py'
+      - 'lab/audit_spectrum_prefix.py'
+      - 'lab/test_audit_spectrum_prefix.py'
+      - 'lab/audit_statistic_coverage.py'
+      - 'lab/test_observatory_statistic_coverage.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: consolidated-qualification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  matched-seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        seed: [1, 2, 3]
+        # E is the control; F changes event policy; G changes disease admission; H adds wilderness hazards.
+        arm: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["A","B","C","D","E","F","G","H","I"]' || '["E","F","G","H","I"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit chronology verifier regression fixtures
+        run: |
+          python3 -m unittest discover -s lab -p test_audit_career_positions.py
+          python3 -m unittest discover -s lab -p test_audit_economic_work.py
+          python3 -m unittest discover -s lab -p test_audit_career_time.py
+          python3 -m unittest discover -s lab -p test_compare_calibration_arms.py
+          python3 -m unittest discover -s lab -p test_audit_predator_prefix.py
+          python3 -m unittest discover -s lab -p test_audit_work_accidents.py
+          python3 -m unittest discover -s lab -p test_audit_spectrum_prefix.py
+          python3 -m unittest discover -s lab -p test_observatory_statistic_coverage.py
+      - name: Qualify knowledge representation and real research replay
+        run: |
+          set -euo pipefail
+          flags=(-std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore)
+          g++ "${flags[@]}" tests/technology_knowledge_set_test.cpp -o /tmp/pg-knowledge-set
+          /tmp/pg-knowledge-set
+          g++ "${flags[@]}" -DPG_LAB_WORD_KNOWLEDGE_EXPERIMENT tests/lab_research_state_component_test.cpp -o /tmp/pg-research-words
+          /tmp/pg-research-words
+          g++ "${flags[@]}" tests/sparse_annual_research_test.cpp -o /tmp/pg-sparse-unit
+          /tmp/pg-sparse-unit
+          g++ "${flags[@]}" -DPG_LAB_WORD_KNOWLEDGE_EXPERIMENT -DPG_LAB_SPARSE_RESEARCH_EXPERIMENT tests/lab_research_state_component_test.cpp -o /tmp/pg-research-sparse
+          /tmp/pg-research-sparse
+      - name: Run fresh 25-year simulation and verify checkpoint/evidence
+        env:
+          SEED: ${{ matrix.seed }}
+          ARM: ${{ matrix.arm }}
+        run: bash lab/run_consolidated_qualification.sh "$SEED" "$ARM" "$RUNNER_TEMP/pg-qualification"
+      - name: Publish compact qualified calibration inputs
+        if: success() && (matrix.arm == 'E' || matrix.arm == 'F' || matrix.arm == 'G' || matrix.arm == 'H' || matrix.arm == 'I')
+        uses: actions/upload-artifact@v4
+        with:
+          name: calibration-input-${{ matrix.seed }}-${{ matrix.arm }}
+          path: |
+            ${{ runner.temp }}/pg-qualification/summary.json
+            ${{ runner.temp }}/pg-qualification/source-revision.txt
+            ${{ runner.temp }}/pg-qualification/flags.txt
+            ${{ runner.temp }}/pg-qualification/compiler.txt
+          if-no-files-found: error
+          retention-days: 7
+      - name: Preserve evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualification-seed-${{ matrix.seed }}-arm-${{ matrix.arm }}
+          path: ${{ runner.temp }}/pg-qualification/
+          retention-days: 7
+  calibration-comparison:
+    needs: matched-seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download qualified compact inputs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: calibration-input-*
+          path: ${{ runner.temp }}/calibration-inputs
+      - name: Compare all matched seeds and all four treatments
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/calibration"
+          mkdir -p "$root"
+          for seed in 1 2 3; do
+            mkdir -p "$root/seed-$seed"
+            for arm in E F G H I; do
+              mv "$RUNNER_TEMP/calibration-inputs/calibration-input-$seed-$arm" "$root/seed-$seed/$arm"
+              test "$(cat "$root/seed-$seed/$arm/source-revision.txt")" = "$(git rev-parse HEAD)"
+            done
+          done
+          python3 lab/compare_calibration_arms.py "$root" --treatment F --years 25 > "$root/comparison-F.json"
+          python3 lab/compare_calibration_arms.py "$root" --treatment G --years 25 > "$root/comparison-G.json"
+          python3 lab/compare_calibration_arms.py "$root" --treatment H --years 25 > "$root/comparison-H.json"
+          python3 lab/compare_calibration_arms.py "$root" --treatment I --years 25 > "$root/comparison-I.json"
+      - name: Publish verified paired statistical reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: matched-calibration-comparisons
+          path: ${{ runner.temp }}/calibration/comparison-*.json
+          if-no-files-found: error
+          retention-days: 7

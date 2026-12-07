@@ -39,9 +39,10 @@ struct Work {
 #ifdef PG_FARM_APPRENTICE_PROBE
     mutable std::uint64_t apprentice{};
 #endif
+    const founder_policy::Sanctuary* sanctuary{};
     bool productive(const World& w,Citizen& c) const noexcept {
-        if(storage::ReserveWork{research,sites,reserve,cadence}(w,c)) return true;
-        if(discovery::economy_paused(research)||construction::active(sites)>=0) {
+        if(storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)) return true;
+        if(discovery::economy_paused(research,&w,sanctuary)||construction::active(sites)>=0) {
 #ifdef PG_IRRIGATION_PROBE
             return farm_planning::seek(w,research,sites,c);
 #else
@@ -106,7 +107,7 @@ struct Work {
     }
     bool operator()(const World& w,Citizen& c) const noexcept {
         if(productive(w,c)) return true;
-        if(discovery::economy_paused(research)||construction::active(sites)>=0) return false;
+        if(discovery::economy_paused(research,&w,sanctuary)||construction::active(sites)>=0) return false;
         return locality(w,c);
     }
 };

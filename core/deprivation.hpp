@@ -1,4 +1,5 @@
 #pragma once
+#include "injury.hpp"
 #include "world.hpp"
 #include <algorithm>
 
@@ -35,13 +36,15 @@ inline unsigned pulse(std::uint16_t& remainder,unsigned rate,unsigned threshold)
 // Need relief still requires a real existing consumption transaction.
 inline DeathCause update(Citizen& c,bool immortal,std::uint64_t tick,bool ill) noexcept {
     if(!c.health)return DeathCause::old_age;
-    const auto rate=exposure_rate(c,tick);
-    const unsigned food=c.hunger==100?pulse(c.food_exposure,rate,food_threshold):0;
-    const unsigned water=c.thirst==100?pulse(c.water_exposure,rate,water_threshold):0;
     if(c.hunger==100||c.thirst==100){
+        // The exposure rate cannot affect an unsaturated need or healing.
+        // Calculate age and constitution only for real deprivation.
+        const auto rate=exposure_rate(c,tick);
+        const unsigned food=c.hunger==100?pulse(c.food_exposure,rate,food_threshold):0;
+        const unsigned water=c.thirst==100?pulse(c.water_exposure,rate,water_threshold):0;
         c.recovery_ticks=0;
-        const unsigned floor=immortal?1u:0u;
-        c.health=static_cast<std::uint8_t>(std::max(int(floor),int(c.health)-int(food+water)));
+        const auto hit=injury::resolve({injury::Source::deprivation,c.health,food+water,immortal,false});
+        c.health=static_cast<std::uint8_t>(hit.health_after);
         return water?DeathCause::dehydration:food?DeathCause::starvation:DeathCause::old_age;
     }
     if(c.hunger<=24&&c.thirst<=24&&!ill&&c.health<100){

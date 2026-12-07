@@ -1,5 +1,17 @@
 #pragma once
 #include "livestock_planning.hpp"
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+#include "local_conflict_runtime.hpp"
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+#error "Qualify work accident and wilderness pilots separately before combination"
+#endif
+#include "work_accident_runtime.hpp"
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+#include "predator_runtime.hpp"
+#endif
 #ifdef PG_GARDEN_SANCTUARY_PROBE
 #include "founder_policy.hpp"
 #endif
@@ -33,10 +45,20 @@ struct Work : multi_field::Work {
 #ifdef PG_SETTLED_FOUNDER_PROBE
     const housing::State* residences{};
 #endif
+    // Sanctuary pointer is inherited from multi_field::Work, so nested
+    // storage/construction/research reservations share the same footprint.
+    bool research_paused(const World& w) const noexcept {
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+        return discovery::economy_paused(research,&w,sanctuary);
+#else
+        (void)w;
+        return discovery::economy_paused(research);
+#endif
+    }
     bool operator()(World& w,Citizen& c) const noexcept {
 #ifdef PG_BUILDING_UPKEEP_PROBE
-        if(conditions&&upkeep&&!discovery::economy_paused(research)&&construction::active(sites)<0&&
-           !storage::ReserveWork{research,sites,reserve,cadence}(w,c)&&
+        if(conditions&&upkeep&&!research_paused(w)&&construction::active(sites)<0&&
+           !storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)&&
            infrastructure::maintain(w,research,sites,*conditions,*upkeep,c))return true;
 #endif
 #ifdef PG_MANURE_PROBE
@@ -44,8 +66,8 @@ struct Work : multi_field::Work {
         // Keep storage, construction and research priority. A depleted
         // field can attract a fertilizer worker before another planting.
         if(!soil_worker&&!handler&&!chosen&&
-           !storage::ReserveWork{research,sites,reserve,cadence}(w,c)&&
-           !discovery::economy_paused(research)&&construction::active(sites)<0) {
+           !storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)&&
+           !research_paused(w)&&construction::active(sites)<0) {
             manure::Task task{};
             if(manure::seek(w,research,sites,farms,animals.organic,c,task)) {
                 if(task!=manure::Task::none) {soil_worker=c.id;soil_task=task;}
@@ -54,7 +76,7 @@ struct Work : multi_field::Work {
         }
 #endif
         if(productive(w,c)) return true;
-        if(discovery::economy_paused(research)||construction::active(sites)>=0) return false;
+        if(research_paused(w)||construction::active(sites)>=0) return false;
         if(!handler&&!chosen) {
             if(choose(w,research,sites,wild,animals,c,true).task!=Task::none) {
                 handler=c.id;return true;
@@ -84,8 +106,24 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                  ,const housing::State* residences=nullptr
 #endif
                  ,const OldAge& old_age={}
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+                 ,const founder_policy::Sanctuary* sanctuary=nullptr
+#endif
                  ) noexcept {
-    const bool busy=discovery::economy_paused(research)||construction::active(sites)>=0;
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    const SanctuaryMovementScope boundary{w,sanctuary};
+    const auto research_paused_now=[&]() noexcept {
+        return discovery::economy_paused(research,&w,sanctuary);
+    };
+#else
+    const auto research_paused_now=[&]() noexcept {
+        return discovery::economy_paused(research);
+    };
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    work_accident::Capture accident_exposures;
+#endif
+    const bool busy=research_paused_now()||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
     Work policy{{research,sites,reserve,farms,home,cadence},wild,animals};
 #ifdef PG_BUILDING_UPKEEP_PROBE
@@ -93,6 +131,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
 #ifdef PG_SETTLED_FOUNDER_PROBE
     policy.residences=residences;
+#endif
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    policy.sanctuary=sanctuary;
 #endif
     const wildlife::MealPolicy food{{research,sites,reserve,cooked},wild,ecology,fish};
     // One sequence. The previous chain was livestock -> multi_field ->
@@ -112,28 +153,43 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
             policy,food,recovery,renewal,old_age,
-            founder_policy::MortalParentAdmission{},true)) return false;
+            founder_policy::MortalParentAdmission{},true,sanctuary
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+            ,hazards::runtime::Wilderness{wild,sanctuary}
+#endif
+            )) return false;
 #else
     if(!detail::step_world_observed(w,p,validate,[](TickPhase) noexcept {},
             policy,food,recovery,renewal,old_age)) return false;
 #endif
 #ifdef PG_D1000_RESEARCH_PROBE
     research.excluded_worker=building?sites.sites[static_cast<unsigned>(construction::active(sites))].builder:sites.pending_builder;
+    #ifdef PG_GARDEN_SANCTUARY_PROBE
+    re=discovery::advance(w,research,cadence,sanctuary);
+#else
     re=discovery::advance(w,research,cadence);
+#endif
     research.excluded_worker=0;
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    if(research.research_storage_fault)return false;
+#endif
     if(re.kind==discovery::EventKind::none) ce=construction::advance(w,research,sites);
     else construction::discard_pending(sites);
 #else
     if(building) ce=construction::advance(w,research,sites);
     else {
-        const bool researching=discovery::economy_paused(research);
-        re=discovery::advance(w,research,cadence);
-        if(!researching&&!discovery::economy_paused(research)&&re.kind==discovery::EventKind::none)
+        const bool researching=research_paused_now();
+        #ifdef PG_GARDEN_SANCTUARY_PROBE
+    re=discovery::advance(w,research,cadence,sanctuary);
+#else
+    re=discovery::advance(w,research,cadence);
+#endif
+        if(!researching&&!research_paused_now()&&re.kind==discovery::EventKind::none)
             ce=construction::advance(w,research,sites);
         else construction::discard_pending(sites);
     }
 #endif
-    if(!busy&&!discovery::economy_paused(research)&&construction::active(sites)<0&&
+    if(!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none) {
 #ifdef PG_D1000_RESEARCH_PROBE
         for(std::size_t i=0;i<w.descendant_count;++i)
@@ -147,7 +203,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_RESERVE_GOAL_PROBE
     storage::refresh_goal(w,sites,reserve);
 #endif
-    if(policy.chosen&&!busy&&!discovery::economy_paused(research)&&construction::active(sites)<0&&
+    if(policy.chosen&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
        deposits==reserve.deposited) {
         const auto field=policy.selected;
@@ -164,7 +220,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     for(unsigned field=0;field<construction::field_count;++field)
         agriculture::recover_soil(w,sites,farms.crops[field],construction::field_slot(field));
     mark_development(w,sites,wild);
-    if(policy.handler&&!policy.chosen&&!busy&&!discovery::economy_paused(research)&&construction::active(sites)<0&&
+    if(policy.handler&&!policy.chosen&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)
         if(const auto slot=live_slot(w,policy.handler);slot<live_capacity) {
             auto& handler=slot<2?w.founders[slot]:w.descendants[slot-2];
@@ -172,12 +228,28 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         }
 #ifdef PG_MANURE_PROBE
     if(policy.soil_worker&&!policy.handler&&!policy.chosen&&!busy&&
-       !discovery::economy_paused(research)&&construction::active(sites)<0&&
+       !research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)
         if(const auto slot=live_slot(w,policy.soil_worker);slot<live_capacity) {
             auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
             manure::work(w,research,sites,farms,animals.organic,worker,policy.soil_task);
         }
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    bool fatality=false;
+    if(!work_accident::finish(w,accident_exposures.pending(),sanctuary,fatality))return false;
+    if(fatality){
+        discovery::reconcile_holders(w,research);
+        discovery::mirror_experiment(research);
+    }
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    bool conflict_fatality=false;
+    if(!local_conflict::runtime::finish(w,sanctuary,conflict_fatality))return false;
+    if(conflict_fatality){
+        discovery::reconcile_holders(w,research);
+        discovery::mirror_experiment(research);
+    }
 #endif
     pulse(w,sites,animals,wildlife::sustainable_candidate,true);
     wildlife::advance(w,wild,ecology,wildlife::predator_candidate,false
@@ -187,6 +259,10 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                       );
     crop_loss::evaluate_fields(w,sites,farms);
     if(fish) freshwater::pulse(w,*fish,fish_balance,network);
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+    hides::expire(wild.raw_hides,w.tick);
+    if(wild.raw_hides.fault)return false;
+#endif
     return true;
 }
 inline bool step(World& w,discovery::State& research,construction::State& sites,

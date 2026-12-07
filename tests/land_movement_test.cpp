@@ -53,6 +53,18 @@ int main() {
 
     world.tiles[width].surface=Surface::land;
     world.tiles[width].water_body_id=0;
+    // Adjacent fast path still respects the one-way Eden boundary.
+    founder_policy::Sanctuary sanctuary{1,0,1,1};
+    {
+        SanctuaryMovementScope scope{world,&sanctuary};
+        pixel.x=0;pixel.y=0;pixel.action=Action::idle;
+        check(!move_toward(world,pixel,1,0)&&pixel.x==0&&pixel.action==Action::idle,
+              "adjacent destination cannot enter Eden");
+        pixel.x=1;pixel.y=0;
+        check(move_toward(world,pixel,0,0)&&pixel.x==0&&pixel.y==0&&
+              pixel.action==Action::move,"adjacent legal exit remains a single step");
+    }
+    for(auto value:world.surface_visited)check(!value,"adjacent path leaves scratch clear");
     world.surface_rules=0;
     pixel.x=0;pixel.y=0;pixel.action=Action::idle;
     check(move_toward(world,pixel,2,2)&&pixel.x==1&&pixel.y==0,

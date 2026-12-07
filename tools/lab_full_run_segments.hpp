@@ -12,13 +12,14 @@ struct Ledger {std::uint64_t peak{2};std::vector<Segment> committed;};
 inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpoint_tick,
         std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
     Ledger ledger;
+    std::vector<fs::path> uncommitted;
     const auto laws=world_step::persistable_laws(cadence);
     for(const auto& entry:fs::directory_iterator(directory)){
         const auto status=entry.symlink_status();
         if(!fs::is_directory(status))throw std::runtime_error("unexpected non-directory in evidence segment directory");
         const auto path=entry.path();
         const auto name=path.filename().string();
-        if(name.size()>=8&&name.substr(name.size()-8)==".pending"){orphan(path);continue;}
+        if(name.size()>=8&&name.substr(name.size()-8)==".pending"){uncommitted.push_back(path);continue;}
         if(name.size()>=9&&name.substr(name.size()-9)==".orphaned")continue;
         if(name.find(".orphaned.")!=std::string::npos)continue;
         if(name.size()<8||name.substr(name.size()-8)!=".segment")
@@ -27,12 +28,13 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         if(field(m,"schema")!=2||field(m,"requested_seed")!=seed||
            field(m,"accepted_seed")!=accepted||field(m,"cadence")!=cadence||
            m.at("source_revision")!=source_revision()||
-           field(m,"profile_identity")!=storage::lab_full_checkpoint::profile_identity()||
+           field(m,"profile_identity")!=storage::lab_full_archive_checkpoint::profile_identity()||
            field(m,"rules_id")!=laws.id||field(m,"mechanic_bits")!=laws.mechanic_bits)
             throw std::runtime_error("evidence segment belongs to another experiment");
         const auto status_value=m.find("status");
         if(status_value==m.end()||(status_value->second!="year"&&
-           status_value->second!="complete"&&status_value->second!="capacity_stop"))
+           status_value->second!="complete"&&status_value->second!="capacity_stop"&&
+           status_value->second!="archive_boundary"))
             throw std::runtime_error("invalid evidence segment status");
         if(m.at("metrics_scope")!="segment")
             throw std::runtime_error("evidence segment metrics scope mismatch");
@@ -40,8 +42,28 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         if(s.end<=s.start||s.peak<2)throw std::runtime_error("invalid evidence segment range or peak");
         // A published segment beyond the checkpoint is an uncommitted attempt.
         // Preserve it, but do not require its output manifest to be complete.
-        if(s.end>checkpoint_tick){orphan(path);continue;}
+        if(s.end>checkpoint_tick){uncommitted.push_back(path);continue;}
         verify_segment_file_manifest(path,m);
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+        const auto conflict_file=path/("seed-"+std::to_string(seed)+".conflicts.csv");
+        if(!fs::is_regular_file(fs::symlink_status(conflict_file))||!fs::file_size(conflict_file))
+            throw std::runtime_error("missing required conflict evidence");
+        const auto pulse_file=path/("seed-"+std::to_string(seed)+".conflict-pulses.csv");
+        if(!fs::is_regular_file(fs::symlink_status(pulse_file))||!fs::file_size(pulse_file))
+            throw std::runtime_error("missing required conflict pulse evidence");
+#endif
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+        // A self-consistent manifest is insufficient if required experience
+        // evidence was omitted entirely. Empty histories still have a header.
+        const auto experience_file=path/("seed-"+std::to_string(seed)+".personality-events.csv");
+        if(!fs::is_regular_file(fs::symlink_status(experience_file))||!fs::file_size(experience_file))
+            throw std::runtime_error("missing required personality experience evidence");
+#endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        const auto genesis_file=path/("seed-"+std::to_string(seed)+".genesis-events.csv");
+        if(!fs::is_regular_file(fs::symlink_status(genesis_file))||!fs::file_size(genesis_file))
+            throw std::runtime_error("missing required Genesis evidence");
+#endif
         ledger.committed.push_back(s);ledger.peak=std::max(ledger.peak,s.peak);
     }
     std::sort(ledger.committed.begin(),ledger.committed.end(),
@@ -53,6 +75,9 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
     }
     if(expected!=checkpoint_tick)
         throw std::runtime_error("checkpoint tick has no matching committed evidence prefix");
+    // Validate the complete committed prefix before any filesystem mutation.
+    std::sort(uncommitted.begin(),uncommitted.end());
+    for(const auto& path:uncommitted)orphan(path);
     return ledger;
 }
 inline std::pair<fs::path,fs::path> new_segment_paths(const fs::path& directory,
@@ -70,7 +95,7 @@ inline std::string segment_meta(std::uint64_t seed,std::uint64_t accepted,std::u
     std::ostringstream out;
     out<<"schema=2\nrequested_seed="<<seed<<"\naccepted_seed="<<accepted
        <<"\ncadence="<<cadence<<"\nsource_revision="<<source_revision()
-       <<"\nprofile_identity="<<storage::lab_full_checkpoint::profile_identity()
+       <<"\nprofile_identity="<<storage::lab_full_archive_checkpoint::profile_identity()
        <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
        <<"\nstart_tick="<<start<<"\nend_tick="<<end<<"\npeak="<<peak
        <<"\nstatus="<<status<<"\nmetrics_scope=segment\n";

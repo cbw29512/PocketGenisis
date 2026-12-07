@@ -1,0 +1,987 @@
+{
+  "schema": 1,
+  "kind": "research_difficulty_proposal",
+  "status": "design_unqualified",
+  "units": "successful_faces_per_d1000",
+  "notes": "Provisional unsupported-capability baseline search intervals for eligible research. Family is a calibration category, never a global era gate. No runtime selection, coefficients, or research admission. Existing executable probabilities remain unchanged. Mandatory prerequisites, paid local material and labor requirements stay authoritative. Candidate modifiers require a separate causal evidence contract; no unrelated technology bonuses or forced progress. AI post-discovery progression remains separate.",
+  "bands": {
+    "primitive": [
+      500,
+      800
+    ],
+    "forager": [
+      250,
+      600
+    ],
+    "cultivation": [
+      100,
+      400
+    ],
+    "settlement": [
+      50,
+      250
+    ],
+    "metals": [
+      20,
+      150
+    ],
+    "organized": [
+      10,
+      100
+    ],
+    "industrial": [
+      2,
+      50
+    ],
+    "electrical": [
+      1,
+      20
+    ],
+    "information": [
+      1,
+      10
+    ],
+    "space": [
+      1,
+      5
+    ]
+  },
+  "technologies": [
+    {
+      "id": "food_identification",
+      "band": "primitive",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "water_sources",
+      "band": "primitive",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "stone_tools",
+      "band": "primitive",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "fire",
+      "band": "primitive",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "oral_teaching",
+      "band": "primitive",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "shelter",
+      "band": "primitive",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "cooking",
+      "band": "primitive",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "wound_care",
+      "band": "primitive",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "pigments",
+      "band": "primitive",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "animal_tracking",
+      "band": "primitive",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "cordage",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "hafting",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "cooperative_hunting",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "fishing_hooks",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "nets",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "traps",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "hide_processing",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "sewing",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "clothing",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "drying",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "smoking",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "food_storage",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "carrying",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "seasonal_observation",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "migration_routes",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "storytelling",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "art",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "music",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "exchange",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "rafts",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "boats",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "projectile_tools",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "water_boiling",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "pottery",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "waste_separation",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "landmark_maps",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "seed_recognition",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "experimental_plots",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "seed_selection",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "domesticated_crops",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "farming",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "animal_taming",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "husbandry",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "soil_observation",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "soil_amendment",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "irrigation",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "crop_rotation",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "granaries",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "wells",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "masonry",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "drainage",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "weaving",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "roads",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "counting",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "accounting",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "writing",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "schools",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "libraries",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "markets",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "collective_projects",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "bridges",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "sailing",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "harbors",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "lighthouses",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "ore_recognition",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "mining",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "charcoal",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "kilns",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "copper_working",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "smelting",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "bronze",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "iron",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "steel",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "forging",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "metal_workshops",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "wheels",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "carts",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "watchtowers",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "geometry",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "astronomy",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "navigation",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "medical_observation",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "water_distribution",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "watermills",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "windmills",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "printing",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "experimental_method",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "optics",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "mechanics",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "precision_tools",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "steam_power",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "fuel_processing",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "industrial_chemistry",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "factories",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "rail",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "germ_theory",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "sterilization",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "vaccination",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "sewage_treatment",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "electricity",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "generators",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "power_grid",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "batteries",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "combustion_engines",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "motor_transport",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "flight",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "radio",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "antimicrobials",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "refrigeration",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "semiconductors",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "computing",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "networks",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "automation",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "advanced_materials",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "renewables",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "biotechnology",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "orbital_mechanics",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "space_propulsion",
+      "band": "space",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "guidance",
+      "band": "space",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "thermal_protection",
+      "band": "space",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "launch_facilities",
+      "band": "space",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "orbital_launch",
+      "band": "space",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "life_support",
+      "band": "space",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "mission_reliability",
+      "band": "space",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "crewed_spaceflight",
+      "band": "space",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "deep_space_probes",
+      "band": "space",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "forest_management",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "tree_nurseries",
+      "band": "cultivation",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "timber_processing",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "mine_construction",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "ore_transport",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "petroleum_prospecting",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "oil_drilling",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "natural_gas_extraction",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "petroleum_refining",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "uranium_processing",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "lithium_processing",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "rare_earth_processing",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "material_recycling",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "pollution_monitoring",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "nuclear_energy",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "solar_power",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "closed_loop_cooling",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "dry_cooling",
+      "band": "electrical",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "data_centers",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "robotics",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "artificial_intelligence",
+      "band": "information",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "military_drill",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "military_supply",
+      "band": "settlement",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "military_equipment",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "protective_armor",
+      "band": "forager",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "metal_armor",
+      "band": "metals",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "mounted_service",
+      "band": "organized",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "industrial_military_equipment",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "crew_served_service",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    },
+    {
+      "id": "mechanized_service",
+      "band": "industrial",
+      "baseline_faces": null,
+      "status": "unqualified"
+    }
+  ]
+}

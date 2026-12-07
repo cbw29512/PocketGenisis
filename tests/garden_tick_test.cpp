@@ -15,6 +15,12 @@ int main() {
     w.tick=w.descendants[0].birth_tick+18*ticks_per_year-1;
     assert(garden::step(w,s,p,1));
     assert(w.descendants[0].id==id);
+    // The legacy multi-tile fixture may need multiple legal steps.
+    for(unsigned n=0;n<s.columns&&founder_policy::contains(s,w.descendants[0].x,w.descendants[0].y);++n) {
+        const auto x=w.descendants[0].x;
+        assert(garden::enforce_boundary(w,s));
+        assert(w.descendants[0].x==x+1);
+    }
     assert(!founder_policy::contains(s,w.descendants[0].x,w.descendants[0].y));
     assert(valid_population(w));
     std::puts("PASS Garden founding and adulthood departure");

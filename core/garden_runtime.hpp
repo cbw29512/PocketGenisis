@@ -37,14 +37,14 @@ inline bool depart_due_children(World& world,State& state) noexcept {
     return true;
 }
 
-// Founding ends at two living mortal descendants. Reproductive viability is
-// a separate rule: an observing Garden repopulates when fewer than two living
-// descendants can reach or remain in reproductive adulthood.
+// Founding and replenishment target twenty viable mortals, including minors
+// who can mature. One active Founder gestation reserves the next birth;
+// existing pregnancies must finish before another can be scheduled.
 inline void update_phase(const World& world,State& state) noexcept {
     const auto candidates=founder_policy::reproductive_candidates(
         world,observing_descendants);
     if(state.sanctuary.phase==founder_policy::Phase::founding&&
-       world.descendant_count>=observing_descendants)
+       candidates>=observing_descendants)
         state.sanctuary.phase=founder_policy::Phase::observing;
     if(state.sanctuary.phase==founder_policy::Phase::observing&&
        candidates<observing_descendants)
@@ -53,13 +53,31 @@ inline void update_phase(const World& world,State& state) noexcept {
             candidates>=observing_descendants)
         state.sanctuary.phase=founder_policy::Phase::observing;
 }
-inline bool complete_integrated_tick(World& world,State& state) noexcept {
+// Count gestations only as future deliveries, not as living descendants.
+inline bool needs_replenishment(const World& world) noexcept {
+    const auto candidates=founder_policy::reproductive_candidates(world,observing_descendants);
+    return candidates<observing_descendants&&
+           world.pregnancy_count<observing_descendants-candidates;
+}
+template<class Validate=decltype(&valid_population)>
+inline bool complete_integrated_tick(World& world,State& state,
+                                     [[maybe_unused]] const Validate& validate=valid_population) noexcept {
     if(!valid_geometry(world,state)||world.descendant_count>world.descendants.size()||
        state.pending_count>state.pending.size()||
        state.next_birth_id>world.next_citizen_id||
        state.archive_count_seen>world.archive_count)return false;
     for(const auto& founder:world.founders)
         if(!founder_policy::contains(state.sanctuary,founder.x,founder.y))return false;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    if(state.pending_count||state.sanctuary.phase!=founder_policy::Phase::observing)return false;
+    if(!world.descendant_count){
+        if(!create_generation(world,state,validate))return false;
+    }else{
+        state.next_birth_id=world.next_citizen_id;
+        state.archive_count_seen=static_cast<std::uint32_t>(world.archive_count);
+    }
+    return valid_before_tick(world,state);
+#else
     const auto previous_birth_id=state.next_birth_id;
     const auto previous_archive_count=state.archive_count_seen;
     if(!register_newborns(world,state)||!depart_due_children(world,state))return false;
@@ -68,9 +86,13 @@ inline bool complete_integrated_tick(World& world,State& state) noexcept {
     state.archive_count_seen=static_cast<std::uint32_t>(world.archive_count);
     if(census)update_phase(world,state);
     if(state.sanctuary.phase!=founder_policy::Phase::observing&&world.tick%600==0) {
+        // Existing mortal pregnancies may satisfy the remaining shortfall.
+        // Count only scheduled deliveries, never manufacture a living Pixel.
+        if(!needs_replenishment(world))return valid_before_tick(world,state);
         const auto result=schedule_founder_gestation(world,state.sanctuary);
         if(result!=ScheduleResult::scheduled&&result!=ScheduleResult::busy)return false;
     }
     return valid_before_tick(world,state);
+#endif
 }
 } // namespace genesis::garden

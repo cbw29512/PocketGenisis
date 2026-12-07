@@ -11,6 +11,7 @@ from uuid import UUID
 
 from observatory_evidence import SPECIES, directory, final_row, hall_of_fame, metrics, uint
 from observatory_buildings import building_history
+from observatory_world_events import read_world_events
 
 WORLD = ("living", "peak", "births", "deaths", "pregnancies", "under2_deaths",
          "starvation", "dehydration", "old_age", "childbirth", "disease",
@@ -42,15 +43,20 @@ def build_snapshot(folder, world_id, revision=None):
         raise ValueError("Only completed civilization runs are supported")
     tick = uint(final["tick"], "tick")
     summary = metrics(final, WORLD)
+    if "created" in final or "genesis_count" in final:
+        if not {"created", "genesis_count"} <= final.keys():
+            raise ValueError("Incomplete Genesis population accounting")
+        summary.update(metrics(final, ("created", "genesis_count")))
     economy = metrics(final_row(folder / "world.services.csv", ECONOMY, tick),
                       ECONOMY, OPTIONAL)
     ecological = metrics(final_row(folder / "world.ecology.csv", SPECIES, tick), SPECIES)
     if sum(ecological[k] for k in SPECIES[:-1]) != summary["wildlife"] or ecological["fish"] != summary["fish"]:
         raise ValueError("Ecology does not reconcile with world snapshot")
-    if summary["births"] + 2 != summary["living"] + summary["deaths"]:
+    if summary["births"] + summary.get("created", 0) + 2 != summary["living"] + summary["deaths"]:
         raise ValueError("Population does not reconcile")
     people = directory(folder / "world.pixels.csv", tick, summary)
     hall = hall_of_fame(folder / "world.hall.csv", tick, people, summary["discoveries"])
+    world_events = read_world_events(folder / "world.world-events.csv", world_id, tick, 43200)
     buildings, building_events = building_history(
         folder / "world.buildings.csv", folder / "world.building-samples.csv",
         folder / "world.building-counts.csv", world_id, tick, people=people)
@@ -103,7 +109,7 @@ def build_snapshot(folder, world_id, revision=None):
         "summary": summary, "economy": economy, "ecology": ecological,
         "pixels": sorted(people.values(), key=lambda p: int(p["pixel_id"])),
         "buildings": buildings, "building_events": building_events,
-        "hall_of_fame": hall,
+        "hall_of_fame": hall, "world_events": world_events,
     }
 
 

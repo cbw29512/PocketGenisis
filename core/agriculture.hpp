@@ -4,6 +4,13 @@
 #endif
 #include "settlement.hpp"
 #include "population.hpp"
+#include "career_role_registry.hpp"
+#ifdef PG_D1000_RESEARCH_PROBE
+#include "technology_effects.hpp"
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+#include "farm_work_evidence.hpp"
+#endif
 #ifdef PG_SOIL_FERTILITY_PROBE
 #include "soil_fertility.hpp"
 #endif
@@ -90,7 +97,7 @@ inline Task task(const World& w,const construction::State& sites,const State& s,
     const auto& plot=sites.sites[slot];
     if(plot.stage!=construction::Stage::complete||plot.tile>=w.tiles.size()||s.stage>4) return Task::none;
     const auto& stock=w.tiles[plot.tile];
-    const bool winter=(tick%ticks_per_year)/(ticks_per_year/4)==3;
+    const bool winter=calendar::simulation_season(tick,plot.tile/width,height)==3;
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
     if(!s.stage&&!winter&&can_plant_soil(s)&&stock.water&&stock.food<12+seed_cost&&
        farm_seed_supply::source(w,sites,plot.tile)>=0)return Task::supply_seed;
@@ -133,35 +140,73 @@ inline bool eligible_worker(const World& w,const discovery::State& knowledge,con
 }
 // One nearby available adult observes one completed operation. Learning is
 // tied to actual local work; neither a global tech unlock nor inherited skill.
-inline void observe_lesson(World& w,State& crop,const Citizen& teacher,Task task) noexcept {
-    if(task<Task::plant||task>Task::harvest)return;
+inline std::uint64_t observe_lesson(World& w,State& crop,const Citizen& teacher,Task task) noexcept {
+    if(task<Task::plant||task>Task::harvest)return 0;
     const auto bit=std::uint8_t(1u<<(unsigned(task)-1));
     for(std::size_t i=0;i<w.descendant_count;++i){
         auto& learner=w.descendants[i];
         if(learner.id==teacher.id||life_stage(learner,w.tick)<LifeStage::adult||
            !discovery::available(learner)||distance_between(teacher,learner)>1||
            (learner.farming_lessons&bit))continue;
-        learner.farming_lessons|=bit;++crop.observed_lessons;break;
+        learner.farming_lessons|=bit;++crop.observed_lessons;return learner.id;
     }
+    return 0;
 }
 #else
 inline bool eligible_worker(const World& w,const discovery::State& knowledge,const Citizen& c) noexcept {
     return farmer(knowledge,c,w.tick);
 }
 #endif
-inline Task work(World& w,const discovery::State& knowledge,const construction::State& sites,
-                 State& s,Citizen& c,unsigned slot=construction::field) noexcept {
-    if(slot>=construction::site_count||construction::kind_at(slot)!=construction::field||
-       !eligible_worker(w,knowledge,c)||construction::location(c)!=sites.sites[slot].tile)
-        return Task::none;
-    const auto action=task(w,sites,s,w.tick,slot);
-    if(action==Task::none) return action;
+// A crop action and a food transfer are different work categories.
+inline career::registry::Role role_for_task(Task action) noexcept {
+#ifdef PG_LIVESTOCK_PROBE
+    if(action==Task::distribute)return career::registry::Role::farm_logistics;
+#endif
+#ifdef PG_FARM_SEED_SUPPLY_PROBE
+    if(action==Task::supply_seed)return career::registry::Role::farm_logistics;
+#endif
+    (void)action;
+    return career::registry::Role::farmer;
+}
+namespace detail {
+inline Task commit_work(World& w,[[maybe_unused]] const discovery::State& knowledge,
+        const construction::State& sites,State& s,[[maybe_unused]] Citizen& c,unsigned slot,Task action) noexcept {
     auto& stock=w.tiles[sites.sites[slot].tile];
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+    const unsigned before_food=stock.food,before_water=stock.water,before_stage=s.stage;
+#ifdef PG_D1000_RESEARCH_PROBE
+    const auto retained=technology_effects::retained(knowledge,c,discovery::farming);
+    const bool known=discovery::actor_knows(knowledge,c,discovery::farming);
+#else
+    const bool known=farmer(knowledge,c,w.tick);
+#endif
+    // Called only after successful mutation. No RNG, admission, or new work.
+    const auto report=[&](std::uint64_t learner=0) noexcept {
+        farm_work::record({w.tick,c.id,learner,slot,sites.sites[slot].tile,
+            unsigned(action),before_stage,s.stage,before_food,stock.food,
+            before_water,stock.water,
+#ifdef PG_D1000_RESEARCH_PROBE
+            retained.community,retained.level,
+#else
+            0,0,
+#endif
+            known,
+#ifdef PG_MORTAL_FARMING_PROBE
+            c.farming_lessons,
+#else
+            0,
+#endif
+            c.id>=3?static_cast<unsigned>(role_for_task(action)):0u});
+    };
+#endif
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
     if(action==Task::supply_seed){
         const auto moved=farm_seed_supply::deliver(w,sites,sites.sites[slot].tile,12+seed_cost);
         if(!moved)return Task::none;
         s.seed_delivered+=moved;
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        report();
+#endif
         return action; // Transport is not new production or a crop lesson.
     }
 #endif
@@ -174,6 +219,9 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
         if(c.id>=3)++s.mortal_tasks;
 #endif
         // Distribution does not water, grow, reset drought or advance the crop timer.
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        report();
+#endif
         return action;
     }
 #endif
@@ -196,9 +244,39 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
     s.last_work=w.tick;
 #ifdef PG_MORTAL_FARMING_PROBE
     if(c.id>=3)++s.mortal_tasks;
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+    const auto learner=observe_lesson(w,s,c,action);
+    report(learner);
+#else
     observe_lesson(w,s,c,action);
 #endif
+#elif defined(PG_LAB_FARM_WORK_EVIDENCE)
+    report();
+#endif
     return action;
+}
+}
+inline Task work(World& w,const discovery::State& knowledge,const construction::State& sites,
+                 State& s,Citizen& c,unsigned slot=construction::field) noexcept {
+    if(slot>=construction::site_count||construction::kind_at(slot)!=construction::field||
+       !eligible_worker(w,knowledge,c)||construction::location(c)!=sites.sites[slot].tile)
+        return Task::none;
+    const auto action=task(w,sites,s,w.tick,slot);
+    if(action==Task::none) return action;
+    // Admission uses real local field, stocks, worker qualification and
+    // a concrete task, not the discovery flag alone. No extra die.
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(c.id>=3){
+        Task completed=Task::none;
+        const auto apply=[&]() noexcept {
+            completed=detail::commit_work(w,knowledge,sites,s,c,slot,action);
+            return completed!=Task::none;
+        };
+        return career::registry::admit_paid_task(role_for_task(action),c,w.tick,apply)?
+            completed:Task::none;
+    }
+#endif
+    return detail::commit_work(w,knowledge,sites,s,c,slot,action);
 }
 inline void recover_soil(const World& w,const construction::State& sites,State& crop,unsigned slot) noexcept {
 #ifdef PG_SOIL_FERTILITY_PROBE
@@ -236,7 +314,7 @@ inline bool viable_tending(const World& w,const construction::State& sites,const
         return stock.food<=stock_cap-harvest_yield;
 #endif
     }
-    return (tick%ticks_per_year)/(ticks_per_year/4)!=3&&stock.food>=12&&stock.water>=12;
+    return calendar::simulation_season(tick,plot.tile/width,height)!=3&&stock.food>=12&&stock.water>=12;
 }
 struct Work {
     const discovery::State& research;

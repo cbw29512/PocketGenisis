@@ -43,8 +43,24 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     hash=mix_identity(hash,annual_research::ppm_per_success);
     hash=mix_identity(hash,discovery::contributor_policy_version);
     hash=mix_identity(hash,discovery::founder_archive_version);
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    hash=mix_identity(hash,probability::population_policy_version);
+#endif
+#ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+    hash=mix_identity(hash,UINT64_C(0x4b4e4f57574f5244));
+    hash=mix_identity(hash,discovery::mask_wire_bytes);
+    hash=mix_identity(hash,sizeof(discovery::TechId));
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    hash=mix_identity(hash,UINT64_C(0x5350415253453031));
+#endif
+#endif
     for(const auto& rule:discovery::rules) {
-        hash=mix_identity(hash,rule.prerequisites);hash=mix_identity(hash,rule.wood);
+#ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+        for(auto word:rule.prerequisites.data)hash=mix_identity(hash,word);
+#else
+        hash=mix_identity(hash,rule.prerequisites);
+#endif
+        hash=mix_identity(hash,rule.wood);
         hash=mix_identity(hash,rule.stone);hash=mix_identity(hash,rule.food);
         hash=mix_identity(hash,rule.chance);
     }
@@ -86,27 +102,63 @@ inline void experiment_fields(Reader& io,discovery::Experiment& e){
     io.field(e.owner);io.field(e.tech);io.field(e.work);boolean(io,e.active);
     io.field(e.last_work_tick);io.field(e.researcher);io.field(e.community);
 }
+// Encode every declared knowledge word, including padding for semantic validation.
+template<class IO,class M> inline void mask_fields(IO& io,M& mask){
+#ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+    for(auto& word:mask.data)io.field(word);
+#else
+    io.field(mask);
+#endif
+}
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+// Sorted explicit IDs and materialized states only. Decode rejects unknown,
+// duplicate and out-of-order IDs before allocation or insertion.
+inline void community_annual_fields(Writer& io,const discovery::SparseAnnualBook<discovery::tech_count>& book){
+    io.field(static_cast<discovery::TechId>(book.size()));
+    for(const auto& entry:book.entries()){
+        io.field(entry.id);annual_fields(io,entry.state);
+    }
+}
+inline void community_annual_fields(Reader& io,discovery::SparseAnnualBook<discovery::tech_count>& book){
+    discovery::TechId n{},previous{};io.field(n);
+    constexpr std::size_t record_bytes=sizeof(discovery::TechId)+51;
+    if(n>discovery::tech_count||io.pos>io.limit||n>(io.limit-io.pos)/record_bytes)
+        throw std::runtime_error("invalid sparse research record count");
+    for(unsigned i=0;i<n;++i){
+        discovery::TechId id{};io.field(id);
+        if(id>=discovery::tech_count||(i&&id<=previous))
+            throw std::runtime_error("unordered or unknown sparse research ID");
+        auto* record=book.ensure(id);
+        if(!record)throw std::runtime_error("cannot allocate sparse research record");
+        annual_fields(io,*record);previous=id;
+    }
+}
+#endif
 // Explicit scalar fields only. The compatibility job mirror is reconstructed
 // from experiments; excluded_worker is transient and must be zero at a boundary.
 template<class IO,class S> inline void fields(IO& io,S& s){
-    io.field(s.next_community);io.field(s.seen_archive);io.field(s.founder_archive);
+    io.field(s.next_community);io.field(s.seen_archive);mask_fields(io,s.founder_archive);
     io.field(s.rediscoveries);io.field(s.losses);io.field(s.teachings);
     io.field(s.material_wood);io.field(s.material_stone);io.field(s.material_food);
     io.field(s.abandoned_labor);io.field(s.attempts);io.field(s.successes);
     io.field(s.failures);io.field(s.abandoned);
     io.field(s.last_opportunity);io.field(s.last_teaching);
-    for(auto& mask:s.known)io.field(mask);
+    for(auto& mask:s.known)mask_fields(io,mask);
     for(auto& first:s.first){io.field(first.tick);io.field(first.founder);}
     count(io,s.community_count);count(io,s.holder_count);count(io,s.experiment_count);
     for(std::uint32_t i=0;i<s.community_count;++i){
         auto& community=s.communities[i];
         io.field(community.id);io.field(community.contributors_year);
         io.field(community.contributors);
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        community_annual_fields(io,community.annual);
+#else
         for(auto& annual:community.annual)annual_fields(io,annual);
+#endif
     }
     for(std::uint32_t i=0;i<s.holder_count;++i){
         auto& holder=s.holders[i];
-        io.field(holder.id);io.field(holder.known);io.field(holder.community);
+        io.field(holder.id);mask_fields(io,holder.known);io.field(holder.community);
         io.field(holder.contributed_year);
     }
     for(std::uint32_t i=0;i<s.experiment_count;++i)experiment_fields(io,s.experiments[i]);

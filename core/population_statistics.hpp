@@ -20,7 +20,7 @@ inline bool population_statistics(const World& w,PopulationStatistics& out) noex
     for(std::size_t i=0;i<w.descendant_count;++i) {
         const auto& c=w.descendants[i];
         ++s.stages[static_cast<unsigned>(life_stage(c,w.tick))];
-        s.oldest_living_ticks=std::max(s.oldest_living_ticks,w.tick-c.birth_tick);
+        s.oldest_living_ticks=std::max(s.oldest_living_ticks,biological_age_ticks(c,w.tick));
     }
     for(std::size_t i=0;i<w.archive_count;++i) {
         const auto& d=w.archive[i];
@@ -28,7 +28,7 @@ inline bool population_statistics(const World& w,PopulationStatistics& out) noex
         if(cause<1||cause>s.causes.size())return false;
         ++s.causes[cause-1];
         s.longest_completed_ticks=std::max(s.longest_completed_ticks,
-            d.death_tick-d.citizen.birth_tick);
+            biological_age_ticks(d.citizen,d.death_tick));
     }
     if(s.issued!=s.living+s.deaths)return false;
     out=s;

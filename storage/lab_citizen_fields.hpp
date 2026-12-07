@@ -22,6 +22,10 @@ inline void aptitude_field(Reader& io,std::int8_t& value){
 template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     io.field(c.id);io.field(c.x);io.field(c.y);
     for(auto& trait:c.personality)io.field(trait);
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    for(auto& trait:c.birth_personality)io.field(trait);
+    io.field(c.personality_sequence);io.field(c.personality_tick);
+#endif
     io.field(c.endurance);io.field(c.perception);io.field(c.constitution);
     io.field(c.strength);io.field(c.intelligence);
     for(auto& adjustment:c.parental_aptitude)aptitude_field(io,adjustment);
@@ -30,17 +34,40 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     for(auto& skill:c.skills){
         io.field(skill.id);io.field(skill.xp);io.field(skill.remainder);
     }
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    for(auto& count:c.career_time.ticks)io.field(count);
+    io.field(c.career_time.last_tick);
+#endif
     io.field(c.hunger);io.field(c.thirst);
     io.field(c.remembered.food);io.field(c.remembered.water);
     io.field(c.carried.food_until);io.field(c.carried.food);io.field(c.carried.water);
     io.field(c.fatigue);io.field(c.rest_intent);io.field(c.reproductive_drive);
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    io.field(c.last_conception_tick);
+#endif
     io.field(c.farming_lessons);io.field(c.maintenance_learned);io.field(c.action);
     io.field(c.parent1);io.field(c.parent2);io.field(c.birth_tick);
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    io.field(c.genesis_generation_id);io.field(c.initial_age_years);
+#endif
     io.field(c.guardian_id);io.field(c.guardian_since_tick);
     io.field(c.purpose);io.field(c.health);io.field(c.lifespan_years);
     io.field(c.birth_outcome);
     for(auto& d:c.diseases){io.field(d.illness);io.field(d.immunity);io.field(d.resistance);}
 }
 inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
-    skills::capacity*5+2+4+10+3+2+1+5*8+4+disease_count*5;
+    skills::capacity*5+2+4+10+3+2+1+5*8+4+disease_count*5
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    +22
+#endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    +9
+#endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    +8
+#endif
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    +career::work_time::wire_bytes
+#endif
+    ;
 }

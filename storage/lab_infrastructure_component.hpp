@@ -14,15 +14,14 @@ inline constexpr std::size_t size=30+4+
 template<class S> inline bool local_valid(const S& s,const World& w,
                                           const discovery::State& knowledge) noexcept {
     if(!storage::valid(s.reserve)||!cooking::valid(s.cooked)||!settlement::valid(s.home))return false;
-    // A wrapping addition must not make an impossible stored-food balance valid.
     const auto& f=s.reserve;
     if(f.withdrawn>f.deposited||f.spoiled>f.deposited-f.withdrawn||
        f.deposited-f.withdrawn-f.spoiled!=f.balance+storage::pending(f)||
        f.dried>f.drying_fuel||f.drying_failed>f.drying_fuel-f.dried||
        f.drying_fuel-f.dried-f.drying_failed!=storage::pending(f))return false;
-    for(const auto& t:s.sites.implements)if(!construction::tools::valid(t))return false;
+    for(const auto& tool:s.sites.implements)if(!construction::tools::valid(tool))return false;
     unsigned active=0;
-    for(unsigned i=0;i<s.sites.sites.size();++i){
+    for(unsigned i=0;i<s.sites.sites.size();++i) {
         const auto& site=s.sites.sites[i];
         const auto work=construction::blueprints[construction::kind_at(i)].work;
         if(unsigned(site.stage)>unsigned(construction::Stage::abandoned)||
@@ -41,21 +40,29 @@ template<class S> inline bool local_valid(const S& s,const World& w,
         infrastructure::valid_responsibilities(w,knowledge,s.sites,s.shelter_conditions,s.upkeep.roles)&&
         housing::valid(w,s.sites,s.shelter_conditions,s.residences);
 }
-inline Bytes encode(const integrated::State& s){
-    if(!integrated::valid(s)||!local_valid(s,s.world,s.knowledge))
-        throw std::runtime_error("invalid infrastructure component");
+inline Bytes encode_fields(const integrated::State& state) {
     Writer out;out.bytes.reserve(size);
     out.field(magic);out.field(version);out.field(rules);
     out.field(static_cast<std::uint16_t>(construction::site_count));
     out.field(static_cast<std::uint16_t>(housing::beds_per_hut));
     out.field(static_cast<std::uint16_t>(batches::slots));
-    out.field(s.world.seed);out.field(s.world.tick);
-    fields(out,s);out.field(crc32(out.bytes,out.bytes.size()));
+    out.field(state.world.seed);out.field(state.world.tick);
+    fields(out,state);out.field(crc32(out.bytes,out.bytes.size()));
     if(out.bytes.size()!=size)throw std::runtime_error("infrastructure schema size mismatch");
     return std::move(out.bytes);
 }
-inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const World& w,
-                                         const discovery::State& knowledge){
+inline Bytes encode(const integrated::State& state) {
+    if(!integrated::valid(state)||!local_valid(state,state.world,state.knowledge))
+        throw std::runtime_error("invalid infrastructure component");
+    return encode_fields(state);
+}
+inline Bytes encode_external(const integrated::State& state) {
+    if(!local_valid(state,state.world,state.knowledge))
+        throw std::runtime_error("invalid external-history infrastructure component");
+    return encode_fields(state);
+}
+inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const World& world,
+                                         const discovery::State& knowledge) {
     if(bytes.size()!=size)throw std::runtime_error("invalid infrastructure size");
     const auto end=bytes.size()-4;
     Reader tail{bytes,end,bytes.size()};std::uint32_t crc{};tail.field(crc);
@@ -65,16 +72,16 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const World& w,
     in.field(m);in.field(v);in.field(law);in.field(sites);in.field(beds);in.field(lots);
     in.field(seed);in.field(tick);
     if(m!=magic||v!=version||law!=rules||sites!=construction::site_count||
-       beds!=housing::beds_per_hut||lots!=batches::slots||seed!=w.seed||tick!=w.tick)
+       beds!=housing::beds_per_hut||lots!=batches::slots||seed!=world.seed||tick!=world.tick)
         throw std::runtime_error("infrastructure context or profile mismatch");
-    auto x=std::make_unique<Snapshot>();fields(in,*x);
-    if(in.pos!=end||!local_valid(*x,w,knowledge))
+    auto candidate=std::make_unique<Snapshot>();fields(in,*candidate);
+    if(in.pos!=end||!local_valid(*candidate,world,knowledge))
         throw std::runtime_error("invalid infrastructure payload");
-    return x;
+    return candidate;
 }
-inline void install(integrated::State& s,const Snapshot& x){
-    s.sites=x.sites;s.reserve=x.reserve;s.cooked=x.cooked;s.sheltered=x.sheltered;
-    s.shelter_conditions=x.shelter_conditions;s.upkeep=x.upkeep;
-    s.home=x.home;s.residences=x.residences;
+inline void install(integrated::State& state,const Snapshot& snapshot) {
+    state.sites=snapshot.sites;state.reserve=snapshot.reserve;state.cooked=snapshot.cooked;
+    state.sheltered=snapshot.sheltered;state.shelter_conditions=snapshot.shelter_conditions;
+    state.upkeep=snapshot.upkeep;state.home=snapshot.home;state.residences=snapshot.residences;
 }
 }

@@ -7,6 +7,12 @@
 #include "lab_research_state_component.hpp"
 #include "lab_garden_component.hpp"
 #include "annual_event_component.hpp"
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+#include "../core/personality_development.hpp"
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+#include "../core/personality_parenthood.hpp"
+#endif
+#endif
 #include <array>
 #include <cstddef>
 #include <limits>
@@ -36,7 +42,60 @@ inline constexpr std::uint64_t mix(std::uint64_t h,std::uint64_t v) noexcept {
 inline constexpr std::uint64_t profile_identity() noexcept {
     std::uint64_t h=UINT64_C(14695981039346656037);
     h=mix(h,world_step::persistable_rules_id);
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    for(const auto value:local_conflict::runtime::identity_parameters)h=mix(h,value);
+    h=mix(h,local_conflict::observation::version);
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    h=mix(h,work_accident::domain);h=mix(h,work_accident::version);
+    h=mix(h,work_accident::faces);h=mix(h,work_accident::winning_faces);
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+    h=mix(h,hazards::runtime::domain);h=mix(h,hazards::runtime::version);
+    h=mix(h,hazards::runtime::interval);h=mix(h,hazards::runtime::attack_bp);
+    h=mix(h,hazards::runtime::escape_base_bp);h=mix(h,hazards::runtime::escape_per_affinity_bp);
+#endif
+#ifdef PG_LAB_SANCTUARY_RESOURCE_FIX
+    h=mix(h,UINT64_C(0x4544454e52455331));
+    h=mix(h,sanctuary_resource_rules_version);
+#endif
+#ifdef PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT
+    h=mix(h,UINT64_C(0x4449534541534531));
+    h=mix(h,disease_introduction::version);
+    h=mix(h,disease_introduction::winning_faces);
+    h=mix(h,disease_introduction::interval);
+    h=mix(h,disease_introduction::faces);
+#endif
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+    h=mix(h,annual_policy::version);
+    h=mix(h,event_spectrum::title_catalog_version);
+#endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    // Parameter changes define a new experiment, not a compatible resume.
+    for(const auto value:family_rules::identity_parameters)h=mix(h,value);
+#endif
     h=mix(h,freshwater::rules_version);
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+    h=mix(h,calendar::simulation_rules_version);
+#endif
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+    h=mix(h,thermal::rules_version);
+#endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+    // Keep immutable evidence profiles distinct even though animal rules are unchanged.
+    h=mix(h,harvest::evidence_version);
+#endif
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    h=mix(h,personality_development::version);
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+    h=mix(h,personality_development::parenthood::version);
+#endif
+    h=mix(h,lab_biology::citizen_bytes);
+#endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    h=mix(h,genesis_initial_age);h=mix(h,genesis_cohort_size);
+    h=mix(h,lab_biology::citizen_bytes);
+#endif
     h=mix(h,lab_biology::magic);h=mix(h,lab_biology::version);h=mix(h,lab_biology::rules);
     h=mix(h,lab_economy::magic);h=mix(h,lab_economy::version);h=mix(h,lab_economy::rules);
     h=mix(h,lab_economy::rule_identity());

@@ -1,6 +1,7 @@
 #pragma once
 #include "rng.hpp"
 #include <algorithm>
+#include <limits>
 
 namespace genesis::career {
 // Host-candidate policy only. No additional Citizen/skill state, no
@@ -61,6 +62,13 @@ inline unsigned consideration_bps(const Context& c) noexcept {
     constexpr unsigned retention[]={100,85,70,50};
     return voluntary_baseline+(raw-voluntary_baseline)*retention[unsigned(c.current_rank)]/100;
 }
+// Personality may vary the consideration probability, never the actual
+// staffing transfer constraint. The legacy neutral factor is 100%.
+inline unsigned personalized_consideration_bps(const Context& c,unsigned factor) noexcept {
+    if(factor<50||factor>150)return 0;
+    const auto base=consideration_bps(c);
+    return base?std::max(1u,std::min(scale,base*factor/100)):0;
+}
 inline bool draw(std::uint64_t seed,std::uint64_t id,std::uint64_t age,
                  std::uint64_t domain,unsigned bps) noexcept {
     if(!bps||bps>scale)return false;
@@ -80,14 +88,18 @@ inline Decision displacement(const Context& c) noexcept {
             Decision::seek_work:Decision::seek_support);
     return !c.current_available?Decision::seek_work:Decision::none;
 }
-// The current authoritative calendar and birth tick are passed by caller.
+// The caller supplies the authoritative arrival tick and biological age offset.
+// Genesis adults enter work at arrival; ordinary births have offset zero.
 // Review only on a birthday, exactly once, including age-18 workforce
 // entry. Caller must commit decision and stamp atomically when integrated.
-inline Decision review(std::uint64_t seed,std::uint64_t id,std::uint64_t birth,
-        std::uint64_t tick,std::uint64_t year,ReviewStamp& stamp,const Context& c,
-        unsigned retirement_start=55) noexcept {
-    if(id<3||!year||tick<birth||!valid(c)||retirement_start<18)return Decision::none;
-    const auto elapsed=tick-birth,age=elapsed/year;
+inline Decision review_with_origin(std::uint64_t seed,std::uint64_t id,std::uint64_t arrival,
+        unsigned initial_age,std::uint64_t tick,std::uint64_t year,ReviewStamp& stamp,const Context& c,
+        unsigned retirement_start=55,unsigned reconsider_factor=100) noexcept {
+    if(id<3||!year||tick<arrival||!valid(c)||retirement_start<18||
+       reconsider_factor<50||reconsider_factor>150)return Decision::none;
+    const auto elapsed=tick-arrival,elapsed_years=elapsed/year;
+    if(elapsed_years>std::numeric_limits<std::uint64_t>::max()-initial_age)return Decision::none;
+    const auto age=elapsed_years+initial_age;
     if(age<18||elapsed%year||stamp.last_age>=age)return Decision::none;
     stamp.last_age=age;
     if(age==18)return Decision::enter_workforce;
@@ -97,7 +109,13 @@ inline Decision review(std::uint64_t seed,std::uint64_t id,std::uint64_t birth,
     if(c.support_available&&(age>=retirement_start||c.early_withdrawal_eligible)&&
        draw(seed,id,age,UINT64_C(0x4341524554495245),c.retirement_chance_bps))
         return Decision::retire;
-    return draw(seed,id,age,UINT64_C(0x4341524545523031),consideration_bps(c))?
+    return draw(seed,id,age,UINT64_C(0x4341524545523031),personalized_consideration_bps(c,reconsider_factor))?
         Decision::reconsider:Decision::retain;
+}
+// Preserve the ordinary-birth interface and its original RNG domains.
+inline Decision review(std::uint64_t seed,std::uint64_t id,std::uint64_t birth,
+        std::uint64_t tick,std::uint64_t year,ReviewStamp& stamp,const Context& c,
+        unsigned retirement_start=55) noexcept {
+    return review_with_origin(seed,id,birth,0,tick,year,stamp,c,retirement_start);
 }
 }

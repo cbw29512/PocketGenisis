@@ -6,6 +6,12 @@
 #endif
 
 namespace genesis {
+#ifdef PG_LAB_SANCTUARY_RESOURCE_FIX
+#if defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
+#error "Sanctuary resource correction requires host qualification"
+#endif
+inline constexpr unsigned sanctuary_resource_rules_version=1;
+#endif
 // Search a bounded land component by actual walk distance, not geometric
 // proximity. Reuse World scratch, with no allocation or saved route state.
 // The availability callback is a read-only stock query and must not reenter
@@ -37,6 +43,11 @@ inline ResourceTarget find_reachable_resource(const World& w,int x,int y,
             for(unsigned d=0;d<4;++d) {
                 const int nx=cx+dx[d],ny=cy+dy[d];
                 if(!land_walkable(w,nx,ny))continue;
+#ifdef PG_LAB_SANCTUARY_RESOURCE_FIX
+                // Availability must use exactly the same directed edge as
+                // movement. Outside citizens cannot enter or cross Eden.
+                if(!sanctuary_step_allowed(w,cx,cy,nx,ny))continue;
+#endif
                 const auto next=static_cast<std::uint16_t>(ny*width+nx);
                 if(visited[next])continue;
                 visited[next]=1;queue[tail++]=next;

@@ -4,7 +4,7 @@
 namespace genesis::event_spectrum {
 // Derived state only: exactly one-year modifiers mean only this year's
 // and last year's proposals can be active. No per-Pixel event timers.
-inline constexpr unsigned rules_version=1;
+inline constexpr unsigned rules_version=2;
 using Rates=annual_world::Rates;
 inline Rates combine(const Proposal& current,const Proposal& previous,
                      std::uint64_t tick) noexcept {

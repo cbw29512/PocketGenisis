@@ -3,6 +3,9 @@
 #include "parental_health.hpp"
 #include "parent_tiles.hpp"
 #include "garden_birth_traits.hpp"
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+#include "personality_parenthood.hpp"
+#endif
 #ifdef PG_MORTAL_APTITUDE_PROBE
 #include "pixel_aptitude.hpp"
 #endif
@@ -13,7 +16,7 @@
 #if !defined(PG_DISPOSABLE_SCALE_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
 #error "Age fertility requires an isolated disposable host profile"
 #endif
-#include "age_fertility.hpp"
+#include "citizen_fertility.hpp"
 #endif
 #ifdef PG_ANNUAL_FAMILY_PROBE
 #include "annual_family.hpp"
@@ -23,6 +26,11 @@
 
 namespace genesis {
 inline bool eligible_parent(const Citizen& c,std::uint64_t tick) noexcept {
+ #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    if(c.id>=3)return life_stage(c,tick)==LifeStage::adult&&
+        c.health>=family_rules::minimum_health&&c.hunger<=family_rules::maximum_need&&
+        c.thirst<=family_rules::maximum_need;
+#endif
     return life_stage(c,tick)==LifeStage::adult&&c.health>=50&&c.hunger<=24&&c.thirst<=24;
 }
 inline const Citizen& active_at(const World& w,std::size_t i) noexcept {
@@ -31,8 +39,7 @@ inline const Citizen& active_at(const World& w,std::size_t i) noexcept {
 #ifdef PG_AGE_FERTILITY_LAB_PROBE
 inline bool age_allows_conception(const World& w,const Citizen& a,const Citizen& b) noexcept {
     const auto multiplier=age_fertility::pair(
-        age_fertility::for_parent(a.id,a.birth_tick,w.tick,ticks_per_year),
-        age_fertility::for_parent(b.id,b.birth_tick,w.tick,ticks_per_year));
+        age_fertility::for_citizen(a,w.tick),age_fertility::for_citizen(b,w.tick));
     return age_fertility::passes(w.seed,w.tick,a.id,b.id,multiplier);
 }
 #endif
@@ -144,7 +151,14 @@ inline void deliver(World& w,Citizen& a,Citizen& b,bool garden_birth=false) noex
     for(std::size_t i=0;i<child.personality.size();++i) {
         std::uint32_t roll{};
         w.streams[reproduction].bounded(21,roll);
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+        // Acquired preferences influence behavior, not biological inheritance.
+        const auto& natal_a=a.id>=3?a.birth_personality:a.personality;
+        const auto& natal_b=b.id>=3?b.birth_personality:b.personality;
+        const int mean=(natal_a[i]+natal_b[i])/2;
+#else
         const int mean=(a.personality[i]+b.personality[i])/2;
+#endif
         child.personality[i]=static_cast<std::uint8_t>(std::clamp(mean+static_cast<int>(roll)-10,0,100));
     }
     if(independent) {
@@ -169,6 +183,9 @@ inline void deliver(World& w,Citizen& a,Citizen& b,bool garden_birth=false) noex
         child.parental_aptitude={};
 #endif
     }
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    child.birth_personality=child.personality;
+#endif
     std::uint32_t roll{};
     w.streams[reproduction].bounded(21,roll);
     child.lifespan_years=static_cast<std::uint8_t>(60+roll);
@@ -188,6 +205,9 @@ inline void deliver(World& w,Citizen& a,Citizen& b,bool garden_birth=false) noex
         child=Citizen{};
         --w.descendant_count;
     }
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+    else personality_development::parenthood::delivery(w,child,a,b);
+#endif
 }
 #ifdef PG_MORTAL_APTITUDE_PROBE
 // Initial adult inclination only, not a profession restriction or an

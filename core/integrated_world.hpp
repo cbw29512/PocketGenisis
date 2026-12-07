@@ -6,6 +6,9 @@
 #ifdef PG_HOUSING_OCCUPANCY_PROBE
 #include "housing_occupancy.hpp"
 #endif
+#if defined(PG_LAB_THERMAL_EXPERIMENT) && defined(PG_HOUSING_OCCUPANCY_PROBE)
+#include "thermal_shelter.hpp"
+#endif
 #if defined(PG_BUILDING_UPKEEP_PROBE) && !defined(PG_SHELTER_CONDITION_PROBE)
 #error "Building upkeep requires shelter condition"
 #endif
@@ -68,6 +71,18 @@ inline Rules persistable_laws(std::uint64_t cadence) noexcept {
 #endif
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     laws.mechanic_bits|=std::uint64_t{1}<<12;
+#endif
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<13;
+#endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<14;
+#endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<15;
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<16;
 #endif
     return laws;
 }
@@ -163,6 +178,16 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     for(const auto& tool:s.sites.implements)if(!construction::tools::valid(tool))return false;
 #endif
     const auto tick=s.world.tick;
+#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+    if(!hides::valid(s.wild.raw_hides,tick))return false;
+    std::uint64_t expected_hides=0;
+    for(unsigned k=0;k<wildlife::species_count;++k)
+        if(!hides::add_expected(expected_hides,s.ecology.by_species[k].hunted,hides::yield[k]))return false;
+    for(unsigned k=0;k<livestock::species.size();++k)
+        if(!hides::add_expected(expected_hides,s.animals.groups[k].harvested,
+                                hides::yield[livestock::species[k]]))return false;
+    if(s.wild.raw_hides.produced!=expected_hides)return false;
+#endif
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     if(!exceptional::valid(s.falls,tick))return false;
 #endif
@@ -177,8 +202,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(!housing::valid(s.world,s.sites,s.shelter_conditions,s.residences))return false;
     #endif
     const auto& k=s.knowledge;
-    constexpr unsigned mask=(1u<<discovery::tech_count)-1u;
-    if((k.known[0]&~mask)||(k.known[1]&~mask)||
+    if(!discovery::valid_knowledge(k.known[0])||!discovery::valid_knowledge(k.known[1])||
        k.job.tech>=discovery::tech_count||
        k.job.work>discovery::work_required||
        (k.job.active&&k.job.work>=discovery::work_required)||
@@ -288,7 +312,12 @@ public:
         if(attempted_) return false;
         attempted_=true;
         if(!world_step::compatible_persistable_laws(s.laws,s.cadence)||!valid(s)) return false;
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        try {state_=s;}catch(const std::exception&){return false;}
+        observation_=o;
+#else
         state_=s;observation_=o;
+#endif
         state_.laws=world_step::persistable_laws(state_.cadence);
         climate_=regional_weather::Cache{s.world.seed};
         ready_=true;return true;
@@ -361,6 +390,17 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #ifdef PG_GARDEN_SANCTUARY_PROBE
         policy.sanctuary=&s.garden.sanctuary;
 #endif
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+#ifdef PG_HOUSING_OCCUPANCY_PROBE
+        const auto thermal_shelters=thermal::capture_shelters(s.world,s.sites,
+            s.shelter_conditions,s.residences);
+        const thermal::Context thermal_context{s.terrain,sim.climate_,
+            s.garden.sanctuary,thermal_shelters.view()};
+#else
+        const thermal::Context thermal_context{s.terrain,sim.climate_,s.garden.sanctuary};
+#endif
+        const thermal::Scope thermal_scope{s.world,thermal_context};
+#endif
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
              sim.observation_.production,sim.observation_.discovery_event,sim.observation_.construction_event,
@@ -370,6 +410,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #endif
 #ifdef PG_SETTLED_FOUNDER_PROBE
              ,&s.residences
+#endif
+#ifdef PG_GARDEN_SANCTUARY_PROBE
+             ,ExistingOldAge{},&s.garden.sanctuary
 #endif
              )) {
             sim.ready_=false;
@@ -392,7 +435,7 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #endif
         #endif
 #ifdef PG_GARDEN_SANCTUARY_PROBE
-    if(!garden::complete_integrated_tick(s.world,s.garden)){
+    if(!garden::complete_integrated_tick(s.world,s.garden,validate)){
         sim.ready_=false;return false;
     }
 #endif

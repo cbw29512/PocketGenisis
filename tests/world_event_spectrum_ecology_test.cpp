@@ -23,11 +23,17 @@ int main(){
             world->tiles[i].water=100;
         }
         *boost=*base;
+        auto adverse=std::make_unique<f::State>(*base);
+        const auto reduced=s::modifier(17).rates;
         world->tick=3600;
         const annual_world::Rates ordinary{};
         const auto rates=s::modifier(997).rates;
         f::pulse(*world,*base,false,nullptr,&ordinary);
         f::pulse(*world,*boost,false,nullptr,&rates);
+        f::pulse(*world,*adverse,false,nullptr,&reduced);
+        check(adverse->births<base->births&&f::valid(*adverse)&&
+              adverse->forage_eaten==adverse->initial+adverse->births,
+              "adverse fish recruitment preserves population and forage conservation");
         check(base->births==base->cells.size()&&boost->births>base->births,
               "qualified fish birth requests reach actual producer");
         check(f::valid(*base)&&f::valid(*boost),"fish population and forage conservation");

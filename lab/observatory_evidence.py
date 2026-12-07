@@ -3,6 +3,8 @@ import csv
 
 MAX_SAFE = (1 << 53) - 1
 SPECIES = ("deer", "rabbit", "boar", "cattle", "chicken", "wolf", "bear", "fish")
+DEATH_CAUSES = {1: "starvation", 2: "dehydration", 3: "old_age",
+                4: "childbirth", 5: "disease", 6: "parental_childbirth"}
 
 
 def uint(value, field, maximum=MAX_SAFE):
@@ -50,10 +52,20 @@ def pixel_id(value):
     return str(uint(value, "pixel_id", (1 << 64) - 1))
 
 
+def biological_age_ticks(person, tick, ticks_per_year=43200):
+    return tick - person["birth_tick"] + person.get("initial_age_years", 0) * ticks_per_year
+
+
 def directory(path, tick, world):
     people = {}
+    genesis = "created" in world
+    if genesis != ("genesis_count" in world):
+        raise ValueError("Incomplete Genesis population accounting")
+    creations = set()
     fields = ("tick", "event", "pixel_id", "name_v1", "namesake_parent_id",
               "parent1", "parent2", "birth_tick", "x", "y", "death_cause")
+    if genesis:
+        fields += ("genesis_generation_id", "initial_age_years")
     for row in rows(path, fields):
         at = uint(row["tick"], "tick")
         ident = pixel_id(row["pixel_id"])
@@ -63,11 +75,30 @@ def directory(path, tick, world):
         parents = [pixel_id(row[key]) for key in ("parent1", "parent2")]
         namesake = pixel_id(row["namesake_parent_id"])
         if (ident == "0" or not name.endswith(f" #{ident}") or
-                born > at or at > tick or event not in ("sample", "birth", "death") or
+                born > at or at > tick or event not in (("sample", "birth", "death", "creation") if genesis else ("sample", "birth", "death")) or
                 (namesake != "0" and namesake not in parents)):
             raise ValueError("Invalid Pixel record")
         identity = {"pixel_id": ident, "display_name": name, "parent_ids": parents,
                     "namesake_parent_id": namesake, "birth_tick": born}
+        if genesis:
+            generation = pixel_id(row["genesis_generation_id"])
+            age = uint(row["initial_age_years"], "initial age", 18)
+            created = generation != "0"
+            if (created and (age != 18 or parents != ["1", "2"] or
+                             not 3 <= int(generation) <= int(ident) < int(generation) + 20)
+                    or not created and (age != 0 or (ident not in ("1", "2") and parents == ["1", "2"]))
+                    or event == "birth" and created or event == "creation" and
+                    (not created or at != born or ident in people)):
+                raise ValueError("Invalid Genesis origin")
+            identity.update(genesis_generation_id=generation, initial_age_years=age,
+                            origin="founder_creation" if created else
+                                   "founder" if ident in ("1", "2") else "biological_birth")
+            if event == "creation":
+                creations.add(ident)
+        cause = uint(row["death_cause"], "death_cause")
+        if (event == "death" and cause not in DEATH_CAUSES or
+                event != "death" and cause != 0):
+            raise ValueError("Invalid Pixel death cause")
         old = people.get(ident)
         if old and (old["death_tick"] is not None or
                     any(old[k] != v for k, v in identity.items())):
@@ -75,14 +106,20 @@ def directory(path, tick, world):
         people[ident] = {**identity, "founder": ident in ("1", "2"),
                          "last_observed_tick": at,
                          "death_tick": at if event == "death" else None,
-                         "death_cause": uint(row["death_cause"], "death_cause") if event == "death" else None,
+                         "death_cause": cause if event == "death" else None,
                          "location": metrics(row, ("x", "y"))}
     living = [p for p in people.values() if p["death_tick"] is None]
-    if (len(living) != world["living"] or len(people) != world["births"] + 2 or
+    if (len(living) != world["living"] or len(people) != world["births"] + world.get("created", 0) + 2 or
             len(people) - len(living) != world["deaths"] or
             not {"1", "2"} <= people.keys() or
             any(p["last_observed_tick"] != tick for p in living)):
         raise ValueError("Incomplete Pixel directory")
+    counts = dict.fromkeys(DEATH_CAUSES.values(), 0)
+    for p in people.values():
+        if p["death_cause"] is not None:
+            counts[DEATH_CAUSES[p["death_cause"]]] += 1
+    if any(world.get(key) != value for key, value in counts.items()):
+        raise ValueError("Individual death causes do not reconcile with world totals")
     for p in people.values():
         parents = p["parent_ids"]
         if p["founder"]:
@@ -90,6 +127,39 @@ def directory(path, tick, world):
                 raise ValueError("Invalid founder history")
         elif any(parent not in people or int(parent) >= int(p["pixel_id"]) for parent in parents):
             raise ValueError("Missing parent identity")
+    if genesis:
+        # Identity-order audit: every branch is exactly twenty created adults;
+        # the preceding branch must have no survivors at the new arrival.
+        generation = 0
+        remaining = 0
+        generations = 0
+        arrival = 0
+        latest_death = 0
+        prior_living = False
+        for expected, p in enumerate(sorted((p for p in people.values() if not p["founder"]),
+                                             key=lambda p: int(p["pixel_id"])), 3):
+            if int(p["pixel_id"]) != expected:
+                raise ValueError("Noncontiguous mortal identity history")
+            group = int(p["genesis_generation_id"])
+            if group and not remaining:
+                if group != expected or (expected == 3) != (p["birth_tick"] == 0) or prior_living or latest_death > p["birth_tick"]:
+                    raise ValueError("Genesis before extinction or invalid generation anchor")
+                generation, arrival, remaining = group, p["birth_tick"], 20
+                generations += 1
+            if not generation or p["birth_tick"] < arrival:
+                raise ValueError("Invalid Genesis chronology")
+            if remaining:
+                if group != generation or p["birth_tick"] != arrival or p["pixel_id"] not in creations:
+                    raise ValueError("Incomplete Genesis cohort")
+                remaining -= 1
+            elif group:
+                raise ValueError("Unexpected Genesis cohort member")
+            if p["death_tick"] is None:
+                prior_living = True
+            else:
+                latest_death = max(latest_death, p["death_tick"])
+        if remaining or not generations or generations != world["genesis_count"] or len(creations) != world["created"] or len(creations) != 20 * generations:
+            raise ValueError("Genesis counts do not reconcile")
     return people
 
 
@@ -116,7 +186,7 @@ def hall_of_fame(path, tick, people, discoveries):
         elif category in ("oldest_living_mortal", "longest_completed_lifespan"):
             expected = tick if category == "oldest_living_mortal" else actor["death_tick"]
             if (actor["founder"] or event_tick != expected or
-                    age != event_tick - actor["birth_tick"] or
+                    age != biological_age_ticks(actor, event_tick) or
                     (category == "oldest_living_mortal" and actor["death_tick"] is not None)):
                 raise ValueError("Invalid longevity record")
         else:
@@ -131,8 +201,7 @@ def hall_of_fame(path, tick, people, discoveries):
         eligible = [p for p in people.values() if not p["founder"] and
                     (p["death_tick"] is not None) == completed]
         actual = [r for r in records if r["category"] == category]
-        best = min(eligible, key=lambda p: (-((p["death_tick"] if completed else tick) -
-                                             p["birth_tick"]), int(p["pixel_id"])), default=None)
+        best = min(eligible, key=lambda p: (-biological_age_ticks(p, p["death_tick"] if completed else tick), int(p["pixel_id"])), default=None)
         if len(actual) != int(best is not None) or (best and actual[0]["pixel_id"] != best["pixel_id"]):
             raise ValueError("Incorrect longevity ranking")
     return records

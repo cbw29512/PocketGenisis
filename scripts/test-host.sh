@@ -13,13 +13,28 @@ for source in tests/*_test.cpp; do
     # FastNoiseLite's audited Perlin hash uses intentional signed wrap.
     # Apply flags only to the isolated candidate; keep all other tests strict.
     extra=()
-    if [[ "$name" == advanced_geology_test || "$name" == terrain_probe_test || "$name" == terrain_ecology_test || "$name" == freshwater_test || "$name" == soil_fertility_test || "$name" == fatigue_test || "$name" == world_admission_test || "$name" == hydrology_test || "$name" == integrated_world_test || "$name" == golden_persistable_test || "$name" == host_identified_slots_test || "$name" == identified_slots_test || "$name" == identified_checkpoint_test || "$name" == integrated_recovery_test || "$name" == integrated_checkpoint_test || "$name" == host_integrated_archive_test || "$name" == integrated_history_validation_test || "$name" == shelter_condition_test || "$name" == mortal_farming_test || "$name" == settled_founder_test || "$name" == calibrated_gestation_test || "$name" == civilization_beta_test || "$name" == housing_occupancy_test || "$name" == building_upkeep_test || "$name" == stone_tool_benefit_test || "$name" == infant_care_migration_test || "$name" == winter_forage_test || "$name" == rules_admission_test || "$name" == lab_full_engine_test || "$name" == lab_full_checkpoint_test || "$name" == lab_full_host_checkpoint_test || "$name" == lab_research_state_component_test || "$name" == lab_economy_component_test || "$name" == annual_family_founding_test || "$name" == lab_world_component_test || "$name" == lab_infrastructure_component_test || "$name" == lab_building_identity_test || "$name" == lab_building_evidence_test || "$name" == observer_pixel_status_test || "$name" == observer_structure_art_test || "$name" == terrain_surface_test || "$name" == land_movement_test || "$name" == garden_runtime_test || "$name" == garden_founder_archive_test || "$name" == observer_garden_test || "$name" == lab_garden_component_test ]]; then
+    if [[ "$name" == advanced_geology_test || "$name" == terrain_probe_test || "$name" == terrain_ecology_test || "$name" == freshwater_test || "$name" == soil_fertility_test || "$name" == fatigue_test || "$name" == world_admission_test || "$name" == hydrology_test || "$name" == integrated_world_test || "$name" == golden_persistable_test || "$name" == host_identified_slots_test || "$name" == identified_slots_test || "$name" == identified_checkpoint_test || "$name" == integrated_recovery_test || "$name" == integrated_checkpoint_test || "$name" == host_integrated_archive_test || "$name" == integrated_history_validation_test || "$name" == shelter_condition_test || "$name" == mortal_farming_test || "$name" == settled_founder_test || "$name" == calibrated_gestation_test || "$name" == civilization_beta_test || "$name" == housing_occupancy_test || "$name" == building_upkeep_test || "$name" == stone_tool_benefit_test || "$name" == infant_care_migration_test || "$name" == winter_forage_test || "$name" == rules_admission_test || "$name" == lab_full_engine_test || "$name" == lab_full_checkpoint_test || "$name" == lab_full_host_checkpoint_test || "$name" == lab_full_history_test || "$name" == lab_full_archive_checkpoint_test || "$name" == lab_full_archive_retirement_test || "$name" == lab_research_state_component_test || "$name" == lab_economy_component_test || "$name" == annual_family_founding_test || "$name" == lab_world_component_test || "$name" == lab_infrastructure_component_test || "$name" == lab_building_identity_test || "$name" == lab_building_evidence_test || "$name" == observer_pixel_status_test || "$name" == observer_structure_art_test || "$name" == terrain_surface_test || "$name" == land_movement_test || "$name" == garden_runtime_test || "$name" == garden_founder_archive_test || "$name" == garden_sanctuary_rules_test || "$name" == garden_sanctuary_research_test || "$name" == garden_legacy_research_gate_test || "$name" == observer_garden_test || "$name" == lab_garden_component_test ]]; then
         extra=(-fwrapv -ffp-contract=off)
     fi
     if [[ "$name" == terrain_surface_test || "$name" == land_movement_test ]]; then extra+=(-DPG_PHYSICAL_SURFACE_PROBE); fi
+    if [[ "$name" == local_conflict_runtime_test ]]; then
+        extra=(-O2 -fwrapv -ffp-contract=off
+            -DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT
+            -DPG_LAB_WILDLIFE_FATALITY_EXPERIMENT -DPG_LAB_SHARED_HAZARD_EXPERIMENT
+            -DPG_LAB_CONFLICT_RUNTIME_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100)
+    fi
+    if [[ "$name" == lab_full_spectrum_policy_test || "$name" == thermal_survival_test || "$name" == thermal_shelter_test || "$name" == raw_hide_checkpoint_test || "$name" == personality_persistence_test || "$name" == personality_parenthood_test || "$name" == personality_parenthood_writer_test || "$name" == genesis_cohort_test || "$name" == genesis_origin_test || "$name" == genesis_integrated_test || "$name" == genesis_fertility_test || "$name" == genesis_archive_recovery_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
+    # Real founding cohort uses the same audited terrain hash as full-lab builds.
+    if [[ "$name" == garden_twenty_viable_test || "$name" == family_window_test ]]; then extra=(-O2 -fwrapv -ffp-contract=off); fi
     "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic "${extra[@]}" \
         -fsanitize=undefined -fno-sanitize-recover=undefined -Icore "$source" -o "$build_dir/$name"
-    "$build_dir/$name"
+    if [[ "$name" == local_conflict_runtime_test ]]; then
+        "$build_dir/$name" "$build_dir/conflict-runtime-fixture"
+        PG_CONFLICT_FIXTURE="$build_dir/conflict-runtime-fixture" python3 -m unittest discover -s lab -p test_conflict_replay.py
+    else
+        "$build_dir/$name"
+    fi
 done
 
 # Explicitly qualify statistical primitives outside the legacy test glob.
@@ -41,6 +56,59 @@ bash lab/test_full_resume.sh "$build_dir/lab-full-replay"
     -fsanitize=undefined -fno-sanitize-recover=undefined -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-full-engine"
 bash lab/test_full_engine_resume.sh "$build_dir/lab-full-engine"
 bash lab/test_full_engine_year_resume.sh "$build_dir/lab-full-engine"
+
+# Compile the entire opt-in runner and qualify its separate evidence/checkpoint profile.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_FAMILY_WINDOW_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-family-window"
+bash lab/test_full_engine_year_resume.sh "$build_dir/lab-family-window"
+
+# Isolated higher baseline: same window, eligibility, and seeded draws.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tests/family_window_test.cpp -o "$build_dir/family-window-higher-test"
+"$build_dir/family-window-higher-test"
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT \
+    -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-family-higher"
+bash lab/test_full_engine_year_resume.sh "$build_dir/lab-family-higher"
+
+# Compile the separate thermal experiment and exercise the existing resume transaction.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_THERMAL_EXPERIMENT -DPG_LAB_HARVEST_EVIDENCE -DPG_LAB_RAW_HIDE_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-thermal"
+bash lab/test_full_engine_resume.sh "$build_dir/lab-thermal"
+
+# Qualify the actual personality-enabled segmented runner, not just the codec fixture.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT \
+    -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-personality"
+bash lab/test_full_engine_resume.sh "$build_dir/lab-personality"
+bash lab/test_personality_segment_resume.sh "$build_dir/lab-personality"
+
+# Qualify the actual Genesis full-engine runner with the existing normal-cadence replay.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-genesis"
+bash lab/test_full_engine_year_resume.sh "$build_dir/lab-genesis"
+bash lab/test_genesis_segment_resume.sh "$build_dir/lab-genesis"
+
+# Run identical age-gate fixture against both conception scheduling paths.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_FAMILY_WINDOW_EXPERIMENT -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT \
+    -fsanitize=undefined -fno-sanitize-recover=undefined -Icore \
+    tests/genesis_fertility_test.cpp -o "$build_dir/genesis-fertility-window"
+"$build_dir/genesis-fertility-window"
+
+# Combined profile: reuse existing replay and evidence regression entry points.
+"${CXX:-g++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+    -DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT \
+    -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT -fsanitize=undefined -fno-sanitize-recover=undefined \
+    -Icore tools/lab_full_engine.cpp -o "$build_dir/lab-genesis-personality"
+bash lab/test_genesis_segment_resume.sh "$build_dir/lab-genesis-personality"
+bash lab/test_personality_segment_resume.sh "$build_dir/lab-genesis-personality"
 
 # Validate the read-only experimental observatory export and building history.
 python3 -m unittest discover -s lab -p 'test_observatory*.py'

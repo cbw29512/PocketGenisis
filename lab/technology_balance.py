@@ -9,12 +9,23 @@ ROOT = Path(__file__).resolve().parents[1]
 LOG = logging.getLogger("technology-balance")
 
 
+def read_statistics_sources(root=ROOT):
+    paths = (
+        root / "tools/lab_full_statistics_population.hpp",
+        root / "tools/lab_full_statistics_capture_detail.hpp",
+    )
+    return "\\n".join(path.read_text() for path in paths)
+
+
 def validate_balance(catalog, contract, statistics_source=None):
     if statistics_source is None:
-        statistics_source = (ROOT / "tools/lab_full_statistics_capture_detail.hpp").read_text()
+        statistics_source = read_statistics_sources()
     # Existing readouts are context only, not verified technology attribution.
-    observed = {before or after for before, after in re.findall(
-        r"(?:\+\+\s*row\.(\w+)|\brow\.(\w+)\s*(?:\+=|=(?!=)|\+\+))", statistics_source)}
+    # Capture every explicitly named YearRow field, including fields updated
+    # through checked helper calls such as add(row.starvation, value).
+    # Requiring a syntactic assignment here incorrectly rejects valid,
+    # overflow-checked statistics producers.
+    observed = set(re.findall(r"\brow\.(\w+)\b", statistics_source))
     validate(catalog)
     if contract.get("schema") != 1 or contract.get("kind") != "technology_balance_contract":
         raise ValueError("unsupported balance contract")
@@ -69,7 +80,7 @@ def validate_balance(catalog, contract, statistics_source=None):
 def load_balance(root=ROOT):
     return validate_balance(json.loads((root / "lab/technology_catalog.json").read_text()),
                             json.loads((root / "lab/technology_balance_contract.json").read_text()),
-                            (root / "tools/lab_full_statistics_capture_detail.hpp").read_text())
+                            read_statistics_sources(root))
 
 
 if __name__ == "__main__":

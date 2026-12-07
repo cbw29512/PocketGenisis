@@ -28,6 +28,7 @@
 #define PG_RESOURCE_MEMORY_PROBE
 #define PG_FAMILY_PROVISIONING_PROBE
 #define PG_PORTABLE_SUPPLIES_PROBE
+#define PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
 #define PG_PORTABLE_USE_FIRST_PROBE
 #define PG_DEPRIVATION_CLOCK_PROBE
 #define PG_DAILY_SUBSISTENCE_PROBE
@@ -49,6 +50,8 @@
 #define PG_ANNUAL_FAMILY_PROBE
 #define PG_LAB_FAMILY_EVIDENCE
 #define PG_LAB_TECHNOLOGY_EVIDENCE
+#define PG_LAB_FARM_WORK_EVIDENCE
+#define PG_LAB_CAREER_EVIDENCE
 #define PG_ANNUAL_SENESCENCE_PROBE
 #define PG_LAB_PRIMITIVE_MORTALITY
 
@@ -74,6 +77,7 @@
 #define PG_DIFFUSE_LAND_WATER_PROBE
 #define PG_LAND_WATER_BUDGET_PROBE
 #define PG_PHYSICAL_SURFACE_PROBE
+#define PG_LAB_SANCTUARY_RESOURCE_FIX
 #define PG_WILDLIFE_ACCESS_PROBE
 #define PG_WILDLIFE_ESCAPE_PROBE
 #define PG_WILDLIFE_AGE_PROBE
@@ -84,6 +88,12 @@
 #define PG_ANNUAL_WORLD_EVENT_PROBE
 #define PG_D1000_RESEARCH_PROBE
 #define PG_GARDEN_SANCTUARY_PROBE
+
+// PG_LAB_FAMILY_WINDOW_EXPERIMENT is an opt-in host calibration profile.
+// Its persistent conception stamp changes checkpoint and history identity.
+// PG_LAB_SPECTRUM_EXPERIMENT is a separate host-only candidate. Its
+// checkpoint identity differs; catastrophic/reserved faces remain no-effect.
+// It is deliberately not enabled by default.
 
 // Opt-in only: build with -DPG_LAB_FOOD_MOISTURE_EXPERIMENT to compare
 // actual full-world behavior. Ordinary lab and firmware rules stay intact.

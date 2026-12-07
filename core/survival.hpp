@@ -2,6 +2,12 @@
 #include "founder_recovery.hpp"
 #include "land_movement.hpp"
 #include "resource_search.hpp"
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+#include "local_conflict_observation.hpp"
+#endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "family_partner_seek.hpp"
+#endif
 #ifdef PG_RESOURCE_MEMORY_PROBE
 #include "resource_memory.hpp"
 #endif
@@ -46,12 +52,15 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     portable::expire(w,f);
 #endif
 #ifdef PG_FAMILY_PROVISIONING_PROBE
-    if(!needs_prepared)accrue_needs(f,w.tick);
+    if(!needs_prepared)accrue_needs(w,f);
 #else
-    accrue_needs(f,w.tick);
+    accrue_needs(w,f);
 #endif
 #ifdef PG_FATIGUE_PROBE
     fatigue::accrue(f,w.tick);
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+    thermal::accrue_fatigue(w,f);
+#endif
 #endif
 #ifdef PG_FAMILY_PROVISIONING_PROBE
     // A child already fed or accompanied by an adult has spent this action.
@@ -124,16 +133,16 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
         if(!target.found&&(water_needed?dependent->hunger:dependent->thirst)>=12)
             target=water_needed?seek_food(w,f,reserve_food):find_resource(w,f,true);
         if(target.found&&move_toward(w,f,target.x,target.y)){
-            // One adjacent transport step, no teleport or extra consumption.
-            dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
+            // The dependent follows only if this transport step respects
+            // the same sanctuary boundary as ordinary movement.
+            (void)transport_dependent(w,*dependent,f);
             return;
         }
 #ifdef PG_SCARCITY_EXPLORATION_PROBE
         // No perceived supply: search unfamiliar terrain together.
         const auto step=scarcity::explore(w,f);
-        if(step.found&&move_toward(w,f,step.x,step.y)){
-            dependent->x=f.x;dependent->y=f.y;dependent->action=Action::move;
-        }
+        if(step.found&&move_toward(w,f,step.x,step.y))
+            (void)transport_dependent(w,*dependent,f);
 #endif
         // Without the experimental policy, remain available beside the infant.
         return;
@@ -157,6 +166,11 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
             return;
         }
     }
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    // Reproductive movement is discretionary; needs, caregiving and rest
+    // have already consumed their action if necessary.
+    if(travel&&annual_family::seek_partner(w,f))return;
+#endif
     // Reserve a free action for productive work instead of random wandering.
     // Survival, care and founder reunion have already had priority.
     if(work(w,f)) return;
@@ -202,9 +216,20 @@ inline void act_survival(World& w,Citizen& f,Citizen* dependent=nullptr) noexcep
 namespace detail {
 // Shared phases; storage mode supplies its authoritative validator.
 template<class Validate,class Work=NoDiscretionaryWork,class Food=NoReserveFood>
-inline bool step_survival_checked(World& w,const Validate& validate,const Work& work={},const Food& reserve_food={},bool protect_watchers=false) noexcept {
+inline bool step_survival_checked(World& w,const Validate& validate,const Work& work={},
+                                  const Food& reserve_food={},bool protect_watchers=false,
+                                  const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(w.tick==std::numeric_limits<std::uint64_t>::max()||!validate(w)) return false;
-    const auto requests=prepare_care(w,protect_watchers);
+    const SanctuaryMovementScope boundary{w,sanctuary};
+    // Apply location-derived abundance before care can accrue or debit needs.
+    for(auto& founder:w.founders)
+        if(founder_policy::protects_sanctuary_needs(w,founder,sanctuary))
+            founder_policy::apply_sanctuary_abundance(founder);
+    const auto requests=prepare_care(w,protect_watchers,sanctuary);
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    // Observe the remaining self-care candidates before serial consumption.
+    if(!local_conflict::observation::capture(w,requests,sanctuary))return false;
+#endif
 #ifdef PG_UTILITY_AI_PROBE
     // One bounded pass before actions; stable slots until mortality.
     const auto motivations=utility_ai::local_contexts(w);
@@ -221,9 +246,16 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
                               );
     };
     if(!protect_watchers) {
-        for(std::size_t i=0;i<w.founders.size();++i) act(w.founders[i],i);
-        assist_founder(w,w.founders[0],w.founders[1],reserve_food);
-        assist_founder(w,w.founders[1],w.founders[0],reserve_food);
+        const bool first_protected=founder_policy::protects_sanctuary_needs(
+            w,w.founders[0],sanctuary);
+        const bool second_protected=founder_policy::protects_sanctuary_needs(
+            w,w.founders[1],sanctuary);
+        if(!first_protected) act(w.founders[0],0);
+        if(!second_protected) act(w.founders[1],1);
+        if(!first_protected&&!second_protected) {
+            assist_founder(w,w.founders[0],w.founders[1],reserve_food);
+            assist_founder(w,w.founders[1],w.founders[0],reserve_food);
+        }
     }
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
@@ -231,7 +263,13 @@ inline bool step_survival_checked(World& w,const Validate& validate,const Work& 
     }
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&life_stage(c,w.tick)==LifeStage::infant) follow_parent(w,c);
+        if(!founder_policy::protected_citizen(c,w.tick,protect_watchers)&&life_stage(c,w.tick)==LifeStage::infant) {
+            follow_parent(w,c);
+            // The destination, not the start-of-tick position, determines
+            // abundance before disease and mortality evaluate this tick.
+            if(founder_policy::protects_sanctuary_needs(w,c,sanctuary))
+                founder_policy::apply_sanctuary_abundance(c);
+        }
     }
     return advance_clock(w);
 }

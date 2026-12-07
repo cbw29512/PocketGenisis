@@ -44,8 +44,8 @@ inline bool has_reproductive_future(const World& w) noexcept {
     return reproductive_candidates(w,2)>=2;
 }
 enum class Phase : std::uint8_t { founding, observing, repopulating };
-// Explicit sanctuary state; footprint and viability thresholds are not
-// selected here. This is not yet a persistent codec or tick policy.
+// Canonical persisted sanctuary footprint. Membership is derived from these
+// coordinates; do not add a second occupant list or parallel needs counter.
 struct Sanctuary {
     std::uint16_t x{},y{},columns{},rows{};
     Phase phase{Phase::founding};
@@ -57,5 +57,22 @@ inline bool valid(const Sanctuary& s) noexcept {
 }
 inline bool contains(const Sanctuary& s,std::uint16_t x,std::uint16_t y) noexcept {
     return valid(s)&&x>=s.x&&y>=s.y&&x-s.x<s.columns&&y-s.y<s.rows;
+}
+// Needs protection is derived from the existing footprint and current age.
+// Hunger/thirst are accumulated unmet-need meters: zero represents full supply.
+inline bool protects_sanctuary_needs(const World& world,const Citizen& citizen,
+                                     const Sanctuary* sanctuary) noexcept {
+    return sanctuary&&contains(*sanctuary,citizen.x,citizen.y)&&
+        (is_founder(citizen.id)||protected_child(citizen,world.tick)||
+         life_stage(citizen,world.tick)==LifeStage::infant);
+}
+inline void apply_sanctuary_abundance(Citizen& citizen) noexcept {
+    citizen.hunger=0;
+    citizen.thirst=0;
+    citizen.action=Action::idle;
+#ifdef PG_DEPRIVATION_CLOCK_PROBE
+    citizen.food_exposure=0;
+    citizen.water_exposure=0;
+#endif
 }
 }

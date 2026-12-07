@@ -2,8 +2,17 @@
 #ifndef PG_AGE_FERTILITY_LAB_PROBE
 #error "Annual mortal conception requires age fertility"
 #endif
-#include "age_fertility.hpp"
+#if defined(PG_LAB_HIGHER_FERTILITY_EXPERIMENT) && !defined(PG_LAB_FAMILY_WINDOW_EXPERIMENT)
+#error "Higher fertility requires the isolated family window"
+#endif
+#include "citizen_fertility.hpp"
 #include "parent_tiles.hpp"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#if !defined(PG_LAB_PRIMITIVE_MORTALITY) || defined(ARDUINO) || defined(ESP_PLATFORM)
+#error "Family window calibration requires the disposable full-engine host profile"
+#endif
+#include "family_eligibility.hpp"
+#endif
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
 #include "reproductive_drive.hpp"
 #endif
@@ -12,7 +21,11 @@ namespace genesis::annual_family {
 inline constexpr std::uint64_t interval=600;
 inline constexpr unsigned slots=static_cast<unsigned>(ticks_per_year/interval);
 static_assert(ticks_per_year%interval==0&&slots>0);
-inline constexpr unsigned base_faces=250; // Provisional annual initiation odds.
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+inline constexpr unsigned base_faces=family_rules::baseline_faces;
+#else
+inline constexpr unsigned base_faces=250; // Unchanged control.
+#endif
 inline constexpr std::uint64_t year_at(std::uint64_t tick) noexcept {
     return tick?(tick-1)/ticks_per_year+1:0;
 }
@@ -25,17 +38,40 @@ inline constexpr bool due(std::uint64_t seed,std::uint64_t id,std::uint64_t tick
     return id>=3&&tick&&tick%interval==0&&
         unsigned((tick-1)%ticks_per_year/interval)+1==slot(seed,id,year_at(tick));
 }
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+static_assert(family_rules::opportunity_pulses>0&&family_rules::opportunity_pulses<=slots);
+inline constexpr unsigned window_start(std::uint64_t seed,std::uint64_t id,std::uint64_t year) noexcept {
+    // Distribute starts directly across the valid start slots, rather than
+    // folding a 72-slot draw onto a smaller range (which biases early slots).
+    const auto starts=slots-family_rules::opportunity_pulses+1;
+    return 1+unsigned((seed%starts+id%starts+(year?year-1:0)%starts)%starts);
+}
+inline bool window_open(std::uint64_t seed,const Citizen& c,std::uint64_t tick) noexcept {
+    if(c.id<3||!tick||tick%interval)return false;
+    const auto year=year_at(tick);
+    if(c.last_conception_tick&&year_at(c.last_conception_tick)==year)return false;
+    const auto pulse=unsigned((tick-1)%ticks_per_year/interval)+1;
+    const auto first=window_start(seed,c.id,year);
+    return pulse>=first&&pulse-first<family_rules::opportunity_pulses;
+}
+#endif
 // Calculate and retain the exact inputs once for the real draw and its evidence.
 struct Odds {unsigned base{},fertility{},effective{};};
 inline Odds odds(const Citizen& a,const Citizen& b,std::uint64_t tick) noexcept {
     const auto fertility=age_fertility::pair(
-        age_fertility::for_parent(a.id,a.birth_tick,tick,ticks_per_year),
-        age_fertility::for_parent(b.id,b.birth_tick,tick,ticks_per_year));
+        age_fertility::for_citizen(a,tick),age_fertility::for_citizen(b,tick));
     // Keep the existing motivation curve when that profile is enabled.
     // A single d1000 draw combines local conditions and age, without
     // a second fertility draw. The midpoint is the 250-face baseline.
 #ifdef PG_REPRODUCTIVE_DRIVE_PROBE
-    const auto base=reproductive_drive::chance(a,b)*10u;
+    const auto drive_faces=reproductive_drive::chance(a,b)*10u;
+#ifdef PG_LAB_HIGHER_FERTILITY_EXPERIMENT
+    // Preserve the actual motivation curve: its 250-face midpoint becomes
+    // 350, without changing founder odds or introducing extra draws.
+    const auto base=drive_faces*base_faces/250u;
+#else
+    const auto base=drive_faces;
+#endif
 #else
     constexpr auto base=base_faces;
 #endif
@@ -60,17 +96,33 @@ inline Rng local_rng(std::uint64_t seed,std::uint64_t id,std::uint64_t year,
 }
 inline unsigned roll(std::uint64_t seed,std::uint64_t id,std::uint64_t year) noexcept {
     auto rng=local_rng(seed,id,year,UINT64_C(0x414e4e46414d3031));
-    std::uint32_t value{};rng.bounded(1000,value);return value;
+    std::uint32_t value{};
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    rng.bounded(family_rules::dice_faces,value);
+#else
+    rng.bounded(1000,value);
+#endif
+    return value;
 }
 // At most five clipped row ranges for the existing radius-two neighborhood.
 // Select a randomized starting candidate, then skip self or newly busy slots.
 // No all-world pair enumeration, rejection loop or extra map-sized storage.
 inline std::size_t partner(const detail::ParentTiles& index,const Citizen& c,
                            std::size_t self,const std::array<bool,live_capacity>& busy,
-                           std::uint64_t seed,std::uint64_t year) noexcept {
+                           std::uint64_t seed,std::uint64_t year
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+                           ,const World* world=nullptr
+#endif
+                           ) noexcept {
     struct Range{std::size_t start{},count{};};
-    std::array<Range,5> rows{};std::size_t count=0,total=0;
-    detail::local_rows(c,2,[&](std::uint16_t first,std::uint16_t last) noexcept {
+    constexpr int radius=
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+        family_rules::meeting_radius;
+#else
+        2;
+#endif
+    std::array<Range,2*radius+1> rows{};std::size_t count=0,total=0;
+    detail::local_rows(c,radius,[&](std::uint16_t first,std::uint16_t last) noexcept {
         const auto end=index.keys.begin()+index.count;
         const auto lo=std::lower_bound(index.keys.begin(),end,std::uint32_t(first)<<16);
         const auto hi=std::upper_bound(lo,end,(std::uint32_t(last)<<16)|0xffffu);
@@ -84,7 +136,11 @@ inline std::size_t partner(const detail::ParentTiles& index,const Citizen& c,
     while(pos>=rows[row].count){pos-=rows[row].count;++row;}
     for(std::size_t visited=0;visited<total;++visited){
         const auto candidate=std::size_t(index.keys[rows[row].start+pos]&0xffffu);
-        if(candidate!=self&&!busy[candidate])return candidate;
+        if(candidate!=self&&!busy[candidate]
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+           &&(!world||family_rules::reachable(*world,c,world->descendants[candidate-2],family_rules::meeting_radius))
+#endif
+           )return candidate;
         if(++pos==rows[row].count){pos=0;if(++row==count)row=0;}
     }
     return live_capacity;

@@ -1,0 +1,20 @@
+name: Demographic prefix audit
+on:
+  pull_request:
+    paths:
+      - 'lab/audit_demographic_prefix.py'
+      - 'lab/disease_segment_statistics.py'
+      - 'lab/test_audit_demographic_prefix.py'
+      - 'lab/observatory_segment_prefix.py'
+      - 'lab/observatory_evidence.py'
+      - 'lab/report_demographics.py'
+      - 'lab/run_consolidated_qualification.sh'
+      - '.github/workflows/demographic-prefix.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s lab -p test_audit_demographic_prefix.py -v

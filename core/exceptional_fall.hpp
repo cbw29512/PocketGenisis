@@ -2,7 +2,7 @@
 #include "world.hpp"
 #include "impact_stock.hpp"
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
-#include "annual_world_event.hpp"
+#include "annual_world_policy.hpp"
 #endif
 #include <algorithm>
 #include <cstdlib>
@@ -54,7 +54,12 @@ inline bool valid(const State& state,std::uint64_t tick) noexcept {
     std::uint64_t total=0;
     for(auto amount:state.meteoritic_iron)total+=amount;
     // No extraction yet. Require complete conservation of externally delivered stock.
-    return total==state.delivered;
+    if(total!=state.delivered)return false;
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+    // Face 1000 is a reserved discovery proposal, never a legacy meteor.
+    if(state.events||state.delivered||state.food_lost||state.wood_lost)return false;
+#endif
+    return true;
 }
 // Boundary validation for versioned persistence: a structurally legal
 // schedule from another seed, or an altered roll/date, is not this world.
@@ -79,7 +84,8 @@ inline bool advance(World& world,State& state,Event& event) noexcept {
        !annual_world::matches_seed(state.scheduled,world.seed,world.tick))return false;
     const auto& selected=state.scheduled;
     Event candidate{};
-    if(selected.kind==annual_world::Kind::fragment||selected.kind==annual_world::Kind::damaging_fall)
+    if(annual_policy::legacy_meteor_enabled&&
+       (selected.kind==annual_world::Kind::fragment||selected.kind==annual_world::Kind::damaging_fall))
         candidate={selected.kind==annual_world::Kind::fragment?Kind::fragment:Kind::damaging_fall,
                    selected.tick,selected.tile,selected.units,0,0};
 #else

@@ -2,8 +2,22 @@
 #include "world.hpp"
 #include "founder_policy.hpp"
 #include "probability.hpp"
+#include "technology_id.hpp"
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+#ifndef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+#error "Sparse research requires word knowledge and widened host IDs"
+#endif
+#include "sparse_annual_research.hpp"
+#endif
+#ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+#if !defined(PG_D1000_RESEARCH_PROBE) || !defined(PG_DISPOSABLE_4096_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
+#error "Word knowledge requires the disposable mortal host profile"
+#endif
+#include "technology_knowledge_set.hpp"
+#endif
 #ifdef PG_D1000_RESEARCH_PROBE
 #include "annual_research.hpp"
+#include "career_role_registry.hpp"
 #include <limits>
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
 #include "research_event_evidence.hpp"
@@ -13,7 +27,7 @@
 #include <cstdlib>
 
 namespace genesis::discovery {
-enum Tech : std::uint8_t { fire,stone_tools,shelter,cooking,food_storage,
+enum Tech : TechId { fire,stone_tools,shelter,cooking,food_storage,
 #ifdef PG_AGRICULTURE_PROBE
     farming,
 #endif
@@ -30,9 +44,24 @@ enum Tech : std::uint8_t { fire,stone_tools,shelter,cooking,food_storage,
     heat_drying,
 #endif
     tech_count };
+#ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+using Mask=technology_knowledge::Set<tech_count>;
+inline constexpr Mask tech_bit(Tech t) noexcept {return Mask::bit(unsigned(t));}
+inline constexpr Mask knowledge_mask=Mask::registered();
+inline constexpr std::size_t mask_wire_bytes=Mask::words*8;
+#else
 using Mask=std::uint16_t;
-static_assert(tech_count<=16,"technology mask capacity");
-inline constexpr Mask tech_bit(Tech t) noexcept {return static_cast<Mask>(1u<<t);}
+static_assert(tech_count<=16,"legacy technology mask capacity");
+inline constexpr Mask tech_bit(Tech t) noexcept {
+    return unsigned(t)<unsigned(tech_count)?static_cast<Mask>(1u<<unsigned(t)):0;
+}
+inline constexpr Mask knowledge_mask=static_cast<Mask>((1u<<tech_count)-1u);
+inline constexpr std::size_t mask_wire_bytes=2;
+#endif
+inline constexpr bool valid_technology(Tech t) noexcept {return unsigned(t)<unsigned(tech_count);}
+inline constexpr bool valid_knowledge(const Mask& known) noexcept {
+    return !(known&static_cast<Mask>(~knowledge_mask));
+}
 struct Rule {
     const char* name;
     Mask prerequisites;
@@ -64,7 +93,9 @@ inline constexpr unsigned work_required=30;
 inline constexpr std::uint64_t normal_cadence=43200,probe_cadence=60,stall_limit=600;
 struct Record {std::uint64_t tick{},founder{};};
 struct Experiment {
-    std::uint8_t owner{},tech{},work{};
+    std::uint8_t owner{};
+    TechId tech{};
+    std::uint8_t work{};
     bool active{};
     std::uint64_t last_work_tick{};
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -84,7 +115,11 @@ struct Community {
     // Distinct mortals who performed paid research work in this community
     // during the current simulation year. Year zero is stored as one.
     std::uint64_t contributors_year{},contributors{};
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    SparseAnnualBook<tech_count> annual{};
+#else
     std::array<genesis::annual_research::AnnualState,tech_count> annual{};
+#endif
 };
 struct Holder {
     std::uint64_t id{};
@@ -95,7 +130,6 @@ struct Holder {
 };
 inline constexpr std::uint16_t no_community=0xFFFF;
 inline constexpr std::uint16_t contributor_policy_version=1;
-inline constexpr unsigned knowledge_mask=(1u<<tech_count)-1u;
 #endif
 struct State {
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -111,6 +145,9 @@ struct State {
     std::uint32_t experiment_count{};
     // Set by the caller for a citizen already assigned to construction this tick.
     std::uint64_t excluded_worker{};
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    bool research_storage_fault{}; // transient fail-closed flag, never persisted
+#endif
 #endif
     // Founder masks stay addressable for construction and farming checks.
     // Mortal research does not write them: Watchers do not hold inventions.
@@ -120,6 +157,24 @@ struct State {
     std::uint64_t attempts{},successes{},failures{},abandoned{},last_opportunity{},last_teaching{};
 };
 #ifdef PG_D1000_RESEARCH_PROBE
+// Only the real research/teaching transaction owner creates a record.
+inline annual_research::AnnualState* reserve_annual(State& s,unsigned community,unsigned tech) noexcept {
+    if(community>=s.community_count||tech>=tech_count)return nullptr;
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    auto* record=s.communities[community].annual.ensure(tech);
+    if(!record)s.research_storage_fault=true;
+    return record;
+#else
+    return &s.communities[community].annual[tech];
+#endif
+}
+inline void lose_annual_level(Community& community,unsigned tech) noexcept {
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    if(auto* record=community.annual.find(tech))record->level=0;
+#else
+    community.annual[tech].level=0;
+#endif
+}
 inline constexpr std::uint16_t founder_archive_version=1;
 inline Mask first_discovery_archive(const State& s) noexcept {
     Mask archive{};
@@ -133,21 +188,43 @@ inline bool founder_archive_valid(const State& s) noexcept {
 }
 #endif
 enum class EventKind : std::uint8_t { none,started,failed,discovered,learned,taught,abandoned,rediscovered };
-struct Event {EventKind kind{};std::uint8_t tech{};std::uint64_t founder{};};
+struct Event {EventKind kind{};TechId tech{};std::uint64_t founder{};};
 inline bool available(const Citizen& c) noexcept {
     return c.health>=50&&c.hunger<12&&c.thirst<12&&c.action==Action::idle;
 }
+inline bool inside_sanctuary(const Citizen& c,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    return sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y);
+}
+// Count living working-age mortals outside Eden. Neither Founders nor
+// minors nor deceased history can increase the population modifier.
+// Called lazily only when resolving a paid experiment, once per tick.
+inline std::uint32_t research_population(const World& w,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(!sanctuary||!founder_policy::valid(*sanctuary))return 0;
+    std::uint32_t count=0;
+    for(std::size_t i=0;i<w.descendant_count;++i) {
+        const auto& c=w.descendants[i];
+        if(founder_policy::may_work(c,w.tick)&&!inside_sanctuary(c,sanctuary))++count;
+    }
+    return count;
+}
 // One global experiment used to stop every other discretionary task.
 // Concurrent mortal experiments reserve only their own researcher.
-inline bool economy_paused(const State& s) noexcept {
+inline bool economy_paused(const State& s,const World* world=nullptr,
+                           const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
-    (void)s;
+    (void)s;(void)world;(void)sanctuary;
     return false;
 #else
-    return s.job.active;
+    if(!s.job.active) return false;
+    if(world&&sanctuary&&s.job.owner<world->founders.size()&&
+       inside_sanctuary(world->founders[s.job.owner],sanctuary)) return false;
+    return true;
 #endif
 }
 inline bool eligible(Mask known,Tech tech) noexcept {
+    if(!valid_technology(tech)||!valid_knowledge(known))return false;
     const auto& rule=rules[tech];
     return !(known&tech_bit(tech))&&(known&rule.prerequisites)==rule.prerequisites;
 }
@@ -267,7 +344,7 @@ inline void mark_contributor(State& s,Holder& holder,std::uint64_t tick) noexcep
 // A mortal uses a technology they hold, or one their own community retains.
 // Another community's knowledge does not travel with them. Watchers are not holders.
 inline bool actor_knows(const State& s,const Citizen& c,Tech tech) noexcept {
-    if(!founder_policy::is_mortal(c.id)) return false;
+    if(!valid_technology(tech)||!founder_policy::is_mortal(c.id)||s.holder_count>s.holders.size()||s.community_count>s.communities.size()) return false;
     const auto* holder=holder_at(s,c.id);
     if(!holder) return false;
     const auto bit=tech_bit(tech);
@@ -277,7 +354,10 @@ inline bool actor_knows(const State& s,const Citizen& c,Tech tech) noexcept {
         s.communities[community].annual[tech].level>=1;
 }
 inline bool mortal_eligible(const State& s,const Holder* holder,Tech tech,std::uint64_t tick) noexcept {
+    if(!valid_technology(tech)||s.community_count>s.communities.size()||
+       (holder&&holder->community!=no_community&&holder->community>=s.community_count))return false;
     const Mask known=holder?holder->known:0;
+    if(!valid_knowledge(known))return false;
     if((known&rules[tech].prerequisites)!=rules[tech].prerequisites) return false;
     if(!holder||holder->community==no_community) return true;
     const auto& annual=s.communities[holder->community].annual[tech];
@@ -309,7 +389,7 @@ inline bool is_researcher(const State& s,std::uint64_t id) noexcept {
 }
 inline bool community_tech_open(const State& s,std::uint16_t community,Tech tech) noexcept {
     if(community==no_community) return true;
-    const auto kind=static_cast<std::uint8_t>(tech);
+    const auto kind=static_cast<TechId>(tech);
     for(std::uint32_t i=0;i<s.experiment_count;++i) {
         const auto& e=s.experiments[i];
         if(e.active&&e.community==community&&e.tech==kind) return false;
@@ -352,7 +432,7 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
     for(unsigned k=0;k<tech_count;++k) {
         const auto bit=tech_bit(static_cast<Tech>(k));
         if(!(lost&bit)) continue;
-        const bool held=surviving&bit;
+        const bool held=bool(surviving&bit);
         if(!held) ++s.losses;
         for(std::uint32_t c=0;c<s.community_count;++c) {
             if(held) {
@@ -361,7 +441,7 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
                     if(s.holders[i].community==c&&(s.holders[i].known&bit)) { still=true;break; }
                 if(still) continue;
             }
-            s.communities[c].annual[k].level=0;
+            lose_annual_level(s.communities[c],k);
         }
     }
     bool abandoned=false;
@@ -381,6 +461,9 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
     return abandoned;
 }
 inline bool records_valid(const World& w,const State& s) noexcept {
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+    if(s.research_storage_fault)return false;
+#endif
     if(s.holder_count>descendant_capacity||s.community_count>descendant_capacity) return false;
     if(s.experiment_count>descendant_capacity) return false;
     if(s.experiment_count==0) {
@@ -394,6 +477,9 @@ inline bool records_valid(const World& w,const State& s) noexcept {
            !find_mortal(w,e.researcher)) return false;
         if(e.community!=no_community) {
             if(e.community>=s.community_count) return false;
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+            if(!s.communities[e.community].annual.find(e.tech))return false;
+#endif
             const auto* holder=holder_at(s,e.researcher);
             if(!holder||holder->community!=e.community) return false;
         }
@@ -408,7 +494,7 @@ inline bool records_valid(const World& w,const State& s) noexcept {
     for(std::uint32_t i=0;i<s.holder_count;++i) {
         const auto& holder=s.holders[i];
         if(!founder_policy::is_mortal(holder.id)||holder.id<=previous) return false;
-        if(holder.known&~knowledge_mask) return false;
+        if(!valid_knowledge(holder.known)) return false;
         if(holder.community==no_community) {
             if(holder.known||holder.contributed_year) return false;
         } else if(holder.community>=s.community_count) return false;
@@ -423,8 +509,10 @@ inline bool records_valid(const World& w,const State& s) noexcept {
            community.contributors_year>current_contributor_year||
            community.contributors>descendant_capacity+history_capacity||
            (community.contributors_year==0)!=(community.contributors==0)) return false;
-        for(unsigned k=0;k<tech_count;++k) {
-            const auto& tech=s.communities[c].annual[k];
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        if(!community.annual.valid())return false;
+#endif
+        for(const auto& tech:community.annual) {
             if(tech.level>5||tech.historical_max>5||tech.level>tech.historical_max) return false;
             if(!genesis::annual_research::exposure_valid(tech.configured_ppm,tech.attempts)||
                !genesis::annual_research::exposure_valid(tech.effective_ppm,tech.attempts)||
@@ -433,7 +521,8 @@ inline bool records_valid(const World& w,const State& s) noexcept {
     }
     return true;
 }
-inline Event teach(const World& w,State& s) noexcept {
+inline Event teach(const World& w,State& s,
+                   const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     // One local Founder-archive teaching opportunity precedes mortal-to-mortal
     // teaching. The archive is not a holder and grants no global unlock.
     if(w.tick-s.last_teaching<60) return {};
@@ -441,14 +530,17 @@ inline Event teach(const World& w,State& s) noexcept {
     for(std::size_t i=0;i<w.descendant_count;++i) {
         const auto& learner_c=w.descendants[i];
         if(!founder_policy::may_work(learner_c,w.tick)||!available(learner_c)||
-           is_researcher(s,learner_c.id))continue;
-        bool near_founder=false;
+           inside_sanctuary(learner_c,sanctuary)||is_researcher(s,learner_c.id))continue;
+        // Select an actual nearby archive custodian, not a fixed Founder ID.
+        // Stable lowest ID breaks ties; the original contact admission is unchanged.
+        std::uint64_t teacher_id=0;
         for(const auto& founder:w.founders) {
             const int distance=std::abs(int(learner_c.x)-int(founder.x))+
                                std::abs(int(learner_c.y)-int(founder.y));
-            near_founder=near_founder||(founder_policy::is_founder(founder.id)&&distance<=1);
+            if(founder_policy::is_founder(founder.id)&&distance<=1&&
+               (!teacher_id||founder.id<teacher_id))teacher_id=founder.id;
         }
-        if(!near_founder)continue;
+        if(!teacher_id)continue;
         const auto* prior=holder_at(s,learner_c.id);
         const Mask known=prior?prior->known:0;
         for(unsigned k=0;k<tech_count;++k) {
@@ -460,7 +552,9 @@ inline Event teach(const World& w,State& s) noexcept {
             if(!learner||!ensure_community(w,s,*learner,learner_c))continue;
             learner=&s.holders[holder_index(s,learner_c.id)];
             if(learner->community==no_community||learner->community>=s.community_count)continue;
-            auto& annual=s.communities[learner->community].annual[k];
+            auto* reserved=reserve_annual(s,learner->community,k);
+            if(!reserved)return {};
+            auto& annual=*reserved;
             if(annual.level>=1)continue;
             annual.level=1;
             if(annual.historical_max<1)annual.historical_max=1;
@@ -470,11 +564,11 @@ inline Event teach(const World& w,State& s) noexcept {
             ResearchReceipt receipt{};
             receipt.tick=w.tick;receipt.actor=learner_c.id;
             receipt.community=evidence_community(s,learner->community);
-            receipt.kind=EventKind::taught;receipt.tech=static_cast<std::uint8_t>(k);
-            receipt.teacher_id=w.founders[0].id;
+            receipt.kind=EventKind::taught;receipt.tech=static_cast<TechId>(k);
+            receipt.teacher_id=teacher_id;
             observe_research(receipt);
 #endif
-            return {EventKind::taught,static_cast<std::uint8_t>(k),learner_c.id};
+            return {EventKind::taught,static_cast<TechId>(k),learner_c.id};
         }
     }
 #endif
@@ -485,7 +579,8 @@ inline Event teach(const World& w,State& s) noexcept {
     std::uint32_t count=0;
     for(std::size_t i=0;i<w.descendant_count&&count<nodes.size();++i) {
         const auto& c=w.descendants[i];
-        if(!founder_policy::may_work(c,w.tick)||!available(c)||is_researcher(s,c.id)) continue;
+        if(!founder_policy::may_work(c,w.tick)||!available(c)||
+           inside_sanctuary(c,sanctuary)||is_researcher(s,c.id)) continue;
         const auto tile=std::size_t(c.y)*width+c.x;
         if(tile>=std::size_t(width)*height) continue;
         nodes[count++]={static_cast<std::uint16_t>(i),static_cast<std::uint16_t>(tile)};
@@ -517,7 +612,9 @@ inline Event teach(const World& w,State& s) noexcept {
                         auto& learner=s.holders[learner_at];
                         if(learner.community==no_community) learner.community=teacher_community;
                         if(learner.community>=s.community_count) continue;
-                        auto& annual=s.communities[learner.community].annual[k];
+                        auto* reserved=reserve_annual(s,learner.community,k);
+                        if(!reserved)return {};
+                        auto& annual=*reserved;
                         // Basic retained knowledge only. Attempts and the teacher's
                         // higher level are not copied.
                         if(annual.level<1) annual.level=1;
@@ -528,11 +625,11 @@ inline Event teach(const World& w,State& s) noexcept {
                         ResearchReceipt receipt{};
                         receipt.tick=w.tick;receipt.actor=learner_c.id;
                         receipt.community=evidence_community(s,learner.community);
-                        receipt.kind=EventKind::taught;receipt.tech=static_cast<std::uint8_t>(k);
+                        receipt.kind=EventKind::taught;receipt.tech=static_cast<TechId>(k);
                         receipt.teacher_id=teacher_c.id;
                         observe_research(receipt);
 #endif
-                        return {EventKind::taught,static_cast<std::uint8_t>(k),learner_c.id};
+                        return {EventKind::taught,static_cast<TechId>(k),learner_c.id};
                     }
                 }
             }
@@ -541,7 +638,8 @@ inline Event teach(const World& w,State& s) noexcept {
     s.last_teaching=w.tick;
     return {};
 }
-inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noexcept {
+inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
+                      const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(!cadence||!w.tick) return {};
     adopt_experiment(s);
     Event dead{};
@@ -553,6 +651,8 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
     const bool dropped=reconcile_holders(w,s);
     if(dropped&&s.experiment_count==0) { mirror_experiment(s);return dead; }
     Event notable=dropped?dead:Event{};
+    std::uint32_t population=0;
+    bool population_counted=false;
     // Update the unique contributor set for every experiment before resolving
     // any completion. This makes same-tick completions share one stable count.
     for(std::uint32_t i=0;i<s.experiment_count;++i) {
@@ -560,7 +660,8 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         if(job.community==no_community||job.community>=s.community_count||
            job.researcher==s.excluded_worker||w.tick<=job.last_work_tick) continue;
         const auto* citizen=find_mortal(w,job.researcher);
-        if(!citizen||!available(*citizen)||!founder_policy::may_work(*citizen,w.tick)) continue;
+        if(!citizen||inside_sanctuary(*citizen,sanctuary)||!available(*citizen)||
+           !founder_policy::may_work(*citizen,w.tick)) continue;
         const auto slot=holder_index(s,job.researcher);
         if(slot<s.holder_count&&s.holders[slot].id==job.researcher&&
            s.holders[slot].community==job.community)
@@ -578,6 +679,13 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
 #endif
             add_sat(s.abandoned_labor,job.work);
             erase_experiment(s,i);++s.abandoned;continue;
+        }
+        // Pause rather than abandon an existing experiment while its
+        // researcher is inside Eden. The inactivity clock pauses with it.
+        if(inside_sanctuary(*c,sanctuary)) {
+            job.last_work_tick=w.tick;
+            ++i;
+            continue;
         }
         if(w.tick<=job.last_work_tick) { ++i; continue; }
         const bool working=job.researcher!=s.excluded_worker&&available(*c)&&
@@ -608,7 +716,9 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         Event done{EventKind::failed,tech_id,id};
         if(holder&&ensure_community(w,s,*holder,*c)) {
             holder=&s.holders[holder_index(s,id)];
-            auto& annual=s.communities[holder->community].annual[tech];
+            auto* reserved=reserve_annual(s,holder->community,tech);
+            if(!reserved){mirror_experiment(s);return {};}
+            auto& annual=*reserved;
             // One application. Counterweight is this community's retained level.
             // Workforce input is the number of distinct mortals who actually
             // completed paid research work in this community during this year.
@@ -627,14 +737,19 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             receipt.community=evidence_community(s,holder->community);
             receipt.level_before=annual.level;
 #endif
+            if(!population_counted){
+                population=research_population(w,sanctuary);
+                population_counted=true;
+            }
             const auto result=genesis::annual_research::resolve(annual,w.tick/normal_cadence,5,
-                {baseline,complexity,contributors,true,true},roll);
+                {baseline,complexity,contributors,true,true,population},roll);
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
             receipt.admitted=result.outcome==genesis::annual_research::Outcome::advanced||
                              result.outcome==genesis::annual_research::Outcome::failed;
             receipt.winning_faces=result.winning_faces;
             receipt.baseline_bp=baseline;receipt.complexity_bp=complexity;
             receipt.contributors=contributors;receipt.level_after=annual.level;
+            receipt.eligible_population=population;
 #endif
             if(result.outcome==genesis::annual_research::Outcome::advanced) {
                 ++s.successes;
@@ -654,24 +769,28 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         if(notable.kind==EventKind::none) notable=done;
     }
     if(notable.kind==EventKind::none) {
-        const auto shared=teach(w,s);
+        const auto shared=teach(w,s,sanctuary);
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+        if(s.research_storage_fault){mirror_experiment(s);return {};}
+#endif
         if(shared.kind!=EventKind::none) { mirror_experiment(s);return shared; }
     } else { mirror_experiment(s);return notable; }
     if(w.tick-s.last_opportunity<cadence) { mirror_experiment(s);return {}; }
     bool started=false;
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
-        if(!founder_policy::may_work(c,w.tick)||!available(c)||is_researcher(s,c.id)||
+        if(!founder_policy::may_work(c,w.tick)||!available(c)||
+           inside_sanctuary(c,sanctuary)||is_researcher(s,c.id)||
            c.id==s.excluded_worker) continue;
         const auto* holder=holder_at(s,c.id);
         const auto predicted=holder&&holder->community!=no_community?holder->community:community_on_tile(w,s,c);
-        std::uint8_t options[tech_count];
+        TechId options[tech_count];
         std::uint32_t n=0;
         for(unsigned k=0;k<tech_count;++k) {
             const auto tech=static_cast<Tech>(k);
             if(!mortal_eligible(s,holder,tech,w.tick)||!affordable(local(w,c),rules[k])) continue;
             if(!community_tech_open(s,predicted,tech)) continue;
-            options[n++]=static_cast<std::uint8_t>(k);
+            options[n++]=static_cast<TechId>(k);
         }
         if(!n||s.experiment_count>=descendant_capacity) continue;
         std::uint32_t pick{};
@@ -686,16 +805,29 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         if(!mortal_eligible(s,row,tech,w.tick)||
            !community_tech_open(s,row->community,tech)||!affordable(local(w,c),rules[k])) continue;
         auto& tile=local(w,c);const auto& rule=rules[k];
-        tile.wood=static_cast<std::uint16_t>(tile.wood-rule.wood);
-        tile.stone=static_cast<std::uint16_t>(tile.stone-rule.stone);
-        tile.food=static_cast<std::uint16_t>(tile.food-rule.food);
-        add_sat(s.material_wood,rule.wood);
-        add_sat(s.material_stone,rule.stone);
-        add_sat(s.material_food,rule.food);
-        auto& job=s.experiments[s.experiment_count++];
-        job={};job.tech=k;job.active=true;job.last_work_tick=w.tick;job.researcher=c.id;
-        job.community=row->community;
-        ++s.attempts;started=true;
+        // The actual experiment and paid inputs are the authoritative
+        // reservation. A rejected admission must not consume project stock.
+        const auto assign=[&]() noexcept {
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+            if(!reserve_annual(s,row->community,k))return false;
+#endif
+            tile.wood=static_cast<std::uint16_t>(tile.wood-rule.wood);
+            tile.stone=static_cast<std::uint16_t>(tile.stone-rule.stone);
+            tile.food=static_cast<std::uint16_t>(tile.food-rule.food);
+            add_sat(s.material_wood,rule.wood);
+            add_sat(s.material_stone,rule.stone);
+            add_sat(s.material_food,rule.food);
+            auto& job=s.experiments[s.experiment_count++];
+            job={};job.tech=k;job.active=true;job.last_work_tick=w.tick;job.researcher=c.id;
+            job.community=row->community;
+            ++s.attempts;started=true;return true;
+        };
+        if(!career::registry::admit_project(career::registry::Role::researcher,c,w.tick,assign)){
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+            if(s.research_storage_fault){mirror_experiment(s);return {};}
+#endif
+            continue;
+        }
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
         observe_research({w.tick,c.id,evidence_community(s,row->community),EventKind::started,k});
 #endif
@@ -707,9 +839,13 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
     return notable;
 }
 #else
-inline Event teach(const World& w,State& s) noexcept {
+inline Event teach(const World& w,State& s,
+                   const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     // A teaching opportunity waits for free time instead of sampling one fixed phase.
-    if(s.job.active||w.tick-s.last_teaching<60||!available(w.founders[0])||!available(w.founders[1])) return {};
+    if(inside_sanctuary(w.founders[0],sanctuary)||
+       inside_sanctuary(w.founders[1],sanctuary)||
+       s.job.active||w.tick-s.last_teaching<60||
+       !available(w.founders[0])||!available(w.founders[1])) return {};
     const auto& a=w.founders[0];const auto& b=w.founders[1];
     if(std::abs(int(a.x)-int(b.x))+std::abs(int(a.y)-int(b.y))>2) return {};
     for(unsigned i=0;i<2;++i) for(unsigned k=0;k<tech_count;++k) {
@@ -717,17 +853,22 @@ inline Event teach(const World& w,State& s) noexcept {
         if(s.job.active&&s.job.owner==i&&s.job.tech==k) continue;
         if((s.known[1-i]&tech_bit(tech))&&eligible(s.known[i],tech)) {
             s.known[i]|=tech_bit(tech);s.last_teaching=w.tick;
-            return {EventKind::taught,static_cast<std::uint8_t>(k),w.founders[i].id};
+            return {EventKind::taught,static_cast<TechId>(k),w.founders[i].id};
         }
     }
     return {};
 }
 // Called once after a successful authoritative tick. The disposable policy may
 // reserve discretionary time; urgent survival actions are never replaced.
-inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noexcept {
+inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
+                      const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(!cadence||!w.tick) return {};
     if(s.job.active) {
         auto& job=s.job;auto& c=w.founders[job.owner];
+        if(inside_sanctuary(c,sanctuary)) {
+            job.last_work_tick=w.tick;
+            return {};
+        }
         if(available(c)) {
             job.last_work_tick=w.tick;
             ++job.work;
@@ -755,7 +896,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         return {}; // Do not teach during an active experiment.
     }
     // Prefer sharing an existing solution when both founders have free time.
-    const auto shared=teach(w,s);
+    const auto shared=teach(w,s,sanctuary);
     if(shared.kind!=EventKind::none) return shared;
     // Cooldown measured from admission, not a one-tick sampling window.
     if(w.tick-s.last_opportunity>=cadence) {
@@ -763,7 +904,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
         unsigned count=0;
         for(unsigned i=0;i<2;++i) {
             auto& c=w.founders[i];
-            if(!available(c)) continue;
+            if(!available(c)||inside_sanctuary(c,sanctuary)) continue;
             for(unsigned k=0;k<tech_count;++k)
                 if(research_eligible(s,i,static_cast<Tech>(k),w.tick)&&affordable(local(w,c),rules[k]))
                     candidates[count++]=static_cast<std::uint8_t>(i*tech_count+k);
@@ -772,7 +913,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence) noe
             std::uint32_t pick{};w.streams[research].bounded(count,pick);
             const auto selected=candidates[pick];
             const auto owner=static_cast<std::uint8_t>(selected/tech_count);
-            const auto tech=static_cast<std::uint8_t>(selected%tech_count);
+            const auto tech=static_cast<TechId>(selected%tech_count);
             auto& c=w.founders[owner];auto& tile=local(w,c);const auto& rule=rules[tech];
             tile.wood-=rule.wood;tile.stone-=rule.stone;tile.food-=rule.food;
             s.job={owner,tech,0,true,w.tick};++s.attempts;s.last_opportunity=w.tick;

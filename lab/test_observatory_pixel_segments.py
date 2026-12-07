@@ -1,0 +1,86 @@
+"""Regression for persistent individual history over segment boundaries."""
+import csv
+import tempfile
+import unittest
+from pathlib import Path
+
+from observatory_pixel_segments import query
+
+
+class SegmentedPixelTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.info = dict(requested_seed="1", accepted_seed="42", cadence="43200",
+                         source_revision="a"*40, profile_identity="123", rules_id="2",
+                         mechanic_bits="0", ticks_per_year="43200")
+        self.metadata(self.root / "run.meta", self.info)
+        self.first = self.segment(0, 100)
+        self.second = self.segment(100, 200)
+        self.people(self.first, [(5, "birth", 3, 5, 0, 100),
+                                 (100, "sample", 3, 5, 0, 80)])
+        self.people(self.second, [(100, "sample", 3, 5, 0, 80),
+                                  (170, "death", 3, 5, 2, 0)])
+        self.write(self.first / "seed-1.research-rolls.csv",
+                   ("tick", "pixel_id", "teacher_id", "roll"), [(80, 4, 3, 594)])
+        self.write(self.second / "seed-1.research-rolls.csv",
+                   ("tick", "pixel_id", "teacher_id", "roll"), [(120, 3, 0, 99)])
+
+    def metadata(self, path, fields):
+        path.write_text("".join(f"{k}={v}\n" for k, v in fields.items()), encoding="utf-8")
+
+    def segment(self, start, end):
+        path = self.root / "segments" / f"{start}-{end}.segment"
+        path.mkdir(parents=True)
+        self.metadata(path / "segment.meta", dict(self.info, schema="2", metrics_scope="segment",
+                                                 status="year", start_tick=start, end_tick=end))
+        return path
+
+    def write(self, path, header, records):
+        with path.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(header)
+            writer.writerows(records)
+
+    def people(self, folder, records):
+        self.write(folder / "seed-1.pixels.csv",
+                   ("tick", "event", "pixel_id", "birth_tick", "death_cause", "health",
+                    "name_v1", "parent1", "parent2", "new_stat"),
+                   [(*r, f"Pixel #{r[2]}", 1, 2, 7) for r in records])
+
+    def test_life_and_paging(self):
+        result = query(self.root, 200, 3, limit=2)
+        self.assertEqual(result["death_tick"], 170)
+        self.assertEqual(result["observation_rows"], 4)
+        self.assertEqual(result["next_offset"], 2)
+        self.assertEqual(result["records"][0]["row"]["new_stat"], "7")
+        final = query(self.root, 200, 3, offset=2, limit=2)
+        self.assertEqual(final["records"][-1]["row"]["event"], "death")
+        self.assertIsNone(final["next_offset"])
+
+    def test_attribution_and_unavailable(self):
+        result = query(self.root, 200, 3, "research-rolls")
+        self.assertEqual([r["matched_as"] for r in result["records"]],
+                         [["teacher_id"], ["pixel_id"]])
+        absent = query(self.root, 200, 3, "disease")
+        self.assertIsNone(absent["matched_rows"])
+        self.assertEqual(absent["coverage"], "unavailable")
+
+    def test_invalid_history(self):
+        with self.assertRaises(LookupError):
+            query(self.root, 200, 99)
+        with self.assertRaises(ValueError):
+            query(self.root, 201, 3)
+        self.people(self.second, [(170, "death", 3, 5, 2, 0),
+                                  (180, "sample", 3, 5, 0, 10)])
+        with self.assertRaises(ValueError):
+            query(self.root, 200, 3)
+
+    def test_uncommitted_future_excluded(self):
+        self.segment(200, 300)
+        self.assertEqual(query(self.root, 200, 3)["matched_rows"], 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

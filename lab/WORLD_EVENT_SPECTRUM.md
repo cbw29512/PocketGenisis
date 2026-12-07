@@ -102,3 +102,21 @@ conservation and rejection without mutation. Map-wide geometry is not a
 qualified extinction event. Population, building, wildlife and climate
 consequences still require their own existing causal transactions and
 versioned attribution before the new spectrum asteroid can activate.
+
+## Opt-in full-engine policy revision 2
+
+The disposable `PG_LAB_SPECTRUM_EXPERIMENT` routes the existing annual
+renewal, fish, wildlife, livestock and seasonal rate consumers through the
+spectrum cache. Default builds retain the legacy event policy. Face 1000
+no longer delivers a legacy meteor under the experimental policy; reserved
+faces evaluate without claiming any physical effect. Both the full profile
+and standalone event component bind the effect-policy revision.
+
+Revision 2 maps six dry-well titles (12, 27, 42, 57, 72, 87) to 95% natural
+water recharge and six empty-net titles (17, 32, 47, 62, 77, 92) to 95%
+potential fish recruitment for one simulated year. These are provisional
+partial ecological effects, not literal well failures or direct reductions
+in catches. All actual stock, habitat, forage and capacity requirements
+remain in force. The candidate now has 68 mapped faces, 800 neutral faces
+and 132 reserved faces. Existing catastrophic severity targets and other
+unfinished effects remain unqualified. No default policy switch is made.

@@ -31,6 +31,11 @@ int main(){
         check(cp::consideration_bps(surplus)==1005,"surplus and unmet demand jointly drive review");
         auto obsolete=stable;obsolete.current={0,10};
         check(cp::consideration_bps(obsolete)==2000,"complete redundancy plus real vacancy");
+        check(cp::personalized_consideration_bps(stable,50)==5&&
+              cp::personalized_consideration_bps(stable,150)==15&&
+              cp::personalized_consideration_bps(obsolete,50)==1000&&
+              cp::personalized_consideration_bps(obsolete,150)==3000,
+              "personality scales actual demand-driven consideration");
         auto master=surplus;master.current_rank=cp::Rank::master;
         check(cp::consideration_bps(master)==507,"experienced worker retention");
         auto weak=surplus;weak.primary_score=5;
@@ -56,6 +61,26 @@ int main(){
               "no off-birthday review");
         check(cp::review(43,1,birth,birth+19*year,year,stamp,stable)==cp::Decision::none,
               "founder exemption");
+        // Created adults are biologically 18 even when arrival is tick zero.
+        // Same ID/age/context must produce identical dice, regardless of origin.
+        cp::ReviewStamp genesis_stamp{},ordinary_stamp{18};
+        check(cp::review_with_origin(43,3,0,18,0,year,genesis_stamp,stable)==cp::Decision::enter_workforce,
+              "Genesis workforce entry at creation");
+        check(cp::review_with_origin(43,3,0,18,0,year,genesis_stamp,stable)==cp::Decision::none,
+              "Genesis workforce entry once");
+        check(cp::review_with_origin(43,3,0,18,year-1,year,genesis_stamp,stable)==cp::Decision::none,
+              "Genesis review only on biological birthday");
+        check(cp::review_with_origin(43,3,0,18,year,year,genesis_stamp,stable)==
+              cp::review(43,3,birth,birth+19*year,year,ordinary_stamp,stable)&&genesis_stamp.last_age==19,
+              "equal biological age preserves decision and stamp");
+        cp::ReviewStamp invalid_origin{};
+        check(cp::review_with_origin(43,3,10,18,9,year,invalid_origin,stable)==cp::Decision::none&&
+              invalid_origin.last_age==0,"reject before creation");
+        check(cp::review_with_origin(43,3,0,18,UINT64_MAX,1,invalid_origin,stable)==cp::Decision::none&&
+              invalid_origin.last_age==0,"reject age overflow");
+        cp::ReviewStamp recovery{};
+        check(cp::review_with_origin(43,23,100*year,18,100*year,year,recovery,stable)==
+              cp::Decision::enter_workforce,"extinction recovery adults enter workforce at arrival");
         unsigned calm=0,pressured=0;
         constexpr unsigned n=100000;
         for(unsigned i=3;i<n+3;++i){
@@ -69,6 +94,19 @@ int main(){
         }
         check(calm>=60&&calm<=150,"stable cohort plausible 0.1 percent");
         check(pressured>=19000&&pressured<=21000,"obsolete cohort plausible 20 percent");
+        check(cp::personalized_consideration_bps(no_alternative,150)==0,
+              "personality cannot create a vacancy");
+        check(cp::personalized_consideration_bps(stable,151)==0,"invalid factor");
+        unsigned reluctant=0,curious=0;
+        for(unsigned i=3;i<n+3;++i){
+            cp::ReviewStamp a{18},b{18};
+            const auto x=cp::review_with_origin(43,i,birth,0,birth+19*year,year,a,obsolete,55,50);
+            const auto y=cp::review_with_origin(43,i,birth,0,birth+19*year,year,b,obsolete,55,150);
+            reluctant+=x==cp::Decision::reconsider;curious+=y==cp::Decision::reconsider;
+            if(x==cp::Decision::reconsider)check(y==cp::Decision::reconsider,"paired monotone trait effect");
+        }
+        check(reluctant>9500&&reluctant<10500&&curious>29000&&curious<31000,
+              "personalized cohort frequencies");
         auto displaced=no_alternative;displaced.current_available=false;
         check(cp::displacement(displaced)==cp::Decision::seek_work,"closed role requires reassessment");
         auto retirement=stable;retirement.support_available=true;retirement.retirement_chance_bps=10000;

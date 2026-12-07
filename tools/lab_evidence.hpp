@@ -4,8 +4,33 @@
 #include "lab_ecology_evidence.hpp"
 #include "lab_hall.hpp"
 #include "lab_building_evidence.hpp"
+#ifdef PG_LAB_CAREER_EVIDENCE
+#include "lab_career_position_evidence.hpp"
+#include "lab_livestock_work_evidence.hpp"
+#include "lab_food_work_evidence.hpp"
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+#include "lab_farm_work_evidence.hpp"
+#endif
+#include "lab_pixel_audit_fields.hpp"
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+#include "lab_personality_parenthood_evidence.hpp"
+#endif
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+#include "lab_spectrum_evidence.hpp"
+#endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
 #include "lab_disease_evidence.hpp"
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+#include "lab_predator_evidence.hpp"
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+#include "lab_work_accident_evidence.hpp"
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+#include "lab_conflict_evidence.hpp"
+#include "lab_conflict_pulse_evidence.hpp"
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
 #include "lab_family_evidence.hpp"
@@ -13,6 +38,9 @@
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
 #include "lab_technology_tool_evidence.hpp"
 #include "lab_research_evidence.hpp"
+#endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+#include "lab_animal_harvest_evidence.hpp"
 #endif
 #include <fstream>
 #include <iostream>
@@ -61,7 +89,14 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 class Evidence {
     std::ofstream people_,events_,land_,services_,hall_;
     BuildingEvidence building_evidence_;
-    identity::Registry names_;
+#ifdef PG_LAB_CAREER_EVIDENCE
+    CareerPositionEvidence career_positions_;
+    LivestockWorkEvidence livestock_work_;
+    FoodWorkEvidence food_work_;
+#endif
+    identity::Registry local_names_;
+    identity::Registry& names_;
+    hall::Record* lifetime_completed_{};
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     std::ofstream falls_;
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
@@ -70,8 +105,22 @@ class Evidence {
 #endif
     RegionalStatistics regional_;
     EcologyEvidence ecology_;
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+    ParenthoodPersonalityEvidence personality_events_;
+#endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
     DiseaseEvidence disease_;
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+    PredatorEvidence predators_;
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    WorkAccidentEvidence work_accidents_;
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    ConflictEvidence conflicts_;
+    ConflictPulseEvidence conflict_pulses_;
+    local_conflict::runtime::Binding conflict_runtime_;
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
     FamilyEvidence family_;
@@ -80,7 +129,31 @@ class Evidence {
     TechnologyToolEvidence technology_tools_;
     ResearchEvidence research_evidence_;
 #endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+    AnimalHarvestEvidence harvest_evidence_;
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+    FarmWorkEvidence farm_work_evidence_;
+#endif
     std::size_t deaths_{};
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    std::ofstream genesis_events_;
+    std::uint64_t genesis_seen_{};
+    void genesis_event(const integrated::State& s){
+        const auto& g=s.garden;const auto& w=s.world;
+        if(g.genesis_count!=genesis_seen_+1||g.last_genesis_tick!=w.tick||
+           g.last_genesis_id<3||w.next_citizen_id-g.last_genesis_id!=genesis_cohort_size)
+            throw std::runtime_error("inconsistent Genesis event receipt");
+        for(unsigned i=0;i<genesis_cohort_size;++i){
+            const auto* c=live_citizen(w,g.last_genesis_id+i);
+            if(!c||!founder_created(*c)||c->genesis_generation_id!=g.last_genesis_id||c->birth_tick!=w.tick)
+                throw std::runtime_error("missing created mortal in Genesis receipt");
+        }
+        genesis_events_<<w.tick<<','<<g.last_genesis_id<<','<<g.genesis_count<<','
+                       <<genesis_cohort_size<<','<<(w.tick?"extinction_recovery":"initial_genesis")<<'\n';
+        genesis_events_.flush();genesis_seen_=g.genesis_count;
+    }
+#endif
     std::uint64_t next_id_{3};
     void person(std::ostream& out,const integrated::State& s,const Citizen& c,
                        const char* kind,unsigned cause=0){
@@ -92,6 +165,10 @@ class Evidence {
            <<','<<unsigned(c.fatigue)<<','<<unsigned(c.reproductive_drive)
            <<','<<unsigned(c.action)<<','<<unsigned(c.purpose)<<','<<cause;
         for(auto trait:c.personality)out<<','<<unsigned(trait);
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+        for(auto trait:c.birth_personality)out<<','<<unsigned(trait);
+        out<<','<<c.personality_sequence<<','<<c.personality_tick;
+#endif
 #ifdef PG_INHERITED_ENDURANCE_PROBE
         out<<','<<unsigned(c.endurance);
 #endif
@@ -136,20 +213,53 @@ class Evidence {
         const auto xp=skills::experience(c.skills,skills::Id::gathering);
         out<<','<<xp<<','<<skills::level(xp);
         #endif
-        out<<','<<names_.display(c.id)<<','<<names_.get(c.id).namesake<<'\n';
+        out<<','<<names_.display(c.id)<<','<<names_.get(c.id).namesake;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        out<<','<<c.genesis_generation_id<<','<<unsigned(c.initial_age_years);
+#endif
+        pixel_audit::values(out,c);
+        out<<'\n';
     }
 public:
-    Evidence(const std::string& prefix,const integrated::State& s,const std::string& site):
+    Evidence(const std::string& prefix,const integrated::State& s,const std::string& site,
+             identity::Registry* lifetime_names=nullptr,hall::Record* lifetime_completed=nullptr):
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
-        services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),building_evidence_(prefix,s),names_(s.world.seed),regional_(prefix),ecology_(prefix)
+        services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),building_evidence_(prefix,s),
+#ifdef PG_LAB_CAREER_EVIDENCE
+        career_positions_(prefix),livestock_work_(prefix),food_work_(prefix),
+#endif
+        local_names_(s.world.seed),
+        names_(lifetime_names?*lifetime_names:local_names_),lifetime_completed_(lifetime_completed),
+        regional_(prefix),ecology_(prefix)
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+        ,personality_events_(prefix)
+#endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         ,disease_(prefix)
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+        ,predators_(prefix)
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+        ,work_accidents_(prefix)
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+        ,conflicts_(prefix),conflict_pulses_(prefix),conflict_runtime_(&conflicts_,
+            [](void* c,const local_conflict::EncounterReceipt* r,std::size_t n) noexcept {
+                return static_cast<ConflictEvidence*>(c)->reserve(r,n);
+            })
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
         ,family_(prefix)
 #endif
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
         ,technology_tools_(prefix),research_evidence_(prefix)
+#endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+        ,harvest_evidence_(prefix)
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        ,farm_work_evidence_(prefix)
 #endif
         {
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
@@ -159,13 +269,25 @@ public:
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
         world_events_.open(prefix+".world-events.csv");
         world_events_.exceptions(std::ios::badbit|std::ios::failbit);
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+        full_engine::write_spectrum_event_header(world_events_);
+#else
         world_events_<<"year,tick,event,roll,faces,natural_food_growth_percent,headline,selected_candidate,enabled,water_recharge_percent,wood_growth_percent,meteor_severity,fish_birth_request_percent,wildlife_birth_request_percent,duration_years,expires_tick,disease_exposure_percent,winter_forage_percent,summer_evaporation_percent,livestock_birth_request_percent\n";
 #endif
 #endif
-        names_.rebuild(s.world);
+#endif
+        if(bool(lifetime_names)!=bool(lifetime_completed))
+            throw std::runtime_error("incomplete lifetime evidence owner");
+        if(lifetime_names){
+            if(!names_.covers(s.world.seed,s.world.next_citizen_id))
+                throw std::runtime_error("lifetime identity cursor mismatch");
+        }else names_.rebuild(s.world);
         next_id_=s.world.next_citizen_id;deaths_=s.world.archive_count;
         for(auto* f:{&people_,&events_,&land_,&services_,&hall_})f->exceptions(std::ios::badbit|std::ios::failbit);
         people_<<"tick,event,pixel_id,parent1,parent2,guardian,birth_tick,x,y,biome,health,hunger,thirst,fatigue,reproductive_drive,action,purpose,death_cause,curiosity,diligence,compassion,creativity,sociability,risk_tolerance";
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+        people_<<",birth_curiosity,birth_diligence,birth_compassion,birth_creativity,birth_sociability,birth_risk_tolerance,personality_sequence,personality_tick";
+#endif
 #ifdef PG_INHERITED_ENDURANCE_PROBE
         people_<<",endurance";
 #endif
@@ -205,7 +327,16 @@ public:
 #ifdef PG_SKILLS_PROBE
         people_<<",gathering_xp,gathering_level";
 #endif
-        people_<<",name_v1,namesake_parent_id\n";
+        people_<<",name_v1,namesake_parent_id";
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        people_<<",genesis_generation_id,initial_age_years";
+        genesis_events_.open(prefix+".genesis-events.csv");
+        genesis_events_.exceptions(std::ios::badbit|std::ios::failbit);
+        genesis_events_<<"tick,generation_id,generation_number,created,reason\n";
+        genesis_seen_=s.world.tick?s.garden.genesis_count:0;
+#endif
+        pixel_audit::header(people_);
+        people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
         hall_<<hall::header;
         services_<<"tick,completed_sites,huts,fields,cooked_meals,cooking_fuel,cooking_relief,shelter_extra_health,stored_food,food_deposited,food_withdrawn,food_spoiled,care_withdrawals,crop_harvests,crop_food,crop_water,crop_distributed,irrigation_water,managed_animals,livestock_meat,fodder_balance,manure_applied";
@@ -237,11 +368,31 @@ public:
         land_.flush();
         std::cerr<<"LAB_GEOGRAPHY site="<<site<<" map_hash="<<terrain_probe::fingerprint(s.terrain)
                  <<" spawn_a="<<s.founding.report.spawn_a<<" spawn_b="<<s.founding.report.spawn_b<<'\n';
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        if(!s.world.tick){
+            genesis_event(s);
+            for(std::size_t i=0;i<s.world.descendant_count;++i)
+                person(people_,s,s.world.descendants[i],"creation");
+        }
+#endif
         snapshot(s);
     }
     void step(const integrated::Simulation& sim){
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+        personality_events_.reconcile(sim.state().world,next_id_);
+#endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.drain();
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+        predators_.drain();
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+        work_accidents_.drain();
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+        conflicts_.drain();
+        conflict_pulses_.drain(sim.state().world.tick,conflict_runtime_.pulse());
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
         family_.drain();
@@ -249,12 +400,21 @@ public:
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
         technology_tools_.drain();
 #endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+        harvest_evidence_.drain();
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        farm_work_evidence_.drain();
+#endif
         const auto& s=sim.state();const auto& w=s.world;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        if(s.garden.genesis_count!=genesis_seen_)genesis_event(s);
+#endif
         // Every new identity receives a birth record or a fatal-birth death
         // record even if no periodic sample occurs during its lifetime.
         for(auto id=next_id_;id<w.next_citizen_id;++id){
             if(const auto* c=live_citizen(w,id)){
-                names_.add(*c);person(people_,s,*c,"birth");
+                names_.add(*c);person(people_,s,*c,founder_created(*c)?"creation":"birth");
             }else{
                 // Fatal births still have a real identity in the new death records.
                 const Citizen* dead=nullptr;
@@ -267,10 +427,14 @@ public:
         for(std::size_t i=deaths_;i<w.archive_count;++i){
             const auto& d=w.archive[i];
             person(people_,s,d.citizen,"death",unsigned(d.cause));
+            if(lifetime_completed_)hall::consider(*lifetime_completed_,d.citizen,d.death_tick);
         }
         next_id_=w.next_citizen_id;deaths_=w.archive_count;
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
  #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
+#ifdef PG_LAB_SPECTRUM_EXPERIMENT
+        if(full_engine::write_spectrum_event(world_events_,w,s.falls))world_events_.flush();
+#else
         const auto& annual=s.falls.scheduled;
         if(annual.year&&annual.tick==w.tick&&s.falls.evaluated_year==annual.year){
             const auto& chosen=annual_world::selected(annual.roll);
@@ -281,6 +445,7 @@ public:
                          <<','<<applied.water<<','<<applied.wood<<','<<unsigned(annual.severity)<<','<<applied.fish_births<<','<<applied.wild_births<<','<<applied.duration_years<<','<<annual_world::expiry_tick(annual)<<','<<applied.disease_exposure<<','<<applied.winter_forage<<','<<applied.summer_evaporation<<','<<applied.livestock_births<<'\n';
             world_events_.flush();
         }
+#endif
 #endif
         const auto& fall=sim.observation().fall;
         if(fall.kind!=exceptional::Kind::none){
@@ -297,10 +462,17 @@ public:
             events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<','<<names_.display(e.founder)<<','<<discovery::rules.at(e.tech).name<<'\n';
 #endif
         building_evidence_.step(sim);
+#ifdef PG_LAB_CAREER_EVIDENCE
+        career_positions_.drain();livestock_work_.drain();food_work_.drain();
+#endif
     }
     void snapshot(const integrated::State& s){
-        hall::snapshot(hall_,s.world,s.knowledge,names_);hall_.flush();
+        hall::snapshot(hall_,s.world,s.knowledge,names_,
+                       lifetime_completed_?*lifetime_completed_:hall::Record{});hall_.flush();
         building_evidence_.snapshot(s);
+#ifdef PG_LAB_CAREER_EVIDENCE
+        career_positions_.flush();livestock_work_.flush();food_work_.flush();
+#endif
         regional_.sample(s);
         ecology_.sample(s);
         for(const auto& c:s.world.founders)person(people_,s,c,"sample");
@@ -342,8 +514,24 @@ public:
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        genesis_events_.flush();
+#endif
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+        personality_events_.flush();
+#endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.flush();
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+        predators_.flush();
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+        work_accidents_.flush();
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+        conflicts_.flush();
+        conflict_pulses_.flush();
 #endif
 #ifdef PG_LAB_FAMILY_EVIDENCE
         family_.flush();
@@ -351,6 +539,12 @@ public:
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
         technology_tools_.flush();
         research_evidence_.flush();
+#endif
+#ifdef PG_LAB_HARVEST_EVIDENCE
+        harvest_evidence_.flush();
+#endif
+#ifdef PG_LAB_FARM_WORK_EVIDENCE
+        farm_work_evidence_.flush();
 #endif
     }
 };

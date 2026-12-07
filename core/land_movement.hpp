@@ -1,5 +1,6 @@
 #pragma once
-#include "world.hpp"
+#include "founder_policy.hpp"
+#include <cstdlib>
 
 namespace genesis {
 inline bool land_walkable([[maybe_unused]] const World& world,int x,int y) noexcept {
@@ -13,18 +14,64 @@ inline bool land_walkable([[maybe_unused]] const World& world,int x,int y) noexc
 #endif
     return true;
 }
+// Borrow the existing footprint during a tick, restoring the prior context
+// on every return. No extra resident history, saved pointer or mutable map.
+struct SanctuaryMovementScope {
+    World& world;
+    const founder_policy::Sanctuary* previous;
+    SanctuaryMovementScope(World& w,const founder_policy::Sanctuary* s) noexcept
+        :world(w),previous(w.movement_sanctuary) {
+        if(s)world.movement_sanctuary=s;
+    }
+    ~SanctuaryMovementScope(){world.movement_sanctuary=previous;}
+    SanctuaryMovementScope(const SanctuaryMovementScope&)=delete;
+    SanctuaryMovementScope& operator=(const SanctuaryMovementScope&)=delete;
+};
+inline bool sanctuary_step_allowed(const World& w,int from_x,int from_y,
+                                   int to_x,int to_y) noexcept {
+    const auto* s=w.movement_sanctuary;
+    if(!s)return true;
+    const auto inside=[&](int x,int y) noexcept {
+        return x>=0&&x<width&&y>=0&&y<height&&
+            founder_policy::contains(*s,static_cast<std::uint16_t>(x),
+                                        static_cast<std::uint16_t>(y));
+    };
+    return !inside(to_x,to_y)||inside(from_x,from_y);
+}
 // Bounded deterministic land pathfinding. It can detour around rivers and
 // lakes without ever occupying water; boat/swim transit remains a separate
 // fatigue-aware travel contract. The per-World scratch is not checkpoint data.
+inline bool transport_dependent(const World& world,Citizen& dependent,
+                                const Citizen& caregiver) noexcept {
+    // Care transport is a movement operation too; it must obey the same
+    // one-way sanctuary boundary as walking and pathfinding.
+    if(!land_walkable(world,caregiver.x,caregiver.y)||
+       !sanctuary_step_allowed(world,dependent.x,dependent.y,
+                               caregiver.x,caregiver.y))return false;
+    dependent.x=caregiver.x;
+    dependent.y=caregiver.y;
+    dependent.action=Action::move;
+    return true;
+}
 inline bool move_toward(const World& world,Citizen& citizen,int target_x,int target_y) noexcept {
     if(!land_walkable(world,citizen.x,citizen.y)||
-       !land_walkable(world,target_x,target_y))return false;
+       !land_walkable(world,target_x,target_y)||
+       !sanctuary_step_allowed(world,citizen.x,citizen.y,target_x,target_y))return false;
     const int start_x=citizen.x,start_y=citizen.y;
     const auto start=static_cast<std::uint16_t>(start_y*width+start_x);
     const auto goal=static_cast<std::uint16_t>(target_y*width+target_x);
     if(start==goal)return false;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
     if(world.surface_rules!=0){
+    // A legal adjacent destination is the unique length-one shortest path.
+    // The admission checks above already verified both endpoints and Eden.
+    // Skip BFS and scratch writes without changing any selected step.
+    if(std::abs(start_x-target_x)+std::abs(start_y-target_y)==1){
+        citizen.x=static_cast<std::uint16_t>(target_x);
+        citizen.y=static_cast<std::uint16_t>(target_y);
+        citizen.action=Action::move;
+        return true;
+    }
     constexpr int radius=12;
     constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
     auto& queue=world.surface_queue;
@@ -46,7 +93,7 @@ inline bool move_toward(const World& world,Citizen& citizen,int target_x,int tar
            (cy>start_y?cy-start_y:start_y-cy)>=radius)continue;
         for(unsigned direction=0;direction<4;++direction) {
             const int nx=cx+dx[direction],ny=cy+dy[direction];
-            if(!land_walkable(world,nx,ny))continue;
+            if(!land_walkable(world,nx,ny)||!sanctuary_step_allowed(world,cx,cy,nx,ny))continue;
             const auto next=static_cast<std::uint16_t>(ny*width+nx);
             if(visited[next])continue;
             visited[next]=static_cast<std::uint8_t>((direction^1u)+1u);
@@ -85,7 +132,8 @@ inline bool move_toward(const World& world,Citizen& citizen,int target_x,int tar
     if(start_x!=target_x)next_x+=start_x<target_x?1:-1;
     else if(start_y!=target_y)next_y+=start_y<target_y?1:-1;
     else return false;
-    if(!land_walkable(world,next_x,next_y))return false;
+    if(!land_walkable(world,next_x,next_y)||
+       !sanctuary_step_allowed(world,start_x,start_y,next_x,next_y))return false;
     citizen.x=static_cast<std::uint16_t>(next_x);
     citizen.y=static_cast<std::uint16_t>(next_y);
     citizen.action=Action::move;

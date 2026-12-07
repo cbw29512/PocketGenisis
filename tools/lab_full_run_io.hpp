@@ -1,6 +1,6 @@
 #pragma once
 #include "lab_full_profile.hpp"
-#include "../storage/lab_full_host_checkpoint.hpp"
+#include "../storage/lab_full_host_archive_checkpoint.hpp"
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
@@ -109,22 +109,112 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
     std::ostringstream out;
     out<<"schema=1\nrequested_seed="<<seed<<"\naccepted_seed="<<accepted
        <<"\ncadence="<<cadence<<"\nsource_revision="<<source_revision()
-       <<"\nprofile_identity="<<storage::lab_full_checkpoint::profile_identity()
+       <<"\nprofile_identity="<<storage::lab_full_archive_checkpoint::profile_identity()
        <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
        <<"\nticks_per_year="<<ticks_per_year<<"\nmap_width="<<width<<"\nmap_height="<<height
-       <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n";
+       <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n"
+       <<"disease_roll_evidence_version=2\n";
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    out<<"work_accident_version="<<work_accident::version<<"\n";
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    namespace c=local_conflict::runtime;
+    out<<"conflict_observation_version="<<local_conflict::observation::version<<"\n";
+    out<<"conflict_runtime_version="<<c::version<<"\nconflict_interval="<<c::interval
+       <<"\nconflict_gate_faces="<<c::rules.decisions.winning_faces
+       <<"\nconflict_escalation_faces="<<c::rules.escalation_faces
+       <<"\nconflict_max_damage="<<c::rules.maximum_damage<<"\n";
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+    out<<"predator_runtime_version="<<hazards::runtime::version<<"\n";
+#endif
+#ifdef PG_LAB_SANCTUARY_RESOURCE_FIX
+    out<<"sanctuary_resource_rules_version="<<sanctuary_resource_rules_version<<"\n";
+#endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    out<<"family_policy_version="<<family_rules::version
+       <<"\nfamily_window_pulses="<<family_rules::opportunity_pulses
+       <<"\nfamily_pulse_ticks="<<annual_family::interval
+       <<"\nfamily_dice_faces="<<family_rules::dice_faces
+       <<"\nfamily_meeting_radius="<<family_rules::meeting_radius
+       <<"\nfamily_search_radius="<<family_rules::search_radius
+       <<"\nfamily_resource_radius="<<family_rules::resource_radius
+       <<"\nfamily_minimum_health="<<family_rules::minimum_health
+       <<"\nfamily_maximum_need="<<family_rules::maximum_need
+       <<"\nfamily_maximum_fatigue="<<family_rules::maximum_fatigue
+       <<"\nfamily_minimum_stock="<<family_rules::minimum_stock
+       <<"\nfamily_minimum_carried="<<family_rules::minimum_carried
+       <<"\nfamily_minimum_drive_percent="<<family_rules::minimum_drive_chance
+       <<"\nfamily_drive_span_percent="<<family_rules::drive_chance_span<<"\n";
+#endif
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+    out<<"personality_law_version="<<personality_development::version
+       <<"\nparenthood_policy_version="<<personality_development::parenthood::version<<"\n";
+#endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    out<<"genesis_policy_version="<<garden::population_rules_version
+       <<"\ngenesis_cohort_size="<<genesis_cohort_size<<"\ngenesis_initial_age="<<genesis_initial_age<<"\n";
+#endif
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    out<<"career_work_time_version="<<career::work_time::version<<"\n";
+#endif
+    #ifdef PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT
+    out<<"disease_introduction_version="<<disease_introduction::version
+       <<"\ndisease_introduction_winning_faces="<<disease_introduction::winning_faces
+       <<"\ndisease_introduction_total_faces="<<disease_introduction::faces
+       <<"\ndisease_introduction_interval="<<disease_introduction::interval<<"\n";
+    #endif
     return out.str();
 }
 inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
     const auto m=read_meta(path);
     if(field(m,"schema")!=1||field(m,"requested_seed")!=seed||field(m,"accepted_seed")!=accepted||
        field(m,"cadence")!=cadence||m.at("source_revision")!=source_revision()||
-       field(m,"profile_identity")!=storage::lab_full_checkpoint::profile_identity()||
+       field(m,"profile_identity")!=storage::lab_full_archive_checkpoint::profile_identity()||
        field(m,"ticks_per_year")!=ticks_per_year||field(m,"map_width")!=width||field(m,"map_height")!=height||
        field(m,"active_capacity")!=descendant_capacity||field(m,"history_capacity")!=history_capacity)
         throw std::runtime_error("run metadata does not match seed, cadence or compiled profile");
+    #ifdef PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT
+    if(field(m,"disease_introduction_version")!=disease_introduction::version||
+       field(m,"disease_introduction_winning_faces")!=disease_introduction::winning_faces||
+       field(m,"disease_introduction_total_faces")!=disease_introduction::faces||
+       field(m,"disease_introduction_interval")!=disease_introduction::interval)
+        throw std::runtime_error("disease introduction policy mismatch");
+    #endif
     const auto laws=world_step::persistable_laws(cadence);
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    if(field(m,"career_work_time_version")!=career::work_time::version)
+        throw std::runtime_error("career work time policy mismatch");
+#endif
+#ifdef PG_LAB_SANCTUARY_RESOURCE_FIX
+    if(field(m,"sanctuary_resource_rules_version")!=sanctuary_resource_rules_version)
+        throw std::runtime_error("sanctuary resource rules mismatch");
+#endif
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+    if(field(m,"predator_runtime_version")!=hazards::runtime::version)
+        throw std::runtime_error("predator runtime policy mismatch");
+#endif
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    if(field(m,"work_accident_version")!=work_accident::version)
+        throw std::runtime_error("work accident policy mismatch");
+#endif
+#ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+    namespace c=local_conflict::runtime;
+    if(field(m,"conflict_observation_version")!=local_conflict::observation::version||
+       field(m,"conflict_runtime_version")!=c::version||field(m,"conflict_interval")!=c::interval||
+       field(m,"conflict_gate_faces")!=c::rules.decisions.winning_faces||
+       field(m,"conflict_escalation_faces")!=c::rules.escalation_faces||
+       field(m,"conflict_max_damage")!=c::rules.maximum_damage)
+        throw std::runtime_error("conflict runtime policy mismatch");
+#endif
+    if(field(m,"disease_roll_evidence_version")!=2)
+        throw std::runtime_error("disease roll evidence schema mismatch");
     if(field(m,"rules_id")!=laws.id||field(m,"mechanic_bits")!=laws.mechanic_bits)
         throw std::runtime_error("run rules identity mismatch");
+#ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+    if(field(m,"personality_law_version")!=personality_development::version||
+       field(m,"parenthood_policy_version")!=personality_development::parenthood::version)
+        throw std::runtime_error("personality run policy mismatch");
+#endif
 }
 }

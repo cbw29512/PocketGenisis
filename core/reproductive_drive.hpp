@@ -1,6 +1,9 @@
 #pragma once
 #include "population.hpp"
 #include "spatial_lookup.hpp"
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#include "family_eligibility.hpp"
+#endif
 
 namespace genesis::reproductive_drive {
 // This is motivation, not a global population target or birth quota.
@@ -8,6 +11,9 @@ namespace genesis::reproductive_drive {
 inline constexpr unsigned radius=2,minimum_stock=12;
 inline constexpr unsigned sparse_max=2,crowded_min=6;
 inline bool viable(const World& w,const Citizen& c) noexcept {
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    if(c.id>=3)return family_rules::eligibility(w,c)==family_rules::Rejection::none;
+#endif
     if(life_stage(c,w.tick)!=LifeStage::adult||c.health<50||
        c.hunger>24||c.thirst>24||c.x>=width||c.y>=height) return false;
 #ifdef PG_FATIGUE_PROBE
@@ -37,8 +43,12 @@ inline void advance(World& w) noexcept {
     local.sort();
     const auto apply=[&](Citizen& c) noexcept {
         const auto adult=life_stage(c,w.tick)==LifeStage::adult;
+        // Non-adults always reset; unsuitable adults always lose eight
+        // points. Neither result depends on neighborhood density.
+        if(!adult){update(c,false,false,0);return;}
+        if(!viable(w,c)){update(c,true,false,0);return;}
         const auto nearby=local.nearby(c,radius);
-        update(c,adult,viable(w,c),nearby?nearby-1:0);
+        update(c,true,true,nearby?nearby-1:0);
     };
     for(auto& c:w.founders) apply(c);
     for(std::size_t i=0;i<w.descendant_count;++i) apply(w.descendants[i]);
@@ -47,7 +57,11 @@ inline unsigned chance(const Citizen& a,const Citizen& b) noexcept {
     // Bounded 5..45 percent; midpoint is the old 25% opportunity.
     // Pair selection, gestation and resource checks remain authoritative.
     const auto mean=(unsigned(a.reproductive_drive)+b.reproductive_drive)/2;
+ #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    return family_rules::minimum_drive_chance+family_rules::drive_chance_span*std::min(100u,mean)/100;
+#else
     return 5+40*std::min(100u,mean)/100;
+#endif
 }
 inline void conceived(Citizen& c) noexcept {
     c.reproductive_drive=static_cast<std::uint8_t>(

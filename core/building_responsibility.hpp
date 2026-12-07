@@ -1,5 +1,9 @@
 #pragma once
 #include "shelter_condition.hpp"
+#include "career_role_registry.hpp"
+#ifdef PG_LAB_CAREER_EVIDENCE
+#include "career_position_evidence.hpp"
+#endif
 
 namespace genesis::infrastructure {
 // Responsibility is not ownership or a full-time labor reservation.
@@ -50,7 +54,26 @@ inline void reconcile_roles(const World& w,const discovery::State& knowledge,
             if(d<=8)role.last_near=w.tick;
             release=d>8&&w.tick>=role.last_near&&w.tick-role.last_near>=absence_grace;
         }
-        if(release){role.manager=0;role.since=0;role.last_near=0;++role.vacancies;}
+        if(release){
+#ifdef PG_LAB_CAREER_EVIDENCE
+            // Classify only when a position actually releases. No additional
+            // population scans during ordinary retained employment.
+            using E=career::position::Event;
+            auto reason=E::qualification_lost;
+            const auto* worker=live_citizen(w,role.manager);
+            if(!worker||!worker->health){
+                reason=E::worker_missing;
+                for(std::size_t i=0;i<w.archive_count;++i)
+                    if(w.archive[i].citizen.id==role.manager){reason=E::death;break;}
+            }else if(!conditions[k].remaining)reason=E::ruin;
+            else if(manager_eligible(w,knowledge,sites,conditions,k,role.manager))
+                reason=E::absence;
+            career::position::record({w.tick,role.manager,sites.sites[k].started,
+                role.since,role.assignments,role.vacancies+1,k,
+                unsigned(career::registry::Role::shelter_maintainer),reason});
+#endif
+            role.manager=0;role.since=0;role.last_near=0;++role.vacancies;
+        }
     }
 }
 // Only called after actual successful repair. A helper does not displace
@@ -65,7 +88,20 @@ inline bool accept_responsibility(const World& w,const discovery::State& knowled
        construction::location(worker)!=sites.sites[k].tile||
        !manager_eligible(w,knowledge,sites,conditions,k,worker.id))return false;
     for(const auto& role:roles)if(role.manager==worker.id)return false;
-    auto& role=roles[k];role.manager=worker.id;role.since=w.tick;role.last_near=w.tick;++role.assignments;
-    return true;
+    auto& role=roles[k];
+    const auto assign=[&]() noexcept {
+        role.manager=worker.id;role.since=w.tick;role.last_near=w.tick;++role.assignments;
+#ifdef PG_LAB_CAREER_EVIDENCE
+        career::position::record({w.tick,worker.id,sites.sites[k].started,
+            role.since,role.assignments,role.vacancies,k,
+            unsigned(career::registry::Role::shelter_maintainer),career::position::Event::appointed});
+#endif
+        return true;
+    };
+    // Legacy founder service retains its existing semantics. All actual
+    // mortal shelter appointments now use the shared employment boundary.
+    // No extra persisted state or RNG: the same manager record owns the role.
+    if(worker.id<3)return assign();
+    return career::registry::admit_shelter_maintainer(worker,w.tick,assign);
 }
 }

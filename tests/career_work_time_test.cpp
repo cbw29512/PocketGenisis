@@ -1,0 +1,43 @@
+#define PG_LAB_CAREER_TIME_EXPERIMENT
+#include "../tools/lab_full_profile.hpp"
+#include "../core/integrated_profile.hpp"
+#include "../core/cooking.hpp"
+#include "../storage/lab_world_component.hpp"
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+using namespace genesis;
+static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+int main(){
+    try{
+        auto w=std::make_unique<World>();initialize(*w,42);
+        auto knowledge=std::make_unique<discovery::State>();
+        w->tick=20*ticks_per_year;w->descendant_count=1;w->next_citizen_id=4;
+        auto& c=w->descendants[0];c.id=3;c.birth_tick=1;c.parent1=1;c.parent2=2;
+        c.x=10;c.y=10;c.personality.fill(50);
+        construction::State sites{};storage::State reserve{};
+        const auto tile=construction::location(c);
+        sites.sites[construction::store].stage=construction::Stage::complete;
+        sites.sites[construction::store].tile=tile;
+        w->tiles[tile].food=50;
+        auto* holder=discovery::insert_holder(*knowledge,c.id);
+        check(holder!=nullptr,"holder");holder->community=0;
+        knowledge->community_count=1;knowledge->communities[0].id=7;
+        auto& tech=knowledge->communities[0].annual[discovery::food_storage];
+        reserve.target=10;reserve.refilling=true;
+        check(!storage::deposit(*w,sites,reserve,c,knowledge.get())&&!c.career_time.last_tick,"blocked work earns nothing");
+        tech.level=1;
+        check(storage::deposit(*w,sites,reserve,c,knowledge.get())&&c.career_time.ticks[3]==1&&
+              c.career_time.last_tick==w->tick&&w->tiles[tile].food==49,"actual paid storage tick");
+        check(!storage::deposit(*w,sites,reserve,c,knowledge.get())&&c.career_time.ticks[3]==1&&
+              w->tiles[tile].food==49,"duplicate rejected before resource mutation");
+        ++w->tick;
+        check(storage::deposit(*w,sites,reserve,c,knowledge.get())&&c.career_time.ticks[3]==2&&
+              valid_career_time(c,w->tick),"next real work tick");
+        auto b=c.career_time;
+        b.ticks[0]=UINT64_MAX;
+        check(!career::work_time::valid(b,c.id,c.birth_tick,0,ticks_per_year,w->tick),"impossible cumulative time");
+        check(!career::work_time::valid(c.career_time,1,0,0,ticks_per_year,w->tick),"founder excluded");
+        std::cout<<"PASS paid work time, no duplicate credit, and chronology\n";return 0;
+    }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
+}

@@ -1,0 +1,122 @@
+name: Mortality attribution
+on:
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'tests/mortality_attribution_test.cpp'
+      - 'tests/wildlife_fatality_owner_test.cpp'
+      - 'tests/shared_hazard_attribution_test.cpp'
+      - 'tests/local_conflict_test.cpp'
+      - 'tests/local_conflict_pairs_test.cpp'
+      - 'tests/local_conflict_execution_test.cpp'
+      - 'tests/local_conflict_exchange_test.cpp'
+      - 'tests/local_conflict_gate_test.cpp'
+      - 'tests/local_conflict_runtime_test.cpp'
+      - 'tools/lab_conflict_evidence.hpp'
+      - 'tools/lab_conflict_pulse_evidence.hpp'
+      - 'lab/audit_conflict_pulses.py'
+      - 'tools/lab_evidence.hpp'
+      - 'tools/lab_full_run_io.hpp'
+      - 'tools/lab_full_run_segments.hpp'
+      - 'storage/lab_full_checkpoint.hpp'
+      - 'lab/audit_demographic_prefix.py'
+      - 'lab/test_conflict_segment_resume.sh'
+      - 'lab/conflict_replay.py'
+      - 'lab/audit_conflict_prefix.py'
+      - 'lab/test_conflict_replay.py'
+      - 'lab/audit_predator_prefix.py'
+      - 'lab/observatory_evidence.py'
+      - 'tests/work_accident_runtime_test.cpp'
+      - 'core/work_accident_runtime.hpp'
+      - 'core/work_accident_exposure.hpp'
+      - 'tools/lab_work_accident_evidence.hpp'
+      - 'tests/predator_runtime_test.cpp'
+      - 'tools/lab_predator_evidence.hpp'
+      - 'storage/lab_full_history_index.hpp'
+      - 'storage/lab_full_archive_checkpoint_header.hpp'
+      - 'tools/lab_full_statistics_population.hpp'
+      - 'tests/care_selection_parity_test.cpp'
+      - 'tests/spatial_parity_test.cpp'
+      - 'tests/shelter_test.cpp'
+      - 'tests/reproductive_drive_test.cpp'
+      - 'tests/family_stock_access_parity_test.cpp'
+      - 'tests/deprivation_constitution_test.cpp'
+      - 'tests/land_movement_test.cpp'
+      - 'tests/reference_spatial_phases.hpp'
+      - 'tests/natural_balance_mortality_test.cpp'
+      - '.github/workflows/mortality-attribution.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run mortality regression
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/mortality_attribution_test.cpp -o /tmp/pg-attribution
+          /tmp/pg-attribution
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_fatality_owner_test.cpp -o /tmp/pg-wildlife-fatality
+          /tmp/pg-wildlife-fatality
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/shared_hazard_attribution_test.cpp -o /tmp/pg-shared-hazards
+          /tmp/pg-shared-hazards
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_test.cpp -o /tmp/pg-local-conflict
+          /tmp/pg-local-conflict
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_pairs_test.cpp -o /tmp/pg-local-conflict-pairs
+          /tmp/pg-local-conflict-pairs
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_exchange_test.cpp -o /tmp/pg-conflict-exchange
+          /tmp/pg-conflict-exchange
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_gate_test.cpp -o /tmp/pg-conflict-gate
+          /tmp/pg-conflict-gate
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_execution_test.cpp -o /tmp/pg-local-conflict-execution
+          /tmp/pg-local-conflict-execution /tmp/pg-conflict-fixture
+          PG_CONFLICT_FIXTURE=/tmp/pg-conflict-fixture python3 -m unittest discover -s lab -p test_conflict_replay.py
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/work_accident_runtime_test.cpp -o /tmp/pg-work-accident
+          /tmp/pg-work-accident
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/predator_runtime_test.cpp -o /tmp/pg-predator-runtime
+          /tmp/pg-predator-runtime
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/natural_balance_mortality_test.cpp -o /tmp/pg-longevity
+          /tmp/pg-longevity
+      - name: Verify optimized caregiver and disease reference parity
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/care_selection_parity_test.cpp -o /tmp/pg-care-parity
+          /tmp/pg-care-parity
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/spatial_parity_test.cpp -o /tmp/pg-spatial-parity
+          /tmp/pg-spatial-parity
+      - name: Verify shelter and physical movement regressions
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/shelter_test.cpp -o /tmp/pg-shelter
+          /tmp/pg-shelter
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -DPG_PHYSICAL_SURFACE_PROBE -Icore tests/land_movement_test.cpp -o /tmp/pg-movement
+          /tmp/pg-movement
+      - name: Verify reproductive statistical parity
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/reproductive_drive_test.cpp -o /tmp/pg-drive-parity
+          /tmp/pg-drive-parity
+      - name: Verify shared resource and deprivation parity
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/family_stock_access_parity_test.cpp -o /tmp/pg-stock-parity
+          /tmp/pg-stock-parity
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/deprivation_constitution_test.cpp -o /tmp/pg-deprivation
+          /tmp/pg-deprivation
+      - name: Verify isolated live conflict profile and committed restart evidence
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore \
+            -DPG_LAB_FOOD_MOISTURE_EXPERIMENT -DPG_LAB_CAREER_TIME_EXPERIMENT \
+            -DPG_LAB_WORD_KNOWLEDGE_EXPERIMENT -DPG_LAB_SPARSE_RESEARCH_EXPERIMENT \
+            -DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT \
+            -DPG_LAB_HIGHER_FERTILITY_EXPERIMENT -DPG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT \
+            -DPG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT \
+            -DPG_LAB_WILDLIFE_FATALITY_EXPERIMENT -DPG_LAB_SHARED_HAZARD_EXPERIMENT \
+            -DPG_LAB_CONFLICT_RUNTIME_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500 \
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
+            tools/lab_full_engine.cpp -o /tmp/pg-conflict-live
+          bash lab/test_conflict_segment_resume.sh /tmp/pg-conflict-live
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore \
+            -DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT \
+            -DPG_LAB_WILDLIFE_FATALITY_EXPERIMENT -DPG_LAB_SHARED_HAZARD_EXPERIMENT \
+            -DPG_LAB_CONFLICT_RUNTIME_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500 \
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
+            tests/local_conflict_runtime_test.cpp -o /tmp/pg-conflict-runtime
+          /tmp/pg-conflict-runtime /tmp/pg-conflict-runtime-fixture
+          PG_CONFLICT_FIXTURE=/tmp/pg-conflict-runtime-fixture python3 -m unittest discover -s lab -p test_conflict_replay.py

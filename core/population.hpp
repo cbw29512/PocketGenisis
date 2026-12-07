@@ -25,6 +25,14 @@
 #endif
 namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
+    if(!valid_origin(c))return false;
+#ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    if(!valid_career_time(c,c.career_time.last_tick))return false;
+#endif
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+    if(c.last_conception_tick&&(c.id<3||c.last_conception_tick<c.birth_tick||
+       biological_age_years(c,c.last_conception_tick)<18||c.last_conception_tick%600))return false;
+#endif
     if(c.x>=width || c.y>=height || c.hunger>100 || c.thirst>100 || c.health>100 ||
 #ifdef PG_FATIGUE_PROBE
        c.fatigue>100||c.rest_intent>1||
@@ -83,6 +91,14 @@ inline bool valid_agent(const Citizen& c) noexcept {
 #endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+    for(auto trait:c.birth_personality)if(trait>100)return false;
+    if(c.id<3){
+        if(c.personality_sequence||c.personality_tick||c.birth_personality!=std::array<std::uint8_t,6>{})return false;
+    }else if(!c.personality_sequence){
+        if(c.personality_tick||c.birth_personality!=c.personality)return false;
+    }else if(!c.personality_tick||c.personality_tick<c.birth_tick)return false;
+#endif
     return static_cast<unsigned>(c.purpose)<=static_cast<unsigned>(Purpose::inventor);
 }
 inline bool valid_pair(std::uint64_t a,std::uint64_t b) noexcept {
@@ -126,6 +142,9 @@ inline bool valid_gestations(const World& w) noexcept {
     std::uint64_t previous_due=0;
     for(std::size_t i=0;i<w.pregnancy_count;++i) {
         const auto& p=w.pregnancies[i];
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        if(p.parent1==1)return false;
+#endif
 #ifdef PG_REALISTIC_GESTATION_PROBE
         // A calibrated pregnancy has a real, reconstructible conception tick.
         if(p.due_tick<gestation_ticks||(p.due_tick-gestation_ticks)%600)return false;
@@ -155,7 +174,13 @@ inline bool valid_population(const World& w) noexcept {
     std::array<std::uint16_t,history_capacity> index{};
     auto identity=[&](const Citizen& c,std::uint16_t entry) {
         if(c.id<3||c.id>=w.next_citizen_id||!valid_pair(c.parent1,c.parent2)||
-           c.parent2>=c.id||c.birth_tick==0||c.birth_tick>w.tick||
+           c.parent2>=c.id||!valid_arrival(c,w.tick)||
+#ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
+           c.last_conception_tick>w.tick||
+#endif
+#ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+           c.personality_tick>w.tick||
+#endif
            c.lifespan_years<60||c.lifespan_years>80||!valid_agent(c)) return false;
         auto& slot=index[static_cast<std::size_t>(c.id-3)];
         if(slot) return false;
@@ -205,6 +230,6 @@ inline bool valid_population(const World& w) noexcept {
         if(!valid_genealogy(w.descendants[i],w.tick,w.next_citizen_id,lookup)) return false;
     for(std::size_t i=0;i<w.archive_count;++i)
         if(!valid_genealogy(w.archive[i].citizen,w.archive[i].death_tick,w.next_citizen_id,lookup)) return false;
-    return valid_gestations(w);
+    return valid_gestations(w)&&valid_genesis_chronology(w.next_citizen_id,lookup);
 }
 } // namespace genesis

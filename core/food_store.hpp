@@ -1,5 +1,10 @@
 #pragma once
 #include "food_store_state.hpp"
+#include "career_role_registry.hpp"
+#ifdef PG_LAB_CAREER_EVIDENCE
+#include "food_work_evidence.hpp"
+#include "technology_effects.hpp"
+#endif
 
 namespace genesis::storage {
 #if defined(PG_STORE_USE_PROBE) && !defined(PG_FOOD_BATCH_PROBE)
@@ -38,24 +43,59 @@ inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& 
         fire.stage==construction::Stage::complete&&fire.tile<w.tiles.size()&&
         std::abs(int(c.x)-int(fire.tile%width))+std::abs(int(c.y)-int(fire.tile/width))<=1&&
         w.tiles[fire.tile].wood&&batches::room_in_time(w.tick,batches::drying_time+batches::dried_life);
-    if(dry){
-        --w.tiles[fire.tile].wood;++s.drying_fuel;
-        s.drying_ready=w.tick+batches::drying_time;
-    }else
 #else
-    (void)knowledge;
+    constexpr bool dry=false;
 #endif
-    {
+    const auto apply=[&]() noexcept {
+#ifdef PG_LAB_CAREER_EVIDENCE
+        const auto source=construction::location(c);
+        const auto workplace=dry?sites.sites[construction::campfire].tile:sites.sites[construction::store].tile;
+        const auto stocks=[&]() noexcept -> food_work::Stocks {
+            return {w.tiles[source].food,s.balance,pending(s),dry?w.tiles[workplace].wood:0u,0};
+        };
+        const auto before=stocks();
+#endif
+#ifdef PG_FOOD_DRYING_PROBE
+        if(dry){
+            --w.tiles[fire.tile].wood;++s.drying_fuel;
+            s.drying_ready=w.tick+batches::drying_time;
+        }else
+#endif
+        {
 #ifdef PG_FOOD_BATCH_PROBE
-        if(!batches::add(s.lots,w.tick+batches::fresh_life))return false;
+            if(!batches::add(s.lots,w.tick+batches::fresh_life))return false;
 #endif
-        ++s.balance;
-    }
-    --w.tiles[construction::location(c)].food;++s.deposited;
+            ++s.balance;
+        }
+        --w.tiles[construction::location(c)].food;++s.deposited;
 #ifdef PG_RESERVE_GOAL_PROBE
-    s.refilling=goal::refill(s.refilling,s.balance,s.target);
+        s.refilling=goal::refill(s.refilling,s.balance,s.target);
 #endif
-    return true;
+#ifdef PG_LAB_CAREER_EVIDENCE
+#ifdef PG_D1000_RESEARCH_PROBE
+        const auto retained=technology_effects::retained(*knowledge,c,
+#ifdef PG_FOOD_DRYING_PROBE
+            dry?discovery::heat_drying:
+#endif
+            discovery::food_storage);
+        const auto community=retained.community;
+        const auto level=retained.level;
+#else
+        constexpr unsigned community=0,level=0;
+#endif
+        food_work::record({w.tick,c.id,0,community,level,source,workplace,
+            c.id>=3?unsigned(dry?career::registry::Role::food_preserver:career::registry::Role::storekeeper):0u,
+            dry?food_work::Task::start_drying:food_work::Task::deposit,before,stocks()});
+#endif
+        return true;
+    };
+#ifdef PG_D1000_RESEARCH_PROBE
+    if(c.id>=3)return career::registry::admit_paid_task(
+        dry?career::registry::Role::food_preserver:career::registry::Role::storekeeper,c,w.tick,apply);
+#else
+    (void)dry;(void)knowledge;
+#endif
+    return apply();
 }
 struct ReserveFood {
     const construction::State& sites;
@@ -101,9 +141,10 @@ struct ReserveWork {
     const construction::State& sites;
     const State& reserve;
     std::uint64_t cadence;
+    const founder_policy::Sanctuary* sanctuary{};
     bool operator()(const World& w,const Citizen& c) const noexcept {
-        if(construction::ReserveWork{research,sites,cadence}(w,c)) return true;
-        if(discovery::economy_paused(research)||construction::active(sites)>=0) return false;
+        if(construction::ReserveWork{research,sites,cadence,sanctuary}(w,c)) return true;
+        if(discovery::economy_paused(research,&w,sanctuary)||construction::active(sites)>=0) return false;
         return can_deposit(w,sites,reserve,c)
 #ifdef PG_D1000_RESEARCH_PROBE
             &&discovery::actor_knows(research,c,discovery::food_storage)

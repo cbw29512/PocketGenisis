@@ -1,3 +1,6 @@
+#define PG_LAB_HARVEST_EVIDENCE
+#define PG_WILDLIFE_CAUSE_EVIDENCE
+#define PG_LAB_RAW_HIDE_EXPERIMENT
 #define PG_HOUSING_PROBE
 #define PG_AGRICULTURE_PROBE
 #define PG_IRRIGATION_PROBE
@@ -12,8 +15,15 @@ using namespace genesis;
 namespace build=genesis::construction;
 namespace herd=genesis::livestock;
 static void check(bool ok,const char* why){if(!ok) throw std::runtime_error(why);}
+
+static harvest::Receipt last_harvest{};
+static unsigned harvest_count=0;
+static void capture_harvest(void*,const harvest::Receipt& r) noexcept {
+    last_harvest=r;++harvest_count;
+}
 int main(){
     try {
+        harvest::sink=capture_harvest;
         auto w=std::unique_ptr<World>(new World);auto wild=std::unique_ptr<wildlife::Wildlife>(new wildlife::Wildlife{});
         initialize(*w,42);
         discovery::State knowledge{};build::State sites{};herd::State animals{};
@@ -48,6 +58,7 @@ int main(){
               source.count[wildlife::cattle]==0&&herd::population(animals)==2,"conserved wild capture");
         w->tiles[build::location(a)].food=w->tiles[build::location(a)].water=herd::supply_reserve;
         check(herd::work(*w,knowledge,sites,*wild,animals,a)==herd::Task::none,"no free animals");
+        check(harvest_count==0,"capture or failed work produced a carcass receipt");
         w->tick=600;herd::pulse(*w,sites,animals);
         check(animals.groups[0].count==3&&stock.food==47&&stock.water==47&&herd::valid(animals),"resource limited birth");
         herd::pulse(*w,sites,animals);check(stock.food==47,"no duplicate pulse");
@@ -56,7 +67,17 @@ int main(){
         --a.x;
         check(herd::work(*w,knowledge,sites,*wild,animals,a)==herd::Task::harvest&&
               animals.groups[0].count==3&&wild->tiles[origin].meat==8&&herd::valid(animals),"real meat and breeding floor");
+        check(harvest_count==1&&last_harvest.source==harvest::Source::managed&&
+              last_harvest.species==wildlife::cattle&&last_harvest.actor==a.id&&
+              last_harvest.tick==w->tick&&last_harvest.tile==origin&&
+              last_harvest.animals_before==4&&last_harvest.animals_after==3&&
+              last_harvest.meat_added==8,"managed harvest receipt did not match stock transaction");
         check(herd::work(*w,knowledge,sites,*wild,animals,a)==herd::Task::none,"preserve breeding group");
+        check(harvest_count==1,"failed harvest duplicated receipt");
+        check(wild->raw_hides.produced==3&&hides::balance(wild->raw_hides)==3,
+              "managed hides did not match one cattle harvest");
+        check(hides::valid(wild->raw_hides,w->tick),"managed raw hide ledger invalid");
+        harvest::sink=nullptr;
         a.hunger=24;wildlife::Totals meals{};wildlife::hunt(a,wild->tiles[origin],w->tick,meals,true);
         check(a.hunger==12&&meals.meals==1&&wild->tiles[origin].meat==7,"existing meat consumption");
         stock.food=0;w->tick=1260;herd::pulse(*w,sites,animals);

@@ -6,6 +6,9 @@
 #ifdef PG_AGE_NUTRITION_PROBE
 #include "age_nutrition.hpp"
 #endif
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+#include "thermal_context.hpp"
+#endif
 #include <algorithm>
 #include <cstdlib>
 #if defined(PG_FAMILY_PROVISIONING_PROBE) && !(defined(PG_INFANT_CARE_PROBE) && defined(PG_CARE_TRIAGE_PROBE))
@@ -25,6 +28,14 @@ inline void accrue_needs(Citizen& c,std::uint64_t tick) noexcept {
 #else
     (void)tick;
     accrue_needs(c);
+#endif
+}
+// Authoritative world-aware path shared by independently acting Pixels and
+// dependent preparation. The legacy primitive remains available for tests.
+inline void accrue_needs(World& w,Citizen& c) noexcept {
+    accrue_needs(c,w.tick);
+#ifdef PG_LAB_THERMAL_EXPERIMENT
+    thermal::accrue_needs(w,c);
 #endif
 }
 inline bool urgent_need(const Citizen& c) noexcept {
@@ -128,24 +139,27 @@ inline bool care_window(const Citizen& adult,const Citizen& child,unsigned upcom
 // Temporary local care, never a change to biological genealogy.
 inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
                                         int radius,const CareRequests* requests=nullptr,bool protect=false) noexcept {
-    auto eligible=[&](const Citizen& c) {
+    auto eligible=[&](const Citizen& c,std::size_t slot) {
         return !founder_policy::protected_citizen(c,w.tick,protect)&&life_stage(c,w.tick)>=LifeStage::adult&&c.health>=50&&c.personality[2]>=50&&
 #ifdef PG_CARE_TRIAGE_PROBE
                care_window(c,child,1)&&
 #else
                c.hunger<11&&c.thirst<11&&
 #endif
-               (!requests||!(*requests)[live_slot(w,c.id)]);
+               (!requests||!(*requests)[slot]);
     };
-    if(const auto* guardian=live_citizen(w,child.guardian_id)) {
-        if(eligible(*guardian)&&distance_between(*guardian,child)<=radius) return guardian;
+    const auto guardian_slot=live_slot(w,child.guardian_id);
+    if(guardian_slot<live_capacity) {
+        const auto& guardian=guardian_slot<2?w.founders[guardian_slot]:w.descendants[guardian_slot-2];
+        if(distance_between(guardian,child)<=radius&&eligible(guardian,guardian_slot)) return &guardian;
     }
     const Citizen* best=nullptr;
     int best_distance=radius+1;
-    auto consider=[&](const Citizen& c) {
-        if(!eligible(c)) return;
+    auto consider=[&](const Citizen& c,std::size_t slot) {
+        // Reject distant candidates before any age/eligibility work.
+        // Slots are stable during this phase, so no repeated ID search.
         const int distance=distance_between(c,child);
-        if(distance>radius) return;
+        if(distance>radius||!eligible(c,slot)) return;
         // Nearest available adult; stable compassion and ID tie breakers.
         if(!best||distance<best_distance||(distance==best_distance&&
            (c.personality[2]>best->personality[2]||
@@ -153,11 +167,12 @@ inline const Citizen* local_orphan_carer(const World& w,const Citizen& child,
             best=&c;best_distance=distance;
         }
     };
-    for(const auto& c:w.founders) consider(c);
-    for(std::size_t i=0;i<w.descendant_count;++i) consider(w.descendants[i]);
+    for(std::size_t i=0;i<w.founders.size();++i) consider(w.founders[i],i);
+    for(std::size_t i=0;i<w.descendant_count;++i) consider(w.descendants[i],i+2);
     return best;
 }
-inline CareRequests prepare_care(World& w,bool protect=false) noexcept {
+inline CareRequests prepare_care(World& w,bool protect=false,
+                                 const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     CareRequests requests{};
 #ifdef PG_INFANT_CARE_PROBE
     // Accrue exactly once, then rank dependents by low health and severe need.
@@ -166,6 +181,10 @@ inline CareRequests prepare_care(World& w,bool protect=false) noexcept {
     std::size_t count=0;
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
+        if(founder_policy::protects_sanctuary_needs(w,c,sanctuary)) {
+            founder_policy::apply_sanctuary_abundance(c);
+            continue;
+        }
         if(founder_policy::protected_child(c,w.tick)&&protect)continue;
         const auto stage=life_stage(c,w.tick);
 #ifdef PG_FAMILY_PROVISIONING_PROBE
@@ -173,7 +192,7 @@ inline CareRequests prepare_care(World& w,bool protect=false) noexcept {
 #else
         if(stage!=LifeStage::infant)continue;
 #endif
-        accrue_needs(c,w.tick);
+        accrue_needs(w,c);
 #ifdef PG_FAMILY_PROVISIONING_PROBE
         // Mobile children can forage independently unless severely deprived.
         if(stage==LifeStage::child&&std::max(c.hunger,c.thirst)<72)continue;
@@ -210,9 +229,13 @@ inline CareRequests prepare_care(World& w,bool protect=false) noexcept {
 #else
     for(std::size_t i=0;i<w.descendant_count;++i) {
         auto& c=w.descendants[i];
+        if(founder_policy::protects_sanctuary_needs(w,c,sanctuary)) {
+            founder_policy::apply_sanctuary_abundance(c);
+            continue;
+        }
         if(founder_policy::protected_child(c,w.tick)&&protect)continue;
         if(life_stage(c,w.tick)!=LifeStage::infant) continue;
-        accrue_needs(c,w.tick);
+        accrue_needs(w,c);
         if(!urgent_need(c)) continue;
         for(auto id:{c.parent1,c.parent2}) {
             const auto* p=live_citizen(w,id);

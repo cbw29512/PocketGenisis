@@ -1,0 +1,183 @@
+{
+  "schema": 1,
+  "kind": "military_role_design",
+  "notes": "Abstract fictional roles, no runtime unlocks or physical fabrication instructions. Rank is separate from role. Only actual qualified personnel and unique operational assets contribute. Every assignment pays actual civilian labor and supply costs.",
+  "roles": [
+    {
+      "id": "warrior",
+      "name": "Warrior / militia",
+      "requires": [
+        "military_equipment"
+      ],
+      "assets": [
+        "usable_equipment"
+      ],
+      "benefit": "Basic eligible military capacity",
+      "penalty": "Civilian work time, training, rations, equipment wear",
+      "status": "planned",
+      "rank_system": "regulated_service",
+      "labor": "exclusive_duty_allocation"
+    },
+    {
+      "id": "infantry",
+      "name": "Infantry",
+      "requires": [
+        "military_drill",
+        "military_equipment",
+        "military_supply"
+      ],
+      "assets": [
+        "usable_equipment"
+      ],
+      "benefit": "Trained, supplied foot-soldier capacity",
+      "penalty": "Civilian labor, food, water, training and upkeep",
+      "status": "planned",
+      "rank_system": "regulated_service",
+      "labor": "exclusive_duty_allocation"
+    },
+    {
+      "id": "armored_infantry",
+      "name": "Armored infantry",
+      "requires": [
+        "military_drill",
+        "protective_armor",
+        "military_equipment",
+        "military_supply"
+      ],
+      "assets": [
+        "usable_equipment",
+        "usable_armor"
+      ],
+      "benefit": "Protection during aggregate conflict",
+      "penalty": "Armor materials, labor, wear, fatigue and heat burden",
+      "status": "planned",
+      "rank_system": "regulated_service",
+      "labor": "exclusive_duty_allocation"
+    },
+    {
+      "id": "cavalry",
+      "name": "Cavalry",
+      "requires": [
+        "mounted_service",
+        "military_equipment",
+        "military_supply"
+      ],
+      "assets": [
+        "usable_equipment",
+        "suitable_trained_mount"
+      ],
+      "benefit": "Operational mounted capacity",
+      "penalty": "Mount feed, water, care, rider labor, equipment upkeep",
+      "status": "planned",
+      "rank_system": "regulated_service",
+      "labor": "exclusive_duty_allocation"
+    },
+    {
+      "id": "armored_knight",
+      "name": "Armored knight",
+      "requires": [
+        "mounted_service",
+        "metal_armor",
+        "military_equipment",
+        "military_supply"
+      ],
+      "assets": [
+        "usable_equipment",
+        "usable_armor",
+        "suitable_trained_mount"
+      ],
+      "benefit": "Combined actual mounted and protected capacity",
+      "penalty": "Metal and armor production, rider training, mount upkeep, fatigue",
+      "status": "planned",
+      "rank_system": "regulated_service",
+      "labor": "exclusive_duty_allocation"
+    },
+    {
+      "id": "industrial_infantry",
+      "name": "Industrial infantry",
+      "requires": [
+        "military_drill",
+        "industrial_military_equipment",
+        "military_supply"
+      ],
+      "assets": [
+        "usable_industrial_equipment",
+        "consumable_supply"
+      ],
+      "benefit": "Operational industrial-grade equipment capability",
+      "penalty": "Industrial manufacture, consumable supply, maintenance and labor",
+      "status": "planned",
+      "rank_system": "regulated_service",
+      "labor": "exclusive_duty_allocation"
+    },
+    {
+      "id": "machine_gunner",
+      "name": "Machine gunner",
+      "requires": [
+        "crew_served_service"
+      ],
+      "assets": [
+        "usable_specialist_equipment",
+        "qualified_crew",
+        "consumable_supply"
+      ],
+      "benefit": "Abstract specialist equipment contribution",
+      "penalty": "Specialist training, crew time, equipment upkeep and consumed supplies",
+      "status": "planned",
+      "rank_system": "regulated_service",
+      "labor": "exclusive_duty_allocation"
+    },
+    {
+      "id": "vehicle_crew",
+      "name": "Military vehicle crew",
+      "requires": [
+        "mechanized_service",
+        "military_drill"
+      ],
+      "assets": [
+        "usable_vehicle",
+        "qualified_crew",
+        "operating_energy"
+      ],
+      "benefit": "Operational vehicle contribution",
+      "penalty": "Fuel or energy, crew labor, parts and maintenance",
+      "status": "planned",
+      "rank_system": "regulated_service",
+      "labor": "exclusive_duty_allocation"
+    },
+    {
+      "id": "logistics",
+      "name": "Military logistics worker",
+      "requires": [
+        "military_supply",
+        "military_drill"
+      ],
+      "assets": [
+        "actual_supplies",
+        "delivery_capacity"
+      ],
+      "benefit": "Sustained supplied readiness, not an extra combatant",
+      "penalty": "Civilian labor, carrying capacity, delivery time and spoilage",
+      "status": "planned",
+      "rank_system": "regulated_service",
+      "labor": "exclusive_duty_allocation"
+    },
+    {
+      "id": "military_medic",
+      "name": "Military medic",
+      "requires": [
+        "wound_care",
+        "military_drill"
+      ],
+      "assets": [
+        "treatment_supplies",
+        "qualified_caregiver"
+      ],
+      "benefit": "Actual care and recovery, not an extra combatant",
+      "penalty": "Treatment supplies, care time and lost civilian medical capacity",
+      "status": "planned",
+      "rank_system": "regulated_service",
+      "labor": "exclusive_duty_allocation"
+    }
+  ]
+}
