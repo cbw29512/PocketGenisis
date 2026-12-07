@@ -1,4 +1,6 @@
 #pragma once
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace genesis::probability {
@@ -36,6 +38,28 @@ constexpr bool succeeds(std::uint32_t zero_based_roll,
                         std::uint32_t winning_faces) noexcept {
     return zero_based_roll < faces && winning_faces <= faces
         && zero_based_roll < winning_faces;
+}
+// Shared pure table lookup for D10, D100, D1000 and explicitly
+// versioned precision exceptions. Counts are exact, conditional face
+// allocations, not independent event probabilities. No RNG or side effects.
+template<unsigned Faces,std::size_t N>
+constexpr bool select_face(const std::array<unsigned,N>& counts,unsigned roll,
+                           std::size_t& selected) noexcept {
+    static_assert(Faces>0&&N>0,"nonempty dice table required");
+    selected=N;
+    if(roll>=Faces)return false;
+    unsigned total=0;
+    for(auto n:counts){
+        if(n>Faces-total)return false;
+        total+=n;
+    }
+    // Validate the entire row before returning any result.
+    if(total!=Faces)return false;
+    for(std::size_t i=0;i<N;++i){
+        if(roll<counts[i]){selected=i;return true;}
+        roll-=counts[i];
+    }
+    return false;
 }
 // Provisional conservative workforce curve: each doubling adds one
 // percent relative to the existing chance, not one percentage point.

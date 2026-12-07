@@ -14,8 +14,37 @@ template<std::size_t N> static void exact(const d::Distribution<N>& distribution
     }
     check(actual==distribution.count,"face weights differ from actual selection");
 }
+template<unsigned Faces,std::size_t N>
+static void exact_table(const std::array<unsigned,N>& weights){
+    std::array<unsigned,N> observed{};
+    std::size_t selected=N;
+    for(unsigned roll=0;roll<Faces;++roll){
+        check(genesis::probability::select_face<Faces>(weights,roll,selected)&&
+              selected<N,"unassigned generic table face");
+        ++observed[selected];
+    }
+    check(observed==weights,"generic face conservation");
+    check(!genesis::probability::select_face<Faces>(weights,Faces,selected)&&selected==N,
+          "out-of-range generic die");
+    auto invalid=weights;invalid[0]=Faces+1;
+    check(!genesis::probability::select_face<Faces>(invalid,0,selected)&&selected==N,
+          "invalid table rejected before lookup");
+}
 int main(){
     try{
+        // D1000 hazard gate -> D100 category -> D10 severity. Conditional
+        // rows are independent allocations, not additional hazard chances.
+        exact_table<1000>(std::array<unsigned,2>{995,5});
+        exact_table<100>(std::array<unsigned,4>{40,30,0,30});
+        exact_table<10>(std::array<unsigned,10>{1,1,1,1,1,1,1,1,1,1});
+        std::size_t gate=2,category=4,severity=10;
+        check(genesis::probability::select_face<1000>(std::array<unsigned,2>{995,5},997,gate)&&gate==1&&
+              genesis::probability::select_face<100>(std::array<unsigned,4>{40,30,0,30},65,category)&&category==1&&
+              genesis::probability::select_face<10>(std::array<unsigned,10>{1,1,1,1,1,1,1,1,1,1},6,severity)&&severity==6,
+              "conditional table path, severity face 7");
+        // Empty eligible mass must be handled by the owner, never rerolled.
+        check(!genesis::probability::select_face<10>(std::array<unsigned,2>{0,0},0,gate),
+              "empty table rejected");
         d::ChoiceWeights<4> w{{30,30,25,15},{100,100,100,100},{true,true,true,true}};
         const auto neutral=d::allocate(w);exact(neutral);
         for(unsigned trait=0;trait<=100;++trait){

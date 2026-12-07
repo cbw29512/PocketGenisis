@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include "probability.hpp"
 
 namespace genesis::decision_probability {
 // Candidate for discrete personal decisions. Eligibility and baseline
@@ -57,14 +58,7 @@ inline Distribution<N> allocate(const ChoiceWeights<N>& in) noexcept {
 template<std::size_t N>
 inline bool select(const Distribution<N>& d,unsigned roll,std::size_t& selected) noexcept {
     selected=N;
-    if(!d.valid||roll>=faces)return false;
-    unsigned total=0;
-    for(auto n:d.count){if(n>faces-total)return false;total+=n;}
-    if(total!=faces)return false;
-    for(std::size_t i=0;i<N;++i){
-        if(roll<d.count[i]){selected=i;return true;}
-        roll-=d.count[i];
-    }
-    return false;
+    if(!d.valid)return false;
+    return probability::select_face<faces>(d.count,roll,selected);
 }
 }
