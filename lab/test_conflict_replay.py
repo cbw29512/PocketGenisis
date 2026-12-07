@@ -19,7 +19,7 @@ class ConflictReplayTest(unittest.TestCase):
 
     def test_pulse_accounting(self):
         info = dict(conflict_observation_version="1", conflict_interval="600",
-                    active_capacity="4096")
+                    active_capacity="4096", map_width="100", map_height="60")
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             path = folder/"seed.conflict-pulses.csv"
@@ -36,10 +36,26 @@ class ConflictReplayTest(unittest.TestCase):
                               result["late_pairs"]), (2, 1, 1))
             for corrupt in (valid[:1], valid[::-1], valid+[valid[-1]],
                             [(600, 3, 1, 1, 0, 0), valid[1]],
+                            [(600, 3, 0, 2, 0, 0), valid[1]],
+                            [(600, 3, 1, 2, 0, 2), valid[1]],
                             [valid[0], (1200, 0, 0, 0, 0, 0)]):
                 write(corrupt)
                 with self.assertRaises(ValueError):
                     audit_pulses(info, segments, "seed", {1200: 1}, {1200: 2})
+
+            write(valid)
+            for invalid_segments in ([(600, 1200, folder)], segments+segments,
+                                     [(0, 1200, folder), (1800, 2400, folder)]):
+                with self.assertRaises(ValueError):
+                    audit_pulses(info, invalid_segments, "seed", {1200: 1}, {1200: 2})
+            with self.assertRaisesRegex(ValueError, "no matching scheduled pulse"):
+                audit_pulses(info, segments, "seed", {1200: 1, 1800: 1}, {1200: 2, 1800: 2})
+            with self.assertRaises(ValueError):
+                audit_pulses(dict(info, map_width="0"), segments, "seed", {1200: 1}, {1200: 2})
+            write([(600, 4, 2, 4, 0, 0), valid[1]])
+            with self.assertRaisesRegex(ValueError, "Impossible"):
+                audit_pulses(dict(info, map_width="1", map_height="1"), segments,
+                             "seed", {1200: 1}, {1200: 2})
 
     def test_cpp_fixture_and_archive(self):
         location = os.environ.get("PG_CONFLICT_FIXTURE")
