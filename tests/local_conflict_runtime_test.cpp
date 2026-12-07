@@ -85,6 +85,23 @@ int main(int argc,char** argv){
         w->tick=pulse-1;
         check(runtime::finish(*w,&eden,fatalities)&&!capture.calls,
               "no exposure outside the scheduled pulse");
+        // Observe actual local stock before either claimant consumes it.
+        CareRequests requests{};
+        requests[3]=1; // a care-assigned adult is not a self-care claim
+        check(conflict::observation::capture(*w,requests,&eden)&&
+              binding.pulse().eligible==1&&!binding.pulse().contested_tiles,
+              "assigned care excluded from projected self-care claims");
+        binding.pulse()={};requests={};
+        const auto before=w->descendants[0];
+        check(conflict::observation::capture(*w,requests,&eden)&&
+              binding.pulse().tick==pulse&&binding.pulse().eligible==2&&
+              binding.pulse().contested_tiles==1&&binding.pulse().contested_claimants==2,
+              "pre-consumption projected competing claims");
+        check(w->descendants[0].thirst==before.thirst&&
+              w->descendants[0].action==before.action&&w->tiles[tile].water==1,
+              "projection changes neither need, action nor stock");
+        check(!conflict::observation::capture(*w,requests,&eden),
+              "pending pulse cannot be overwritten");
         w->tick=pulse;
         check(!runtime::finish(*w,&eden,fatalities)&&capture.calls==1&&
               !w->archive_count&&w->descendant_count==2,
@@ -98,6 +115,8 @@ int main(int argc,char** argv){
               "runtime receipt and archived cause agree");
         check(w->movement_sanctuary==nullptr&&w->tiles[tile].water==1&&
               w->tiles[tile+1].water==100,"boundary restored; no invented water debit");
+        check(binding.pulse().completed&&binding.pulse().late_pairs==1&&
+              binding.pulse().late_claimants==2,"paired late observation");
         writer.flush();
         check(!runtime::finish(*w,&eden,fatalities)&&capture.calls==2,
               "same pulse cannot run twice");

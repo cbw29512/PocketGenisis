@@ -15,16 +15,20 @@ from pathlib import Path
 data = json.loads(Path(sys.argv[1]).read_text())
 assert "conflict_evidence" in data
 assert data["conflict_evidence"]["fatalities"] == data["violence_deaths"]
+coverage = data["conflict_evidence"]["pulse_coverage"]
+assert coverage["pulses"] == 2
+assert coverage["late_pairs"] == data["conflict_evidence"]["opportunities"]
 PY
 checkpoint="$root/checkpoint/full-world.pglf"
 hash=$(sha256sum "$checkpoint")
 segment="$root/segments/segment-600-1200-0.segment"
-file="$segment/seed-47.conflicts.csv"
+for suffix in conflicts conflict-pulses; do
+file="$segment/seed-47.$suffix.csv"
 cp "$file" "$scratch/saved.csv"
 cp "$segment/segment.meta" "$scratch/saved.meta"
 rm "$file"
 # A manifest with a required evidence file deliberately omitted must fail.
-python3 - "$segment/segment.meta" <<'PY'
+python3 - "$segment/segment.meta" "$(basename "$file")" <<'PY'
 from pathlib import Path
 import sys
 path = Path(sys.argv[1])
@@ -33,7 +37,7 @@ count = int(meta.pop("file_count"))
 rows = []
 for i in range(count):
     row = {key: meta.pop(f"file_{i}_{key}") for key in ("name","bytes","crc32")}
-    if row["name"] != "seed-47.conflicts.csv":
+    if row["name"] != sys.argv[2]:
         rows.append(row)
 assert len(rows) == count-1
 meta["file_count"] = str(len(rows))
@@ -52,4 +56,5 @@ cp "$scratch/saved.meta" "$segment/segment.meta"
 "$binary" --resume --seed 47 --target-tick 1200 --cadence 43200 --output "$scratch"
 test "$hash" = "$(sha256sum "$checkpoint")"
 cmp "$file" "$scratch/saved.csv"
+done
 echo "PASS live profile, committed conflict evidence, independent audit and restart"
