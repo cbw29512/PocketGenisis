@@ -19,7 +19,11 @@ def summarize(root, arm, out, years=25):
     tick = years * int(info["ticks_per_year"])
     if (arm == "H") != (info.get("predator_runtime_version") == "1"):
         raise ValueError("Predator treatment identity mismatch")
-    causes = CAUSES + (("wildlife_deaths",) if arm == "H" else ())
+    if (arm == "I") != (info.get("work_accident_version") == "1"):
+        raise ValueError("Work accident treatment identity mismatch")
+    causes = CAUSES + (("wildlife_deaths",) if arm in ("H","I") else ())
+    if arm == "I":
+        causes += ("accident_deaths","violence_deaths","warfare_deaths","disaster_deaths")
     final = meta(root / f"final-{tick}.meta")
     if final["status"] != "complete" or int(final["tick"]) != tick:
         raise ValueError("incomplete qualification run")
@@ -75,17 +79,17 @@ def summarize(root, arm, out, years=25):
     result.update({key: int(last[key]) for key in ("living", "peak", "births", "deaths",
                     "discoveries", "annual_attempts", "annual_advances", "annual_failures",
                     "configured_ppm", "effective_ppm", *causes)})
-    if arm in ("E", "F", "G", "H"):
+    if arm in ("E", "F", "G", "H", "I"):
         if created != int(last["created"]) or created != 20 * int(last["genesis_count"]) or founders:
             raise ValueError("Genesis accounting mismatch")
         result.update(created=created, genesis_count=int(last["genesis_count"]))
-    if arm in ("D", "E", "F", "G", "H"):
+    if arm in ("D", "E", "F", "G", "H", "I"):
         audit = json.loads((out / "personality-audit.json").read_text())
         if audit["mortal_identities"] != result["births"] + created or audit.get("created", 0) != created or audit["living_mortals"]+2 != result["living"]:
             raise ValueError("personality audit totals disagree with simulation")
         result["personality_audit"] = audit
         result["natural_experience_coverage"] = "nonempty" if audit["receipts"] else "no_events_observed"
-    if arm in ("E", "F", "G", "H"):
+    if arm in ("E", "F", "G", "H", "I"):
         demographic = json.loads((out / "demographic-audit.json").read_text())
         if (demographic["checkpoint_tick"] != tick or
                 demographic["source_revision"] != info["source_revision"] or
@@ -128,6 +132,13 @@ def summarize(root, arm, out, years=25):
                 for role, count in career_time["paid_ticks"].items())):
         raise ValueError("Career time audit disagrees with population/economic totals")
     result["career_time_audit"] = career_time
+    if arm == "I":
+        exposure = result["demographic_audit"]["work_accident_evidence"]
+        if (exposure["fatalities"] != result["accident_deaths"] or
+                exposure["opportunities"] != sum(career_time["paid_ticks"].values()) or
+                any(exposure["role_opportunities"].get(role, 0) != count
+                    for role, count in career_time["paid_ticks"].items())):
+            raise ValueError("Work accident exposure does not reconcile")
     # The runner has already reopened and verified the committed prefix.
     # Inventory every CSV field, including new producer fields not named here.
     audit_coverage = coverage(segments, prefix)

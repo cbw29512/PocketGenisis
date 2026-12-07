@@ -10,11 +10,15 @@ LOG = logging.getLogger(__name__)
 SEEDS = (1, 2, 3)
 FLAGS = {"F": "-DPG_LAB_SPECTRUM_EXPERIMENT",
          "G": "-DPG_LAB_DISEASE_INTRODUCTION_EXPERIMENT",
-         "H": "-DPG_LAB_PREDATOR_RUNTIME_EXPERIMENT"}
+         "H": "-DPG_LAB_PREDATOR_RUNTIME_EXPERIMENT",
+         "I": "-DPG_LAB_WORK_ACCIDENT_EXPERIMENT"}
+SHARED_SCHEMA = "-DPG_LAB_SHARED_HAZARD_EXPERIMENT"
 HAZARD_SCHEMA = "-DPG_LAB_WILDLIFE_FATALITY_EXPERIMENT"
 
 
 def treatment_flags(arm):
+    if arm == "I":
+        return {FLAGS[arm], HAZARD_SCHEMA, SHARED_SCHEMA}
     return {FLAGS[arm], HAZARD_SCHEMA} if arm == "H" else {FLAGS[arm]}
 AGES = ("1", "5", "15")
 
@@ -53,8 +57,20 @@ def read_run(folder, arm, seed, years):
                 not math.isclose(wildlife["expected_encounters"],
                                  wildlife["gate_winning_faces"]/1000, rel_tol=1e-12)):
             raise ValueError("Invalid audited wilderness treatment")
-    elif wildlife is not None or "wildlife_deaths" in data:
+    elif wildlife is not None or (arm != "I" and "wildlife_deaths" in data):
         raise ValueError("Unexpected wildlife treatment in baseline")
+    accident = data["demographic_audit"].get("work_accident_evidence")
+    if arm == "I":
+        if (not accident or accident["scope"] != "actual_completed_paid_task_exposure" or
+                accident["fatalities"] != data["accident_deaths"] or
+                accident["accidents"] != accident["injuries"] + accident["fatalities"] or
+                not 0 <= accident["accidents"] <= accident["opportunities"] or
+                accident["opportunities"] != sum(data["career_time_audit"]["paid_ticks"].values()) or
+                not math.isclose(accident["expected_accidents"], accident["opportunities"]/1000) or
+                any(data[k] for k in ("wildlife_deaths","violence_deaths","warfare_deaths","disaster_deaths"))):
+            raise ValueError("Invalid audited accident treatment")
+    elif accident is not None or "accident_deaths" in data:
+        raise ValueError("Unexpected accident treatment")
     return data, set(flags), compiler
 
 
@@ -125,7 +141,7 @@ def compare(root, treatment, years):
     for seed in SEEDS:
         control, cf, cc = read_run(root / f"seed-{seed}" / "E", "E", seed, years)
         changed, tf, tc = read_run(root / f"seed-{seed}" / treatment, treatment, seed, years)
-        if (cf & (set(FLAGS.values()) | {HAZARD_SCHEMA}) or tf != cf | treatment_flags(treatment) or cc != tc
+        if (cf & (set(FLAGS.values()) | {HAZARD_SCHEMA, SHARED_SCHEMA}) or tf != cf | treatment_flags(treatment) or cc != tc
                 or control["revision"] != changed["revision"]
                 or control["accepted_seed"] != changed["accepted_seed"]
                 or control["land_sha256"] != changed["land_sha256"]
@@ -146,6 +162,10 @@ def compare(root, treatment, years):
         if treatment == "H":
             evidence = changed["demographic_audit"]["wildlife_evidence"]
             pairs[-1]["wildlife_treatment_only"] = dict(evidence,
+                deaths_per_1000_person_years=rate(evidence["fatalities"], b["mortal_person_years"], 1000))
+        if treatment == "I":
+            evidence = changed["demographic_audit"]["work_accident_evidence"]
+            pairs[-1]["accident_treatment_only"] = dict(evidence,
                 deaths_per_1000_person_years=rate(evidence["fatalities"], b["mortal_person_years"], 1000))
     summary = {}
     for key in pairs[0]["delta"]:

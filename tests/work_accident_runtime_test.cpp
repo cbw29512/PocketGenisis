@@ -22,7 +22,7 @@ int main(){
         w->tick=20*ticks_per_year;w->descendant_count=2;w->next_citizen_id=5;
         for(unsigned i=0;i<2;++i){
             auto& c=w->descendants[i];c.id=3+i;c.birth_tick=1;c.parent1=1;c.parent2=2;
-            c.x=10+i;c.y=10;c.personality.fill(50);c.health=i?83:1;
+            c.x=10+i;c.y=10;c.personality.fill(50);c.health=i?83:50;
         }
         auto& c=w->descendants[0];
         construction::State sites{};storage::State reserve{};
@@ -47,7 +47,7 @@ int main(){
         bool found=false;
         for(unsigned seed=1;seed<100000;++seed){
             w->seed=seed;
-            if(work_accident::propose(*w,c,{w->tick,c.id,7,c.x,c.y}).damage){found=true;break;}
+            if(work_accident::propose(*w,c,{w->tick,c.id,7,c.x,c.y}).after==0){found=true;break;}
         }
         check(found,"actual fatal fixture seed");
         w->pregnancy_count=1;w->pregnancies[0]={3,4,w->tick+gestation_ticks};
@@ -60,7 +60,7 @@ int main(){
                   "actual work accident commits through shared mortality");
         }
         check(observed.count==1&&observed.row.work.role==7&&observed.row.roll==0&&
-              observed.row.damage==1,"one real exposure");
+              observed.row.damage==50,"one real exposure");
         check(w->archive_count==1&&w->archive[0].cause==DeathCause::accident&&
               w->archive[0].citizen.career_time.ticks[3]==1&&
               w->descendant_count==1&&w->descendants[0].id==4&&w->descendants[0].health==83,
