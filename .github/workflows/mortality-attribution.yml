@@ -5,6 +5,8 @@ on:
       - 'core/**'
       - 'tests/mortality_attribution_test.cpp'
       - 'tests/wildlife_fatality_owner_test.cpp'
+      - 'tests/predator_runtime_test.cpp'
+      - 'tools/lab_predator_evidence.hpp'
       - 'storage/lab_full_history_index.hpp'
       - 'storage/lab_full_archive_checkpoint_header.hpp'
       - 'tools/lab_full_statistics_population.hpp'
@@ -31,6 +33,8 @@ jobs:
           /tmp/pg-attribution
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/wildlife_fatality_owner_test.cpp -o /tmp/pg-wildlife-fatality
           /tmp/pg-wildlife-fatality
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/predator_runtime_test.cpp -o /tmp/pg-predator-runtime
+          /tmp/pg-predator-runtime
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/natural_balance_mortality_test.cpp -o /tmp/pg-longevity
           /tmp/pg-longevity
       - name: Verify optimized caregiver and disease reference parity

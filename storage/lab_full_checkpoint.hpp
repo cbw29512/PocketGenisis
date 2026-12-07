@@ -42,6 +42,11 @@ inline constexpr std::uint64_t mix(std::uint64_t h,std::uint64_t v) noexcept {
 inline constexpr std::uint64_t profile_identity() noexcept {
     std::uint64_t h=UINT64_C(14695981039346656037);
     h=mix(h,world_step::persistable_rules_id);
+#ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+    h=mix(h,hazards::runtime::domain);h=mix(h,hazards::runtime::version);
+    h=mix(h,hazards::runtime::interval);h=mix(h,hazards::runtime::attack_bp);
+    h=mix(h,hazards::runtime::escape_base_bp);h=mix(h,hazards::runtime::escape_per_affinity_bp);
+#endif
 #ifdef PG_LAB_SANCTUARY_RESOURCE_FIX
     h=mix(h,UINT64_C(0x4544454e52455331));
     h=mix(h,sanctuary_resource_rules_version);
