@@ -1,4 +1,5 @@
 #define PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+#define PG_LAB_OLD_AGE_THRESHOLD_EXPERIMENT
 #include "../tools/lab_full_statistics.hpp"
 #include "../core/genesis_cohort_transaction.hpp"
 #include "../core/population_statistics.hpp"
@@ -24,6 +25,16 @@ int main(){
         check(age_fertility::for_citizen(first,0)==8000&&
               age_fertility::for_citizen(first,7*ticks_per_year)==10000&&
               age_fertility::for_citizen(first,37*ticks_per_year)==0,"created adult fertility curve");
+        // Actual selected mortality policy recognizes biological age for
+        // created adults and never treats their creation as age zero.
+        w->tick=26*ticks_per_year;
+        check(!ExistingOldAge{}(*w,first),"created adult below old-age onset");
+        w->tick=77*ticks_per_year; // biological age 95
+        check(ExistingOldAge{}(*w,first)==
+              (senescence::roll(w->seed,first.id,95)<500),"candidate policy bound to actual owner");
+        check(natural_old_age(*w,first,{10,0})==
+              (senescence::roll(w->seed,first.id,95)<250),"actual owner shifts risk with gain");
+        w->tick=0;
         Citizen infant{};infant.id=23;infant.birth_tick=1;
         check(age_fertility::for_citizen(infant,1)==0&&
               age_fertility::for_citizen(infant,1+18*ticks_per_year)==8000,

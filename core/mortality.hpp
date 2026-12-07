@@ -3,6 +3,9 @@
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
 #include "hazard_fatality_owner.hpp"
 #endif
+#if defined(PG_LAB_OLD_AGE_THRESHOLD_EXPERIMENT) && !defined(PG_LAB_PRIMITIVE_MORTALITY)
+#error "Threshold old-age candidate requires the disposable primitive host profile"
+#endif
 #if defined(PG_LAB_PRIMITIVE_MORTALITY) && (!defined(PG_DISPOSABLE_SCALE_PROBE) || !defined(PG_ANNUAL_SENESCENCE_PROBE) || defined(PG_NATURAL_BALANCE_LAB_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL))
 #error "Primitive mortality selection is confined to the full disposable host profile"
 #endif
@@ -47,9 +50,13 @@ struct NoRecoveryBonus {
 // exact primitive law and isolated RNG domain. No persisted state here.
 inline bool natural_old_age(const World& w,const Citizen& c,
         natural_balance_mortality::LongevityEffects effects={}) noexcept {
+#ifdef PG_LAB_OLD_AGE_THRESHOLD_EXPERIMENT
+    return senescence::threshold_due(w.seed,c,w.tick,effects.gain_years,effects.loss_years);
+#else
     return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
         ticks_per_year,natural_balance_mortality::effective_median(effects),c.health!=0,
         static_cast<unsigned>(biological_age_years(c,c.birth_tick)));
+#endif
 }
 #endif
 // Keep the legacy rule as the default until a versioned caller explicitly
