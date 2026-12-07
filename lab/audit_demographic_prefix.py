@@ -62,6 +62,9 @@ def run(root, through):
     if not year:
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
+    for key in ('predator_runtime_version', 'work_accident_version', 'conflict_runtime_version'):
+        if key in info and info[key] != '1':
+            raise ValueError(f'Unsupported hazard policy version: {key}')
     predator = info.get('predator_runtime_version') == '1'
     cause_names = dict(DEATH_CAUSES)
     accident = info.get('work_accident_version') == '1'

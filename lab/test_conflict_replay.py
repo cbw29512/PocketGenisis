@@ -36,11 +36,11 @@ class ConflictReplayTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     replay(tampered, seed)
         info = dict(conflict_runtime_version="1", accepted_seed=str(seed),
-                    active_capacity="4096", map_width="100", map_height="60",
+                    active_capacity="4096", map_width="100", map_height="60", ticks_per_year="43200",
                     conflict_interval="600", conflict_gate_faces=str(r["gate_faces"]),
                     conflict_escalation_faces=str(r["escalation_faces"]),
                     conflict_max_damage=str(r["max_damage"]))
-        people = [dict(id=ident, birth=1, last=tick, dead=ident == victim,
+        people = [dict(id=ident, birth=1, initial=0, last=tick, dead=ident == victim,
                        cause=9 if ident == victim else 0)
                   for ident in (r["actor_id"], r["other_id"])]
         with tempfile.TemporaryDirectory() as tmp:
@@ -50,8 +50,16 @@ class ConflictReplayTest(unittest.TestCase):
             segments = [(0, tick, folder)]
             result = audit(info, segments, "seed", people)
             self.assertEqual((result["opportunities"], result["fatalities"]), (1, 1))
-            with self.assertRaisesRegex(ValueError, "death archive"):
+            # Same-tick death is permitted only for the actual fatal target.
+            with self.assertRaisesRegex(ValueError, "died before late phase"):
                 audit(info, segments, "seed", [dict(p, cause=0) for p in people])
+            with self.assertRaisesRegex(ValueError, "Underage"):
+                audit(info, segments, "seed", [dict(p, birth=tick-1) for p in people])
+            with self.assertRaisesRegex(ValueError, "death archive"):
+                audit(info, segments, "seed", [dict(p, dead=False) for p in people])
+            with self.assertRaisesRegex(ValueError, "died before late phase"):
+                audit(info, segments, "seed", [
+                    dict(p, dead=True, cause=5) if p["id"] != victim else p for p in people])
             with path.open("a") as stream:
                 stream.write(",".join(str(r[k]) for k in FIELDS)+"\n")
             with self.assertRaisesRegex(ValueError, "identity"):

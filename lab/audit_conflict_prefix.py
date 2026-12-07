@@ -8,6 +8,9 @@ def audit(info, segments, prefix, people):
     if info.get("conflict_runtime_version") != "1":
         raise ValueError("Missing conflict policy identity")
     seed = uint(info["accepted_seed"], "seed", MASK)
+    year = uint(info["ticks_per_year"], "ticks per year")
+    if year != 43200:
+        raise ValueError("Invalid conflict runtime calendar")
     cap, width, height = (uint(info[k], k) for k in
                           ("active_capacity", "map_width", "map_height"))
     if not cap or not width or not height:
@@ -41,6 +44,14 @@ def audit(info, segments, prefix, people):
                 if (ident in participants or person is None
                         or not person["birth"] <= tick <= person["last"]):
                     raise ValueError("Duplicate or nonliving conflict participant")
+                if (person["initial"] not in (0, 18) or
+                        (tick-person["birth"])//year + person["initial"] < 18):
+                    raise ValueError("Underage or invalid conflict participant")
+                # The late phase follows ordinary mortality. Only its own fatal
+                # target can have a death record at the same tick.
+                if person["dead"] and person["last"] == tick and not (
+                        ident == r["other_id"] and r["disposition"] == FATAL and person["cause"] == 9):
+                    raise ValueError("Conflict participant died before late phase")
                 participants.add(ident)
             previous_tick, previous_event = tick, event
             replay(r, seed)
