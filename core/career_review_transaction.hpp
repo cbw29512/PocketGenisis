@@ -8,6 +8,9 @@ struct ReviewReceipt {
     Entry entry{};
     Decision decision{};
     unsigned choice_roll{selection::no_roll};
+    // Actual discretionary review preference and effective annual threshold.
+    // Forced displacement and retirement are distinct decisions.
+    unsigned reconsider_factor{},reconsider_bps{};
 };
 enum class ReviewResult : std::uint8_t { rejected, unchanged, committed };
 
@@ -35,7 +38,7 @@ inline ReviewResult review_employed(std::array<Slot,N>& slots,State& state,
     auto next=state;auto staffing=slots;
     const auto local=[](Entry) noexcept {return true;};
     Decision decision=Decision::none;
-    unsigned roll=selection::no_roll;
+    unsigned roll=selection::no_roll,reconsider_factor=0,reconsider_bps=0;
     if(!role_survives(slots[source])){
         // Confirmed closure can displace a worker outside a birthday.
         if(!leave(staffing,next,pixel,tick,ExitReason::displacement,true,false,local))
@@ -58,7 +61,9 @@ inline ReviewResult review_employed(std::array<Slot,N>& slots,State& state,
             }
         }
         if(!career::valid(context))return ReviewResult::rejected;
-        decision=review_with_origin(seed,pixel,arrival,initial_age,tick,year,next.review,context);
+        reconsider_factor=personality_policy::factor(personality_policy::Intent::change_career,traits);
+        reconsider_bps=personalized_consideration_bps(context,reconsider_factor);
+        decision=review_with_origin(seed,pixel,arrival,initial_age,tick,year,next.review,context,55,reconsider_factor);
         if(decision==Decision::none)return ReviewResult::unchanged;
         if(decision==Decision::enter_workforce)decision=Decision::retain;
         if(decision==Decision::retire){
@@ -82,7 +87,7 @@ inline ReviewResult review_employed(std::array<Slot,N>& slots,State& state,
                       abilities,traits,roll,local))return ReviewResult::rejected;
         }
     }
-    if(!reserve(ReviewReceipt{{pixel,tick,state,next},decision,roll}))
+    if(!reserve(ReviewReceipt{{pixel,tick,state,next},decision,roll,reconsider_factor,reconsider_bps}))
         return ReviewResult::rejected;
     slots=staffing;state=next;
     return ReviewResult::committed;
