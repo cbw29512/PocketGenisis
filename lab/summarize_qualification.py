@@ -7,6 +7,7 @@ from pathlib import Path
 
 from audit_personality_prefix import meta
 from audit_statistic_coverage import coverage
+from accident_calibration_evidence import validate_accident_evidence
 
 LOG = logging.getLogger(__name__)
 CAUSES = ("starvation", "dehydration", "old_age", "childbirth", "disease", "parental_childbirth")
@@ -134,11 +135,8 @@ def summarize(root, arm, out, years=25):
     result["career_time_audit"] = career_time
     if arm == "I":
         exposure = result["demographic_audit"]["work_accident_evidence"]
-        if (exposure["fatalities"] != result["accident_deaths"] or
-                exposure["opportunities"] != sum(career_time["paid_ticks"].values()) or
-                any(exposure["role_opportunities"].get(role, 0) != count
-                    for role, count in career_time["paid_ticks"].items())):
-            raise ValueError("Work accident exposure does not reconcile")
+        validate_accident_evidence(exposure, career_time["paid_ticks"], result,
+                                   result["demographic_audit"])
     # The runner has already reopened and verified the committed prefix.
     # Inventory every CSV field, including new producer fields not named here.
     audit_coverage = coverage(segments, prefix)

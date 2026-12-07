@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from compare_calibration_arms import compare, FLAGS, HAZARD_SCHEMA
+from compare_calibration_arms import compare, FLAGS, HAZARD_SCHEMA, SHARED_SCHEMA
 
 
 class ComparisonTest(unittest.TestCase):
@@ -32,7 +32,7 @@ class ComparisonTest(unittest.TestCase):
                 opportunities={"introduction_gate":dict(attempts=600,successes=0,
                     expected_successes=30 if arm=="G" else 0.3,skipped=0)}))
         data["economic_work_audit"] = dict(audit, reconciled_engine_totals={"meals":0})
-        data["career_time_audit"] = dict(audit, paid_ticks={"4":0})
+        data["career_time_audit"] = dict(audit, paid_ticks=dict.fromkeys(map(str, range(4,9)), 0))
         if arm == "H":
             data["wildlife_deaths"] = 0
             data["demographic_audit"]["wildlife_deaths"] = 0
@@ -40,11 +40,23 @@ class ComparisonTest(unittest.TestCase):
                 scope="recorded_wilderness_exposure_only", opportunities=10,
                 gate_winning_faces=100, expected_encounters=0.1, encounters=1,
                 predator_threats=1, attacks=1, escapes=1, injuries=0, fatalities=0, damage=0)
+        if arm == "I":
+            data.update(wildlife_deaths=0, accident_deaths=0,
+                        violence_deaths=0, warfare_deaths=0, disaster_deaths=0)
+            for cause in ("wildlife_deaths", "accident_deaths", "violence_deaths",
+                          "warfare_deaths", "disaster_deaths"):
+                data["demographic_audit"][cause] = data[cause]
+            data["career_time_audit"]["paid_ticks"].update({"4":3,"5":2})
+            data["demographic_audit"]["work_accident_evidence"] = dict(
+                scope="actual_completed_paid_task_exposure", opportunities=5,
+                expected_accidents=0.005, accidents=0, injuries=0, fatalities=0,
+                damage=0, role_opportunities={"4":3,"5":2})
         (folder/"summary.json").write_text(json.dumps(data))
         (folder/"source-revision.txt").write_text(revision+"\n")
         (folder/"compiler.txt").write_text("fixture compiler\n")
         (folder/"flags.txt").write_text("-DTEST\n"+(FLAGS[arm]+"\n" if arm!="E" else "")+
-                                       (HAZARD_SCHEMA+"\n" if arm=="H" else ""))
+                                       (HAZARD_SCHEMA+"\n" if arm in ("H","I") else "")+
+                                       (SHARED_SCHEMA+"\n" if arm=="I" else ""))
 
     def test_pairing_and_null_denominator(self):
         report = compare(self.root,"G",25)
@@ -102,3 +114,44 @@ class ComparisonTest(unittest.TestCase):
         path.write_text(path.read_text().replace(HAZARD_SCHEMA+"\n",""))
         with self.assertRaisesRegex(ValueError,"Unmatched treatment pair"):
             compare(self.root,"H",25)
+
+    def test_accident_role_reconciliation(self):
+        for seed in (1,2,3):
+            self.write(seed,"I")
+        report = compare(self.root,"I",25)
+        self.assertEqual(report["pairs"][0]["accident_treatment_only"]["opportunities"],5)
+
+    def test_accident_rejects_invalid_role_evidence(self):
+        for seed in (1,2,3):
+            self.write(seed,"I")
+        path = self.root/"seed-1"/"I"/"summary.json"
+        for roles in ({"4":2,"5":3}, {"4":3,"5":1,"6":1},
+                      {"4":3,"5":2,"99":0}, {"4":3,"5":2,"6":False},
+                      {"4":6,"5":-1}, {"4":3.0,"5":2}):
+            with self.subTest(roles=roles):
+                self.write(1,"I")
+                data = json.loads(path.read_text())
+                data["demographic_audit"]["work_accident_evidence"]["role_opportunities"] = roles
+                path.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError,"[Aa]ccident exposure role"):
+                    compare(self.root,"I",25)
+
+    def test_accident_rejects_impossible_outcomes(self):
+        for seed in (1,2,3):
+            self.write(seed,"I")
+        path = self.root/"seed-1"/"I"/"summary.json"
+        for changes in ({"damage":1}, {"accidents":1,"injuries":1,"damage":101},
+                        {"accidents":-1,"injuries":-1}, {"expected_accidents":0.0}):
+            with self.subTest(changes=changes):
+                self.write(1,"I")
+                data = json.loads(path.read_text())
+                data["demographic_audit"]["work_accident_evidence"].update(changes)
+                path.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError,"Invalid accident outcome"):
+                    compare(self.root,"I",25)
+        self.write(1,"I")
+        data = json.loads(path.read_text())
+        data["demographic_audit"]["accident_deaths"] = 1
+        path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError,"Accident cause evidence"):
+            compare(self.root,"I",25)
