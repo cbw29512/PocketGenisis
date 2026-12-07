@@ -54,6 +54,35 @@ int main(){
               "actual archive of primitive age death");
         for(unsigned i=0;i<stream_count;++i)
             check(w->streams[i].state==streams[i].state,"no shared RNG consumption");
+        // Synthetic effect magnitudes test direction and cancellation only;
+        // they are not technology or pollution calibration values.
+        constexpr m::LongevityEffects benefit{20,0},harm{0,10},offset{20,20};
+        check(m::effective_median()==median&&m::effective_median(benefit)==65&&
+              m::effective_median(harm)==35&&m::effective_median(offset)==median,
+              "causal longevity inputs and cancellation");
+        check(m::effective_median({0,100})==1&&
+              m::effective_median({std::numeric_limits<unsigned>::max(),0})==
+                  std::numeric_limits<unsigned>::max(),"median arithmetic bounds");
+        // Identical seed, Pixel and birthday: benefit cannot add a fatality;
+        // harmful exposure cannot prevent one. Exercise real mortality owner.
+        w->tick=c.birth_tick+median*ticks_per_year;
+        c.health=100;c.hunger=c.thirst=0;
+        for(std::uint64_t id=3;id<10003;++id){
+            c.id=id;
+            const bool baseline=actual(*w,c);
+            check((!natural_old_age(*w,c,benefit)||baseline)&&
+                  (!baseline||natural_old_age(*w,c,harm))&&
+                  natural_old_age(*w,c,offset)==baseline,"matched birthday ordering");
+        }
+        std::uint64_t protected_id=3;
+        c.id=protected_id;
+        while(!actual(*w,c)||natural_old_age(*w,c,benefit))c.id=++protected_id;
+        w->archive_count=0;w->descendant_count=1;w->descendants[0]=c;
+        const auto treated=[&](const World& world,const Citizen& actor) noexcept {
+            return natural_old_age(world,actor,benefit);
+        };
+        check(update_mortality(*w,NoRecoveryBonus{},treated)&&w->descendant_count==1&&
+              !w->archive_count,"actual mortality uses supplied individual benefit");
         check(m::risk(80,80)<m::risk(80,median)&&m::risk(200,median)<m::scale,
               "future longevity shift and no hard maximum");
         std::cout<<"PASS primitive mortality policy cohort age45="<<reached45

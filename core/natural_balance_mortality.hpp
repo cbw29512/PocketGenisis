@@ -2,6 +2,7 @@
 #include "rng.hpp"
 #include <array>
 #include <cstdint>
+#include <limits>
 
 namespace genesis::natural_balance_mortality {
 // Candidate only: conditional probability at the birthday ending a year.
@@ -11,6 +12,17 @@ namespace genesis::natural_balance_mortality {
 inline constexpr std::uint32_t scale=1000000000u;
 // Disposable primitive experiment only; no production technology mapping.
 inline constexpr unsigned primitive_lab_median=45;
+// Years of biological aging change, supplied by actual operating capability
+// and attributable chronic exposure. Neither is derived from calendar time.
+// Other cause-specific protection (e.g. fewer infections) is not included.
+struct LongevityEffects {unsigned gain_years{},loss_years{};};
+inline constexpr unsigned effective_median(LongevityEffects effects={}) noexcept {
+    const std::uint64_t raised=std::uint64_t(primitive_lab_median)+effects.gain_years;
+    if(raised<=effects.loss_years)return 1; // never disable mortal aging
+    const auto net=raised-effects.loss_years;
+    constexpr auto maximum=std::numeric_limits<unsigned>::max();
+    return net>maximum?maximum:static_cast<unsigned>(net);
+}
 // Offsets are years relative to the median, not absolute ages.
 inline constexpr std::uint64_t lower_tail_years=40, upper_tail_years=60;
 inline constexpr std::array<std::uint32_t,lower_tail_years+upper_tail_years+1> annual{{

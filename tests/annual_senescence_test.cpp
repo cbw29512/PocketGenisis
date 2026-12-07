@@ -16,8 +16,34 @@ int main(){
               senescence::risk(140)==999,"risk anchors, interpolation and tail");
         for(unsigned age=1;age<=150;++age)
             check(senescence::risk(age)>=senescence::risk(age-1),"monotonic risk");
+        using senescence::threshold_risk;
+        check(threshold_risk(18)==0&&threshold_risk(44)==0&&
+              threshold_risk(45)==2&&threshold_risk(95)==500&&
+              threshold_risk(110)==999,"primitive candidate anchors");
+        check(threshold_risk(49,5)==0&&threshold_risk(50,5)==2&&
+              threshold_risk(54,10)==0&&threshold_risk(55,10)==2&&
+              threshold_risk(105,10)==500,"technology shifts entire curve");
+        check(threshold_risk(95,10,10)==500&&threshold_risk(44,0,100)==0,
+              "loss reverses gains without young old-age deaths");
+        for(unsigned age=1;age<=150;++age){
+            check(threshold_risk(age)>=threshold_risk(age-1),"threshold monotonicity");
+            check(threshold_risk(age,10)<=threshold_risk(age,5)&&
+                  threshold_risk(age,5)<=threshold_risk(age),"benefit cannot raise risk");
+        }
         auto w=std::make_unique<World>();initialize(*w,43);
         Citizen c{};c.id=3;c.birth_tick=1;c.lifespan_years=60;
+        for(std::uint64_t id=3;id<10003;++id){
+            c.id=id;
+            const auto before=c.birth_tick+44*ticks_per_year;
+            check(!senescence::threshold_due(w->seed,c,before),"no young death roll");
+            const auto at=c.birth_tick+95*ticks_per_year;
+            const bool base=senescence::threshold_due(w->seed,c,at);
+            check(!senescence::threshold_due(w->seed,c,at,10)||base,"same birthday benefit");
+            check(senescence::threshold_due(w->seed,c,at,10,10)==base&&
+                  !senescence::threshold_due(w->seed,c,at+1),"cancellation and no reroll");
+        }
+        check(!senescence::threshold_due(w->seed,w->founders[0],120*ticks_per_year),
+              "threshold founder exemption");
         // Select actual deterministic samples, not forced outcomes.
         std::uint64_t survivor=0,dead=0;
         for(std::uint64_t id=3;id<1000000&&(!survivor||!dead);++id){
