@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 
 namespace genesis::probability {
 // Basis points preserve half a d1000 point until final resolution.
@@ -42,24 +43,32 @@ constexpr bool succeeds(std::uint32_t zero_based_roll,
 // Shared pure table lookup for D10, D100, D1000 and explicitly
 // versioned precision exceptions. Counts are exact, conditional face
 // allocations, not independent event probabilities. No RNG or side effects.
+// A variable ticket range preserves exact existing stock/utility weights.
+// Validate the entire allocation, including any suffix after the selected
+// interval. A failed lookup never publishes a partial selection.
+template<class Weight,std::size_t N>
+constexpr bool select_ticket(const std::array<Weight,N>& counts,unsigned total_faces,
+                             unsigned roll,std::size_t& selected) noexcept {
+    static_assert(N>0&&std::is_integral<Weight>::value&&std::is_unsigned<Weight>::value,
+                  "nonempty unsigned dice table required");
+    selected=N;
+    if(!total_faces||roll>=total_faces)return false;
+    unsigned total=0;
+    std::size_t candidate=N;
+    for(std::size_t i=0;i<N;++i){
+        const auto n=counts[i];
+        if(n>total_faces-total)return false;
+        total+=static_cast<unsigned>(n);
+        if(candidate==N&&roll<total)candidate=i;
+    }
+    if(total!=total_faces||candidate==N)return false;
+    selected=candidate;return true;
+}
 template<unsigned Faces,std::size_t N>
 constexpr bool select_face(const std::array<unsigned,N>& counts,unsigned roll,
                            std::size_t& selected) noexcept {
-    static_assert(Faces>0&&N>0,"nonempty dice table required");
-    selected=N;
-    if(roll>=Faces)return false;
-    unsigned total=0;
-    for(auto n:counts){
-        if(n>Faces-total)return false;
-        total+=n;
-    }
-    // Validate the entire row before returning any result.
-    if(total!=Faces)return false;
-    for(std::size_t i=0;i<N;++i){
-        if(roll<counts[i]){selected=i;return true;}
-        roll-=counts[i];
-    }
-    return false;
+    static_assert(Faces>0,"nonzero die required");
+    return select_ticket(counts,Faces,roll,selected);
 }
 // Provisional conservative workforce curve: each doubling adds one
 // percent relative to the existing chance, not one percentage point.

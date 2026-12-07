@@ -1,5 +1,6 @@
 #pragma once
 #include "population.hpp"
+#include "probability.hpp"
 #include <algorithm>
 #include <cstdlib>
 namespace genesis::utility_ai {
@@ -83,10 +84,8 @@ inline bool select(const Weights& w,Rng& rng,Choice& choice) noexcept {
     choice=idle;
     std::uint32_t roll{};
     if(!rng.bounded(total,roll))return false;
-    for(unsigned i=0;i<choice_count;++i){
-        if(roll<w.value[i]){choice=static_cast<Choice>(i);return true;}
-        roll-=w.value[i];
-    }
-    return false;
+    std::size_t selected{};
+    if(!probability::select_ticket(w.value,total,roll,selected))return false;
+    choice=static_cast<Choice>(selected);return true;
 }
 }

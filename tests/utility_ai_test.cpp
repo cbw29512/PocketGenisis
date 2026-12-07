@@ -53,6 +53,30 @@ int main(){
         check(parent_wanders<free_wanders,"care reduces actual sampled exploration");
         const auto before=a.state;
         check(!u::select({},a,x)&&a.state==before,"zero weight no draw");
+        // Independent previous implementation: preserve choices AND exact RNG
+        // consumption even for sparse, single-option and empty allocations.
+        Rng new_rng{987},old_rng{987},cases{1234};
+        for(unsigned i=0;i<10000;++i){
+            u::Weights sample{};
+            for(auto& value:sample.value){
+                std::uint32_t n{};cases.bounded(256,n);
+                value=std::uint8_t(n);
+            }
+            if(i%3==0)sample.value.fill(0);
+            if(i%3==1)sample.value[u::wander]=0;
+            if(i%5==0){sample.value.fill(0);sample.value[u::idle]=7;}
+            unsigned total=0;for(auto value:sample.value)total+=value;
+            std::uint32_t ticket{};
+            auto expected=u::idle;
+            const bool drawn=old_rng.bounded(total,ticket);
+            if(drawn)for(unsigned k=0;k<u::choice_count;++k){
+                if(ticket<sample.value[k]){expected=static_cast<u::Choice>(k);break;}
+                ticket-=sample.value[k];
+            }
+            u::Choice actual{};
+            check(u::select(sample,new_rng,actual)==drawn&&actual==expected&&
+                  new_rng.state==old_rng.state,"weighted action and RNG parity");
+        }
         // Runtime seam: every step still uses authoritative movement/needs.
         const auto clone=std::make_unique<World>(*w);
         for(unsigned i=0;i<100;++i)

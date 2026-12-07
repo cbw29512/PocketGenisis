@@ -61,11 +61,8 @@ inline Result resolve(const Exposure& e,unsigned gate_roll,
     if(!p.valid||gate_roll>=gate_faces)return {};
     if(gate_roll>=p.winning_faces)return {Outcome::none,species_count};
     if(species_ticket>=p.total_animals||outcome_roll>=outcome_faces)return {};
-    std::size_t k=0;
-    while(k<species_count&&species_ticket>=e.animals[k]){
-        species_ticket-=e.animals[k];++k;
-    }
-    if(k==species_count)return {};
+    std::size_t k{};
+    if(!probability::select_ticket(e.animals,p.total_animals,species_ticket,k))return {};
     const auto s=static_cast<Species>(k);
     // Provisional encounter categories, not calibrated injury probabilities.
     // Threats are handed to the existing predator/shared injury path later.

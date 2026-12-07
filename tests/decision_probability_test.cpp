@@ -45,6 +45,23 @@ int main(){
         // Empty eligible mass must be handled by the owner, never rerolled.
         check(!genesis::probability::select_face<10>(std::array<unsigned,2>{0,0},0,gate),
               "empty table rejected");
+        // Variable tickets are deliberately not rounded to a D100/D1000.
+        const std::array<std::uint16_t,5> tickets{{17,0,2,1000,3}};
+        std::array<unsigned,5> observed{};
+        for(unsigned roll=0;roll<1022;++roll){
+            std::size_t chosen{};
+            check(genesis::probability::select_ticket(tickets,1022,roll,chosen)&&chosen<5,
+                  "variable ticket selection");
+            ++observed[chosen];
+        }
+        check(observed==std::array<unsigned,5>{17,0,2,1000,3},"exact variable weights");
+        std::size_t invalid_ticket{};
+        check(!genesis::probability::select_ticket(tickets,1021,0,invalid_ticket)&&invalid_ticket==5,
+              "invalid suffix cannot publish an earlier choice");
+        check(!genesis::probability::select_ticket(tickets,1023,0,invalid_ticket)&&invalid_ticket==5,
+              "incomplete ticket range rejected");
+        check(!genesis::probability::select_ticket(tickets,0,0,invalid_ticket),
+              "zero ticket range rejected");
         d::ChoiceWeights<4> w{{30,30,25,15},{100,100,100,100},{true,true,true,true}};
         const auto neutral=d::allocate(w);exact(neutral);
         for(unsigned trait=0;trait<=100;++trait){
