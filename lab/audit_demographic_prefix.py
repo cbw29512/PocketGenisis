@@ -109,6 +109,8 @@ def run(root, through):
         from audit_work_accidents import audit
         wildlife["work_accident_evidence"] = audit(info, segments, prefix, people)
     if conflict:
+        if info.get('conflict_observation_version') != '1':
+            raise ValueError('Missing or unsupported conflict observation policy')
         if any(causes[k] for k in ("wildlife_deaths","accident_deaths","warfare_deaths","disaster_deaths")):
             raise ValueError("Inactive hazard caused death")
         from audit_conflict_prefix import audit
