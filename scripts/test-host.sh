@@ -17,12 +17,24 @@ for source in tests/*_test.cpp; do
         extra=(-fwrapv -ffp-contract=off)
     fi
     if [[ "$name" == terrain_surface_test || "$name" == land_movement_test ]]; then extra+=(-DPG_PHYSICAL_SURFACE_PROBE); fi
+    if [[ "$name" == local_conflict_runtime_test ]]; then
+        extra=(-O2 -fwrapv -ffp-contract=off
+            -DPG_LAB_GENESIS_ORIGIN_EXPERIMENT -DPG_LAB_FAMILY_WINDOW_EXPERIMENT
+            -DPG_LAB_WILDLIFE_FATALITY_EXPERIMENT -DPG_LAB_SHARED_HAZARD_EXPERIMENT
+            -DPG_LAB_CONFLICT_RUNTIME_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100)
+    fi
     if [[ "$name" == lab_full_spectrum_policy_test || "$name" == thermal_survival_test || "$name" == thermal_shelter_test || "$name" == raw_hide_checkpoint_test || "$name" == personality_persistence_test || "$name" == personality_parenthood_test || "$name" == personality_parenthood_writer_test || "$name" == genesis_cohort_test || "$name" == genesis_origin_test || "$name" == genesis_integrated_test || "$name" == genesis_fertility_test || "$name" == genesis_archive_recovery_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
     # Real founding cohort uses the same audited terrain hash as full-lab builds.
     if [[ "$name" == garden_twenty_viable_test || "$name" == family_window_test ]]; then extra=(-O2 -fwrapv -ffp-contract=off); fi
     "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic "${extra[@]}" \
         -fsanitize=undefined -fno-sanitize-recover=undefined -Icore "$source" -o "$build_dir/$name"
-    "$build_dir/$name"
+    if [[ "$name" == local_conflict_runtime_test ]]; then
+        "$build_dir/$name" "$build_dir/conflict-runtime-fixture"
+        PG_CONFLICT_FIXTURE="$build_dir/conflict-runtime-fixture" python3 -m unittest discover -s lab -p test_conflict_replay.py
+    else
+        "$build_dir/$name"
+    fi
 done
 
 # Explicitly qualify statistical primitives outside the legacy test glob.

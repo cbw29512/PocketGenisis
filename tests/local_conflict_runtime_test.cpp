@@ -1,0 +1,110 @@
+#include "../tools/lab_full_profile.hpp"
+#include "../core/integrated_world.hpp"
+#include "../tools/lab_conflict_evidence.hpp"
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <string>
+
+using namespace genesis;
+namespace conflict=local_conflict;
+namespace runtime=conflict::runtime;
+static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+struct Capture {
+    lab::ConflictEvidence& writer;
+    conflict::EncounterReceipt row{};
+    bool refuse=true;
+    unsigned calls{};
+    static bool reserve(void* ctx,const conflict::EncounterReceipt* rows,std::size_t n) noexcept {
+        auto& self=*static_cast<Capture*>(ctx);
+        ++self.calls;
+        if(self.refuse||n!=1)return false;
+        self.row=rows[0];
+        return self.writer.reserve(rows,n);
+    }
+};
+int main(int argc,char** argv){
+    try{
+        if(argc!=2)throw std::runtime_error("fixture output prefix required");
+        const std::string prefix=argv[1];
+        auto w=std::make_unique<World>();
+        initialize(*w,42);
+        w->surface_rules=physical_surface_rules_id;
+        for(auto& tile:w->tiles){
+            tile.surface=Surface::land;tile.water_body_id=0;tile.water=0;
+        }
+        const auto& laws=runtime::rules;
+        constexpr std::uint64_t pulse=20*ticks_per_year;
+        static_assert(pulse%runtime::interval==0);
+        w->tick=pulse;w->descendant_count=2;w->next_citizen_id=5;
+        for(unsigned i=0;i<2;++i){
+            auto& c=w->descendants[i];c.id=i+3;c.birth_tick=1;
+            c.parent1=1;c.parent2=2;c.x=10;c.y=10;
+            c.health=10;c.thirst=25;c.personality.fill(50);
+        }
+        const auto tile=10*width+10;
+        w->tiles[tile].water=1;
+        const founder_policy::Sanctuary eden{11,10,1,1};
+        w->tiles[tile+1].water=100; // Eden is not accessible from outside.
+        conflict::Pair pair{3,4,conflict::Resource::water,10,10,2};
+        {
+            const SanctuaryMovementScope boundary{*w,&eden};
+            const auto only_local=runtime::available(*w,pair,3);
+            check(only_local[conflict::retreat]&&only_local[conflict::negotiate]&&
+                  only_local[conflict::confront],"Eden cannot be an alternate source");
+            w->tiles[tile-1].water=1;
+            check(!runtime::available(*w,pair,3)[conflict::confront],
+                  "reachable alternate water excludes confrontation");
+            w->tiles[tile-1].water=0;
+        }
+        // Obtain a real seeded lethal roll using the actual runtime eligibility,
+        // not a forced outcome or a mask manufactured by the test.
+        auto scratch=std::make_unique<conflict::PairScratch>();
+        conflict::EncounterReceipt lethal{};
+        bool found=false;
+        for(unsigned seed=1;seed<10000&&!found;++seed){
+            w->seed=seed;
+            const SanctuaryMovementScope boundary{*w,&eden};
+            check(conflict::discover_pairs(*w,*scratch,&eden,[&](auto p) noexcept{
+                conflict::EncounterReceipt r{};
+                if(!conflict::plan_encounter(*w,p,laws,runtime::available(*w,p,p.actor),
+                        runtime::available(*w,p,p.other),&eden,r))return false;
+                if(r.disposition==conflict::Disposition::fatal){lethal=r;found=true;}
+                return true;
+            }),"actual runtime proposal");
+        }
+        check(found&&lethal.damage==10,"nonzero physical outcome exists");
+        bool fatalities=false;
+        check(!runtime::finish(*w,&eden,fatalities)&&!w->archive_count,
+              "due phase cannot run without evidence owner");
+        lab::ConflictEvidence writer(prefix);
+        Capture capture{writer};
+        runtime::Binding binding(&capture,Capture::reserve);
+        w->tick=pulse-1;
+        check(runtime::finish(*w,&eden,fatalities)&&!capture.calls,
+              "no exposure outside the scheduled pulse");
+        w->tick=pulse;
+        check(!runtime::finish(*w,&eden,fatalities)&&capture.calls==1&&
+              !w->archive_count&&w->descendant_count==2,
+              "reservation failure leaves participants alive");
+        capture.refuse=false;
+        check(runtime::finish(*w,&eden,fatalities)&&fatalities&&capture.calls==2,
+              "actual runtime executes nonempty lethal receipt");
+        check(w->archive_count==1&&w->archive[0].cause==DeathCause::violence&&
+              w->archive[0].citizen.id==lethal.pair.other&&
+              capture.row.event==lethal.event&&capture.row.damage==10,
+              "runtime receipt and archived cause agree");
+        check(w->movement_sanctuary==nullptr&&w->tiles[tile].water==1&&
+              w->tiles[tile+1].water==100,"boundary restored; no invented water debit");
+        writer.flush();
+        check(!runtime::finish(*w,&eden,fatalities)&&capture.calls==2,
+              "same pulse cannot run twice");
+        std::ofstream meta(prefix+".fixture");
+        meta.exceptions(std::ios::badbit|std::ios::failbit);
+        meta<<w->seed<<' '<<w->tick<<' '<<w->archive[0].citizen.id<<'\n';
+        std::cout<<"PASS nonempty actual conflict runtime and independent audit fixture\n";
+        return 0;
+    }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
+}

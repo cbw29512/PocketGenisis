@@ -8,10 +8,17 @@ def audit(info, segments, prefix, people):
     if info.get("conflict_runtime_version") != "1":
         raise ValueError("Missing conflict policy identity")
     seed = uint(info["accepted_seed"], "seed", MASK)
+    year = uint(info["ticks_per_year"], "ticks per year")
+    if year != 43200:
+        raise ValueError("Invalid conflict runtime calendar")
     cap, width, height = (uint(info[k], k) for k in
                           ("active_capacity", "map_width", "map_height"))
     if not cap or not width or not height:
         raise ValueError("Invalid conflict profile")
+    interval, gate, escalation, damage = (uint(info[k], k) for k in
+        ("conflict_interval", "conflict_gate_faces", "conflict_escalation_faces", "conflict_max_damage"))
+    if interval != 600 or not 1 <= gate < 1000 or not 1 <= escalation < 1000 or not 1 <= damage <= 100:
+        raise ValueError("Invalid conflict runtime coefficients")
     identities = {p["id"]: p for p in people}
     if len(identities) != len(people):
         raise ValueError("Duplicate conflict identity record")
@@ -28,11 +35,23 @@ def audit(info, segments, prefix, people):
                     or r["x"] >= width or r["y"] >= height or r["claimants"] > cap
                     or event != tick*2*width*height+2*(r["y"]*width+r["x"])+r["resource"]+1):
                 raise ValueError("Invalid conflict exposure identity")
+            if (tick % interval or r["resource"] != 1 or
+                    (r["gate_faces"], r["escalation_faces"], r["max_damage"]) != (gate, escalation, damage) or
+                    any(r[f"base_{i}"] != 30 for i in range(3))):
+                raise ValueError("Conflict receipt differs from compiled runtime policy")
             for ident in (r["actor_id"], r["other_id"]):
                 person = identities.get(ident)
                 if (ident in participants or person is None
                         or not person["birth"] <= tick <= person["last"]):
                     raise ValueError("Duplicate or nonliving conflict participant")
+                if (person["initial"] not in (0, 18) or
+                        (tick-person["birth"])//year + person["initial"] < 18):
+                    raise ValueError("Underage or invalid conflict participant")
+                # The late phase follows ordinary mortality. Only its own fatal
+                # target can have a death record at the same tick.
+                if person["dead"] and person["last"] == tick and not (
+                        ident == r["other_id"] and r["disposition"] == FATAL and person["cause"] == 9):
+                    raise ValueError("Conflict participant died before late phase")
                 participants.add(ident)
             previous_tick, previous_event = tick, event
             replay(r, seed)

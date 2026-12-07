@@ -62,14 +62,18 @@ def run(root, through):
     if not year:
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
+    for key in ('predator_runtime_version', 'work_accident_version', 'conflict_runtime_version'):
+        if key in info and info[key] != '1':
+            raise ValueError(f'Unsupported hazard policy version: {key}')
     predator = info.get('predator_runtime_version') == '1'
     cause_names = dict(DEATH_CAUSES)
     accident = info.get('work_accident_version') == '1'
-    if predator and accident:
+    conflict = info.get('conflict_runtime_version') == '1'
+    if sum((predator, accident, conflict)) > 1:
         raise ValueError('Combined hazard profiles not qualified')
-    if predator or accident:
+    if predator or accident or conflict:
         cause_names[7] = 'wildlife_deaths'
-    if accident:
+    if accident or conflict:
         cause_names.update({8:'accident_deaths',9:'violence_deaths',10:'warfare_deaths',11:'disaster_deaths'})
     people = individual_records(segments, prefix, cause_names)
     last = final_row(segments[-1][2] / f"{prefix}.years.csv",
@@ -104,6 +108,11 @@ def run(root, through):
             raise ValueError("Inactive hazard caused death")
         from audit_work_accidents import audit
         wildlife["work_accident_evidence"] = audit(info, segments, prefix, people)
+    if conflict:
+        if any(causes[k] for k in ("wildlife_deaths","accident_deaths","warfare_deaths","disaster_deaths")):
+            raise ValueError("Inactive hazard caused death")
+        from audit_conflict_prefix import audit
+        wildlife["conflict_evidence"] = audit(info, segments, prefix, people)
     return dict(scope="supplied_verified_prefix", checkpoint_tick=through,
                 source_revision=info["source_revision"], requested_seed=info["requested_seed"],
                 **observed, live_births=len(births), fatal_deliveries=len(fatal),
@@ -115,7 +124,7 @@ def run(root, through):
                 mortal_person_years=sum(p["last"]-p["birth"] for p in people)/year,
                 disease_evidence=summarize(segments, prefix, causes["disease"], info,
                     [(p["id"], p["last"]) for p in dead if p["cause"] == 5]),
-                unsupported_causes=([] if predator else ["wildlife"])+([] if accident else ["accident"])+["violence", "warfare", "disaster"],
+                unsupported_causes=([] if predator else ["wildlife"])+([] if accident else ["accident"])+([] if conflict else ["violence"])+["warfare", "disaster"],
                 **wildlife)
 
 
