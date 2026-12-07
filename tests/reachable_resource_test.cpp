@@ -1,3 +1,4 @@
+#define PG_LAB_SANCTUARY_RESOURCE_FIX
 #define PG_PHYSICAL_SURFACE_PROBE
 #include "reachable_resource.hpp" // must compile without an incidental include order
 #include "survival.hpp"
@@ -74,7 +75,42 @@ int main(){
         f.x=30;f.y=30;f.thirst=12;f.action=Action::idle;
         check(consume_resource(w,f,30,30,true)&&local.water==1&&f.thirst==0,
               "existing land-water stock remains consumable");
-        std::cout<<"PASS reachable land water, raw freshwater safety gate, ocean rejection and scratch reset\n";
+        // A one-tile sanctuary is the only land opening in a river wall.
+        // Geometric proximity is not accessibility, even for food on land.
+        for(auto& t:w.tiles){t.water=0;t.food=0;t.surface=Surface::land;t.water_body_id=0;}
+        for(unsigned y=0;y<height;++y)if(y!=10){
+            auto& t=w.tiles[y*width+11];t.surface=Surface::river;t.water_body_id=1;
+        }
+        w.tiles[10*width+11].water=9; // Eden itself
+        w.tiles[10*width+12].water=5; // outside, across Eden
+        w.tiles[10*width+7].water=3; // legal alternative
+        f.x=10;f.y=10;
+        founder_policy::Sanctuary eden{11,10,1,1};
+        {
+            SanctuaryMovementScope scope{w,&eden};
+            auto accessible=find_resource(w,f,true);
+            check(accessible.found&&accessible.x==7&&accessible.y==10,
+                  "forbidden Eden stock cannot shadow accessible water");
+            w.tiles[10*width+7].water=0;
+            check(!find_resource(w,f,true).found&&!find_distant_resource(w,f.x,f.y,true).found,
+                  "cannot traverse Eden to outside stock");
+            check(!find_local_resource(w,10,10,[](std::size_t i,const Tile&) noexcept {
+                return i==10*width+12;
+            },8).found,"generic reachability cannot falsely admit family partner across Eden");
+            auto& crossing=w.tiles[12*width+11];
+            crossing.surface=Surface::land;crossing.water_body_id=0;
+            check(!find_resource(w,10,10,true,5).found,"legal detour costs six steps");
+            accessible=find_resource(w,10,10,true,6);
+            check(accessible.found&&accessible.x==12&&accessible.y==10,"legal detour admitted");
+            f.x=11;f.y=10;
+            accessible=find_resource(w,f,true);
+            check(accessible.found&&accessible.x==12&&accessible.y==10,
+                  "exit from Eden remains legal");
+        }
+        f.x=10;f.y=10;
+        check(find_resource(w,f,true).x==11,"scope restored; no sanctuary rule without footprint");
+        for(auto v:w.surface_visited)check(!v,"all sanctuary search scratch cleared");
+        std::cout<<"PASS reachable land water, Eden directed boundary, freshwater safety and scratch reset\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }
