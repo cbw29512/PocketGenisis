@@ -26,7 +26,11 @@ void people_page(const integrated::State& state,const Line& line){
     line(5,48,222,30,"Fatal births: %u",unsigned(p.fatal_births));
     line(6,48,246,30,"Pregnancies: %u",unsigned(p.pregnancies));
     line(7,48,270,30,"Lost gestations: %llu",(unsigned long long)p.lost_gestations);
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    line(8,420,126,27,"Created mortals: %u",unsigned(p.created));
+#else
     line(8,420,126,27,"Mortal life stages");
+#endif
     line(9,420,150,27,"Infants: %u",p.stages[0]);
     line(10,420,174,27,"Children: %u",p.stages[1]);
     line(11,420,198,27,"Teens: %u",p.stages[2]);
@@ -52,7 +56,7 @@ void deaths_page(const integrated::State& state,unsigned page,const Line& line){
         const auto* d=death_at(state.world,page,i);
         const int y=104+int(i)*32;
         if(d){
-            const auto age=d->death_tick>=d->citizen.birth_tick?d->death_tick-d->citizen.birth_tick:0;
+            const auto age=biological_age_ticks(d->citizen,d->death_tick);
             line(9+i*2,420,y,27,"Pixel %llu",(unsigned long long)d->citizen.id);
             line(10+i*2,420,y+16,27,"%s %lluy%llum",cause_label(d->cause),
                 (unsigned long long)(age/ticks_per_year),
@@ -70,7 +74,7 @@ void death_detail(const World& world,std::uint64_t id,const Line& line){
     const auto* d=death_by_id(world,id);
     if(!d){line(0,48,90,58,"Death record not available");return;}
     const auto& c=d->citizen;
-    const auto age=d->death_tick>=c.birth_tick?d->death_tick-c.birth_tick:0;
+    const auto age=biological_age_ticks(c,d->death_tick);
     line(0,48,90,30,"Pixel %llu",(unsigned long long)c.id);
     line(1,48,112,30,"%s",cause_label(d->cause));
     line(2,48,136,30,"Age: %lluy %llum",(unsigned long long)(age/ticks_per_year),
