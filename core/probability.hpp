@@ -35,10 +35,18 @@ constexpr std::uint32_t research_threshold(BasisPoints chance) noexcept {
     const auto value = threshold(chance);
     return value >= faces ? faces-1 : value;
 }
+// One checked binary gate for native dice and explicitly retained precision
+// exceptions. This resolves a supplied face only; the owner controls cadence,
+// eligibility, RNG consumption and the actual consequence.
+template<std::uint32_t Faces>
+constexpr bool succeeds_on(std::uint32_t zero_based_roll,
+                           std::uint32_t winning_faces) noexcept {
+    static_assert(Faces>0,"nonzero die required");
+    return zero_based_roll<Faces&&winning_faces<=Faces&&zero_based_roll<winning_faces;
+}
 constexpr bool succeeds(std::uint32_t zero_based_roll,
                         std::uint32_t winning_faces) noexcept {
-    return zero_based_roll < faces && winning_faces <= faces
-        && zero_based_roll < winning_faces;
+    return succeeds_on<faces>(zero_based_roll,winning_faces);
 }
 // Shared pure table lookup for D10, D100, D1000 and explicitly
 // versioned precision exceptions. Counts are exact, conditional face

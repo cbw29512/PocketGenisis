@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include "probability.hpp"
 namespace genesis::senescence {
 // Conditional annual old-age death risk in thousandths. Interpolate
 // between calibrated anchors with integer arithmetic for portable replay.
@@ -57,7 +58,8 @@ inline bool birthday_due(std::uint64_t seed,const Citizen& c,std::uint64_t tick,
     if((tick-c.birth_tick)%ticks_per_year)return false;
     const auto age=biological_age_years(c,tick);
     const auto probability=chance(age);
-    return probability&&roll(seed,c.id,age)<probability;
+    return probability&&genesis::probability::succeeds(
+        roll(seed,c.id,age),std::min(probability,1000u));
 }
 inline bool threshold_due(std::uint64_t seed,const Citizen& c,std::uint64_t tick,
         unsigned gain=0,unsigned loss=0) noexcept {
