@@ -18,12 +18,12 @@ def summarize(root, arm, out, years=25):
         raise ValueError("unsupported qualification horizon")
     info = meta(root / "run.meta")
     tick = years * int(info["ticks_per_year"])
-    if (arm == "H") != (info.get("predator_runtime_version") == "1"):
+    if (arm in ("H", "J")) != (info.get("predator_runtime_version") == "1"):
         raise ValueError("Predator treatment identity mismatch")
-    if (arm == "I") != (info.get("work_accident_version") == "1"):
+    if (arm in ("I", "K")) != (info.get("work_accident_version") == "1"):
         raise ValueError("Work accident treatment identity mismatch")
-    causes = CAUSES + (("wildlife_deaths",) if arm in ("H","I") else ())
-    if arm == "I":
+    causes = CAUSES + (("wildlife_deaths",) if arm in ("H","I","J","K") else ())
+    if arm in ("I", "K"):
         causes += ("accident_deaths","violence_deaths","warfare_deaths","disaster_deaths")
     final = meta(root / f"final-{tick}.meta")
     if final["status"] != "complete" or int(final["tick"]) != tick:
@@ -80,17 +80,17 @@ def summarize(root, arm, out, years=25):
     result.update({key: int(last[key]) for key in ("living", "peak", "births", "deaths",
                     "discoveries", "annual_attempts", "annual_advances", "annual_failures",
                     "configured_ppm", "effective_ppm", *causes)})
-    if arm in ("E", "F", "G", "H", "I"):
+    if arm in ("E", "F", "G", "H", "I", "J", "K"):
         if created != int(last["created"]) or created != 20 * int(last["genesis_count"]) or founders:
             raise ValueError("Genesis accounting mismatch")
         result.update(created=created, genesis_count=int(last["genesis_count"]))
-    if arm in ("D", "E", "F", "G", "H", "I"):
+    if arm in ("D", "E", "F", "G", "H", "I", "J", "K"):
         audit = json.loads((out / "personality-audit.json").read_text())
         if audit["mortal_identities"] != result["births"] + created or audit.get("created", 0) != created or audit["living_mortals"]+2 != result["living"]:
             raise ValueError("personality audit totals disagree with simulation")
         result["personality_audit"] = audit
         result["natural_experience_coverage"] = "nonempty" if audit["receipts"] else "no_events_observed"
-    if arm in ("E", "F", "G", "H", "I"):
+    if arm in ("E", "F", "G", "H", "I", "J", "K"):
         demographic = json.loads((out / "demographic-audit.json").read_text())
         if (demographic["checkpoint_tick"] != tick or
                 demographic["source_revision"] != info["source_revision"] or
@@ -102,11 +102,11 @@ def summarize(root, arm, out, years=25):
             if (not disease["raw_dice_faces_recorded"] or disease["verified_draws"] !=
                     sum(r["attempts"] for r in disease["opportunities"].values())):
                 raise ValueError("Incomplete verified disease draws")
-        if arm == "H" and (demographic["wildlife_deaths"] != result["wildlife_deaths"] or
+        if arm in ("H", "J") and (demographic["wildlife_deaths"] != result["wildlife_deaths"] or
                             demographic["wildlife_evidence"]["fatalities"] != result["wildlife_deaths"]):
             raise ValueError("Wildlife mortality accounting mismatch")
         result["demographic_audit"] = demographic
-    if arm == "G":
+    if arm in ("G", "J", "K"):
         if any(info.get(key) != value for key, value in (
                 ("disease_introduction_version", "1"),
                 ("disease_introduction_winning_faces", "500"),
@@ -133,7 +133,7 @@ def summarize(root, arm, out, years=25):
                 for role, count in career_time["paid_ticks"].items())):
         raise ValueError("Career time audit disagrees with population/economic totals")
     result["career_time_audit"] = career_time
-    if arm == "I":
+    if arm in ("I", "K"):
         exposure = result["demographic_audit"]["work_accident_evidence"]
         validate_accident_evidence(exposure, career_time["paid_ticks"], result,
                                    result["demographic_audit"])

@@ -30,17 +30,17 @@ class ComparisonTest(unittest.TestCase):
             birth_cohort_survival={a:dict(eligible_births=0,reached_age=0) for a in ("1","5","15")},
             disease_evidence=dict(raw_dice_faces_recorded=True, events={"introduction":0},
                 opportunities={"introduction_gate":dict(attempts=600,successes=0,
-                    expected_successes=30 if arm=="G" else 0.3,skipped=0)}))
+                    expected_successes=30 if arm in ("G","J","K") else 0.3,skipped=0)}))
         data["economic_work_audit"] = dict(audit, reconciled_engine_totals={"meals":0})
         data["career_time_audit"] = dict(audit, paid_ticks=dict.fromkeys(map(str, range(4,9)), 0))
-        if arm == "H":
+        if arm in ("H","J"):
             data["wildlife_deaths"] = 0
             data["demographic_audit"]["wildlife_deaths"] = 0
             data["demographic_audit"]["wildlife_evidence"] = dict(
                 scope="recorded_wilderness_exposure_only", opportunities=10,
                 gate_winning_faces=100, expected_encounters=0.1, encounters=1,
                 predator_threats=1, attacks=1, escapes=1, injuries=0, fatalities=0, damage=0)
-        if arm == "I":
+        if arm in ("I","K"):
             data.update(wildlife_deaths=0, accident_deaths=0,
                         violence_deaths=0, warfare_deaths=0, disaster_deaths=0)
             for cause in ("wildlife_deaths", "accident_deaths", "violence_deaths",
@@ -55,8 +55,9 @@ class ComparisonTest(unittest.TestCase):
         (folder/"source-revision.txt").write_text(revision+"\n")
         (folder/"compiler.txt").write_text("fixture compiler\n")
         (folder/"flags.txt").write_text("-DTEST\n"+(FLAGS[arm]+"\n" if arm!="E" else "")+
-                                       (HAZARD_SCHEMA+"\n" if arm in ("H","I") else "")+
-                                       (SHARED_SCHEMA+"\n" if arm=="I" else ""))
+                                       (HAZARD_SCHEMA+"\n" if arm in ("H","I","J","K") else "")+
+                                       (SHARED_SCHEMA+"\n" if arm in ("I","K") else "")+
+                                       (FLAGS["G"]+"\n" if arm in ("J","K") else ""))
 
     def test_pairing_and_null_denominator(self):
         report = compare(self.root,"G",25)
@@ -155,3 +156,17 @@ class ComparisonTest(unittest.TestCase):
         path.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError,"Accident cause evidence"):
             compare(self.root,"I",25)
+
+    def test_combined_disease_and_hazard_treatments(self):
+        for arm, evidence in (("J", "wildlife_treatment_only"),
+                              ("K", "accident_treatment_only")):
+            for seed in (1,2,3):
+                self.write(seed,arm)
+            report = compare(self.root,arm,25)
+            self.assertIn(evidence,report["pairs"][0])
+            self.assertAlmostEqual(report["paired_deltas"]
+                                   ["introduction_gate_expected_successes"]["mean"],29.7)
+            path = self.root/"seed-1"/arm/"flags.txt"
+            path.write_text(path.read_text().replace(FLAGS["G"]+"\n",""))
+            with self.assertRaisesRegex(ValueError,"Unmatched treatment pair"):
+                compare(self.root,arm,25)
