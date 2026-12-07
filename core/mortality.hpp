@@ -41,30 +41,25 @@ inline void sort_current_deaths(World& w) noexcept {
 struct NoRecoveryBonus {
     void operator()(Citizen&) const noexcept {}
 };
+#if defined(PG_NATURAL_BALANCE_LAB_PROBE) || defined(PG_ELECROW_GENESIS_TRIAL) || defined(PG_ANNUAL_SENESCENCE_PROBE)
+// Shared mortality adapter: an operating health/environment owner may supply
+// effects for this individual at the birthday. Empty input preserves the
+// exact primitive law and isolated RNG domain. No persisted state here.
+inline bool natural_old_age(const World& w,const Citizen& c,
+        natural_balance_mortality::LongevityEffects effects={}) noexcept {
+    return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
+        ticks_per_year,natural_balance_mortality::effective_median(effects),c.health!=0,
+        static_cast<unsigned>(biological_age_years(c,c.birth_tick)));
+}
+#endif
 // Keep the legacy rule as the default until a versioned caller explicitly
 // supplies a qualified annual mortality policy. The policy may inspect the
 // citizen's actual conditions; it must not mutate the world or shared RNG.
 struct ExistingOldAge {
     bool operator()(const World& w,const Citizen& c) const noexcept {
-#if defined(PG_NATURAL_BALANCE_LAB_PROBE)
-        // Provisional primitive biological median, NOT life expectancy at birth.
-        // Keep every other hazard identical in the matched full-world trial.
-        
-        return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
-            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0,
-            static_cast<unsigned>(biological_age_years(c,c.birth_tick)));
-#elif defined(PG_ELECROW_GENESIS_TRIAL)
-        // Match the Garden primitive baseline in the disposable device trial.
-        return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
-            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0,
-            static_cast<unsigned>(biological_age_years(c,c.birth_tick)));
-#elif defined(PG_LAB_PRIMITIVE_MORTALITY)
-        // Same conditional birthday curve as the Garden and device trial.
-        // Until a real local longevity capability is bound, use the
-        // provisional primitive biological median, not a global era bonus.
-        return natural_balance_mortality::due(w.seed,c.id,c.birth_tick,w.tick,
-            ticks_per_year,natural_balance_mortality::primitive_lab_median,c.health!=0,
-            static_cast<unsigned>(biological_age_years(c,c.birth_tick)));
+#if defined(PG_NATURAL_BALANCE_LAB_PROBE) || defined(PG_ELECROW_GENESIS_TRIAL) || defined(PG_LAB_PRIMITIVE_MORTALITY)
+        // Identical primitive baseline until a real per-Pixel source is bound.
+        return natural_old_age(w,c);
 #elif defined(PG_ANNUAL_SENESCENCE_PROBE)
         return senescence::due(w.seed,c,w.tick);
 #else
