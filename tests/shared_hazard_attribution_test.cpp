@@ -1,6 +1,7 @@
 #define PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
 #define PG_LAB_SHARED_HAZARD_EXPERIMENT
 #include "../tools/lab_full_profile.hpp"
+#include "../core/late_hazard_mortality.hpp"
 #include "../storage/lab_full_archive_checkpoint.hpp"
 #include "../tools/lab_full_statistics_population.hpp"
 #include <filesystem>
@@ -14,8 +15,36 @@ struct Directory {
     Directory(){if(!::mkdtemp(path.data()))throw std::runtime_error("mkdtemp failed");}
     ~Directory(){std::error_code error;std::filesystem::remove_all(path,error);}
 };
+static void late_hazard_fixture(){
+    auto world=std::make_unique<World>();auto& w=*world;
+    initialize(w,42);w.tick=20*ticks_per_year;
+    w.descendant_count=3;w.next_citizen_id=7;
+    for(unsigned i=0;i<3;++i){
+        auto& c=w.descendants[i];c.id=i+3;c.birth_tick=1;c.parent1=1;c.parent2=2;
+        c.x=10+i;c.y=10;c.health=50;c.lifespan_years=70;
+    }
+    // A prior lifecycle death at the same tick must remain ordered with
+    // the later, explicitly attributed death from a different source.
+    auto earlier=w.descendants[0];earlier.id=6;earlier.health=0;
+    archive_death(w,earlier,DeathCause::starvation);
+    w.descendants[1].hunger=100; // No second deprivation pass.
+    w.descendants[2].lifespan_years=1; // No second aging pass.
+    w.pregnancy_count=1;w.pregnancies[0]={3,4,w.tick+gestation_ticks};
+    auto proof=std::make_unique<hazard_death::HazardFatalities>();
+    check(proof->apply(w,0,11,injury::Source::violence,50,true,nullptr),
+          "admitted late violence fixture");
+    check(hazard_death::finalize_late(w,*proof),"shared late mortality");
+    check(w.archive_count==2&&w.archive[0].citizen.id==3&&
+          w.archive[0].cause==DeathCause::violence&&w.archive[1].citizen.id==6,
+          "late death is attributed and ordered");
+    check(w.descendant_count==2&&w.descendants[0].id==4&&w.descendants[0].health==50&&
+          w.descendants[1].id==5&&w.descendants[1].health==50,
+          "no second deprivation, aging or recovery");
+    check(!w.pregnancy_count&&w.lost_gestations==1,"cancel only lost gestation");
+}
 int main(){
     try{
+        late_hazard_fixture();
         auto sim=std::make_unique<integrated::State>();auto& w=sim->world;
         initialize(w,42);w.tick=20*ticks_per_year;w.descendant_count=5;w.next_citizen_id=8;
         for(unsigned i=0;i<5;++i){

@@ -8,6 +8,7 @@ on:
       - 'core/agriculture.hpp'
       - 'core/predator_runtime.hpp'
       - 'core/work_accident_runtime.hpp'
+      - 'core/late_hazard_mortality.hpp'
       - 'lab/audit_work_accidents.py'
       - 'lab/test_audit_work_accidents.py'
       - 'core/mortality.hpp'
