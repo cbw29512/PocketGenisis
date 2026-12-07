@@ -26,6 +26,7 @@ struct EncounterReceipt {
     Pair pair{};
     std::uint64_t tick{},event{};
     PhysicalPolicy policy{};
+    std::array<bool,count> actor_available{},other_available{};
     Receipt actor{};
     Assessment other{};
     Choice other_choice{count};
@@ -50,6 +51,7 @@ inline bool plan_encounter(const World& w,const Pair& pair,
        ar!=pair.resource||br!=pair.resource||a->x!=pair.x||a->y!=pair.y||
        b->x!=pair.x||b->y!=pair.y)return false;
     auto& r=result;r.pair=pair;r.tick=w.tick;r.policy=rules;
+    r.actor_available=actor_available;r.other_available=other_available;
     // Identity is source-scoped; no combined hazard profile is admitted here.
     r.event=w.tick*tile_groups+2*(std::uint64_t(pair.y)*width+pair.x)+
             unsigned(pair.resource)+1;

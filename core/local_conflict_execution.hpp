@@ -30,6 +30,10 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
        w.descendant_count>w.descendants.size()||w.archive_count>w.archive.size()||
        w.descendant_count>w.archive.size()-w.archive_count||
        w.pregnancy_count>w.pregnancies.size())return false;
+    // Ordinary mortality must already have completed; no unowned dead
+    // target may make the shared finalizer fail after applying an injury.
+    for(std::size_t i=0;i<w.descendant_count;++i)
+        if(!w.descendants[i].health||w.descendants[i].health>100)return false;
     phase.size=0;
     // Stage every pair before mutating any target. Discovery owns disjoint
     // participants and the canonical one-pair-per-stock selection.
