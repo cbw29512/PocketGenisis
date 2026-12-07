@@ -70,7 +70,8 @@ def summarize(root, arm, out, years=25):
                   (segments[0][2] / f"{prefix}.land.csv").read_bytes()).hexdigest(),
               "annual_population": [int(row["living"]) for row in rows]}
     result.update({key: int(last[key]) for key in ("living", "peak", "births", "deaths",
-                    "discoveries", "annual_attempts", "annual_advances", *CAUSES)})
+                    "discoveries", "annual_attempts", "annual_advances", "annual_failures",
+                    "configured_ppm", "effective_ppm", *CAUSES)})
     if arm in ("E", "F", "G"):
         if created != int(last["created"]) or created != 20 * int(last["genesis_count"]) or founders:
             raise ValueError("Genesis accounting mismatch")

@@ -27,6 +27,13 @@ def read_run(folder, arm, seed, years):
         evidence = data[key]
         if evidence["source_revision"] != revision or evidence["checkpoint_tick"] != data["tick"]:
             raise ValueError("Mismatched audit provenance")
+    # Verify the executed gate exposure as well as the treatment label.
+    gate = data["demographic_audit"]["disease_evidence"]["opportunities"]["introduction_gate"]
+    faces = 500 if arm == "G" else 5
+    if (gate["attempts"] < 0 or gate["skipped"] or
+            not math.isclose(gate["expected_successes"], gate["attempts"]*faces/10000,
+                             rel_tol=1e-12, abs_tol=1e-12)):
+        raise ValueError("Disease gate exposure disagrees with treatment")
     return data, set(flags), compiler
 
 
@@ -44,6 +51,22 @@ def measurements(data):
     result = {key: data[key] for key in ("living", "peak", "births", "deaths", "discoveries")}
     person_years = d["mortal_person_years"]
     result["mortal_person_years"] = person_years
+    result["live_births"] = d["live_births"]
+    result["live_births_per_1000_person_years"] = rate(d["live_births"], person_years, 1000)
+    result["deaths_per_1000_person_years"] = rate(data["deaths"], person_years, 1000)
+    attempts, advances, failures = (data[k] for k in
+                                   ("annual_attempts", "annual_advances", "annual_failures"))
+    configured, effective = data["configured_ppm"], data["effective_ppm"]
+    if (min(attempts, advances, failures, configured, effective) < 0 or
+            advances + failures != attempts or configured > attempts*1000000 or
+            effective > attempts*999000 or effective % 1000 or configured % 100):
+        raise ValueError("Invalid annual research probability accounting")
+    result.update(annual_research_attempts=attempts, annual_research_advances=advances,
+                  annual_research_failures=failures,
+                  annual_research_configured_expected_advances=configured/1000000,
+                  annual_research_effective_expected_advances=effective/1000000,
+                  annual_research_observed_success_percent=rate(advances, attempts, 100),
+                  annual_research_effective_success_percent=rate(effective, attempts, 0.0001))
     for cause in ("starvation", "dehydration", "old_age", "disease", "parental_childbirth"):
         result[f"{cause}_deaths"] = data[cause]
         result[f"{cause}_deaths_per_1000_person_years"] = rate(data[cause], person_years, 1000)
