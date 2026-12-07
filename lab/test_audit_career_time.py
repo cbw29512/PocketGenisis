@@ -70,5 +70,5 @@ class CareerTimeAuditTest(unittest.TestCase):
 
     def test_missing_boundary(self):
         self.pixels(1, self.second[2:])
-        with self.assertRaisesRegex(ValueError, "boundary"):
+        with self.assertRaisesRegex(ValueError, "Missing initial career snapshot"):
             audit(self.root, 200)
