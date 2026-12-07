@@ -9,6 +9,8 @@ on:
       - 'tests/local_conflict_test.cpp'
       - 'tests/local_conflict_pairs_test.cpp'
       - 'tests/local_conflict_execution_test.cpp'
+      - 'tests/local_conflict_exchange_test.cpp'
+      - 'tests/local_conflict_gate_test.cpp'
       - 'tests/local_conflict_runtime_test.cpp'
       - 'tools/lab_conflict_evidence.hpp'
       - 'tools/lab_conflict_pulse_evidence.hpp'
@@ -62,6 +64,10 @@ jobs:
           /tmp/pg-local-conflict
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_pairs_test.cpp -o /tmp/pg-local-conflict-pairs
           /tmp/pg-local-conflict-pairs
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_exchange_test.cpp -o /tmp/pg-conflict-exchange
+          /tmp/pg-conflict-exchange
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_gate_test.cpp -o /tmp/pg-conflict-gate
+          /tmp/pg-conflict-gate
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Icore tests/local_conflict_execution_test.cpp -o /tmp/pg-local-conflict-execution
           /tmp/pg-local-conflict-execution /tmp/pg-conflict-fixture
           PG_CONFLICT_FIXTURE=/tmp/pg-conflict-fixture python3 -m unittest discover -s lab -p test_conflict_replay.py
