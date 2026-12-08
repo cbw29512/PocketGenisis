@@ -67,6 +67,29 @@ class SegmentedPixelTest(unittest.TestCase):
         self.assertIsNone(absent["matched_rows"])
         self.assertEqual(absent["coverage"], "unavailable")
 
+    def test_manufacturing_and_recovery_evidence_roles(self):
+        fixtures = {
+            "material-work": ("actor_id",),
+            "material-handoffs": ("actor_id", "recipient_id"),
+            "material-tools": ("actor_id",),
+            "clothing-work": ("actor_id", "recipient_id"),
+            "cordage-work": ("actor_id",),
+            "manure-work": ("actor_id",),
+            "manure-drops": ("actor_id",),
+            "recovery": ("pixel_id", "provider_id"),
+        }
+        for table, roles in fixtures.items():
+            with self.subTest(table=table):
+                self.write(self.first / f"seed-1.{table}.csv", ("tick", *roles),
+                           [(80, 3, *([4] if len(roles) == 2 else [])),
+                            (81, *([4, 3] if len(roles) == 2 else [4])),
+                            (82, 4, *([0] if len(roles) == 2 else []))])
+                result = query(self.root, 200, 3, table)
+                self.assertEqual(result["coverage"], "partial")
+                self.assertEqual(result["segments_missing"], 1)
+                self.assertEqual([r["matched_as"] for r in result["records"]],
+                                 [[role] for role in roles])
+
     def test_invalid_history(self):
         with self.assertRaises(LookupError):
             query(self.root, 200, 99)
