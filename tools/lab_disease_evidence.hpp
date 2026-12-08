@@ -82,7 +82,7 @@ public:
                  <<",prevention_faces"
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-                 <<",water_tile,organic_burden,water_before,water_after,resistance"
+                 <<",water_tile,organic_burden,water_before,water_after,resistance,water_source_tick"
 #endif
                  <<'\n';
         roll_out_.flush();
@@ -130,10 +130,13 @@ public:
             if(r.kind==DiseaseRollKind::pollution_exposure){
                 if(r.skip!=DiseaseSkipReason::none||r.strain!=pollution_exposure::strain||
                    r.drink.actor!=r.id||!r.drink.burden||r.drink.tile>=std::size_t(width)*height||
-                   !r.drink.before||r.drink.after!=r.drink.before-1||r.resistance>100)
+                   !r.drink.before||r.drink.after!=r.drink.before-1||r.resistance>100||
+                   !r.drink.source_tick||r.drink.source_tick>r.tick||
+                   r.tick-r.drink.source_tick>=pollution_exposure::interval||
+                   r.prevention_faces!=r.drink.prevention)
                     throw std::runtime_error("invalid polluted drink evidence");
-                roll_out_<<','<<r.drink.tile<<','<<r.drink.burden<<','<<r.drink.before<<','<<r.drink.after<<','<<r.resistance;
-            }else roll_out_<<",,,,,";
+                roll_out_<<','<<r.drink.tile<<','<<r.drink.burden<<','<<r.drink.before<<','<<r.drink.after<<','<<r.resistance<<','<<r.drink.source_tick;
+            }else roll_out_<<",,,,,,";
 #endif
             roll_out_<<'\n';
         }

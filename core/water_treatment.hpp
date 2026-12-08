@@ -45,7 +45,15 @@ inline bool pay(World& w,const Citizen& recipient,const Citizen& provider,
     const Receipt r{active->tick,recipient.id,provider.id,community,hearth,
                     level,wood,unsigned(wood)-fuel_cost};
     if(!sink||!sink(context,r)){active->fault=true;return false;}
-    wood-=fuel_cost;active->levels[slot]=static_cast<std::uint8_t>(level);return true;
+    wood-=fuel_cost;active->levels[slot]=static_cast<std::uint8_t>(level);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(slot>=2){
+        auto& pending=w.descendants[slot-2].pending_water;
+        if(pending.tick==active->tick)
+            pending.prevention_faces=static_cast<std::uint8_t>(probability::ordinary_level(level).benefit);
+    }
+#endif
+    return true;
 }
 inline unsigned reduction(const World& w,std::size_t slot,std::size_t strain) noexcept {
     if(!active||active->fault||active->tick!=w.tick||slot>=live_capacity||

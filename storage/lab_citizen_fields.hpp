@@ -69,6 +69,11 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     io.field(c.purpose);io.field(c.health);io.field(c.lifespan_years);
     io.field(c.birth_outcome);
     for(auto& d:c.diseases){io.field(d.illness);io.field(d.immunity);io.field(d.resistance);}
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(c.pending_water.tick);io.field(c.pending_water.burden);
+    io.field(c.pending_water.tile_plus_one);io.field(c.pending_water.water_before);
+    io.field(c.pending_water.prevention_faces);
+#endif
 }
 inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
     skills::capacity*5+2+4+10+3+2+1+5*8+4+disease_count*5
@@ -85,7 +90,7 @@ inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
     +career::work_time::wire_bytes
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +1+9*8+2+1+1+24+2+8
+    +1+9*8+2+1+1+24+2+8+2*8+2*2+1
 #endif
     ;
 }

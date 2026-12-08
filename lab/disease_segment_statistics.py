@@ -15,11 +15,12 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     strict = evidence_version in ("2", "3", "4")
     treated = evidence_version in ("3", "4")
     polluted = evidence_version == "4"
-    if polluted != (info.get("pollution_exposure_version") in ("1", "2")):
+    if polluted != (info.get("pollution_exposure_version") in ("1", "2", "3")):
         raise ValueError("Pollution exposure policy identity mismatch")
     ledger_version = info.get("pollution_ledger_evidence_version")
-    if ledger_version not in (None, "1", "2") or (ledger_version and not polluted) or (
-            (ledger_version == "2") != (info.get("pollution_exposure_version") == "2")):
+    if ledger_version not in (None, "1", "2", "3") or (ledger_version and not polluted) or (
+            ledger_version in ("2", "3") and ledger_version != info.get("pollution_exposure_version")) or (
+            info.get("pollution_exposure_version") in ("2", "3") and ledger_version != info.get("pollution_exposure_version")):
         raise ValueError("Unsupported spatial pollution evidence")
     spatial = None
     if ledger_version:
@@ -27,6 +28,9 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
         spatial = PollutionReplay(int(info["map_width"])*int(info["map_height"]), ledger_version)
     kinds = KINDS + (("pollution_exposure",) if polluted else ())
     pollution_fields = ("water_tile", "organic_burden", "water_before", "water_after", "resistance")
+    continuous = ledger_version == "3"
+    if continuous:
+        pollution_fields += ("water_source_tick",)
     polluted_draws = set()
     if treated != (info.get("water_treatment_version") == "1"):
         raise ValueError("Water treatment policy identity mismatch")
@@ -125,6 +129,8 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                             not before or after != before-1 or row["drawn"] != "1" or
                             uint(row["base_winning_faces"], "base risk", 10000) != 2000*(200-resistance)//200):
                         raise ValueError("Pollution exposure lacks a real local water debit")
+                    if continuous and not 0 <= tick-uint(row["water_source_tick"], "source tick") < 60:
+                        raise ValueError("Pollution draw outside actual exposure window")
                     polluted_draws.add(actor)
                 elif any(row[k] for k in pollution_fields):
                     raise ValueError("Unexpected polluted drink provenance")
@@ -158,7 +164,9 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                     reduction = uint(row["prevention_faces"], "prevention faces", 50)
                     expected = (10 * service_levels.get(int(row["pixel_id"]), 0)
                                 if kind in ("introduction_exposure", "pollution_exposure") and row["strain"] == "0" and service_tick == tick else 0)
-                    if reduction != expected:
+                    # Continuous pollution draws match the selected drink's
+                    # actual earlier treatment through independent spatial replay.
+                    if not (continuous and kind == "pollution_exposure") and reduction != expected:
                         raise ValueError("Disease prevention lacks matching paid treatment")
                     prevention["exposures_modified"] += int(reduction > 0)
                     prevention["winning_faces_removed"] += min(reduction, min(10000, base * modifier // 100))
@@ -199,6 +207,6 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                     contaminated_drinks=spatial.drinks, matched_draws=spatial.draws,
                     polluted_tiles=len(spatial.burden),
                     **(dict(carried_water_gathered=spatial.gathered, carried_water_consumed=spatial.consumed)
-                       if spatial.version == "2" else {}))} if spatial else {}),
+                       if spatial.version in ("2", "3") else {}))} if spatial else {}),
                 **({"water_treatment": {k: prevention[k] for k in ("paid_drinks", "fuel_units",
                     "exposures_modified", "winning_faces_removed")}} if treated else {}))

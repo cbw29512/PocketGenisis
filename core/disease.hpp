@@ -69,6 +69,9 @@ inline void observe_disease(const World& w,const Citizen& c,std::size_t strain,
 struct DiseaseRule { unsigned duration, immunity, damage; };
 inline constexpr std::array<DiseaseRule,disease_count> disease_rules{{{6,720,8},{10,2160,12}}};
 inline bool valid_diseases(const Citizen& c) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!pollution_exposure::valid_pending(c))return false;
+#endif
     for(std::size_t k=0;k<disease_count;++k) {
         const auto& d=c.diseases[k];const auto& r=disease_rules[k];
         if(d.resistance>100||d.illness>r.duration||d.immunity>r.immunity||
@@ -226,7 +229,7 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
                     const auto drink=pollution_exposure::get(w,i,c);
                     if(drink.actor&&observed_disease_roll(w,exposure_risk(1,d.resistance),
                         DiseaseRollKind::pollution_exposure,k,c.id,exposure_percent,
-                        water_treatment::reduction(w,i,k),drink,d.resistance)){
+                        drink.prevention,drink,d.resistance)){
                         d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                         observe_disease(w,c,k,DiseaseEventKind::introduction);
@@ -265,5 +268,8 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
             }
         }
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    pollution_exposure::finish(w);
+#endif
 }
 } // namespace genesis

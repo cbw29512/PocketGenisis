@@ -188,6 +188,14 @@ struct Citizen {
     std::uint8_t health{100}, lifespan_years{70};
     BirthOutcome birth_outcome{BirthOutcome::normal};
     std::array<DiseaseState,disease_count> diseases{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // First contaminated drink in the current scheduled disease window.
+    struct PendingWaterExposure {
+        std::uint64_t tick{},burden{};
+        std::uint16_t tile_plus_one{},water_before{};
+        std::uint8_t prevention_faces{};
+    } pending_water{};
+#endif
 };
 using Founder = Citizen;
 // Alternate capacities are only for isolated, disposable CPU benchmark builds.

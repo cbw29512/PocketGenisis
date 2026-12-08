@@ -126,6 +126,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D07.b-carried-water-provenance | D07/D10 | One existing carried portion persists source tile and collection-time burden in versioned active/death codec. Existing gather and take transactions emit source/custody receipts, including shared care, and retained contamination feeds the same disease pulse without a second debit. Independent replay and actual Pixel/aggregate custody reconciliation; no current-tile assumption | This revision; qualification pending |
 
+| D07.c-continuous-exposure | D07/D10 | Persist first eligible off-pulse contaminated drink and paid treatment to the next existing disease pulse. Shared risk and contact priority; independent custody/treatment replay checks actual source tick. Versioned citizen and history codec; boundary evidence and focused restart qualification remain pending | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |
