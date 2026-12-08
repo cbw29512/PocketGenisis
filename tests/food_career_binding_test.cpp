@@ -51,7 +51,7 @@ int main(){
               evidence.last.role==8&&evidence.last.level==2&&
               evidence.last.task==food_work::Task::start_drying&&storage::pending(reserve)==1&&
               w->tiles[tile].food==48&&w->tiles[tile+1].wood==9&&
-              evidence.last.workplace_tile==tile+1&&evidence.last.reserve_tile==tile&&
+              evidence.last.workplace_tile==unsigned(tile)+1u&&evidence.last.reserve_tile==tile&&
               evidence.last.workplace_building==sites.sites[construction::campfire].started&&
               evidence.last.reserve_building==sites.sites[construction::store].started,
               "actual preservation costs and receiving reserve");

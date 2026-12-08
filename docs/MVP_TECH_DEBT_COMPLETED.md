@@ -48,7 +48,7 @@ The source links identify completed coding increments, not a claim that the enti
  
 | D01.q | D01 | Extract and wire explicit physical store/ledger transaction owners (demand, refill, deposit, withdrawal and portable-food policy); two-site isolation fixture uses existing stock rules | This revision; qualification pending |
  
-| D01.r | D01 | Versioned food work evidence records the exact receiving reserve and workplace building IDs; independent streaming completion/locality audit and actual separate campfire/store fixtures | This revision; qualification pending |
+| D01.r | D01 | Versioned food work evidence records the exact receiving reserve and workplace building IDs; independent streaming completion/locality audit and actual separate campfire/store fixtures | 1d32e3d; test compile regression (signed comparison), repaired in successor; qualification pending |
 
 ## Fully closed top-level blockers
 
