@@ -19,6 +19,12 @@ LOG = logging.getLogger(__name__)
 ROLES_TRACKED = tuple(range(4, 9))
 COUNTERS = tuple(f"career_role_{role}_paid_ticks" for role in ROLES_TRACKED)
 STAMP = "career_last_paid_tick"
+RANKS = tuple(f"career_role_{role}_paid_rank" for role in ROLES_TRACKED)
+
+
+def paid_rank(ticks, year):
+    years = ticks // year
+    return 3 if years >= 20 else 2 if years >= 10 else 1 if years >= 5 else 0
 MAX_U64 = (1 << 64) - 1
 
 
@@ -34,10 +40,10 @@ def work_rows(folder, prefix, table):
             yield uint(row["tick"], "tick"), actor, role
 
 
-def pixel_rows(folder, prefix):
+def pixel_rows(folder, prefix, ranked=False):
     for row in rows(folder / f"{prefix}.pixels.csv",
                     ("tick", "event", "pixel_id", "birth_tick", "death_cause",
-                     *COUNTERS, STAMP)):
+                     *COUNTERS, STAMP, *(RANKS if ranked else ()))):
         yield uint(row["tick"], "tick"), row
 
 
@@ -45,6 +51,10 @@ def audit(root, through):
     info, segments = committed_prefix(root, through)
     if info.get("career_work_time_version") != "1":
         raise ValueError("Career time pilot required")
+    version = info.get("career_paid_rank_version")
+    if version not in (None, "1"):
+        raise ValueError("Unsupported paid-rank policy")
+    ranked = version == "1"
     year = uint(info["ticks_per_year"], "ticks per year")
     if not year:
         raise ValueError("Invalid calendar")
@@ -55,11 +65,12 @@ def audit(root, through):
     paid = Counter()
     retired = Counter()
     samples = 0
+    archived_ranks = Counter()
     for start, end, folder in segments:
         initial = set()
         final = set()
         work = heapq.merge(*(work_rows(folder, prefix, t) for t in ROLES), key=lambda r: r[0])
-        events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix))
+        events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked))
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
         for tick, group in itertools.groupby(heapq.merge(events, tasks, key=lambda r: r[0]),
                                               key=lambda r: r[0]):
@@ -103,11 +114,15 @@ def audit(root, through):
                         age != uint(row.get("initial_age_years", "0"), "initial age", 18) or
                         observed != counts or stamp != last):
                     raise ValueError(f"Paid work counter mismatch for Pixel {ident} at {tick}")
+                if ranked and [uint(row[k], k, 3) for k in RANKS] != [paid_rank(n, year) for n in counts]:
+                    raise ValueError(f"Paid-work rank mismatch for Pixel {ident} at {tick}")
                 if kind == "death":
                     if ident < 3:
                         raise ValueError("Founder death")
                     for role, count in zip(ROLES_TRACKED, counts):
                         retired[str(role)] += count
+                        if ranked and count:
+                            archived_ranks[f"{role}:{paid_rank(count, year)}"] += 1
                     del active[ident]
                 elif kind == "sample":
                     if ident in seen_samples:
@@ -125,16 +140,22 @@ def audit(root, through):
         if not initial or final != set(active):
             raise ValueError("Missing boundary career snapshot")
     living = Counter()
+    living_ranks = Counter()
     for _, _, counts, _ in active.values():
         for role, count in zip(ROLES_TRACKED, counts):
             living[str(role)] += count
+            if ranked and count:
+                living_ranks[f"{role}:{paid_rank(count, year)}"] += 1
     if any(paid[str(r)] != retired[str(r)] + living[str(r)] for r in ROLES_TRACKED):
         raise ValueError("Lifetime work totals do not reconcile")
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="paid_action_ticks_not_full_time_equivalent_years",
                 living_mortals=len(active)-2, mortal_identities=next_id-3,
                 samples_verified=samples, paid_ticks={str(r): paid[str(r)] for r in ROLES_TRACKED},
-                living_paid_ticks=dict(living), archived_paid_ticks={str(r): retired[str(r)] for r in ROLES_TRACKED})
+                living_paid_ticks=dict(living), archived_paid_ticks={str(r): retired[str(r)] for r in ROLES_TRACKED},
+                **({"paid_rank_scope": "conservative_actual_action_time_only",
+                    "living_role_rank_counts": dict(living_ranks),
+                    "archived_role_rank_counts": dict(archived_ranks)} if ranked else {}))
 
 
 def main():

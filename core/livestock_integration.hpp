@@ -262,6 +262,20 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             const auto slot=live_slot(w,farms.storekeeper.manager);
             if(slot>=2&&slot<live_capacity)filled=deposit(w.descendants[slot-2]);
         }
+        // Only a vacant workplace can prefer experienced applicants.
+        // Existing incumbent priority and qualified helper fallback remain.
+        if(!filled&&!farms.storekeeper.manager&&sites.sites[construction::store].stage==construction::Stage::complete){
+            Citizen* best=nullptr;auto best_rank=career::Rank::apprentice;
+            for(std::size_t i=0;i<w.descendant_count;++i){
+                auto& worker=w.descendants[i];
+                if(discovery::is_researcher(research,worker.id)||
+                   !storage::can_deposit(w,sites,reserve,worker)||
+                   !workplace_responsibility::qualified(w,research,worker,career::registry::Role::storekeeper))continue;
+                const auto rank=workplace_responsibility::experience_rank(worker,career::registry::Role::storekeeper);
+                if(rank>best_rank){best=&worker;best_rank=rank;}
+            }
+            if(best)filled=deposit(*best);
+        }
         if(!filled)
 #endif
         for(std::size_t i=0;i<w.descendant_count;++i)

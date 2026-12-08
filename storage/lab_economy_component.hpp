@@ -47,6 +47,9 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,farm_responsibility::version);
     h=identity_mix(h,farm_responsibility::local_radius);
     h=identity_mix(h,farm_responsibility::absence_grace);
+    h=identity_mix(h,career::paid_rank_version);
+    h=identity_mix(h,ticks_per_year);
+    for(auto years:{0u,5u,10u,20u})h=identity_mix(h,unsigned(career::rank(years*1000)));
 #endif
     h=identity_mix(h,wildlife::species_count);
     h=identity_mix(h,static_cast<unsigned>(terrain_resources::Mineral::count));

@@ -1,5 +1,8 @@
 #pragma once
 #include "../core/world.hpp"
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+#include "../core/career_policy.hpp"
+#endif
 #include <ostream>
 
 namespace genesis::lab::pixel_audit {
@@ -27,6 +30,10 @@ inline void header(std::ostream& out) {
     for(unsigned role=career::work_time::first_role;role<=career::work_time::last_role;++role)
         out<<",career_role_"<<role<<"_paid_ticks";
     out<<",career_last_paid_tick";
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    for(unsigned role=career::work_time::first_role;role<=career::work_time::last_role;++role)
+        out<<",career_role_"<<role<<"_paid_rank";
+#endif
 #endif
     for(std::size_t i=0;i<disease_count;++i)
         out<<",disease_"<<i<<"_illness_pulses,disease_"<<i
@@ -53,6 +60,10 @@ inline void values(std::ostream& out,const Citizen& c) {
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
     for(auto count:c.career_time.ticks)out<<','<<count;
     out<<','<<c.career_time.last_tick;
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    for(auto count:c.career_time.ticks)
+        out<<','<<unsigned(career::paid_rank(count,ticks_per_year));
+#endif
 #endif
     for(const auto& d:c.diseases)
         out<<','<<d.illness<<','<<d.immunity<<','<<unsigned(d.resistance);

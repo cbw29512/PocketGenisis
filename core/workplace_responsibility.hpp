@@ -11,6 +11,11 @@ inline unsigned distance(const Citizen& c,const construction::Site& site) noexce
     return unsigned(std::abs(int(c.x)-int(site.tile%width))+
                     std::abs(int(c.y)-int(site.tile/width)));
 }
+inline career::Rank experience_rank(const Citizen& c,Role role) noexcept {
+    const auto id=unsigned(role);
+    if(id<career::work_time::first_role||id>career::work_time::last_role)return career::Rank::apprentice;
+    return career::paid_rank(c.career_time.ticks[id-career::work_time::first_role],ticks_per_year);
+}
 inline bool qualified(const World& w,const discovery::State& knowledge,
                       const Citizen& c,Role role) noexcept {
     if(!founder_policy::may_work(c,w.tick))return false;
