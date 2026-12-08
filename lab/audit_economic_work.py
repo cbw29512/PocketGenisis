@@ -173,7 +173,7 @@ def audit(root, through):
         raise ValueError("Unsupported polity membership policy")
     polity_members = 0
     barter_version = info.get("food_barter_version")
-    if barter_version not in (None, "1", "2") or (barter_version == "2" and council_version != "3"):
+    if barter_version not in (None, "1", "2", "3") or (barter_version in ("2", "3") and council_version != "3"):
         raise ValueError("Unsupported food barter policy")
     barter_previous = barter_initial(barter_version)
     batch = info.get("material_batch_version")

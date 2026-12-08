@@ -65,18 +65,31 @@ static void check_council_jurisdiction(){
           bilateral.destination_chair==6&&
           !food_council::trade_authority(w,state->knowledge,sites,farms,0,0,nullptr).source,
           "two independent standing trade authorities");
-    // Test the existing conserved exchange owner in an isolated adjacent
-    // stock fixture. Political authority alone cannot produce resources.
+    // Separate remote settlements were verified above. For an adjacent
+    // fixture, move the second store and its field into a real border
+    // arrangement. The equidistant first field belongs to the first store.
+    place(construction::store_slot(1),width+4,7);
+    place(construction::field_slot(1),width+5,5);
+    w.descendants[2].x=5;w.descendants[3].x=4;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.fields==1&&second.fields==2,"adjacent independent councils");
     const auto source=width+3,destination=width+4;
-    w.tiles[destination].surface=Surface::land;
     w.tiles[source].food=50;w.tiles[source].water=4;
+    w.tiles[width+2].food=80;
+    w.tiles[3].food=80;w.tiles[2*width+3].food=80;
     w.tiles[destination].food=20;w.tiles[destination].water=50;
     food_barter::State market{};
-    const food_barter::Receipt offer{6,7,destination,20,24,50,46,4,bilateral};
+    const auto offer=food_barter::plan(w,state->knowledge,sites,w.descendants[1],
+        construction::field_slot(0),4,6,nullptr,construction::store_slot(1),
+        food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr));
+    check(offer.units==4&&offer.authority.source==1&&offer.authority.destination==7,
+          "actual adjacent stock and both current chair terms authorize exchange");
     check(food_barter::exchange(w,market,source,offer)==4&&
           w.tiles[source].food==46&&w.tiles[source].water==8&&
           w.tiles[destination].food==24&&w.tiles[destination].water==46&&
-          market.negotiated==1&&market.negotiated_units==4&&food_barter::valid(market,w.tick)&&
+          market.negotiated==1&&market.negotiated_units==4&&
+          market.relations[food_barter::pair_index(0,1)].exchanges==1&&
+          market.relations[food_barter::pair_index(0,1)].second==7&&food_barter::valid(market,w.tick)&&
           !food_barter::exchange(w,market,source,offer),
           "one conserved exchange with actual bilateral receipt");
     // Membership uses existing staffed workplaces and residence claims.
@@ -85,6 +98,10 @@ static void check_council_jurisdiction(){
           polity::authorizes(w,sites,farms,state->residences,w.descendants[3],7)&&
           !polity::authorizes(w,sites,farms,state->residences,w.descendants[3],1),
           "exclusive membership and local authority");
+    // Restore the remote fixture before testing independent dissolution.
+    place(construction::store_slot(1),width+41,7);
+    place(construction::field_slot(1),width+40,5);
+    w.descendants[2].x=40;w.descendants[3].x=41;
     ++w.tick;w.descendants[0].x=60;
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
           !farms.council.chair&&!farms.council.store&&!farms.council.fields&&

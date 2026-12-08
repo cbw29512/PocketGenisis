@@ -8,7 +8,20 @@ TOTALS = ("barter_exchanges", "barter_units", "barter_last_tick")
 AUTHORITY = ("trade_source_polity", "trade_destination_polity", "trade_source_chair", "trade_destination_chair")
 TRADE_TOTALS = ("trade_exchanges", "trade_units", "trade_last_tick", "trade_last_source",
                 "trade_last_destination", "trade_last_source_chair", "trade_last_destination_chair")
+SLOTS = ("trade_source_slot", "trade_destination_slot", "trade_field_index")
+SLOT_TOTALS = ("trade_last_source_slot", "trade_last_destination_slot", "trade_last_field_index")
+PAIRS = tuple((a, b) for a in range(1, 5) for b in range(a+1, 5))
+PAIR_TOTALS = tuple(f"trade_pair_{i}_{k}" for i in range(len(PAIRS))
+                    for k in ("first", "second", "exchanges", "units", "last_tick"))
 MAX_U64 = (1 << 64) - 1
+
+
+def indices(row):
+    values = tuple(uint(row[k], k, 4) for k in SLOTS)
+    a, b, field = values
+    if any(values) and (not a or not b or a == b or not field):
+        raise ValueError("Invalid trade slot indices")
+    return values
 
 
 def authority(row):
@@ -57,17 +70,20 @@ def exchange(row, food_delta, water_delta, stage_delta):
 
 
 def initial(version):
-    return dict.fromkeys(TOTALS + (TRADE_TOTALS if version == "2" else ()), 0)
+    return dict.fromkeys(TOTALS + (TRADE_TOTALS if version in ("2", "3") else ()) +
+                         (SLOT_TOTALS + PAIR_TOTALS if version == "3" else ()), 0)
 
 
 def boundary(folder, prefix, start, end, previous, version="1"):
     """Reconcile each sampled boundary with the intervening work receipts."""
-    negotiated = version == "2"
-    totals = TOTALS + (TRADE_TOTALS if negotiated else ())
+    negotiated = version in ("2", "3")
+    paired = version == "3"
+    totals = TOTALS + (TRADE_TOTALS if negotiated else ()) + (SLOT_TOTALS + PAIR_TOTALS if paired else ())
     source = iter(rows(folder / f"{prefix}.farm-work.csv",
                        ("tick", "task", "actor_id", "community_id", "tile",
                         "food_before", "food_after", "water_before", "water_after",
-                        "stage_before", "stage_after", *FIELDS, *(AUTHORITY if negotiated else ()))))
+                        "stage_before", "stage_after", *FIELDS, *(AUTHORITY if negotiated else ()),
+                        *(SLOTS if paired else ()), *(("site_slot",) if paired else ()))))
     # The council stream records changes after the paid work phase. Use
     # the last committed authority strictly before each trade tick.
     councils = {}
@@ -99,17 +115,43 @@ def boundary(folder, prefix, start, end, previous, version="1"):
                             int(change["store_id"]), int(change["chair_id"]), int(change["field_mask"]))
                         change = next(changes, None)
                     a, b, x, y = authority(receipt)
+                    slot_values = indices(receipt) if paired else (0, 0, 0)
+                    if paired and bool(a) != bool(slot_values[0]):
+                        raise ValueError("Trade authority lacks physical slot")
                     if a:
                         # IDs and chair terms must come from actual distinct
                         # institutions, not research-community labels.
                         if not any(s == a and c == x and m for s, c, m in councils.values()) or not any(
                                 s == b and c == y and m for s, c, m in councils.values()):
                             raise ValueError("Trade lacks bilateral council authority")
+                        if paired:
+                            i, j, field = slot_values
+                            source_term = councils.get(i-1, (0, 0, 0))
+                            target_term = councils.get(j-1, (0, 0, 0))
+                            # Unified catalog: primary field slot 3; the
+                            # three expanded slots follow 6 kinds + 8 huts.
+                            if (source_term[:2] != (a, x) or target_term[:2] != (b, y) or
+                                    not source_term[2] & (1 << (field-1)) or
+                                    int(receipt["site_slot"]) != (3 if field == 1 else 12+field)):
+                                raise ValueError("Trade outside actual council field jurisdiction")
+                            for k, v in zip(SLOT_TOTALS, slot_values):
+                                state[k] = v
+                            idx = PAIRS.index(tuple(sorted((i, j))))
+                            key = f"trade_pair_{idx}_"
+                            first, second = (a, b) if i < j else (b, a)
+                            if state[key+"exchanges"] and (state[key+"first"], state[key+"second"]) != (first, second):
+                                raise ValueError("Trade changed physical pair identity")
+                            state[key+"first"], state[key+"second"] = first, second
+                            state[key+"exchanges"] += 1
+                            state[key+"units"] += n
+                            state[key+"last_tick"] = at
                         state["trade_exchanges"] += 1
                         state["trade_units"] += n
                         state["trade_last_tick"] = at
                         for k, v in zip(TRADE_TOTALS[3:], (a, b, x, y)):
                             state[k] = v
+            if paired and not n and any(indices(receipt)):
+                raise ValueError("Uncommitted trade slot evidence")
             receipt = next(source, None)
         observed = {k: uint(row[k], k, MAX_U64) for k in totals}
         if observed != state:

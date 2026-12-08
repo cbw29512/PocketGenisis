@@ -172,7 +172,7 @@ inline food_barter::Authority trade_authority(const World& w,
     if(!a.chair||!b.chair||a.chair==b.chair||a.store==b.store)return {};
     const auto live=jurisdictions(w,knowledge,sites,farms,sanctuary);
     if(!matches(a,live[source])||!matches(b,live[destination]))return {};
-    return {a.store,b.store,a.chair,b.chair};
+    return {a.store,b.store,a.chair,b.chair,source+1,destination+1,field+1};
 }
 // Existing work admission still owns availability, actual paid inputs,
 // one action, movement, and final task choice. Council only prioritizes

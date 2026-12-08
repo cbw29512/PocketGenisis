@@ -114,6 +114,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D04.d-bilateral-trade | D04 | Reuse existing conserved food/water exchange for independent local councils: actual standing chair authorization on both sides, persisted negotiated totals/last identities, refusal on vacancy and independent authority replay. No synthetic resource production or second trade engine | This revision; qualification pending |
 
+| D04.e-pair-relations | D04/D06 | Persist six bounded actual trading relationships in the existing market owner, with exact physical pair IDs, cumulative real exchange counts/units, last transaction tick, field jurisdiction replay and an actual adjacent two-council trade fixture. These are exchange relationships, not automatic political alliances | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

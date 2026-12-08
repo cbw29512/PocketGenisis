@@ -405,7 +405,10 @@ public:
         services_<<",seed_delivered";
 #endif
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost,pollution_recovered,pollution_burden,polluted_tiles,barter_exchanges,barter_units,barter_last_tick,trade_exchanges,trade_units,trade_last_tick,trade_last_source,trade_last_destination,trade_last_source_chair,trade_last_destination_chair";
+        services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost,pollution_recovered,pollution_burden,polluted_tiles,barter_exchanges,barter_units,barter_last_tick,trade_exchanges,trade_units,trade_last_tick,trade_last_source,trade_last_destination,trade_last_source_chair,trade_last_destination_chair,trade_last_source_slot,trade_last_destination_slot,trade_last_field_index";
+        for(unsigned i=0;i<food_barter::pair_count;++i)
+            services_<<",trade_pair_"<<i<<"_first,trade_pair_"<<i<<"_second,trade_pair_"<<i
+                <<"_exchanges,trade_pair_"<<i<<"_units,trade_pair_"<<i<<"_last_tick";
 #endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
@@ -602,7 +605,11 @@ public:
         services_<<','<<market.exchanges<<','<<market.units<<','<<market.last_tick
             <<','<<market.negotiated<<','<<market.negotiated_units<<','<<market.last_negotiated
             <<','<<market.last_authority.source<<','<<market.last_authority.destination
-            <<','<<market.last_authority.source_chair<<','<<market.last_authority.destination_chair;
+            <<','<<market.last_authority.source_chair<<','<<market.last_authority.destination_chair
+            <<','<<market.last_authority.source_slot<<','<<market.last_authority.destination_slot
+            <<','<<market.last_authority.field_slot;
+        for(const auto& pair:market.relations)
+            services_<<','<<pair.first<<','<<pair.second<<','<<pair.exchanges<<','<<pair.units<<','<<pair.last_tick;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();

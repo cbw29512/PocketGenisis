@@ -40,7 +40,7 @@ public:
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,actor_id,learner_id,site_slot,tile,task,stage_before,stage_after,food_before,food_after,water_before,water_after,community_id,retained_level,actor_knows,lesson_mask,role_id";
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        out_<<",barter_partner_id,barter_partner_community,barter_destination,barter_food_before,barter_food_after,barter_water_before,barter_water_after,barter_units,trade_source_polity,trade_destination_polity,trade_source_chair,trade_destination_chair";
+        out_<<",barter_partner_id,barter_partner_community,barter_destination,barter_food_before,barter_food_after,barter_water_before,barter_water_after,barter_units,trade_source_polity,trade_destination_polity,trade_source_chair,trade_destination_chair,trade_source_slot,trade_destination_slot,trade_field_index";
 #endif
         out_<<'\n';
         farm_work::context=this;farm_work::sink=collect;
@@ -69,7 +69,8 @@ public:
             const auto& b=r.barter;
             out_<<','<<b.partner<<','<<b.partner_community<<','<<b.destination<<','<<b.food_before
                 <<','<<b.food_after<<','<<b.water_before<<','<<b.water_after<<','<<b.units<<','<<b.authority.source
-                <<','<<b.authority.destination<<','<<b.authority.source_chair<<','<<b.authority.destination_chair;
+                <<','<<b.authority.destination<<','<<b.authority.source_chair<<','<<b.authority.destination_chair
+                <<','<<b.authority.source_slot<<','<<b.authority.destination_slot<<','<<b.authority.field_slot;
 #endif
             out_<<'\n';
         }
