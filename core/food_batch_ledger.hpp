@@ -8,6 +8,11 @@ namespace genesis::storage::batches {
 // deadlines prevent new food from resetting the age of older stock.
 inline constexpr unsigned slots=64;
 inline constexpr std::uint64_t fresh_life=240,drying_time=60,dried_life=3600;
+// Provisional physical interpretation: 0.1% per retained storage level.
+inline constexpr unsigned storage_preservation_version=1;
+constexpr std::uint64_t improved_fresh_life(unsigned level) noexcept {
+    return fresh_life+(level<=5?fresh_life*level/1000:0);
+}
 struct Ledger {
     std::array<std::uint64_t,slots> expiry{};
     unsigned count{};
