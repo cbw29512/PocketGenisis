@@ -38,7 +38,8 @@ The source changes below are present by ancestry on PR #179 at `961509268f50d0f7
 The source links identify completed coding increments, not a claim that the entire parent debt item is resolved. Qualification failures reopen the affected slice and its parent. New owners should append specific completed obligations and remove them from the active register in the same commit.
 
 
-| D01.l-cargo | D01 | Multiple individually owned fertilizer loads, bounded paid-action batches, death-local waste reconciliation and versioned cargo persistence/audit | This revision; exact-head qualification pending |
+| D01.l-cargo | D01 | Multiple individually owned fertilizer loads, bounded paid-action batches, death-local waste reconciliation and versioned cargo persistence/audit | 33648d8; all eleven automatic workflows passed (consolidated run 48105045037) |
+| D01.m | D01 | Independent per-owner fertilizer receipt continuity across committed segments, duplicate actor rejection, bounded active loads and death retirement | This revision; exact-head qualification pending; spatial death-drop evidence remains open |
 
 ## Fully closed top-level blockers
 

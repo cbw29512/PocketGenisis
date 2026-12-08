@@ -152,6 +152,10 @@ def audit(root, through):
     archived_ranks = Counter()
     # Derive promotions from actual paid actions, not age or sampling cadence.
     promotions = Counter()
+    # Only current loads survive across segment boundaries. Death removes
+    # ownership; the economic auditor separately checks aggregate waste.
+    cargo = {}
+    cargo_version = info.get("manure_paid_work_version")
     for start, end, folder in segments:
         initial = set()
         final = set()
@@ -159,13 +163,14 @@ def audit(root, through):
         events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked, family_clothing))
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
         clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix, "2", info.get("material_batch_version") == "1")) if family_clothing else iter(())
-        for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, key=lambda r: r[0]),
+        loads = ((r[0], 3, r) for r in manure_receipts(folder, prefix, "2", ownership=True)) if cargo_version == "2" else iter(())
+        for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, loads, key=lambda r: r[0]),
                                               key=lambda r: r[0]):
             if not start <= tick <= end:
                 raise ValueError("Career evidence outside committed segment")
-            records, actions, clothing_actions = [], [], []
+            records, actions, clothing_actions, cargo_actions = [], [], [], []
             for _, kind, row in group:
-                (clothing_actions if kind == 2 else actions if kind else records).append(row)
+                (cargo_actions if kind == 3 else clothing_actions if kind == 2 else actions if kind else records).append(row)
             # Initial/fresh origins precede actual work; death and sample rows
             # reflect the completed engine tick. Fatal delivery has no live origin.
             origins = [r for r in records if r["event"] in ("birth", "creation") or
@@ -181,6 +186,16 @@ def audit(root, through):
                 if family_clothing:
                     garments[ident] = (0, 0, 0)
                 next_id += 1
+            for _, actor, role, _, _, _, before, after in cargo_actions:
+                if (tick <= start or actor not in active or (actor, role) not in actions or
+                        cargo.get(actor, 0) != before):
+                    raise ValueError("Fertilizer cargo ownership mismatch")
+                if after:
+                    cargo[actor] = after
+                    if len(cargo) > 64:
+                        raise ValueError("Fertilizer cargo capacity exceeded")
+                else:
+                    cargo.pop(actor, None)
             for _, actor, _, made, recipient, received in clothing_actions:
                 if (tick <= start or actor not in active or recipient not in active or
                         (actor, 10) not in actions):
@@ -239,6 +254,7 @@ def audit(root, through):
                         if ranked and count:
                             archived_ranks[f"{role}:{paid_rank(count, year)}"] += 1
                     del active[ident]
+                    cargo.pop(ident, None)
                     if family_clothing:
                         del garments[ident]
                 elif kind == "sample":
