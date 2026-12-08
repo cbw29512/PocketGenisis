@@ -3,9 +3,10 @@
 #include "technology_effects.hpp"
 #include "career_role_registry.hpp"
 #include "land_movement.hpp"
+#include "resource_search.hpp"
 
 namespace genesis::hides::runtime {
-inline constexpr unsigned version=1;
+inline constexpr unsigned version=2;
 // A qualified, available worker performs the existing abstract material
 // conversion in the survival scheduler's discretionary action slot.
 // No new manufacturing recipe, bonus, equipment or military readiness.
@@ -17,7 +18,7 @@ struct Receipt {
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;
 inline void* context=nullptr;
-inline bool work(Store& stock,World& w,const discovery::State& knowledge,
+inline bool work_or_seek(Store& stock,World& w,const discovery::State& knowledge,
                  Citizen& worker,const founder_policy::Sanctuary* sanctuary) noexcept {
     if(!stock.count||!w.tick||w.tick==UINT64_MAX||
        !founder_policy::may_work(worker,w.tick)||!discovery::available(worker)||
@@ -28,11 +29,37 @@ inline bool work(Store& stock,World& w,const discovery::State& knowledge,
     const auto known=technology_effects::retained(knowledge,worker,discovery::hide_processing);
     if(!known.community||!known.level)return false;
     const auto tile=std::size_t(worker.y)*width+worker.x;
-    bool raw=false;
-    for(unsigned i=0;i<stock.count&&i<slots;++i)
-        if(stock.lots[i].tile==tile&&stock.lots[i].expires>w.tick){raw=true;break;}
-    if(!raw)return false;
     auto& resources=w.tiles[tile];
+    if(!plan(stock,w.tick,tile,resources).ready){
+        // No remote debit or teleport. Avoid pathfinding when no usable
+        // stock is within even the lower-bound geometric travel radius.
+        if(worker.hunger>8||worker.thirst>8)return false;
+        const auto radius=awareness_radius(worker,w.tick);
+        bool nearby=false;
+        for(unsigned i=0;i<stock.count&&i<slots;++i){
+            const auto& lot=stock.lots[i];
+            if(lot.tile>=w.tiles.size())return false;
+            const auto distance=std::abs(int(worker.x)-int(lot.tile%width))+
+                                std::abs(int(worker.y)-int(lot.tile/width));
+            if(distance&&distance<=radius&&lot.expires>w.tick&&
+               lot.expires-w.tick>unsigned(distance)&&plan(stock,w.tick,lot.tile,w.tiles[lot.tile]).ready){
+                nearby=true;break;
+            }
+        }
+        if(!nearby)return false;
+        const auto target=find_local_resource(w,worker.x,worker.y,
+            [&](std::size_t at,const Tile& local) noexcept {
+                if(sanctuary&&founder_policy::contains(*sanctuary,at%width,at/width))return false;
+                const auto candidate=plan(stock,w.tick,at,local);
+                if(!candidate.ready)return false;
+                const auto distance=std::abs(int(worker.x)-int(at%width))+
+                                    std::abs(int(worker.y)-int(at/width));
+                return stock.lots[candidate.raw].expires-w.tick>unsigned(distance);
+            },radius);
+        // A longer detour or a competing consumer can still invalidate the
+        // destination. Re-evaluate next tick; movement earns no paid credit.
+        return target.found&&move_toward(w,worker,target.x,target.y);
+    }
     const auto water=resources.water,stone=resources.stone;
     return career::registry::admit_paid_task(career::registry::Role::material_processor,
         worker,w.tick+1,[&]() noexcept {

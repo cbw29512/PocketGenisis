@@ -2,24 +2,34 @@
 #include "raw_hide_store.hpp"
 
 namespace genesis::hides {
-// Isolated transaction candidate, not an admitted work scheduler or
-// discovery. A caller must supply qualified access and one real work unit.
-// One raw unit, one water unit and one stone/tool-material unit are paid.
-// These abstract inputs are provisional, not a historical tanning recipe.
-inline bool prepare_one(Store& s,std::uint64_t tick,std::size_t tile,
-                        Tile& resources,unsigned& work_budget,
-                        bool qualified) noexcept {
-    if(!qualified||!work_budget||!resources.water||!resources.stone||
-       tile>=std::size_t(width)*height||!valid(s,tick))return false;
+// Shared read-only availability check. Search uses the exact same input,
+// expiry and output capacity gates as the committing transaction.
+struct Preparation {unsigned raw{},dest{};bool existing{},ready{};};
+inline Preparation plan(const Store& s,std::uint64_t tick,std::size_t tile,
+                        const Tile& resources) noexcept {
+    if(s.fault||s.count>slots||s.prepared_count>slots||!resources.water||
+       !resources.stone||tile>=std::size_t(width)*height)return {};
     unsigned raw=0;
-    while(raw<s.count&&s.lots[raw].tile!=tile)++raw;
-    if(raw==s.count)return false;
+    while(raw<s.count&&(s.lots[raw].tile!=tile||s.lots[raw].expires<=tick))++raw;
+    if(raw==s.count||!s.lots[raw].units)return {};
     unsigned dest=0;
     while(dest<s.prepared_count&&s.prepared[dest].tile<tile)++dest;
     const bool existing=dest<s.prepared_count&&s.prepared[dest].tile==tile;
     if(existing){
-        if(s.prepared[dest].units==std::numeric_limits<std::uint16_t>::max())return false;
-    }else if(s.prepared_count==slots)return false;
+        if(s.prepared[dest].units==std::numeric_limits<std::uint16_t>::max())return {};
+    }else if(s.prepared_count==slots)return {};
+    return {raw,dest,existing,true};
+}
+// One raw unit, one water unit and one stone/tool-material unit are paid.
+// The existing abstract inputs remain unchanged.
+inline bool prepare_one(Store& s,std::uint64_t tick,std::size_t tile,
+                        Tile& resources,unsigned& work_budget,
+                        bool qualified) noexcept {
+    if(!qualified||!work_budget||!valid(s,tick))return false;
+    const auto choice=plan(s,tick,tile,resources);
+    if(!choice.ready)return false;
+    const auto raw=choice.raw,dest=choice.dest;
+    const bool existing=choice.existing;
 
     // All rejection checks precede all debits. No partial transaction.
     --resources.water;--resources.stone;--work_budget;

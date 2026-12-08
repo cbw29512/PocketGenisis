@@ -13,8 +13,8 @@ inline unsigned distance(const Citizen& c,const construction::Site& site) noexce
 }
 inline career::Rank experience_rank(const Citizen& c,Role role) noexcept {
     const auto id=unsigned(role);
-    if(id<career::work_time::first_role||id>career::work_time::last_role)return career::Rank::apprentice;
-    return career::paid_rank(c.career_time.ticks[id-career::work_time::first_role],ticks_per_year);
+    if(!career::work_time::tracked(id))return career::Rank::apprentice;
+    return career::paid_rank(c.career_time.ticks[career::work_time::index(id)],ticks_per_year);
 }
 inline bool qualified(const World& w,const discovery::State& knowledge,
                       const Citizen& c,Role role) noexcept {
@@ -36,7 +36,8 @@ inline bool valid(const World& w,const discovery::State& knowledge,
     const auto* c=live_citizen(w,r.manager);
     return site.stage==construction::Stage::complete&&r.since>=site.finished&&c&&
         (!r.review.last_age||(r.review.last_age>=18&&r.review.last_age<=biological_age_years(*c,w.tick)))&&
-        qualified(w,knowledge,*c,role)&&c->career_time.ticks[unsigned(role)-career::work_time::first_role];
+        qualified(w,knowledge,*c,role)&&career::work_time::tracked(unsigned(role))&&
+        c->career_time.ticks[career::work_time::index(unsigned(role))];
 }
 inline void record(const World& w,const construction::State& sites,unsigned slot,
                    const Position& r,Role role,career::position::Event e) noexcept {
@@ -50,7 +51,8 @@ inline bool appoint(const World& w,const discovery::State& knowledge,
         const Citizen& worker,unsigned work_radius) noexcept {
     if(slot>=sites.sites.size()||!qualified(w,knowledge,worker,role)||!w.tick||
        worker.career_time.last_tick!=w.tick||
-       !worker.career_time.ticks[unsigned(role)-career::work_time::first_role])return false;
+       !career::work_time::tracked(unsigned(role))||
+       !worker.career_time.ticks[career::work_time::index(unsigned(role))])return false;
     const auto& site=sites.sites[slot];
     if(r.manager||r.assignments==UINT64_MAX||site.stage!=construction::Stage::complete||
        !site.finished||site.finished>w.tick||distance(worker,site)>work_radius)return false;

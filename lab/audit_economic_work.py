@@ -157,7 +157,7 @@ def audit(root, through):
         raise ValueError("Unsupported food barter policy")
     barter_previous = dict.fromkeys(BARTER_TOTALS, 0)
     material_version = info.get("material_work_version")
-    if material_version not in (None, "1"):
+    if material_version not in (None, "1", "2"):
         raise ValueError("Unsupported material work policy")
     material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
     activity, role_counts = Counter(), Counter()

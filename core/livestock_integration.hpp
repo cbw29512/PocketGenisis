@@ -112,8 +112,10 @@ struct Work : multi_field::Work {
         // Productive farm and herd work has already had priority. This is
         // one real idle action, not an additional job or a second work tick.
         if(!material_processed&&!handler&&!chosen&&
-           hides::runtime::work(wild.raw_hides,w,research,c,sanctuary)){
-            material_processed=true;return true;
+           hides::runtime::work_or_seek(wild.raw_hides,w,research,c,sanctuary)){
+            // Travel consumes only the worker's movement action. Only the
+            // committed local conversion occupies the material work slot.
+            material_processed=c.action==Action::process_material;return true;
         }
 #endif
         return locality(w,c);
