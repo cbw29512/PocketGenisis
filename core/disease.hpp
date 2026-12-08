@@ -68,6 +68,14 @@ inline void observe_disease(const World& w,const Citizen& c,std::size_t strain,
 // Fictional, simulation-only catalog. Durations are 60-tick pulses.
 struct DiseaseRule { unsigned duration, immunity, damage; };
 inline constexpr std::array<DiseaseRule,disease_count> disease_rules{{{6,720,8},{10,2160,12}}};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Stable, fictional MVP strain registry. Contact applies to both; the
+// environmental water route belongs only to the existing strain zero.
+// New families require their own qualified route and calibration.
+inline constexpr unsigned disease_episode_version=1;
+inline constexpr std::array<const char*,disease_count> disease_names{{"Water-associated strain","Contact-associated strain"}};
+static_assert(disease_count==2&&pollution_exposure::strain==0);
+#endif
 inline bool valid_diseases(const Citizen& c) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!pollution_exposure::valid_pending(c))return false;

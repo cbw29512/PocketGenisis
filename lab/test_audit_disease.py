@@ -177,5 +177,42 @@ class ContinuousExposureTest(unittest.TestCase):
             sys.path.pop(0)
 
 
+class DiseaseEpisodeReplayTest(unittest.TestCase):
+    def test_infection_recovery_and_immunity_across_segments(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        try:
+            from disease_episode_replay import EpisodeReplay, FIELDS
+            with tempfile.TemporaryDirectory() as tmp:
+                first, second = Path(tmp)/"first", Path(tmp)/"second"
+                first.mkdir()
+                second.mkdir()
+                prefix = "seed-1"
+                def write(folder, name, header, body):
+                    (folder/f"{prefix}.{name}.csv").write_text(header+"\n"+body)
+                events = "tick,event,strain,pixel_id,immunity_pulses,infectious_contacts,health"
+                rolls = "tick,roll_kind,strain,pixel_id,success,drawn"
+                people = "tick,event,pixel_id,death_cause,"+",".join(FIELDS)
+                write(first, "disease", events, "60,introduction,0,3,0,0,100\n")
+                write(first, "disease-rolls", rolls, "")
+                start = "0,sample,3,0,0,0,50,0,0,50\n"
+                boundary = "180,sample,3,0,4,0,50,0,0,50\n"
+                write(first, "pixels", people, start+boundary)
+                write(second, "disease", events, "420,recovery,0,3,720,0,52\n")
+                write(second, "disease-rolls", rolls, "420,recovery_immunity,0,3,1,1\n")
+                write(second, "pixels", people, boundary+"480,sample,3,0,0,719,50,0,0,50\n")
+                replay = EpisodeReplay()
+                replay.segment(first, prefix, 0, 180)
+                replay.segment(second, prefix, 180, 480)
+                self.assertEqual((replay.infections, replay.recoveries), (1, 1))
+                write(second, "disease-rolls", rolls, "420,recovery_immunity,0,3,0,1\n")
+                replay = EpisodeReplay()
+                replay.segment(first, prefix, 0, 180)
+                with self.assertRaisesRegex(ValueError, "Immunity grant"):
+                    replay.segment(second, prefix, 180, 480)
+        finally:
+            sys.path.pop(0)
+
+
 if __name__ == "__main__":
     unittest.main()

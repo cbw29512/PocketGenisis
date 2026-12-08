@@ -34,6 +34,13 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     polluted_draws = set()
     if treated != (info.get("water_treatment_version") == "1"):
         raise ValueError("Water treatment policy identity mismatch")
+    episode_version = info.get("disease_episode_version")
+    if episode_version not in (None, "1") or (episode_version and not continuous):
+        raise ValueError("Unsupported disease episode policy")
+    episodes = None
+    if episode_version:
+        from disease_episode_replay import EpisodeReplay
+        episodes = EpisodeReplay()
     prevention = Counter()
     gate_faces = uint(info.get("disease_introduction_winning_faces", "5"),
                       "configured gate faces", 10000)
@@ -51,6 +58,8 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     for start, end, folder in segments:
         if spatial:
             spatial.segment(folder, prefix, start, end)
+        if episodes:
+            episodes.segment(folder, prefix, start, end)
         events = folder / f"{prefix}.disease.csv"
         rolls = folder / f"{prefix}.disease-rolls.csv"
         events_due = Counter()
@@ -203,6 +212,11 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     return dict(events={kind: counts[kind] for kind in EVENTS},
                 opportunities=dict(draws), raw_dice_faces_recorded=strict,
                 verified_draws=verified_draws,
+                **({"episode_replay": dict(infections=episodes.infections,
+                    recoveries=episodes.recoveries, fatal_episodes=episodes.deaths,
+                    active_illness=sum(v[0] == "ill" for v in episodes.active.values()),
+                    active_immunity=sum(v[0] == "immune" for v in episodes.active.values()))}
+                   if episodes else {}),
                 **({"pollution": dict(deposited=spatial.deposited, recovered=spatial.recovered,
                     contaminated_drinks=spatial.drinks, matched_draws=spatial.draws,
                     polluted_tiles=len(spatial.burden),
