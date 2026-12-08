@@ -15,6 +15,11 @@ inline constexpr std::uint64_t event_namespace=UINT64_C(1)<<63;
 #else
 inline constexpr std::uint64_t event_namespace=0;
 #endif
+#ifdef PG_LAB_COMBINED_CONFLICT_EXPERIMENT
+inline constexpr std::uint64_t event_payload_limit=(UINT64_C(1)<<62)-2;
+#else
+inline constexpr std::uint64_t event_payload_limit=(UINT64_C(1)<<63)-2;
+#endif
 inline constexpr std::uint64_t event_id(std::uint64_t tick) noexcept {
     return event_namespace | (tick*descendant_capacity+1);
 }
@@ -53,7 +58,7 @@ inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctua
     const auto& e=pending.work;
     if(!e.actor)return true;
     if(e.tick!=w.tick||e.role<4||e.role>8||e.x>=width||e.y>=height||
-       w.tick>((UINT64_C(1)<<63)-2)/descendant_capacity||
+       w.tick>event_payload_limit/descendant_capacity||
        w.descendant_count>w.descendants.size()||w.archive_count>w.archive.size()||
        w.descendant_count>w.archive.size()-w.archive_count)return false;
     const auto slot=live_slot(w,e.actor);

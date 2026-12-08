@@ -2,8 +2,12 @@
 #if !defined(PG_LAB_SHARED_HAZARD_EXPERIMENT) || !defined(PG_LAB_WILDLIFE_FATALITY_EXPERIMENT) || !defined(PG_GARDEN_SANCTUARY_PROBE) || !defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT)
 #error "Conflict runtime requires isolated full Genesis shared hazard profile"
 #endif
-#if defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT) || defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT)
-#error "Qualify conflict separately before combined hazard scheduling"
+#ifdef PG_LAB_COMBINED_CONFLICT_EXPERIMENT
+#if !defined(PG_LAB_COMBINED_HAZARD_EXPERIMENT) || !defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT) || !defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT)
+#error "Combined conflict requires both existing hazard sources"
+#endif
+#elif defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT) || defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT)
+#error "Combined conflict must be selected explicitly"
 #endif
 #if !defined(PG_CONFLICT_GATE_FACES) || !defined(PG_CONFLICT_ESCALATION_FACES) || !defined(PG_CONFLICT_MAX_DAMAGE)
 #error "Explicit experimental conflict coefficients required"
@@ -24,7 +28,11 @@ static_assert(rules.escalation_faces>0&&rules.escalation_faces<faces);
 static_assert(rules.maximum_damage>0&&rules.maximum_damage<=100);
 inline constexpr std::uint64_t identity_parameters[]={version,interval,
     domain,response_domain,pair_domain,1,
-    rules.decisions.winning_faces,rules.escalation_faces,rules.maximum_damage,30,30,30};
+    rules.decisions.winning_faces,rules.escalation_faces,rules.maximum_damage,30,30,30
+#ifdef PG_LAB_COMBINED_CONFLICT_EXPERIMENT
+    ,event_namespace,event_payload_max
+#endif
+};
 using Sink=bool(*)(void*,const EncounterReceipt*,std::size_t) noexcept;
 class Binding;
 inline Binding* active=nullptr;
@@ -63,7 +71,9 @@ inline std::array<bool,count> available(const World& w,Pair p,std::uint64_t id) 
     const bool alternate=find_resource(w,*c,true).found;
     return {exit,true,!alternate};
 }
-inline bool finish(World& w,const founder_policy::Sanctuary* sanctuary,bool& fatalities) noexcept {
+template<class Admit=hazard_death::NoRawWoundAdmission>
+inline bool finish(World& w,const founder_policy::Sanctuary* sanctuary,bool& fatalities,
+                   const Admit& admit={}) noexcept {
     fatalities=false;
     if(!w.tick||w.tick%interval)return true;
     if(!active||!sanctuary||!founder_policy::valid(*sanctuary))return false;
@@ -74,7 +84,7 @@ inline bool finish(World& w,const founder_policy::Sanctuary* sanctuary,bool& fat
     if(pulse.tick&&pulse.tick!=w.tick)return false;
     if(!execute_phase(w,active->phase(),rules,sanctuary,available,
         [](const EncounterReceipt* r,std::size_t n) noexcept{return active->reserve(r,n);},
-        fatalities,true))return false;
+        fatalities,true,admit))return false;
     // Standalone consequence fixtures may omit the earlier survival phase;
     // the real segment evidence owner requires both observations.
     if(pulse.tick){

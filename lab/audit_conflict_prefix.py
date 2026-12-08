@@ -26,6 +26,10 @@ def audit(info, segments, prefix, people):
     if len(identities) != len(people):
         raise ValueError("Duplicate conflict identity record")
     fatalities = {(p["id"], p["last"]) for p in people if p["dead"] and p["cause"] == 9}
+    combined = info.get("combined_conflict_version") == "1"
+    if "combined_conflict_version" in info and not combined:
+        raise ValueError("Unsupported combined conflict policy")
+    namespace = 3 << 62 if combined else 0
     totals = Counter()
 
     def validated_records():
@@ -38,7 +42,7 @@ def audit(info, segments, prefix, people):
                     participants.clear()
                 if (not start < tick <= end or tick < previous_tick or event <= previous_event
                         or r["x"] >= width or r["y"] >= height or r["claimants"] > cap
-                        or event != tick*2*width*height+2*(r["y"]*width+r["x"])+r["resource"]+1):
+                        or event != (namespace | (tick*2*width*height+2*(r["y"]*width+r["x"])+r["resource"]+1))):
                     raise ValueError("Invalid conflict exposure identity")
                 if (tick % interval or r["resource"] != 1 or
                         (r["gate_faces"], r["escalation_faces"], r["max_damage"]) != (gate, escalation, damage) or

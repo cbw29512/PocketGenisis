@@ -22,6 +22,14 @@ enum class Disposition : std::uint8_t {
 };
 inline constexpr std::uint64_t response_domain=UINT64_C(0x434f4e4652455331);
 inline constexpr std::uint64_t tile_groups=2*std::uint64_t(width)*height;
+#ifdef PG_LAB_COMBINED_CONFLICT_EXPERIMENT
+// Early wilderness: low half. Late work: 10 prefix. Final conflict: 11.
+// These ordered namespaces also preserve same-tick wound admission order.
+inline constexpr std::uint64_t event_namespace=UINT64_C(3)<<62;
+inline constexpr std::uint64_t event_payload_max=(UINT64_C(1)<<62)-1;
+#else
+inline constexpr std::uint64_t event_namespace=0,event_payload_max=UINT64_MAX;
+#endif
 struct EncounterReceipt {
     Pair pair{};
     std::uint64_t tick{},event{};
@@ -42,7 +50,7 @@ inline bool plan_encounter(const World& w,const Pair& pair,
         const std::array<bool,count>& other_available,
         const founder_policy::Sanctuary* sanctuary,EncounterReceipt& result) noexcept {
     result={};
-    if(!valid(rules)||!w.tick||w.tick>(UINT64_MAX-tile_groups)/tile_groups||
+    if(!valid(rules)||!w.tick||w.tick>(event_payload_max-tile_groups)/tile_groups||
        pair.x>=width||pair.y>=height||pair.claimant_count<2||
        w.descendant_count>w.descendants.size()||pair.claimant_count>w.descendant_count||
        pair.actor==pair.other||pair.actor<3||pair.other<3||
@@ -59,9 +67,8 @@ inline bool plan_encounter(const World& w,const Pair& pair,
     r.actor_health=a->health;
     const bool water=pair.resource==Resource::water;
     r.actor_need=water?a->thirst:a->hunger;r.other_need=water?b->thirst:b->hunger;
-    // Identity is source-scoped; no combined hazard profile is admitted here.
-    r.event=w.tick*tile_groups+2*(std::uint64_t(pair.y)*width+pair.x)+
-            unsigned(pair.resource)+1;
+    r.event=event_namespace|(w.tick*tile_groups+2*(std::uint64_t(pair.y)*width+pair.x)+
+            unsigned(pair.resource)+1);
     r.before=r.after=b->health;
     const Contact ca{pair.actor,pair.other,pair.resource,actor_available};
     const Contact cb{pair.other,pair.actor,pair.resource,other_available};

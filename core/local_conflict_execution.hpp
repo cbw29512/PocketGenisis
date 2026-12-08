@@ -16,17 +16,17 @@ struct Phase {
     std::size_t size{};
     std::uint64_t last_tick{};
 };
-template<class Availability,class Reserve>
+template<class Availability,class Reserve,class Admit=hazard_death::NoRawWoundAdmission>
 inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
         const founder_policy::Sanctuary* sanctuary,const Availability& available,
-        const Reserve& reserve,bool& fatalities,bool water_only=false) noexcept {
+        const Reserve& reserve,bool& fatalities,bool water_only=false,const Admit& admit={}) noexcept {
     static_assert(noexcept(available(std::declval<const World&>(),Pair{},std::uint64_t{})),
                   "availability must be noexcept");
     static_assert(noexcept(reserve(static_cast<const EncounterReceipt*>(nullptr),std::size_t{})),
                   "evidence reservation must be noexcept");
     fatalities=false;
     if(!valid(rules)||!w.tick||w.tick<=phase.last_tick||
-       w.tick>(UINT64_MAX-tile_groups)/tile_groups||
+       w.tick>(event_payload_max-tile_groups)/tile_groups||
        w.descendant_count>w.descendants.size()||w.archive_count>w.archive.size()||
        w.descendant_count>w.archive.size()-w.archive_count||
        w.pregnancy_count>w.pregnancies.size())return false;
@@ -54,7 +54,11 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
         const auto slot=live_slot(w,row.pair.other);
         if(slot<2||slot==live_capacity||
            w.descendants[slot-2].health!=row.before||
-           !proof.apply(w,slot-2,row.event,injury::Source::violence,row.damage,true,sanctuary)||
+           !proof.apply(w,slot-2,row.event,injury::Source::violence,row.damage,true,sanctuary,
+               [&](const World& world,const Citizen& patient,std::uint64_t id,
+                   const injury::Receipt& hit) noexcept {
+                   return admit(world,patient,id,hit,row.damage_roll);
+               })||
            w.descendants[slot-2].health!=row.after)return false;
         fatalities|=!row.after;
     }

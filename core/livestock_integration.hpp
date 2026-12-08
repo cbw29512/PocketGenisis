@@ -290,7 +290,11 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     bool conflict_fatality=false;
-    if(!local_conflict::runtime::finish(w,sanctuary,conflict_fatality))return false;
+    if(!local_conflict::runtime::finish(w,sanctuary,conflict_fatality
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        ,injury::runtime::Admit{*wounds}
+#endif
+        ))return false;
     if(conflict_fatality){
         discovery::reconcile_holders(w,research);
         discovery::mirror_experiment(research);

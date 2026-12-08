@@ -8,7 +8,7 @@
 #include <vector>
 
 namespace genesis::injury::runtime {
-inline constexpr unsigned version=2,rule=1,first_aid_rule=2;
+inline constexpr unsigned version=3,rule=1,first_aid_rule=2;
 inline constexpr unsigned treatment_wood=1;
 // Provisional natural recovery row from the design discussion, not a
 // calibrated historical rate. No medical capability is credited yet.

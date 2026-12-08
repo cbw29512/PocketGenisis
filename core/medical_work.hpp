@@ -9,13 +9,17 @@ namespace genesis::injury::medical {
 inline bool treat(runtime::Registry& registry,World& w,
                   const discovery::State& knowledge,Citizen& worker,
                   const founder_policy::Sanctuary* sanctuary) noexcept {
-    if(registry.service_fault||!w.tick||!founder_policy::may_work(worker,w.tick)||
+    if(registry.service_fault||w.tick==UINT64_MAX||!founder_policy::may_work(worker,w.tick)||
+       worker.x>=width||worker.y>=height||
        !discovery::available(worker)||is_ill(worker)||
        discovery::inside_sanctuary(worker,sanctuary)||
        !discovery::actor_knows(knowledge,worker,discovery::wound_care)||
        !technology_effects::retained(knowledge,worker,discovery::wound_care).level)return false;
     auto& tile=w.tiles[std::size_t(worker.y)*width+worker.x];
     if(tile.wood<runtime::treatment_wood)return false;
+    // Survival executes before the clock advances: evidence belongs to
+    // the tick being committed, including the first tick of a new segment.
+    const auto service_tick=w.tick+1;
     RecoveryEpisode* chosen=nullptr;
     unsigned lowest=101;
     // Iterate only registered patients. Stable registry/event order breaks ties.
@@ -26,8 +30,13 @@ inline bool treat(runtime::Registry& registry,World& w,
            discovery::inside_sanctuary(*patient,sanctuary))continue;
         for(std::size_t i=0;i<ledger.count;++i){
             auto& e=ledger.active[i];
-            if(e.rule!=runtime::rule||e.status!=EpisodeStatus::failed)continue;
-            // One separately paid first-aid attempt after failed natural care.
+            if(e.rule!=runtime::rule||(e.status!=EpisodeStatus::failed&&
+               e.status!=EpisodeStatus::pending))continue;
+            const auto aid=recovery_policy(runtime::first_aid_row,e.severity);
+            if(!valid_recovery_policy(aid)||aid.duration_ticks>UINT64_MAX-service_tick)continue;
+            // Early treatment replaces an unconsumed natural assessment only
+            // when its actual completion would be no later. Never roll both.
+            if(e.status==EpisodeStatus::pending&&service_tick+aid.duration_ticks>e.due)continue;
             if(!chosen||patient->health<lowest||
                (patient->health==lowest&&e.severity>chosen->severity)){
                 chosen=&e;lowest=patient->health;
@@ -37,15 +46,15 @@ inline bool treat(runtime::Registry& registry,World& w,
     if(!chosen)return false;
     auto next=*chosen;
     const auto policy=recovery_policy(runtime::first_aid_row,next.severity);
-    if(!valid_recovery_policy(policy)||policy.duration_ticks>UINT64_MAX-w.tick)return false;
+    if(!valid_recovery_policy(policy)||policy.duration_ticks>UINT64_MAX-service_tick)return false;
     next.rule=runtime::first_aid_rule;next.care_level=1;
-    next.provider=worker.id;next.treatment_tick=w.tick;
-    next.due=w.tick+policy.duration_ticks;next.winning_faces=policy.winning_faces;
+    next.provider=worker.id;next.treatment_tick=service_tick;
+    next.due=service_tick+policy.duration_ticks;next.winning_faces=policy.winning_faces;
     next.status=EpisodeStatus::pending;next.assessed_tick=0;next.assessment_roll=recovery_faces;
     if(!valid_episode(next))return false;
     return career::registry::admit_project(career::registry::Role::wound_caregiver,
         worker,w.tick,[&]() noexcept {
-            if(!runtime::publish({runtime::Kind::treated,w.tick,next,{}})){
+            if(!runtime::publish({runtime::Kind::treated,service_tick,next,{}})){
                 registry.service_fault=true;return false;
             }
             // Existing wood stock pays for a simple dressing/splint abstraction.
