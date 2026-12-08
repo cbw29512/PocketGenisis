@@ -187,7 +187,8 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\ndisease_introduction_interval="<<disease_introduction::interval<<"\n";
     #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    out<<"clothing_work_version="<<clothing::version<<"\n"
+    out<<"material_batch_version="<<material_work::batch_version<<"\n"
+       <<"clothing_work_version="<<clothing::version<<"\n"
        <<"cordage_work_version="<<cordage::version<<"\n"
        <<"manure_paid_work_version="<<manure::paid::version<<"\n"
        <<"manure_cargo_lifecycle_version="<<manure::cargo_lifecycle_version<<"\n"
@@ -200,6 +201,8 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
 inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
     const auto m=read_meta(path);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(field(m,"material_batch_version")!=material_work::batch_version)
+        throw std::runtime_error("material batch policy mismatch");
     if(field(m,"clothing_work_version")!=clothing::version)
         throw std::runtime_error("clothing work policy mismatch");
     if(field(m,"cordage_work_version")!=cordage::version)
@@ -215,6 +218,7 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     if(field(m,"manure_cargo_lifecycle_version")!=manure::cargo_lifecycle_version)
         throw std::runtime_error("manure cargo lifecycle policy mismatch");
 #else
+    if(m.count("material_batch_version"))throw std::runtime_error("unexpected material batch policy");
     if(m.count("clothing_work_version"))throw std::runtime_error("unexpected clothing work policy");
     if(m.count("cordage_work_version"))throw std::runtime_error("unexpected cordage work policy");
     if(m.count("manure_paid_work_version"))throw std::runtime_error("unexpected manure paid work policy");

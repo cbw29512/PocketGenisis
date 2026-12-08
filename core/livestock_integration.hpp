@@ -5,6 +5,7 @@
 #include "hide_work_runtime.hpp"
 #include "cordage_runtime.hpp"
 #include "clothing_runtime.hpp"
+#include "material_work_claims.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
 #include "injury_runtime.hpp"
@@ -52,7 +53,7 @@ struct Work : multi_field::Work {
     const State& animals;
     mutable std::uint64_t handler{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    mutable std::uint64_t material_worker{},cordage_worker{},clothing_worker{},clothing_recipient{};
+    mutable material_work::Claims material_workers{},cordage_workers{},clothing_workers{};
     // Each deposit uses one actual vacant portion slot. One additional
     // candidate allows the incumbent to join after earlier helper claims.
     mutable std::array<std::uint64_t,storage::capacity+1> store_workers{};
@@ -154,13 +155,21 @@ struct Work : multi_field::Work {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         // Reserve only; commit after higher-priority economy owners.
         // The reservation cannot consume a paid action or preempt food.
-        if(!clothing_worker&&
-           clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_requests,clothing_worker,clothing_recipient))return true;
-        if(!material_worker&&
-           hides::runtime::reserve_or_seek(wild.raw_hides,w,research,c,sanctuary,material_worker))
-            return true;
-        if(!cordage_worker&&
-           cordage::runtime::reserve(wild,w,research,c,sanctuary,cordage_worker))return true;
+        const auto tile=unsigned(c.y)*width+c.x;
+        std::uint64_t worker=0,recipient=0;
+        if(clothing_workers.room(tile)&&
+           clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_requests,worker,recipient)&&
+           clothing_workers.add(tile,worker,recipient))return true;
+        worker=0;
+        if(material_workers.room(tile)&&
+           hides::runtime::reserve_or_seek(wild.raw_hides,w,research,c,sanctuary,worker)){
+            if(!worker)return true; // Actual movement, never paid labor.
+            if(material_workers.add(tile,worker))return true;
+        }
+        worker=0;
+        if(cordage_workers.room(tile)&&
+           cordage::runtime::reserve(wild,w,research,c,sanctuary,worker)&&
+           cordage_workers.add(tile,worker))return true;
 #endif
         return locality(w,c);
     }
@@ -282,8 +291,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         if(site.stage==construction::Stage::building)projects.reserve(w,site.builder);
     for(unsigned i=0;i<policy.store_count;++i)projects.reserve(w,policy.store_workers[i]);
     projects.reserve(w,policy.handler);
-    projects.reserve(w,policy.material_worker);projects.reserve(w,policy.cordage_worker);
-    projects.reserve(w,policy.clothing_worker);
+    for(const auto* claims:{&policy.material_workers,&policy.cordage_workers,&policy.clothing_workers})
+        for(unsigned i=0;i<claims->count;++i)projects.reserve(w,claims->entries[i].actor);
 #ifdef PG_MANURE_PROBE
     projects.reserve(w,policy.soil_worker);
 #endif
@@ -330,8 +339,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             if(discovery::is_researcher(research,worker.id))return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             // Do not steal another worker's already reserved action.
-            if(worker.id==policy.handler||worker.id==policy.material_worker||
-               worker.id==policy.clothing_worker||worker.id==policy.cordage_worker
+            if(worker.id==policy.handler||policy.material_workers.contains(worker.id)||
+               policy.clothing_workers.contains(worker.id)||policy.cordage_workers.contains(worker.id)
 #ifdef PG_MANURE_PROBE
                ||worker.id==policy.soil_worker
 #endif
@@ -512,23 +521,25 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     // stock before admitting any material conversion for this tick.
     hides::expire(wild.raw_hides,w.tick);
     if(wild.raw_hides.fault)return false;
-    if((policy.material_worker||policy.cordage_worker||policy.clothing_worker)&&work_accident::available()){
-        // A perishable hide reservation has first call on the shared slot.
-        if(policy.material_worker){
-            const auto slot=live_slot(w,policy.material_worker);
-            if(slot>=2&&slot<live_capacity)
-                (void)hides::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
-        }
-        if(policy.clothing_worker&&work_accident::available()){
-            const auto slot=live_slot(w,policy.clothing_worker);
-            if(slot>=2&&slot<live_capacity)
-                (void)clothing::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary,policy.clothing_recipient);
-        }
-        if(policy.cordage_worker&&work_accident::available()){
-            const auto slot=live_slot(w,policy.cordage_worker);
-            if(slot>=2&&slot<live_capacity)
-                (void)cordage::runtime::commit(wild,w,research,w.descendants[slot-2],sanctuary);
-        }
+    // Retain deterministic category order; workers within each category
+    // follow stable reservation order. Re-resolve IDs after ordinary deaths.
+    for(unsigned i=0;i<policy.material_workers.count&&work_accident::available();++i){
+        const auto& claim=policy.material_workers.entries[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
+            (void)hides::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
+    }
+    for(unsigned i=0;i<policy.clothing_workers.count&&work_accident::available();++i){
+        const auto& claim=policy.clothing_workers.entries[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
+            (void)clothing::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary,claim.recipient);
+    }
+    for(unsigned i=0;i<policy.cordage_workers.count&&work_accident::available();++i){
+        const auto& claim=policy.cordage_workers.entries[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
+            (void)cordage::runtime::commit(wild,w,research,w.descendants[slot-2],sanctuary);
     }
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT

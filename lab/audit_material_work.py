@@ -43,13 +43,14 @@ def harvests(folder, prefix, start, end):
         yield completed, YIELD[species]
 
 
-def conversions(folder, prefix, start, end):
+def conversions(folder, prefix, start, end, multiple=False):
     previous = start
     for row in rows(folder / f"{prefix}.material-work.csv",
                     ("tick", "actor_id", "community_id", "tile", "water_before", "water_after",
                      "stone_before", "stone_after", "converted_total")):
         tick = uint(row["tick"], "processing tick", U64)
-        if (not previous < tick <= end or uint(row["actor_id"], "actor", U64) < 3 or
+        if (not start < tick <= end or tick < previous or (not multiple and tick == previous) or
+                uint(row["actor_id"], "actor", U64) < 3 or
                 not uint(row["community_id"], "community", U64) or
                 uint(row["tile"], "tile", 5999) >= 6000 or
                 any(uint(row[k+"_before"], k, 65535) != uint(row[k+"_after"], k, 65535)+1
@@ -59,14 +60,14 @@ def conversions(folder, prefix, start, end):
         yield tick, uint(row["converted_total"], "conversion", U64)
 
 
-def boundary(folder, prefix, start, end, previous, clothing_version=None):
+def boundary(folder, prefix, start, end, previous, clothing_version=None, multiple=False):
     """Check every snapshot against the receipts since the prior boundary.
 
     Two forward-only readers and one stock snapshot bound audit memory,
     regardless of how many harvests occurred over a long run.
     """
     source = iter(harvests(folder, prefix, start, end))
-    work = iter(conversions(folder, prefix, start, end))
+    work = iter(conversions(folder, prefix, start, end, multiple))
     harvest = next(source, None)
     conversion = next(work, None)
     produced = previous["produced_total"]
@@ -75,7 +76,7 @@ def boundary(folder, prefix, start, end, previous, clothing_version=None):
     fields = FIELDS + (("garments_made",) if garment else ())
     if garment != bool(clothing_version):
         raise ValueError("Clothing evidence policy and stock schema disagree")
-    clothes = iter(garment_receipts(folder, prefix, clothing_version)) if garment else iter(())
+    clothes = iter(garment_receipts(folder, prefix, clothing_version, multiple)) if garment else iter(())
     garment_work = next(clothes, None)
     made = previous.get("garments_made", 0)
     final = None

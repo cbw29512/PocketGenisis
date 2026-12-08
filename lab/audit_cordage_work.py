@@ -6,28 +6,28 @@ FIELDS = ("stock", "locations", "produced_total")
 U64 = (1 << 64) - 1
 
 
-def receipts(folder, prefix):
+def receipts(folder, prefix, multiple=False):
     fields = ("tick", "actor_id", "community_id", "tile", "biomass_before",
               "biomass_after", "produced_total")
     previous = 0
     for row in rows(folder / f"{prefix}.cordage-work.csv", fields):
         tick, actor, community, tile, before, after, produced = (uint(row[k], k, U64) for k in fields)
-        if (tick <= previous or actor < 3 or not community or tile >= 6000 or
+        if (not tick or tick < previous or (not multiple and tick == previous) or actor < 3 or not community or tile >= 6000 or
                 not 1 <= before <= 100 or after != before-1 or not produced):
             raise ValueError("Invalid cordage work")
         previous = tick
         yield tick, actor, produced
 
 
-def boundary(folder, prefix, start, end, previous, clothing_version=None):
-    source = iter(receipts(folder, prefix))
+def boundary(folder, prefix, start, end, previous, clothing_version=None, multiple=False):
+    source = iter(receipts(folder, prefix, multiple))
     work = next(source, None)
     produced = previous["produced_total"]
     garment = "consumed_total" in previous
     fields = FIELDS + (("consumed_total",) if garment else ())
     if garment != bool(clothing_version):
         raise ValueError("Clothing evidence policy and stock schema disagree")
-    clothes = iter(garment_receipts(folder, prefix, clothing_version)) if garment else iter(())
+    clothes = iter(garment_receipts(folder, prefix, clothing_version, multiple)) if garment else iter(())
     garment_work = next(clothes, None)
     consumed = previous.get("consumed_total", 0)
     last = None

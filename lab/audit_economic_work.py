@@ -158,6 +158,10 @@ def audit(root, through):
     if barter_version not in (None, "1"):
         raise ValueError("Unsupported food barter policy")
     barter_previous = dict.fromkeys(BARTER_TOTALS, 0)
+    batch = info.get("material_batch_version")
+    if batch not in (None, "1") or (batch and info.get("work_accident_version") != "3"):
+        raise ValueError("Unsupported material batch policy")
+    multiple = batch == "1"
     material_version = info.get("material_work_version")
     if material_version not in (None, "1", "2", "3"):
         raise ValueError("Unsupported material work policy")
@@ -235,11 +239,11 @@ def audit(root, through):
         if barter_version:
             barter_previous = barter_boundary(folder, prefix, start, end, barter_previous)
         if material_version:
-            material_previous = material_boundary(folder, prefix, start, end, material_previous, clothing)
+            material_previous = material_boundary(folder, prefix, start, end, material_previous, clothing, multiple)
         if cordage_version:
             old_consumed = cordage_previous.get("consumed_total", 0)
             old = cordage_previous["produced_total"]
-            cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous, clothing)
+            cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous, clothing, multiple)
             n = cordage_previous["produced_total"]-old
             activity["material-work/cordage"] += n
             role_counts["10"] += n

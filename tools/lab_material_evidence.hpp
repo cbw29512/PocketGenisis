@@ -10,16 +10,17 @@
 
 namespace genesis::lab::materials {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-// One committed material action per tick. No lifetime receipt storage.
+// Bounded local material actions per tick. No lifetime receipt storage.
 class ProcessingEvidence {
-    hides::runtime::Receipt pending_{};
+    std::array<hides::runtime::Receipt,hides::slots> pending_{};
+    unsigned count_{};
     bool fault_{};
     std::uint64_t converted_{},tick_{};
     std::ofstream out_;
     static void collect(void* context,const hides::runtime::Receipt& r) noexcept {
         auto& self=*static_cast<ProcessingEvidence*>(context);
-        if(self.pending_.actor){self.fault_=true;return;}
-        self.pending_=r;
+        if(self.count_>=self.pending_.size()){self.fault_=true;return;}
+        self.pending_[self.count_++]=r;
     }
 public:
     ProcessingEvidence(const std::string& prefix,const hides::Store& origin,std::uint64_t tick)
@@ -33,12 +34,12 @@ public:
     ProcessingEvidence& operator=(const ProcessingEvidence&)=delete;
     ~ProcessingEvidence(){hides::runtime::sink=nullptr;hides::runtime::context=nullptr;}
     void drain(const hides::Store& stock,std::uint64_t tick){
-        const auto& r=pending_;
         if(fault_||tick<=tick_||tick-tick_!=1||stock.converted<converted_||
-           stock.converted-converted_!=unsigned(bool(r.actor)))
+           stock.converted-converted_!=count_)
             throw std::runtime_error("unreconciled material work");
-        if(r.actor){
-            if(r.actor<3||!r.community||r.tick!=tick||r.converted!=stock.converted||
+        for(unsigned i=0;i<count_;++i){
+            const auto& r=pending_[i];
+            if(r.actor<3||!r.community||r.tick!=tick||r.converted!=converted_+i+1||
                r.tile>=std::size_t(width)*height||!r.water_before||
                r.water_before-1!=r.water_after||!r.stone_before||
                r.stone_before-1!=r.stone_after)
@@ -47,7 +48,7 @@ public:
                 <<r.water_before<<','<<r.water_after<<','<<r.stone_before<<','
                 <<r.stone_after<<','<<r.converted<<'\n';
         }
-        converted_=stock.converted;tick_=tick;pending_={};
+        converted_=stock.converted;tick_=tick;count_=0;
     }
     void flush(){out_.flush();}
 };

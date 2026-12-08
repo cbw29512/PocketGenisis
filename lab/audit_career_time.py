@@ -94,16 +94,20 @@ def paid_work_rows(info, folder, prefix):
         raise ValueError("Unsupported manure work policy")
     if version:
         sources.append((tick, actor, role) for tick, actor, role, *_ in manure_receipts(folder, prefix))
+    batch = info.get("material_batch_version")
+    if batch not in (None, "1") or (batch and info.get("work_accident_version") != "3"):
+        raise ValueError("Unsupported material batch policy")
+    multiple = batch == "1"
     cordage = info.get("cordage_work_version")
     if cordage not in (None, "1", "2") or (cordage and 10 not in roles):
         raise ValueError("Unsupported cordage work policy")
     if cordage:
-        sources.append((tick, actor, 10) for tick, actor, _ in cordage_receipts(folder, prefix))
+        sources.append((tick, actor, 10) for tick, actor, _ in cordage_receipts(folder, prefix, multiple))
     clothing = info.get("clothing_work_version")
     if clothing not in (None, "1", "2") or (clothing and cordage != "2"):
         raise ValueError("Unsupported clothing work policy")
     if clothing:
-        sources.append((tick, actor, 10) for tick, actor, *_ in garment_receipts(folder, prefix, clothing))
+        sources.append((tick, actor, 10) for tick, actor, *_ in garment_receipts(folder, prefix, clothing, multiple))
     merged = heapq.merge(*sources, key=lambda row: row[0])
     if info.get("work_accident_version") != "3":
         return merged
@@ -154,7 +158,7 @@ def audit(root, through):
         work = paid_work_rows(info, folder, prefix)
         events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked, family_clothing))
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
-        clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix, "2")) if family_clothing else iter(())
+        clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix, "2", info.get("material_batch_version") == "1")) if family_clothing else iter(())
         for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, key=lambda r: r[0]),
                                               key=lambda r: r[0]):
             if not start <= tick <= end:

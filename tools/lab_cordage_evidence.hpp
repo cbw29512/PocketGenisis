@@ -5,14 +5,15 @@
 #include <string>
 namespace genesis::lab {
 class CordageEvidence {
-    cordage::runtime::Receipt pending_{};
+    std::array<cordage::runtime::Receipt,hides::slots> pending_{};
+    unsigned count_{};
     bool fault_{};
     std::uint64_t produced_{};
     std::ofstream work_,stocks_;
     static void collect(void* context,const cordage::runtime::Receipt& r) noexcept {
         auto& self=*static_cast<CordageEvidence*>(context);
-        if(self.pending_.actor){self.fault_=true;return;}
-        self.pending_=r;
+        if(self.count_>=self.pending_.size()){self.fault_=true;return;}
+        self.pending_[self.count_++]=r;
     }
 public:
     CordageEvidence(const std::string& prefix,const cordage::Store& s):
@@ -27,16 +28,16 @@ public:
     CordageEvidence& operator=(const CordageEvidence&)=delete;
     ~CordageEvidence(){cordage::runtime::sink=nullptr;cordage::runtime::context=nullptr;}
     void drain(const cordage::Store& s,std::uint64_t tick){
-        const auto& r=pending_;
-        if(fault_||s.produced<produced_||s.produced-produced_!=unsigned(bool(r.actor)))
+        if(fault_||s.produced<produced_||s.produced-produced_!=count_)
             throw std::runtime_error("unreconciled cordage work");
-        if(r.actor){
+        for(unsigned i=0;i<count_;++i){
+            const auto& r=pending_[i];
             if(r.tick!=tick||r.actor<3||!r.community||r.tile>=std::size_t(width)*height||
-               !r.before||r.before-1!=r.after||r.produced!=s.produced)
+               !r.before||r.before-1!=r.after||r.produced!=produced_+i+1)
                 throw std::runtime_error("invalid cordage receipt");
             work_<<r.tick<<','<<r.actor<<','<<r.community<<','<<r.tile<<','<<r.before<<','<<r.after<<','<<r.produced<<'\n';
         }
-        produced_=s.produced;pending_={};
+        produced_=s.produced;count_=0;
     }
     void snapshot(const cordage::Store& s,std::uint64_t tick){
         if(!cordage::valid(s)||s.produced!=produced_)throw std::runtime_error("invalid cordage snapshot");
