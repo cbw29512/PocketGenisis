@@ -33,13 +33,14 @@ The source changes below are present by ancestry on PR #179 at `961509268f50d0f7
 | D01.i | D01 | Multiple independently advancing construction sites, unique builder/plot ownership, persisted invariant and batched building/tool evidence; one new admission per tick preserves historical IDs | 294f7d3; unified syntax passed, legacy compile failed (unused research parameter); repaired in current revision, qualification pending |
 | D01.j | D01 | Preserve abandoned building materials/work and release deceased builders before checkpoints; preserve both admission and late abandonment events; restore legacy compile compatibility | cc8192d; unified syntax and golden horizon passed; legacy workflows recovered |
 | D01.k | D01 | Independent material sites, bounded multiple hide/cordage/garment receipts, versioned batch replay and correction of family receipt unpacking | 01763f0; ten workflows passed, consolidated qualification running at inspection |
-| D01.l | D01 | Independent livestock source-tile labor reservations, sequential herd/stock rechecks, shared paid-work accounting and accessible source/destination enforcement | This revision; exact-head qualification pending |
+| D01.l | D01 | Independent livestock source-tile labor reservations, sequential herd/stock rechecks, shared paid-work accounting and accessible source/destination enforcement | e32bae3; all eleven automatic workflows passed |
 
 The source links identify completed coding increments, not a claim that the entire parent debt item is resolved. Qualification failures reopen the affected slice and its parent. New owners should append specific completed obligations and remove them from the active register in the same commit.
 
 
 | D01.l-cargo | D01 | Multiple individually owned fertilizer loads, bounded paid-action batches, death-local waste reconciliation and versioned cargo persistence/audit | 33648d8; all eleven automatic workflows passed (consolidated run 48105045037) |
-| D01.m | D01 | Independent per-owner fertilizer receipt continuity across committed segments, duplicate actor rejection, bounded active loads and death retirement | This revision; exact-head qualification pending; spatial death-drop evidence remains open |
+| D01.m | D01 | Independent per-owner fertilizer receipt continuity across committed segments, duplicate actor rejection, bounded active loads and death retirement | dadc618; current descendant unified syntax and golden horizon passed |
+| D01.n | D01 | Versioned mandatory death-drop evidence, exact archive location/individual load reconciliation, local burden and loss deltas, and aggregate cargo snapshot checks | This revision; exact-head qualification pending |
 
 ## Fully closed top-level blockers
 

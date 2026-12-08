@@ -7,7 +7,13 @@
 namespace genesis::manure {
 inline constexpr unsigned amendment_threshold=40;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned cargo_lifecycle_version=3;
+inline constexpr unsigned cargo_lifecycle_version=4;
+// Record the actual transfer to the local pollution ledger, not an
+// inferred death loss. The observer drains only successful ticks.
+struct CargoDrop {std::uint64_t tick{},actor{},burden_before{},burden_after{},lost_before{},lost_after{};unsigned tile{},units{};};
+using DropSink=void(*)(void*,const CargoDrop&) noexcept;
+inline DropSink drop_sink=nullptr;
+inline void* drop_context=nullptr;
 inline bool valid_carrier(const World& w,const Store& s) noexcept {
     if(!cargo::valid(s.cargoes,carry_capacity)||s.carrier||s.mortal_carried)return false;
     for(unsigned i=0;i<s.cargoes.count;++i){
@@ -35,8 +41,11 @@ inline bool reconcile_carrier(const World& w,Store& s) noexcept {
         }
         if(death_tile>=w.tiles.size()||s.lost>UINT64_MAX-load.units||
            !pollution::can_deposit(s.pollution,death_tile,load.units))return false;
+        const auto burden_before=s.pollution.burden[death_tile],lost_before=s.lost;
         pollution::deposit_reserved(s.pollution,death_tile,load.units);
         s.lost+=load.units;cargo::erase(s.cargoes,i);
+        if(drop_sink)drop_sink(drop_context,{w.tick,load.actor,burden_before,
+            s.pollution.burden[death_tile],lost_before,s.lost,unsigned(death_tile),load.units});
     }
     return valid_inventory(s);
 }

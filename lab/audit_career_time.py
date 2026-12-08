@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from audit_economic_work import ROLES
-from audit_manure_work import receipts as manure_receipts
+from audit_manure_work import receipts as manure_receipts, death_drops
 from audit_cordage_work import receipts as cordage_receipts
 from audit_clothing_work import receipts as garment_receipts
 from observatory_evidence import rows, uint, pixel_id
@@ -156,6 +156,9 @@ def audit(root, through):
     # ownership; the economic auditor separately checks aggregate waste.
     cargo = {}
     cargo_version = info.get("manure_paid_work_version")
+    spatial_drops = info.get("manure_cargo_lifecycle_version") == "4"
+    if spatial_drops and cargo_version != "2":
+        raise ValueError("Spatial cargo evidence requires individual cargo ownership")
     for start, end, folder in segments:
         initial = set()
         final = set()
@@ -164,13 +167,20 @@ def audit(root, through):
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
         clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix, "2", info.get("material_batch_version") == "1")) if family_clothing else iter(())
         loads = ((r[0], 3, r) for r in manure_receipts(folder, prefix, "2", ownership=True)) if cargo_version == "2" else iter(())
-        for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, loads, key=lambda r: r[0]),
+        drops = ((r[0], 4, r) for r in death_drops(folder, prefix)) if spatial_drops else iter(())
+        stocks = ((uint(r["tick"], "stock tick"), 5, r) for r in rows(
+            folder / f"{prefix}.services.csv", ("tick", "manure_carried"))) if spatial_drops else iter(())
+        for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, loads, drops, stocks, key=lambda r: r[0]),
                                               key=lambda r: r[0]):
             if not start <= tick <= end:
                 raise ValueError("Career evidence outside committed segment")
-            records, actions, clothing_actions, cargo_actions = [], [], [], []
+            records, actions, clothing_actions, cargo_actions, drop_actions, stock_rows = ([] for _ in range(6))
+            buckets = (records, actions, clothing_actions, cargo_actions, drop_actions, stock_rows)
             for _, kind, row in group:
-                (cargo_actions if kind == 3 else clothing_actions if kind == 2 else actions if kind else records).append(row)
+                buckets[kind].append(row)
+            pending_drops = {actor: (tile, units) for _, actor, tile, units in drop_actions}
+            if len(pending_drops) != len(drop_actions) or (drop_actions and tick <= start):
+                raise ValueError("Duplicate or out-of-segment death drop")
             # Initial/fresh origins precede actual work; death and sample rows
             # reflect the completed engine tick. Fatal delivery has no live origin.
             origins = [r for r in records if r["event"] in ("birth", "creation") or
@@ -254,7 +264,11 @@ def audit(root, through):
                         if ranked and count:
                             archived_ranks[f"{role}:{paid_rank(count, year)}"] += 1
                     del active[ident]
-                    cargo.pop(ident, None)
+                    held = cargo.pop(ident, 0)
+                    if spatial_drops and held:
+                        tile = uint(row["y"], "death y", 59)*100 + uint(row["x"], "death x", 99)
+                        if pending_drops.pop(ident, None) != (tile, held):
+                            raise ValueError("Missing or incorrect death-location fertilizer drop")
                     if family_clothing:
                         del garments[ident]
                 elif kind == "sample":
@@ -264,6 +278,12 @@ def audit(root, through):
                     samples += 1
                 elif any(counts):
                     raise ValueError("New identity inherited work time")
+            if pending_drops:
+                raise ValueError("Fertilizer drop lacks matching carrier death")
+            if len(stock_rows) > 1 or any(uint(row["manure_carried"], "cargo stock", 256) != sum(cargo.values()) for row in stock_rows):
+                raise ValueError("Individual cargo does not reconcile with stock snapshot")
+            if spatial_drops and tick in (start, end) and not stock_rows:
+                raise ValueError("Missing cargo stock boundary")
             if tick == start:
                 initial = seen_samples
                 if initial != set(active):

@@ -38,3 +38,28 @@ def receipts(folder, prefix, version="1", *, ownership=False):
         previous = tick
         receipt = (tick, actor, role, task, d[4], d[3])
         yield (*receipt, a["carried"], b["carried"]) if ownership else receipt
+
+
+def death_drops(folder, prefix):
+    """Validate actual local burden and lifetime loss debits in tick order."""
+    fields = ("tick", "actor_id", "tile", "units", "burden_before",
+              "burden_after", "lost_before", "lost_after")
+    previous, actor_before, lost_after = 0, 0, 0
+    tiles = {}
+    count = 0
+    for row in rows(folder / f"{prefix}.manure-drops.csv", fields):
+        tick, actor, tile, units, before, after, old, new = (
+            uint(row[k], k, U64) for k in fields)
+        if tick != previous:
+            tiles.clear()
+            count, actor_before = 0, 0
+        if (not tick or tick < previous or actor < 3 or actor <= actor_before or
+                tile >= 6000 or not 1 <= units <= 4 or after-before != units or
+                new-old != units or old < lost_after or
+                (count and old != lost_after) or
+                (tile in tiles and before != tiles[tile]) or count >= 64):
+            raise ValueError("Invalid fertilizer death-drop transaction")
+        previous, actor_before, lost_after = tick, actor, new
+        tiles[tile] = after
+        count += 1
+        yield tick, actor, tile, units
