@@ -70,6 +70,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     };
     for(auto& role:s.farms.roles)position(role);
     position(s.farms.storekeeper);position(s.farms.herder);
+    for(auto& role:s.farms.extra_storekeepers)position(role);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     auto& council=s.farms.council;
     io.field(council.chair);io.field(council.since);io.field(council.formed);io.field(council.ended);

@@ -55,14 +55,18 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     run_storage::immutable_text(directory/"event_catalog.csv",catalog.str());
     run_storage::immutable_text(directory/"accounting_gaps.csv",gaps.str());
     const HistorySummary history_summary{history.count(),history.causes()};
-    bool first=true;FoodWatch food;std::uint64_t active_max=0,active_sum=0;
+    bool first=true;std::array<FoodWatch,construction::store_count> food{};
+    const auto food_total=[&](std::uint64_t FoodWatch::*field){
+        std::uint64_t n=0;for(const auto& watch:food)n+=watch.*field;return n;
+    };
+    std::uint64_t active_max=0,active_sum=0;
     const auto began=std::chrono::steady_clock::now();auto year_began=began;
     std::uint64_t elapsed=0;
     auto emit=[&](const char* status) {
         const auto& state=sim.state();const auto year=state.world.tick/ticks_per_year;
         peak=std::max(peak,state.world.descendant_count+2);
         const auto row=capture(state,requested_seed,year,peak,cadence,status,active_max,active_sum,
-            food.fresh_deposited,food.dried_completed,food.fresh_spoiled,food.dried_spoiled,
+            food_total(&FoodWatch::fresh_deposited),food_total(&FoodWatch::dried_completed),food_total(&FoodWatch::fresh_spoiled),food_total(&FoodWatch::dried_spoiled),
             &history_summary);
         write_csv_row(csv,row);if(!first)json<<',';first=false;write_json_row(json,row);
         write_research_rows(research,state,year);csv.flush();json.flush();research.flush();
@@ -93,7 +97,9 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     SegmentTiming timing;
     phase_profile::Timing phases;
     while(sim.state().world.tick<segment_end) {
-        const auto lots_before=sim.state().reserve.lots;
+        std::array<storage::batches::Ledger,construction::store_count> lots_before{};
+        for(unsigned i=0;i<construction::store_count;++i)
+            lots_before[i]=storage::local_state(sim.state().reserve,i).lots;
         timing.begin();
         phases.begin();
         if(!sim.step_with_population(cadence,trusted_tick))
@@ -109,7 +115,8 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         clothing_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
 #endif
         timing.evidence();const auto& state=sim.state();
-        food.account(lots_before,state.reserve.lots,state.world.tick);
+        for(unsigned i=0;i<construction::store_count;++i)
+            food[i].account(lots_before[i],storage::local_state(state.reserve,i).lots,state.world.tick);
         const auto active=discovery::active_experiments(state.knowledge);
         active_sum+=active;active_max=std::max<std::uint64_t>(active_max,active);
         peak=std::max(peak,state.world.descendant_count+2);

@@ -526,8 +526,8 @@ public:
         services_<<s.world.tick<<','<<construction::completed(s.sites)<<','
                  <<construction::completed_huts(s.sites)<<','<<multi_field::completed(s.sites)<<','
                  <<s.cooked.meals<<','<<s.cooked.wood<<','<<s.cooked.relief<<','
-                 <<s.sheltered.extra_recovery<<','<<s.reserve.balance<<','<<s.reserve.deposited
-                 <<','<<s.reserve.withdrawn<<','<<s.reserve.spoiled<<','<<s.reserve.assisted
+                 <<s.sheltered.extra_recovery<<','<<storage::total(s.reserve,&storage::LocalState::balance)<<','<<storage::total(s.reserve,&storage::LocalState::deposited)
+                 <<','<<storage::total(s.reserve,&storage::LocalState::withdrawn)<<','<<storage::total(s.reserve,&storage::LocalState::spoiled)<<','<<storage::total(s.reserve,&storage::LocalState::assisted)
                  <<','<<multi_field::harvests(s.farms)<<','<<crop_food<<','<<crop_water<<','<<crop_distributed
                  <<','<<s.water.water<<','<<livestock::population(s.animals)<<','<<s.animals.meat_produced
                  <<','<<s.animals.fodder.balance<<','<<s.animals.organic.applied;
@@ -543,10 +543,15 @@ public:
                  <<','<<p.spoiled_food<<','<<h.dead_food<<','<<h.dead_water;
 #endif
 #ifdef PG_RESERVE_GOAL_PROBE
-        services_<<','<<s.reserve.target<<','<<s.reserve.refilling;
+        services_<<','<<storage::total(s.reserve,&storage::LocalState::target)<<','<<([&](){
+             for(unsigned i=0;i<construction::store_count;++i){
+                 if(storage::local_state(s.reserve,i).refilling)return true;
+             }
+             return false;
+         }());
 #endif
 #ifdef PG_FOOD_DRYING_PROBE
-        services_<<','<<storage::pending(s.reserve)<<','<<s.reserve.dried<<','<<s.reserve.drying_fuel<<','<<s.reserve.drying_failed;
+        services_<<','<<storage::total_pending(s.reserve)<<','<<storage::total(s.reserve,&storage::LocalState::dried)<<','<<storage::total(s.reserve,&storage::LocalState::drying_fuel)<<','<<storage::total(s.reserve,&storage::LocalState::drying_failed);
 #endif
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
         std::uint64_t seed_delivered=0;

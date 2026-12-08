@@ -1,5 +1,6 @@
 #pragma once
 #include "construction_work.hpp"
+#include <type_traits>
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "farm_distribution.hpp"
 #endif
@@ -14,8 +15,8 @@
 #endif
 
 namespace genesis::storage {
-inline constexpr unsigned capacity=64,local_surplus=24;
-struct State {
+inline constexpr unsigned capacity=rules::capacity,local_surplus=rules::local_surplus;
+struct LocalState {
     unsigned balance{};
 #ifdef PG_RESERVE_GOAL_PROBE
     unsigned target{};
@@ -29,14 +30,34 @@ struct State {
     std::uint64_t drying_ready{},dried{},drying_fuel{},drying_failed{};
 #endif
 };
-inline unsigned pending(const State& s) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+struct State : LocalState {
+    std::array<LocalState,construction::extra_stores> extra{};
+};
+#else
+using State=LocalState;
+#endif
+template<class S> inline auto& local_state(S& s,unsigned index) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    using Local=std::conditional_t<std::is_const_v<S>,const LocalState,LocalState>;
+    return index?s.extra[index-1]:static_cast<Local&>(s);
+#else
+    (void)index;return s;
+#endif
+}
+template<class T> inline std::uint64_t total(const State& s,T LocalState::*field) noexcept {
+    std::uint64_t n=0;
+    for(unsigned i=0;i<construction::store_count;++i)n+=local_state(s,i).*field;
+    return n;
+}
+inline unsigned pending(const LocalState& s) noexcept {
 #ifdef PG_FOOD_DRYING_PROBE
     return s.drying_ready!=0;
 #else
     (void)s;return 0;
 #endif
 }
-inline bool valid(const State& s) noexcept {
+inline bool valid_local(const LocalState& s) noexcept {
     return
 #ifdef PG_RESERVE_GOAL_PROBE
         s.target<=capacity&&(!s.refilling||s.balance<s.target)&&
@@ -50,12 +71,35 @@ inline bool valid(const State& s) noexcept {
         s.balance+pending(s)<=capacity&&s.assisted<=s.withdrawn&&
         s.deposited==s.withdrawn+s.spoiled+s.balance+pending(s);
 }
+inline bool valid(const State& s) noexcept {
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(!valid_local(local_state(s,i)))return false;
+    return true;
+}
+inline bool valid_sites(const State& s,const construction::State& sites) noexcept {
+    if(!valid(s))return false;
+    for(unsigned i=1;i<construction::store_count;++i){
+        const auto& f=local_state(s,i);
+        if(sites.sites[construction::store_slot(i)].stage!=construction::Stage::complete&&
+           (f.deposited||f.balance||pending(f)
+#ifdef PG_RESERVE_GOAL_PROBE
+            ||f.target||f.refilling
+#endif
+           ))return false;
+    }
+    return true;
+}
+inline unsigned total_pending(const State& s) noexcept {
+    unsigned n=0;for(unsigned i=0;i<construction::store_count;++i)n+=pending(local_state(s,i));return n;
+}
 inline bool nearby_at(const construction::Site& b,const Citizen& c) noexcept {
     return b.stage==construction::Stage::complete&&
         std::abs(int(c.x)-int(b.tile%width))+std::abs(int(c.y)-int(b.tile/width))<=1;
 }
 inline bool nearby(const construction::State& sites,const Citizen& c) noexcept {
-    return nearby_at(sites.sites[construction::store],c);
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(nearby_at(sites.sites[construction::store_slot(i)],c))return true;
+    return false;
 }
 // Shared physical admission for reserve work, meals and gathering policy.
 // Retain the geometric helper for existing legacy consumers.
@@ -70,19 +114,50 @@ inline bool reachable_at(const World& w,const construction::Site& site,const Cit
 #endif
 }
 inline bool reachable(const World& w,const construction::State& sites,const Citizen& c) noexcept {
-    return reachable_at(w,sites.sites[construction::store],c);
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(reachable_at(w,sites.sites[construction::store_slot(i)],c))return true;
+    return false;
 }
 #ifdef PG_RESERVE_GOAL_PROBE
-inline void refresh_goal_at(const World& w,const construction::Site& site,State& s) noexcept {
+inline void refresh_goal_at(const World& w,const construction::Site& site,LocalState& s) noexcept {
     if(w.tick%goal::survey_interval==0)s.target=std::min(capacity,goal::required_at(w,site));
     s.refilling=goal::refill(s.refilling,s.balance,s.target);
 }
 inline void refresh_goal(const World& w,const construction::State& sites,State& s) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(w.tick%goal::survey_interval==0){
+        // Exclusive consumers first, then shared consumers in stable order.
+        // Each resident supplies only one coverage entitlement.
+        std::array<unsigned,construction::store_count> targets{};
+        const auto assign=[&](const Citizen& c,bool shared) noexcept {
+            if(!c.health)return;
+            unsigned choices=0;
+            for(unsigned i=0;i<construction::store_count;++i)
+                choices+=reachable_at(w,sites.sites[construction::store_slot(i)],c);
+            if(!choices||(choices>1)!=shared)return;
+            unsigned remaining=rules::coverage;
+            for(unsigned i=0;i<construction::store_count&&remaining;++i){
+                if(!reachable_at(w,sites.sites[construction::store_slot(i)],c))continue;
+                const auto n=std::min(remaining,capacity-targets[i]);
+                targets[i]+=n;remaining-=n;
+            }
+        };
+        for(bool shared:{false,true}){
+            for(const auto& c:w.founders)assign(c,shared);
+            for(std::size_t i=0;i<w.descendant_count;++i)assign(w.descendants[i],shared);
+        }
+        for(unsigned i=0;i<construction::store_count;++i)local_state(s,i).target=targets[i];
+    }
+    for(unsigned i=0;i<construction::store_count;++i){
+        auto& f=local_state(s,i);f.refilling=goal::refill(f.refilling,f.balance,f.target);
+    }
+#else
     refresh_goal_at(w,sites.sites[construction::store],s);
+#endif
 }
 #endif
 #ifdef PG_FOOD_BATCH_PROBE
-inline void advance_batches(std::uint64_t tick,State& s) noexcept {
+inline void advance_local_batches(std::uint64_t tick,LocalState& s) noexcept {
     const auto lost=batches::expire(s.lots,tick);
     s.balance-=lost;s.spoiled+=lost;
 #ifdef PG_FOOD_DRYING_PROBE
@@ -98,6 +173,9 @@ inline void advance_batches(std::uint64_t tick,State& s) noexcept {
 #ifdef PG_RESERVE_GOAL_PROBE
     s.refilling=goal::refill(s.refilling,s.balance,s.target);
 #endif
+}
+inline void advance_batches(std::uint64_t tick,State& s) noexcept {
+    for(unsigned i=0;i<construction::store_count;++i)advance_local_batches(tick,local_state(s,i));
 }
 #endif
 inline void spoil(std::uint64_t tick,State& s) noexcept {

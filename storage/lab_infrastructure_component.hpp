@@ -7,22 +7,24 @@
 namespace genesis::storage::lab_infrastructure {
 inline constexpr std::uint32_t magic=0x46494750; // PGIF
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr std::uint16_t version=2,rules=2;
+inline constexpr std::uint16_t version=3,rules=3;
 #else
 inline constexpr std::uint16_t version=1,rules=1;
 #endif
 static_assert(sizeof(unsigned)==4,"fixed width lab stock fields");
 inline constexpr std::size_t size=30+4+
     construction::site_count*(54+60+8+40+24*housing::beds_per_hut)+
-    2*17+10+9+32+4+8*batches::slots+32+24+8+16+16;
+    2*17+10+construction::store_count*(9+32+4+8*batches::slots+32)+24+8+16+16;
 template<class S> inline bool local_valid(const S& s,const World& w,
                                           const discovery::State& knowledge) noexcept {
-    if(!storage::valid(s.reserve)||!cooking::valid(s.cooked)||!settlement::valid(s.home))return false;
-    const auto& f=s.reserve;
+    if(!storage::valid_sites(s.reserve,s.sites)||!cooking::valid(s.cooked)||!settlement::valid(s.home))return false;
+    for(unsigned i=0;i<construction::store_count;++i){
+    const auto& f=storage::local_state(s.reserve,i);
     if(f.withdrawn>f.deposited||f.spoiled>f.deposited-f.withdrawn||
        f.deposited-f.withdrawn-f.spoiled!=f.balance+storage::pending(f)||
        f.dried>f.drying_fuel||f.drying_failed>f.drying_fuel-f.dried||
        f.drying_fuel-f.dried-f.drying_failed!=storage::pending(f))return false;
+    }
     for(const auto& tool:s.sites.implements)if(!construction::tools::valid(tool))return false;
     [[maybe_unused]] unsigned active=0;
     for(unsigned i=0;i<s.sites.sites.size();++i) {

@@ -190,7 +190,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     #ifdef PG_PORTABLE_SUPPLIES_PROBE
     if(!portable::valid_ledger(s.world))return false;
     #endif
-    if(!storage::valid(s.reserve)||!cooking::valid(s.cooked)||
+    if(!storage::valid_sites(s.reserve,s.sites)||!cooking::valid(s.cooked)||
        !settlement::valid(s.home)||!irrigation::valid(s.water)) return false;
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
     for(const auto& tool:s.sites.implements)if(!construction::tools::valid(tool))return false;
@@ -284,6 +284,9 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
                                                         &s.garden.sanctuary))return false;
 #endif
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    for(unsigned i=1;i<construction::store_count;++i)
+        if(!workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::store_slot(i)],
+            multi_field::store_position(s.farms,i),career::registry::Role::storekeeper))return false;
     if(!multi_field::unique_primary(s.farms)||
        !farm_responsibility::valid(s.world,s.knowledge,s.sites,s.farms.roles)||
        !workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::store],
@@ -482,6 +485,11 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     }
 #endif
  #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    for(unsigned i=1;i<construction::store_count;++i)
+        if(!workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,multi_field::store_position(s.farms,i),
+              construction::store_slot(i),career::registry::Role::storekeeper)){
+            sim.ready_=false;return false;
+        }
     if(!farm_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.roles)||
        !workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.storekeeper,
            construction::store,career::registry::Role::storekeeper)||

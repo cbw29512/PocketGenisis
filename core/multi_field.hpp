@@ -18,13 +18,14 @@
 
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned scheduling_version=8;
+inline constexpr unsigned scheduling_version=9;
 #endif
 struct State {
     std::array<agriculture::State,construction::field_count> crops{};
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     farm_responsibility::Positions roles{};
     workplace_responsibility::Position storekeeper{},herder{};
+    std::array<workplace_responsibility::Position,construction::extra_stores> extra_storekeepers{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     food_council::State council{};
     food_barter::State market{};
@@ -32,15 +33,25 @@ struct State {
 #endif
 };
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+template<class S> inline auto& store_position(S& s,unsigned i) noexcept {
+    return i?s.extra_storekeepers[i-1]:s.storekeeper;
+}
 inline bool has_primary(const State& s,std::uint64_t id) noexcept {
     if(!id)return false;
-    if(s.storekeeper.manager==id||s.herder.manager==id)return true;
+    if(s.herder.manager==id)return true;
+    for(unsigned i=0;i<construction::store_count;++i)if(store_position(s,i).manager==id)return true;
     for(const auto& r:s.roles)if(r.manager==id)return true;
     return false;
 }
 inline bool unique_primary(const State& s) noexcept {
-    if(s.storekeeper.manager&&s.storekeeper.manager==s.herder.manager)return false;
-    for(const auto& r:s.roles)if(r.manager&&(r.manager==s.storekeeper.manager||r.manager==s.herder.manager))return false;
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto id=store_position(s,i).manager;
+        if(!id)continue;
+        if(id==s.herder.manager)return false;
+        for(unsigned j=0;j<i;++j)if(store_position(s,j).manager==id)return false;
+        for(const auto& r:s.roles)if(r.manager==id)return false;
+    }
+    for(const auto& r:s.roles)if(r.manager&&r.manager==s.herder.manager)return false;
     return true;
 }
 #endif

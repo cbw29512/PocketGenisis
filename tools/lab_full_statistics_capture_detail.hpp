@@ -56,13 +56,13 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
     row.fresh_deposited=fresh_deposited;row.dried_completed=dried_completed;
     row.fresh_spoiled=fresh_spoiled;row.dried_spoiled=dried_spoiled;
     for(const auto& crop:state.farms.crops)row.crop_units+=crop.food;
-    row.dried_units=state.reserve.dried;row.drying_failed=state.reserve.drying_failed;
+    row.dried_units=storage::total(state.reserve,&storage::LocalState::dried);row.drying_failed=storage::total(state.reserve,&storage::LocalState::drying_failed);
     row.portable_consumed_food=world.supplies.consumed_food;
     row.portable_consumed_water=world.supplies.consumed_water;
     row.portable_spoiled_food=world.supplies.spoiled_food;
     row.meals=state.cooked.meals;row.cooking_wood=state.cooked.wood;
-    row.stored_food=state.reserve.balance;row.food_deposited=state.reserve.deposited;
-    row.food_withdrawn=state.reserve.withdrawn;row.food_spoiled=state.reserve.spoiled;
+    row.stored_food=storage::total(state.reserve,&storage::LocalState::balance);row.food_deposited=storage::total(state.reserve,&storage::LocalState::deposited);
+    row.food_withdrawn=storage::total(state.reserve,&storage::LocalState::withdrawn);row.food_spoiled=storage::total(state.reserve,&storage::LocalState::spoiled);
     row.ecology_food=state.ecology.food;row.ecology_water=state.ecology.water;
     row.ecology_meals=state.ecology.meals;row.ecology_hunted=state.ecology.hunted;
     row.ecology_predation=state.ecology.predation;

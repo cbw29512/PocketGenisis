@@ -9,7 +9,7 @@ namespace genesis::storage::goal {
 // per nearby resident. Children are conservatively budgeted as adults.
 // Only currently reachable consumers count; no global settlement membership
 // or future demand is assumed. Physical capacity remains an absolute limit.
-inline constexpr unsigned portions_per_day=3,coverage_days=2;
+inline constexpr unsigned portions_per_day=rules::portions_per_day,coverage_days=rules::coverage_days;
 inline constexpr std::uint64_t survey_interval=60;
 // Keep uncapped demand distinct from the operational refill target.
 // Expansion planning can observe the actual shortfall without granting stock.

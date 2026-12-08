@@ -15,7 +15,7 @@ namespace genesis::storage {
 #endif
 // A transaction always operates on one explicitly selected physical store
 // and its own ledger. The singleton adapters preserve the old call sites.
-inline bool can_deposit_at(const World& w,const construction::Site& site,const State& s,const Citizen& c) noexcept {
+inline bool can_deposit_at(const World& w,const construction::Site& site,const LocalState& s,const Citizen& c) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(s.deposited==UINT64_MAX)return false;
 #endif
@@ -31,13 +31,15 @@ inline bool can_deposit_at(const World& w,const construction::Site& site,const S
         w.tiles[construction::location(c)].food>local_surplus;
 }
 inline bool can_deposit(const World& w,const construction::State& sites,const State& s,const Citizen& c) noexcept {
-    return can_deposit_at(w,sites.sites[construction::store],s,c);
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(can_deposit_at(w,sites.sites[construction::store_slot(i)],local_state(s,i),c))return true;
+    return false;
 }
 inline bool deposit_at(World& w,const construction::Site& site,
-                    [[maybe_unused]] const construction::Site& fire,State& s,Citizen& c,
+                    [[maybe_unused]] const construction::Site& fire,LocalState& s,Citizen& c,
                     const discovery::State* knowledge=nullptr) noexcept {
 #ifdef PG_FOOD_BATCH_PROBE
-    advance_batches(w.tick,s);
+    advance_local_batches(w.tick,s);
     if(!batches::room_in_time(w.tick,batches::fresh_life))return false;
 #endif
     if(!can_deposit_at(w,site,s,c)) return false;
@@ -117,12 +119,15 @@ inline bool deposit_at(World& w,const construction::Site& site,
 }
 inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& c,
                     const discovery::State* knowledge=nullptr) noexcept {
-    return deposit_at(w,sites.sites[construction::store],sites.sites[construction::campfire],s,c,knowledge);
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(deposit_at(w,sites.sites[construction::store_slot(i)],sites.sites[construction::campfire],
+                      local_state(s,i),c,knowledge))return true;
+    return false;
 }
-inline bool withdraw_at(World& w,const construction::Site& site,State& reserve,
+inline bool withdraw_at(World& w,const construction::Site& site,LocalState& reserve,
                         Citizen& recipient,const Citizen& provider) noexcept {
 #ifdef PG_FOOD_BATCH_PROBE
-        advance_batches(w.tick,reserve);
+        advance_local_batches(w.tick,reserve);
 #endif
         // Shared fallback: caller has already attempted natural food at provider's tile.
         // Caregiver must be local to store and recipient; no remote transfers.
@@ -154,7 +159,9 @@ struct ReserveFood {
     const construction::State& sites;
     State& reserve;
     bool operator()(World& w,Citizen& recipient,const Citizen& provider) const noexcept {
-        return withdraw_at(w,sites.sites[construction::store],reserve,recipient,provider);
+        for(unsigned i=0;i<construction::store_count;++i)
+            if(withdraw_at(w,sites.sites[construction::store_slot(i)],local_state(reserve,i),recipient,provider))return true;
+        return false;
     }
     void after_food(World&,Citizen&,const Citizen&) const noexcept {}
     bool operator()(World& w,Citizen& c) const noexcept {
@@ -163,12 +170,15 @@ struct ReserveFood {
 };
 #ifdef PG_STORE_USE_PROBE
 inline bool allow_portable_food_at(const World& w,const Citizen& c,
-                      const construction::Site& site,const State& s) noexcept {
+                      const construction::Site& site,const LocalState& s) noexcept {
     // Read-only check: expired or unfinished stock is not a meal.
     return !reachable_at(w,site,c)||!s.lots.count||s.lots.expiry[s.lots.count-1]<=w.tick;
 }
 inline bool allow_portable_food(const World& w,const Citizen& c,const ReserveFood& policy) noexcept {
-    return allow_portable_food_at(w,c,policy.sites.sites[construction::store],policy.reserve);
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(!allow_portable_food_at(w,c,policy.sites.sites[construction::store_slot(i)],
+                                   local_state(policy.reserve,i)))return false;
+    return true;
 }
 #endif
 struct ReserveWork {

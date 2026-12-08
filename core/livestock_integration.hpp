@@ -58,8 +58,11 @@ struct Work : multi_field::Work {
     mutable material_work::Claims material_workers{},cordage_workers{},clothing_workers{};
     // Each deposit uses one actual vacant portion slot. One additional
     // candidate allows the incumbent to join after earlier helper claims.
-    mutable std::array<std::uint64_t,storage::capacity+1> store_workers{};
-    mutable unsigned store_count{};
+    struct StoreClaims {
+        std::array<std::uint64_t,storage::capacity+1> actors{};
+        unsigned count{};
+    };
+    mutable std::array<StoreClaims,construction::store_count> store_workers{};
     mutable clothing::runtime::Requests clothing_requests{};
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -105,14 +108,21 @@ struct Work : multi_field::Work {
         }
         if(discovery::ReserveWork{research,cadence,sanctuary}(w,c))return true;
         if(construction::ReserveWork{research,sites,cadence,sanctuary}(w,c))return true;
-        if(c.id>=3&&storage::can_deposit(w,sites,reserve,c)&&
-           discovery::actor_knows(research,c,discovery::food_storage)){
-            const auto occupied=reserve.balance+storage::pending(reserve);
-            const auto limit=std::min(reserve.target,storage::capacity);
-            if(occupied<limit&&store_count<store_workers.size()&&
-               (store_count<limit-occupied||c.id==farms.storekeeper.manager)){
-                store_workers[store_count++]=c.id;return true;
-            }
+        if(c.id>=3&&discovery::actor_knows(research,c,discovery::food_storage)){
+            for(unsigned pass=0;pass<2;++pass)
+                for(unsigned i=0;i<construction::store_count;++i){
+                    const auto& stock=storage::local_state(reserve,i);
+                    const auto& site=sites.sites[construction::store_slot(i)];
+                    const bool incumbent=c.id==multi_field::store_position(farms,i).manager;
+                    if(incumbent!=(pass==0)||!storage::can_deposit_at(w,site,stock,c))continue;
+                    auto& claims=store_workers[i];
+                    const auto occupied=stock.balance+storage::pending(stock);
+                    const auto limit=std::min(stock.target,storage::capacity);
+                    if(occupied<limit&&claims.count<claims.actors.size()&&
+                       (claims.count<limit-occupied||incumbent)){
+                        claims.actors[claims.count++]=c.id;return true;
+                    }
+                }
         }
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -316,7 +326,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     projects.reserve(w,sites.pending_builder);
     for(const auto& site:sites.sites)
         if(site.stage==construction::Stage::building)projects.reserve(w,site.builder);
-    for(unsigned i=0;i<policy.store_count;++i)projects.reserve(w,policy.store_workers[i]);
+    for(const auto& claims:policy.store_workers)
+        for(unsigned i=0;i<claims.count;++i)projects.reserve(w,claims.actors[i]);
     for(unsigned i=0;i<policy.herd_workers.count;++i)projects.reserve(w,policy.herd_workers.entries[i].actor);
     for(const auto* claims:{&policy.material_workers,&policy.cordage_workers,&policy.clothing_workers})
         for(unsigned i=0;i<claims->count;++i)projects.reserve(w,claims->entries[i].actor);
@@ -356,7 +367,12 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
     phase_profile::mark(Phase::economy);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(policy.store_count){
+    for(unsigned store_index=0;store_index<construction::store_count;++store_index){
+        const auto& claims=policy.store_workers[store_index];
+        if(!claims.count)continue;
+        const auto store_slot=construction::store_slot(store_index);
+        auto& store_stock=storage::local_state(reserve,store_index);
+        auto& storekeeper=multi_field::store_position(farms,store_index);
 #else
     if(!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none) {
@@ -379,12 +395,21 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             constexpr auto index=unsigned(role)-career::work_time::first_role;
             const auto before=worker.career_time.ticks[index];
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(!storage::deposit_at(w,sites.sites[store_slot],sites.sites[construction::campfire],
+                                    store_stock,worker,&research))return false;
+#else
             if(!storage::deposit(w,sites,reserve,worker,&research))return false;
+#endif
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
             // Drying is role 8 and cannot claim a role-7 position.
             if(worker.career_time.ticks[index]>before&&!multi_field::has_primary(farms,worker.id))
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                (void)workplace_responsibility::appoint(w,research,sites,storekeeper,store_slot,role,worker,1);
+#else
                 (void)workplace_responsibility::appoint(w,research,sites,farms.storekeeper,
                     construction::store,role,worker,1);
+#endif
 #endif
             return true;
         };
@@ -394,26 +419,26 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         // Actual incumbent first; otherwise best experienced vacant-position
         // candidate. Never claim experience for rejected or surplus helpers.
         const auto candidate=[&](unsigned i) noexcept -> Citizen* {
-            const auto slot=live_slot(w,policy.store_workers[i]);
+            const auto slot=live_slot(w,claims.actors[i]);
             if(slot<2||slot>=live_capacity)return nullptr;
             auto& worker=w.descendants[slot-2];
-            return storage::can_deposit(w,sites,reserve,worker)&&
+            return storage::can_deposit_at(w,sites.sites[store_slot],store_stock,worker)&&
                 discovery::actor_knows(research,worker,discovery::food_storage)?&worker:nullptr;
         };
-        unsigned preferred=policy.store_count;
+        unsigned preferred=claims.count;
         auto best_rank=career::Rank::apprentice;
-        for(unsigned i=0;i<policy.store_count;++i){
+        for(unsigned i=0;i<claims.count;++i){
             auto* worker=candidate(i);
             if(!worker)continue;
-            if(worker->id==farms.storekeeper.manager){preferred=i;break;}
-            if(farms.storekeeper.manager||multi_field::has_primary(farms,worker->id)||
+            if(worker->id==storekeeper.manager){preferred=i;break;}
+            if(storekeeper.manager||multi_field::has_primary(farms,worker->id)||
                !workplace_responsibility::qualified(w,research,*worker,career::registry::Role::storekeeper))continue;
             const auto rank=workplace_responsibility::experience_rank(*worker,career::registry::Role::storekeeper);
-            if(preferred==policy.store_count||rank>best_rank){preferred=i;best_rank=rank;}
+            if(preferred==claims.count||rank>best_rank){preferred=i;best_rank=rank;}
         }
-        if(preferred<policy.store_count)
+        if(preferred<claims.count)
             if(auto* worker=candidate(preferred))(void)deposit(*worker);
-        for(unsigned i=0;i<policy.store_count;++i){
+        for(unsigned i=0;i<claims.count;++i){
             if(i==preferred)continue;
             if(auto* worker=candidate(i))(void)deposit(*worker);
         }

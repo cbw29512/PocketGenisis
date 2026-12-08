@@ -1,5 +1,6 @@
 #pragma once
 #include "discovery.hpp"
+#include "food_storage_rules.hpp"
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
 #include "construction_tools.hpp"
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
@@ -59,8 +60,20 @@ inline constexpr unsigned extra_fields=3;
 #else
 inline constexpr unsigned extra_fields=0;
 #endif
-inline constexpr unsigned site_count=kind_count+extra_huts+extra_fields,housing_capacity=2;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned extra_stores=1;
+#else
+inline constexpr unsigned extra_stores=0;
+#endif
+inline constexpr unsigned store_count=1+extra_stores;
+inline constexpr unsigned store_slot(unsigned i) noexcept {
+    return i==0?unsigned(store):kind_count+extra_huts+extra_fields+i-1;
+}
+inline constexpr unsigned site_count=kind_count+extra_huts+extra_fields+extra_stores,housing_capacity=2;
 inline constexpr Kind kind_at(unsigned slot) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(slot>=kind_count+extra_huts+extra_fields)return store;
+#endif
 #ifdef PG_MULTI_FIELD_PROBE
     if(slot>=kind_count+extra_huts) return field;
 #endif
@@ -166,6 +179,31 @@ inline int thirsty_field(const World& w,const State& s,std::uint16_t source) noe
     return best;
 }
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline bool buildable_surface(const World& w,std::size_t tile) noexcept;
+inline bool store_endpoint(const World& w,unsigned tile) noexcept {
+    return buildable_surface(w,tile)&&(!w.movement_sanctuary||
+        !founder_policy::contains(*w.movement_sanctuary,tile%width,tile/width));
+}
+inline bool store_near(const Citizen& c,unsigned tile) noexcept {
+    return std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width))<=1;
+}
+// Admit new physical capacity only for uncovered or overflowing local demand.
+inline bool additional_store_needed(const World& w,const State& s,unsigned tile) noexcept {
+    const auto& first=s.sites[store];
+    if(first.stage!=Stage::complete||!store_endpoint(w,first.tile)||
+       !store_endpoint(w,tile))return false;
+    unsigned covered=0,overlap=0,uncovered=0;
+    const auto count=[&](const Citizen& c) noexcept {
+        if(!c.health||c.x>=width||c.y>=height||!store_endpoint(w,location(c)))return;
+        const bool old=store_near(c,first.tile),next=store_near(c,tile);
+        covered+=old;overlap+=old&&next;uncovered+=next&&!old;
+    };
+    for(const auto& c:w.founders)count(c);
+    for(std::size_t i=0;i<w.descendant_count;++i)count(w.descendants[i]);
+    return uncovered||(overlap&&covered*storage::rules::coverage>storage::rules::capacity);
+}
+#endif
 // Shared physical demand conditions: both new construction and resumption
 // evaluate the current need at the prospective site.
 inline bool site_needed_at(const World& w,const State& s,unsigned k,const Citizen& c) noexcept {
@@ -173,6 +211,15 @@ inline bool site_needed_at(const World& w,const State& s,unsigned k,const Citize
     const auto tile=location(c);const auto& stock=w.tiles[tile];
     // Some legacy profiles have no resource-dependent site demand.
     (void)stock;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(k!=store&&kind_at(k)==store){
+        const auto stage=s.sites[k].stage;
+        if(stage!=Stage::empty&&stage!=Stage::abandoned)return false;
+        const auto& bp=blueprints[store];
+        if(stage==Stage::empty&&(occupied(s,tile)||stock.wood<bp.wood||stock.stone<bp.stone))return false;
+        if(!additional_store_needed(w,s,tile))return false;
+    }
+#endif
     if(k>=kind_count&&kind_at(k)==hut&&(!housing_demand(w,s)||stock.food<12||stock.water<12||
                        !near_completed_hut(s,c))) return false;
 #ifdef PG_AGRICULTURE_PROBE

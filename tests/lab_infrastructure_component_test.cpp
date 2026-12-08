@@ -9,8 +9,42 @@ template<class F>static void rejects(F f,const char* why){
     try{f();}catch(const std::exception&){return;}
     throw std::runtime_error(why);
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+static void check_expansion(){
+    auto w=std::make_unique<World>();
+    construction::State sites{};
+    storage::State reserve{};
+    auto& first=sites.sites[construction::store];
+    auto& second=sites.sites[construction::store_slot(1)];
+    first.stage=construction::Stage::complete;first.tile=width+1;
+    w->founders[0].x=1;w->founders[0].y=1;
+    w->founders[1].x=3;w->founders[1].y=1;
+    w->tiles[width+3].wood=6;w->tiles[width+3].stone=3;
+    check(construction::additional_store_needed(*w,sites,width+3),"unserved resident admits expansion");
+    second.stage=construction::Stage::complete;second.tile=width+3;
+    storage::refresh_goal(*w,sites,reserve);
+    check(reserve.target==6&&storage::local_state(reserve,1).target==6,"independent local targets");
+    auto& extra=storage::local_state(reserve,1);
+    extra.deposited=1;extra.balance=1;
+    check(storage::batches::add(extra.lots,100),"second reserve fixture");
+    w->founders[0].hunger=20;w->founders[0].action=Action::idle;
+    w->founders[1].hunger=20;w->founders[1].action=Action::idle;
+    const storage::ReserveFood meals{sites,reserve};
+    check(!meals(*w,w->founders[0])&&extra.balance==1,"remote reserve denied");
+    check(meals(*w,w->founders[1])&&!extra.balance&&extra.withdrawn==1&&
+          !reserve.withdrawn&&storage::valid_sites(reserve,sites),"second local reserve consumed");
+    w->founders[0].x=w->founders[1].x=2;
+    storage::refresh_goal(*w,sites,reserve);
+    check(reserve.target+extra.target==12,"overlap does not duplicate demand");
+    second.stage=construction::Stage::building;
+    check(!storage::valid_sites(reserve,sites),"unfinished store cannot own historical food");
+}
+#endif
 int main(){
     try{
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        check_expansion();
+#endif
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(1),"actual world admitted");
         const auto empty=c::encode(sim->state());
