@@ -188,18 +188,22 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
     #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     out<<"manure_cargo_lifecycle_version="<<manure::cargo_lifecycle_version<<"\n"
-       <<"food_council_version="<<food_council::version<<"\n";
+       <<"food_council_version="<<food_council::version<<"\n"
+       <<"food_barter_version="<<food_barter::version<<"\n";
 #endif
     return out.str();
 }
 inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
     const auto m=read_meta(path);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(field(m,"food_barter_version")!=food_barter::version)
+        throw std::runtime_error("food barter policy mismatch");
     if(field(m,"food_council_version")!=food_council::version)
         throw std::runtime_error("food council policy mismatch");
     if(field(m,"manure_cargo_lifecycle_version")!=manure::cargo_lifecycle_version)
         throw std::runtime_error("manure cargo lifecycle policy mismatch");
 #else
+    if(m.count("food_barter_version"))throw std::runtime_error("unexpected food barter policy");
     if(m.count("food_council_version"))throw std::runtime_error("unexpected food council policy");
     if(m.count("manure_cargo_lifecycle_version"))
         throw std::runtime_error("unexpected manure cargo lifecycle policy");

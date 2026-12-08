@@ -274,7 +274,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        amended!=s.animals.organic.applied*manure::nutrient_value) return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!manure::valid_carrier(s.world,s.animals.organic)||
-       !food_council::valid(s.farms.council,tick)||
+       !food_council::valid(s.farms.council,tick)||!food_barter::valid(s.farms.market,tick)||
        s.farms.council.chair!=food_council::eligible_chair(s.world,s.knowledge,s.sites,s.farms,
                                                         &s.garden.sanctuary))return false;
 #endif

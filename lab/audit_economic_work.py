@@ -12,6 +12,7 @@ from pathlib import Path
 from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 from audit_food_council import FIELDS as COUNCIL_FIELDS, boundary as council_boundary
+from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, exchange as barter_exchange, boundary as barter_boundary
 
 LOG = logging.getLogger(__name__)
 METRICS = ("crop_harvests", "crop_units", "livestock_meat",
@@ -56,6 +57,7 @@ def transaction(table, row):
         learned = uint(row["lesson_mask"], "lesson mask", 7)
         if not known and learned != 7:
             raise ValueError("Unqualified farm work")
+        traded = barter_exchange(row, d["food"], d["water"], d["stage"])
         if task == "plant":
             valid = a["stage"] == 0 and d == {"stage": 1, "food": -2, "water": -1}
         elif task == "tend":
@@ -64,7 +66,7 @@ def transaction(table, row):
             valid = a["stage"] == 4 and b["stage"] == 0 and 2 <= d["food"] <= 8 and not d["water"]
             totals.update(crop_harvests=1, crop_units=d["food"])
         else:
-            valid = not d["stage"] and not d["water"] and (
+            valid = not d["stage"] and d["water"] == traded and (
                 d["food"] > 0 if task == "supply_seed" else d["food"] < 0)
     elif table == "livestock-work":
         if task == "capture":
@@ -149,6 +151,10 @@ def audit(root, through):
     if council_version not in (None, "1"):
         raise ValueError("Unsupported food council policy")
     council_previous = dict.fromkeys(COUNCIL_FIELDS, 0)
+    barter_version = info.get("food_barter_version")
+    if barter_version not in (None, "1"):
+        raise ValueError("Unsupported food barter policy")
+    barter_previous = dict.fromkeys(BARTER_TOTALS, 0)
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
         totals = Counter()
@@ -156,6 +162,8 @@ def audit(root, through):
             required = ("tick", "actor_id", "role_id", "task", "retained_level", "community_id")
             required += tuple(f"{key}_{side}" for key in stock for side in ("before", "after"))
             required += ("actor_knows", "lesson_mask") if table == "farm-work" else ()
+            if barter_version and table == "farm-work":
+                required += BARTER_FIELDS
             required += ("recipient_id",) if table == "food-work" else ()
             for row in rows(folder / f"{prefix}.{table}.csv", required):
                 if not start <= uint(row["tick"], "tick") <= end:
@@ -178,11 +186,14 @@ def audit(root, through):
             manure_previous = manure_boundary(folder, prefix, start, end, manure_previous, manure_version)
         if council_version:
             council_previous = council_boundary(folder, prefix, start, end, council_previous)
+        if barter_version:
+            barter_previous = barter_boundary(folder, prefix, start, end, barter_previous)
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),
                 reconciled_engine_totals=previous,
                 **({"food_council": council_previous} if council_version else {}),
+                **({"food_barter": barter_previous} if barter_version else {}),
                 **({"manure_inventory": manure_previous,
                     "manure_scope": ("local_organic_burden_and_recovery_not_health_exposure"
                                      if manure_version == "2" else "physical_stock_and_loss_not_pollution_exposure")}

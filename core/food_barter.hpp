@@ -15,7 +15,7 @@ struct Receipt {
     unsigned destination{},food_before{},food_after{},water_before{},water_after{},units{};
 };
 inline bool valid(const State& s,std::uint64_t tick) noexcept {
-    return s.last_tick<=tick&&bool(s.last_tick)==bool(s.exchanges)&&
+    return s.last_tick<=tick&&s.exchanges<=s.last_tick&&bool(s.last_tick)==bool(s.exchanges)&&
         s.exchanges<=s.units&&(!s.units||((s.units-1)/farm_distribution::batch<s.exchanges));
 }
 // A staffed store's standing reciprocal supply policy authorizes this
