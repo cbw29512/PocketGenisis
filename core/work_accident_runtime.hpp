@@ -45,8 +45,9 @@ inline Receipt propose(const World& w,const Citizen& worker,Exposure exposure) n
     }
     return result;
 }
+template<class Admit=hazard_death::NoRawWoundAdmission>
 inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctuary* sanctuary,
-                   bool& fatality) noexcept {
+                   bool& fatality,const Admit& admit={}) noexcept {
     fatality=false;
     if(pending.fault)return false;
     const auto& e=pending.work;
@@ -67,7 +68,11 @@ inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctua
     if(!receipt.damage)return true;
     hazard_death::HazardFatalities proof{};
     if(!proof.apply(w,slot-2,receipt.event,injury::Source::accident,
-                    receipt.damage,true,sanctuary))return false;
+                    receipt.damage,true,sanctuary,
+                    [&](const World& world,const Citizen& patient,std::uint64_t id,
+                        const injury::Receipt& hit) noexcept {
+                        return admit(world,patient,id,hit,receipt.damage_roll);
+                    }))return false;
     if(w.descendants[slot-2].health!=receipt.after)return false;
     if(receipt.after)return true;
     if(!hazard_death::finalize_late(w,proof))return false;

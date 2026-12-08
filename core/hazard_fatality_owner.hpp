@@ -18,6 +18,12 @@ struct NoWoundAdmission {
     bool operator()(const World&,const Citizen&,std::uint64_t,
                     const injury::Receipt&) const noexcept {return true;}
 };
+// A source that already owns a raw damage face can forward it to a
+// recovery admission policy without another roll or a global binding.
+struct NoRawWoundAdmission {
+    bool operator()(const World&,const Citizen&,std::uint64_t,
+                    const injury::Receipt&,unsigned) const noexcept {return true;}
+};
 class HazardFatalities {
     std::bitset<descendant_capacity> present_{};
     std::array<Record,descendant_capacity> records_{};
