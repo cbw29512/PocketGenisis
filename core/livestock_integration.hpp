@@ -66,8 +66,18 @@ struct Work : multi_field::Work {
     injury::runtime::Registry* wounds{};
 #endif
 #ifdef PG_MANURE_PROBE
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    struct SoilClaim {std::uint64_t actor{};manure::Task task{};};
+    mutable std::array<SoilClaim,manure::cargo::slots> soil_workers{};
+    mutable unsigned soil_count{};
+    bool soil_reserved(std::uint64_t actor) const noexcept {
+        for(unsigned i=0;i<soil_count;++i)if(soil_workers[i].actor==actor)return true;
+        return false;
+    }
+#else
     mutable std::uint64_t soil_worker{};
     mutable manure::Task soil_task{};
+#endif
 #endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
     infrastructure::Shelters* conditions{};
@@ -122,8 +132,11 @@ struct Work : multi_field::Work {
 #endif
         // Keep storage, construction and research priority. A depleted
         // field can attract a fertilizer worker before another planting.
-        if(!soil_worker&&
-#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           soil_count<soil_workers.size()&&
+#else
+           !soil_worker&&
            !handler&&!chosen&&
            !storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)&&
            !research_paused(w)&&construction::active(sites)<0&&
@@ -131,7 +144,13 @@ struct Work : multi_field::Work {
            true) {
             manure::Task task{};
             if(manure::seek(w,research,sites,farms,animals.organic,c,task)) {
-                if(task!=manure::Task::none) {soil_worker=c.id;soil_task=task;}
+                if(task!=manure::Task::none) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    soil_workers[soil_count++]={c.id,task};
+#else
+                    soil_worker=c.id;soil_task=task;
+#endif
+                }
                 return true;
             }
         }
@@ -302,7 +321,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     for(const auto* claims:{&policy.material_workers,&policy.cordage_workers,&policy.clothing_workers})
         for(unsigned i=0;i<claims->count;++i)projects.reserve(w,claims->entries[i].actor);
 #ifdef PG_MANURE_PROBE
-    projects.reserve(w,policy.soil_worker);
+    for(unsigned i=0;i<policy.soil_count;++i)projects.reserve(w,policy.soil_workers[i].actor);
 #endif
     for(auto id:policy.field_workers)projects.reserve(w,id);
 #endif
@@ -350,7 +369,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             if(policy.herd_workers.contains(worker.id)||policy.material_workers.contains(worker.id)||
                policy.clothing_workers.contains(worker.id)||policy.cordage_workers.contains(worker.id)
 #ifdef PG_MANURE_PROBE
-               ||worker.id==policy.soil_worker
+               ||policy.soil_reserved(worker.id)
 #endif
                )return false;
             for(auto id:policy.field_workers)if(id==worker.id)return false;
@@ -512,21 +531,22 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
         }
 #ifdef PG_MANURE_PROBE
-    if(policy.soil_worker
-#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
-       &&!busy&&!research_paused_now()&&construction::active(sites)<0&&
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(unsigned i=0;i<policy.soil_count&&work_accident::available();++i){
+        const auto& claim=policy.soil_workers[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot>=2&&slot<live_capacity)
+            (void)manure::paid::commit(w,research,sites,farms,animals.organic,w.descendants[slot-2],claim.task);
+    }
+#else
+    if(policy.soil_worker&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
-       !policy.handler&&!policy.chosen&&deposits==reserve.deposited
-#endif
-       )
+       !policy.handler&&!policy.chosen&&deposits==reserve.deposited)
         if(const auto slot=live_slot(w,policy.soil_worker);slot<live_capacity) {
             auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
-#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            (void)manure::paid::commit(w,research,sites,farms,animals.organic,worker,policy.soil_task);
-#else
             manure::work(w,research,sites,farms,animals.organic,worker,policy.soil_task);
-#endif
         }
+#endif
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // The clock has advanced and ordinary mortality is complete. Expire

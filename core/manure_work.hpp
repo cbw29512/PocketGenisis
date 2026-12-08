@@ -7,31 +7,37 @@
 namespace genesis::manure {
 inline constexpr unsigned amendment_threshold=40;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned cargo_lifecycle_version=2;
+inline constexpr unsigned cargo_lifecycle_version=3;
 inline bool valid_carrier(const World& w,const Store& s) noexcept {
-    return bool(s.carrier)==bool(s.mortal_carried)&&
-        (!s.carrier||(s.carrier>=3&&live_citizen(w,s.carrier)&&
-                      live_citizen(w,s.carrier)->health));
-}
-// Finalize after all mortality phases, while the authoritative death
-// receipt is still resident. Dropped cargo becomes local organic burden,
-// not additional production, instant fertilizer, or measured disease risk.
-inline bool reconcile_carrier(const World& w,Store& s) noexcept {
-    if(!valid_inventory(s)||bool(s.carrier)!=bool(s.mortal_carried))return false;
-    if(valid_carrier(w,s))return true;
-    std::size_t death_tile=w.tiles.size();
-    for(std::size_t i=w.archive_count;i>0;--i){
-        const auto& d=w.archive[i-1];
-        if(d.death_tick!=w.tick)break;
-        if(d.citizen.id==s.carrier){
-            if(d.citizen.x>=width||d.citizen.y>=height)return false;
-            death_tile=construction::location(d.citizen);break;
-        }
+    if(!cargo::valid(s.cargoes,carry_capacity)||s.carrier||s.mortal_carried)return false;
+    for(unsigned i=0;i<s.cargoes.count;++i){
+        const auto* worker=live_citizen(w,s.cargoes.loads[i].actor);
+        if(!worker||!worker->health)return false;
     }
-    if(death_tile>=w.tiles.size()||s.lost>UINT64_MAX-s.mortal_carried||
-       !pollution::can_deposit(s.pollution,death_tile,s.mortal_carried))return false;
-    pollution::deposit_reserved(s.pollution,death_tile,s.mortal_carried);
-    s.lost+=s.mortal_carried;s.mortal_carried=0;s.carrier=0;
+    return true;
+}
+// Drop each deceased worker's own load exactly once at the actual death
+// tile. Keep surviving cargo ownership; no new production is credited.
+inline bool reconcile_carrier(const World& w,Store& s) noexcept {
+    if(!valid_inventory(s))return false;
+    for(unsigned i=0;i<s.cargoes.count;){
+        const auto load=s.cargoes.loads[i];
+        const auto* worker=live_citizen(w,load.actor);
+        if(worker&&worker->health){++i;continue;}
+        std::size_t death_tile=w.tiles.size();
+        for(std::size_t j=w.archive_count;j>0;--j){
+            const auto& d=w.archive[j-1];
+            if(d.death_tick!=w.tick)break;
+            if(d.citizen.id==load.actor){
+                if(d.citizen.x>=width||d.citizen.y>=height)return false;
+                death_tile=construction::location(d.citizen);break;
+            }
+        }
+        if(death_tile>=w.tiles.size()||s.lost>UINT64_MAX-load.units||
+           !pollution::can_deposit(s.pollution,death_tile,load.units))return false;
+        pollution::deposit_reserved(s.pollution,death_tile,load.units);
+        s.lost+=load.units;cargo::erase(s.cargoes,i);
+    }
     return valid_inventory(s);
 }
 #endif
@@ -81,7 +87,9 @@ inline bool seek(const World& w,const discovery::State& knowledge,
     if(field<0) return false;
     std::size_t destination{};
     Task intended{};
-#ifdef PG_D1000_RESEARCH_PROBE
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+    const auto held=cargo::held(s.cargoes,c.id);
+#elif defined(PG_D1000_RESEARCH_PROBE)
     const auto held=c.id>=3?(s.carrier==c.id?s.mortal_carried:std::uint8_t{0}):
         (c.id>=1&&c.id<=2?s.carried[unsigned(c.id-1)]:std::uint8_t{0});
 #else
@@ -92,8 +100,8 @@ inline bool seek(const World& w,const discovery::State& knowledge,
         intended=Task::apply;
     } else {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        // The same finite cargo lease must be free before seeking a load.
-        if(c.id>=3&&s.carrier)return false;
+        // Only this worker's load and the finite cargo table matter.
+        if(c.id<3||s.cargoes.count>=cargo::slots)return false;
         const auto here=construction::location(c);
         if(c.id>=3&&here<w.tiles.size()&&s.pollution.burden[here]){
             destination=here;intended=Task::recover_pollution;
@@ -127,17 +135,23 @@ inline bool work(const World& w,const discovery::State& knowledge,
     if(field<0) return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(task==Task::recover_pollution){
-        if(c.id<3||s.carrier||s.mortal_carried||s.pollution_fault)return false;
-        const auto n=pollution::recover(s.pollution,construction::location(c),carry_capacity);
-        if(!n)return false;
-        s.mortal_carried=static_cast<std::uint8_t>(n);s.carrier=c.id;
-        return true;
+        if(c.id<3||cargo::held(s.cargoes,c.id)||s.cargoes.count>=cargo::slots||s.pollution_fault)return false;
+        const auto tile=construction::location(c);
+        const auto n=std::min<std::uint64_t>(s.pollution.burden[tile],carry_capacity);
+        if(!n||n>UINT64_MAX-s.pollution.recovered||
+           !cargo::add(s.cargoes,c.id,unsigned(n),carry_capacity))return false;
+        // Exact preflight above means the shared recovery cannot reject.
+        return pollution::recover(s.pollution,tile,carry_capacity)==n;
     }
 #endif
     if(task==Task::collect) {
         if(!livestock::ready_pen(w,sites)||
            construction::location(c)!=sites.sites[construction::enclosure].tile) return false;
-#ifdef PG_D1000_RESEARCH_PROBE
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+        const auto n=std::min<unsigned>(carry_capacity,s.balance);
+        if(!cargo::add(s.cargoes,c.id,n,carry_capacity))return false;
+        s.balance=static_cast<std::uint16_t>(s.balance-n);return true;
+#elif defined(PG_D1000_RESEARCH_PROBE)
         if(c.id>=3) {
             if((s.carrier&&s.carrier!=c.id)||s.mortal_carried||!s.balance) return false;
             const auto n=std::min<unsigned>(carry_capacity,s.balance);
@@ -147,7 +161,9 @@ inline bool work(const World& w,const discovery::State& knowledge,
 #endif
         return collect(s,unsigned(c.id-1));
     }
-#ifdef PG_D1000_RESEARCH_PROBE
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+    const auto held=cargo::held(s.cargoes,c.id);
+#elif defined(PG_D1000_RESEARCH_PROBE)
     const auto held=c.id>=3?(s.carrier==c.id?s.mortal_carried:std::uint8_t{0}):
         (c.id>=1&&c.id<=2?s.carried[unsigned(c.id-1)]:std::uint8_t{0});
 #else
@@ -162,13 +178,17 @@ inline bool work(const World& w,const discovery::State& knowledge,
        nutrients.fertility>soil::capacity-nutrient_value)return false;
 #endif
     // A low-fertility target always has room for a full nutrient unit.
-#ifdef PG_D1000_RESEARCH_PROBE
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+    if(!cargo::spend(s.cargoes,c.id))return false;
+#elif defined(PG_D1000_RESEARCH_PROBE)
     if(c.id>=3) {
         --s.mortal_carried;
         if(!s.mortal_carried) s.carrier=0;
     } else
 #endif
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
     --s.carried[unsigned(c.id-1)];
+#endif
     ++s.applied;
     nutrients.fertility+=nutrient_value;nutrients.amended+=nutrient_value;
     return true;

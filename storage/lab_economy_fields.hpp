@@ -94,6 +94,8 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     io.field(s.animals.organic.feed);io.field(s.animals.organic.produced);
     io.field(s.animals.organic.applied);io.field(s.animals.organic.lost);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(s.animals.organic.cargoes.count);
+    for(auto& load:s.animals.organic.cargoes.loads){io.field(load.actor);io.field(load.units);}
     io.field(s.animals.organic.pollution.recovered);
     for(auto& n:s.animals.organic.pollution.burden)io.field(n);
 #endif

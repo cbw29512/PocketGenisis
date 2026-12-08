@@ -4,6 +4,7 @@
 #include <cstdint>
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "organic_pollution.hpp"
+#include "manure_cargo.hpp"
 #endif
 namespace genesis::manure {
 // Organic byproduct, not edible stock. Two consumed feed units produce
@@ -19,6 +20,7 @@ struct Store {
 #endif
     std::uint64_t feed{},produced{},applied{},lost{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    cargo::Book cargoes{};
     pollution::Ledger pollution{};
     bool pollution_fault{}; // transient failure; never checkpointed
 #endif
@@ -36,7 +38,10 @@ inline bool valid_inventory(const Store& s) noexcept {
     const auto remaining=s.produced-s.applied-net_lost;
     return s.balance<=capacity&&s.carried[0]<=carry_capacity&&
            s.carried[1]<=carry_capacity&&s.produced==s.feed/2&&
-#ifdef PG_D1000_RESEARCH_PROBE
+ #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+           !s.mortal_carried&&!s.carrier&&!s.carried[0]&&!s.carried[1]&&
+           cargo::valid(s.cargoes,carry_capacity)&&remaining==std::uint64_t(s.balance)+cargo::total(s.cargoes);
+#elif defined(PG_D1000_RESEARCH_PROBE)
            s.mortal_carried<=carry_capacity&&(!s.mortal_carried||s.carrier>=3)&&
            remaining==std::uint64_t(s.balance)+s.carried[0]+s.carried[1]+s.mortal_carried;
 #else

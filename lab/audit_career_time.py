@@ -90,10 +90,10 @@ def paid_work_rows(info, folder, prefix):
     if 9 in roles:
         sources.append(care_rows(folder, prefix))
     version = info.get("manure_paid_work_version")
-    if version not in (None, "1"):
+    if version not in (None, "1", "2") or (version == "2" and info.get("work_accident_version") != "3"):
         raise ValueError("Unsupported manure work policy")
     if version:
-        sources.append((tick, actor, role) for tick, actor, role, *_ in manure_receipts(folder, prefix))
+        sources.append((tick, actor, role) for tick, actor, role, *_ in manure_receipts(folder, prefix, version))
     batch = info.get("material_batch_version")
     if batch not in (None, "1") or (batch and info.get("work_accident_version") != "3"):
         raise ValueError("Unsupported material batch policy")

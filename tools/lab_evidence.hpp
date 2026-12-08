@@ -556,7 +556,7 @@ public:
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         const auto& organic=s.animals.organic;
         services_<<','<<organic.feed<<','<<organic.produced<<','<<organic.balance
-                 <<','<<(unsigned(organic.carried[0])+organic.carried[1]+organic.mortal_carried)
+                 <<','<<manure::cargo::total(organic.cargoes)
                  <<','<<organic.lost;
         if(!pollution::valid(organic.pollution,organic.lost))
             throw std::runtime_error("invalid organic pollution stock");

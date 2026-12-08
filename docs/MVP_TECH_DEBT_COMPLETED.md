@@ -38,6 +38,8 @@ The source changes below are present by ancestry on PR #179 at `961509268f50d0f7
 The source links identify completed coding increments, not a claim that the entire parent debt item is resolved. Qualification failures reopen the affected slice and its parent. New owners should append specific completed obligations and remove them from the active register in the same commit.
 
 
+| D01.l-cargo | D01 | Multiple individually owned fertilizer loads, bounded paid-action batches, death-local waste reconciliation and versioned cargo persistence/audit | This revision; exact-head qualification pending |
+
 ## Fully closed top-level blockers
 
 None yet. Active wiring blockers: 10. Release gate: 1. Do not count a retired slice as a closed top-level blocker. When a blocker is fully verified, move its original ID, closure revision, exit evidence and any remaining release-only dependency here. The final condition is an empty active register and a verified D11 closure.
