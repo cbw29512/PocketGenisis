@@ -71,7 +71,7 @@ inline bool appoint(const World& w,const discovery::State& knowledge,
         record(w,sites,slot,r,role,career::position::Event::appointed);return true;
     });
 }
-inline bool reconcile(const World& w,const discovery::State& knowledge,
+inline bool reconcile(World& w,const discovery::State& knowledge,
         const construction::State& sites,Position& r,unsigned slot,Role role) noexcept {
     if(!r.manager)return true;
     using E=career::position::Event;
@@ -96,6 +96,16 @@ inline bool reconcile(const World& w,const discovery::State& knowledge,
         reason=E::absence;
     }
     if(r.vacancies>=r.assignments)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Only actual site closure displaces the primary occupation. Ordinary
+    // temporary qualification loss or absence releases site responsibility
+    // without erasing a profession or its earned skills.
+    if(reason==E::ruin){
+        const auto slot=live_slot(w,r.manager);
+        if(slot<2||slot>=live_capacity)return false;
+        if(!career::work_time::displace(w.descendants[slot-2].career_time,unsigned(role)))return false;
+    }
+#endif
     ++r.vacancies;record(w,sites,slot,r,role,reason);
     r.manager=r.since=r.last_near=0;r.review={};return true;
 }

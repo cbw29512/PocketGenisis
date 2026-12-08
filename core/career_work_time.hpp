@@ -6,7 +6,7 @@ namespace genesis::career::work_time {
 // Paid action ticks are not FTE years, XP or permanent employment.
 inline constexpr unsigned first_role=4,last_role=8;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=5;
+inline constexpr unsigned version=6;
 inline constexpr std::array<unsigned,7> roles{{4,5,6,7,8,9,10}};
 #else
 inline constexpr unsigned version=1;
@@ -49,9 +49,11 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
     const auto adult=arrival+years*year;
     const auto first=adult?adult:1;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!tracked(b.occupation)||!b.ticks[index(b.occupation)]||
-       !tracked(b.last_role)||!b.ticks[index(b.last_role)]||
-       b.occupation_since<first||b.occupation_since>b.last_tick)return false;
+    if(!tracked(b.last_role)||!b.ticks[index(b.last_role)])return false;
+    if(b.occupation){
+        if(!tracked(b.occupation)||!b.ticks[index(b.occupation)]||
+           b.occupation_since<first||b.occupation_since>b.last_tick)return false;
+    }else if(b.occupation_since)return false;
 #endif
     return b.last_tick>=first&&total<=b.last_tick-first+1;
 }
@@ -60,6 +62,12 @@ inline bool can_credit(const Book& b,unsigned role,std::uint64_t tick) noexcept 
     return at<roles.size()&&tick>b.last_tick&&b.ticks[at]!=UINT64_MAX;
 }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// A confirmed permanent workplace closure releases the occupation,
+// not earned experience. Temporary loss of inputs or access must not call this.
+inline bool displace(Book& b,unsigned role) noexcept {
+    if(!tracked(role)||b.occupation!=role||!b.occupation_since)return false;
+    b.occupation=0;b.occupation_since=0;return true;
+}
 // Only a real paid workplace appointment may establish a new occupation.
 // Callers must have verified a vacant physical site and unique primary
 // membership. Ordinary helper tasks never invoke this operation.

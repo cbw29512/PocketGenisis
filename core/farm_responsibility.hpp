@@ -30,7 +30,7 @@ inline bool appoint(const World& w,const discovery::State& knowledge,
     return workplace_responsibility::appoint(w,knowledge,sites,roles[i],
         construction::field_slot(i),Role::farmer,worker,0);
 }
-inline bool reconcile(const World& w,const discovery::State& knowledge,
+inline bool reconcile(World& w,const discovery::State& knowledge,
         const construction::State& sites,Positions& roles) noexcept {
     for(unsigned i=0;i<roles.size();++i)
         if(!workplace_responsibility::reconcile(w,knowledge,sites,roles[i],

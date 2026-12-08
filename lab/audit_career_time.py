@@ -51,7 +51,7 @@ def tracked_roles(info):
         return ROLES_TRACKED
     if version == "2" and info.get("material_work_version") in ("1", "2", "3"):
         return (*ROLES_TRACKED, 10)
-    if (version in ("3", "4", "5") and info.get("material_work_version") == "3" and
+    if (version in ("3", "4", "5", "6") and info.get("material_work_version") == "3" and
             info.get("recovery_runtime_version") == "3"):
         return (*ROLES_TRACKED, 9, 10)
     raise ValueError("Unsupported career work time policy")
@@ -139,15 +139,16 @@ def pixel_rows(folder, prefix, ranked=False, tracked=ROLES_TRACKED, clothing=Fal
         yield uint(row["tick"], "tick"), row
 
 
-def occupation_appointments(folder, prefix):
+def occupation_appointments(folder, prefix, displacement=False):
     """Replay actual vacancy admission, not a preference or helper task."""
     for row in rows(folder / f"{prefix}.career-positions.csv",
                     ("tick", "pixel_id", "role_id", "event")):
-        if row["event"] != "appointed":
+        event = row["event"]
+        if event != "appointed" and not (displacement and event == "ruin"):
             continue
         role = uint(row["role_id"], "role")
         if role in (4, 6, 7):
-            yield uint(row["tick"], "appointment tick"), 6, (int(pixel_id(row["pixel_id"])), role)
+            yield uint(row["tick"], "appointment tick"), 6, (int(pixel_id(row["pixel_id"])), role, event)
 
 
 def audit(root, through):
@@ -156,8 +157,9 @@ def audit(root, through):
     counters = tuple(f"career_role_{role}_paid_ticks" for role in tracked)
     ranks = tuple(f"career_role_{role}_paid_rank" for role in tracked)
     role_index = {role: index for index, role in enumerate(tracked)}
-    persistent_occupation = info.get("career_work_time_version") in ("4", "5")
-    last_role = info.get("career_work_time_version") == "5"
+    persistent_occupation = info.get("career_work_time_version") in ("4", "5", "6")
+    last_role = info.get("career_work_time_version") in ("5", "6")
+    displacement = info.get("career_work_time_version") == "6"
     last_roles = {i: 0 for i in (1, 2)} if last_role else {}
     occupations = {i: (0, 0) for i in (1, 2)} if persistent_occupation else {}
     version = info.get("career_paid_rank_version")
@@ -199,7 +201,7 @@ def audit(root, through):
         drops = ((r[0], 4, r) for r in death_drops(folder, prefix, slots)) if spatial_drops else iter(())
         stocks = ((uint(r["tick"], "stock tick"), 5, r) for r in rows(
             folder / f"{prefix}.services.csv", ("tick", "manure_carried"))) if spatial_drops else iter(())
-        appointments = occupation_appointments(folder, prefix) if persistent_occupation else iter(())
+        appointments = occupation_appointments(folder, prefix, displacement) if persistent_occupation else iter(())
         for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, loads, drops, stocks, appointments, key=lambda r: r[0]),
                                               key=lambda r: r[0]):
             if not start <= tick <= end:
@@ -276,7 +278,12 @@ def audit(root, through):
                     last_roles[actor] = role
                 if persistent_occupation and not occupations[actor][0]:
                     occupations[actor] = (role, tick)
-            for actor, role in job_actions:
+            for actor, role, event in job_actions:
+                if event == "ruin":
+                    if tick <= start or actor not in active or occupations[actor][0] != role:
+                        raise ValueError("Displacement without actual incumbent and closure")
+                    occupations[actor] = (0, 0)
+                    continue
                 if tick <= start or actor not in active or (actor, role) not in actions:
                     raise ValueError("Primary occupation transfer without actual paid vacancy admission")
                 if occupations[actor][0] != role:

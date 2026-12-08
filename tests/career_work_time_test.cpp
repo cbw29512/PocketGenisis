@@ -34,6 +34,15 @@ int main(){
         ++w->tick;
         check(storage::deposit(*w,sites,reserve,c,knowledge.get())&&c.career_time.ticks[3]==2&&
               valid_career_time(c,w->tick),"next real work tick");
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        auto career=c.career_time;
+        check(career::work_time::displace(career,7)&&!career.occupation&&
+              career.ticks[3]==2&&career::work_time::valid(career,c.id,c.birth_tick,0,ticks_per_year,w->tick),
+              "confirmed closure preserves earned work");
+        check(career::work_time::credit(career,4,w->tick+1)&&career.occupation==4&&
+              career.occupation_since==w->tick+1&&career.ticks[3]==2,
+              "actual new work establishes occupation");
+#endif
         auto b=c.career_time;
         b.ticks[0]=UINT64_MAX;
         check(!career::work_time::valid(b,c.id,c.birth_tick,0,ticks_per_year,w->tick),"impossible cumulative time");

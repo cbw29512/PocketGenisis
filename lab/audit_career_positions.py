@@ -24,8 +24,8 @@ def audit(root, through):
     farm_positions = version in ("1", "2", "3")
     reviewed = version == "3"
     review_version = info.get("workplace_review_version")
-    transfers = review_version == "2"
-    if reviewed != (review_version in ("1", "2")):
+    transfers = review_version in ("2", "3")
+    if reviewed != (review_version in ("1", "2", "3")):
         raise ValueError("Workplace review identity mismatch")
     stamps = {}
     primary = {}

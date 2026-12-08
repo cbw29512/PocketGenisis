@@ -10,7 +10,7 @@ using namespace career;
 using workplace_responsibility::Role;
 using workplace_responsibility::Position;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=2;
+inline constexpr unsigned version=3;
 using Place=workplace_transfer::Place;
 #else
 inline constexpr unsigned version=1;
@@ -98,7 +98,13 @@ inline bool finish(World& w,const discovery::State& knowledge,
         initial_age=c->initial_age_years;
 #endif
         const auto result=employment::review_employed(staffing,state,w.seed,c->id,w.tick,
-            c->birth_tick,initial_age,ticks_per_year,true,discovery::available(*c),options,
+            c->birth_tick,initial_age,ticks_per_year,true,
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            workplace_transfer::fit_after_work(*c),
+#else
+            discovery::available(*c),
+#endif
+            options,
             c->personality,ctx,[&](const employment::ReviewReceipt& receipt) noexcept {
                 if(!position::sink||receipt.entry.after.status!=employment::Status::employed)return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT

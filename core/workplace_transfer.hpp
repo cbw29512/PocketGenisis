@@ -4,13 +4,18 @@ namespace genesis::workplace_transfer {
 using Role=workplace_responsibility::Role;
 using Position=workplace_responsibility::Position;
 struct Place {Position* position;unsigned slot;Role role;};
+// This is a post-work review: Action::idle is a pre-admission condition,
+// never a valid requirement after a completed paid action.
+inline bool fit_after_work(const Citizen& c) noexcept {
+    return c.health>=50&&c.hunger<12&&c.thirst<12&&!is_ill(c);
+}
 inline bool paid_here(const World& w,const discovery::State& knowledge,
         const construction::Site& site,const Citizen& c,Role role) noexcept {
     return site.stage==construction::Stage::complete&&
         site.finished&&site.finished<=w.tick&&site.tile==construction::location(c)&&
         c.career_time.last_tick==w.tick&&c.career_time.last_role==unsigned(role)&&
         workplace_responsibility::qualified(w,knowledge,c,role)&&
-        discovery::available(c)&&!is_ill(c);
+        fit_after_work(c);
 }
 inline Citizen* replacement(World& w,const discovery::State& knowledge,
         const construction::Site& site,const multi_field::State& farms,

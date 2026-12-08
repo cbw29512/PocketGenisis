@@ -81,6 +81,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D03.a-primary | D03 | Persist primary occupation and tenure on the existing per-Pixel paid-work owner; initial actual paid action, physical workplace appointment change only, preserve separate supplemental task experience and replay exact identity in live/archive evidence | This revision; qualification pending |
  
 | D03.b-transfer | D03 | Wire actual staffed incumbent transfer using annual review, a paid source replacement and a paid vacant destination role; atomic source release/replacement/destination appointment, exact last-role checkpoint and independent career/position replay | This revision; qualification pending |
+ 
+| D03.c-closure | D03 | Correct post-work transfer eligibility (idle is a pre-work gate); on authoritative physical workplace ruin displace the primary occupation, preserve earned history, permit actual paid re-entry, and replay departure/re-entry against site events. Temporary outages retain the profession | This revision; qualification pending |
 
 ## Wired systems awaiting integrated qualification
 
