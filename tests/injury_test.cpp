@@ -34,6 +34,13 @@ int main(){
         check(resolve({Source::accident,101,1,false,false}).outcome==Outcome::invalid,"invalid health");
         check(resolve({static_cast<Source>(255),100,1,false,false}).outcome==Outcome::invalid,"invalid source");
         check(resolve({Source::violence,10,~0u,false,false}).damage==10,"large damage overflow");
+        std::array<unsigned,11> severity_counts{};
+        for(unsigned raw=0;raw<1000;++raw){
+            ++severity_counts[severity_from_damage(raw,1)];
+            check(severity_from_damage(raw,0)==0,"no injury means no severity");
+        }
+        for(unsigned i=1;i<=10;++i)check(severity_counts[i]==100,"exact D10 face distribution");
+        check(!severity_counts[0]&&!severity_from_damage(1000,1),"invalid damage face");
         // Synthetic rows prove the lookup and outcome contract; they are
         // not selected gameplay probabilities or historical medical rates.
         RecoveryRow primitive{},first_aid{},hospital{},future{};

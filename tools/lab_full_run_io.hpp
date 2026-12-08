@@ -114,6 +114,9 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\nticks_per_year="<<ticks_per_year<<"\nmap_width="<<width<<"\nmap_height="<<height
        <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n"
        <<"disease_roll_evidence_version=2\n";
+ #if defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT) || defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT)
+    out<<"injury_severity_evidence_version=1\n";
+#endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     out<<"work_accident_version="<<work_accident::version<<"\n";
 #ifdef PG_LAB_COMBINED_HAZARD_EXPERIMENT
@@ -192,6 +195,10 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
 #ifdef PG_LAB_SANCTUARY_RESOURCE_FIX
     if(field(m,"sanctuary_resource_rules_version")!=sanctuary_resource_rules_version)
         throw std::runtime_error("sanctuary resource rules mismatch");
+#endif
+#if defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT) || defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT)
+    if(field(m,"injury_severity_evidence_version")!=1)
+        throw std::runtime_error("injury severity evidence mismatch");
 #endif
 #ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
     if(field(m,"predator_runtime_version")!=hazards::runtime::version)

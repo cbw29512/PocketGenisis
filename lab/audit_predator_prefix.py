@@ -94,6 +94,8 @@ def replay(r, seed):
                 hit = min(health, low+(high-low+1)*damage//1000)
                 expected.update(damage=hit, health_after=health-hit,
                                 outcome=4 if health>hit else 5)
+    if "injury_severity" in r:
+        expected["injury_severity"] = 1 + expected["damage_roll"]//100 if expected["damage"] else 0
     if any(r[k] != v for k,v in expected.items()):
         raise ValueError("Predator dice or outcome mismatch")
     return expected
@@ -110,10 +112,15 @@ def audit(info, segments, prefix, people):
     identities = {p["id"]:p for p in people}
     fatalities = {(p["id"],p["last"]) for p in people if p["dead"] and p["cause"] == 7}
     seen, last_year, totals = set(), {}, Counter()
+    version = info.get("injury_severity_evidence_version")
+    if version not in (None, "1"):
+        raise ValueError("Unsupported injury severity evidence")
+    fields = FIELDS + (("injury_severity",) if version == "1" else ())
+    severities = Counter()
     for start,end,folder in segments:
         previous_event = 0
-        for raw in rows(folder/f"{prefix}.wildlife-encounters.csv", FIELDS):
-            r = {k:uint(raw[k], k, MASK) for k in FIELDS}
+        for raw in rows(folder/f"{prefix}.wildlife-encounters.csv", fields):
+            r = {k:uint(raw[k], k, MASK) for k in fields}
             tick, ident, event = r["tick"], r["pixel_id"], r["event_id"]
             person = identities.get(ident)
             year = (tick-1)//43200
@@ -126,6 +133,8 @@ def audit(info, segments, prefix, people):
             last_year[ident] = year
             previous_event = event
             replay(r, seed)
+            if r.get("injury_severity"):
+                severities[str(r["injury_severity"])] += 1
             totals["opportunities"] += 1
             totals["gate_winning_faces"] += r["winning_faces"]
             totals["encounters"] += int(r["gate"]<r["winning_faces"])
@@ -142,4 +151,5 @@ def audit(info, segments, prefix, people):
     return dict(**{k:totals[k] for k in ("opportunities","gate_winning_faces","encounters",
                     "predator_threats","attacks","escapes","injuries","fatalities","damage")},
                 expected_encounters=totals["gate_winning_faces"]/1000,
-                scope="recorded_wilderness_exposure_only")
+                scope="recorded_wilderness_exposure_only",
+                **({"injury_severity_counts": {str(i): severities[str(i)] for i in range(1,11)}} if version == "1" else {}))
