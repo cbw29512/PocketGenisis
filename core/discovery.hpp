@@ -552,6 +552,16 @@ inline bool records_valid(const World& w,const State& s) noexcept {
        retired.communities>issued||issued-retired.communities!=s.community_count||
        retired.attempts>s.attempts)return false;
     std::array<bool,descendant_capacity> occupied{};
+    // Retired archive batches are on disk, not resident capacity. Each
+    // issued mortal identity can contribute to at most one community in
+    // the current year under the existing permanent-holder assignment.
+    if(w.next_citizen_id<3)return false;
+    const auto lifetime_mortals=w.next_citizen_id-3;
+    auto available_contributors=lifetime_mortals;
+    if(retired.contributors_year==current_contributor_year){
+        if(retired.contributors>available_contributors)return false;
+        available_contributors-=retired.contributors;
+    }
 #endif
     std::uint64_t previous=0;
     for(std::uint32_t i=0;i<s.holder_count;++i) {
@@ -576,8 +586,16 @@ inline bool records_valid(const World& w,const State& s) noexcept {
         const auto& community=s.communities[c];
         if(!community.id||(c&&community.id<=s.communities[c-1].id)||
            community.contributors_year>current_contributor_year||
-           community.contributors>descendant_capacity+history_capacity||
            (community.contributors_year==0)!=(community.contributors==0)) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(community.contributors>lifetime_mortals)return false;
+        if(community.contributors_year==current_contributor_year){
+            if(community.contributors>available_contributors)return false;
+            available_contributors-=community.contributors;
+        }
+#else
+        if(community.contributors>descendant_capacity+history_capacity)return false;
+#endif
 #ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
         if(!community.annual.valid())return false;
 #endif
