@@ -157,6 +157,10 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     policy.sanctuary=sanctuary;
 #endif
     const wildlife::MealPolicy food{{research,sites,reserve,cooked},wild,ecology,fish};
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    if(w.tick==UINT64_MAX)return false;
+    water_treatment::Scope water_service{w.tick+1};
+#endif
     // One sequence. The previous chain was livestock -> multi_field ->
     // storage -> construction -> step_world_observed. Snapshots of busy,
     // deposits and the active project are taken before the world tick,
@@ -201,6 +205,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #else
     if(!detail::step_world_observed(w,p,validate,observe,
             policy,food,recovery,renewal,old_age)) return false;
+#endif
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    if(!water_service.good())return false;
 #endif
 #ifdef PG_D1000_RESEARCH_PROBE
     research.excluded_worker=building?sites.sites[static_cast<unsigned>(construction::active(sites))].builder:sites.pending_builder;

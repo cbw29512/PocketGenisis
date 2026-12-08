@@ -199,6 +199,24 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "water_boiling",
+      "name": "Water boiling",
+      "catalog_id": "water_boiling",
+      "requires": [
+        "fire"
+      ],
+      "activation": "Opt-in host: actual consumed water, personally known retained technique, completed nearby hearth and one fuel unit",
+      "metric": "Actual strain-zero environmental exposure prevention faces, paid fuel and treated drinks",
+      "counterweight": "Fuel consumption and shared hearth use; heat-safe vessel is a provisional abstraction; no contact or immunity bonus",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

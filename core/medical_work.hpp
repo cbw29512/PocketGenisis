@@ -15,6 +15,8 @@ inline bool treat(runtime::Registry& registry,World& w,
        discovery::inside_sanctuary(worker,sanctuary)||
        !discovery::actor_knows(knowledge,worker,discovery::wound_care)||
        !technology_effects::retained(knowledge,worker,discovery::wound_care).level)return false;
+    const auto* holder=discovery::holder_at(knowledge,worker.id);
+    if(!holder||!(holder->known&discovery::tech_bit(discovery::wound_care)))return false;
     auto& tile=w.tiles[std::size_t(worker.y)*width+worker.x];
     if(tile.wood<runtime::treatment_wood)return false;
     // Survival executes before the clock advances: evidence belongs to

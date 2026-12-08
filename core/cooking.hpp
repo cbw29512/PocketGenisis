@@ -1,5 +1,9 @@
 #pragma once
 #include "food_store.hpp"
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+#include "water_treatment.hpp"
+#include "technology_effects.hpp"
+#endif
 
 namespace genesis::cooking {
 inline constexpr unsigned bonus=6;
@@ -15,6 +19,21 @@ struct MealPolicy {
     bool operator()(World& w,Citizen& recipient,const Citizen& provider) const noexcept {
         return storage::ReserveFood{sites,reserve}(w,recipient,provider);
     }
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    void treat_water(World& w,Citizen& recipient,const Citizen& provider) const noexcept {
+        const auto& fire=sites.sites[construction::campfire];
+        if(!founder_policy::may_work(provider,w.tick)||provider.health<50||
+           recipient.action!=Action::drink||!recipient.health||
+           fire.stage!=construction::Stage::complete||fire.tile>=w.tiles.size()||
+           distance_between(recipient,provider)>1)return;
+        const auto* holder=discovery::holder_at(research,provider.id);
+        if(!holder||!(holder->known&discovery::tech_bit(discovery::water_boiling)))return;
+        const auto retained=technology_effects::retained(research,provider,discovery::water_boiling);
+        const int distance=std::abs(int(provider.x)-int(fire.tile%width))+
+                           std::abs(int(provider.y)-int(fire.tile/width));
+        if(distance<=1)water_treatment::pay(w,recipient,provider,retained.community,retained.level,fire.tile);
+    }
+#endif
     void after_food(World& w,Citizen& recipient,const Citizen& provider) const noexcept {
         const auto& fire=sites.sites[construction::campfire];
         // Knowledge belongs to the cook, not globally to the world.
@@ -56,6 +75,11 @@ struct MealPolicy {
 #endif
     }
 };
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+inline void after_water(World& w,Citizen& recipient,const Citizen& provider,const MealPolicy& policy) noexcept {
+    policy.treat_water(w,recipient,provider);
+}
+#endif
 #ifdef PG_STORE_USE_PROBE
 inline bool allow_portable_food(const World& w,const Citizen& c,const MealPolicy& policy) noexcept {
     return storage::allow_portable_food(w,c,storage::ReserveFood{policy.sites,policy.reserve});

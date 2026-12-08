@@ -83,6 +83,11 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,disease_introduction::winning_faces);
     h=mix(h,disease_introduction::interval);
     h=mix(h,disease_introduction::faces);
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    h=mix(h,water_treatment::version);h=mix(h,water_treatment::environmental_strain);
+    h=mix(h,water_treatment::fuel_cost);
+    for(unsigned level=0;level<=5;++level)h=mix(h,probability::ordinary_level(level).benefit);
+#endif
 #endif
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT
     h=mix(h,annual_policy::version);

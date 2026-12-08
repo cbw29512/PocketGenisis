@@ -10,9 +10,13 @@ EVENTS = ("introduction", "transmission", "recovery", "fatal", "immunity_expired
 def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=None):
     info = info or {}
     evidence_version = info.get("disease_roll_evidence_version")
-    if evidence_version not in (None, "2"):
+    if evidence_version not in (None, "2", "3"):
         raise ValueError("Unsupported disease roll evidence version")
-    strict = evidence_version == "2"
+    strict = evidence_version in ("2", "3")
+    treated = evidence_version == "3"
+    if treated != (info.get("water_treatment_version") == "1"):
+        raise ValueError("Water treatment policy identity mismatch")
+    prevention = Counter()
     gate_faces = uint(info.get("disease_introduction_winning_faces", "5"),
                       "configured gate faces", 10000)
     gate_interval = uint(info.get("disease_introduction_interval", "3600"),
@@ -48,6 +52,39 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                     "total_faces", "skip_reason", "strain", "pixel_id")
         if strict:
             required += ("roll", "base_winning_faces", "exposure_modifier_percent")
+        if treated:
+            required += ("prevention_faces",)
+            # Stream the paid-treatment ledger by tick, retaining only one tick.
+            services = iter(rows(folder / f"{prefix}.water-treatment.csv",
+                ("tick", "recipient_id", "provider_id", "community_id", "hearth",
+                 "level", "wood_before", "wood_after")))
+            current = next(services, None)
+            service_tick = 0
+            service_levels = {}
+            def advance_service(target):
+                nonlocal current, service_tick, service_levels
+                while current is not None:
+                    at = uint(current["tick"], "treatment tick")
+                    if at > target:
+                        break
+                    if not start < at <= end or at < service_tick:
+                        raise ValueError("Invalid water treatment chronology")
+                    if at != service_tick:
+                        service_levels = {}
+                        service_tick = at
+                    recipient = uint(current["recipient_id"], "recipient")
+                    provider = uint(current["provider_id"], "provider")
+                    level = uint(current["level"], "level", 5)
+                    before = uint(current["wood_before"], "fuel before")
+                    after = uint(current["wood_after"], "fuel after")
+                    if (recipient < 3 or provider < 3 or not level or recipient in service_levels
+                            or not uint(current["community_id"], "community") or before != after + 1
+                            or uint(current["hearth"], "hearth") >= int(info["map_width"])*int(info["map_height"])):
+                        raise ValueError("Invalid paid water treatment")
+                    service_levels[recipient] = level
+                    prevention["paid_drinks"] += 1
+                    prevention["fuel_units"] += 1
+                    current = next(services, None)
         for row in rows(rolls, required):
             tick, kind = uint(row["tick"], "tick"), row["roll_kind"]
             if not start < tick <= end or kind not in KINDS:
@@ -61,7 +98,8 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                         ("protected_citizen", "dead", "immune", "already_ill") or
                         any(row[k] for k in ("success", "winning_faces", "total_faces")) or
                         (strict and any(row[k] for k in ("roll", "base_winning_faces",
-                                                         "exposure_modifier_percent")))):
+                                                         "exposure_modifier_percent")))
+                        or (treated and row["prevention_faces"])):
                     raise ValueError("Invalid skipped disease opportunity")
                 record["skipped"] += 1
                 continue
@@ -75,7 +113,17 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                 raw = uint(row["roll"], "actual disease roll", 9999)
                 base = uint(row["base_winning_faces"], "base disease chance", 10000)
                 modifier = uint(row["exposure_modifier_percent"], "exposure modifier")
-                if faces != min(10000, base * modifier // 100) or (raw < faces) != (row["success"] == "1"):
+                reduction = 0
+                if treated:
+                    advance_service(tick)
+                    reduction = uint(row["prevention_faces"], "prevention faces", 50)
+                    expected = (10 * service_levels.get(int(row["pixel_id"]), 0)
+                                if kind == "introduction_exposure" and row["strain"] == "0" and service_tick == tick else 0)
+                    if reduction != expected:
+                        raise ValueError("Disease prevention lacks matching paid treatment")
+                    prevention["exposures_modified"] += int(reduction > 0)
+                    prevention["winning_faces_removed"] += min(reduction, min(10000, base * modifier // 100))
+                if faces != max(0, min(10000, base * modifier // 100)-reduction) or (raw < faces) != (row["success"] == "1"):
                     raise ValueError("Disease draw disagrees with threshold or modifier")
                 if kind == "introduction_gate" and (
                         base != gate_faces or modifier != 100 or tick % gate_interval
@@ -92,6 +140,10 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                        "recovery_immunity": "recovery"}.get(kind)
             if outcome and (kind == "recovery_immunity" or row["success"] == "1"):
                 rolls_due[(tick, row["strain"], row["pixel_id"], outcome)] += 1
+        if treated:
+            advance_service(end)
+            if current is not None:
+                raise ValueError("Water treatment outside segment")
         if gates != selections or events_due != rolls_due:
             raise ValueError("Disease opportunity and event receipts do not reconcile")
     if expected_fatalities is not None and fatal != Counter(expected_fatalities):
@@ -102,4 +154,6 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
         draws[kind]["expected_successes"] = expected_faces[kind] / 10000
     return dict(events={kind: counts[kind] for kind in EVENTS},
                 opportunities=dict(draws), raw_dice_faces_recorded=strict,
-                verified_draws=verified_draws)
+                verified_draws=verified_draws,
+                **({"water_treatment": {k: prevention[k] for k in ("paid_drinks", "fuel_units",
+                    "exposures_modified", "winning_faces_removed")}} if treated else {}))

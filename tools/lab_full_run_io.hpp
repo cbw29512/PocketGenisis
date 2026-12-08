@@ -113,7 +113,13 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
        <<"\nticks_per_year="<<ticks_per_year<<"\nmap_width="<<width<<"\nmap_height="<<height
        <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n"
-       <<"disease_roll_evidence_version=2\n";
+       <<
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+       "disease_roll_evidence_version=3\n";
+    out<<"water_treatment_version="<<water_treatment::version<<"\n";
+#else
+       "disease_roll_evidence_version=2\n";
+#endif
  #if defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT) || defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT)
     out<<"injury_severity_evidence_version=1\n";
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -239,7 +245,13 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
        field(m,"conflict_max_damage")!=c::rules.maximum_damage)
         throw std::runtime_error("conflict runtime policy mismatch");
 #endif
-    if(field(m,"disease_roll_evidence_version")!=2)
+    if(field(m,"disease_roll_evidence_version")!=
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+       3||field(m,"water_treatment_version")!=water_treatment::version
+#else
+       2
+#endif
+       )
         throw std::runtime_error("disease roll evidence schema mismatch");
     if(field(m,"rules_id")!=laws.id||field(m,"mechanic_bits")!=laws.mechanic_bits)
         throw std::runtime_error("run rules identity mismatch");

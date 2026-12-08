@@ -46,6 +46,9 @@ enum Tech : TechId { fire,stone_tools,shelter,cooking,food_storage,
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     wound_care,
 #endif
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    water_boiling,
+#endif
     tech_count };
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
 using Mask=technology_knowledge::Set<tech_count>;
@@ -93,6 +96,9 @@ inline constexpr std::array<Rule,tech_count> rules{{
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     ,{"Basic wound care",tech_bit(stone_tools),1,0,1,35}
+#endif
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    ,{"Water boiling",tech_bit(fire),1,1,0,35}
 #endif
 }};
 inline constexpr unsigned work_required=30;

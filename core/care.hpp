@@ -86,6 +86,9 @@ struct NoReserveFood {
 };
 // Optional food choice before vegetation. The default preserves all legacy
 // policies; a specialized policy may use actual alternate local food.
+// ADL hook for a real successful drink, including carried water.
+template<class Food>
+inline void after_water(World&,Citizen&,const Citizen&,const Food&) noexcept {}
 template<class Food>
 inline bool preferred_food(World&,Citizen&,const Citizen&,const Food&) noexcept {return false;}
 template<class Food>
@@ -100,7 +103,9 @@ inline bool consume_with_reserve(World& w,Citizen& recipient,
     // Consume carried supplies before harvesting, hunting or fishing.
     // take() performs the sole debit, expiry and shared-supply accounting.
     if(portable::take(w,recipient,provider,water)){
-        satisfy_need(recipient,water);return true;
+        satisfy_need(recipient,water);
+        if(water)after_water(w,recipient,provider,reserve);
+        return true;
     }
 #endif
 #ifdef PG_RESERVE_GOAL_PROBE
@@ -116,13 +121,16 @@ inline bool consume_with_reserve(World& w,Citizen& recipient,
     if(!consume_resource(w,recipient,provider.x,provider.y,water)){
 #if defined(PG_PORTABLE_SUPPLIES_PROBE) && !defined(PG_PORTABLE_USE_FIRST_PROBE)
         if(portable::take(w,recipient,provider,water)){
-            satisfy_need(recipient,water);return true;
+            satisfy_need(recipient,water);
+        if(water)after_water(w,recipient,provider,reserve);
+        return true;
         }
 #endif
         if(water||!reserve(w,recipient,provider))return false;
     }
     // Exactly one successful food debit precedes any optional cooking benefit.
     if(!water) reserve.after_food(w,recipient,provider);
+    else after_water(w,recipient,provider,reserve);
     return true;
 }
 using CareRequests=std::array<std::uint16_t,live_capacity>;

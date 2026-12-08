@@ -6,6 +6,9 @@
 #include "founder_policy.hpp"
 #include "crowding.hpp"
 #include "spatial_lookup.hpp"
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+#include "water_treatment.hpp"
+#endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
 #include "annual_world_policy.hpp"
 #endif
@@ -44,6 +47,7 @@ struct DiseaseRollEvidence {
     unsigned base_chance{},modifier_percent{100};
     // Zero-based result of the existing draw; sentinel for a skipped opportunity.
     unsigned roll{disease_introduction::faces};
+    unsigned prevention_faces{};
 };
 using DiseaseRollSink=void(*)(void*,const DiseaseRollEvidence&) noexcept;
 inline DiseaseRollSink disease_roll_sink=nullptr;
@@ -91,15 +95,16 @@ inline bool disease_roll(World& w,unsigned chance,unsigned* observed=nullptr) no
 }
 inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
                                   std::size_t strain,std::uint64_t id=0,
-                                  unsigned modifier_percent=100) noexcept {
+                                  unsigned modifier_percent=100,unsigned prevention_faces=0) noexcept {
     // Apply one relative modifier to the existing eligible draw. No new
     // disease opportunity, forced recovery or artificial infection.
-    const auto effective=modifier_percent==100?chance:
+    const auto modified=modifier_percent==100?chance:
         static_cast<unsigned>(std::min<std::uint64_t>(10000,std::uint64_t(chance)*modifier_percent/100));
+    const auto effective=modified-std::min(modified,prevention_faces);
     unsigned roll{};
     const bool success=disease_roll(w,effective,&roll);
 #ifdef PG_LAB_DISEASE_EVIDENCE
-    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,effective,success,DiseaseSkipReason::none,chance,modifier_percent,roll});
+    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,effective,success,DiseaseSkipReason::none,chance,modifier_percent,roll,prevention_faces});
 #else
     (void)kind;(void)strain;(void)id;
 #endif
@@ -208,7 +213,11 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
                     DiseaseRollKind::introduction_exposure,0,false,skip});
 #endif
             if(!protected_target&&c.health&&!d.immunity&&!d.illness&&observed_disease_roll(w,exposure_risk(1,d.resistance),
-                  DiseaseRollKind::introduction_exposure,k,c.id,exposure_percent)) {
+                  DiseaseRollKind::introduction_exposure,k,c.id,exposure_percent
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+                  ,water_treatment::reduction(w,selected,k)
+#endif
+                  )) {
                 d.illness=static_cast<std::uint16_t>(rule.duration);
 #ifdef PG_LAB_DISEASE_EVIDENCE
                 observe_disease(w,c,k,DiseaseEventKind::introduction);
