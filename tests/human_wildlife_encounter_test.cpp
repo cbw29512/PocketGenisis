@@ -30,6 +30,15 @@ int main(){
             e.animals.fill(0);e.animals[k]=1;
             for(unsigned i=0;i<100;++i){
                 const auto result=enc::resolve(e,0,0,i);
+                // Independent previous branch rules; every species and face.
+                using O=enc::Outcome;
+                const auto species=static_cast<wild::Species>(k);
+                const auto old=i<15?(enc::dangerous(species)?O::threat:O::animal_departure):
+                    i<25?O::retreat:i<35?(enc::hunting_candidate(species)?O::hunt_opportunity:O::animal_departure):
+                    i<45?O::animal_departure:i<65?O::peaceful_observation:
+                    i<75?O::learning_opportunity:i<85?O::tracks:i<95?O::behavior_observation:
+                    i<99?(enc::taming_candidate(species)?O::taming_opportunity:O::behavior_observation):O::exceptional;
+                check(result.outcome==old,"all legacy encounter faces preserved");
                 check(result.outcome!=enc::Outcome::invalid&&
                       result.outcome!=enc::Outcome::none&&
                       unsigned(result.species)==k,"valid species outcome");

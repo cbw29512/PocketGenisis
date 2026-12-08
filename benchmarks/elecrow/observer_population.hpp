@@ -14,12 +14,12 @@ inline const char* cause_label(DeathCause cause) noexcept {
     return value>=1&&value<=death_cause_count?death_labels[value-1]:"Unknown";
 }
 struct PopulationStats {
-    std::size_t founders{},descendants{},deaths{},live_births{},fatal_births{},unknown{};
+    std::size_t founders{},descendants{},deaths{},live_births{},fatal_births{},created{},unknown{};
     std::uint64_t lost_gestations{};
     std::size_t pregnancies{};
     std::array<unsigned,5> stages{};
     std::array<unsigned,death_cause_count> causes{};
-    // Recorded live-born deaths only; age evaluated at death, not now.
+    // Recorded deaths after live arrival (birth or creation); age at death.
     std::array<unsigned,5> death_stages{};
     unsigned infant_starvation{},infant_dehydration{};
 };
@@ -29,13 +29,17 @@ inline PopulationStats population_stats(const World& w) noexcept {
     p.descendants=std::min(w.descendant_count,w.descendants.size());
     p.deaths=std::min(w.archive_count,w.archive.size());
     p.pregnancies=w.pregnancy_count;p.lost_gestations=w.lost_gestations;
-    for(std::size_t i=0;i<p.descendants;++i)
-        ++p.stages[unsigned(life_stage(w.descendants[i],w.tick))];
+    for(std::size_t i=0;i<p.descendants;++i){
+        const auto& c=w.descendants[i];
+        ++p.stages[unsigned(life_stage(c,w.tick))];
+        p.created+=founder_created(c);
+    }
     for(std::size_t i=0;i<p.deaths;++i){
         const auto cause=unsigned(w.archive[i].cause);
         if(cause>=1&&cause<=death_cause_count)++p.causes[cause-1];
         else ++p.unknown;
         const auto& record=w.archive[i];
+        p.created+=founder_created(record.citizen);
         if(record.cause!=DeathCause::childbirth){
             const auto stage=unsigned(life_stage(record.citizen,record.death_tick));
             ++p.death_stages[stage];
@@ -46,7 +50,8 @@ inline PopulationStats population_stats(const World& w) noexcept {
         }
     }
     p.fatal_births=p.causes[unsigned(DeathCause::childbirth)-1];
-    p.live_births=p.descendants+p.deaths-p.fatal_births;
+    // Resident history only: created adults are arrivals, not births.
+    p.live_births=p.descendants+p.deaths-p.fatal_births-p.created;
     return p;
 }
 // Stable lookup: a new death must not change which citizen is inspected.

@@ -1,5 +1,6 @@
 #pragma once
 #include "rng.hpp"
+#include "probability.hpp"
 #include <algorithm>
 #include <limits>
 
@@ -77,7 +78,7 @@ inline bool draw(std::uint64_t seed,std::uint64_t id,std::uint64_t age,
     Rng source{seed^domain};
     Rng individual{source.next()^id};
     Rng annual{individual.next()^age};
-    std::uint32_t roll{};return annual.bounded(scale,roll)&&roll<bps;
+    std::uint32_t roll{};return annual.bounded(scale,roll)&&probability::succeeds_on<scale>(roll,bps);
 }
 // Explicit emergency path does not perform an annual roll or stamp.
 // A lost role is not permission to claim an alternative which is absent.

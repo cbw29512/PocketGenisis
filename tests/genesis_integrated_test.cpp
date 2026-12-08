@@ -1,6 +1,7 @@
 #define PG_LAB_GENESIS_ORIGIN_EXPERIMENT
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_full_checkpoint.hpp"
+#include "../benchmarks/elecrow/observer_population.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -22,6 +23,10 @@ int main(){
             check(founder_created(c)&&life_stage(c,0)==LifeStage::adult&&
                 !founder_policy::contains(s.garden.sanctuary,c.x,c.y),"initial adult admission");
         }
+        const auto initial_population=observer::population_stats(s.world);
+        check(initial_population.created==20&&!initial_population.live_births&&
+              !initial_population.fatal_births&&initial_population.stages[3]==20,
+              "observer counted created adults as births or infants");
         auto initial=cp::encode(*sim);auto zero=cp::decode(initial);
         check(cp::encode(*zero->state)==initial,"tick-zero full checkpoint differs");
         for(unsigned i=0;i<600;++i)check(sim->step(ticks_per_year),"initial integrated tick failed");
@@ -54,6 +59,10 @@ int main(){
               world->archive_count==20&&world->next_citizen_id==43&&eden.last_genesis_id==23&&
               eden.last_genesis_tick==1&&eden.genesis_count==2&&valid_population(*world),"extinction recovery failed");
         check(garden::valid_for_world(*world,eden),"recovery Garden invalid");
+        const auto recovered_population=observer::population_stats(*world);
+        check(recovered_population.created==40&&!recovered_population.live_births&&
+              recovered_population.deaths==20&&recovered_population.death_stages[3]==20,
+              "observer lost archived creations or counted them as biological births");
         --eden.genesis_count;
         check(!garden::valid_for_world(*world,eden),"forged generation count accepted");
         std::cout<<"PASS integrated immediate Genesis, full checkpoint replay, zero-only Garden recovery\n";

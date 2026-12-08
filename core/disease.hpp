@@ -1,5 +1,6 @@
 #pragma once
 #include "injury.hpp"
+#include "probability.hpp"
 #include "disease_introduction_policy.hpp"
 #include "world.hpp"
 #include "founder_policy.hpp"
@@ -84,7 +85,9 @@ inline Citizen& disease_citizen(World& w,std::size_t i) noexcept {
 inline bool disease_roll(World& w,unsigned chance,unsigned* observed=nullptr) noexcept {
     std::uint32_t roll{};w.streams[disease_events].bounded(disease_introduction::faces,roll);
     if(observed)*observed=roll;
-    return roll<chance;
+    // Legacy out-of-range thresholds were certain success; retain saturation.
+    return probability::succeeds_on<disease_introduction::faces>(roll,
+        std::min(chance,disease_introduction::faces));
 }
 inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
                                   std::size_t strain,std::uint64_t id=0,

@@ -1,5 +1,6 @@
 #pragma once
 #include "annual_family_policy.hpp"
+#include "probability.hpp"
 #include "founder_policy.hpp"
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
 #include "annual_family_window.hpp"
@@ -60,7 +61,8 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
 #else
             constexpr unsigned faces=1,total=4;
 #endif
-            const bool success=w.streams[reproduction].bounded(total,value)&&value<faces;
+            const bool success=w.streams[reproduction].bounded(total,value)&&
+                genesis::probability::succeeds_on<total>(value,std::min(faces,total));
 #ifdef PG_LAB_FAMILY_EVIDENCE
             observe_roll({w.tick,year_at(w.tick),1,2,faces,age_fertility::scale,
                           faces,value,total,success,true});
@@ -104,7 +106,8 @@ inline void attempt(World& w,const Admission& admit,const Eligible& eligible) no
         const auto& b=w.descendants[other-2];
         const auto probability=odds(c,b,w.tick);
         const auto value=roll(w.seed,c.id,year);
-        const bool success=value<probability.effective;
+        const bool success=genesis::probability::succeeds(value,
+            std::min(probability.effective,1000u));
 #ifdef PG_LAB_FAMILY_EVIDENCE
         observe_roll({w.tick,year,c.id,b.id,probability.base,probability.fertility,
                       probability.effective,value,1000,success,false});
