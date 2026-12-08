@@ -11,7 +11,9 @@ struct Context {
     std::uint64_t seed{},tick{},captures{},managed_meat{};
 };
 inline constexpr std::uint32_t magic=0x43454750; // PGEC
-#ifdef PG_LAB_RAW_HIDE_EXPERIMENT
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+inline constexpr std::uint16_t version=4,rules=5;
+#elif defined(PG_LAB_RAW_HIDE_EXPERIMENT)
 inline constexpr std::uint16_t version=3,rules=4;
 #else
 inline constexpr std::uint16_t version=1,rules=2;

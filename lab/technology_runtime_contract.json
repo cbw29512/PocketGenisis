@@ -235,6 +235,24 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "cordage",
+      "name": "Cordage",
+      "catalog_id": "cordage",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation": "Actual paid local conversion of rooted plant biomass into abstract binding stock",
+      "metric": "Conserved cordage stock and paid material processing actions",
+      "counterweight": "Finite biomass shared with animals, labor, and bounded local storage; abstract unit costs provisional",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

@@ -1,0 +1,53 @@
+#pragma once
+#include "world.hpp"
+#include <array>
+#include <cstdint>
+
+namespace genesis::cordage {
+// Abstract binding stock from finite rooted plant biomass. The existing
+// 64-location material cap is reused; units are game bookkeeping, not
+// a physical recipe. No finished equipment or capability bonus.
+inline constexpr unsigned slots=64,version=1;
+struct Lot {std::uint16_t tile{},units{};};
+struct Store {
+    std::array<Lot,slots> lots{};
+    std::uint16_t count{};
+    std::uint64_t produced{};
+};
+inline constexpr std::size_t wire_size=slots*4+2+8;
+inline bool valid(const Store& s) noexcept {
+    if(s.count>slots)return false;
+    std::uint64_t sum=0;
+    for(unsigned i=0;i<slots;++i){
+        const auto& l=s.lots[i];
+        if(i<s.count){
+            if(!l.units||l.tile>=std::size_t(width)*height||
+               (i&&s.lots[i-1].tile>=l.tile))return false;
+            sum+=l.units;
+        }else if(l.tile||l.units)return false;
+    }
+    return sum==s.produced;
+}
+struct Plan {unsigned slot{};bool existing{},ready{};};
+inline Plan plan(const Store& s,unsigned tile,unsigned biomass) noexcept {
+    if(!biomass||tile>=std::size_t(width)*height||s.count>slots||
+       s.produced==UINT64_MAX)return {};
+    unsigned i=0;
+    while(i<s.count&&s.lots[i].tile<tile)++i;
+    const bool existing=i<s.count&&s.lots[i].tile==tile;
+    if(existing?s.lots[i].units==UINT16_MAX:s.count==slots)return {};
+    return {i,existing,true};
+}
+// One actual abstract biomass unit converted during one admitted work
+// action. No free stock, automatic production or material from a flag.
+inline bool make(Store& s,unsigned tile,std::uint16_t& biomass) noexcept {
+    if(!valid(s))return false;
+    const auto p=plan(s,tile,biomass);
+    if(!p.ready)return false;
+    if(!p.existing){
+        for(unsigned i=s.count;i>p.slot;--i)s.lots[i]=s.lots[i-1];
+        s.lots[p.slot]={static_cast<std::uint16_t>(tile),0};++s.count;
+    }
+    --biomass;++s.lots[p.slot].units;++s.produced;return true;
+}
+}

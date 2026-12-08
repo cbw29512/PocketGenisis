@@ -3,6 +3,7 @@
 #include "tick_phase_profile.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "hide_work_runtime.hpp"
+#include "cordage_runtime.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
 #include "injury_runtime.hpp"
@@ -50,7 +51,7 @@ struct Work : multi_field::Work {
     const State& animals;
     mutable std::uint64_t handler{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    mutable std::uint64_t material_worker{};
+    mutable std::uint64_t material_worker{},cordage_worker{};
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     injury::runtime::Registry* wounds{};
@@ -119,6 +120,8 @@ struct Work : multi_field::Work {
         if(!material_worker&&!handler&&!chosen&&
            hides::runtime::reserve_or_seek(wild.raw_hides,w,research,c,sanctuary,material_worker))
             return true;
+        if(!cordage_worker&&!material_worker&&!handler&&!chosen&&
+           cordage::runtime::reserve(wild,w,research,c,sanctuary,cordage_worker))return true;
 #endif
         return locality(w,c);
     }
@@ -384,12 +387,20 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     // stock before admitting any material conversion for this tick.
     hides::expire(wild.raw_hides,w.tick);
     if(wild.raw_hides.fault)return false;
-    if(policy.material_worker&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
+    if((policy.material_worker||policy.cordage_worker)&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
        work_accident::available()){
-        const auto slot=live_slot(w,policy.material_worker);
-        if(slot>=2&&slot<live_capacity)
-            (void)hides::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
+        // A perishable hide reservation has first call on the shared slot.
+        if(policy.material_worker){
+            const auto slot=live_slot(w,policy.material_worker);
+            if(slot>=2&&slot<live_capacity)
+                (void)hides::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
+        }
+        if(policy.cordage_worker&&work_accident::available()){
+            const auto slot=live_slot(w,policy.cordage_worker);
+            if(slot>=2&&slot<live_capacity)
+                (void)cordage::runtime::commit(wild,w,research,w.descendants[slot-2],sanctuary);
+        }
     }
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT

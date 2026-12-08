@@ -1,5 +1,8 @@
 #pragma once
 #include "wildlife_breeding.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "cordage_store.hpp"
+#endif
 #include <array>
 #include <cstdint>
 #include <limits>
@@ -24,15 +27,25 @@ struct Store {
     std::array<PreparedLot,slots> prepared{};
     std::uint16_t prepared_count{};
     std::uint64_t converted{},water_used{},stone_used{},work_used{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    cordage::Store bindings{};
+#endif
 };
 inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1+
-    slots*(2+2)+2+4*8;
+    slots*(2+2)+2+4*8
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    +cordage::wire_size
+#endif
+    ;
 inline std::uint64_t balance(const Store& s) noexcept {
     std::uint64_t total=0;
     for(unsigned n=0;n<s.count&&n<slots;++n)total+=s.lots[n].units;
     return total;
 }
 inline bool valid(const Store& s,std::uint64_t tick) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!cordage::valid(s.bindings))return false;
+#endif
     if(s.fault||s.count>slots||s.spoiled>s.produced||
        s.discarded>s.produced-s.spoiled)return false;
     for(unsigned n=0;n<slots;++n){

@@ -15,6 +15,7 @@ from audit_food_council import FIELDS as COUNCIL_FIELDS, boundary as council_bou
 from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, exchange as barter_exchange, boundary as barter_boundary
 from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary
 from audit_manure_work import receipts as manure_receipts
+from audit_cordage_work import FIELDS as CORDAGE_FIELDS, boundary as cordage_boundary
 
 LOG = logging.getLogger(__name__)
 METRICS = ("crop_harvests", "crop_units", "livestock_meat",
@@ -164,6 +165,10 @@ def audit(root, through):
     manure_paid = info.get("manure_paid_work_version")
     if manure_paid not in (None, "1") or (manure_paid and manure_version != "2"):
         raise ValueError("Unsupported manure work policy")
+    cordage_version = info.get("cordage_work_version")
+    if cordage_version not in (None, "1") or (cordage_version and not material_version):
+        raise ValueError("Unsupported cordage work policy")
+    cordage_previous = dict.fromkeys(CORDAGE_FIELDS, 0)
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
         totals = Counter()
@@ -212,6 +217,12 @@ def audit(root, through):
             barter_previous = barter_boundary(folder, prefix, start, end, barter_previous)
         if material_version:
             material_previous = material_boundary(folder, prefix, start, end, material_previous)
+        if cordage_version:
+            old = cordage_previous["produced_total"]
+            cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous)
+            n = cordage_previous["produced_total"]-old
+            activity["material-work/cordage"] += n
+            role_counts["10"] += n
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),
@@ -219,6 +230,7 @@ def audit(root, through):
                 **({"food_council": council_previous} if council_version else {}),
                 **({"food_barter": barter_previous} if barter_version else {}),
                 **({"material_inventory": material_previous} if material_version else {}),
+                **({"cordage_inventory": cordage_previous} if cordage_version else {}),
                 **({"manure_inventory": manure_previous,
                     "manure_scope": ("local_organic_burden_and_recovery_not_health_exposure"
                                      if manure_version == "2" else "physical_stock_and_loss_not_pollution_exposure")}

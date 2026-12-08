@@ -13,6 +13,7 @@ from pathlib import Path
 
 from audit_economic_work import ROLES
 from audit_manure_work import receipts as manure_receipts
+from audit_cordage_work import receipts as cordage_receipts
 from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 
@@ -92,6 +93,11 @@ def paid_work_rows(info, folder, prefix):
         raise ValueError("Unsupported manure work policy")
     if version:
         sources.append((tick, actor, role) for tick, actor, role, *_ in manure_receipts(folder, prefix))
+    cordage = info.get("cordage_work_version")
+    if cordage not in (None, "1") or (cordage and 10 not in roles):
+        raise ValueError("Unsupported cordage work policy")
+    if cordage:
+        sources.append((tick, actor, 10) for tick, actor, _ in cordage_receipts(folder, prefix))
     return heapq.merge(*sources, key=lambda row: row[0])
 
 

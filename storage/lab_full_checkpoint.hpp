@@ -63,6 +63,7 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     // saved wire layout is unchanged. Bind it to standalone checkpoints,
     // not only the run-directory metadata.
     h=mix(h,hides::runtime::version);
+    h=mix(h,cordage::version);
     h=mix(h,career::work_time::version);
     for(auto role:career::work_time::roles)h=mix(h,role);
     h=mix(h,military::inclination_version);
