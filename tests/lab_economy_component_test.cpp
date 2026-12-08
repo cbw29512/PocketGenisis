@@ -60,12 +60,22 @@ static void check_council_jurisdiction(){
     second.fields=3;
     check(!food_council::valid_all(farms,w.tick),"overlapping field authority rejected");
     second.fields=2;
+    // Membership uses existing staffed workplaces and residence claims.
+    check(polity::membership(w,sites,farms,state->residences,w.descendants[0]).polity==1&&
+          polity::membership(w,sites,farms,state->residences,w.descendants[2]).polity==7&&
+          polity::authorizes(w,sites,farms,state->residences,w.descendants[3],7)&&
+          !polity::authorizes(w,sites,farms,state->residences,w.descendants[3],1),
+          "exclusive membership and local authority");
     ++w.tick;w.descendants[0].x=60;
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
           !farms.council.chair&&!farms.council.store&&!farms.council.fields&&
           farms.council.ended==1&&farms.council.last_store==1&&
           second.chair==6&&second.coordinated==1&&second.ended==0,
           "one council dissolves without disturbing another");
+    check(polity::identity(sites,farms,0)==1&&
+          !polity::authorizes(w,sites,farms,state->residences,w.descendants[0],1)&&
+          polity::authorizes(w,sites,farms,state->residences,w.descendants[3],7),
+          "vacant leadership preserves settlement identity but not authority");
 }
 static void check_polluted_drink_exposure(){
     auto w=std::make_unique<World>();

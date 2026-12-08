@@ -233,3 +233,30 @@ class IndependentCouncilAuditTest(unittest.TestCase):
             write_events()
             with self.assertRaisesRegex(ValueError, "Overlapping council jurisdiction"):
                 boundary(root, "seed-1", 0, 30, origin, "3")
+
+
+
+class PolityMembershipAuditTest(unittest.TestCase):
+    def test_actual_anchor_precedence_and_vacancy(self):
+        from audit_polity_membership import derive
+
+        def building(ident, kind, tile, store=0, field=0, manager=0, beds=(0, 0)):
+            return {key: str(value) for key, value in dict(
+                building_local_id=ident, building_kind=kind, tile=tile, stage="complete",
+                manager_id=manager, condition_percent=100, occupied_beds=sum(bool(b) for b in beds),
+                polity_store_index=store, polity_field_index=field,
+                polity_bed_1=beds[0], polity_bed_2=beds[1]).items()}
+
+        buildings = [building(1, "Food store", 102, store=1, manager=3),
+                     building(2, "Prepared field", 103, field=1, manager=4),
+                     building(3, "Food store", 140, store=2, manager=5),
+                     building(4, "Shelter", 141, beds=(4, 6)),
+                     building(5, "Shelter", 104, beds=(7, 1))]
+        councils = {0: (1, 3, 1, 1), 1: (1, 0, 0, 0), 2: (0, 0, 0, 0), 3: (0, 0, 0, 0)}
+        self.assertEqual(derive(buildings, councils),
+                         {3: (1, 1, 1), 4: (1, 2, 2), 5: (3, 3, 1),
+                          6: (3, 4, 3), 7: (1, 5, 3)})
+        # Residence alone cannot be duplicated or used to fabricate members.
+        buildings.append(building(6, "Shelter", 105, beds=(7, 0)))
+        with self.assertRaisesRegex(ValueError, "Duplicate polity residence"):
+            derive(buildings, councils)

@@ -59,7 +59,7 @@ public:
                    ",manager_review_age"
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-                   ",tool_remaining,tool_crafted,tool_assisted"
+                   ",tool_remaining,tool_crafted,tool_assisted,polity_store_index,polity_field_index,polity_bed_1,polity_bed_2"
 #endif
                    "\n";
         counts_<<"tick,site_count\n";

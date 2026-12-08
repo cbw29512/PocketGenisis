@@ -22,6 +22,9 @@
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
 #include "workplace_review.hpp"
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "polity_membership.hpp"
+#endif
 #include "founder_policy.hpp"
 #ifdef PG_GARDEN_SANCTUARY_PROBE
 #include "garden_runtime.hpp"

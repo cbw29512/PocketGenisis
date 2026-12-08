@@ -12,6 +12,7 @@ from pathlib import Path
 from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 from audit_food_council import initial as council_initial, boundary as council_boundary
+from audit_polity_membership import segment as polity_segment
 from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, exchange as barter_exchange, boundary as barter_boundary
 from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary, capacities
 from audit_manure_work import receipts as manure_receipts, death_drops, cargo_slots
@@ -167,6 +168,10 @@ def audit(root, through):
     if council_version not in (None, "1", "2", "3"):
         raise ValueError("Unsupported food council policy")
     council_previous = council_initial(council_version)
+    polity_version = info.get("polity_membership_version")
+    if polity_version not in (None, "1") or (polity_version and council_version != "3"):
+        raise ValueError("Unsupported polity membership policy")
+    polity_members = 0
     barter_version = info.get("food_barter_version")
     if barter_version not in (None, "1"):
         raise ValueError("Unsupported food barter policy")
@@ -303,6 +308,8 @@ def audit(root, through):
                     raise ValueError("Manure work does not reconcile to inventory")
         if council_version:
             council_previous = council_boundary(folder, prefix, start, end, council_previous, council_version)
+        if polity_version:
+            polity_members = polity_segment(folder, prefix, start, end)
         if barter_version:
             barter_previous = barter_boundary(folder, prefix, start, end, barter_previous)
         if material_version:
@@ -329,6 +336,7 @@ def audit(root, through):
                 **({"material_handoffs": locations.transfers} if locations else {}),
                 **({"construction_tools": dict(tools.totals)} if tools else {}),
                 **({"food_council": council_previous} if council_version else {}),
+                **({"polity_members": polity_members} if polity_version else {}),
                 **({"food_barter": barter_previous} if barter_version else {}),
                 **({"material_inventory": material_previous} if material_version else {}),
                 **({"cordage_inventory": cordage_previous} if cordage_version else {}),

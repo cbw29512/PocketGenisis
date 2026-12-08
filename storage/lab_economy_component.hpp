@@ -42,7 +42,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     h=identity_mix(h,pollution::version);h=identity_mix(h,manure::cargo::version);
     h=identity_mix(h,manure::cargo::slots);h=identity_mix(h,manure::cargo_lifecycle_version);
-    h=identity_mix(h,food_council::version);
+    h=identity_mix(h,food_council::version);h=identity_mix(h,polity::version);
     h=identity_mix(h,career_support::version);h=identity_mix(h,storage::goal::survey_interval);
     h=identity_mix(h,food_barter::version);
     h=identity_mix(h,food_barter::water_target);

@@ -1,0 +1,71 @@
+#pragma once
+#include "food_council.hpp"
+#include "housing_occupancy.hpp"
+
+namespace genesis::polity {
+// One identity per established physical reserve, independent of its chair.
+// Membership is derived from the existing persisted owners, not a second
+// population list, a proximity claim on strangers or a random assignment.
+inline constexpr unsigned version=1;
+enum class Source : unsigned { none,store,field,residence };
+struct Membership {
+    std::uint64_t polity{},anchor{};
+    Source source{};
+};
+template<class Farms>
+inline std::uint64_t identity(const construction::State& sites,const Farms& farms,
+                              unsigned i) noexcept {
+    if(i>=construction::store_count||!food_council::at(farms,i).formed)return 0;
+    const auto& store=sites.sites[construction::store_slot(i)];
+    return store.stage==construction::Stage::complete?store.started:0;
+}
+template<class Farms>
+inline Membership membership(const World& w,const construction::State& sites,
+        const Farms& farms,const housing::State& homes,const Citizen& c) noexcept {
+    if(c.id<3||!c.health||live_citizen(w,c.id)!=&c)return {};
+    // Primary staffed workplaces establish exclusive affiliation even
+    // when the worker's actual home lies in another settlement.
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto id=identity(sites,farms,i);
+        const auto manager=i?farms.extra_storekeepers[i-1].manager:farms.storekeeper.manager;
+        if(id&&manager==c.id)return {id,id,Source::store};
+    }
+    for(unsigned field=0;field<farms.roles.size();++field){
+        if(farms.roles[field].manager!=c.id)continue;
+        const auto owner=food_council::owner(farms,field);
+        const auto id=identity(sites,farms,owner);
+        const auto& plot=sites.sites[construction::field_slot(field)];
+        if(id&&plot.stage==construction::Stage::complete&&plot.started)
+            return {id,plot.started,Source::field};
+    }
+    const auto home=housing::home(homes,c.id);
+    if(home<0)return {};
+    const auto& hut=sites.sites[unsigned(home)];
+    if(hut.stage!=construction::Stage::complete||!hut.started)return {};
+    unsigned distance=workplace_responsibility::local_radius+1;
+    std::uint64_t chosen=0;
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto id=identity(sites,farms,i);
+        if(!id)continue;
+        const auto& store=sites.sites[construction::store_slot(i)];
+        const auto d=unsigned(std::abs(int(hut.tile%width)-int(store.tile%width))+
+                              std::abs(int(hut.tile/width)-int(store.tile/width)));
+        if(d<distance){distance=d;chosen=id;}
+    }
+    return chosen?Membership{chosen,hut.started,Source::residence}:Membership{};
+}
+// This is a local cooperative authority, not yet a military commission,
+// election or criminal justice mandate. Vacant chairs have no authority.
+template<class Farms>
+inline bool authorizes(const World& w,const construction::State& sites,
+        const Farms& farms,const housing::State& homes,const Citizen& actor,
+        std::uint64_t organization) noexcept {
+    if(!organization||membership(w,sites,farms,homes,actor).polity!=organization)return false;
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto& council=food_council::at(farms,i);
+        if(council.store==organization&&council.chair==actor.id&&
+           food_council::near(actor,sites.sites[construction::store_slot(i)]))return true;
+    }
+    return false;
+}
+}

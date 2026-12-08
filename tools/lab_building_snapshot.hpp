@@ -94,6 +94,16 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
                 throw std::runtime_error("invalid construction tool ledger");
             samples<<','<<unsigned(site.implement.remaining)<<','<<site.implement.crafted
                    <<','<<site.implement.assisted;
+            // Expose the actual persisted housing and workplace anchors
+            // for independent citizenship replay, not inferred residents.
+            samples<<','<<(kind==construction::store?construction::store_index(i)+1:0);
+            unsigned field_index=0;
+            if(kind==construction::field)
+                for(unsigned j=0;j<construction::field_count;++j)
+                    if(construction::field_slot(j)==i)field_index=j+1;
+            samples<<','<<field_index;
+            for(unsigned bed=0;bed<housing::beds_per_hut;++bed)
+                samples<<','<<(kind==construction::hut?s.residences.beds[i][bed].id:0);
 #endif
             samples<<'\n';
         }

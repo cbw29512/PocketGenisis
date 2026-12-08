@@ -110,6 +110,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D04.b-independent-councils | D04 | Connect separate cooperative councils to existing physical store slots; exclusive nearest eligible field membership, independent paid-work coordination and leadership histories, atomic jurisdiction changes, versioned persistence and independent parallel replay with overlap refusal | This revision; qualification pending |
 
+| D04.c-membership | D04 | Derive exclusive citizen affiliation from existing persisted staffed workplaces and actual occupied residences, maintain physical settlement identity through vacant leadership, expose bounded local authority and reconcile membership snapshots against actual independent building/bed evidence | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

@@ -1,4 +1,5 @@
 #pragma once
+#include <string_view>
 #include "../core/integrated_world.hpp"
 #include "lab_regional_statistics.hpp"
 #include "lab_ecology_evidence.hpp"
@@ -241,6 +242,13 @@ class Evidence {
         out<<','<<c.genesis_generation_id<<','<<unsigned(c.initial_age_years);
 #endif
         pixel_audit::values(out,c);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Only sample rows describe current membership. Birth/death events
+        // precede final same-tick jurisdiction reconciliation.
+        const auto affiliation=std::string_view(kind)=="sample"?
+            polity::membership(s.world,s.sites,s.farms,s.residences,c):polity::Membership{};
+        out<<','<<affiliation.polity<<','<<affiliation.anchor<<','<<unsigned(affiliation.source);
+#endif
         out<<'\n';
     }
 public:
@@ -374,6 +382,9 @@ public:
         genesis_seen_=s.world.tick?s.garden.genesis_count:0;
 #endif
         pixel_audit::header(people_);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        people_<<",polity_id,polity_anchor_id,polity_source";
+#endif
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
         hall_<<hall::header;
