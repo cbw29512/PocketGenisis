@@ -66,7 +66,7 @@ class SupportEvidence:
                 if not building or building[0] != "Food store" or building[2] > since:
                     raise ValueError("Retirement support has no completed physical store")
                 if kind != "reentry":
-                    roles = (4, 5, 6, 7, 8, 9, 10) if kind == "retired-independent" else (4, 6, 7)
+                    roles = (2, 4, 5, 6, 7, 8, 9, 10) if kind == "retired-independent" else (4, 6, 7)
                     if (since != tick or role not in roles or
                             not 0 < target <= balance <= 64 or not 0 < water <= 65535 or
                             not 0 < chance <= 10000):

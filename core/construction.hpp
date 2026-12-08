@@ -473,21 +473,35 @@ inline Event progress(World& w,[[maybe_unused]] const discovery::State& research
     if(!w.tick||k>=site_count||s.sites[k].stage!=Stage::building)return {};
         auto& site=s.sites[k];
 #ifdef PG_D1000_RESEARCH_PROBE
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        Citizen* actor=site.builder?discovery::find_mortal(w,site.builder):&w.founders[site.owner];
+#else
         const Citizen* actor=site.builder?discovery::find_mortal(w,site.builder):&w.founders[site.owner];
+#endif
         if(!actor) {
             site.stage=Stage::abandoned;site.finished=w.tick;site.builder=0;
             return {EventKind::abandoned,static_cast<std::uint8_t>(kind_at(unsigned(k))),site.tile,0};
         }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        auto& c=*actor;
+#else
         const auto& c=*actor;
+#endif
 #else
         const auto& c=w.founders[site.owner];
 #endif
         if(discovery::available(c)&&location(c)==site.tile
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
            &&founder_policy::may_work(c,w.tick)&&!discovery::is_researcher(research,c.id)&&
-           !discovery::inside_sanctuary(c,w.movement_sanctuary)
+           !discovery::inside_sanctuary(c,w.movement_sanctuary)&&
+           career::work_time::can_credit(c.career_time,unsigned(career::registry::Role::builder),w.tick)
 #endif
            ) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            // Credit only an actual admitted construction action, including
+            // tool crafting that consumes stone instead of adding progress.
+            const auto apply=[&]() noexcept {
+#endif
             site.last_work=w.tick;
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
             const auto required=blueprints[kind_at(unsigned(k))].work;
@@ -515,10 +529,15 @@ inline Event progress(World& w,[[maybe_unused]] const discovery::State& research
                     tool.remaining,stone});
             }
 #endif
-            if(site.work==required) {
 #else
-            if(++site.work==blueprints[kind_at(unsigned(k))].work) {
+            ++site.work;
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                return true;
+            };
+            if(!career::registry::admit_paid_task(career::registry::Role::builder,c,w.tick,apply))return {};
+#endif
+            if(site.work==blueprints[kind_at(unsigned(k))].work) {
                 site.stage=Stage::complete;site.finished=w.tick;
 #ifdef PG_D1000_RESEARCH_PROBE
                 site.builder=0;

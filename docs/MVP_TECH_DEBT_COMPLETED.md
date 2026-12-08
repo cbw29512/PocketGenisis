@@ -96,6 +96,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D03.h-window | D03 | Observe actual support-window opening/closure with storekeeper and exact debit counters, replay across segment boundaries, reject unsupported retirement claims | This revision; qualification pending |
 
+| D03.i-builder | D03 | Credit actual construction/tool work through shared paid-career and hazard admission, append stable builder ID without shifting existing counters, replay existing physical construction receipts | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

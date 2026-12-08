@@ -52,9 +52,9 @@ def tracked_roles(info):
         return ROLES_TRACKED
     if version == "2" and info.get("material_work_version") in ("1", "2", "3"):
         return (*ROLES_TRACKED, 10)
-    if (version in ("3", "4", "5", "6", "7") and info.get("material_work_version") == "3" and
+    if (version in ("3", "4", "5", "6", "7", "8") and info.get("material_work_version") == "3" and
             info.get("recovery_runtime_version") == "3"):
-        return (*ROLES_TRACKED, 9, 10)
+        return (*ROLES_TRACKED, 9, 10, 2) if version == "8" else (*ROLES_TRACKED, 9, 10)
     raise ValueError("Unsupported career work time policy")
 
 
@@ -85,9 +85,20 @@ def care_rows(folder, prefix):
         yield tick, provider, 9
 
 
+def construction_rows(folder, prefix):
+    # Physical progress and actual tool crafting share this existing ledger.
+    for row in rows(folder / f"{prefix}.technology-tool-work.csv",
+                    ("tick", "actor_id", "work_before", "work_after")):
+        actor = int(pixel_id(row["actor_id"]))
+        if actor >= 3:
+            yield uint(row["tick"], "construction tick"), actor, 2
+
+
 def paid_work_rows(info, folder, prefix):
     sources = [work_rows(folder, prefix, table) for table in ROLES]
     roles = tracked_roles(info)
+    if 2 in roles:
+        sources.append(construction_rows(folder, prefix))
     if 10 in roles:
         sources.append(material_rows(folder, prefix))
     if 9 in roles:
@@ -159,10 +170,10 @@ def audit(root, through):
     counters = tuple(f"career_role_{role}_paid_ticks" for role in tracked)
     ranks = tuple(f"career_role_{role}_paid_rank" for role in tracked)
     role_index = {role: index for index, role in enumerate(tracked)}
-    persistent_occupation = info.get("career_work_time_version") in ("4", "5", "6", "7")
-    last_role = info.get("career_work_time_version") in ("5", "6", "7")
-    displacement = info.get("career_work_time_version") in ("6", "7")
-    retirement = info.get("career_work_time_version") == "7"
+    persistent_occupation = info.get("career_work_time_version") in ("4", "5", "6", "7", "8")
+    last_role = info.get("career_work_time_version") in ("5", "6", "7", "8")
+    displacement = info.get("career_work_time_version") in ("6", "7", "8")
+    retirement = info.get("career_work_time_version") in ("7", "8")
     supports = SupportEvidence(info.get("workplace_review_version") in ("5", "6", "7"),
                                info.get("workplace_review_version") in ("6", "7"),
                                info.get("food_stock_evidence_version") == "2",
