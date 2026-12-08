@@ -25,14 +25,14 @@ The source changes below are present by ancestry on PR #179 at `961509268f50d0f7
 | D10.a | D10 | Retire resident death archive batches and keep lifetime history/name registry on disk | 59831f6, a4d01ca, 724c5e6 |
 | D10.b | D10 | Soil conservation rejects overflow | 5f266b0 |
 | D10.c | D10 | Material, cordage and career evidence requires declared clothing receipt schema; yearly economy reader streams | 9615092 |
+| D01.e | D01 | Bounded multiple occupational exposures, unique tick/ordinal event identity, single batched mortality finalization and independent receipt ordering | 64e78bf; unified syntax and golden horizon passed |
+| D01.f | D01 | Distinct field reservations, independent herd/fertilizer/material commits, stock rechecks and no cross-owner store reservation theft | 254c6cd; unified syntax and golden horizon passed |
+| D01.g | D01 | Remove unified global project/economy veto; reserve actual worker actions and exclude same-tick project participants from other work | 57c8ca4; unified syntax and golden horizon passed |
+
+| D01.h | D01 | Multiple actual food-deposit workers bounded by remaining reserve demand, with incumbent/experienced applicant priority and sequential stock/lot rechecks | This revision; exact-head qualification pending |
 
 The source links identify completed coding increments, not a claim that the entire parent debt item is resolved. Qualification failures reopen the affected slice and its parent. New owners should append specific completed obligations and remove them from the active register in the same commit.
 
-| D01.e | D01 | Bounded multiple occupational exposures, unique tick/ordinal event identity, single batched mortality finalization and independent receipt ordering | This revision; exact-head qualification pending |
-
-| D01.f | D01 | Distinct field reservations, independent herd/fertilizer/material commits, stock rechecks and no cross-owner store reservation theft | This revision; exact-head qualification pending |
-
-| D01.g | D01 | Remove unified global project/economy veto; reserve actual worker actions and exclude same-tick project participants from other work | This revision; exact-head qualification pending |
 
 ## Fully closed top-level blockers
 

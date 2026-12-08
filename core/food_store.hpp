@@ -1,6 +1,9 @@
 #pragma once
 #include "food_store_state.hpp"
 #include "career_role_registry.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "land_movement.hpp"
+#endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "food_work_evidence.hpp"
 #include "technology_effects.hpp"
@@ -11,6 +14,13 @@ namespace genesis::storage {
 #error "Store utilization requires age-aware edible stock"
 #endif
 inline bool can_deposit(const World& w,const construction::State& sites,const State& s,const Citizen& c) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto tile=sites.sites[construction::store].tile;
+    if(!land_walkable(w,c.x,c.y)||tile>=w.tiles.size()||
+       !land_walkable(w,tile%width,tile/width)||s.deposited==UINT64_MAX||
+       (w.movement_sanctuary&&(founder_policy::contains(*w.movement_sanctuary,c.x,c.y)||
+        founder_policy::contains(*w.movement_sanctuary,tile%width,tile/width))))return false;
+#endif
     return
 #ifdef PG_RESERVE_GOAL_PROBE
         s.refilling&&s.balance+pending(s)<s.target&&
@@ -47,6 +57,9 @@ inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& 
     constexpr bool dry=false;
 #endif
     const auto apply=[&]() noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(dry&&s.drying_fuel==UINT64_MAX)return false;
+#endif
 #ifdef PG_LAB_CAREER_EVIDENCE
         const auto source=construction::location(c);
         const auto workplace=dry?sites.sites[construction::campfire].tile:sites.sites[construction::store].tile;
