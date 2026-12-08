@@ -11,6 +11,9 @@ namespace genesis::lab::pixel_audit {
 // No RNG, new state, hidden observer feedback, or inferred diagnosis.
 inline void header(std::ostream& out) {
     out<<",guardian_since_tick,birth_outcome";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<",combat_inclination_natal";
+#endif
 #ifdef PG_FATIGUE_PROBE
     out<<",rest_intent";
 #endif
@@ -41,6 +44,9 @@ inline void header(std::ostream& out) {
 }
 inline void values(std::ostream& out,const Citizen& c) {
     out<<','<<c.guardian_since_tick<<','<<unsigned(c.birth_outcome);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<','<<unsigned(c.combat_inclination);
+#endif
 #ifdef PG_FATIGUE_PROBE
     out<<','<<unsigned(c.rest_intent);
 #endif

@@ -124,6 +124,10 @@ inline void deliver(World& w,Citizen& a,Citizen& b,bool garden_birth=false) noex
     child=Citizen{};
     child.id=w.next_citizen_id++;
     child.parent1=a.id;child.parent2=b.id;child.birth_tick=w.tick;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    child.combat_inclination=independent?military::natal(w.seed,child.id):
+        military::inherit(w.seed,child.id,a.combat_inclination,b.combat_inclination);
+#endif
 #ifdef PG_INHERITED_ENDURANCE_PROBE
     child.endurance=capability::inherited_endurance(w.seed,child.id,a.endurance,b.endurance);
 #endif

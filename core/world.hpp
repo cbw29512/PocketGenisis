@@ -10,6 +10,9 @@
 #include "career_work_time.hpp"
 #endif
 #include "season_calendar.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "military_inclination.hpp"
+#endif
 #if defined(PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) && !defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
 #error "Parenthood personality requires the versioned personality state profile"
 #endif
@@ -92,6 +95,10 @@ struct Citizen {
     std::uint64_t id{};
     std::uint16_t x{}, y{};
     std::array<std::uint8_t, 6> personality{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Natal willingness predisposition, not consent or a military rank.
+    std::uint8_t combat_inclination{};
+#endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     // Immutable natal predisposition; personality remains the active behavioral array.
     std::array<std::uint8_t, 6> birth_personality{};

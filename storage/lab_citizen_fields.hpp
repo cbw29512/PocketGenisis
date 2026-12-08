@@ -22,6 +22,9 @@ inline void aptitude_field(Reader& io,std::int8_t& value){
 template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     io.field(c.id);io.field(c.x);io.field(c.y);
     for(auto& trait:c.personality)io.field(trait);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(c.combat_inclination);
+#endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     for(auto& trait:c.birth_personality)io.field(trait);
     io.field(c.personality_sequence);io.field(c.personality_tick);
@@ -68,6 +71,9 @@ inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
 #endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
     +career::work_time::wire_bytes
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    +1
 #endif
     ;
 }
