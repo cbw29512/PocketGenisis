@@ -85,11 +85,18 @@ inline void retire_completed_year(std::unique_ptr<integrated::Simulation>& sim,
     for(;;) {
         const auto headroom=admission_headroom(sim->state().world);
         if(!headroom.valid)throw std::runtime_error("invalid admission headroom before history retirement");
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Evidence and the resident checkpoint have already been committed.
+        // Flush the entire death tail through the existing durable owner.
+        if(!sim->state().world.archive_count)return;
+        const auto count=std::min(history_retirement_batch,sim->state().world.archive_count);
+#else
         if(headroom.history_remaining>=descendant_capacity)return;
         if(!sim->state().world.archive_count)
             throw std::runtime_error("history headroom exhausted without retireable deaths");
         const auto needed=static_cast<std::size_t>(descendant_capacity-headroom.history_remaining);
         const auto count=std::min({needed,history_retirement_batch,sim->state().world.archive_count});
+#endif
         const auto segment=oldest_history_segment(sim->state(),history,count);
         disk.publish_history_segment(segment);
         apply_retirement(sim,history,lineage,disk,segment);
