@@ -90,6 +90,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D03.e-independent | D03 | Connect supported annual retirement for independent paid occupations using the same review and re-entry owners; exclude active project reservations and occupied physical responsibilities; verify actual storekeeper and distinguish independent retirement from workplace succession | This revision; qualification pending |
 
+| D03.f-support | D03 | Persist observed sustained retirement support per physical staffed reserve, require real withdrawals and an existing survey interval before retirement, reset on empty stock or changed manager, bind evidence to physical store tenure; independent withdrawal-counter boundary reconciliation remains open | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

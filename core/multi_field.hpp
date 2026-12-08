@@ -19,6 +19,8 @@
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 inline constexpr unsigned scheduling_version=12;
+// Continuous observed support from an existing staffed food store.
+struct SupportWindow {std::uint64_t site{},manager{},since{},withdrawn_at_start{};};
 #endif
 struct State {
     std::array<agriculture::State,construction::field_count> crops{};
@@ -32,6 +34,7 @@ struct State {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     food_council::State council{};
     food_barter::State market{};
+    std::array<SupportWindow,construction::store_count> support_windows{};
 #endif
 #endif
 };
@@ -87,6 +90,13 @@ inline bool unique_primary(const State& s) noexcept {
 }
 #endif
 inline bool valid(const State& s) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(const auto& window:s.support_windows){
+        if(bool(window.site)!=bool(window.manager)||bool(window.site)!=bool(window.since)||
+           (!window.site&&window.withdrawn_at_start)||
+           (window.site&&(window.manager<3||window.site>window.since)))return false;
+    }
+#endif
     for(const auto& c:s.crops) if(!agriculture::valid(c)) return false;
     return true;
 }

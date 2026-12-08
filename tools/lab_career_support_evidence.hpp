@@ -17,7 +17,7 @@ public:
     explicit CareerSupportEvidence(const std::string& prefix):out_(prefix+".career-support.csv"){
         if(career_support::sink)throw std::runtime_error("duplicate career support observer");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
-        out_<<"tick,pixel_id,support_site,retired_since,role_id,balance,target,water,chance_bps,event\n";
+        out_<<"tick,pixel_id,support_site,retired_since,role_id,balance,target,water,chance_bps,event,window_since,withdrawn_start,withdrawn_now,storekeeper_id\n";
         career_support::context=this;career_support::sink=collect;
     }
     ~CareerSupportEvidence(){career_support::sink=nullptr;career_support::context=nullptr;}
@@ -28,12 +28,15 @@ public:
         for(unsigned i=0;i<count_;++i){
             const auto& r=pending_[i];
             if(r.tick!=tick||r.actor<3||!r.site||r.site>=r.retired_since||r.retired_since>tick||
-               (r.reentry?(r.role||r.balance||r.target||r.water||r.chance||r.independent):
+               (r.reentry?(r.role||r.balance||r.target||r.water||r.chance||r.independent||r.window_since||r.withdrawn_start||r.withdrawn_now||r.manager):
                    (r.retired_since!=tick||!career::work_time::tracked(r.role)||!r.target||
-                    r.balance<r.target||r.balance>storage::capacity||!r.water||!r.chance||r.chance>career::scale)))
+                    r.balance<r.target||r.balance>storage::capacity||!r.water||!r.chance||r.chance>=career::scale||r.window_since<r.site||r.window_since>r.tick||
+                    r.tick-r.window_since<storage::goal::survey_interval||r.withdrawn_now<=r.withdrawn_start||
+                    r.manager<3||r.manager==r.actor)))
                 throw std::runtime_error("invalid career support receipt");
             out_<<r.tick<<','<<r.actor<<','<<r.site<<','<<r.retired_since<<','<<r.role<<','
-                <<r.balance<<','<<r.target<<','<<r.water<<','<<r.chance<<','<<(r.reentry?"reentry":r.independent?"retired-independent":"retired")<<'\n';
+                <<r.balance<<','<<r.target<<','<<r.water<<','<<r.chance<<','<<(r.reentry?"reentry":r.independent?"retired-independent":"retired")<<','<<r.window_since<<','
+                <<r.withdrawn_start<<','<<r.withdrawn_now<<','<<r.manager<<'\n';
         }
         count_=0;
     }

@@ -78,6 +78,9 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     io.field(council.coordinated);io.field(council.last_tick);io.field(council.last_actor);
     io.field(council.last_chair);io.field(council.last_field);io.field(council.last_task);
     io.field(s.farms.market.exchanges);io.field(s.farms.market.units);io.field(s.farms.market.last_tick);
+    for(auto& window:s.farms.support_windows){
+        io.field(window.site);io.field(window.manager);io.field(window.since);io.field(window.withdrawn_at_start);
+    }
 #endif
 #endif
     io.field(s.water.last_transfer);io.field(s.water.transfers);io.field(s.water.water);

@@ -9,9 +9,11 @@ FIELDS = ("tick", "pixel_id", "support_site", "retired_since", "role_id",
 
 
 class SupportEvidence:
-    def __init__(self, independent=False):
+    def __init__(self, independent=False, sustained=False):
         self.sites = FoodSites()
         self.independent = independent
+        self.sustained = sustained
+        self.tenures = {}
         self.positions = {}
 
     def segment(self, folder, prefix, start, end):
@@ -32,7 +34,8 @@ class SupportEvidence:
 
         def supports():
             previous = start
-            for row in rows(folder / f"{prefix}.career-support.csv", FIELDS):
+            fields = FIELDS + (("window_since", "withdrawn_start", "withdrawn_now", "storekeeper_id") if self.sustained else ())
+            for row in rows(folder / f"{prefix}.career-support.csv", fields):
                 tick, actor, site, since, role, balance, target, water, chance = (
                     uint(row[k], k) for k in FIELDS[:-1])
                 kind = row["event"]
@@ -51,7 +54,16 @@ class SupportEvidence:
                         raise ValueError("Retirement without real resource support")
                 elif any((role, balance, target, water, chance)):
                     raise ValueError("Re-entry cannot claim support or paid labor")
-                yield tick, 1, (actor, site, since, role, kind)
+                window = tuple(uint(row[k], k, (1 << 64)-1) for k in fields[len(FIELDS):])
+                if self.sustained:
+                    began, old, new, manager = window
+                    if kind == "reentry":
+                        if any(window):
+                            raise ValueError("Re-entry cannot assert a support interval")
+                    elif (not building[2] <= began <= tick or tick-began < 60 or
+                          new <= old or manager < 3 or manager == actor or chance >= 10000):
+                        raise ValueError("Unsupported retirement service interval")
+                yield tick, 1, (actor, site, since, role, kind, window)
 
         for tick, group in groupby(merge(positions(), supports(), key=lambda x: (x[0], x[1])),
                                   key=lambda x: x[0]):
@@ -60,6 +72,7 @@ class SupportEvidence:
             # receipts. Keep incumbents seen during this tick for a release
             # followed by succession on the same physical store.
             incumbents = set(self.positions.items())
+            tenures = dict(self.tenures)
             pending = []
             for _, kind, record in group:
                 if kind:
@@ -71,18 +84,26 @@ class SupportEvidence:
                         raise ValueError("Duplicate support workplace incumbent")
                     self.positions[building] = (actor, role)
                     incumbents.add((building, (actor, role)))
+                    self.tenures[building] = (actor, tick)
+                    tenures.setdefault(building, (actor, tick))
                 else:
                     if self.positions.pop(building, None) != (actor, role):
                         raise ValueError("Support workplace release mismatch")
+                    self.tenures.pop(building, None)
                     if event == "retired":
                         if (actor, role) in departures:
                             raise ValueError("Duplicate retirement departure")
                         departures.add((actor, role))
-            for actor, site, since, role, event in pending:
+            for actor, site, since, role, event, window in pending:
                 if event != "reentry":
                     if self.independent and not any(building == site and holder != actor and job == 7
                                                    for building, (holder, job) in incumbents):
                         raise ValueError("Retirement support lacks actual storekeeper")
+                    if self.sustained:
+                        began, _, _, manager = window
+                        tenure = tenures.get(site)
+                        if not tenure or tenure[0] != manager or tenure[1] > began:
+                            raise ValueError("Support interval precedes actual storekeeper tenure")
                     if event == "retired-independent":
                         if any(holder == actor for holder, _ in self.positions.values()):
                             raise ValueError("Independent retirement abandons occupied workplace")

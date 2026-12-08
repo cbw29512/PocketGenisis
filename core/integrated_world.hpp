@@ -281,6 +281,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        amended!=s.animals.organic.applied*manure::nutrient_value) return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!manure::valid_carrier(s.world,s.animals.organic)||
+       !career_support::valid_windows(s.world,s.sites,s.farms,s.reserve)||
        !food_council::valid(s.farms.council,tick)||!food_barter::valid(s.farms.market,tick)||
        s.farms.council.chair!=food_council::eligible_chair(s.world,s.knowledge,s.sites,s.farms,
                                                         &s.garden.sanctuary))return false;
@@ -513,6 +514,8 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
         sim.ready_=false;return false;
     }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Succession may have changed a storekeeper during the annual review.
+    career_support::observe(s.world,s.knowledge,s.sites,s.farms,s.reserve);
     if(!career_support::reconcile(s.world,s.knowledge,s.sites,s.farms,s.reserve)||
        !career_support::review_independent(s.world,s.knowledge,s.sites,s.farms,s.reserve,
 #ifdef PG_BUILDING_UPKEEP_PROBE
