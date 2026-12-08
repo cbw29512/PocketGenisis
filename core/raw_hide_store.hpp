@@ -61,10 +61,24 @@ inline bool valid(const Store& s,std::uint64_t tick) noexcept {
 // Expire oldest lots first; the usual tick is one comparison, no map pass.
 inline void expire(Store& s,std::uint64_t tick) noexcept {
     if(s.fault)return;
-    unsigned n=0;
-    while(n<s.count&&s.lots[n].expires<=tick){
-        s.spoiled+=s.lots[n].units;++n;
+    // Reject corrupt bounds before indexing, and stage the expired prefix
+    // before changing the cumulative ledger or moving any lots.
+    if(s.count>slots||s.spoiled>s.produced||
+       s.discarded>s.produced-s.spoiled||
+       s.converted>s.produced-s.spoiled-s.discarded){
+        s.fault=1;return;
     }
+    const auto available=s.produced-s.spoiled-s.discarded-s.converted;
+    unsigned n=0;
+    std::uint64_t expired=0;
+    while(n<s.count&&s.lots[n].expires<=tick){
+        const auto units=s.lots[n].units;
+        if(!units||units>3||units>available-expired){
+            s.fault=1;return;
+        }
+        expired+=units;++n;
+    }
+    s.spoiled+=expired;
     if(!n)return;
     for(unsigned j=n;j<s.count;++j)s.lots[j-n]=s.lots[j];
     for(unsigned j=s.count-n;j<s.count;++j)s.lots[j]={};
@@ -85,10 +99,12 @@ inline void record(Store& s,std::size_t tile,wildlife::Species species,
         s.fault=1;return;
     }
     expire(s,tick);
+    if(s.fault)return;
+    const auto deadline=tick+lifetime;
+    // Reject an out-of-order source before crediting any new production.
+    if(s.count&&s.lots[s.count-1].expires>deadline){s.fault=1;return;}
     s.produced+=units;
     if(s.count==slots){s.discarded+=units;return;}
-    const auto deadline=tick+lifetime;
-    if(s.count&&s.lots[s.count-1].expires>deadline){s.fault=1;return;}
     s.lots[s.count++]={deadline,static_cast<std::uint16_t>(tile),
                        static_cast<std::uint16_t>(units)};
 }
