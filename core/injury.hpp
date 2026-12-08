@@ -85,4 +85,55 @@ inline constexpr RecoveryReceipt resolve_recovery(RecoveryOpportunity e,unsigned
     return {true,success,e.health,e.health+restored,restored};
 }
 
+// Candidate episode state: copyable value, with no allocation or second
+// health pool. The authoritative owner must admit actual evidence, account
+// for all outstanding wound loss, and commit state, health and receipt once.
+enum class EpisodeStatus : std::uint8_t { invalid, pending, recovered, failed };
+struct RecoveryEpisode {
+    std::uint64_t pixel{},event{},start{},due{};
+    std::uint32_t rule{};
+    Source source{};
+    unsigned severity{},wound_points{},care_level{},winning_faces{};
+    EpisodeStatus status{};
+};
+inline constexpr bool traumatic(Source source) noexcept {
+    return source>=Source::wildlife&&source<=Source::disaster;
+}
+inline constexpr bool valid_episode(const RecoveryEpisode& e) noexcept {
+    return e.pixel>=3&&e.event&&e.start&&e.due>e.start&&e.rule&&traumatic(e.source)&&
+        e.severity&&e.severity<=severity_faces&&e.wound_points&&e.wound_points<100&&
+        e.winning_faces<recovery_faces&&e.status>=EpisodeStatus::pending&&
+        e.status<=EpisodeStatus::failed;
+}
+inline constexpr RecoveryEpisode admit_episode(std::uint64_t pixel,std::uint64_t event,
+        std::uint64_t tick,Receipt hit,unsigned raw_damage_face,const RecoveryRow& row,
+        unsigned care_level,std::uint32_t rule) noexcept {
+    if(hit.outcome!=Outcome::injured||!traumatic(hit.source)||hit.health_before>100||
+       !hit.health_after||hit.health_after>=hit.health_before||
+       hit.health_before-hit.health_after!=hit.damage)return {};
+    const auto severity=severity_from_damage(raw_damage_face,hit.damage);
+    const auto p=recovery_policy(row,severity);
+    if(!valid_recovery_policy(p)||p.duration_ticks>UINT64_MAX-tick)return {};
+    const RecoveryEpisode e{pixel,event,tick,tick+p.duration_ticks,rule,hit.source,
+        severity,hit.damage,care_level,p.winning_faces,EpisodeStatus::pending};
+    return valid_episode(e)?e:RecoveryEpisode{};
+}
+struct EpisodeAssessment {
+    RecoveryEpisode next{};
+    RecoveryReceipt result{};
+};
+// No draw here. A successful proposal consumes the assessment in the returned
+// state; the caller must reserve evidence and commit both values atomically.
+inline constexpr EpisodeAssessment assess_episode(const RecoveryEpisode& e,
+        std::uint64_t pixel,std::uint64_t tick,unsigned health,unsigned roll) noexcept {
+    if(!valid_episode(e)||e.pixel!=pixel||e.status!=EpisodeStatus::pending||tick<e.due)return {};
+    const auto opportunity=recovery_opportunity(health,e.wound_points,tick-e.start,
+        {e.due-e.start,e.winning_faces});
+    const auto result=resolve_recovery(opportunity,roll);
+    if(!result.valid)return {};
+    auto next=e;
+    next.status=result.success?EpisodeStatus::recovered:EpisodeStatus::failed;
+    return {next,result};
+}
+
 }

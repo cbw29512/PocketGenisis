@@ -89,6 +89,36 @@ int main(){
         check(resolve_recovery(recovery_opportunity(95,20,1,{1,999}),0).health_after==100,
               "clamp restoration to missing health");
         check(!resolve_recovery({true,50,51,999},0).valid,"forged opportunity rejected");
+        // Start from actual common injury arithmetic and the existing D10
+        // projection, then evaluate a scheduled, identity-bound assessment.
+        const auto hit=resolve({Source::wildlife,100,35,false,false});
+        const auto episode=admit_episode(42,99,100,hit,605,first_aid,1,7);
+        check(valid_episode(episode)&&episode.severity==7&&episode.due==520&&
+              episode.wound_points==35&&episode.winning_faces==510,"admitted episode");
+        check(!assess_episode(episode,42,519,65,0).result.valid,"not due");
+        check(!assess_episode(episode,43,520,65,0).result.valid,"wrong Pixel");
+        check(!assess_episode(episode,42,520,0,0).result.valid,"dead Pixel");
+        check(!assess_episode(episode,42,520,65,1000).result.valid,"invalid die");
+        const auto success=assess_episode(episode,42,520,55,509);
+        check(success.result.valid&&success.result.success&&success.result.health_after==90&&
+              success.next.status==EpisodeStatus::recovered&&success.next.event==99,
+              "restore attributed injury, not unrelated damage");
+        const auto failure=assess_episode(episode,42,520,65,510);
+        check(failure.result.valid&&!failure.result.success&&failure.result.health_after==65&&
+              failure.next.status==EpisodeStatus::failed,"failed treatment remains unresolved");
+        const auto copied=success.next;
+        check(!assess_episode(copied,42,521,65,0).result.valid&&
+              !assess_episode(failure.next,42,521,65,0).result.valid,"consumed assessment");
+        check(!valid_episode(admit_episode(2,99,100,hit,605,first_aid,1,7))&&
+              !valid_episode(admit_episode(42,0,100,hit,605,first_aid,1,7))&&
+              !valid_episode(admit_episode(42,99,UINT64_MAX,hit,605,first_aid,1,7))&&
+              !valid_episode(admit_episode(42,99,100,hit,1000,first_aid,1,7)),
+              "invalid identity, tick or severity rejected");
+        check(!valid_episode(admit_episode(42,99,100,
+              resolve({Source::accident,35,35,false,false}),605,first_aid,1,7))&&
+              !valid_episode(admit_episode(42,99,100,
+              resolve({Source::disease,100,35,false,false}),605,first_aid,1,7)),
+              "fatal and nontraumatic injuries use their existing owners");
         std::cout<<"PASS shared injury arithmetic, cause receipt, protection and legacy equivalence\n";
         return 0;
     }catch(const std::exception& error){
