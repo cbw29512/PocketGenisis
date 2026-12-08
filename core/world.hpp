@@ -287,11 +287,11 @@ inline std::uint64_t biological_age_years(const Citizen& c,std::uint64_t tick) n
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 inline bool valid_clothing(const Citizen& c,std::uint64_t observed) noexcept {
     const auto& b=c.garment;
-    if(!b.made)return !b.issued;
-    return c.id>=3&&b.issued&&b.issued<=observed&&b.issued>=c.birth_tick&&
-        biological_age_years(c,b.issued)>=18&&
-        b.made<=c.career_time.ticks[career::work_time::index(10)]&&
-        b.issued<=c.career_time.last_tick&&b.made-1<=(b.issued-c.birth_tick)/ticks_per_year;
+    if(c.id<3)return !b.made&&!b.received&&!b.issued;
+    if(b.made>c.career_time.ticks[career::work_time::index(10)])return false;
+    if(!b.received)return !b.issued;
+    return b.issued&&b.issued<=observed&&b.issued>=c.birth_tick&&
+        b.received-1<=(b.issued-c.birth_tick)/ticks_per_year;
 }
 inline bool valid_military_service(const Citizen& c,std::uint64_t observed) noexcept {
     const auto& b=c.military_service;

@@ -52,7 +52,8 @@ struct Work : multi_field::Work {
     const State& animals;
     mutable std::uint64_t handler{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    mutable std::uint64_t material_worker{},cordage_worker{},clothing_worker{};
+    mutable std::uint64_t material_worker{},cordage_worker{},clothing_worker{},clothing_recipient{};
+    mutable clothing::runtime::Requests clothing_requests{};
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     injury::runtime::Registry* wounds{};
@@ -119,7 +120,7 @@ struct Work : multi_field::Work {
         // Reserve only; commit after higher-priority economy owners.
         // The reservation cannot consume a paid action or preempt food.
         if(!clothing_worker&&!handler&&!chosen&&
-           clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_worker))return true;
+           clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_requests,clothing_worker,clothing_recipient))return true;
         if(!material_worker&&!handler&&!chosen&&
            hides::runtime::reserve_or_seek(wild.raw_hides,w,research,c,sanctuary,material_worker))
             return true;
@@ -402,7 +403,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         if(policy.clothing_worker&&work_accident::available()){
             const auto slot=live_slot(w,policy.clothing_worker);
             if(slot>=2&&slot<live_capacity)
-                (void)clothing::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
+                (void)clothing::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary,policy.clothing_recipient);
         }
         if(policy.cordage_worker&&work_accident::available()){
             const auto slot=live_slot(w,policy.cordage_worker);

@@ -19,7 +19,7 @@ public:
         made_(s.garments_made),out_(prefix+".clothing-work.csv"){
         if(clothing::runtime::sink)throw std::runtime_error("duplicate clothing observer");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
-        out_<<"tick,actor_id,community_id,tile,stone_before,stone_after,made_total,personal_made\n";
+        out_<<"tick,actor_id,community_id,tile,stone_before,stone_after,made_total,personal_made,recipient_id,recipient_received\n";
         clothing::runtime::context=this;clothing::runtime::sink=collect;
     }
     ClothingEvidence(const ClothingEvidence&)=delete;
@@ -30,10 +30,10 @@ public:
         if(fault_||s.garments_made<made_||s.garments_made-made_!=unsigned(bool(r.actor)))
             throw std::runtime_error("unreconciled clothing manufacture");
         if(r.actor){
-            if(r.tick!=tick||r.actor<3||!r.community||!r.personal||r.made!=s.garments_made||
+            if(r.tick!=tick||r.actor<3||!r.community||!r.personal||r.recipient<3||!r.received||r.made!=s.garments_made||
                r.tile>=std::size_t(width)*height||!r.stone_before||r.stone_before-1!=r.stone_after)
                 throw std::runtime_error("invalid clothing receipt");
-            out_<<r.tick<<','<<r.actor<<','<<r.community<<','<<r.tile<<','<<r.stone_before<<','<<r.stone_after<<','<<r.made<<','<<r.personal<<'\n';
+            out_<<r.tick<<','<<r.actor<<','<<r.community<<','<<r.tile<<','<<r.stone_before<<','<<r.stone_after<<','<<r.made<<','<<r.personal<<','<<r.recipient<<','<<r.received<<'\n';
         }
         made_=s.garments_made;pending_={};
     }

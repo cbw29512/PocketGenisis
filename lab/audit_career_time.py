@@ -100,19 +100,20 @@ def paid_work_rows(info, folder, prefix):
     if cordage:
         sources.append((tick, actor, 10) for tick, actor, _ in cordage_receipts(folder, prefix))
     clothing = info.get("clothing_work_version")
-    if clothing not in (None, "1") or (clothing and cordage != "2"):
+    if clothing not in (None, "1", "2") or (clothing and cordage != "2"):
         raise ValueError("Unsupported clothing work policy")
     if clothing:
         sources.append((tick, actor, 10) for tick, actor, *_ in garment_receipts(folder, prefix))
     return heapq.merge(*sources, key=lambda row: row[0])
 
 
-def pixel_rows(folder, prefix, ranked=False, tracked=ROLES_TRACKED):
+def pixel_rows(folder, prefix, ranked=False, tracked=ROLES_TRACKED, clothing=False):
     counters = tuple(f"career_role_{role}_paid_ticks" for role in tracked)
     ranks = tuple(f"career_role_{role}_paid_rank" for role in tracked)
     for row in rows(folder / f"{prefix}.pixels.csv",
                     ("tick", "event", "pixel_id", "birth_tick", "death_cause",
-                     *counters, STAMP, *(ranks if ranked else ()))):
+                     *counters, STAMP, *(ranks if ranked else ()),
+                     *(("clothing_issued_tick", "clothing_made", "clothing_received") if clothing else ()))):
         yield uint(row["tick"], "tick"), row
 
 
@@ -133,6 +134,8 @@ def audit(root, through):
     # identity -> (arrival, initial age, five counters, last credited tick)
     active = {i: (0, 0, [0]*len(tracked), 0) for i in (1, 2)}
     next_id = 3
+    family_clothing = info.get("clothing_work_version") == "2"
+    garments = {i: (0, 0, 0) for i in (1, 2)} if family_clothing else {}
     paid = Counter()
     retired = Counter()
     samples = 0
@@ -143,15 +146,16 @@ def audit(root, through):
         initial = set()
         final = set()
         work = paid_work_rows(info, folder, prefix)
-        events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked))
+        events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked, family_clothing))
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
-        for tick, group in itertools.groupby(heapq.merge(events, tasks, key=lambda r: r[0]),
+        clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix)) if family_clothing else iter(())
+        for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, key=lambda r: r[0]),
                                               key=lambda r: r[0]):
             if not start <= tick <= end:
                 raise ValueError("Career evidence outside committed segment")
-            records, actions = [], []
+            records, actions, clothing_actions = [], [], []
             for _, kind, row in group:
-                (actions if kind else records).append(row)
+                (clothing_actions if kind == 2 else actions if kind else records).append(row)
             # Initial/fresh origins precede actual work; death and sample rows
             # reflect the completed engine tick. Fatal delivery has no live origin.
             origins = [r for r in records if r["event"] in ("birth", "creation") or
@@ -164,7 +168,24 @@ def audit(root, through):
                 if ident != next_id or born != tick or (age != (18 if row["event"] == "creation" else 0)):
                     raise ValueError("Invalid career identity origin")
                 active[ident] = (born, age, [0]*len(tracked), 0)
+                if family_clothing:
+                    garments[ident] = (0, 0, 0)
                 next_id += 1
+            for _, actor, _, made, recipient, received in clothing_actions:
+                if (tick <= start or actor not in active or recipient not in active or
+                        (actor, 10) not in actions):
+                    raise ValueError("Garment without live participants and paid work")
+                born, age, _, _ = active[recipient]
+                if recipient != actor and tick-born >= max(0, 18-age)*year:
+                    raise ValueError("Nondependent garment recipient")
+                issued, old_made, old_received = garments[actor]
+                if made != old_made+1:
+                    raise ValueError("Garment maker history mismatch")
+                garments[actor] = (issued, made, old_received)
+                issued, old_made, old_received = garments[recipient]
+                if received != old_received+1 or (issued and tick-issued < year):
+                    raise ValueError("Duplicate or premature garment replacement")
+                garments[recipient] = (tick, old_made, received)
             for actor, role in actions:
                 if tick <= start or actor not in active:
                     raise ValueError("Work before origin or after death/boundary")
@@ -193,6 +214,11 @@ def audit(root, through):
                     raise ValueError(f"Paid work counter mismatch for Pixel {ident} at {tick}")
                 if ranked and [uint(row[k], k, 3) for k in ranks] != [paid_rank(n, year) for n in counts]:
                     raise ValueError(f"Paid-work rank mismatch for Pixel {ident} at {tick}")
+                if family_clothing:
+                    observed_garment = tuple(uint(row[k], k, MAX_U64) for k in
+                        ("clothing_issued_tick", "clothing_made", "clothing_received"))
+                    if observed_garment != garments[ident]:
+                        raise ValueError("Garment ownership history mismatch")
                 if kind == "death":
                     if ident < 3:
                         raise ValueError("Founder death")
@@ -201,6 +227,8 @@ def audit(root, through):
                         if ranked and count:
                             archived_ranks[f"{role}:{paid_rank(count, year)}"] += 1
                     del active[ident]
+                    if family_clothing:
+                        del garments[ident]
                 elif kind == "sample":
                     if ident in seen_samples:
                         raise ValueError("Duplicate career sample")

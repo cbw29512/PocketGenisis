@@ -14,4 +14,8 @@ def receipts(folder, prefix):
                 not 1 <= before <= 65535 or after != before-1 or not made or not personal):
             raise ValueError("Invalid garment assembly")
         previous = tick
-        yield tick, actor, made, personal
+        recipient = uint(row.get("recipient_id", str(actor)), "recipient", U64)
+        received = uint(row.get("recipient_received", str(personal)), "received", U64)
+        if recipient < 3 or not received:
+            raise ValueError("Invalid garment recipient")
+        yield tick, actor, made, personal, recipient, received

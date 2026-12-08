@@ -2,7 +2,7 @@
 #include "cordage_runtime.hpp"
 #include "thermal_context.hpp"
 namespace genesis::clothing::runtime {
-struct Receipt {std::uint64_t tick{},actor{},community{},made{},personal{};unsigned tile{},stone_before{},stone_after{};};
+struct Receipt {std::uint64_t tick{},actor{},community{},made{},personal{},recipient{},received{};unsigned tile{},stone_before{},stone_after{};};
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;
 inline void* context=nullptr;
@@ -21,17 +21,56 @@ inline bool eligible(const World& w,const discovery::State& knowledge,const Citi
     return founder_policy::may_work(worker,w.tick)&&discovery::available(worker)&&!is_ill(worker)&&
         !discovery::is_researcher(knowledge,worker.id)&&land_walkable(w,worker.x,worker.y)&&
         !discovery::inside_sanctuary(worker,sanctuary)&&
-        !condition(worker.garment,w.tick,ticks_per_year)&&worker.garment.made!=UINT64_MAX&&
+        worker.garment.made!=UINT64_MAX&&
         discovery::actor_knows(knowledge,worker,discovery::clothing)&&
         discovery::actor_knows(knowledge,worker,discovery::sewing)&&
         technology_effects::retained(knowledge,worker,discovery::clothing).level&&
-        technology_effects::retained(knowledge,worker,discovery::sewing).level&&thermal::at(w,worker).cold;
+        technology_effects::retained(knowledge,worker,discovery::sewing).level;
 }
+inline bool needs(const World& w,const Citizen& c,const founder_policy::Sanctuary* sanctuary) noexcept {
+    return c.id>=3&&c.health&&c.birth_tick<=w.tick&&c.garment.received!=UINT64_MAX&&
+        !condition(c.garment,w.tick,ticks_per_year)&&
+        !discovery::inside_sanctuary(c,sanctuary)&&thermal::at(w,c).cold;
+}
+inline bool family(const World& w,const Citizen& worker,const Citizen& child) noexcept {
+    return life_stage(child,w.tick)<LifeStage::adult&&
+        (child.parent1==worker.id||child.parent2==worker.id||child.guardian_id==worker.id);
+}
+// Build one bounded request index only when a qualified worker actually
+// has assembly inputs. Stable IDs survive ordinary population compaction.
+struct Requests {
+    std::array<std::uint64_t,live_capacity> recipient{};
+    bool ready{};
+    void build(const World& w,const founder_policy::Sanctuary* sanctuary) noexcept {
+        if(ready)return;
+        ready=true;
+        for(std::size_t i=0;i<w.descendant_count;++i){
+            const auto& child=w.descendants[i];
+            if(life_stage(child,w.tick)>=LifeStage::adult||!needs(w,child,sanctuary))continue;
+            for(auto id:{child.parent1,child.parent2,child.guardian_id}){
+                const auto slot=live_slot(w,id);
+                if(slot<2||slot>=live_capacity||recipient[slot])continue;
+                const auto& parent=w.descendants[slot-2];
+                if(parent.health&&parent.x==child.x&&parent.y==child.y)
+                    recipient[slot]=child.id;
+            }
+        }
+    }
+};
 inline bool reserve(const hides::Store& s,const World& w,const discovery::State& k,const Citizen& c,
-        const founder_policy::Sanctuary* sanctuary,std::uint64_t& reserved) noexcept {
+        const founder_policy::Sanctuary* sanctuary,Requests& requests,
+        std::uint64_t& reserved,std::uint64_t& recipient) noexcept {
     if(reserved||!eligible(w,k,c,sanctuary))return false;
     const auto tile=unsigned(c.y)*width+c.x;
     if(!plan(s,tile,w.tiles[tile].stone).ready)return false;
+    requests.build(w,sanctuary);
+    const auto slot=live_slot(w,c.id);
+    if(slot>=live_capacity)return false;
+    const auto* child=live_citizen(w,requests.recipient[slot]);
+    if(child&&family(w,c,*child)&&child->x==c.x&&child->y==c.y&&needs(w,*child,sanctuary))
+        recipient=child->id;
+    else if(needs(w,c,sanctuary))recipient=c.id;
+    else return false;
     reserved=c.id;return true;
 }
 template<class Lots> inline void take(Lots& lots,std::uint16_t& count,unsigned at) noexcept {
@@ -40,8 +79,13 @@ template<class Lots> inline void take(Lots& lots,std::uint16_t& count,unsigned a
     lots[--count]={};
 }
 inline bool commit(hides::Store& s,World& w,const discovery::State& k,Citizen& c,
-        const founder_policy::Sanctuary* sanctuary) noexcept {
+        const founder_policy::Sanctuary* sanctuary,std::uint64_t recipient) noexcept {
     if(!w.tick||!eligible(w,k,c,sanctuary)||!hides::valid(s,w.tick))return false;
+    const auto slot=live_slot(w,recipient);
+    if(slot<2||slot>=live_capacity)return false;
+    auto& wearer=w.descendants[slot-2];
+    if(wearer.x!=c.x||wearer.y!=c.y||!needs(w,wearer,sanctuary)||
+       (wearer.id!=c.id&&!family(w,c,wearer)))return false;
     const auto tile=unsigned(c.y)*width+c.x;
     auto& stone=w.tiles[tile].stone;
     const auto p=plan(s,tile,stone);
@@ -54,8 +98,10 @@ inline bool commit(hides::Store& s,World& w,const discovery::State& k,Citizen& c
         take(s.prepared,s.prepared_count,p.hide);
         take(s.bindings.lots,s.bindings.count,p.binding);
         --stone;++s.bindings.consumed;++s.garments_made;
-        c.garment.issued=w.tick;++c.garment.made;c.action=Action::process_material;
-        sink(context,{w.tick,c.id,known.community,s.garments_made,c.garment.made,tile,before,stone});
+        ++c.garment.made;wearer.garment.issued=w.tick;++wearer.garment.received;
+        c.action=Action::process_material;
+        sink(context,{w.tick,c.id,known.community,s.garments_made,c.garment.made,
+            wearer.id,wearer.garment.received,tile,before,stone});
         return true;
     });
 }

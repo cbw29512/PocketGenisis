@@ -170,7 +170,7 @@ def audit(root, through):
         raise ValueError("Unsupported cordage work policy")
     cordage_previous = dict.fromkeys(CORDAGE_FIELDS, 0)
     clothing = info.get("clothing_work_version")
-    if clothing not in (None, "1") or bool(clothing) != (cordage_version == "2"):
+    if clothing not in (None, "1", "2") or bool(clothing) != (cordage_version == "2"):
         raise ValueError("Unsupported clothing policy")
     if clothing:
         material_previous["garments_made"] = 0
