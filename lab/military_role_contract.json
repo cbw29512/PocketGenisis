@@ -179,5 +179,85 @@
       "rank_system": "regulated_service",
       "labor": "exclusive_duty_allocation"
     }
-  ]
+  ],
+  "equipment_policy": {
+    "status": "planned",
+    "scope": "Abstract simulation capability classes only; no physical fabrication specifications, recipes, quantities or weapon performance parameters.",
+    "admission": [
+      "qualified_local_production_or_verified_delivered_asset",
+      "conserved_abstract_inputs",
+      "paid_manufacturing_labor",
+      "unique_operational_asset",
+      "qualified_operator",
+      "actual_supply_and_maintenance"
+    ],
+    "calibration_status": "unmeasured",
+    "profiles": [
+      {
+        "id": "primitive_equipment",
+        "label": "Primitive service equipment (including spears)",
+        "requires": [
+          "military_equipment"
+        ],
+        "asset": "usable_equipment"
+      },
+      {
+        "id": "metal_equipment",
+        "label": "Metal service equipment (including swords)",
+        "requires": [
+          "military_equipment",
+          "metal_workshops"
+        ],
+        "asset": "usable_equipment"
+      },
+      {
+        "id": "protective_equipment",
+        "label": "Protective equipment",
+        "requires": [
+          "protective_armor"
+        ],
+        "asset": "usable_armor"
+      },
+      {
+        "id": "advanced_protective_equipment",
+        "label": "Advanced protective equipment",
+        "requires": [
+          "metal_armor"
+        ],
+        "asset": "usable_armor"
+      },
+      {
+        "id": "industrial_equipment",
+        "label": "Industrial service equipment (including rifles)",
+        "requires": [
+          "industrial_military_equipment"
+        ],
+        "asset": "usable_industrial_equipment"
+      },
+      {
+        "id": "mounted_equipment",
+        "label": "Mounted service",
+        "requires": [
+          "mounted_service"
+        ],
+        "asset": "suitable_trained_mount"
+      },
+      {
+        "id": "specialist_equipment",
+        "label": "Specialist service equipment",
+        "requires": [
+          "crew_served_service"
+        ],
+        "asset": "usable_specialist_equipment"
+      },
+      {
+        "id": "mechanized_equipment",
+        "label": "Mechanized service",
+        "requires": [
+          "mechanized_service"
+        ],
+        "asset": "usable_vehicle"
+      }
+    ]
+  }
 }
