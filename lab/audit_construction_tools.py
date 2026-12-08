@@ -54,7 +54,10 @@ class ConstructionToolAudit:
                 new_durability != expected or after > site["required"]):
             raise ValueError("Invalid construction tool benefit or cost")
         site.update(work=after, remaining=expected, last=tick)
-        self.totals.update(actions=1, work=delta, stone=debit, assisted=int(delta==2))
+        self.totals.update(actions=1, work=delta, stone=debit, assisted=int(delta==2),
+                           manual_actions_replaced=int(delta == 2), tool_setup_actions=debit,
+                           net_labor_saved=delta - 1)
+        site["actions"] += 1
 
     def event(self, row, tick):
         action = row["event_kind"]
@@ -72,7 +75,7 @@ class ConstructionToolAudit:
             self.ids.add(ident)
             self.sites[tile] = dict(identity=ident, required=required, builder=builder,
                                     stage="building", work=0, remaining=0, crafted=0,
-                                    assisted=0, last=tick)
+                                    assisted=0, actions=0, last=tick)
             return
         if not site or ident != site["identity"] or required != site["required"] or work != site["work"]:
             raise ValueError("Construction lifecycle lacks matching work receipts")
@@ -104,7 +107,13 @@ class ConstructionToolAudit:
             "stage": row["stage"],
             "builder": uint(row["builder_id"], "builder", U64) if row["builder_id"] else 0,
         }
-        if observed != site or observed["crafted"]*8-observed["assisted"] != observed["remaining"]:
+        # Independent net labor reconciliation: one manual action per
+        # progress unit; each assisted action replaces one manual action,
+        # and every crafted tool adds one actual setup action.
+        if (observed["assisted"] * 2 > observed["work"] or
+                site["actions"] != observed["work"] - observed["assisted"] + observed["crafted"] or
+                observed != {key: value for key, value in site.items() if key != "actions"} or
+                observed["crafted"]*8-observed["assisted"] != observed["remaining"]):
             raise ValueError("Construction receipts do not reconcile to physical tool snapshot")
 
     def segment(self, folder, prefix, start, end):

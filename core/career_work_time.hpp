@@ -81,6 +81,12 @@ inline bool displace(Book& b,unsigned role) noexcept {
 inline bool displace_on_closure(Book& b,unsigned role,Opportunity state) noexcept {
     return state==Opportunity::permanently_closed&&displace(b,role);
 }
+// Superseding technologies use the same occupation mutation as ruin,
+// but only after their owner proves that the old labor is fully replaced.
+inline bool displace_on_replacement(Book& b,unsigned role,const ReplacementEvidence& e) noexcept {
+    return confirms_replacement_closure(e)&&
+        displace_on_closure(b,role,Opportunity::permanently_closed);
+}
 inline bool retire(Book& b,unsigned role,std::uint64_t tick,std::uint64_t site) noexcept {
     if(b.retired_since||b.support_site||!site||site>=tick||tick<b.last_tick||!displace(b,role))return false;
     b.retired_since=tick;b.support_site=site;return true;

@@ -34,6 +34,12 @@ template<class S> inline bool local_valid(const S& s,const World& w,
            site.tile>=w.tiles.size()||site.owner>=2||site.work>work||
            site.started>w.tick||site.finished>w.tick||site.last_work>w.tick||
            !construction::tools::valid(site.implement))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Site-owned tool counters cover exactly this physical project's
+        // work. No invented labor reduction may survive a checkpoint.
+        if(!construction::tools::labor(site.work,site.implement.crafted,
+                                      site.implement.assisted).valid)return false;
+#endif
         if(site.stage==construction::Stage::building){++active;if(site.work>=work)return false;}
         if(site.builder&&(!founder_policy::is_mortal(site.builder)||
            site.stage!=construction::Stage::building||!live_citizen(w,site.builder)))return false;

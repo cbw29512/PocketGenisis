@@ -16,6 +16,19 @@ inline bool valid(const Tool& t) noexcept {
            t.crafted*durability>=t.assisted&&
            t.crafted*durability-t.assisted==t.remaining;
 }
+// Reconcile actual task labor against the existing one-unit manual
+// primitive. A craft is a paid action, so gross assistance alone cannot
+// be reported as labor savings. No new inventory or persisted counter.
+struct Labor {
+    bool valid{};
+    std::uint64_t manual_actions{},paid_actions{},saved{},extra{};
+};
+inline constexpr Labor labor(std::uint64_t progress,std::uint64_t crafted,
+                              std::uint64_t assisted) noexcept {
+    if(assisted>progress/2||crafted>UINT64_MAX-(progress-assisted))return {};
+    const auto paid=progress-assisted+crafted;
+    return {true,progress,paid,progress>paid?progress-paid:0,paid>progress?paid-progress:0};
+}
 // Shared finite implement operations for construction and material work.
 inline bool craft(std::uint8_t& remaining,std::uint64_t& crafted,std::uint16_t& stone) noexcept {
     if(remaining||!stone||crafted>=UINT64_MAX/durability)return false;

@@ -40,7 +40,11 @@ int main(){
                         career::Opportunity::operational})
             check(!career::work_time::displace_on_closure(career,7,state)&&career.occupation==7&&
                   career.ticks[3]==2,"temporary technology loss preserves career and experience");
-        check(career::work_time::displace_on_closure(career,7,career::Opportunity::permanently_closed)&&!career.occupation&&
+        check(!career::work_time::displace_on_replacement(career,7,
+              {career::Opportunity::operational,2,1,1,true})&&career.occupation==7,
+              "partial replacement preserves needed profession");
+        check(career::work_time::displace_on_replacement(career,7,
+              {career::Opportunity::operational,2,0,2,true})&&!career.occupation&&
               career.ticks[3]==2&&career::work_time::valid(career,c.id,c.birth_tick,0,ticks_per_year,w->tick),
               "confirmed closure preserves earned work");
         check(career::work_time::credit(career,4,w->tick+1)&&career.occupation==4&&

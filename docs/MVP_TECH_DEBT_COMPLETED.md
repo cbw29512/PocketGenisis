@@ -104,6 +104,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D03.l-opportunity | D03 | Connect the existing opportunity classifier to actual physical site appointment/transfer and permanent closure; replay primary shelter displacement without erasing unrelated supplemental careers. Actual replacement technology deployment remains a linked D09 dependency | This revision; qualification pending |
 
+| D03.m-replacement | D03/D09 | Reconcile actual construction labor substitution net of paid tool creation from existing site-owned stock and work receipts; add the shared full-replacement displacement guard and prevent temporary unavailability from erasing careers. Whole-occupation superseding deployment remains an explicit D09 producer dependency | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

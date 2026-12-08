@@ -25,6 +25,11 @@ inline bool open_for_entry(const Slot& s) noexcept {
     return s.available&&s.technology==Opportunity::operational;
 }
 inline bool role_survives(const Slot& s) noexcept {
+    // Preserve an established career if its operating technology is
+    // temporarily unavailable. Legacy owners use operational + unavailable
+    // to report a confirmed facility closure.
+    if(s.technology==Opportunity::temporarily_blocked||
+       s.technology==Opportunity::not_established)return true;
     return s.available&&s.technology!=Opportunity::permanently_closed;
 }
 struct Entry {

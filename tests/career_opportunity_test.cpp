@@ -31,8 +31,20 @@ int main(){
         check(!apply(worker),"new technology cannot drain essential old work");
         check(apply(applicant)&&applicant.role_id==2,"actual operational vacancy opens");
         tech.temporarily_blocked=true;slots[1].technology=c::opportunity(tech);
+        slots[1].available=false; // Operating outage is not permanent closure.
         check(!e::leave(slots,applicant,3,101,e::ExitReason::displacement,true,false,reserve),
               "outage does not erase a career");
+        using O=c::Opportunity;
+        check(!c::confirms_replacement_closure({O::operational,4,2,2,true}),
+              "partial labor replacement must retain required occupation");
+        check(!c::confirms_replacement_closure({O::operational,4,0,3,true}),
+              "insufficient actual replacement capacity");
+        check(!c::confirms_replacement_closure({O::temporarily_blocked,4,0,4,true}),
+              "replacement outage cannot close the old role");
+        check(!c::confirms_replacement_closure({O::operational,4,0,4,false}),
+              "temporary substitution is not permanent");
+        check(c::confirms_replacement_closure({O::operational,4,0,4,true}),
+              "complete proven replacement can release obsolete work");
         tech.closure_confirmed=true;slots[1].technology=c::opportunity(tech);
         check(e::leave(slots,applicant,3,102,e::ExitReason::displacement,true,false,reserve),
               "confirmed permanent closure releases job");

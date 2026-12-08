@@ -38,7 +38,9 @@ class ConstructionToolAuditTest(unittest.TestCase):
             write("building-counts", ("tick", "site_count"), [(0, 0), (7, 2)])
             replay = ConstructionToolAudit()
             replay.segment(folder, "seed-1", 0, 7)
-            self.assertEqual(replay.totals, {"actions": 10, "work": 10, "stone": 2, "assisted": 2})
+            self.assertEqual(replay.totals, {"actions": 10, "work": 10, "stone": 2, "assisted": 2,
+                                             "manual_actions_replaced": 2, "tool_setup_actions": 2,
+                                             "net_labor_saved": 0})
             forged = list(work)
             row = list(forged[6])
             row[10] = row[9]  # Free craft stone.
