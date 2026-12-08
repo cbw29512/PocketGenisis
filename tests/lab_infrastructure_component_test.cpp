@@ -38,6 +38,30 @@ static void check_expansion(){
     check(reserve.target+extra.target==12,"overlap does not duplicate demand");
     second.stage=construction::Stage::building;
     check(!storage::valid_sites(reserve,sites),"unfinished store cannot own historical food");
+    // Existing paid construction covers shared demand for planning only.
+    check(!construction::additional_store_needed(*w,sites,width+2,2),
+          "funded stores prevent duplicate expansion");
+    w->descendant_count=1;
+    auto& resident=w->descendants[0];resident.x=8;resident.y=1;
+    const auto third=construction::store_slot(2);
+    check(construction::additional_store_needed(*w,sites,width+8,2),
+          "unserved third locality permits expansion");
+    sites.sites[third].stage=construction::Stage::complete;
+    sites.sites[third].tile=width+8;
+    const auto targets=construction::store_targets(*w,sites);
+    check(targets[2]==storage::rules::coverage&&targets[1]==0,
+          "completed third site supplies only its own demand");
+    // Shared coverage overflows one store into another without inventing
+    // capacity or duplicating demand; all four stores can be addressed.
+    second.stage=construction::Stage::complete;
+    w->descendant_count=12;
+    for(unsigned i=0;i<12;++i){w->descendants[i].x=2;w->descendants[i].y=1;}
+    auto& fourth=sites.sites[construction::store_slot(3)];
+    fourth.stage=construction::Stage::complete;fourth.tile=width+9;
+    const auto overlap=construction::store_targets(*w,sites);
+    check(overlap[0]+overlap[1]==14*storage::rules::coverage&&
+          overlap[0]<=storage::capacity&&overlap[1]<=storage::capacity&&
+          !overlap[2]&&!overlap[3],"shared demand rerouted within real capacities");
 }
 static void check_paid_expansion(){
     auto state=std::make_unique<integrated::State>();

@@ -126,26 +126,7 @@ inline void refresh_goal_at(const World& w,const construction::Site& site,LocalS
 inline void refresh_goal(const World& w,const construction::State& sites,State& s) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(w.tick%goal::survey_interval==0){
-        // Exclusive consumers first, then shared consumers in stable order.
-        // Each resident supplies only one coverage entitlement.
-        std::array<unsigned,construction::store_count> targets{};
-        const auto assign=[&](const Citizen& c,bool shared) noexcept {
-            if(!c.health)return;
-            unsigned choices=0;
-            for(unsigned i=0;i<construction::store_count;++i)
-                choices+=reachable_at(w,sites.sites[construction::store_slot(i)],c);
-            if(!choices||(choices>1)!=shared)return;
-            unsigned remaining=rules::coverage;
-            for(unsigned i=0;i<construction::store_count&&remaining;++i){
-                if(!reachable_at(w,sites.sites[construction::store_slot(i)],c))continue;
-                const auto n=std::min(remaining,capacity-targets[i]);
-                targets[i]+=n;remaining-=n;
-            }
-        };
-        for(bool shared:{false,true}){
-            for(const auto& c:w.founders)assign(c,shared);
-            for(std::size_t i=0;i<w.descendant_count;++i)assign(w.descendants[i],shared);
-        }
+        const auto targets=construction::store_targets(w,sites);
         for(unsigned i=0;i<construction::store_count;++i)local_state(s,i).target=targets[i];
     }
     for(unsigned i=0;i<construction::store_count;++i){

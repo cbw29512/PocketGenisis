@@ -53,6 +53,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.s | D01 | First additional physical food store: actual construction admission, independent local reserve, unique resident coverage allocation, exclusive paid work and manager, versioned persistence, aggregate statistics and per-site expiry tracking | ccccf91; unified compile and golden horizon passed; controlled paid construction and codec fixture wired into unified CI in successor, qualification pending |
  
 | D01.t | D01 | Connect the existing council and barter work paths to the actual staffed receiving store, preserve qualified council incumbent, remove hard-coded second-store observer index; repair sparse-research fixture compile regression | This revision; qualification pending |
+ 
+| D01.u | D01 | Replace two-store special-case admission with shared bounded maximum-flow demand allocation across four physical stores; count funded projects only for planning; persist existing independent inventories and reject duplicate coverage | This revision; qualification pending |
 
 ## Fully closed top-level blockers
 

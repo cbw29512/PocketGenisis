@@ -61,7 +61,9 @@ inline constexpr unsigned extra_fields=3;
 inline constexpr unsigned extra_fields=0;
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned extra_stores=1;
+// Reuse the existing bounded field expansion catalog for this phase.
+// Each slot is independently admitted by actual demand; no free buildings.
+inline constexpr unsigned extra_stores=extra_fields;
 #else
 inline constexpr unsigned extra_stores=0;
 #endif
@@ -191,20 +193,76 @@ inline bool store_endpoint(const World& w,unsigned tile) noexcept {
 inline bool store_near(const Citizen& c,unsigned tile) noexcept {
     return std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width))<=1;
 }
-// Admit new physical capacity only for uncovered or overflowing local demand.
-inline bool additional_store_needed(const World& w,const State& s,unsigned tile) noexcept {
-    const auto& first=s.sites[store];
-    if(first.stage!=Stage::complete||!store_endpoint(w,first.tile)||
-       !store_endpoint(w,tile))return false;
-    unsigned covered=0,overlap=0,uncovered=0;
+// A bounded bipartite flow: aggregate residents by reachable store mask,
+// then allocate coverage against independent capacities. Residual edges
+// permit reassignment when a later group has fewer accessible choices.
+// No resident is counted twice; no heap scratch or RNG is used.
+inline std::array<unsigned,store_count> store_targets(const World& w,const State& s,
+        bool planning=false,unsigned prospective=store_count,unsigned tile=0) noexcept {
+    static_assert(store_count<=8,"bounded demand mask");
+    constexpr unsigned masks=1u<<store_count;
+    constexpr unsigned source=0,first_store=masks,sink=masks+store_count,nodes=sink+1;
+    std::array<unsigned,store_count> positions{};
+    std::array<bool,store_count> enabled{};
+    for(unsigned i=0;i<store_count;++i){
+        const auto& site=s.sites[store_slot(i)];
+        positions[i]=i==prospective?tile:site.tile;
+        enabled[i]=(i==prospective||site.stage==Stage::complete||
+                    (planning&&site.stage==Stage::building))&&store_endpoint(w,positions[i]);
+    }
+    std::array<unsigned,masks> demand{};
     const auto count=[&](const Citizen& c) noexcept {
         if(!c.health||c.x>=width||c.y>=height||!store_endpoint(w,location(c)))return;
-        const bool old=store_near(c,first.tile),next=store_near(c,tile);
-        covered+=old;overlap+=old&&next;uncovered+=next&&!old;
+        unsigned mask=0;
+        for(unsigned i=0;i<store_count;++i)
+            if(enabled[i]&&store_near(c,positions[i]))mask|=1u<<i;
+        // Demand beyond the sum of every capacity cannot improve flow.
+        constexpr auto cap=store_count*storage::rules::capacity;
+        if(mask)demand[mask]=std::min(cap,demand[mask]+storage::rules::coverage);
     };
     for(const auto& c:w.founders)count(c);
     for(std::size_t i=0;i<w.descendant_count;++i)count(w.descendants[i]);
-    return uncovered||(overlap&&covered*storage::rules::coverage>storage::rules::capacity);
+    std::array<std::array<unsigned,nodes>,nodes> remaining{};
+    for(unsigned m=1;m<masks;++m){
+        remaining[source][m]=demand[m];
+        for(unsigned i=0;i<store_count;++i)
+            if(m&(1u<<i))remaining[m][first_store+i]=storage::rules::capacity;
+    }
+    for(unsigned i=0;i<store_count;++i)
+        if(enabled[i])remaining[first_store+i][sink]=storage::rules::capacity;
+    for(;;){
+        std::array<unsigned,nodes> parent{},queue{};
+        parent.fill(nodes);parent[source]=source;queue[0]=source;
+        unsigned read=0,write=1;
+        while(read<write&&parent[sink]==nodes){
+            const auto from=queue[read++];
+            for(unsigned to=0;to<nodes;++to)
+                if(remaining[from][to]&&parent[to]==nodes){
+                    parent[to]=from;queue[write++]=to;
+                    if(to==sink)break;
+                }
+        }
+        if(parent[sink]==nodes)break;
+        unsigned units=storage::rules::capacity;
+        for(unsigned v=sink;v!=source;v=parent[v])units=std::min(units,remaining[parent[v]][v]);
+        for(unsigned v=sink;v!=source;v=parent[v]){
+            remaining[parent[v]][v]-=units;remaining[v][parent[v]]+=units;
+        }
+    }
+    std::array<unsigned,store_count> targets{};
+    for(unsigned i=0;i<store_count;++i)targets[i]=remaining[sink][first_store+i];
+    return targets;
+}
+inline bool additional_store_needed(const World& w,const State& s,unsigned tile,
+                                   unsigned index=1) noexcept {
+    const auto& first=s.sites[store];
+    if(index==0||index>=store_count||first.stage!=Stage::complete||
+       !store_endpoint(w,first.tile)||!store_endpoint(w,tile))return false;
+    const auto before=store_targets(w,s,true);
+    const auto after=store_targets(w,s,true,index,tile);
+    unsigned a=0,b=0;
+    for(unsigned i=0;i<store_count;++i){a+=before[i];b+=after[i];}
+    return b>a;
 }
 #endif
 // Shared physical demand conditions: both new construction and resumption
@@ -220,7 +278,11 @@ inline bool site_needed_at(const World& w,const State& s,unsigned k,const Citize
         if(stage!=Stage::empty&&stage!=Stage::abandoned)return false;
         const auto& bp=blueprints[store];
         if(stage==Stage::empty&&(occupied(s,tile)||stock.wood<bp.wood||stock.stone<bp.stone))return false;
-        if(!additional_store_needed(w,s,tile))return false;
+        // Do not resurvey identical vacant slots for the same worker.
+        if(stage==Stage::empty)
+            for(unsigned i=1;i<store_index(k);++i)
+                if(s.sites[store_slot(i)].stage==Stage::empty)return false;
+        if(!additional_store_needed(w,s,tile,store_index(k)))return false;
     }
 #endif
     if(k>=kind_count&&kind_at(k)==hut&&(!housing_demand(w,s)||stock.food<12||stock.water<12||
