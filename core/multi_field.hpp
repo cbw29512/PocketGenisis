@@ -18,7 +18,7 @@
 
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned scheduling_version=1;
+inline constexpr unsigned scheduling_version=2;
 #endif
 struct State {
     std::array<agriculture::State,construction::field_count> crops{};
@@ -77,6 +77,7 @@ struct Work {
     mutable std::array<bool,construction::field_count> field_council{};
 #endif
     bool productive(const World& w,Citizen& c) const noexcept {
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
         if(storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)) return true;
         if(discovery::economy_paused(research,&w,sanctuary)||construction::active(sites)>=0) {
 #ifdef PG_IRRIGATION_PROBE
@@ -85,6 +86,7 @@ struct Work {
             return false;
 #endif
         }
+#endif
 #ifdef PG_IRRIGATION_PROBE
         if(farm_planning::seek(w,research,sites,c)) return true;
 #endif

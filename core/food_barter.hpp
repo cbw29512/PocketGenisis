@@ -29,7 +29,8 @@ inline Receipt plan(const World& w,const discovery::State& knowledge,
     const auto* partner=live_citizen(w,storekeeper);
     const auto& field=sites.sites[slot];const auto& store=sites.sites[construction::store];
     if(!partner||!founder_policy::may_work(*partner,w.tick)||!discovery::available(*partner)||
-       partner->career_time.last_tick==w.tick||
+       partner->career_time.last_tick==w.tick||project_labor::blocked(w,partner->id)||
+       discovery::is_researcher(knowledge,partner->id)||
        !discovery::actor_knows(knowledge,*partner,discovery::food_storage)||
        field.stage!=construction::Stage::complete||store.stage!=construction::Stage::complete||
        field.tile>=w.tiles.size()||store.tile>=w.tiles.size()||

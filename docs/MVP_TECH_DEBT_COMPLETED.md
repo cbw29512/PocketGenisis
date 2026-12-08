@@ -32,6 +32,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D01.f | D01 | Distinct field reservations, independent herd/fertilizer/material commits, stock rechecks and no cross-owner store reservation theft | This revision; exact-head qualification pending |
 
+| D01.g | D01 | Remove unified global project/economy veto; reserve actual worker actions and exclude same-tick project participants from other work | This revision; exact-head qualification pending |
+
 ## Fully closed top-level blockers
 
 None yet. Active wiring blockers: 10. Release gate: 1. Do not count a retired slice as a closed top-level blocker. When a blocker is fully verified, move its original ID, closure revision, exit evidence and any remaining release-only dependency here. The final condition is an empty active register and a verified D11 closure.
