@@ -13,6 +13,39 @@ template<class F>static void rejects(F f,const char* why){
     throw std::runtime_error(why);
 }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+static void check_reserve_access(){
+    auto w=std::make_unique<World>();
+    construction::State sites{};
+    storage::State reserve{};
+    auto& site=sites.sites[construction::store];
+    site.stage=construction::Stage::complete;site.tile=width+1;
+    w->surface_rules=physical_surface_rules_id;
+    Citizen provider{},recipient{};
+    provider.id=3;provider.x=1;provider.y=1;
+    recipient.id=4;recipient.x=2;recipient.y=1;
+    recipient.hunger=20;recipient.action=Action::idle;
+    w->tiles[site.tile].surface=Surface::land;
+    w->tiles[width+2].surface=Surface::river;
+    reserve.balance=1;reserve.deposited=1;
+    check(storage::batches::add(reserve.lots,100),"reserve fixture lot");
+    const storage::ReserveFood policy{sites,reserve};
+    check(!policy(*w,recipient,provider)&&reserve.balance==1,
+          "water endpoint received reserve food");
+    w->tiles[width+2].surface=Surface::land;
+    founder_policy::Sanctuary sanctuary{};
+    sanctuary.x=2;sanctuary.y=1;sanctuary.columns=1;sanctuary.rows=1;
+    w->movement_sanctuary=&sanctuary;
+    check(!policy(*w,recipient,provider)&&reserve.balance==1,
+          "Eden endpoint received communal reserve food");
+    w->movement_sanctuary=nullptr;
+    w->tiles[site.tile].surface=Surface::river;
+    check(!policy(*w,recipient,provider)&&storage::allow_portable_food(*w,provider,policy),
+          "inaccessible reserve suppressed local gathering");
+    w->tiles[site.tile].surface=Surface::land;
+    check(policy(*w,recipient,provider)&&reserve.balance==0&&
+          reserve.withdrawn==1&&reserve.assisted==1&&storage::valid(reserve),
+          "accessible assisted meal did not reconcile");
+}
 static void check_cargo_drop_batch(){
     auto w=std::make_unique<World>();
     w->tick=10;
@@ -41,6 +74,7 @@ int main(){
     try{
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         check_cargo_drop_batch();
+        check_reserve_access();
 #endif
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(41),"economy fixture founding rejected");

@@ -34,6 +34,15 @@ int main(){
         storage::refresh_goal(*w,sites,reserve);
         check(reserve.target==12&&reserve.refilling,"target follows local demand");
         check(storage::goal::target(*w,sites,8)==8,"physical capacity limits goal");
+        check(storage::goal::required(*w,sites)==12,"uncapped local demand");
+        w->descendant_count=10;
+        for(unsigned i=0;i<10;++i){
+            auto& resident=w->descendants[i];
+            resident.x=10;resident.y=10;resident.health=100;
+        }
+        check(storage::goal::required(*w,sites)==72&&
+              storage::goal::target(*w,sites,storage::capacity)==storage::capacity,
+              "over-capacity demand remains visible without granting stock");
         std::cout<<"PASS: local reserve target, work release, consumption, refill and conservation\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}

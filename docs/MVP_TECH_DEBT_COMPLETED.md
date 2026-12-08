@@ -43,6 +43,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.n | D01 | Versioned mandatory death-drop evidence, exact archive location/individual load reconciliation, local burden and loss deltas, and aggregate cargo snapshot checks | This revision; exact-head qualification pending |
 
 | D01.o | D01 | Atomic preflight of bounded fertilizer death-drop batches, including combined same-tile burden; component regression covers missing second death, valid shared tile and repeat reconciliation | This revision; qualification pending |
+ 
+| D01.p | D01 | Uncapped local reserve demand separated from physical refill capacity; shared land/Eden admission for reserve work, meals and gathering; regression fixtures cover excess demand and inaccessible endpoints | This revision; qualification pending |
 
 ## Fully closed top-level blockers
 

@@ -1,5 +1,8 @@
 #pragma once
 #include "construction_work.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "farm_distribution.hpp"
+#endif
 #ifdef PG_FOOD_BATCH_PROBE
 #include "food_batch_ledger.hpp"
 #endif
@@ -51,6 +54,18 @@ inline bool nearby(const construction::State& sites,const Citizen& c) noexcept {
     const auto& b=sites.sites[construction::store];
     return b.stage==construction::Stage::complete&&
         std::abs(int(c.x)-int(b.tile%width))+std::abs(int(c.y)-int(b.tile/width))<=1;
+}
+// Shared physical admission for reserve work, meals and gathering policy.
+// Retain the geometric helper for existing legacy consumers.
+inline bool reachable(const World& w,const construction::State& sites,const Citizen& c) noexcept {
+    if(!nearby(sites,c))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    return c.x<width&&c.y<height&&
+        farm_distribution::accessible(w,construction::location(c))&&
+        farm_distribution::accessible(w,sites.sites[construction::store].tile);
+#else
+    (void)w;return true;
+#endif
 }
 #ifdef PG_RESERVE_GOAL_PROBE
 inline void refresh_goal(const World& w,const construction::State& sites,State& s) noexcept {

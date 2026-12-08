@@ -15,20 +15,16 @@ namespace genesis::storage {
 #endif
 inline bool can_deposit(const World& w,const construction::State& sites,const State& s,const Citizen& c) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    const auto tile=sites.sites[construction::store].tile;
-    if(!land_walkable(w,c.x,c.y)||tile>=w.tiles.size()||
-       !land_walkable(w,tile%width,tile/width)||s.deposited==UINT64_MAX||
-       (w.movement_sanctuary&&(founder_policy::contains(*w.movement_sanctuary,c.x,c.y)||
-        founder_policy::contains(*w.movement_sanctuary,tile%width,tile/width))))return false;
+    if(s.deposited==UINT64_MAX)return false;
 #endif
     return
 #ifdef PG_RESERVE_GOAL_PROBE
         s.refilling&&s.balance+pending(s)<s.target&&
 #endif
 #ifdef PG_D1000_RESEARCH_PROBE
-        founder_policy::may_work(c,w.tick)&&discovery::available(c)&&nearby(sites,c)&&s.balance+pending(s)<capacity&&
+        founder_policy::may_work(c,w.tick)&&discovery::available(c)&&reachable(w,sites,c)&&s.balance+pending(s)<capacity&&
 #else
-        c.id>=1&&c.id<=2&&discovery::available(c)&&nearby(sites,c)&&s.balance+pending(s)<capacity&&
+        c.id>=1&&c.id<=2&&discovery::available(c)&&reachable(w,sites,c)&&s.balance+pending(s)<capacity&&
 #endif
         w.tiles[construction::location(c)].food>local_surplus;
 }
@@ -51,6 +47,9 @@ inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& 
         (knowledge->known[c.id-1]&discovery::tech_bit(discovery::heat_drying))&&
 #endif
         fire.stage==construction::Stage::complete&&fire.tile<w.tiles.size()&&
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        farm_distribution::accessible(w,fire.tile)&&
+#endif
         std::abs(int(c.x)-int(fire.tile%width))+std::abs(int(c.y)-int(fire.tile/width))<=1&&
         w.tiles[fire.tile].wood&&batches::room_in_time(w.tick,batches::drying_time+batches::dried_life);
 #else
@@ -120,7 +119,13 @@ struct ReserveFood {
         // Shared fallback: caller has already attempted natural food at provider's tile.
         // Caregiver must be local to store and recipient; no remote transfers.
         if(!reserve.balance||recipient.hunger<12||recipient.action!=Action::idle||
-           !nearby(sites,provider)||distance_between(recipient,provider)>1
+           !reachable(w,sites,provider)||distance_between(recipient,provider)>1
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           ||recipient.x>=width||recipient.y>=height||
+           !farm_distribution::accessible(w,construction::location(recipient))||
+           reserve.withdrawn==UINT64_MAX||
+           (recipient.id!=provider.id&&reserve.assisted==UINT64_MAX)
+#endif
 #ifdef PG_STORE_USE_PROBE
            ) return false;
 #elif defined(PG_RESERVE_GOAL_PROBE)
@@ -146,7 +151,7 @@ struct ReserveFood {
 inline bool allow_portable_food(const World& w,const Citizen& c,const ReserveFood& policy) noexcept {
     const auto& s=policy.reserve;
     // Read-only check: expired or unfinished stock is not a meal.
-    return !nearby(policy.sites,c)||!s.lots.count||s.lots.expiry[s.lots.count-1]<=w.tick;
+    return !reachable(w,policy.sites,c)||!s.lots.count||s.lots.expiry[s.lots.count-1]<=w.tick;
 }
 #endif
 struct ReserveWork {
