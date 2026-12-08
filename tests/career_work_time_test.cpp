@@ -43,6 +43,19 @@ int main(){
               career.occupation_since==w->tick+1&&career.ticks[3]==2,
               "actual new work establishes occupation");
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        auto independent=c.career_time;
+        const auto retire_at=w->tick+1;
+        check(career::work_time::retire(independent,7,retire_at,w->tick-1)&&
+              !independent.occupation&&independent.retired_since==retire_at&&
+              !career::work_time::can_credit(independent,7,retire_at+1)&&
+              career::work_time::valid(independent,c.id,c.birth_tick,0,ticks_per_year,retire_at),
+              "retirement preserves history and blocks paid labor");
+        check(career::work_time::resume(independent)&&
+              career::work_time::credit(independent,8,retire_at+1)&&
+              independent.occupation==8&&independent.ticks[3]==2,
+              "support loss permits actual paid occupational re-entry");
+#endif
         auto b=c.career_time;
         b.ticks[0]=UINT64_MAX;
         check(!career::work_time::valid(b,c.id,c.birth_tick,0,ticks_per_year,w->tick),"impossible cumulative time");

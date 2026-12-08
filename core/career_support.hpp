@@ -1,11 +1,11 @@
 #pragma once
 #include "workplace_transfer.hpp"
 namespace genesis::career_support {
-inline constexpr unsigned version=1;
+inline constexpr unsigned version=2;
 struct Receipt {
     std::uint64_t tick{},actor{},site{},retired_since{};
     unsigned role{},balance{},target{},water{},chance{};
-    bool reentry{};
+    bool reentry{},independent{};
 };
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;
@@ -61,6 +61,47 @@ inline bool retire(World& w,const discovery::State& knowledge,const construction
     workplace_responsibility::record(w,sites,source.slot,successor,source.role,career::position::Event::appointed);
     sink(context,{w.tick,c.id,o.site,w.tick,unsigned(source.role),o.balance,o.target,o.water,bps,false});
     p=successor;c.career_time=jobs;helper.career_time=backup;return true;
+}
+// Independent paid professions have no exclusive site vacancy to release.
+// Do not retire an active project owner or a current site incumbent here.
+inline bool review_independent(World& w,const discovery::State& knowledge,
+        const construction::State& sites,const multi_field::State& farms,
+        const storage::State& reserve,const infrastructure::Responsibilities* shelters,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    for(std::size_t i=0;i<w.descendant_count;++i){
+        auto& c=w.descendants[i];auto& b=c.career_time;
+        if(!b.occupation||b.retired_since||!founder_policy::may_work(c,w.tick)||
+           (w.tick-c.birth_tick)%ticks_per_year||
+           multi_field::has_primary(farms,c.id)||construction::project_for(sites,c.id)>=0||
+           discovery::is_researcher(knowledge,c.id)||
+           (sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y)))continue;
+        bool responsible=false;
+        if(shelters)for(const auto& p:*shelters)if(p.manager==c.id){responsible=true;break;}
+        if(responsible)continue;
+        const auto bps=chance(c,w.tick);
+        if(!bps)continue;
+        const auto support=offer(w,knowledge,sites,farms,reserve,c,true);
+        if(!support.site)continue;
+        career::Context ctx{};
+        ctx.current_rank=career::paid_rank(b.ticks[career::work_time::index(b.occupation)],ticks_per_year);
+        ctx.support_available=true;ctx.retirement_chance_bps=bps;
+        ctx.early_withdrawal_eligible=c.health<50;
+        career::ReviewStamp stamp{};
+        unsigned initial_age=0;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        initial_age=c.initial_age_years;
+#endif
+        const auto factor=personality_policy::factor(personality_policy::Intent::change_career,c.personality);
+        if(career::review_with_origin(w.seed,c.id,c.birth_tick,initial_age,w.tick,ticks_per_year,
+              stamp,ctx,55,factor)!=career::Decision::retire)continue;
+        const auto role=b.occupation;
+        auto next=b;
+        if(!sink||!career::work_time::retire(next,role,w.tick,support.site))return false;
+        sink(context,{w.tick,c.id,support.site,w.tick,role,support.balance,support.target,
+                      support.water,bps,false,true});
+        b=next;
+    }
+    return true;
 }
 // Support loss permits re-entry; only subsequent paid work assigns a job.
 inline bool reconcile(World& w,const discovery::State& k,const construction::State& sites,

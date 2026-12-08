@@ -88,6 +88,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D07.a-water | D07 | Connect actual direct freshwater consumption on polluted tiles to existing fictional water-associated strain exposure, retain resistance/paid treatment/shared mortality, record debit/burden and raw draw, bind runtime identity. No new rate coefficient; source-burden replay and carried-water provenance remain open | This revision; qualification pending |
 
+| D03.e-independent | D03 | Connect supported annual retirement for independent paid occupations using the same review and re-entry owners; exclude active project reservations and occupied physical responsibilities; verify actual storekeeper and distinguish independent retirement from workplace succession | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

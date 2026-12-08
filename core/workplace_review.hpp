@@ -10,7 +10,7 @@ using namespace career;
 using workplace_responsibility::Role;
 using workplace_responsibility::Position;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=4;
+inline constexpr unsigned version=5;
 using Place=workplace_transfer::Place;
 #else
 inline constexpr unsigned version=1;

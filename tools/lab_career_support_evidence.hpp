@@ -28,12 +28,12 @@ public:
         for(unsigned i=0;i<count_;++i){
             const auto& r=pending_[i];
             if(r.tick!=tick||r.actor<3||!r.site||r.site>=r.retired_since||r.retired_since>tick||
-               (r.reentry?(r.role||r.balance||r.target||r.water||r.chance):
+               (r.reentry?(r.role||r.balance||r.target||r.water||r.chance||r.independent):
                    (r.retired_since!=tick||!career::work_time::tracked(r.role)||!r.target||
                     r.balance<r.target||r.balance>storage::capacity||!r.water||!r.chance||r.chance>career::scale)))
                 throw std::runtime_error("invalid career support receipt");
             out_<<r.tick<<','<<r.actor<<','<<r.site<<','<<r.retired_since<<','<<r.role<<','
-                <<r.balance<<','<<r.target<<','<<r.water<<','<<r.chance<<','<<(r.reentry?"reentry":"retired")<<'\n';
+                <<r.balance<<','<<r.target<<','<<r.water<<','<<r.chance<<','<<(r.reentry?"reentry":r.independent?"retired-independent":"retired")<<'\n';
         }
         count_=0;
     }

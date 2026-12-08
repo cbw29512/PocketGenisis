@@ -513,7 +513,14 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
         sim.ready_=false;return false;
     }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!career_support::reconcile(s.world,s.knowledge,s.sites,s.farms,s.reserve)){
+    if(!career_support::reconcile(s.world,s.knowledge,s.sites,s.farms,s.reserve)||
+       !career_support::review_independent(s.world,s.knowledge,s.sites,s.farms,s.reserve,
+#ifdef PG_BUILDING_UPKEEP_PROBE
+            &s.upkeep.roles,
+#else
+            nullptr,
+#endif
+            &s.garden.sanctuary)){
         sim.ready_=false;return false;
     }
 #endif
