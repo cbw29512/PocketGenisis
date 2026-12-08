@@ -13,6 +13,12 @@ struct TechnologyModifier {
     BasisPoints benefit{};
     BasisPoints counterweight{};
 };
+// Revised ordinary technology scale for new operational integrations.
+constexpr TechnologyModifier ordinary_level_v2(unsigned level) noexcept {
+    return level<=5?TechnologyModifier{BasisPoints(level*100),BasisPoints(level*50)}:
+                    TechnologyModifier{};
+}
+// Legacy research profiles retain their qualified scale until versioned.
 constexpr TechnologyModifier ordinary_level(unsigned level) noexcept {
     // Invalid levels cannot silently grant additional benefits.
     return level <= 5 ? TechnologyModifier{BasisPoints(level*10), BasisPoints(level*5)}

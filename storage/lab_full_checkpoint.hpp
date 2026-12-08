@@ -114,6 +114,10 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,hydration::moisture_points(hydration::MealSource::freshly_caught_fish));
 #endif
     h=mix(h,width);h=mix(h,height);h=mix(h,descendant_capacity);h=mix(h,history_capacity);
+#ifdef PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
+    h=mix(h,UINT64_C(0x53544f524147454c));
+    h=mix(h,batches::storage_preservation_version);
+#endif
     return h;
 }
 inline bool valid(const Snapshot& snapshot) noexcept {

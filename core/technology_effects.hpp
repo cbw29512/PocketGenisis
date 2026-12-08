@@ -38,10 +38,16 @@ constexpr Exposure signed_exposure(bool eligible,Die die,
     const auto faces=static_cast<unsigned>(die);
     if(!eligible||(faces!=100&&faces!=1000)||baseline<0||
        baseline>probability::full)return {};
+    const auto quantum=static_cast<probability::BasisPoints>(probability::full/faces);
+    const auto baseline_faces=static_cast<std::uint32_t>(baseline/quantum);
+    // Only temper an outcome that can already go either way on this die.
+    // Guard after summing the stack so separate modifiers cannot erase a face.
+    if(baseline_faces==0||baseline_faces==faces)
+        return {true,faces,baseline_faces,baseline_faces,baseline};
     const auto adjusted=probability::adjusted_chance(baseline,delta_bp);
-    const auto quantum=probability::full/faces;
-    return {true,faces,static_cast<std::uint32_t>(baseline/quantum),
-            static_cast<std::uint32_t>(adjusted/quantum),adjusted};
+    const auto bounded=static_cast<probability::BasisPoints>(
+        adjusted<quantum?quantum:adjusted==probability::full?probability::full-1:adjusted);
+    return {true,faces,baseline_faces,static_cast<std::uint32_t>(bounded/quantum),bounded};
 }
 // Preserve the historical benefit-only API and its rejection of penalties.
 constexpr Exposure success_exposure(bool eligible,Die die,

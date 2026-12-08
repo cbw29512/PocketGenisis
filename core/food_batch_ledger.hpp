@@ -1,4 +1,5 @@
 #pragma once
+#include "probability.hpp"
 #include <array>
 #include <cstdint>
 #include <limits>
@@ -8,6 +9,11 @@ namespace genesis::storage::batches {
 // deadlines prevent new food from resetting the age of older stock.
 inline constexpr unsigned slots=64;
 inline constexpr std::uint64_t fresh_life=240,drying_time=60,dried_life=3600;
+// Whole ticks, rounded down once after applying the retained-level benefit.
+inline constexpr unsigned storage_preservation_version=2;
+constexpr std::uint64_t improved_fresh_life(unsigned level) noexcept {
+    return fresh_life+fresh_life*probability::ordinary_level_v2(level).benefit/probability::full;
+}
 struct Ledger {
     std::array<std::uint64_t,slots> expiry{};
     unsigned count{};

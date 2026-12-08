@@ -638,6 +638,14 @@ inline Event teach(const World& w,State& s,
     s.last_teaching=w.tick;
     return {};
 }
+constexpr probability::BasisPoints retained_research_complexity(Tech tech,unsigned level) noexcept {
+#ifdef PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
+    if(tech==food_storage)return -probability::ordinary_level_v2(level).counterweight;
+#else
+    (void)tech;
+#endif
+    return annual_research::research_complexity_modifier(level,5);
+}
 inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
                       const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(!cadence||!w.tick) return {};
@@ -722,7 +730,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
             // One application. Counterweight is this community's retained level.
             // Workforce input is the number of distinct mortals who actually
             // completed paid research work in this community during this year.
-            const auto complexity=genesis::annual_research::research_complexity_modifier(annual.level,5);
+            const auto complexity=retained_research_complexity(tech,annual.level);
             const bool held=world_holds(s,tech);
             const bool first=!s.first[tech].founder;
             const auto contributor_year=w.tick/normal_cadence+1;
