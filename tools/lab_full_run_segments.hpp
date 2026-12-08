@@ -50,7 +50,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         const auto prefix="seed-"+std::to_string(seed);
         for(const auto* suffix:{".world-events.csv",".career-positions.csv",
                 ".farm-work.csv",".livestock-work.csv",".food-work.csv",
-                ".pixels.csv",".disease-rolls.csv"}){
+                ".pixels.csv",".disease-rolls.csv",".services.csv"}){
             const auto required=path/(prefix+suffix);
             if(!fs::is_regular_file(fs::symlink_status(required))||!fs::file_size(required))
                 throw std::runtime_error("missing required MVP evidence: "+required.string());
