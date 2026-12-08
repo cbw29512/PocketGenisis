@@ -18,7 +18,7 @@
 
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned scheduling_version=10;
+inline constexpr unsigned scheduling_version=11;
 #endif
 struct State {
     std::array<agriculture::State,construction::field_count> crops{};
@@ -26,6 +26,9 @@ struct State {
     farm_responsibility::Positions roles{};
     workplace_responsibility::Position storekeeper{},herder{};
     std::array<workplace_responsibility::Position,construction::extra_stores> extra_storekeepers{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::array<workplace_responsibility::Position,construction::extra_enclosures> extra_herders{};
+#endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     food_council::State council{};
     food_barter::State market{};
@@ -36,9 +39,16 @@ struct State {
 template<class S> inline auto& store_position(S& s,unsigned i) noexcept {
     return i?s.extra_storekeepers[i-1]:s.storekeeper;
 }
+template<class S> inline auto& herder_position(S& s,unsigned i) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    return i?s.extra_herders[i-1]:s.herder;
+#else
+    (void)i;return s.herder;
+#endif
+}
 inline bool has_primary(const State& s,std::uint64_t id) noexcept {
     if(!id)return false;
-    if(s.herder.manager==id)return true;
+    for(unsigned i=0;i<construction::enclosure_count;++i)if(herder_position(s,i).manager==id)return true;
     for(unsigned i=0;i<construction::store_count;++i)if(store_position(s,i).manager==id)return true;
     for(const auto& r:s.roles)if(r.manager==id)return true;
     return false;
@@ -47,11 +57,16 @@ inline bool unique_primary(const State& s) noexcept {
     for(unsigned i=0;i<construction::store_count;++i){
         const auto id=store_position(s,i).manager;
         if(!id)continue;
-        if(id==s.herder.manager)return false;
+        for(unsigned j=0;j<construction::enclosure_count;++j)if(id==herder_position(s,j).manager)return false;
         for(unsigned j=0;j<i;++j)if(store_position(s,j).manager==id)return false;
         for(const auto& r:s.roles)if(r.manager==id)return false;
     }
-    for(const auto& r:s.roles)if(r.manager&&r.manager==s.herder.manager)return false;
+    for(unsigned i=0;i<construction::enclosure_count;++i){
+        const auto id=herder_position(s,i).manager;
+        if(!id)continue;
+        for(unsigned j=0;j<i;++j)if(id==herder_position(s,j).manager)return false;
+        for(const auto& r:s.roles)if(id==r.manager)return false;
+    }
     return true;
 }
 #endif

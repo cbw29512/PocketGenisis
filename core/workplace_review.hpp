@@ -11,12 +11,14 @@ struct Place {Position* position;unsigned slot;Role role;};
 inline bool finish(const World& w,const discovery::State& knowledge,
                    const construction::State& sites,multi_field::State& farms) noexcept {
     if(!multi_field::unique_primary(farms))return false;
-    std::array<Place,construction::field_count+1+construction::store_count> all{};
+    std::array<Place,construction::field_count+construction::enclosure_count+construction::store_count> all{};
     for(unsigned i=0;i<construction::field_count;++i)
         all[i]={&farms.roles[i],construction::field_slot(i),Role::farmer};
-    all[construction::field_count]={&farms.herder,construction::enclosure,Role::livestock_handler};
+    for(unsigned i=0;i<construction::enclosure_count;++i)
+        all[construction::field_count+i]={&multi_field::herder_position(farms,i),
+                                          construction::enclosure_slot(i),Role::livestock_handler};
     for(unsigned i=0;i<construction::store_count;++i)
-        all[construction::field_count+1+i]={&multi_field::store_position(farms,i),
+        all[construction::field_count+construction::enclosure_count+i]={&multi_field::store_position(farms,i),
                                           construction::store_slot(i),Role::storekeeper};
     constexpr std::array<Role,3> roles{Role::farmer,Role::livestock_handler,Role::storekeeper};
     std::array<employment::Slot,3> slots{};

@@ -163,7 +163,7 @@ def audit(root, through):
     cargo = {}
     cargo_version = info.get("manure_paid_work_version")
     slots = cargo_slots(info)
-    spatial_drops = info.get("manure_cargo_lifecycle_version") in ("4", "5")
+    spatial_drops = info.get("manure_cargo_lifecycle_version") in ("4", "5", "6")
     if spatial_drops and cargo_version != "2":
         raise ValueError("Spatial cargo evidence requires individual cargo ownership")
     for start, end, folder in segments:

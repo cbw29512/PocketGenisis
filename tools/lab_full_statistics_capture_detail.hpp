@@ -67,7 +67,7 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
     row.ecology_meals=state.ecology.meals;row.ecology_hunted=state.ecology.hunted;
     row.ecology_predation=state.ecology.predation;
     row.fish_births=state.fish.births;row.fish_deaths=state.fish.deaths;
-    row.fish_caught=state.fish.caught;row.livestock_meat=state.animals.meat_produced;
+    row.fish_caught=state.fish.caught;row.livestock_meat=livestock::meat_produced(state.animals);
     row.crop_harvests=multi_field::harvests(state.farms);
     for(const auto& crop:state.farms.crops) {
         row.crop_drought_losses+=crop.drought_losses;

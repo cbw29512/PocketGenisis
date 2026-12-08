@@ -55,7 +55,8 @@ struct Work : multi_field::Work {
     mutable std::uint64_t handler{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // The pen and its four cardinal supply/capture tiles are real work sites.
-    mutable material_work::LocalClaims<5> herd_workers{};
+    mutable material_work::LocalClaims<5*construction::enclosure_count> herd_workers{};
+    mutable std::array<unsigned,5*construction::enclosure_count> herd_pen{};
     mutable material_work::Claims material_workers{},cordage_workers{},clothing_workers{},handoff_workers{};
     // Each deposit uses one actual vacant portion slot. One additional
     // candidate allows the incumbent to join after earlier helper claims.
@@ -173,10 +174,30 @@ struct Work : multi_field::Work {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         if(herd_workers.count<herd_workers.entries.size()){
             const auto source=construction::location(c);
-            if(herd_workers.room(source)&&choose(w,research,sites,wild,animals,c,true).task!=Task::none){
-                if(herd_workers.add(source,c.id))return true;
+            if(herd_workers.room(source)){
+                for(unsigned pass=0;pass<2;++pass)
+                    for(unsigned i=0;i<construction::enclosure_count;++i){
+                        const bool incumbent=multi_field::herder_position(farms,i).manager==c.id;
+                        if(incumbent!=(pass==0))continue;
+                        if(choose(w,research,sites,wild,local_state(animals,i),c,true,i).task!=Task::none&&
+                           herd_workers.add(source,c.id)){
+                            herd_pen[herd_workers.count-1]=i;return true;
+                        }
+                    }
             }
-            if(seek_work(w,research,sites,wild,animals,c,true))return true;
+            // Select the nearest completed pen with an actual reachable task.
+            // Probe on a copy so only the chosen movement is committed.
+            int best=width+height;unsigned selected=construction::enclosure_count;
+            for(unsigned i=0;i<construction::enclosure_count;++i){
+                if(!ready_pen(w,sites,i))continue;
+                Citizen probe=c;
+                if(!seek_work(w,research,sites,wild,local_state(animals,i),probe,true,i))continue;
+                const auto tile=sites.sites[construction::enclosure_slot(i)].tile;
+                const int distance=std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width));
+                if(distance<best){best=distance;selected=i;}
+            }
+            if(selected<construction::enclosure_count&&
+               seek_work(w,research,sites,wild,local_state(animals,selected),c,true,selected))return true;
         }
 #else
         if(!handler&&!chosen) {
@@ -562,11 +583,21 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                 discovery::is_researcher(research,handler.id)?Task::none:
 #endif
-                work(w,research,sites,wild,animals,handler,true);
+                work(w,research,sites,wild,animals,handler,true
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    ,policy.herd_pen[i]
+#endif
+                );
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
             if(completed!=Task::none&&!multi_field::has_primary(farms,handler.id))
-                (void)workplace_responsibility::appoint(w,research,sites,farms.herder,
-                    construction::enclosure,career::registry::Role::livestock_handler,handler,1);
+                (void)workplace_responsibility::appoint(w,research,sites,
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    multi_field::herder_position(farms,policy.herd_pen[i]),
+                    construction::enclosure_slot(policy.herd_pen[i]),
+#else
+                    farms.herder,construction::enclosure,
+#endif
+                    career::registry::Role::livestock_handler,handler,1);
 #else
             (void)completed;
 #endif

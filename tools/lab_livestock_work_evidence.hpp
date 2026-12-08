@@ -6,7 +6,11 @@
 #include <string>
 namespace genesis::lab {
 class LivestockWorkEvidence {
+    #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::array<livestock_work::Receipt,5*construction::enclosure_count> pending_{};
+#else
     std::array<livestock_work::Receipt,16> pending_{};
+#endif
     std::size_t size_{};
     bool overflow_{};
     std::ofstream out_;

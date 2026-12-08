@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=12,rules=2;
+inline constexpr std::uint16_t version=13,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -60,7 +60,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,8); // minimum occupied tiles per founding region
     h=identity_mix(h,construction::field_count);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    h=identity_mix(h,construction::store_count);
+    h=identity_mix(h,construction::store_count);h=identity_mix(h,construction::enclosure_count);
 #endif
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     h=identity_mix(h,farm_responsibility::version);

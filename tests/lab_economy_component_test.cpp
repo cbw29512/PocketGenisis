@@ -83,6 +83,45 @@ static void check_enclosure_operating_effects(){
     check(!animals->groups[0].count&&animals->groups[0].deaths==1&&
           livestock::valid(*animals),"enclosure does not prevent starvation");
 }
+static void check_independent_enclosures(){
+    auto w=std::make_unique<World>();
+    auto animals=std::make_unique<livestock::State>();
+    construction::State sites{};
+    w->surface_rules=physical_surface_rules_id;
+    for(unsigned i=0;i<construction::enclosure_count;++i){
+        auto& pen=sites.sites[construction::enclosure_slot(i)];
+        pen.stage=construction::Stage::complete;
+        pen.tile=static_cast<std::uint16_t>(width+1+10*i);
+        auto& stock=w->tiles[pen.tile];
+        stock.surface=Surface::land;stock.water_body_id=0;
+        stock.food=80;stock.water=80;
+        auto& local=livestock::local_state(*animals,i);
+        local.groups[0].count=1;local.groups[0].captured=1;
+    }
+    w->tick=wildlife::original_cadence.feeding;
+    livestock::pulse(*w,sites,*animals);
+    check(livestock::population(*animals)==construction::enclosure_count&&
+          animals->organic.feed==construction::enclosure_count&&
+          !animals->organic.produced&&!manure::stored(animals->organic),
+          "separate odd feed remainders cannot teleport manure");
+    w->tick+=wildlife::original_cadence.feeding;
+    livestock::pulse(*w,sites,*animals);
+    for(unsigned i=0;i<construction::enclosure_count;++i)
+        check(manure::local_balance(animals->organic,i)==1&&
+              manure::local_feed(animals->organic,i)==2,"independent manure ownership");
+    const auto second=construction::enclosure_slot(1);
+    auto& dry=w->tiles[sites.sites[second].tile];
+    dry.food=0;dry.water=0;
+    w->tick+=wildlife::original_cadence.feeding;
+    livestock::pulse(*w,sites,*animals);
+    check(!livestock::local_state(*animals,1).groups[0].count&&
+          animals->groups[0].count==1&&
+          livestock::population(*animals)==construction::enclosure_count-1&&
+          livestock::valid(*animals)&&livestock::valid_sites(*w,sites,*animals),
+          "one local shortage does not consume another herd or reserve");
+    sites.sites[second].stage=construction::Stage::building;
+    check(!livestock::valid_sites(*w,sites,*animals),"uncompleted pen cannot retain history");
+}
 static void check_full_cargo_capacity(){
     auto book=std::make_unique<manure::cargo::Book>();
     for(unsigned i=0;i<manure::cargo::slots;++i)
@@ -124,6 +163,7 @@ int main(){
     try{
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         check_enclosure_operating_effects();
+        check_independent_enclosures();
         check_full_cargo_capacity();
         check_cargo_drop_batch();
         check_reserve_access();

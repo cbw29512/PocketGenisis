@@ -74,9 +74,26 @@ inline constexpr unsigned store_slot(unsigned i) noexcept {
 inline constexpr unsigned store_index(unsigned slot) noexcept {
     return slot==unsigned(store)?0:slot-(kind_count+extra_huts+extra_fields)+1;
 }
-inline constexpr unsigned site_count=kind_count+extra_huts+extra_fields+extra_stores,housing_capacity=2;
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT) && defined(PG_LIVESTOCK_PROBE)
+inline constexpr unsigned extra_enclosures=extra_fields;
+#else
+inline constexpr unsigned extra_enclosures=0;
+#endif
+inline constexpr unsigned enclosure_count=1+extra_enclosures;
+#ifdef PG_LIVESTOCK_PROBE
+inline constexpr unsigned enclosure_slot(unsigned i) noexcept {
+    return i?kind_count+extra_huts+extra_fields+extra_stores+i-1:unsigned(enclosure);
+}
+inline constexpr unsigned enclosure_index(unsigned slot) noexcept {
+    return slot==unsigned(enclosure)?0:slot-(kind_count+extra_huts+extra_fields+extra_stores)+1;
+}
+#endif
+inline constexpr unsigned site_count=kind_count+extra_huts+extra_fields+extra_stores+extra_enclosures,housing_capacity=2;
 inline constexpr Kind kind_at(unsigned slot) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#ifdef PG_LIVESTOCK_PROBE
+    if(slot>=kind_count+extra_huts+extra_fields+extra_stores)return enclosure;
+#endif
     if(slot>=kind_count+extra_huts+extra_fields)return store;
 #endif
 #ifdef PG_MULTI_FIELD_PROBE
@@ -311,7 +328,33 @@ inline bool site_needed_at(const World& w,const State& s,unsigned k,const Citize
     }
 #endif
 #ifdef PG_LIVESTOCK_PROBE
-    if(k==enclosure) {
+    if(kind_at(k)==enclosure) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Additional pens require a local established farm and unmet
+        // geographic coverage. Already funded sites count for planning.
+        if(k!=enclosure){
+            const auto index=enclosure_index(k);
+            if(s.sites[enclosure].stage!=Stage::complete)return false;
+            if(s.sites[k].stage==Stage::empty)
+                for(unsigned i=1;i<index;++i)
+                    if(s.sites[enclosure_slot(i)].stage==Stage::empty)return false;
+            bool local_farm=false;
+            for(unsigned i=0;i<field_count;++i){
+                const auto& plot=s.sites[field_slot(i)];
+                if(plot.stage==Stage::complete&&
+                   std::abs(int(c.x)-int(plot.tile%width))+std::abs(int(c.y)-int(plot.tile/width))<=8)
+                    local_farm=true;
+            }
+            if(!local_farm)return false;
+            for(unsigned i=0;i<enclosure_count;++i){
+                if(i==index)continue;
+                const auto& pen=s.sites[enclosure_slot(i)];
+                if((pen.stage==Stage::complete||pen.stage==Stage::building)&&
+                   std::abs(int(c.x)-int(pen.tile%width))+std::abs(int(c.y)-int(pen.tile/width))<=8)
+                    return false;
+            }
+        }
+#endif
         bool farm=false;
         for(unsigned i=0;i<field_count;++i) farm|=s.sites[field_slot(i)].stage==Stage::complete;
         if(!farm||!w.descendant_count||stock.food<24||stock.water<24||!near_completed_hut(s,c)) return false;

@@ -14,6 +14,7 @@
 #endif
 #include "wildlife.hpp"
 #include "livestock_fodder.hpp"
+#include <type_traits>
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "livestock_work_evidence.hpp"
 #include "technology_effects.hpp"
@@ -29,34 +30,78 @@ namespace genesis::livestock {
 inline constexpr unsigned capacity=8,breeding_floor=3;
 inline constexpr std::array<wildlife::Species,2> species{{wildlife::cattle,wildlife::chicken}};
 struct Group {std::uint16_t count{};std::uint64_t captured{},births{},deaths{},harvested{};};
-struct State {
+struct LocalState {
     std::array<Group,species.size()> groups{};
     wildlife::Totals resources{}; // reuse grazing counters; no wild population changes here
     std::uint64_t meat_produced{},last_pulse{};
     std::uint64_t supplied_food{},supplied_water{};
     Fodder fodder{};
+};
+struct State : LocalState {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::array<LocalState,construction::extra_enclosures> extra{};
+#endif
 #ifdef PG_MANURE_PROBE
     manure::Store organic{};
 #endif
 };
-inline bool valid(const State& s) noexcept {
+template<class S> inline auto& local_state(S& s,unsigned index) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    using Local=std::conditional_t<std::is_const_v<S>,const LocalState,LocalState>;
+    return index?s.extra[index-1]:static_cast<Local&>(s);
+#else
+    (void)index;
+    return s;
+#endif
+}
+inline bool valid(const LocalState& s) noexcept {
     std::uint64_t meat=0;
     for(unsigned i=0;i<species.size();++i) {
         const auto& g=s.groups[i];
         if(g.count>capacity||g.captured+g.births!=g.count+g.deaths+g.harvested) return false;
         meat+=g.harvested*wildlife::yield[species[i]];
     }
-    return meat==s.meat_produced&&s.resources.food==s.resources.water&&valid(s.fodder)
-#ifdef PG_MANURE_PROBE
-        &&manure::valid(s.organic)&&s.organic.feed<=s.resources.food
-#endif
-        ;
+    return meat==s.meat_produced&&s.resources.food==s.resources.water&&valid(s.fodder);
 }
-inline unsigned population(const State& s) noexcept {
+inline unsigned population(const LocalState& s) noexcept {
     unsigned n=0;for(const auto& g:s.groups)n+=g.count;return n;
 }
-inline std::uint64_t captures(const State& s) noexcept {
+inline std::uint64_t captures(const LocalState& s) noexcept {
     std::uint64_t n=0;for(const auto& g:s.groups)n+=g.captured;return n;
+}
+inline bool valid(const State& s) noexcept {
+    std::uint64_t feed=0;
+    for(unsigned i=0;i<construction::enclosure_count;++i){
+        const LocalState& local=local_state(s,i);
+        if(!valid(local)||local.resources.food>UINT64_MAX-feed)return false;
+        feed+=local.resources.food;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(manure::local_feed(s.organic,i)>local.resources.food)return false;
+#endif
+    }
+#ifdef PG_MANURE_PROBE
+    return manure::valid(s.organic)&&s.organic.feed<=feed;
+#else
+    return true;
+#endif
+}
+inline unsigned population(const State& s) noexcept {
+    unsigned n=0;for(unsigned i=0;i<construction::enclosure_count;++i)
+        n+=population(static_cast<const LocalState&>(local_state(s,i)));
+    return n;
+}
+inline std::uint64_t captures(const State& s) noexcept {
+    std::uint64_t n=0;for(unsigned i=0;i<construction::enclosure_count;++i)
+        n+=captures(static_cast<const LocalState&>(local_state(s,i)));
+    return n;
+}
+inline std::uint64_t meat_produced(const State& s) noexcept {
+    std::uint64_t n=0;for(unsigned i=0;i<construction::enclosure_count;++i)n+=local_state(s,i).meat_produced;
+    return n;
+}
+inline unsigned fodder_balance(const State& s) noexcept {
+    unsigned n=0;for(unsigned i=0;i<construction::enclosure_count;++i)n+=local_state(s,i).fodder.balance;
+    return n;
 }
 // All benefits and ongoing operating costs require a completed physical
 // enclosure. The same access gate applies to planning, work and feeding.
@@ -67,9 +112,27 @@ inline bool ready_pen_at(const World& w,const construction::Site& pen) noexcept 
 #endif
         ;
 }
-inline bool ready_pen(const World& w,const construction::State& sites) noexcept {
-    return ready_pen_at(w,sites.sites[construction::enclosure]);
+inline bool ready_pen(const World& w,const construction::State& sites,unsigned index=0) noexcept {
+    return index<construction::enclosure_count&&ready_pen_at(w,sites.sites[construction::enclosure_slot(index)]);
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline int pen_at(const World& w,const construction::State& sites,unsigned tile) noexcept {
+    for(unsigned i=0;i<construction::enclosure_count;++i)
+        if(ready_pen(w,sites,i)&&sites.sites[construction::enclosure_slot(i)].tile==tile)return int(i);
+    return -1;
+}
+inline bool valid_sites(const World& w,const construction::State& sites,const State& s) noexcept {
+    for(unsigned i=0;i<construction::enclosure_count;++i){
+        const auto& local=local_state(s,i);
+        if(local.last_pulse>w.tick)return false;
+        if(sites.sites[construction::enclosure_slot(i)].stage==construction::Stage::complete)continue;
+        if(captures(static_cast<const LocalState&>(local))||local.last_pulse||local.fodder.deposited||
+           local.supplied_food||local.supplied_water||local.resources.food||
+           manure::local_feed(s.organic,i)||manure::local_balance(s.organic,i))return false;
+    }
+    return true;
+}
+#endif
 inline void mark_development(const World& w,const construction::State& sites,wildlife::Wildlife& wild) noexcept {
     // No crowd-based development; only actual completed physical structures.
     for(const auto& site:sites.sites)
@@ -80,15 +143,16 @@ inline constexpr unsigned supply_target=80,supply_batch=4,supply_reserve=24;
 enum class Task : std::uint8_t {none,capture,harvest,supply_food,supply_water,store_fodder};
 struct Choice {Task task{};unsigned group{};};
 inline Choice choose(const World& w,const discovery::State& knowledge,const construction::State& sites,
-                     const wildlife::Wildlife& wild,const State& s,const Citizen& c,bool winter_reserve=false) noexcept {
+                     const wildlife::Wildlife& wild,const LocalState& s,const Citizen& c,bool winter_reserve=false,
+                     unsigned index=0) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
-    if(!ready_pen(w,sites)||!founder_policy::may_work(c,w.tick)||!discovery::available(c)||
+    if(!ready_pen(w,sites,index)||!founder_policy::may_work(c,w.tick)||!discovery::available(c)||
        !discovery::actor_knows(knowledge,c,discovery::husbandry)) return {};
 #else
-    if(!ready_pen(w,sites)||!is_founder(c)||!discovery::available(c)||
+    if(!ready_pen(w,sites,index)||!is_founder(c)||!discovery::available(c)||
        !(knowledge.known[c.id-1]&discovery::tech_bit(discovery::husbandry))) return {};
 #endif
-    const auto pen=sites.sites[construction::enclosure].tile;
+    const auto pen=sites.sites[construction::enclosure_slot(index)].tile;
     const auto tile=construction::location(c);
     if(tile>=w.tiles.size()) return {};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -121,7 +185,7 @@ inline Choice choose(const World& w,const discovery::State& knowledge,const cons
 }
 namespace work_detail {
 inline Task commit_work(World& w,const construction::State& sites,
-                        wildlife::Wildlife& wild,State& s,Citizen& c,Choice choice) noexcept {
+                        wildlife::Wildlife& wild,LocalState& s,Citizen& c,Choice choice,unsigned index) noexcept {
     if(choice.task==Task::store_fodder) {
         if(!deposit_fodder(s.fodder,w.tiles[construction::location(c)],population(s),
                            supply_reserve,supply_batch)) return Task::none;
@@ -129,7 +193,7 @@ inline Task commit_work(World& w,const construction::State& sites,
     }
     if(choice.task==Task::supply_food||choice.task==Task::supply_water) {
         auto& from=w.tiles[construction::location(c)];
-        auto& to=w.tiles[sites.sites[construction::enclosure].tile];
+        auto& to=w.tiles[sites.sites[construction::enclosure_slot(index)].tile];
         const bool food=choice.task==Task::supply_food;
         auto& source=food?from.food:from.water;auto& dest=food?to.food:to.water;
         const auto moved=resource_transfer::move(source,dest,supply_reserve,supply_target,supply_batch);
@@ -147,14 +211,14 @@ inline Task commit_work(World& w,const construction::State& sites,
         ++g.count;++g.captured;
     } else {
         --g.count;++g.harvested;
-        wild.tiles[sites.sites[construction::enclosure].tile].meat+=wildlife::yield[k];
+        wild.tiles[sites.sites[construction::enclosure_slot(index)].tile].meat+=wildlife::yield[k];
         s.meat_produced+=wildlife::yield[k];
 #ifdef PG_LAB_HARVEST_EVIDENCE
-        harvest::record({w.tick,c.id,sites.sites[construction::enclosure].tile,k,
+        harvest::record({w.tick,c.id,sites.sites[construction::enclosure_slot(index)].tile,k,
             harvest::Source::managed,unsigned(g.count)+1,g.count,wildlife::yield[k]});
 #endif
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
-        hides::record(wild.raw_hides,sites.sites[construction::enclosure].tile,k,w.tick);
+        hides::record(wild.raw_hides,sites.sites[construction::enclosure_slot(index)].tile,k,w.tick);
 #endif
     }
     return choice.task;
@@ -162,23 +226,26 @@ inline Task commit_work(World& w,const construction::State& sites,
 }
 #ifdef PG_LAB_CAREER_EVIDENCE
 inline livestock_work::Stocks work_stocks(const World& w,const wildlife::Wildlife& wild,
-        const State& s,unsigned source,unsigned pen,unsigned group) noexcept {
+        const LocalState& s,unsigned source,unsigned pen,unsigned group) noexcept {
     return {s.groups[group].count,wild.tiles[source].count[species[group]],wild.tiles[pen].meat,
             w.tiles[source].food,w.tiles[source].water,w.tiles[pen].food,w.tiles[pen].water,s.fodder.balance};
 }
 #endif
 inline Task work(World& w,const discovery::State& knowledge,const construction::State& sites,
-                 wildlife::Wildlife& wild,State& s,Citizen& c,bool winter_reserve=false) noexcept {
-    const auto choice=choose(w,knowledge,sites,wild,s,c,winter_reserve);
+                 wildlife::Wildlife& wild,State& animals,Citizen& c,bool winter_reserve=false,
+                 unsigned index=0) noexcept {
+    if(index>=construction::enclosure_count)return Task::none;
+    LocalState& s=local_state(animals,index);
+    const auto choice=choose(w,knowledge,sites,wild,s,c,winter_reserve,index);
     if(choice.task==Task::none) return Task::none;
     Task completed=Task::none;
     const auto apply=[&]() noexcept {
 #ifdef PG_LAB_CAREER_EVIDENCE
         const auto source=construction::location(c);
-        const auto pen=sites.sites[construction::enclosure].tile;
+        const auto pen=sites.sites[construction::enclosure_slot(index)].tile;
         const auto before=work_stocks(w,wild,s,source,pen,choice.group);
 #endif
-        completed=work_detail::commit_work(w,sites,wild,s,c,choice);
+        completed=work_detail::commit_work(w,sites,wild,s,c,choice,index);
 #ifdef PG_LAB_CAREER_EVIDENCE
         if(completed!=Task::none){
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -201,15 +268,16 @@ inline Task work(World& w,const discovery::State& knowledge,const construction::
 #endif
     return apply()?completed:Task::none;
 }
-inline void pulse(World& w,const construction::State& sites,State& s,
+inline void pulse_at(World& w,const construction::State& sites,State& animals,unsigned index,
                   wildlife::Cadence cadence=wildlife::original_cadence,bool winter_reserve=false
 #ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
                   ,const annual_world::Rates* spectrum_rates=nullptr
 #endif
                   ) noexcept {
+    LocalState& s=local_state(animals,index);
     if(!wildlife::valid_cadence(cadence)||!w.tick||w.tick%cadence.feeding||
-       w.tick<=s.last_pulse||!ready_pen(w,sites)) return;
-    auto& stock=w.tiles[sites.sites[construction::enclosure].tile];
+       w.tick<=s.last_pulse||!ready_pen(w,sites,index)) return;
+    auto& stock=w.tiles[sites.sites[construction::enclosure_slot(index)].tile];
     s.last_pulse=w.tick;
     const auto feed=[&](unsigned n) noexcept {
         return winter_reserve?feed_with_fodder(stock,n,s.fodder,s.resources):
@@ -232,11 +300,11 @@ inline void pulse(World& w,const construction::State& sites,State& s,
         // Only actually fed existing animals contribute. Births and
         // capture do not create manure independently of consumption.
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        if(!manure::record_local_feed(s.organic,surviving,sites.sites[construction::enclosure].tile)){
-            s.organic.pollution_fault=true;return;
+        if(!manure::record_local_feed(animals.organic,surviving,sites.sites[construction::enclosure_slot(index)].tile,index)){
+            animals.organic.pollution_fault=true;return;
         }
 #else
-        manure::record_feed(s.organic,surviving);
+        manure::record_feed(animals.organic,surviving);
 #endif
 #endif
         g.deaths+=g.count-surviving;g.count=static_cast<std::uint16_t>(surviving);
@@ -249,7 +317,7 @@ inline void pulse(World& w,const construction::State& sites,State& s,
             // fabricated infected animal or an unconditional death. Use the
             // same deterministic fractional helper as wild and aquatic births.
             const auto wanted=std::min(capacity-surviving,annual_world::recruitment(
-                requested,birth_percent,w.tick,sites.sites[construction::enclosure].tile,
+                requested,birth_percent,w.tick,sites.sites[construction::enclosure_slot(index)].tile,
                 wildlife::species_count+1+std::size_t(&g-s.groups.data())));
 #else
             const auto wanted=requested;
@@ -258,5 +326,18 @@ inline void pulse(World& w,const construction::State& sites,State& s,
             g.count+=born;g.births+=born;
         }
     }
+}
+inline void pulse(World& w,const construction::State& sites,State& s,
+                  wildlife::Cadence cadence=wildlife::original_cadence,bool winter_reserve=false
+#ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
+                  ,const annual_world::Rates* spectrum_rates=nullptr
+#endif
+                  ) noexcept {
+    for(unsigned i=0;i<construction::enclosure_count;++i)
+        pulse_at(w,sites,s,i,cadence,winter_reserve
+#ifdef PG_WORLD_EVENT_SPECTRUM_PROBE
+            ,spectrum_rates
+#endif
+        );
 }
 }

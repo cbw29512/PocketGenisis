@@ -72,6 +72,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     position(s.farms.storekeeper);position(s.farms.herder);
     for(auto& role:s.farms.extra_storekeepers)position(role);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(auto& role:s.farms.extra_herders)position(role);
     auto& council=s.farms.council;
     io.field(council.chair);io.field(council.since);io.field(council.formed);io.field(council.ended);
     io.field(council.coordinated);io.field(council.last_tick);io.field(council.last_actor);
@@ -80,21 +81,26 @@ template<class IO,class S> inline void fields(IO& io,S& s){
 #endif
 #endif
     io.field(s.water.last_transfer);io.field(s.water.transfers);io.field(s.water.water);
-    for(auto& group:s.animals.groups){
+    for(unsigned i=0;i<construction::enclosure_count;++i){
+    auto& local=livestock::local_state(s.animals,i);
+    for(auto& group:local.groups){
         io.field(group.count);io.field(group.captured);io.field(group.births);
         io.field(group.deaths);io.field(group.harvested);
     }
-    lab_ecology::totals_fields(io,s.animals.resources);
-    io.field(s.animals.meat_produced);io.field(s.animals.last_pulse);
-    io.field(s.animals.supplied_food);io.field(s.animals.supplied_water);
-    io.field(s.animals.fodder.balance);io.field(s.animals.fodder.deposited);
-    io.field(s.animals.fodder.released);
+    lab_ecology::totals_fields(io,local.resources);
+    io.field(local.meat_produced);io.field(local.last_pulse);
+    io.field(local.supplied_food);io.field(local.supplied_water);
+    io.field(local.fodder.balance);io.field(local.fodder.deposited);
+    io.field(local.fodder.released);
+    }
     io.field(s.animals.organic.balance);
     for(auto& carried:s.animals.organic.carried)io.field(carried);
     io.field(s.animals.organic.mortal_carried);io.field(s.animals.organic.carrier);
     io.field(s.animals.organic.feed);io.field(s.animals.organic.produced);
     io.field(s.animals.organic.applied);io.field(s.animals.organic.lost);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(auto& n:s.animals.organic.extra_balance)io.field(n);
+    for(auto& n:s.animals.organic.extra_feed)io.field(n);
     io.field(s.animals.organic.cargoes.count);
     for(auto& load:s.animals.organic.cargoes.loads){io.field(load.actor);io.field(load.units);}
     io.field(s.animals.organic.pollution.recovered);

@@ -198,7 +198,7 @@ inline Bytes encode(const integrated::State& s) {
     const auto seed=s.world.seed,tick=s.world.tick,cadence=s.cadence;
     const auto world=lab_biology::encode(s.world);
     const auto economy=lab_economy::encode(s);
-    const auto ecology=lab_ecology::encode(s,{seed,tick,livestock::captures(s.animals),s.animals.meat_produced});
+    const auto ecology=lab_ecology::encode(s,{seed,tick,livestock::captures(s.animals),livestock::meat_produced(s.animals)});
     const auto infrastructure=lab_infrastructure::encode(s);
     const auto research=lab_research_state::encode(s);
     const auto events=annual_event_component::encode(s.falls,seed,tick);
@@ -262,7 +262,7 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes) {
     auto research=lab_research_state::decode(parts[4],*world,context.cadence);
     auto garden=lab_garden::decode(parts[6],*world);
     const lab_ecology::Context ecology_context{
-        context.seed,context.tick,livestock::captures(economy->animals),economy->animals.meat_produced};
+        context.seed,context.tick,livestock::captures(economy->animals),livestock::meat_produced(economy->animals)};
     auto ecology=lab_ecology::decode(parts[2],ecology_context);
     auto infrastructure=lab_infrastructure::decode(parts[3],*world,research->knowledge);
     auto state=std::make_unique<integrated::State>();

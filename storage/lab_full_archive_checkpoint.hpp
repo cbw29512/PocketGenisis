@@ -23,7 +23,7 @@ inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& 
         throw std::runtime_error("Genesis receipt disagrees with lifetime history");
     const std::array<Bytes,lab_full_checkpoint::component_count> parts={
         std::move(biology),lab_economy::encode(state),
-        lab_ecology::encode(state,{seed,tick,livestock::captures(state.animals),state.animals.meat_produced}),
+        lab_ecology::encode(state,{seed,tick,livestock::captures(state.animals),livestock::meat_produced(state.animals)}),
         lab_infrastructure::encode_external(state),lab_research_state::encode(state),
         annual_event_component::encode(state.falls,seed,tick),
         lab_garden::encode(state.world,state.garden)
@@ -82,7 +82,7 @@ template<class Index> inline std::unique_ptr<Snapshot> decode(const Bytes& bytes
     auto research=lab_research_state::decode(parts[4],*world,header.context.cadence);
     auto garden=lab_garden::decode(parts[6],*world);
     const lab_ecology::Context ecology_context{header.context.seed,header.context.tick,
-        livestock::captures(economy->animals),economy->animals.meat_produced};
+        livestock::captures(economy->animals),livestock::meat_produced(economy->animals)};
     auto ecology=lab_ecology::decode(parts[2],ecology_context);
     auto infrastructure=lab_infrastructure::decode(parts[3],*world,research->knowledge);
     auto state=std::make_unique<integrated::State>();state->world=*world;

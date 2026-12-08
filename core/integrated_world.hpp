@@ -201,9 +201,10 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     std::uint64_t expected_hides=0;
     for(unsigned k=0;k<wildlife::species_count;++k)
         if(!hides::add_expected(expected_hides,s.ecology.by_species[k].hunted,hides::yield[k]))return false;
-    for(unsigned k=0;k<livestock::species.size();++k)
-        if(!hides::add_expected(expected_hides,s.animals.groups[k].harvested,
-                                hides::yield[livestock::species[k]]))return false;
+    for(unsigned i=0;i<construction::enclosure_count;++i)
+        for(unsigned k=0;k<livestock::species.size();++k)
+            if(!hides::add_expected(expected_hides,livestock::local_state(s.animals,i).groups[k].harvested,
+                                    hides::yield[livestock::species[k]]))return false;
     if(s.wild.raw_hides.produced!=expected_hides)return false;
 #endif
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
@@ -264,7 +265,8 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
 #endif
     }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!construction::distinct_projects(s.sites)||s.sites.pending_builder)return false;
+    if(!construction::distinct_projects(s.sites)||s.sites.pending_builder||
+       !livestock::valid_sites(s.world,s.sites,s.animals))return false;
     if(s.water.last_transfer>tick||s.animals.last_pulse>tick||
 #else
     if(building>1||s.water.last_transfer>tick||s.animals.last_pulse>tick||
@@ -287,6 +289,9 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     for(unsigned i=1;i<construction::store_count;++i)
         if(!workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::store_slot(i)],
             multi_field::store_position(s.farms,i),career::registry::Role::storekeeper))return false;
+    for(unsigned i=1;i<construction::enclosure_count;++i)
+        if(!workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::enclosure_slot(i)],
+            multi_field::herder_position(s.farms,i),career::registry::Role::livestock_handler))return false;
     if(!multi_field::unique_primary(s.farms)||
        !farm_responsibility::valid(s.world,s.knowledge,s.sites,s.farms.roles)||
        !workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::store],
@@ -300,7 +305,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     }
     return s.initial_wild+s.ecology.births==wildlife::population(s.wild)+
                s.ecology.deaths+livestock::captures(s.animals)&&
-           s.ecology.meat_created+s.animals.meat_produced==
+           s.ecology.meat_created+livestock::meat_produced(s.animals)==
                meat+s.ecology.meals+s.ecology.spoiled;
 }
 // The existing checkpoint and simulation paths retain the strict legacy
@@ -488,6 +493,11 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     for(unsigned i=1;i<construction::store_count;++i)
         if(!workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,multi_field::store_position(s.farms,i),
               construction::store_slot(i),career::registry::Role::storekeeper)){
+            sim.ready_=false;return false;
+        }
+    for(unsigned i=1;i<construction::enclosure_count;++i)
+        if(!workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,multi_field::herder_position(s.farms,i),
+              construction::enclosure_slot(i),career::registry::Role::livestock_handler)){
             sim.ready_=false;return false;
         }
     if(!farm_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.roles)||

@@ -6,6 +6,7 @@
 #include "lab_building_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "lab_food_stock_evidence.hpp"
+#include "lab_enclosure_stock_evidence.hpp"
 #endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "lab_career_position_evidence.hpp"
@@ -95,7 +96,7 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 class Evidence {
     std::ofstream people_,events_,land_,services_,hall_;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    std::ofstream council_events_,food_stocks_;
+    std::ofstream council_events_,food_stocks_,enclosure_stocks_;
     food_council::State previous_council_{};
     void council_event(const integrated::State& s,const char* kind){
         const auto& c=s.farms.council;
@@ -304,6 +305,9 @@ public:
         food_stocks_.open(prefix+".food-stocks.csv");
         food_stocks_.exceptions(std::ios::badbit|std::ios::failbit);
         food_stock_header(food_stocks_);
+        enclosure_stocks_.open(prefix+".enclosure-stocks.csv");
+        enclosure_stocks_.exceptions(std::ios::badbit|std::ios::failbit);
+        enclosure_stock_header(enclosure_stocks_);
         council_events_.open(prefix+".food-council.csv");
         council_events_.exceptions(std::ios::badbit|std::ios::failbit);
         council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id,site_slot\n";
@@ -514,6 +518,7 @@ public:
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         council_event(s,"boundary");council_events_.flush();
         food_stock_snapshot(food_stocks_,s);food_stocks_.flush();
+        enclosure_stock_snapshot(enclosure_stocks_,s);enclosure_stocks_.flush();
 #endif
         hall::snapshot(hall_,s.world,s.knowledge,names_,
                        lifetime_completed_?*lifetime_completed_:hall::Record{});hall_.flush();
@@ -536,8 +541,8 @@ public:
                  <<s.sheltered.extra_recovery<<','<<storage::total(s.reserve,&storage::LocalState::balance)<<','<<storage::total(s.reserve,&storage::LocalState::deposited)
                  <<','<<storage::total(s.reserve,&storage::LocalState::withdrawn)<<','<<storage::total(s.reserve,&storage::LocalState::spoiled)<<','<<storage::total(s.reserve,&storage::LocalState::assisted)
                  <<','<<multi_field::harvests(s.farms)<<','<<crop_food<<','<<crop_water<<','<<crop_distributed
-                 <<','<<s.water.water<<','<<livestock::population(s.animals)<<','<<s.animals.meat_produced
-                 <<','<<s.animals.fodder.balance<<','<<s.animals.organic.applied;
+                 <<','<<s.water.water<<','<<livestock::population(s.animals)<<','<<livestock::meat_produced(s.animals)
+                 <<','<<livestock::fodder_balance(s.animals)<<','<<s.animals.organic.applied;
 #ifdef PG_MORTAL_FARMING_PROBE
         std::uint64_t mortal_tasks=0,lessons=0;
         for(const auto& crop:s.farms.crops){mortal_tasks+=crop.mortal_tasks;lessons+=crop.observed_lessons;}
@@ -567,7 +572,7 @@ public:
 #endif
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         const auto& organic=s.animals.organic;
-        services_<<','<<organic.feed<<','<<organic.produced<<','<<organic.balance
+        services_<<','<<organic.feed<<','<<organic.produced<<','<<manure::stored(organic)
                  <<','<<manure::cargo::total(organic.cargoes)
                  <<','<<organic.lost;
         if(!pollution::valid(organic.pollution,organic.lost))

@@ -7,7 +7,7 @@
 namespace genesis::manure {
 inline constexpr unsigned amendment_threshold=40;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned cargo_lifecycle_version=5;
+inline constexpr unsigned cargo_lifecycle_version=6;
 // Record the actual transfer to the local pollution ledger, not an
 // inferred death loss. The observer drains only successful ticks.
 struct CargoDrop {std::uint64_t tick{},actor{},burden_before{},burden_after{},lost_before{},lost_after{};unsigned tile{},units{};};
@@ -144,12 +144,19 @@ inline bool seek(const World& w,const discovery::State& knowledge,
         const auto here=construction::location(c);
         if(c.id>=3&&here<w.tiles.size()&&s.pollution.burden[here]){
             destination=here;intended=Task::recover_pollution;
-        }else if(s.balance&&livestock::ready_pen(w,sites)){
-            destination=sites.sites[construction::enclosure].tile;intended=Task::collect;
-        }else if(c.id>=3&&livestock::ready_pen(w,sites)&&
-                 s.pollution.burden[sites.sites[construction::enclosure].tile]){
-            destination=sites.sites[construction::enclosure].tile;intended=Task::recover_pollution;
-        }else return false;
+        }else {
+            int best=width+height;
+            for(unsigned i=0;i<construction::enclosure_count;++i){
+                if(!livestock::ready_pen(w,sites,i))continue;
+                const auto tile=sites.sites[construction::enclosure_slot(i)].tile;
+                const auto task_here=local_balance(s,i)?Task::collect:
+                    s.pollution.burden[tile]?Task::recover_pollution:Task::none;
+                if(task_here==Task::none)continue;
+                const int d=std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width));
+                if(d<best){best=d;destination=tile;intended=task_here;}
+            }
+            if(intended==Task::none)return false;
+        }
 #else
         if(!s.balance||!livestock::ready_pen(w,sites)) return false;
         destination=sites.sites[construction::enclosure].tile;intended=Task::collect;
@@ -184,13 +191,17 @@ inline bool work(const World& w,const discovery::State& knowledge,
     }
 #endif
     if(task==Task::collect) {
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+        const auto pen=livestock::pen_at(w,sites,construction::location(c));
+        if(pen<0)return false;
+        auto& balance=local_balance(s,unsigned(pen));
+        const auto n=std::min<unsigned>(carry_capacity,balance);
+        if(!cargo::add(s.cargoes,c.id,n,carry_capacity))return false;
+        balance=static_cast<std::uint16_t>(balance-n);return true;
+#else
         if(!livestock::ready_pen(w,sites)||
            construction::location(c)!=sites.sites[construction::enclosure].tile) return false;
-#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-        const auto n=std::min<unsigned>(carry_capacity,s.balance);
-        if(!cargo::add(s.cargoes,c.id,n,carry_capacity))return false;
-        s.balance=static_cast<std::uint16_t>(s.balance-n);return true;
-#elif defined(PG_D1000_RESEARCH_PROBE)
+#ifdef PG_D1000_RESEARCH_PROBE
         if(c.id>=3) {
             if((s.carrier&&s.carrier!=c.id)||s.mortal_carried||!s.balance) return false;
             const auto n=std::min<unsigned>(carry_capacity,s.balance);
@@ -199,6 +210,7 @@ inline bool work(const World& w,const discovery::State& knowledge,
         }
 #endif
         return collect(s,unsigned(c.id-1));
+#endif
     }
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
     const auto held=cargo::held(s.cargoes,c.id);

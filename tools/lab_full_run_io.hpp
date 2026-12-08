@@ -198,6 +198,8 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"clothing_work_version="<<clothing::version<<"\n"
        <<"cordage_work_version="<<cordage::version<<"\n"
        <<"manure_paid_work_version="<<manure::paid::version<<"\n"
+       <<"enclosure_stock_version=1\n"
+       <<"enclosure_count="<<construction::enclosure_count<<"\n"
        <<"manure_cargo_lifecycle_version="<<manure::cargo_lifecycle_version<<"\n"
        <<"manure_cargo_slots="<<manure::cargo::slots<<"\n"
        <<"construction_tool_audit_version=1\n"
@@ -240,6 +242,9 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("food site evidence policy mismatch");
     if(field(m,"food_council_version")!=food_council::version)
         throw std::runtime_error("food council policy mismatch");
+    if(field(m,"enclosure_stock_version")!=1||
+       field(m,"enclosure_count")!=construction::enclosure_count)
+        throw std::runtime_error("enclosure stock policy mismatch");
     if(field(m,"manure_cargo_slots")!=manure::cargo::slots)
         throw std::runtime_error("manure cargo capacity mismatch");
     if(field(m,"manure_cargo_lifecycle_version")!=manure::cargo_lifecycle_version)
@@ -261,6 +266,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("unexpected food stock evidence policy");
     if(m.count("food_site_evidence_version"))throw std::runtime_error("unexpected food site evidence policy");
     if(m.count("food_council_version"))throw std::runtime_error("unexpected food council policy");
+    if(m.count("enclosure_stock_version")||m.count("enclosure_count"))
+        throw std::runtime_error("unexpected enclosure policy");
     if(m.count("manure_cargo_slots"))throw std::runtime_error("unexpected manure cargo capacity");
     if(m.count("manure_cargo_lifecycle_version"))
         throw std::runtime_error("unexpected manure cargo lifecycle policy");

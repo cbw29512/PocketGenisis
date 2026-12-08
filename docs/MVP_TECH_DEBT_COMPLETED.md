@@ -67,6 +67,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.z | D01,D02 | Remove global 64-location prepared hide/cordage and material work bottlenecks; retain actual local debits and exclusive site work; bind raw expiry lots to mortal capacity and local stocks to the map; update persistence, metadata, auditors and unified fixture | This revision; qualification pending |
  
 | D02.a-local | D02 | Enable paid adjacent handoff of prepared hides and cordage to real unmet local garment demand; conserve both physical stocks, preserve exclusive worker credit, require independent spatial replay and boundary evidence | This revision; qualification pending |
+ 
+| D01.aa | D01 | Connect existing paid enclosure catalog to independent herds, fodder, staffing, local manure/feeding remainders, actual work selection, aggregate conservation, versioned persistence and physical-site audit; controlled isolation/shortage fixture | This revision; qualification pending |
 
 ## Fully closed top-level blockers
 

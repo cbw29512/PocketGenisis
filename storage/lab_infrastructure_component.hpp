@@ -7,7 +7,7 @@
 namespace genesis::storage::lab_infrastructure {
 inline constexpr std::uint32_t magic=0x46494750; // PGIF
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr std::uint16_t version=4,rules=4;
+inline constexpr std::uint16_t version=5,rules=5;
 #else
 inline constexpr std::uint16_t version=1,rules=1;
 #endif

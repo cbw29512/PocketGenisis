@@ -6,7 +6,7 @@ U64 = (1 << 64) - 1
 
 def cargo_slots(info):
     """Legacy profiles retain their original limit; new profiles bind to live capacity."""
-    if info.get("manure_cargo_lifecycle_version") != "5":
+    if info.get("manure_cargo_lifecycle_version") not in ("5", "6"):
         if "manure_cargo_slots" in info:
             raise ValueError("Unexpected manure cargo capacity")
         return 64
