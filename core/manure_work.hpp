@@ -1,7 +1,34 @@
 #pragma once
 #include "livestock.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "population.hpp"
+#endif
 namespace genesis::manure {
 inline constexpr unsigned amendment_threshold=40;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned cargo_lifecycle_version=1;
+inline bool valid_carrier(const World& w,const Store& s) noexcept {
+    return bool(s.carrier)==bool(s.mortal_carried)&&
+        (!s.carrier||(s.carrier>=3&&live_citizen(w,s.carrier)&&
+                      live_citizen(w,s.carrier)->health));
+}
+// Finalize after all mortality phases, while the authoritative death
+// receipt is still resident. Unrecoverable carried waste is a real
+// inventory loss, not production, fertilizer, or measured pollution.
+inline bool reconcile_carrier(const World& w,Store& s) noexcept {
+    if(!valid(s)||bool(s.carrier)!=bool(s.mortal_carried))return false;
+    if(valid_carrier(w,s))return true;
+    bool died=false;
+    for(std::size_t i=w.archive_count;i>0;--i){
+        const auto& d=w.archive[i-1];
+        if(d.death_tick!=w.tick)break;
+        if(d.citizen.id==s.carrier){died=true;break;}
+    }
+    if(!died||s.lost>UINT64_MAX-s.mortal_carried)return false;
+    s.lost+=s.mortal_carried;s.mortal_carried=0;s.carrier=0;
+    return valid(s);
+}
+#endif
 inline bool qualified(const World& w,const discovery::State& knowledge,const Citizen& c) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
     return founder_policy::may_work(c,w.tick)&&discovery::available(c)&&

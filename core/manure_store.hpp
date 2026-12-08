@@ -17,13 +17,17 @@ struct Store {
     std::uint64_t feed{},produced{},applied{},lost{};
 };
 inline bool valid(const Store& s) noexcept {
+    // Subtraction-based conservation avoids a wrapped sum accepting a
+    // forged lifetime counter, even when the CRC is recomputed.
+    if(s.applied>s.produced||s.lost>s.produced-s.applied)return false;
+    const auto remaining=s.produced-s.applied-s.lost;
     return s.balance<=capacity&&s.carried[0]<=carry_capacity&&
            s.carried[1]<=carry_capacity&&s.produced==s.feed/2&&
 #ifdef PG_D1000_RESEARCH_PROBE
            s.mortal_carried<=carry_capacity&&(!s.mortal_carried||s.carrier>=3)&&
-           s.produced==s.balance+s.carried[0]+s.carried[1]+s.mortal_carried+s.applied+s.lost;
+           remaining==std::uint64_t(s.balance)+s.carried[0]+s.carried[1]+s.mortal_carried;
 #else
-           s.produced==s.balance+s.carried[0]+s.carried[1]+s.applied+s.lost;
+           remaining==std::uint64_t(s.balance)+s.carried[0]+s.carried[1];
 #endif
 }
 inline void record_feed(Store& s,unsigned fed) noexcept {

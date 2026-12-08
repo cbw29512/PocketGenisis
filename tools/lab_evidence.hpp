@@ -364,6 +364,9 @@ public:
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
         services_<<",seed_delivered";
 #endif
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost";
+#endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
         for(std::size_t i=0;i<s.world.tiles.size();++i){
@@ -523,6 +526,12 @@ public:
         std::uint64_t seed_delivered=0;
         for(const auto& crop:s.farms.crops)seed_delivered+=crop.seed_delivered;
         services_<<','<<seed_delivered;
+#endif
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto& organic=s.animals.organic;
+        services_<<','<<organic.feed<<','<<organic.produced<<','<<organic.balance
+                 <<','<<(unsigned(organic.carried[0])+organic.carried[1]+organic.mortal_carried)
+                 <<','<<organic.lost;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();
