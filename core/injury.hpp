@@ -95,6 +95,8 @@ struct RecoveryEpisode {
     Source source{};
     unsigned severity{},wound_points{},care_level{},winning_faces{};
     EpisodeStatus status{};
+    std::uint64_t assessed_tick{};
+    unsigned assessment_roll{recovery_faces};
 };
 inline constexpr bool traumatic(Source source) noexcept {
     return source>=Source::wildlife&&source<=Source::disaster;
@@ -103,7 +105,10 @@ inline constexpr bool valid_episode(const RecoveryEpisode& e) noexcept {
     return e.pixel>=3&&e.event&&e.start&&e.due>e.start&&e.rule&&traumatic(e.source)&&
         e.severity&&e.severity<=severity_faces&&e.wound_points&&e.wound_points<100&&
         e.winning_faces<recovery_faces&&e.status>=EpisodeStatus::pending&&
-        e.status<=EpisodeStatus::failed;
+        e.status<=EpisodeStatus::failed&&
+        (e.status==EpisodeStatus::pending?!e.assessed_tick&&e.assessment_roll==recovery_faces:
+         e.assessed_tick>=e.due&&e.assessment_roll<recovery_faces&&
+         (e.status==EpisodeStatus::recovered)==(e.assessment_roll<e.winning_faces));
 }
 inline constexpr RecoveryEpisode admit_episode(std::uint64_t pixel,std::uint64_t event,
         std::uint64_t tick,Receipt hit,unsigned raw_damage_face,const RecoveryRow& row,
@@ -133,6 +138,7 @@ inline constexpr EpisodeAssessment assess_episode(const RecoveryEpisode& e,
     if(!result.valid)return {};
     auto next=e;
     next.status=result.success?EpisodeStatus::recovered:EpisodeStatus::failed;
+    next.assessed_tick=tick;next.assessment_roll=roll;
     return {next,result};
 }
 

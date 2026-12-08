@@ -1,4 +1,5 @@
 #include "../core/injury_episode_ledger.hpp"
+#include "injury_component_cases.hpp"
 #include <algorithm>
 #include <iostream>
 #include <stdexcept>
@@ -135,6 +136,7 @@ int main(){
         check(assess_wound(wounds,hp,42,99,520,999).result.valid&&hp==60&&wounds.count==1,"failed wound remains reserved");
         check(!assess_wound(wounds,hp,42,99,521,0).result.valid,"failed wound cannot reroll");
         check(!healing_ceiling(wounds,66,ceiling),"forged excess healing rejected");
+        injury_component_cases::run(check);
         std::cout<<"PASS shared injury arithmetic, cause receipt, protection and legacy equivalence\n";
         return 0;
     }catch(const std::exception& error){
