@@ -30,7 +30,7 @@ inline bool treat(runtime::Registry& registry,World& w,
         if(!patient||!patient->health||patient->id==worker.id||
            patient->x!=worker.x||patient->y!=worker.y||
            discovery::inside_sanctuary(*patient,sanctuary))continue;
-        for(std::size_t i=0;i<ledger.count;++i){
+        for(std::size_t i=0;i<ledger.active.size();++i){
             auto& e=ledger.active[i];
             if(e.rule!=runtime::rule||(e.status!=EpisodeStatus::failed&&
                e.status!=EpisodeStatus::pending))continue;

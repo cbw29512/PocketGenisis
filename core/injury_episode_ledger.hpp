@@ -19,27 +19,33 @@ inline constexpr bool later(std::uint64_t tick,std::uint64_t event,
 }
 // Outstanding wound points are attributed missing health, not extra HP.
 // Reject inconsistent state before publishing a ceiling or mutation.
-template<std::size_t N>
-inline constexpr bool wound_total(const WoundLedger<N>& w,unsigned health,
-                                  unsigned& total) noexcept {
+inline constexpr bool wound_total_fields(std::uint64_t pixel,std::uint64_t last_tick,
+        std::uint64_t last_event,const RecoveryEpisode* active,std::size_t count,
+        std::size_t capacity,unsigned health,unsigned& total) noexcept {
     total=0;
-    if(!health||health>100||w.count>N)return false;
-    if(!w.pixel)return !w.count&&!w.last_tick&&!w.last_event;
-    if(w.pixel<3||!w.last_tick||!w.last_event)return false;
+    if(!health||health>100||count>capacity||(count&&!active))return false;
+    if(!pixel)return !count&&!last_tick&&!last_event;
+    if(pixel<3||!last_tick||!last_event)return false;
     unsigned sum=0;
     std::uint64_t tick=0,event=0;
-    for(std::size_t i=0;i<w.count;++i){
-        const auto& e=w.active[i];
-        if(!valid_episode(e)||e.pixel!=w.pixel||e.status==EpisodeStatus::recovered||
+    for(std::size_t i=0;i<count;++i){
+        const auto& e=active[i];
+        if(!valid_episode(e)||e.pixel!=pixel||e.status==EpisodeStatus::recovered||
            !later(e.start,e.event,tick,event)||
-           later(e.start,e.event,w.last_tick,w.last_event)||
+           later(e.start,e.event,last_tick,last_event)||
            e.wound_points>100-health-sum)return false;
         // Decoded state must obey the same active-event uniqueness as
         // live admission, even if forged records use different start ticks.
-        for(std::size_t j=0;j<i;++j)if(w.active[j].event==e.event)return false;
+        for(std::size_t j=0;j<i;++j)if(active[j].event==e.event)return false;
         sum+=e.wound_points;tick=e.start;event=e.event;
     }
     total=sum;return true;
+}
+template<std::size_t N>
+inline constexpr bool wound_total(const WoundLedger<N>& w,unsigned health,
+                                  unsigned& total) noexcept {
+    return wound_total_fields(w.pixel,w.last_tick,w.last_event,w.active.data(),
+                              w.count,N,health,total);
 }
 template<std::size_t N>
 inline constexpr bool healing_ceiling(const WoundLedger<N>& w,unsigned health,

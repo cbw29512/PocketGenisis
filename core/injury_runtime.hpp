@@ -3,6 +3,7 @@
 #error "Recovery runtime requires the combined disposable host profile"
 #endif
 #include "injury_episode_transaction.hpp"
+#include "injury_runtime_ledger.hpp"
 #include "population.hpp"
 #include <algorithm>
 #include <vector>
@@ -29,9 +30,7 @@ inline constexpr RecoveryRow first_aid_row=[]() constexpr {
         row[i]={(std::uint64_t(aid_days[i])*ticks_per_year+364)/365,aid_faces[i]};
     return row;
 }();
-// At most 99 positive nonfatal wound points per living mortal. Allocate
-// ledgers only on actual injury; keep identity watermark until death.
-using Ledger=WoundLedger<99>;
+// Allocate episode storage only on actual injury; retain identity until death.
 struct Registry {std::vector<Ledger> patients;bool service_fault{};};
 enum class Kind : std::uint8_t {admitted=1,assessed=2,death_closed=3,treated=4};
 struct Evidence {Kind kind{};std::uint64_t tick{};RecoveryEpisode episode{};RecoveryReceipt result{};};
@@ -54,7 +53,7 @@ inline bool valid(const Registry& r,const World& w) noexcept {
         const auto* c=live_citizen(w,l.pixel);unsigned total{};
         if(l.pixel<=previous||l.pixel<3||!c||!c->health||l.last_tick>w.tick||
            !wound_total(l,c->health,total))return false;
-        for(std::size_t i=0;i<l.count;++i){
+        for(std::size_t i=0;i<l.active.size();++i){
             const auto& e=l.active[i];
             const bool aided=e.rule==first_aid_rule;
             const auto policy=recovery_policy(aided?first_aid_row:natural_row,e.severity);
@@ -89,12 +88,15 @@ struct Admit {
             }catch(...){return false;}
             at=registry.patients.begin()+index;
         }
-        Ledger staged=existing?*at:Ledger{};unsigned hp=c.health;
+        Ledger fresh{};auto& target=existing?*at:fresh;
+        unsigned total{};
+        if(!wound_total(target,c.health,total))return false;
+        auto staged=stage(target);unsigned hp=c.health;
         if(!admit_wound(staged,hp,c.id,event,w.tick,hit,raw,natural_row,0,rule)||
-           hp!=hit.health_after||
+           hp!=hit.health_after||!reserve_commit(target,staged.count)||
            !publish({Kind::admitted,w.tick,staged.active[staged.count-1],{}}))return false;
-        if(existing)*at=staged;
-        else registry.patients.insert(at,staged);
+        commit_reserved(target,staged);
+        if(!existing)registry.patients.insert(at,std::move(fresh));
         return true;
     }
 };
@@ -114,21 +116,24 @@ inline bool finish(Registry& registry,World& w) noexcept {
     for(std::size_t i=0;i<registry.patients.size();){
         auto& l=registry.patients[i];auto* c=patient(w,l.pixel);
         if(!c){
-            for(std::size_t j=0;j<l.count;++j)
+            for(std::size_t j=0;j<l.active.size();++j)
                 if(!publish({Kind::death_closed,w.tick,l.active[j],{}}))return false;
             registry.patients.erase(registry.patients.begin()+i);continue;
         }
         unsigned total{};
         if(!wound_total(l,c->health,total))return false;
-        for(std::size_t j=0;j<l.count;){
+        for(std::size_t j=0;j<l.active.size();){
             const auto e=l.active[j];
             if(e.status!=EpisodeStatus::pending||e.due>w.tick){++j;continue;}
-            const auto before=l.count;
-            if(!commit_assessment(l,*c,w.seed,e.event,w.tick,
+            const auto before=l.active.size();
+            auto staged=stage(l);
+            if(!commit_assessment(staged,*c,w.seed,e.event,w.tick,
                 [&](const EpisodeAssessment& result) noexcept {
                     return publish({Kind::assessed,w.tick,result.next,result.result});
                 }))return false;
-            if(l.count==before)++j;
+            // Assessments can only shrink or preserve the active count.
+            commit_reserved(l,staged);
+            if(l.active.size()==before)++j;
         }
         ++i;
     }
