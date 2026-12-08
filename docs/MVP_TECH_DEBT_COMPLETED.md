@@ -92,6 +92,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D03.f-support | D03 | Persist observed sustained retirement support per physical staffed reserve, require real withdrawals and an existing survey interval before retirement, reset on empty stock or changed manager, bind evidence to physical store tenure; independent withdrawal-counter boundary reconciliation remains open | This revision; qualification pending |
 
+| D03.g-meals | D03 | Wire actual reserve meal and caregiver debits to existing food evidence observer, require the evidence stream in committed segments, reconcile per-store counts/assistance against stock boundaries and retirement-time support counters; exact start-window replay remains open | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

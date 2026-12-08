@@ -206,10 +206,10 @@ def audit(root, through):
         raise ValueError("Unsupported food site evidence policy")
     food_sites = FoodSites() if site_version else None
     stock_version = info.get("food_stock_evidence_version")
-    if stock_version not in (None, "1") or (stock_version and not food_sites) or (
+    if stock_version not in (None, "1", "2") or (stock_version and not food_sites) or (
             not stock_version and "food_store_count" in info):
         raise ValueError("Unsupported food stock evidence policy")
-    food_stocks = FoodStockAudit(uint(info["food_store_count"], "food store count", 8)) if stock_version else None
+    food_stocks = FoodStockAudit(uint(info["food_store_count"], "food store count", 8), stock_version == "2") if stock_version else None
     tool_version = info.get("construction_tool_audit_version")
     if tool_version not in (None, "1"):
         raise ValueError("Unsupported construction tool evidence policy")

@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 namespace genesis::lab {
-inline constexpr unsigned food_stock_evidence_version=1;
+inline constexpr unsigned food_stock_evidence_version=2;
 inline void food_stock_header(std::ostream& out){
     out<<"tick,store_index,building_local_id,tile,stored_food,food_deposited,"
          "food_withdrawn,food_spoiled,care_withdrawals,reserve_target,"

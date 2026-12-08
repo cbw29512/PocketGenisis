@@ -3,17 +3,20 @@ from itertools import groupby
 from heapq import merge
 from observatory_evidence import rows, uint
 from audit_food_sites import FoodSites
+from audit_food_stocks import withdrawal_rows
 
 FIELDS = ("tick", "pixel_id", "support_site", "retired_since", "role_id",
           "balance", "target", "water", "chance_bps", "event")
 
 
 class SupportEvidence:
-    def __init__(self, independent=False, sustained=False):
+    def __init__(self, independent=False, sustained=False, withdrawals=False):
         self.sites = FoodSites()
         self.independent = independent
         self.sustained = sustained
         self.tenures = {}
+        self.withdrawals = withdrawals
+        self.withdrawn = {}
         self.positions = {}
 
     def segment(self, folder, prefix, start, end):
@@ -65,7 +68,12 @@ class SupportEvidence:
                         raise ValueError("Unsupported retirement service interval")
                 yield tick, 1, (actor, site, since, role, kind, window)
 
-        for tick, group in groupby(merge(positions(), supports(), key=lambda x: (x[0], x[1])),
+        def debits():
+            for tick, site, total, _ in withdrawal_rows(folder, prefix, start, end, self.sites):
+                yield tick, -1, (site, total)
+
+        sources = (positions(), supports(), debits()) if self.withdrawals else (positions(), supports())
+        for tick, group in groupby(merge(*sources, key=lambda x: (x[0], x[1])),
                                   key=lambda x: x[0]):
             departures, admitted = set(), set()
             # Replay actual responsibility transitions before retirement
@@ -75,6 +83,12 @@ class SupportEvidence:
             tenures = dict(self.tenures)
             pending = []
             for _, kind, record in group:
+                if kind == -1:
+                    site, total = record
+                    if total != self.withdrawn.get(site, 0)+1:
+                        raise ValueError("Missing or duplicate actual reserve meal")
+                    self.withdrawn[site] = total
+                    continue
                 if kind:
                     pending.append(record)
                     continue
@@ -100,7 +114,9 @@ class SupportEvidence:
                                                    for building, (holder, job) in incumbents):
                         raise ValueError("Retirement support lacks actual storekeeper")
                     if self.sustained:
-                        began, _, _, manager = window
+                        began, old, new, manager = window
+                        if self.withdrawals and (self.withdrawn.get(site, 0) != new or old >= new):
+                            raise ValueError("Retirement support does not match actual reserve meal ledger")
                         tenure = tenures.get(site)
                         if not tenure or tenure[0] != manager or tenure[1] > began:
                             raise ValueError("Support interval precedes actual storekeeper tenure")

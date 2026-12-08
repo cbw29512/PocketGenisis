@@ -136,7 +136,7 @@ inline bool withdraw_at(World& w,const construction::Site& site,LocalState& rese
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
            ||recipient.x>=width||recipient.y>=height||
            !farm_distribution::accessible(w,construction::location(recipient))||
-           reserve.withdrawn==UINT64_MAX||
+           w.tick==UINT64_MAX||reserve.withdrawn==UINT64_MAX||
            (recipient.id!=provider.id&&reserve.assisted==UINT64_MAX)
 #endif
 #ifdef PG_STORE_USE_PROBE
@@ -153,6 +153,11 @@ inline bool withdraw_at(World& w,const construction::Site& site,LocalState& rese
 #endif
         --reserve.balance;++reserve.withdrawn;
         if(recipient.id!=provider.id) ++reserve.assisted;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        food_work::record(food_work::Withdrawal{w.tick+1,site.started,recipient.id,provider.id,
+            reserve.withdrawn,site.tile,construction::location(provider),construction::location(recipient),
+            reserve.balance+1,reserve.balance});
+#endif
         satisfy_need(recipient,false);return true;
 }
 struct ReserveFood {

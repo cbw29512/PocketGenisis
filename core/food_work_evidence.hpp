@@ -23,4 +23,18 @@ using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;
 inline void* context=nullptr;
 inline void record(const Receipt& r) noexcept {if(sink)sink(context,r);}
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// One actual reserve meal, including dependent care. Its effective tick
+// is the next clock value because survival precedes advance_clock().
+struct Withdrawal {
+    std::uint64_t tick{},store{},recipient{},provider{},total{};
+    unsigned store_tile{},source_tile{},recipient_tile{},before{},after{};
+};
+using WithdrawalSink=void(*)(void*,const Withdrawal&) noexcept;
+inline WithdrawalSink withdrawal_sink=nullptr;
+inline void* withdrawal_context=nullptr;
+inline void record(const Withdrawal& r) noexcept {
+    if(withdrawal_sink)withdrawal_sink(withdrawal_context,r);
+}
+#endif
 }

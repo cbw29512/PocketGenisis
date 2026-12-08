@@ -164,7 +164,8 @@ def audit(root, through):
     displacement = info.get("career_work_time_version") in ("6", "7")
     retirement = info.get("career_work_time_version") == "7"
     supports = SupportEvidence(info.get("workplace_review_version") in ("5", "6"),
-                               info.get("workplace_review_version") == "6") if retirement else None
+                               info.get("workplace_review_version") == "6",
+                               info.get("food_stock_evidence_version") == "2") if retirement else None
     retired_jobs = {}
     last_roles = {i: 0 for i in (1, 2)} if last_role else {}
     occupations = {i: (0, 0) for i in (1, 2)} if persistent_occupation else {}
