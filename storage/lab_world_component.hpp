@@ -12,7 +12,8 @@ inline constexpr std::uint32_t magic=0x424c4750; // PGLB
 #ifdef PG_PHYSICAL_SURFACE_PROBE
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-// Service grade IDs changed; reject older unified checkpoint/history layouts.
+// Unified biology includes ten service grades, the material action and
+// the six-counter paid-work ledger. Reject earlier interpretations.
 inline constexpr std::uint16_t version=12;
 #elif defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT)
 inline constexpr std::uint16_t version=7;
