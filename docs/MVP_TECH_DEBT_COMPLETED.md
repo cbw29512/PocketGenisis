@@ -1,0 +1,37 @@
+# MVP retired work and qualification ledger
+
+Companion to [active technical-debt register](MVP_TECH_DEBT_REGISTER.md). The active register contains only remaining work; this ledger preserves historical progress and verification requirements. A source implementation retired from the coding queue is not automatically a fully qualified mechanic.
+
+## Completed implementation slices — pending integrated qualification
+
+The source changes below are present by ancestry on PR #179 at `961509268f50d0f77ead26cccf0254a5b89e26cb`. Exact-head unified syntax and golden-horizon jobs passed (host core run 48082097424, jobs 147532815656 and 147532814881). Those checks do not prove natural occurrence or full integrated runtime correctness. Do not rewrite or reimplement these slices unless a concrete defect or remaining obligation is identified. D11 retains integrated qualification of these items; D01–D10 retain their remaining obligations.
+
+| Slice | Parent | Retired implementation obligation | Source evidence |
+|---|---|---|---|
+| D01.a | D01 | Material work uses existing paid-work and accident admission; food priority before conversion | 20abd42, 4989c1f |
+| D01.b | D01 | Fertilizer collection/application and waste recovery use paid farm logistics | 380040f |
+| D01.c | D01 | Actual wound treatment contributes paid caregiver experience | 0704d69 |
+| D01.d | D01 | Career audit rejects excess global paid actions for current single-slot profiles | 9615092 |
+| D02.a | D02 | Raw-hide harvest, expiry and preparation with conserved local stock and receipts | 253f218, 8b3ec88, 3486a78 |
+| D02.b | D02 | Cordage produced from finite rooted biomass and actual labor | 47cbbe1 |
+| D02.c | D02 | Clothing consumes actual inputs; ownership, wear and cold relief connected | bc14119, b3e4e5e |
+| D02.d | D02 | Parent/guardian manufacture for a colocated dependent; maker/recipient accounting | bab0f99 |
+| D03.a | D03 | Shared paid experience ledger includes seven roles | 0704d69 |
+| D04.a | D04 | Food logistics council and local reciprocal stock exchange | bd67c9b, 5455760, f5d9bc6, 092d5b2 |
+| D04.b | D04 | Farm stock handoffs reject inaccessible land and Eden endpoints | 1ac6d33 |
+| D07.a | D07 | Organic pollution stock, recovery and death-cargo reconciliation | 246f518, b96b500, e705611 |
+| D08.a | D08 | Unified annual event spectrum, mapped effects and thermal exposure | 92a6019 |
+| D09.a | D09 | Retired research communities and contributor identity bounds | 0308b59, a07c829, 02b0f8e, 5f266b0 |
+| D10.a | D10 | Retire resident death archive batches and keep lifetime history/name registry on disk | 59831f6, a4d01ca, 724c5e6 |
+| D10.b | D10 | Soil conservation rejects overflow | 5f266b0 |
+| D10.c | D10 | Material, cordage and career evidence requires declared clothing receipt schema; yearly economy reader streams | 9615092 |
+
+The source links identify completed coding increments, not a claim that the entire parent debt item is resolved. Qualification failures reopen the affected slice and its parent. New owners should append specific completed obligations and remove them from the active register in the same commit.
+
+## Fully closed top-level blockers
+
+None yet. Active wiring blockers: 10. Release gate: 1. Do not count a retired slice as a closed top-level blocker. When a blocker is fully verified, move its original ID, closure revision, exit evidence and any remaining release-only dependency here. The final condition is an empty active register and a verified D11 closure.
+
+## Explicit deferrals
+
+None newly authorized by this ledger. Any proposed non-MVP deferral needs an explicit decision and preserved reference to the original obligation; it cannot be used to artificially empty the queue.

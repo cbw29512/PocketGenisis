@@ -163,3 +163,6 @@ The previous clothing revision passed unified syntax and golden-horizon CI. Clot
 
 ## Active execution index (2026-12-08)
 See [MVP technical-debt register](MVP_TECH_DEBT_REGISTER.md) for the current ordered blockers, owners, prerequisites and closure evidence. This supersedes earlier status tables for execution priority, not their historical evidence or owner requirements. At bab0f99 unified syntax and golden horizon passed. No manual qualification or calibration initiated.
+
+### Remaining-work ledger policy
+The active register is a shrinking queue. Remove completed coding obligations into [the retired-work and qualification ledger](MVP_TECH_DEBT_COMPLETED.md); move fully verified blockers out of the active table, preserving ID, commit and exit evidence. Reopen original IDs for regressions. Active wiring and release counts must match the remaining rows. This is an accounting change, not a new runtime or qualification claim.
