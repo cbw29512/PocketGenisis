@@ -1,6 +1,9 @@
 #pragma once
 #include "discovery.hpp"
 #include "food_storage_rules.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "construction_local_demand.hpp"
+#endif
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
 #include "construction_tools.hpp"
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
@@ -207,6 +210,29 @@ inline bool store_endpoint(const World& w,unsigned tile) noexcept {
     return buildable_surface(w,tile)&&(!w.movement_sanctuary||
         !founder_policy::contains(*w.movement_sanctuary,tile%width,tile/width));
 }
+// Reuse the current housing/workplace catchment and existing planning
+// capacity. No extra buildings or changed yields are introduced.
+inline constexpr unsigned construction_local_radius=8,field_planning_capacity=4;
+template<Kind K,unsigned Count,unsigned PerSite>
+inline bool additional_local_site_needed(const World& w,const State& s,unsigned slot,unsigned tile) noexcept {
+    if(slot>=site_count||kind_at(slot)!=K||!store_endpoint(w,tile))return false;
+    std::array<unsigned,Count> positions{};
+    std::array<bool,Count> enabled{};
+    unsigned selected=Count,n=0;
+    for(unsigned i=0;i<site_count;++i){
+        if(kind_at(i)!=K)continue;
+        if(n>=Count)return false;
+        const auto& site=s.sites[i];
+        if(i==slot)selected=n;
+        positions[n]=site.tile;
+        enabled[n]=(site.stage==Stage::complete||site.stage==Stage::building)&&store_endpoint(w,site.tile);
+        ++n;
+    }
+    if(n!=Count||selected==Count||enabled[selected])return false;
+    const auto before=local_demand::coverage<Count,PerSite>(w,positions,enabled,construction_local_radius);
+    positions[selected]=tile;enabled[selected]=true;
+    return local_demand::coverage<Count,PerSite>(w,positions,enabled,construction_local_radius)>before;
+}
 inline bool store_near(const Citizen& c,unsigned tile) noexcept {
     return std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width))<=1;
 }
@@ -302,8 +328,14 @@ inline bool site_needed_at(const World& w,const State& s,unsigned k,const Citize
         if(!additional_store_needed(w,s,tile,store_index(k)))return false;
     }
 #endif
-    if(k>=kind_count&&kind_at(k)==hut&&(!housing_demand(w,s)||stock.food<12||stock.water<12||
-                       !near_completed_hut(s,c))) return false;
+    if(k>=kind_count&&kind_at(k)==hut){
+        if(stock.food<12||stock.water<12||!near_completed_hut(s,c))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!additional_local_site_needed<hut,1+extra_huts,housing_capacity>(w,s,k,tile))return false;
+#else
+        if(!housing_demand(w,s))return false;
+#endif
+    }
 #ifdef PG_AGRICULTURE_PROBE
     if(kind_at(k)==field&&(stock.food<14||stock.water<12||(!w.descendant_count&&stock.food>48)||
                  !near_completed_hut(s,c))) return false;
@@ -314,11 +346,11 @@ inline bool site_needed_at(const World& w,const State& s,unsigned k,const Citize
             established+=s.sites[field_slot(i)].stage==Stage::complete;
         // Provisional planning demand, not a population cap or guaranteed yield.
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        if(!established)return false;
-        for(unsigned i=0;i<field_count;++i)
-            established+=s.sites[field_slot(i)].stage==Stage::building;
-#endif
+        if(!established||stock.food>48||
+           !additional_local_site_needed<field,field_count,field_planning_capacity>(w,s,k,tile))return false;
+#else
         if(!established||w.descendant_count+2<=4*established||stock.food>48) return false;
+#endif
     }
 #endif
 #endif

@@ -69,10 +69,18 @@ The source links identify completed coding increments, not a claim that the enti
 | D02.a-local | D02 | Enable paid adjacent handoff of prepared hides and cordage to real unmet local garment demand; conserve both physical stocks, preserve exclusive worker credit, require independent spatial replay and boundary evidence | This revision; qualification pending |
  
 | D01.aa | D01 | Connect existing paid enclosure catalog to independent herds, fodder, staffing, local manure/feeding remainders, actual work selection, aggregate conservation, versioned persistence and physical-site audit; controlled isolation/shortage fixture | This revision; qualification pending |
+ 
+| D01.ab | D01 | Bind existing housing and field expansion to marginal physical local demand, count funded places for planning, preserve independent paid sites and existing planning coefficients; deterministic bounded matching and controlled regression fixture | This revision; qualification pending |
+
+## Wired systems awaiting integrated qualification
+
+| ID | State | Remaining evidence |
+|---|---|---|
+| D01 | WIRED — existing bounded MVP economic infrastructure | Exact-head CI, simultaneous exclusive labor and per-site conservation/restart evidence, integrated multi-year runtime and performance qualification under D11. No claim of unbounded construction capacity or full release closure. Reopen D01 on actual defects. |
 
 ## Fully closed top-level blockers
 
-None yet. Active wiring blockers: 10. Release gate: 1. Do not count a retired slice as a closed top-level blocker. When a blocker is fully verified, move its original ID, closure revision, exit evidence and any remaining release-only dependency here. The final condition is an empty active register and a verified D11 closure.
+None yet. Active wiring blockers: 9. Wired awaiting qualification: 1 (D01). Release gate: 1. Do not count a retired slice as a closed top-level blocker. When a blocker is fully verified, move its original ID, closure revision, exit evidence and any remaining release-only dependency here. The final condition is an empty active register and a verified D11 closure.
 
 ## Explicit deferrals
 

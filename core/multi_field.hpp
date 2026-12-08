@@ -18,7 +18,7 @@
 
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned scheduling_version=11;
+inline constexpr unsigned scheduling_version=12;
 #endif
 struct State {
     std::array<agriculture::State,construction::field_count> crops{};

@@ -63,6 +63,36 @@ static void check_expansion(){
           overlap[0]<=storage::capacity&&overlap[1]<=storage::capacity&&
           !overlap[2]&&!overlap[3],"shared demand rerouted within real capacities");
 }
+static void check_local_construction_demand(){
+    auto w=std::make_unique<World>();
+    construction::State sites{};
+    auto& first=sites.sites[construction::hut];
+    first.stage=construction::Stage::complete;first.tile=width+1;
+    w->founders[0].x=w->founders[1].x=1;
+    w->founders[0].y=w->founders[1].y=1;
+    unsigned extra=construction::kind_count;
+    check(construction::kind_at(extra)==construction::hut,"existing housing slot");
+    // Distant residents do not justify a redundant house in the old catchment.
+    w->descendant_count=1;w->descendants[0].x=40;w->descendants[0].y=1;
+    check(!construction::additional_local_site_needed<construction::hut,1+construction::extra_huts,
+          construction::housing_capacity>(*w,sites,extra,width+2),"remote population not local demand");
+    w->descendants[0].x=2;
+    check(construction::additional_local_site_needed<construction::hut,1+construction::extra_huts,
+          construction::housing_capacity>(*w,sites,extra,width+2),"actual uncovered resident");
+    sites.sites[extra].stage=construction::Stage::building;sites.sites[extra].tile=width+2;
+    check(!construction::additional_local_site_needed<construction::hut,1+construction::extra_huts,
+          construction::housing_capacity>(*w,sites,extra+1,width+3),"funded house covers planning demand");
+    const auto field=construction::field_slot(0),next=construction::field_slot(1);
+    sites.sites[field].stage=construction::Stage::complete;sites.sites[field].tile=width+3;
+    w->descendant_count=3;
+    for(unsigned i=0;i<3;++i){w->descendants[i].x=3;w->descendants[i].y=1;}
+    check(construction::additional_local_site_needed<construction::field,construction::field_count,
+          construction::field_planning_capacity>(*w,sites,next,width+4),"local cultivation demand");
+    sites.sites[next].stage=construction::Stage::building;sites.sites[next].tile=width+4;
+    check(!construction::additional_local_site_needed<construction::field,construction::field_count,
+          construction::field_planning_capacity>(*w,sites,construction::field_slot(2),width+5),
+          "funded field covers planning demand");
+}
 static void check_paid_expansion(){
     auto state=std::make_unique<integrated::State>();
     auto& w=state->world;auto& sites=state->sites;auto& knowledge=state->knowledge;
@@ -108,6 +138,7 @@ int main(){
     try{
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         check_expansion();
+        check_local_construction_demand();
         check_paid_expansion();
 #ifdef PG_STORAGE_FIXTURE_ONLY
         std::cout<<"PASS unified physical storage expansion and persistence\n";
