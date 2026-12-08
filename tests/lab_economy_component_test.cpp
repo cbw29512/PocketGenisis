@@ -13,6 +13,53 @@ template<class F>static void rejects(F f,const char* why){
     throw std::runtime_error(why);
 }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+static void check_polluted_drink_exposure(){
+    auto w=std::make_unique<World>();
+    auto waste=std::make_unique<pollution::Ledger>();
+    w->tick=59;w->descendant_count=1;w->next_citizen_id=4;
+    w->surface_rules=physical_surface_rules_id;
+    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;
+    c.thirst=20;c.diseases[0].resistance=0;
+    const unsigned tile=width+1;
+    auto& source=w->tiles[tile];source.surface=Surface::land;source.water_body_id=0;
+    source.water=4;
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};
+        check(consume_resource(*w,c,1,1,true),"clean drink debit");
+        ++w->tick;
+        check(!pollution_exposure::present(*w),"clean water must not create pollution exposure");
+    }
+    w->tick=59;waste->burden[tile]=3;
+    {
+        founder_policy::Sanctuary sanctuary{};
+        sanctuary.x=1;sanctuary.y=1;sanctuary.columns=1;sanctuary.rows=1;
+        pollution_exposure::Scope scope{*w,*waste,&sanctuary};
+        check(consume_resource(*w,c,1,1,true),"sanctuary fixture debit");
+        ++w->tick;
+        check(!pollution_exposure::present(*w),"sanctuary exposure rejected");
+    }
+    w->tick=59;
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};
+        check(consume_resource(*w,c,1,1,true),"actual polluted water debit");
+        ++w->tick;
+        const auto observed=pollution_exposure::get(*w,2,c);
+        check(observed.actor==3&&observed.tile==tile&&observed.burden==3&&
+              observed.before==2&&observed.after==1,"exact polluted drink provenance");
+        bool seeded=false;
+        for(std::uint64_t seed=0;seed<100000;++seed){
+            Rng rng{seed};std::uint32_t roll{};
+            rng.bounded(disease_introduction::faces,roll);
+            if(roll<100){w->streams[disease_events].state=seed;seeded=true;break;}
+        }
+        check(seeded,"deterministic disease fixture roll");
+        advance_diseases(*w,true);
+        check(c.diseases[0].illness==disease_rules[0].duration&&
+              !c.diseases[1].illness&&waste->burden[tile]==3&&source.water==1,
+              "shared fictional water strain exposure without stock mutation");
+    }
+    check(!pollution_exposure::present(*w),"transient exposure cannot leak across ticks");
+}
 static void check_reserve_access(){
     auto w=std::make_unique<World>();
     construction::State sites{};
@@ -167,6 +214,7 @@ int main(){
         check_full_cargo_capacity();
         check_cargo_drop_batch();
         check_reserve_access();
+        check_polluted_drink_exposure();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";
         return 0;
