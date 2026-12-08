@@ -17,6 +17,7 @@ from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_
 from audit_manure_work import receipts as manure_receipts, death_drops
 from audit_cordage_work import FIELDS as CORDAGE_FIELDS, boundary as cordage_boundary
 from audit_food_sites import FoodSites, SITE_FIELDS
+from audit_food_stocks import FoodStockAudit
 
 LOG = logging.getLogger(__name__)
 METRICS = ("crop_harvests", "crop_units", "livestock_meat",
@@ -186,6 +187,11 @@ def audit(root, through):
     if site_version not in (None, "1"):
         raise ValueError("Unsupported food site evidence policy")
     food_sites = FoodSites() if site_version else None
+    stock_version = info.get("food_stock_evidence_version")
+    if stock_version not in (None, "1") or (stock_version and not food_sites) or (
+            not stock_version and "food_store_count" in info):
+        raise ValueError("Unsupported food stock evidence policy")
+    food_stocks = FoodStockAudit(uint(info["food_store_count"], "food store count", 8)) if stock_version else None
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
         if food_sites:
@@ -232,6 +238,8 @@ def audit(root, through):
             raise ValueError(f"Economic receipts do not reconcile at tick {end}: "
                              f"expected {totals}, observed {dict((k, final[k]-initial[k]) for k in METRICS)}")
         previous = final
+        if food_stocks:
+            food_stocks.boundary(folder, prefix, start, end, food_sites)
         if manure_version:
             old = manure_previous
             manure_previous = manure_boundary(folder, prefix, start, end, old, manure_version)

@@ -54,7 +54,9 @@ The source links identify completed coding increments, not a claim that the enti
  
 | D01.t | D01 | Connect the existing council and barter work paths to the actual staffed receiving store, preserve qualified council incumbent, remove hard-coded second-store observer index; repair sparse-research fixture compile regression | This revision; qualification pending |
  
-| D01.u | D01 | Replace two-store special-case admission with shared bounded maximum-flow demand allocation across four physical stores; count funded projects only for planning; persist existing independent inventories and reject duplicate coverage | This revision; qualification pending |
+| D01.u | D01 | Replace two-store special-case admission with shared bounded maximum-flow demand allocation across four physical stores; count funded projects only for planning; persist existing independent inventories and reject duplicate coverage | 2ae2cb5; all eleven workflows passed, including controlled unified fixture |
+ 
+| D01.v | D01 | Required per-store stock boundary records, independent reconciliation of physical identity, local conservation, paid deposit/drying attribution, continuation and aggregate services; wrong-store forgery regression fixture | This revision; qualification pending |
 
 ## Fully closed top-level blockers
 
@@ -62,4 +64,4 @@ None yet. Active wiring blockers: 10. Release gate: 1. Do not count a retired sl
 
 ## Explicit deferrals
 
-None newly authorized by this ledger. Any proposed non-MVP deferral needs an explicit decision and preserved reference to the original obligation; it cannot be used to artificially empty the queue.
+Owner accepted the existing four-store capacity as sufficient for MVP on 2026-12-08. D01 scalable storage beyond that bounded catalog is deferred to post-MVP capacity work; actual demand, costs, conservation and identity remain mandatory within the four slots. This is not permission to defer other D01 obligations.

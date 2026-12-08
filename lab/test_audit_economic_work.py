@@ -4,6 +4,7 @@ import unittest
 
 from audit_economic_work import audit, transaction, METRICS, STOCKS
 from audit_food_sites import SITE_FIELDS, BUILDING_FIELDS
+from audit_food_stocks import FIELDS as FOOD_STOCK_FIELDS, STOCK as FOOD_STOCK
 from test_audit_career_positions import CareerPositionAuditTest
 
 
@@ -71,6 +72,50 @@ class EconomicWorkAuditTest(unittest.TestCase):
             self.write(0, "food-work", [forged])
             with self.assertRaises(ValueError):
                 audit(self.root, 200)
+
+    def test_independent_food_stock_boundaries(self):
+        with (self.root / "run.meta").open("a") as stream:
+            stream.write("food_site_evidence_version=1\nfood_stock_evidence_version=1\nfood_store_count=4\n")
+        self.fields["food-work"] += SITE_FIELDS
+        self.fixture.write(0, "buildings", BUILDING_FIELDS,
+                           [(20, "completed", 10, "Food store", 101, 10, 20, "complete"),
+                            (30, "completed", 11, "Food store", 103, 11, 30, "complete")])
+        self.fixture.write(1, "buildings", BUILDING_FIELDS, [])
+        row = dict(self.deposit, source_tile=102, workplace_tile=101,
+                   workplace_building_id=10, reserve_building_id=10, reserve_tile=101)
+        self.write(0, "food-work", [row])
+        self.write(1, "food-work", [])
+        zero = dict.fromkeys(FOOD_STOCK, 0)
+
+        def snapshot(tick, credit_slot=0):
+            records = []
+            for i in range(4):
+                state = dict(zero)
+                if tick and i == credit_slot:
+                    state.update(stored_food=1, food_deposited=1)
+                records.append([tick, i, 10+i if tick and i < 2 else 0,
+                                101+2*i if tick and i < 2 else 0,
+                                *[state[k] for k in FOOD_STOCK]])
+            return records
+
+        def services(tick):
+            state = dict(zero)
+            if tick:
+                state.update(stored_food=1, food_deposited=1)
+            return [tick, *[state[k] for k in FOOD_STOCK]]
+
+        for i in range(2):
+            start, end = i*100, (i+1)*100
+            self.fixture.write(i, "food-stocks", FOOD_STOCK_FIELDS,
+                               snapshot(start)+snapshot(end))
+            self.fixture.write(i, "services", ("tick", *FOOD_STOCK),
+                               [services(start), services(end)])
+        self.assertEqual(audit(self.root, 200)["reconciled_engine_totals"]["food_deposited"], 1)
+        # Same global totals but the wrong physical store owns the portion.
+        self.fixture.write(0, "food-stocks", FOOD_STOCK_FIELDS,
+                           snapshot(0)+snapshot(100, 1))
+        with self.assertRaisesRegex(ValueError, "wrong store"):
+            audit(self.root, 200)
 
     def test_missing_receipt(self):
         self.write(0, "food-work", [])

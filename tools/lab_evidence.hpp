@@ -4,6 +4,9 @@
 #include "lab_ecology_evidence.hpp"
 #include "lab_hall.hpp"
 #include "lab_building_evidence.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "lab_food_stock_evidence.hpp"
+#endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "lab_career_position_evidence.hpp"
 #include "lab_livestock_work_evidence.hpp"
@@ -92,7 +95,7 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 class Evidence {
     std::ofstream people_,events_,land_,services_,hall_;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    std::ofstream council_events_;
+    std::ofstream council_events_,food_stocks_;
     food_council::State previous_council_{};
     void council_event(const integrated::State& s,const char* kind){
         const auto& c=s.farms.council;
@@ -298,6 +301,9 @@ public:
 #endif
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        food_stocks_.open(prefix+".food-stocks.csv");
+        food_stocks_.exceptions(std::ios::badbit|std::ios::failbit);
+        food_stock_header(food_stocks_);
         council_events_.open(prefix+".food-council.csv");
         council_events_.exceptions(std::ios::badbit|std::ios::failbit);
         council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id,site_slot\n";
@@ -507,6 +513,7 @@ public:
     void snapshot(const integrated::State& s){
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         council_event(s,"boundary");council_events_.flush();
+        food_stock_snapshot(food_stocks_,s);food_stocks_.flush();
 #endif
         hall::snapshot(hall_,s.world,s.knowledge,names_,
                        lifetime_completed_?*lifetime_completed_:hall::Record{});hall_.flush();
