@@ -5,8 +5,8 @@ MAX_SAFE = (1 << 53) - 1
 SPECIES = ("deer", "rabbit", "boar", "cattle", "chicken", "wolf", "bear", "fish")
 DEATH_CAUSES = {1: "starvation", 2: "dehydration", 3: "old_age",
                 4: "childbirth", 5: "disease", 6: "parental_childbirth"}
-HAZARD_CAUSES = {7: "wildlife", 8: "accident", 9: "violence",
-                 10: "warfare", 11: "disaster"}
+HAZARD_CAUSES = {7: "wildlife_deaths", 8: "accident_deaths", 9: "violence_deaths",
+                 10: "warfare_deaths", 11: "disaster_deaths"}
 
 
 def uint(value, field, maximum=MAX_SAFE):

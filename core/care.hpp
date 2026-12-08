@@ -122,8 +122,8 @@ inline bool consume_with_reserve(World& w,Citizen& recipient,
 #if defined(PG_PORTABLE_SUPPLIES_PROBE) && !defined(PG_PORTABLE_USE_FIRST_PROBE)
         if(portable::take(w,recipient,provider,water)){
             satisfy_need(recipient,water);
-        if(water)after_water(w,recipient,provider,reserve);
-        return true;
+            if(water)after_water(w,recipient,provider,reserve);
+            return true;
         }
 #endif
         if(water||!reserve(w,recipient,provider))return false;

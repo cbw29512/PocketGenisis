@@ -50,3 +50,11 @@ Merged revision 3bae6942357cd6ffd105c5bcf16d34e632c6f1f9 incorporates PR 177 wit
 | Statistical qualification | No current full-MVP 100-year run; runner accepts 25/100 only | Close integration debt, freeze exact profile, matched 100-year calibration, then extended 1000/10000 qualification |
 
 This is a targeted source/CI audit of inspected owners, not a full security or performance certification. No statistical coefficient changes or long-run calibration.
+
+
+## Connected host profile audit — current development candidate
+The earlier source audit exposed that recovery, water treatment, workplace roles and annual review were separately selectable but no common host entrypoint enabled them. PG_LAB_MVP_WIRING_EXPERIMENT in tools/lab_full_profile.hpp now selects the existing Arm L foundations plus combined conflict, recovery, water treatment and economic workplace/review extensions. Conflict gate, escalation and damage values must be supplied explicitly; the old 500/500/100 stress fixture is not an approved balance setting. No default profile, scheduled qualification arm or firmware flag changed. Do not run this profile until the owner authorizes integrated qualification; this switch is not a compile/pass claim.
+
+Audit repair: observer hazard cause labels must reference the actual *_deaths columns, not the live wildlife stock. Completed legacy exports include only the totals present in their schema. Paid water treatment is now required in committed segments even if someone rewrites a manifest to omit it. Recovery registry grows geometrically rather than requesting an allocation on every new patient. No statistics changed. The existing Building history CI failure on f225186 was inspected (death reconciliation); corrected in this candidate, not yet qualified.
+
+Still open: compile and exact-head qualification of the combined flags; independent recovery replay and source coverage; medical provider and water service attribution; full working-year definition and measured surplus/retirement support; actual sanitation/pollution, governance/trade/war and physical catastrophic events; catalog breadth and physical device readiness. The existing bounded 16 MiB checkpoint and fixed per-injured-person ledger also require a worst-case capacity audit before scaling claims. No full-engine debt-free claim.

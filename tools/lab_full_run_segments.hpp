@@ -49,6 +49,11 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         if(!fs::is_regular_file(fs::symlink_status(recovery_file))||!fs::file_size(recovery_file))
             throw std::runtime_error("missing required recovery evidence");
 #endif
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+        const auto treatment_file=path/("seed-"+std::to_string(seed)+".water-treatment.csv");
+        if(!fs::is_regular_file(fs::symlink_status(treatment_file))||!fs::file_size(treatment_file))
+            throw std::runtime_error("missing required paid water treatment evidence");
+#endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
         const auto conflict_file=path/("seed-"+std::to_string(seed)+".conflicts.csv");
         if(!fs::is_regular_file(fs::symlink_status(conflict_file))||!fs::file_size(conflict_file))

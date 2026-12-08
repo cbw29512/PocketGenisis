@@ -80,8 +80,13 @@ struct Admit {
             // Reserve capacity before evidence or state changes. Allocation
             // refusal invalidates the enclosing tick, never loses a wound.
             const auto index=std::size_t(at-registry.patients.begin());
-            try{registry.patients.reserve(registry.patients.size()+1);}
-            catch(...){return false;}
+            if(registry.patients.size()>=descendant_capacity)return false;
+            try{
+                if(registry.patients.size()==registry.patients.capacity()){
+                    const auto growth=std::max<std::size_t>(1,registry.patients.capacity()*2);
+                    registry.patients.reserve(std::min<std::size_t>(descendant_capacity,growth));
+                }
+            }catch(...){return false;}
             at=registry.patients.begin()+index;
         }
         Ledger staged=existing?*at:Ledger{};unsigned hp=c.health;
