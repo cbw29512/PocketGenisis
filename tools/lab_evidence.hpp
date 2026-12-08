@@ -365,7 +365,7 @@ public:
         services_<<",seed_delivered";
 #endif
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost";
+        services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost,pollution_recovered,pollution_burden,polluted_tiles";
 #endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
@@ -532,6 +532,12 @@ public:
         services_<<','<<organic.feed<<','<<organic.produced<<','<<organic.balance
                  <<','<<(unsigned(organic.carried[0])+organic.carried[1]+organic.mortal_carried)
                  <<','<<organic.lost;
+        if(!pollution::valid(organic.pollution,organic.lost))
+            throw std::runtime_error("invalid organic pollution stock");
+        std::size_t polluted=0;
+        for(auto n:organic.pollution.burden)polluted+=n!=0;
+        services_<<','<<organic.pollution.recovered
+                 <<','<<organic.lost-organic.pollution.recovered<<','<<polluted;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();

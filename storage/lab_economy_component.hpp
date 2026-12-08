@@ -5,7 +5,9 @@
 
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
-#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+inline constexpr std::uint16_t version=6,rules=1;
+#elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
 inline constexpr std::uint16_t version=2,rules=1;
@@ -31,6 +33,9 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,static_cast<unsigned>(livestock::species[1]));
     h=identity_mix(h,manure::capacity);h=identity_mix(h,manure::carry_capacity);
     h=identity_mix(h,manure::nutrient_value);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    h=identity_mix(h,pollution::version);
+#endif
     h=identity_mix(h,world_admission::max_attempts);
     h=identity_mix(h,world_admission::min_biome_tiles);
     h=identity_mix(h,world_admission::min_mineral_units);

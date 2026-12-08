@@ -6,7 +6,7 @@
 namespace genesis::manure {
 inline constexpr unsigned amendment_threshold=40;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned cargo_lifecycle_version=1;
+inline constexpr unsigned cargo_lifecycle_version=2;
 inline bool valid_carrier(const World& w,const Store& s) noexcept {
     return bool(s.carrier)==bool(s.mortal_carried)&&
         (!s.carrier||(s.carrier>=3&&live_citizen(w,s.carrier)&&
@@ -18,13 +18,18 @@ inline bool valid_carrier(const World& w,const Store& s) noexcept {
 inline bool reconcile_carrier(const World& w,Store& s) noexcept {
     if(!valid(s)||bool(s.carrier)!=bool(s.mortal_carried))return false;
     if(valid_carrier(w,s))return true;
-    bool died=false;
+    std::size_t death_tile=w.tiles.size();
     for(std::size_t i=w.archive_count;i>0;--i){
         const auto& d=w.archive[i-1];
         if(d.death_tick!=w.tick)break;
-        if(d.citizen.id==s.carrier){died=true;break;}
+        if(d.citizen.id==s.carrier){
+            if(d.citizen.x>=width||d.citizen.y>=height)return false;
+            death_tile=construction::location(d.citizen);break;
+        }
     }
-    if(!died||s.lost>UINT64_MAX-s.mortal_carried)return false;
+    if(death_tile>=w.tiles.size()||s.lost>UINT64_MAX-s.mortal_carried||
+       !pollution::can_deposit(s.pollution,death_tile,s.mortal_carried))return false;
+    pollution::deposit_reserved(s.pollution,death_tile,s.mortal_carried);
     s.lost+=s.mortal_carried;s.mortal_carried=0;s.carrier=0;
     return valid(s);
 }
@@ -55,7 +60,11 @@ inline int target_field(const World& w,const construction::State& sites,
 }
 // Selection is read-only except for ordinary movement. Reserve one
 // local transaction for the authoritative post-survival labor phase.
-enum class Task : std::uint8_t {none,collect,apply};
+enum class Task : std::uint8_t {none,collect,apply
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,recover_pollution
+#endif
+};
 inline bool seek(const World& w,const discovery::State& knowledge,
                  const construction::State& sites,const multi_field::State& farms,
                  const Store& s,Citizen& c,Task& task) noexcept {
@@ -74,8 +83,22 @@ inline bool seek(const World& w,const discovery::State& knowledge,
         destination=sites.sites[construction::field_slot(unsigned(field))].tile;
         intended=Task::apply;
     } else {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // The same finite cargo lease must be free before seeking a load.
+        if(c.id>=3&&s.carrier)return false;
+        const auto here=construction::location(c);
+        if(c.id>=3&&here<w.tiles.size()&&s.pollution.burden[here]){
+            destination=here;intended=Task::recover_pollution;
+        }else if(s.balance&&livestock::ready_pen(w,sites)){
+            destination=sites.sites[construction::enclosure].tile;intended=Task::collect;
+        }else if(c.id>=3&&livestock::ready_pen(w,sites)&&
+                 s.pollution.burden[sites.sites[construction::enclosure].tile]){
+            destination=sites.sites[construction::enclosure].tile;intended=Task::recover_pollution;
+        }else return false;
+#else
         if(!s.balance||!livestock::ready_pen(w,sites)) return false;
         destination=sites.sites[construction::enclosure].tile;intended=Task::collect;
+#endif
     }
     if(construction::location(c)==destination) {task=intended;return true;}
     if(c.hunger>8||c.thirst>8) return false;
@@ -87,6 +110,15 @@ inline bool work(const World& w,const discovery::State& knowledge,
     if(!qualified(w,knowledge,c)) return false;
     const auto field=target_field(w,sites,farms,c);
     if(field<0) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(task==Task::recover_pollution){
+        if(c.id<3||s.carrier||s.mortal_carried||s.pollution_fault)return false;
+        const auto n=pollution::recover(s.pollution,construction::location(c),carry_capacity);
+        if(!n)return false;
+        s.mortal_carried=static_cast<std::uint8_t>(n);s.carrier=c.id;
+        return true;
+    }
+#endif
     if(task==Task::collect) {
         if(!livestock::ready_pen(w,sites)||
            construction::location(c)!=sites.sites[construction::enclosure].tile) return false;

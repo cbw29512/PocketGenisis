@@ -101,23 +101,32 @@ def transaction(table, row):
     return actor, role, totals
 
 
-def manure_boundary(folder, prefix, start, end, previous):
-    """Stream physical stock snapshots; waste loss is not pollution exposure."""
+def manure_boundary(folder, prefix, start, end, previous, version):
+    """Stream conserved physical stocks; no inferred health exposure."""
+    fields = MANURE_FIELDS + (("pollution_recovered", "pollution_burden", "polluted_tiles")
+                              if version == "2" else ())
     first = last = None
     last_tick = None
-    for row in rows(folder / f"{prefix}.services.csv", ("tick", *MANURE_FIELDS)):
+    for row in rows(folder / f"{prefix}.services.csv", ("tick", *fields)):
         tick = uint(row["tick"], "manure tick")
-        observed = {key: uint(row[key], key, (1 << 64)-1) for key in MANURE_FIELDS}
+        observed = {key: uint(row[key], key, (1 << 64)-1) for key in fields}
+        recovered = observed.get("pollution_recovered", 0)
+        if version == "2" and (recovered > observed["manure_lost"] or
+                observed["pollution_burden"] != observed["manure_lost"] - recovered or
+                observed["polluted_tiles"] > min(6000, observed["pollution_burden"]) or
+                bool(observed["polluted_tiles"]) != bool(observed["pollution_burden"])):
+            raise ValueError("Invalid organic pollution inventory")
         if (not start <= tick <= end or (last_tick is not None and tick <= last_tick) or
                 observed["manure_produced"] != observed["manure_feed"] // 2 or
                 observed["manure_stored"] > 64 or observed["manure_carried"] > 12 or
-                observed["manure_produced"] != sum(observed[k] for k in MANURE_FIELDS[2:])):
+                observed["manure_produced"] + recovered != sum(observed[k] for k in MANURE_FIELDS[2:])):
             raise ValueError("Invalid conserved manure inventory")
         if first is None:
             if tick != start or observed != previous:
                 raise ValueError("Missing or inconsistent manure segment origin")
             first = observed
-        elif any(observed[k] < last[k] for k in MANURE_COUNTERS):
+        elif (any(observed[k] < last[k] for k in MANURE_COUNTERS) or
+              recovered < last.get("pollution_recovered", 0)):
             raise ValueError("Manure cumulative counter regressed")
         last, last_tick = observed, tick
     if last_tick != end:
@@ -130,9 +139,11 @@ def audit(root, through):
     prefix = f"seed-{info['requested_seed']}"
     previous = dict.fromkeys(METRICS, 0)
     manure_version = info.get("manure_cargo_lifecycle_version")
-    if manure_version not in (None, "1"):
+    if manure_version not in (None, "1", "2"):
         raise ValueError("Unsupported manure cargo lifecycle policy")
     manure_previous = dict.fromkeys(MANURE_FIELDS, 0)
+    if manure_version == "2":
+        manure_previous.update(pollution_recovered=0, pollution_burden=0, polluted_tiles=0)
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
         totals = Counter()
@@ -159,13 +170,14 @@ def audit(root, through):
                              f"expected {totals}, observed {dict((k, final[k]-initial[k]) for k in METRICS)}")
         previous = final
         if manure_version:
-            manure_previous = manure_boundary(folder, prefix, start, end, manure_previous)
+            manure_previous = manure_boundary(folder, prefix, start, end, manure_previous, manure_version)
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),
                 reconciled_engine_totals=previous,
                 **({"manure_inventory": manure_previous,
-                    "manure_scope": "physical_stock_and_loss_not_pollution_exposure"}
+                    "manure_scope": ("local_organic_burden_and_recovery_not_health_exposure"
+                                     if manure_version == "2" else "physical_stock_and_loss_not_pollution_exposure")}
                    if manure_version else {}))
 
 

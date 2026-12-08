@@ -86,6 +86,10 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     io.field(s.animals.organic.mortal_carried);io.field(s.animals.organic.carrier);
     io.field(s.animals.organic.feed);io.field(s.animals.organic.produced);
     io.field(s.animals.organic.applied);io.field(s.animals.organic.lost);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(s.animals.organic.pollution.recovered);
+    for(auto& n:s.animals.organic.pollution.burden)io.field(n);
+#endif
     selection_fields(io,s);
     io.field(s.cadence);
     io.field(s.laws.id);io.field(s.laws.mechanic_bits);io.field(s.laws.cadence);

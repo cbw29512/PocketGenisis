@@ -212,7 +212,13 @@ inline void pulse(World& w,const construction::State& sites,State& s,
 #ifdef PG_MANURE_PROBE
         // Only actually fed existing animals contribute. Births and
         // capture do not create manure independently of consumption.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!manure::record_local_feed(s.organic,surviving,sites.sites[construction::enclosure].tile)){
+            s.organic.pollution_fault=true;return;
+        }
+#else
         manure::record_feed(s.organic,surviving);
+#endif
 #endif
         g.deaths+=g.count-surviving;g.count=static_cast<std::uint16_t>(surviving);
         if(breeding) {

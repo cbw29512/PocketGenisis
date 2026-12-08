@@ -2,6 +2,9 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "organic_pollution.hpp"
+#endif
 namespace genesis::manure {
 // Organic byproduct, not edible stock. Two consumed feed units produce
 // one manure unit; the cumulative feed counter retains odd remainders.
@@ -15,12 +18,22 @@ struct Store {
     std::uint64_t carrier{};
 #endif
     std::uint64_t feed{},produced{},applied{},lost{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    pollution::Ledger pollution{};
+    bool pollution_fault{}; // transient failure; never checkpointed
+#endif
 };
 inline bool valid(const Store& s) noexcept {
     // Subtraction-based conservation avoids a wrapped sum accepting a
     // forged lifetime counter, even when the CRC is recomputed.
-    if(s.applied>s.produced||s.lost>s.produced-s.applied)return false;
-    const auto remaining=s.produced-s.applied-s.lost;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.pollution_fault||!pollution::valid(s.pollution,s.lost))return false;
+    const auto net_lost=s.lost-s.pollution.recovered;
+#else
+    const auto net_lost=s.lost;
+#endif
+    if(s.applied>s.produced||net_lost>s.produced-s.applied)return false;
+    const auto remaining=s.produced-s.applied-net_lost;
     return s.balance<=capacity&&s.carried[0]<=carry_capacity&&
            s.carried[1]<=carry_capacity&&s.produced==s.feed/2&&
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -37,6 +50,17 @@ inline void record_feed(Store& s,unsigned fed) noexcept {
     const auto stored=std::min<std::uint64_t>(made,capacity-s.balance);
     s.balance+=stored;s.lost+=made-stored;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline bool record_local_feed(Store& s,unsigned fed,std::size_t tile) noexcept {
+    if(s.pollution_fault||fed>UINT64_MAX-s.feed||s.produced!=s.feed/2||s.balance>capacity)return false;
+    const auto made=(s.feed+fed)/2-s.produced;
+    const auto discarded=made-std::min<std::uint64_t>(made,capacity-s.balance);
+    if(discarded>UINT64_MAX-s.lost||!pollution::can_deposit(s.pollution,tile,discarded))return false;
+    record_feed(s,fed);
+    pollution::deposit_reserved(s.pollution,tile,discarded);
+    return true;
+}
+#endif
 inline bool collect(Store& s,unsigned owner) noexcept {
     if(owner>=s.carried.size()||s.carried[owner]||!s.balance) return false;
     const auto n=std::min<unsigned>(carry_capacity,s.balance);

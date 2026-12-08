@@ -360,6 +360,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
     phase_profile::mark(Phase::animal_ecology);
     pulse(w,sites,animals,wildlife::sustainable_candidate,true);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(animals.organic.pollution_fault)return false;
+#endif
     wildlife::advance(w,wild,ecology,wildlife::predator_candidate,false
 #ifdef PG_HABITAT_ECOLOGY_PROBE
                       ,habitat_for(renewal)
