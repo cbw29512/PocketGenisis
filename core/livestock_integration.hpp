@@ -297,6 +297,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     if(w.tick==UINT64_MAX)return false;
     water_treatment::Scope water_service{w.tick+1};
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    pollution_exposure::Scope pollution_service{w,animals.organic.pollution,sanctuary};
+#endif
     // One sequence. The previous chain was livestock -> multi_field ->
     // storage -> construction -> step_world_observed. Snapshots of busy,
     // deposits and the active project are taken before the world tick,

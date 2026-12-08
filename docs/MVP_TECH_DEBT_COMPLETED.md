@@ -86,6 +86,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D03.d-retirement | D03 | Connect supported workplace retirement and re-entry to actual staffed reserve and water, paid source replacement, persisted retired/support identity, common work admission and independent lifecycle evidence. Candidate age/health/personality probability is uncalibrated; non-site professions and deployment-driven career changes remain open | This revision; qualification pending |
 
+| D07.a-water | D07 | Connect actual direct freshwater consumption on polluted tiles to existing fictional water-associated strain exposure, retain resistance/paid treatment/shared mortality, record debit/burden and raw draw, bind runtime identity. No new rate coefficient; source-burden replay and carried-water provenance remain open | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

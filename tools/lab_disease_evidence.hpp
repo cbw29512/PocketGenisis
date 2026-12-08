@@ -40,6 +40,7 @@ class DiseaseEvidence {
         case DiseaseRollKind::introduction_exposure:return "introduction_exposure";
         case DiseaseRollKind::contact_exposure:return "contact_exposure";
         case DiseaseRollKind::recovery_immunity:return "recovery_immunity";
+        case DiseaseRollKind::pollution_exposure:return "pollution_exposure";
         }
         throw std::runtime_error("unknown disease roll");
     }
@@ -79,6 +80,9 @@ public:
         roll_out_<<"tick,pixel_id,strain,roll_kind,winning_faces,total_faces,success,drawn,skip_reason,base_winning_faces,exposure_modifier_percent,roll"
 #ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
                  <<",prevention_faces"
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                 <<",water_tile,organic_burden,water_before,water_after,resistance"
 #endif
                  <<'\n';
         roll_out_.flush();
@@ -121,6 +125,15 @@ public:
 #ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
             if(r.skip==DiseaseSkipReason::none)roll_out_<<','<<r.prevention_faces;
             else roll_out_<<',';
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(r.kind==DiseaseRollKind::pollution_exposure){
+                if(r.skip!=DiseaseSkipReason::none||r.strain!=pollution_exposure::strain||
+                   r.drink.actor!=r.id||!r.drink.burden||r.drink.tile>=std::size_t(width)*height||
+                   !r.drink.before||r.drink.after!=r.drink.before-1||r.resistance>100)
+                    throw std::runtime_error("invalid polluted drink evidence");
+                roll_out_<<','<<r.drink.tile<<','<<r.drink.burden<<','<<r.drink.before<<','<<r.drink.after<<','<<r.resistance;
+            }else roll_out_<<",,,,,";
 #endif
             roll_out_<<'\n';
         }

@@ -6,6 +6,9 @@
 #include "founder_policy.hpp"
 #include "crowding.hpp"
 #include "spatial_lookup.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "pollution_exposure.hpp"
+#endif
 #ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
 #include "water_treatment.hpp"
 #endif
@@ -18,7 +21,7 @@
 
 namespace genesis {
 // Stable diagnostic categories; no additional simulation draws.
-enum class DiseaseRollKind { introduction_gate, introduction_exposure, contact_exposure, recovery_immunity };
+enum class DiseaseRollKind { introduction_gate, introduction_exposure, contact_exposure, recovery_immunity, pollution_exposure };
 #ifdef PG_LAB_DISEASE_EVIDENCE
 // Lab-only observer: no saved state, new RNG, or decisions. The consumer
 // must not throw, allocate or modify the world inside the disease phase.
@@ -48,6 +51,10 @@ struct DiseaseRollEvidence {
     // Zero-based result of the existing draw; sentinel for a skipped opportunity.
     unsigned roll{disease_introduction::faces};
     unsigned prevention_faces{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    pollution_exposure::Drink drink{};
+    unsigned resistance{};
+#endif
 };
 using DiseaseRollSink=void(*)(void*,const DiseaseRollEvidence&) noexcept;
 inline DiseaseRollSink disease_roll_sink=nullptr;
@@ -95,7 +102,11 @@ inline bool disease_roll(World& w,unsigned chance,unsigned* observed=nullptr) no
 }
 inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
                                   std::size_t strain,std::uint64_t id=0,
-                                  unsigned modifier_percent=100,unsigned prevention_faces=0) noexcept {
+                                  unsigned modifier_percent=100,unsigned prevention_faces=0
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                                  ,pollution_exposure::Drink drink={},unsigned resistance=0
+#endif
+                                  ) noexcept {
     // Apply one relative modifier to the existing eligible draw. No new
     // disease opportunity, forced recovery or artificial infection.
     const auto modified=modifier_percent==100?chance:
@@ -104,7 +115,11 @@ inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
     unsigned roll{};
     const bool success=disease_roll(w,effective,&roll);
 #ifdef PG_LAB_DISEASE_EVIDENCE
-    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,effective,success,DiseaseSkipReason::none,chance,modifier_percent,roll,prevention_faces});
+    if(disease_roll_sink)disease_roll_sink(disease_roll_sink_context,{w.tick,id,strain,kind,effective,success,DiseaseSkipReason::none,chance,modifier_percent,roll,prevention_faces
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ,drink,resistance
+#endif
+        });
 #else
     (void)kind;(void)strain;(void)id;
 #endif
@@ -140,7 +155,11 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     // Derive once per relevant pulse, not per citizen or strain. Normal
     // pulses with no infectious source or introduction opportunity skip it.
-    const auto exposure_percent=has_any||disease_introduction::opportunity(w.tick)?
+    const auto exposure_percent=has_any||disease_introduction::opportunity(w.tick)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ||pollution_exposure::present(w)
+#endif
+        ?
         annual_policy::rates_at(w.seed,w.tick).disease_exposure:100u;
 #else
     constexpr unsigned exposure_percent=100;
@@ -152,7 +171,11 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
         // With no infectious source or expiring immunity, the entire
         // per-citizen pass is a no-op. Environmental admission still runs
         // below with the same draw order, even for a completely idle strain.
-        if(has_source||has_immunity[k]) for(std::size_t i=protect_watchers?2:0;i<n;++i) {
+        if(has_source||has_immunity[k]
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           ||(k==pollution_exposure::strain&&pollution_exposure::present(w))
+#endif
+           ) for(std::size_t i=protect_watchers?2:0;i<n;++i) {
             auto& c=disease_citizen(w,i);auto& d=c.diseases[k];
             if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
             if(d.illness) {
@@ -178,10 +201,10 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
 #ifdef PG_LAB_DISEASE_EVIDENCE
                 if(!d.immunity)observe_disease(w,c,k,DiseaseEventKind::immunity_expired);
 #endif
-            } else if(has_source) {
+            } else {
                 // Susceptible citizen was alive at snapshot and is not a
                 // source for this strain. Exclude only itself from neighbors.
-                const auto contacts=infectious[k].nearby(c,1);
+                const auto contacts=has_source?infectious[k].nearby(c,1):0u;
                 // Without infectious contacts, crowding cannot change the
                 // result and the original branch consumes no RNG draw.
                 if(contacts) {
@@ -194,6 +217,23 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
 #endif
                     }
                 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                // A contaminated drink is one abstract environmental source,
+                // not a concentration or a second roll after contact.
+                // Reuse the existing single-source exposure risk and paid
+                // prevention; no new probability coefficient.
+                else if(k==pollution_exposure::strain){
+                    const auto drink=pollution_exposure::get(w,i,c);
+                    if(drink.actor&&observed_disease_roll(w,exposure_risk(1,d.resistance),
+                        DiseaseRollKind::pollution_exposure,k,c.id,exposure_percent,
+                        water_treatment::reduction(w,i,k),drink,d.resistance)){
+                        d.illness=static_cast<std::uint16_t>(rule.duration);
+#ifdef PG_LAB_DISEASE_EVIDENCE
+                        observe_disease(w,c,k,DiseaseEventKind::introduction);
+#endif
+                    }
+                }
+#endif
             }
             any=any||d.illness!=0;
         }

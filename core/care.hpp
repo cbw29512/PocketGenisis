@@ -3,6 +3,9 @@
 #include "land_movement.hpp"
 #include "founder_policy.hpp"
 #include "survival_priority.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "pollution_exposure.hpp"
+#endif
 #ifdef PG_AGE_NUTRITION_PROBE
 #include "age_nutrition.hpp"
 #endif
@@ -73,6 +76,9 @@ inline bool consume_resource(World& w,Citizen& recipient,int x,int y,bool water)
     auto& stock=resource_stock(w,x,y,water);
     if(!stock)return false;
     --stock;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(water)pollution_exposure::record(w,recipient,unsigned(y*width+x),unsigned(stock)+1,stock);
+#endif
     satisfy_need(recipient,water);
     return true;
 }

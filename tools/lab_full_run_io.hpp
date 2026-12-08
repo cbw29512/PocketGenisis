@@ -117,7 +117,12 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n"
        <<
 #ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+       "disease_roll_evidence_version=4\n";
+    out<<"pollution_exposure_version="<<pollution_exposure::version<<"\n";
+#else
        "disease_roll_evidence_version=3\n";
+#endif
     out<<"water_treatment_version="<<water_treatment::version<<"\n";
 #else
        "disease_roll_evidence_version=2\n";
@@ -339,7 +344,12 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
 #endif
     if(field(m,"disease_roll_evidence_version")!=
 #ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
-       3||field(m,"water_treatment_version")!=water_treatment::version
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+       4||field(m,"pollution_exposure_version")!=pollution_exposure::version||
+#else
+       3||
+#endif
+       field(m,"water_treatment_version")!=water_treatment::version
 #else
        2
 #endif
