@@ -40,17 +40,45 @@ def work_rows(folder, prefix, table):
             yield uint(row["tick"], "tick"), actor, role
 
 
-def pixel_rows(folder, prefix, ranked=False):
+def tracked_roles(info):
+    version = info.get("career_work_time_version")
+    if version == "1":
+        return ROLES_TRACKED
+    if version == "2" and info.get("material_work_version") == "1":
+        return (*ROLES_TRACKED, 10)
+    raise ValueError("Unsupported career work time policy")
+
+
+def material_rows(folder, prefix):
+    for row in rows(folder / f"{prefix}.material-work.csv", ("tick", "actor_id")):
+        actor = int(pixel_id(row["actor_id"]))
+        if actor < 3:
+            raise ValueError("Invalid material career actor")
+        yield uint(row["tick"], "tick"), actor, 10
+
+
+def paid_work_rows(info, folder, prefix):
+    sources = [work_rows(folder, prefix, table) for table in ROLES]
+    if 10 in tracked_roles(info):
+        sources.append(material_rows(folder, prefix))
+    return heapq.merge(*sources, key=lambda row: row[0])
+
+
+def pixel_rows(folder, prefix, ranked=False, tracked=ROLES_TRACKED):
+    counters = tuple(f"career_role_{role}_paid_ticks" for role in tracked)
+    ranks = tuple(f"career_role_{role}_paid_rank" for role in tracked)
     for row in rows(folder / f"{prefix}.pixels.csv",
                     ("tick", "event", "pixel_id", "birth_tick", "death_cause",
-                     *COUNTERS, STAMP, *(RANKS if ranked else ()))):
+                     *counters, STAMP, *(ranks if ranked else ()))):
         yield uint(row["tick"], "tick"), row
 
 
 def audit(root, through):
     info, segments = committed_prefix(root, through)
-    if info.get("career_work_time_version") != "1":
-        raise ValueError("Career time pilot required")
+    tracked = tracked_roles(info)
+    counters = tuple(f"career_role_{role}_paid_ticks" for role in tracked)
+    ranks = tuple(f"career_role_{role}_paid_rank" for role in tracked)
+    role_index = {role: index for index, role in enumerate(tracked)}
     version = info.get("career_paid_rank_version")
     if version not in (None, "1"):
         raise ValueError("Unsupported paid-rank policy")
@@ -60,7 +88,7 @@ def audit(root, through):
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
     # identity -> (arrival, initial age, five counters, last credited tick)
-    active = {i: (0, 0, [0]*5, 0) for i in (1, 2)}
+    active = {i: (0, 0, [0]*len(tracked), 0) for i in (1, 2)}
     next_id = 3
     paid = Counter()
     retired = Counter()
@@ -71,8 +99,8 @@ def audit(root, through):
     for start, end, folder in segments:
         initial = set()
         final = set()
-        work = heapq.merge(*(work_rows(folder, prefix, t) for t in ROLES), key=lambda r: r[0])
-        events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked))
+        work = paid_work_rows(info, folder, prefix)
+        events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked))
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
         for tick, group in itertools.groupby(heapq.merge(events, tasks, key=lambda r: r[0]),
                                               key=lambda r: r[0]):
@@ -92,7 +120,7 @@ def audit(root, through):
                 age = uint(row.get("initial_age_years", "0"), "initial age", 18)
                 if ident != next_id or born != tick or (age != (18 if row["event"] == "creation" else 0)):
                     raise ValueError("Invalid career identity origin")
-                active[ident] = (born, age, [0]*5, 0)
+                active[ident] = (born, age, [0]*len(tracked), 0)
                 next_id += 1
             for actor, role in actions:
                 if tick <= start or actor not in active:
@@ -100,9 +128,9 @@ def audit(root, through):
                 born, age, counts, last = active[actor]
                 if tick <= last or tick-born < max(0, 18-age)*year:
                     raise ValueError("Duplicate or underage paid work")
-                previous_rank = paid_rank(counts[role-4], year)
-                counts[role-4] += 1
-                new_rank = paid_rank(counts[role-4], year)
+                previous_rank = paid_rank(counts[role_index[role]], year)
+                counts[role_index[role]] += 1
+                new_rank = paid_rank(counts[role_index[role]], year)
                 if ranked and new_rank > previous_rank:
                     promotions[f"{role}:{new_rank}"] += 1
                 active[actor] = (born, age, counts, tick)
@@ -114,18 +142,18 @@ def audit(root, through):
                 if ident not in active or kind not in ("birth", "creation", "death", "sample"):
                     raise ValueError("Invalid career lifetime transition")
                 born, age, counts, last = active[ident]
-                observed = [uint(row[k], k, MAX_U64) for k in COUNTERS]
+                observed = [uint(row[k], k, MAX_U64) for k in counters]
                 stamp = uint(row[STAMP], STAMP, MAX_U64)
                 if (born != uint(row["birth_tick"], "birth") or
                         age != uint(row.get("initial_age_years", "0"), "initial age", 18) or
                         observed != counts or stamp != last):
                     raise ValueError(f"Paid work counter mismatch for Pixel {ident} at {tick}")
-                if ranked and [uint(row[k], k, 3) for k in RANKS] != [paid_rank(n, year) for n in counts]:
+                if ranked and [uint(row[k], k, 3) for k in ranks] != [paid_rank(n, year) for n in counts]:
                     raise ValueError(f"Paid-work rank mismatch for Pixel {ident} at {tick}")
                 if kind == "death":
                     if ident < 3:
                         raise ValueError("Founder death")
-                    for role, count in zip(ROLES_TRACKED, counts):
+                    for role, count in zip(tracked, counts):
                         retired[str(role)] += count
                         if ranked and count:
                             archived_ranks[f"{role}:{paid_rank(count, year)}"] += 1
@@ -148,17 +176,17 @@ def audit(root, through):
     living = Counter()
     living_ranks = Counter()
     for _, _, counts, _ in active.values():
-        for role, count in zip(ROLES_TRACKED, counts):
+        for role, count in zip(tracked, counts):
             living[str(role)] += count
             if ranked and count:
                 living_ranks[f"{role}:{paid_rank(count, year)}"] += 1
-    if any(paid[str(r)] != retired[str(r)] + living[str(r)] for r in ROLES_TRACKED):
+    if any(paid[str(r)] != retired[str(r)] + living[str(r)] for r in tracked):
         raise ValueError("Lifetime work totals do not reconcile")
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="paid_action_ticks_not_full_time_equivalent_years",
                 living_mortals=len(active)-2, mortal_identities=next_id-3,
-                samples_verified=samples, paid_ticks={str(r): paid[str(r)] for r in ROLES_TRACKED},
-                living_paid_ticks=dict(living), archived_paid_ticks={str(r): retired[str(r)] for r in ROLES_TRACKED},
+                samples_verified=samples, paid_ticks={str(r): paid[str(r)] for r in tracked},
+                living_paid_ticks=dict(living), archived_paid_ticks={str(r): retired[str(r)] for r in tracked},
                 **({"paid_rank_scope": "conservative_actual_action_time_only",
                     "living_role_rank_counts": dict(living_ranks),
                     "archived_role_rank_counts": dict(archived_ranks),

@@ -1,10 +1,8 @@
 """Reconcile actual paid work with accident exposure, dice and death archive."""
-import heapq
 from itertools import zip_longest
 from collections import Counter
 
-from audit_career_time import work_rows
-from audit_economic_work import ROLES
+from audit_career_time import paid_work_rows, tracked_roles
 from audit_predator_prefix import next_word, MASK
 from observatory_evidence import rows, uint
 
@@ -65,10 +63,11 @@ def audit(info, segments, prefix, people):
         if version != "1":
             raise ValueError("Missing severity policy for occupational disposition")
         fields += ("canceled_cause",)
+    allowed_roles = tracked_roles(info)
     canceled_roles = Counter()
     severities = Counter()
     for start, end, folder in segments:
-        work = heapq.merge(*(work_rows(folder, prefix, t) for t in ROLES))
+        work = paid_work_rows(info, folder, prefix)
         receipts = rows(folder/f"{prefix}.work-accidents.csv", fields)
         previous = start
         for task, raw in zip_longest(work, receipts):
@@ -77,7 +76,7 @@ def audit(info, segments, prefix, people):
             r = {k:uint(raw[k], k, MASK) for k in fields}
             tick, actor, role = task
             if ((r["tick"],r["actor_id"],r["role_id"]) != task or
-                    not previous < tick <= end or not 4 <= role <= 8 or
+                    not previous < tick <= end or role not in allowed_roles or
                     r["event_id"] != (namespace | (tick*cap+1)) or r["x"] >= width or r["y"] >= height):
                 raise ValueError("Work accident exposure identity mismatch")
             previous = tick

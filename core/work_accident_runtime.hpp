@@ -58,7 +58,7 @@ inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctua
     if(pending.fault)return false;
     const auto& e=pending.work;
     if(!e.actor)return true;
-    if(e.tick!=w.tick||e.role<4||e.role>8||e.x>=width||e.y>=height||
+    if(e.tick!=w.tick||!career::work_time::tracked(e.role)||e.x>=width||e.y>=height||
        w.tick>event_payload_limit/descendant_capacity||
        w.descendant_count>w.descendants.size()||w.archive_count>w.archive.size()||
        w.descendant_count>w.archive.size()-w.archive_count)return false;
@@ -75,7 +75,7 @@ inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctua
             if(c.id!=e.actor)continue;
             const auto cause=unsigned(d.cause);
             if(!cause||cause>7||c.x!=e.x||c.y!=e.y||
-               c.career_time.last_tick!=e.tick||!c.career_time.ticks[e.role-4]||
+               c.career_time.last_tick!=e.tick||!c.career_time.ticks[career::work_time::index(e.role)]||
                (sanctuary&&founder_policy::contains(*sanctuary,e.x,e.y)))return false;
             const Receipt canceled{e,event_id(w.tick),faces,faces,0,0,0,cause};
             return sink&&sink(context,canceled);
@@ -84,7 +84,7 @@ inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctua
     }
     const auto& worker=w.descendants[slot-2];
     if(!worker.health||worker.x!=e.x||worker.y!=e.y||worker.career_time.last_tick!=e.tick||
-       !worker.career_time.ticks[e.role-4]||
+       !worker.career_time.ticks[career::work_time::index(e.role)]||
        (sanctuary&&founder_policy::contains(*sanctuary,e.x,e.y)))return false;
     auto receipt=propose(w,worker,e);
     // Reserve independent work evidence before the late injury transaction.

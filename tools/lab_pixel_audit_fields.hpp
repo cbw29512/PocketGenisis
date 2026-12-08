@@ -30,11 +30,11 @@ inline void header(std::ostream& out) {
     out<<",gathering_yield_remainder";
 #endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
-    for(unsigned role=career::work_time::first_role;role<=career::work_time::last_role;++role)
+    for(auto role:career::work_time::roles)
         out<<",career_role_"<<role<<"_paid_ticks";
     out<<",career_last_paid_tick";
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
-    for(unsigned role=career::work_time::first_role;role<=career::work_time::last_role;++role)
+    for(auto role:career::work_time::roles)
         out<<",career_role_"<<role<<"_paid_rank";
 #endif
 #endif

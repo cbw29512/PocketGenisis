@@ -34,8 +34,8 @@ inline bool work(Store& stock,World& w,const discovery::State& knowledge,
     if(!raw)return false;
     auto& resources=w.tiles[tile];
     const auto water=resources.water,stone=resources.stone;
-    return career::registry::admit_project(career::registry::Role::material_processor,
-        worker,w.tick,[&]() noexcept {
+    return career::registry::admit_paid_task(career::registry::Role::material_processor,
+        worker,w.tick+1,[&]() noexcept {
             unsigned budget=1;
             if(!prepare_one(stock,w.tick,tile,resources,budget,true))return false;
             // A non-idle action also excludes later research and construction.

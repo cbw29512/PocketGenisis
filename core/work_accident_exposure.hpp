@@ -25,7 +25,7 @@ public:
 inline bool available() noexcept {return active&&!active->fault&&!active->work.actor;}
 inline void record(const Citizen& worker,std::uint64_t tick,unsigned role) noexcept {
     if(!active)return;
-    if(!available()||worker.id<3||role<4||role>8||!tick){
+    if(!available()||worker.id<3||!career::work_time::tracked(role)||!tick){
         active->fault=true;return;
     }
     active->work={tick,worker.id,role,worker.x,worker.y};

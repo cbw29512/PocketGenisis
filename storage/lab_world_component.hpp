@@ -13,7 +13,7 @@ inline constexpr std::uint32_t magic=0x424c4750; // PGLB
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
 // Service grade IDs changed; reject older unified checkpoint/history layouts.
-inline constexpr std::uint16_t version=11;
+inline constexpr std::uint16_t version=12;
 #elif defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT)
 inline constexpr std::uint16_t version=7;
 #elif defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
