@@ -29,6 +29,14 @@ TABLES = {
     "food-work": ("actor_id", "recipient_id"),
     "career-positions": ("pixel_id",),
     "technology-tool-work": ("actor_id",),
+    "material-work": ("actor_id",),
+    "material-handoffs": ("actor_id", "recipient_id"),
+    "material-tools": ("actor_id",),
+    "clothing-work": ("actor_id", "recipient_id"),
+    "cordage-work": ("actor_id",),
+    "manure-work": ("actor_id",),
+    "manure-drops": ("actor_id",),
+    "recovery": ("pixel_id", "provider_id"),
 }
 IDENTITY = ("pixel_id", "birth_tick", "name_v1", "parent1", "parent2")
 ORIGIN = ("genesis_generation_id", "initial_age_years")
