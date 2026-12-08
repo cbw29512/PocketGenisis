@@ -15,6 +15,7 @@ from audit_economic_work import ROLES
 from audit_manure_work import receipts as manure_receipts, death_drops, cargo_slots
 from audit_cordage_work import receipts as cordage_receipts
 from audit_clothing_work import receipts as garment_receipts
+from audit_material_tools import tool_receipts
 from audit_material_handoffs import handoffs
 from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
@@ -105,12 +106,14 @@ def paid_work_rows(info, folder, prefix):
     if cordage:
         sources.append((tick, actor, 10) for tick, actor, _ in cordage_receipts(folder, prefix, multiple))
     clothing = info.get("clothing_work_version")
-    if clothing not in (None, "1", "2") or (clothing and cordage != "2"):
+    if clothing not in (None, "1", "2", "3") or (clothing and cordage != "2"):
         raise ValueError("Unsupported clothing work policy")
     if clothing:
         sources.append((tick, actor, 10) for tick, actor, *_ in garment_receipts(folder, prefix, clothing, multiple))
+    if clothing == "3":
+        sources.append((tick, actor, 10) for tick, actor, _, kind, *_ in tool_receipts(folder, prefix) if kind == "craft")
     handoff_version = info.get("material_handoff_version")
-    if handoff_version not in (None, "1", "2") or (handoff_version and (not multiple or clothing != "2" or 10 not in roles)):
+    if handoff_version not in (None, "1", "2") or (handoff_version and (not multiple or clothing not in ("2", "3") or 10 not in roles)):
         raise ValueError("Unsupported material handoff policy")
     if handoff_version:
         sources.append((tick, actor, 10) for tick, actor, *_ in handoffs(folder, prefix, handoff_version))
@@ -150,7 +153,8 @@ def audit(root, through):
     # identity -> (arrival, initial age, five counters, last credited tick)
     active = {i: (0, 0, [0]*len(tracked), 0) for i in (1, 2)}
     next_id = 3
-    family_clothing = info.get("clothing_work_version") == "2"
+    clothing_version = info.get("clothing_work_version")
+    family_clothing = clothing_version in ("2", "3")
     garments = {i: (0, 0, 0) for i in (1, 2)} if family_clothing else {}
     paid = Counter()
     retired = Counter()
@@ -172,7 +176,7 @@ def audit(root, through):
         work = paid_work_rows(info, folder, prefix)
         events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked, family_clothing))
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
-        clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix, "2", info.get("material_batch_version") == "1")) if family_clothing else iter(())
+        clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix, clothing_version, info.get("material_batch_version") == "1")) if family_clothing else iter(())
         loads = ((r[0], 3, r) for r in manure_receipts(folder, prefix, "2", ownership=True, slots=slots)) if cargo_version == "2" else iter(())
         drops = ((r[0], 4, r) for r in death_drops(folder, prefix, slots)) if spatial_drops else iter(())
         stocks = ((uint(r["tick"], "stock tick"), 5, r) for r in rows(

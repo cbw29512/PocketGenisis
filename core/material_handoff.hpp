@@ -72,7 +72,7 @@ inline Plan plan(const hides::Store& stock,const World& w,const Citizen& worker,
            std::abs(int(wearer.x)-int(worker.x))+std::abs(int(wearer.y)-int(worker.y))>radius||
            !clothing::runtime::needs(w,wearer,sanctuary))continue;
         const auto dest=unsigned(construction::location(wearer));
-        if(dest==source||!farm_distribution::accessible(w,dest)||!w.tiles[dest].stone)continue;
+        if(dest==source||!farm_distribution::accessible(w,dest)||!material_tools::available(stock.tools,dest,w.tiles[dest].stone))continue;
         const auto h=units(stock.prepared,stock.prepared_count,dest);
         const auto b=units(stock.bindings.lots,stock.bindings.count,dest);
         if(kind==Kind::hide?(h||!b):(!h||b))continue;

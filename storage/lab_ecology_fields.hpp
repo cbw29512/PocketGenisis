@@ -56,6 +56,8 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& lot:hides.bindings.lots){io.field(lot.tile);io.field(lot.units);}
     io.field(hides.bindings.count);io.field(hides.bindings.produced);io.field(hides.bindings.consumed);
     io.field(hides.garments_made);
+    for(auto& remaining:hides.tools.remaining)io.field(remaining);
+    io.field(hides.tools.crafted);io.field(hides.tools.used);
 #endif
 #endif
     io.field(s.wild.forage_grown);io.field(s.wild.forage_cleared);

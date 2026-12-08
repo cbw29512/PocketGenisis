@@ -20,6 +20,7 @@ from audit_food_sites import FoodSites, SITE_FIELDS
 from audit_food_stocks import FoodStockAudit
 from audit_construction_tools import ConstructionToolAudit
 from audit_material_handoffs import MaterialLocations
+from audit_material_tools import MaterialTools
 from audit_enclosure_stocks import EnclosureStocks
 
 LOG = logging.getLogger(__name__)
@@ -178,7 +179,7 @@ def audit(root, through):
         raise ValueError("Unsupported material work policy")
     raw_slots, location_slots = capacities(info)
     handoff_version = info.get("material_handoff_version")
-    if handoff_version not in (None, "1", "2") or (handoff_version and info.get("clothing_work_version") != "2"):
+    if handoff_version not in (None, "1", "2") or (handoff_version and info.get("clothing_work_version") not in ("2", "3")):
         raise ValueError("Unsupported material handoff evidence")
     locations = MaterialLocations(handoff_version) if handoff_version else None
     material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
@@ -192,8 +193,9 @@ def audit(root, through):
         raise ValueError("Unsupported cordage work policy")
     cordage_previous = dict.fromkeys(CORDAGE_FIELDS, 0)
     clothing = info.get("clothing_work_version")
-    if clothing not in (None, "1", "2") or bool(clothing) != (cordage_version == "2"):
+    if clothing not in (None, "1", "2", "3") or bool(clothing) != (cordage_version == "2"):
         raise ValueError("Unsupported clothing policy")
+    implements = MaterialTools() if clothing == "3" else None
     if clothing:
         material_previous["garments_made"] = 0
         cordage_previous["consumed_total"] = 0
@@ -212,6 +214,12 @@ def audit(root, through):
     tools = ConstructionToolAudit() if tool_version else None
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
+        if implements:
+            old_crafted = implements.crafted
+            implements.segment(folder, prefix, start, end)
+            crafts = implements.crafted-old_crafted
+            activity["material-work/tool-craft"] += crafts
+            role_counts["10"] += crafts
         if enclosures:
             enclosures.segment(folder, prefix, start, end)
         if locations:

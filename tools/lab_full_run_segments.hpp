@@ -53,7 +53,8 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
                 ".technology-tool-work.csv",".buildings.csv",".building-samples.csv",".building-counts.csv",
                 ".pixels.csv",".disease-rolls.csv",".services.csv",".food-council.csv",
                 ".animal-harvests.csv",".materials.csv",".material-work.csv",
-                ".material-handoffs.csv",".material-locations.csv",".manure-work.csv",".manure-drops.csv",".cordage-work.csv",".cordage.csv",".clothing-work.csv"}){
+                ".material-handoffs.csv",".material-locations.csv",
+                ".material-tools.csv",".material-tool-stocks.csv",".manure-work.csv",".manure-drops.csv",".cordage-work.csv",".cordage.csv",".clothing-work.csv"}){
             const auto required=path/(prefix+suffix);
             if(!fs::is_regular_file(fs::symlink_status(required))||!fs::file_size(required))
                 throw std::runtime_error("missing required MVP evidence: "+required.string());

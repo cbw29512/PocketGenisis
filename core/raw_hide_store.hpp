@@ -2,6 +2,7 @@
 #include "wildlife_breeding.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "cordage_store.hpp"
+#include "material_tools.hpp"
 #endif
 #include <array>
 #include <cstdint>
@@ -38,12 +39,13 @@ struct Store {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     cordage::Store bindings{};
     std::uint64_t garments_made{};
+    material_tools::Book tools{};
 #endif
 };
 inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1+
     prepared_slots*(2+2)+2+4*8
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +cordage::wire_size+8
+    +cordage::wire_size+8+material_tools::wire_size
 #endif
     ;
 inline std::uint64_t balance(const Store& s) noexcept {
@@ -53,7 +55,8 @@ inline std::uint64_t balance(const Store& s) noexcept {
 }
 inline bool valid(const Store& s,std::uint64_t tick) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!cordage::valid(s.bindings)||s.bindings.consumed!=s.garments_made||
+    if(!material_tools::valid(s.tools)||s.tools.used!=s.garments_made||
+       !cordage::valid(s.bindings)||s.bindings.consumed!=s.garments_made||
        s.garments_made>s.converted)return false;
 #endif
     if(s.fault||s.count>slots||s.spoiled>s.produced||

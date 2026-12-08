@@ -29,6 +29,15 @@ int main(){
             check(stock.prepared_count==65&&stock.bindings.count==65&&
                   claims.count==65&&hides::valid(stock,65)&&
                   !claims.add(1,99),"physical stock and exclusive reservation conservation");
+            material_tools::Book tools{};
+            std::uint16_t stone=1;
+            check(material_tools::craft(tools,65,stone)&&!stone&&
+                  !material_tools::craft(tools,65,stone)&&!material_tools::use(tools,64),
+                  "one paid local implement, no free remote use");
+            for(unsigned i=0;i<construction::tools::durability;++i)
+                check(material_tools::use(tools,65)&&material_tools::valid(tools),"finite durability");
+            check(!material_tools::use(tools,65)&&!material_tools::craft(tools,65,stone)&&
+                  tools.used==construction::tools::durability,"worn tool requires new stone");
             hides::Store raw{};
             for(unsigned i=0;i<65;++i)hides::record(raw,i,wildlife::rabbit,1);
             check(material_handoff::move_one(stock.prepared,stock.prepared_count,65,66)&&

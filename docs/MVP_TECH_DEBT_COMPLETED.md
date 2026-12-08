@@ -73,6 +73,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.ab | D01 | Bind existing housing and field expansion to marginal physical local demand, count funded places for planning, preserve independent paid sites and existing planning coefficients; deterministic bounded matching and controlled regression fixture | This revision; qualification pending |
  
 | D02.e | D02 | Extend local material handoff to bounded reachable multi-step land transport: one paid actual carrier step and local deposit per action; preserve stock on interruption/death, validate source/destination and complementary goal stock independently, bind changed runtime policy to checkpoint identity | This revision; qualification pending |
+ 
+| D02.f | D02 | Replace disposable garment tool-material with an actual local finite reusable implement; share existing stone craft/use rules, pay separate craft action, consume durability per garment, persist compact local stock and independently reconcile paid work and physical durability | This revision; qualification pending |
 
 ## Wired systems awaiting integrated qualification
 

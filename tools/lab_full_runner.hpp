@@ -77,6 +77,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         cordage_work.snapshot(state.wild.raw_hides.bindings,state.world.tick);
         material_handoffs.snapshot(state.wild.raw_hides,state.world.tick);
+        clothing_work.snapshot(state.wild.raw_hides,state.world.tick);
 #endif
         material_csv.flush();
 #endif

@@ -2,13 +2,13 @@
 #include "cordage_runtime.hpp"
 #include "thermal_context.hpp"
 namespace genesis::clothing::runtime {
-struct Receipt {std::uint64_t tick{},actor{},community{},made{},personal{},recipient{},received{};unsigned tile{},stone_before{},stone_after{};};
+struct Receipt {std::uint64_t tick{},actor{},community{},made{},personal{},recipient{},received{};unsigned tile{},stone_before{},stone_after{},tool_before{},tool_after{};bool craft{};};
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;
 inline void* context=nullptr;
 struct Inputs {unsigned hide{},binding{};bool ready{};};
 inline Inputs plan(const hides::Store& s,unsigned tile,unsigned stone) noexcept {
-    if(!stone||s.fault||s.prepared_count>hides::prepared_slots||s.bindings.count>cordage::slots||
+    if(!material_tools::available(s.tools,tile,stone)||s.fault||s.prepared_count>hides::prepared_slots||s.bindings.count>cordage::slots||
        s.garments_made==UINT64_MAX)return {};
     const auto lower=[&](const auto& lots,unsigned count) noexcept {
         unsigned first=0;
@@ -99,16 +99,24 @@ inline bool commit(hides::Store& s,World& w,const discovery::State& k,Citizen& c
     const auto known=technology_effects::retained(k,c,discovery::clothing);
     if(!p.ready||!known.community||!known.level||!sink)return false;
     const auto before=stone;
-    // Abstract assembly consumes prepared hide, binding and disposable
-    // tool-material; no free needle inventory.
+    const auto tool_before=s.tools.remaining[tile];
+    // A separate paid craft creates the finite implement; assembly wears it.
     return career::registry::admit_paid_task(career::registry::Role::material_processor,c,w.tick,[&]() noexcept {
+        if(!tool_before){
+            if(!material_tools::craft(s.tools,tile,stone))return false;
+            c.action=Action::process_material;
+            sink(context,{w.tick,c.id,known.community,s.garments_made,0,0,0,tile,before,stone,
+                tool_before,s.tools.remaining[tile],true});
+            return true;
+        }
+        if(!material_tools::use(s.tools,tile))return false;
         take(s.prepared,s.prepared_count,p.hide);
         take(s.bindings.lots,s.bindings.count,p.binding);
-        --stone;++s.bindings.consumed;++s.garments_made;
+        ++s.bindings.consumed;++s.garments_made;
         ++c.garment.made;wearer.garment.issued=w.tick;++wearer.garment.received;
         c.action=Action::process_material;
         sink(context,{w.tick,c.id,known.community,s.garments_made,c.garment.made,
-            wearer.id,wearer.garment.received,tile,before,stone});
+            wearer.id,wearer.garment.received,tile,before,stone,tool_before,s.tools.remaining[tile],false});
         return true;
     });
 }
