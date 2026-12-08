@@ -23,7 +23,7 @@ inline bool valid(const World& w,const discovery::State& knowledge,
 }
 inline bool appoint(const World& w,const discovery::State& knowledge,
         const construction::State& sites,Positions& roles,unsigned i,
-        const Citizen& worker,agriculture::Task action) noexcept {
+        Citizen& worker,agriculture::Task action) noexcept {
     if(i>=roles.size()||action==agriculture::Task::none||
        agriculture::role_for_task(action)!=Role::farmer)return false;
     for(const auto& other:roles)if(other.manager==worker.id)return false;

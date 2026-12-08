@@ -77,6 +77,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D02.f | D02 | Replace disposable garment tool-material with an actual local finite reusable implement; share existing stone craft/use rules, pay separate craft action, consume durability per garment, persist compact local stock and independently reconcile paid work and physical durability | This revision; qualification pending |
  
 | D02.g | D02 | Paid restoration of worn local reusable tools using real stone; reconcile restored durability, exclusive labor and checkpoint stock; staffed physical store market issues to unrelated colocated demand from the existing conserved material ledger, with building and actual storekeeper tenure provenance | This revision; qualification pending |
+ 
+| D03.a-primary | D03 | Persist primary occupation and tenure on the existing per-Pixel paid-work owner; initial actual paid action, physical workplace appointment change only, preserve separate supplemental task experience and replay exact identity in live/archive evidence | This revision; qualification pending |
 
 ## Wired systems awaiting integrated qualification
 

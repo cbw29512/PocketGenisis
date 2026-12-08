@@ -14,7 +14,7 @@ inline constexpr std::uint32_t magic=0x424c4750; // PGLB
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
 // Unified biology includes ten service grades, the material action and
 // the seven-counter paid-work ledger. Reject earlier interpretations.
-inline constexpr std::uint16_t version=15;
+inline constexpr std::uint16_t version=16;
 #elif defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT)
 inline constexpr std::uint16_t version=7;
 #elif defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)

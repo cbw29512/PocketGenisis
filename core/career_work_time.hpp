@@ -6,7 +6,7 @@ namespace genesis::career::work_time {
 // Paid action ticks are not FTE years, XP or permanent employment.
 inline constexpr unsigned first_role=4,last_role=8;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=3;
+inline constexpr unsigned version=4;
 inline constexpr std::array<unsigned,7> roles{{4,5,6,7,8,9,10}};
 #else
 inline constexpr unsigned version=1;
@@ -22,26 +22,59 @@ inline constexpr bool tracked(unsigned role) noexcept{return index(role)<roles.s
 struct Book {
     std::array<std::uint64_t,roles.size()> ticks{};
     std::uint64_t last_tick{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Primary occupation is not the last paid task. Supplemental work
+    // earns its own credit without changing this durable designation.
+    std::uint16_t occupation{};
+    std::uint64_t occupation_since{};
+#endif
 };
-inline constexpr std::size_t wire_bytes=8*(roles.size()+1);
+inline constexpr std::size_t wire_bytes=8*(roles.size()+1)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    +2+8
+#endif
+    ;
 inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
                   unsigned initial_age,std::uint64_t year,std::uint64_t observed) noexcept {
     std::uint64_t total=0;
     for(auto n:b.ticks){if(n>UINT64_MAX-total)return false;total+=n;}
-    if(!total)return !b.last_tick;
+    if(!total)return !b.last_tick
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        &&!b.occupation&&!b.occupation_since
+#endif
+        ;
     if(id<3||!year||!b.last_tick||b.last_tick>observed)return false;
     const auto years=initial_age<18?18-initial_age:0;
     if(years&&year>(UINT64_MAX-arrival)/years)return false;
     const auto adult=arrival+years*year;
     const auto first=adult?adult:1;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!tracked(b.occupation)||!b.ticks[index(b.occupation)]||
+       b.occupation_since<first||b.occupation_since>b.last_tick)return false;
+#endif
     return b.last_tick>=first&&total<=b.last_tick-first+1;
 }
 inline bool can_credit(const Book& b,unsigned role,std::uint64_t tick) noexcept {
     const auto at=index(role);
     return at<roles.size()&&tick>b.last_tick&&b.ticks[at]!=UINT64_MAX;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Only a real paid workplace appointment may establish a new occupation.
+// Callers must have verified a vacant physical site and unique primary
+// membership. Ordinary helper tasks never invoke this operation.
+inline bool appoint_occupation(Book& b,unsigned role,std::uint64_t tick) noexcept {
+    if(!tracked(role)||!b.ticks[index(role)]||!tick||b.last_tick!=tick||
+       !b.occupation||!b.occupation_since||b.occupation_since>tick)return false;
+    if(b.occupation!=role){b.occupation=static_cast<std::uint16_t>(role);b.occupation_since=tick;}
+    return true;
+}
+#endif
 inline bool credit(Book& b,unsigned role,std::uint64_t tick) noexcept {
     if(!can_credit(b,role,tick))return false;
-    ++b.ticks[index(role)];b.last_tick=tick;return true;
+    ++b.ticks[index(role)];b.last_tick=tick;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!b.occupation){b.occupation=static_cast<std::uint16_t>(role);b.occupation_since=tick;}
+#endif
+    return true;
 }
 }

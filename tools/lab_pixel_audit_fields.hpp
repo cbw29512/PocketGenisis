@@ -33,6 +33,9 @@ inline void header(std::ostream& out) {
     for(auto role:career::work_time::roles)
         out<<",career_role_"<<role<<"_paid_ticks";
     out<<",career_last_paid_tick";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<",career_occupation,career_occupation_since";
+#endif
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     for(auto role:career::work_time::roles)
         out<<",career_role_"<<role<<"_paid_rank";
@@ -71,6 +74,9 @@ inline void values(std::ostream& out,const Citizen& c) {
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
     for(auto count:c.career_time.ticks)out<<','<<count;
     out<<','<<c.career_time.last_tick;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<','<<c.career_time.occupation<<','<<c.career_time.occupation_since;
+#endif
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     for(auto count:c.career_time.ticks)
         out<<','<<unsigned(career::paid_rank(count,ticks_per_year));

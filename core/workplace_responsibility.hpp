@@ -37,7 +37,11 @@ inline bool valid(const World& w,const discovery::State& knowledge,
     return site.stage==construction::Stage::complete&&r.since>=site.finished&&c&&
         (!r.review.last_age||(r.review.last_age>=18&&r.review.last_age<=biological_age_years(*c,w.tick)))&&
         qualified(w,knowledge,*c,role)&&career::work_time::tracked(unsigned(role))&&
-        c->career_time.ticks[career::work_time::index(unsigned(role))];
+        c->career_time.ticks[career::work_time::index(unsigned(role))]
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        &&c->career_time.occupation==unsigned(role)
+#endif
+        ;
 }
 inline void record(const World& w,const construction::State& sites,unsigned slot,
                    const Position& r,Role role,career::position::Event e) noexcept {
@@ -48,7 +52,7 @@ inline void record(const World& w,const construction::State& sites,unsigned slot
 // Never award a position merely for knowing a technology or choosing work.
 inline bool appoint(const World& w,const discovery::State& knowledge,
         const construction::State& sites,Position& r,unsigned slot,Role role,
-        const Citizen& worker,unsigned work_radius) noexcept {
+        Citizen& worker,unsigned work_radius) noexcept {
     if(slot>=sites.sites.size()||!qualified(w,knowledge,worker,role)||!w.tick||
        worker.career_time.last_tick!=w.tick||
        !career::work_time::tracked(unsigned(role))||
@@ -57,6 +61,9 @@ inline bool appoint(const World& w,const discovery::State& knowledge,
     if(r.manager||r.assignments==UINT64_MAX||site.stage!=construction::Stage::complete||
        !site.finished||site.finished>w.tick||distance(worker,site)>work_radius)return false;
     return career::registry::admit_project(role,worker,w.tick,[&]() noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!career::work_time::appoint_occupation(worker.career_time,unsigned(role),w.tick))return false;
+#endif
         r.manager=worker.id;r.since=r.last_near=w.tick;r.review={};++r.assignments;
         record(w,sites,slot,r,role,career::position::Event::appointed);return true;
     });
