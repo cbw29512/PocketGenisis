@@ -116,6 +116,9 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"disease_roll_evidence_version=2\n";
  #if defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT) || defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT)
     out<<"injury_severity_evidence_version=1\n";
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    out<<"recovery_runtime_version="<<injury::runtime::version<<"\n";
+#endif
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     out<<"work_accident_version="<<work_accident::version<<"\n";
@@ -199,6 +202,10 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
 #if defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT) || defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT)
     if(field(m,"injury_severity_evidence_version")!=1)
         throw std::runtime_error("injury severity evidence mismatch");
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    if(field(m,"recovery_runtime_version")!=injury::runtime::version)
+        throw std::runtime_error("recovery runtime identity mismatch");
+#endif
 #endif
 #ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
     if(field(m,"predator_runtime_version")!=hazards::runtime::version)

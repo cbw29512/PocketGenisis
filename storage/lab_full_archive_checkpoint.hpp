@@ -26,7 +26,11 @@ inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& 
         lab_ecology::encode(state,{seed,tick,livestock::captures(state.animals),state.animals.meat_produced}),
         lab_infrastructure::encode_external(state),lab_research_state::encode(state),
         annual_event_component::encode(state.falls,seed,tick),
-        lab_garden::encode(state.world,state.garden)};
+        lab_garden::encode(state.world,state.garden)
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        ,injury_registry::encode(state.wounds,state.world)
+#endif
+    };
     Writer out;out.bytes.reserve(512*1024);
     out.field(lab_full_checkpoint::magic);out.field(version);out.field(lab_full_checkpoint::rules);
     out.field(static_cast<std::uint16_t>(width));out.field(static_cast<std::uint16_t>(height));
@@ -81,6 +85,9 @@ template<class Index> inline std::unique_ptr<Snapshot> decode(const Bytes& bytes
     lab_ecology::install(*state,*ecology);lab_infrastructure::install(*state,*infrastructure);
     lab_garden::install(*state,*garden);
     annual_event_component::decode(parts[5],header.context.seed,header.context.tick,state->falls);
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    state->wounds=injury_registry::decode(parts[7],state->world);
+#endif
     // Biology has already validated the complete history of this exact
     // decoded World. Remaining component installation cannot change identities.
     if(!genesis_receipt_matches(*state,chronology))

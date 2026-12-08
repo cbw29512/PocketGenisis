@@ -28,6 +28,9 @@
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
 #include "lab_work_accident_evidence.hpp"
 #endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+#include "lab_recovery_evidence.hpp"
+#endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
 #include "lab_conflict_evidence.hpp"
 #include "lab_conflict_pulse_evidence.hpp"
@@ -116,6 +119,9 @@ class Evidence {
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     WorkAccidentEvidence work_accidents_;
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    RecoveryEvidence recovery_;
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     ConflictEvidence conflicts_;
@@ -242,6 +248,9 @@ public:
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
         ,work_accidents_(prefix)
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        ,recovery_(prefix)
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
         ,conflicts_(prefix),conflict_pulses_(prefix),conflict_runtime_(&conflicts_,
@@ -390,6 +399,9 @@ public:
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
         work_accidents_.drain();
 #endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        recovery_.drain();
+#endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
         conflicts_.drain();
         conflict_pulses_.drain(sim.state().world.tick,conflict_runtime_.pulse());
@@ -528,6 +540,9 @@ public:
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
         work_accidents_.flush();
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        recovery_.flush();
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
         conflicts_.flush();

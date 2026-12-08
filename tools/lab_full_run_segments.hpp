@@ -44,6 +44,11 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         // Preserve it, but do not require its output manifest to be complete.
         if(s.end>checkpoint_tick){uncommitted.push_back(path);continue;}
         verify_segment_file_manifest(path,m);
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        const auto recovery_file=path/("seed-"+std::to_string(seed)+".recovery.csv");
+        if(!fs::is_regular_file(fs::symlink_status(recovery_file))||!fs::file_size(recovery_file))
+            throw std::runtime_error("missing required recovery evidence");
+#endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
         const auto conflict_file=path/("seed-"+std::to_string(seed)+".conflicts.csv");
         if(!fs::is_regular_file(fs::symlink_status(conflict_file))||!fs::file_size(conflict_file))

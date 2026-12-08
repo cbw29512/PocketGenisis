@@ -39,7 +39,7 @@ inline Citizen* patient(World& w,std::uint64_t pixel) noexcept {
     return slot>=2&&slot<live_capacity?&w.descendants[slot-2]:nullptr;
 }
 inline bool valid(const Registry& r,const World& w) noexcept {
-    if(r.patients.size()>w.descendant_count)return false;
+    if(w.descendant_count>descendant_capacity||r.patients.size()>w.descendant_count)return false;
     std::uint64_t previous=0;
     for(const auto& l:r.patients){
         const auto* c=live_citizen(w,l.pixel);unsigned total{};
