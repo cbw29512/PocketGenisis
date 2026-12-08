@@ -4,7 +4,7 @@ import json
 import logging
 from pathlib import Path
 
-from observatory_evidence import rows, uint, pixel_id, DEATH_CAUSES
+from observatory_evidence import rows, uint, pixel_id, DEATH_CAUSES, HAZARD_CAUSES
 from observatory_segment_prefix import committed_prefix
 
 LOG = logging.getLogger(__name__)
@@ -42,9 +42,25 @@ IDENTITY = ("pixel_id", "birth_tick", "name_v1", "parent1", "parent2")
 ORIGIN = ("genesis_generation_id", "initial_age_years")
 
 
-def life_rows(segments, prefix, target, genesis):
+def profile_death_causes(info):
+    active = dict(DEATH_CAUSES)
+    # These producers are separately opt-in. Reserved hazards have no
+    # authorized writer and must not be silently reinterpreted.
+    for code, flag, versions in (
+            (7, "predator_runtime_version", ("1",)),
+            (8, "work_accident_version", ("1", "2")),
+            (9, "conflict_runtime_version", ("1",))):
+        if flag in info:
+            if info[flag] not in versions:
+                raise ValueError(f"Unsupported hazard policy version: {flag}")
+            active[code] = HAZARD_CAUSES[code].removesuffix("_deaths")
+    return active
+
+
+def life_rows(segments, prefix, target, genesis, causes):
     identity = None
     death = None
+    death_cause = None
     latest = None
     count = 0
     born_kind = None
@@ -59,7 +75,7 @@ def life_rows(segments, prefix, target, genesis):
             born = uint(row["birth_tick"], "birth_tick")
             kind, cause = row["event"], uint(row["death_cause"], "death_cause")
             if (born > at or death is not None or kind not in ("sample", "birth", "creation", "death")
-                    or (kind == "death" and cause not in DEATH_CAUSES)
+                    or (kind == "death" and cause not in causes)
                     or (kind != "death" and cause != 0)):
                 raise ValueError("Invalid Pixel lifetime record")
             current = {key: row[key] for key in IDENTITY + (ORIGIN if genesis else ())}
@@ -88,6 +104,7 @@ def life_rows(segments, prefix, target, genesis):
                 if int(target) <= 2:
                     raise ValueError("Founder death")
                 death = at
+                death_cause = cause
             latest = at
             count += 1
     if identity is None:
@@ -95,6 +112,7 @@ def life_rows(segments, prefix, target, genesis):
     if death is None and latest != segments[-1][1]:
         raise ValueError("Missing living Pixel final observation")
     return dict(identity=identity, origin_event=born_kind, death_tick=death,
+                death_cause_code=death_cause, death_cause=causes.get(death_cause),
                 last_observed_tick=latest, observation_rows=count)
 
 
@@ -139,7 +157,8 @@ def query(root, through, ident, table="pixels", start_tick=0, end_tick=None,
     evidence = ("pixels",) if selected == "pixels" else ("pixels", selected)
     info, segments = committed_prefix(root, through, evidence)
     target, prefix = str(ident), f"seed-{info['requested_seed']}"
-    result = life_rows(segments, prefix, target, "genesis_policy_version" in info)
+    result = life_rows(segments, prefix, target, "genesis_policy_version" in info,
+                       profile_death_causes(info))
     result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
     result.update(checkpoint_tick=through, accepted_seed=info["accepted_seed"],
                   source_revision=info["source_revision"], profile_identity=info["profile_identity"],
