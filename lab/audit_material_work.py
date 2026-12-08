@@ -9,14 +9,29 @@ U64 = (1 << 64) - 1
 YIELD = (2, 1, 2, 3, 0, 0, 0)
 
 
-def validate(state):
+def capacities(info):
+    version = info.get("material_capacity_version")
+    if version is None:
+        if "raw_hide_slots" in info or "material_location_slots" in info:
+            raise ValueError("Unexpected material capacity policy")
+        return 64, 64
+    if version != "1":
+        raise ValueError("Unsupported material capacity policy")
+    raw = uint(info["raw_hide_slots"], "raw hide slots", 65535)
+    locations = uint(info["material_location_slots"], "material locations", 6000)
+    if not raw or raw != uint(info["active_capacity"], "active capacity", 65535) or locations != 6000:
+        raise ValueError("Material capacities do not match physical profile")
+    return raw, locations
+
+
+def validate(state, raw_slots=64, location_slots=64):
     raw, prepared, lots, locations, made, spoiled, discarded, converted, water, stone, work = (
         state[k] for k in FIELDS)
     if (raw + spoiled + discarded + converted != made or
             prepared + state.get("garments_made", 0) != converted or water != converted or
             stone != converted or work != converted or
-            not 0 <= lots <= 64 or not lots <= raw <= 3*lots or
-            not 0 <= locations <= min(64, prepared) or bool(locations) != bool(prepared)):
+            not 0 <= lots <= raw_slots or not lots <= raw <= 3*lots or
+            not 0 <= locations <= min(location_slots, prepared) or bool(locations) != bool(prepared)):
         raise ValueError("Invalid conserved raw/prepared material stocks")
 
 
@@ -60,7 +75,8 @@ def conversions(folder, prefix, start, end, multiple=False):
         yield tick, uint(row["converted_total"], "conversion", U64)
 
 
-def boundary(folder, prefix, start, end, previous, clothing_version=None, multiple=False):
+def boundary(folder, prefix, start, end, previous, clothing_version=None, multiple=False,
+             raw_slots=64, location_slots=64):
     """Check every snapshot against the receipts since the prior boundary.
 
     Two forward-only readers and one stock snapshot bound audit memory,
@@ -84,7 +100,7 @@ def boundary(folder, prefix, start, end, previous, clothing_version=None, multip
     for row in rows(folder / f"{prefix}.materials.csv", ("tick", *fields)):
         tick = uint(row["tick"], "material tick", U64)
         state = {k: uint(row[k], k, U64) for k in fields}
-        validate(state)
+        validate(state, raw_slots, location_slots)
         if not start <= tick <= end or (last_tick is not None and tick <= last_tick):
             raise ValueError("Invalid material snapshot chronology")
         if final is None:

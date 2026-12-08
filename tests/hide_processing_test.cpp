@@ -1,3 +1,8 @@
+#ifdef PG_MATERIAL_CAPACITY_FIXTURE
+#include "../tools/lab_full_profile.hpp"
+#include "../core/integrated_world.hpp"
+#include "../core/material_work_claims.hpp"
+#endif
 #include "../core/hide_processing.hpp"
 #include <iostream>
 #include <stdexcept>
@@ -5,6 +10,30 @@ using namespace genesis;
 static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 int main(){
     try{
+#ifdef PG_MATERIAL_CAPACITY_FIXTURE
+        {
+            hides::Store stock{};
+            material_work::Claims claims{};
+            for(unsigned i=0;i<65;++i){
+                const auto tile=65-i;
+                hides::record(stock,tile,wildlife::rabbit,i+1);
+                Tile input{};input.water=1;input.stone=1;
+                unsigned budget=1;std::uint16_t biomass=1;
+                check(hides::prepare_one(stock,i+1,tile,input,budget,true),
+                      "actual local preparation beyond legacy site cap");
+                check(cordage::make(stock.bindings,tile,biomass)&&!biomass,
+                      "actual local binding beyond legacy site cap");
+                check(claims.add(tile,3+i),"concurrent site reservation beyond legacy cap");
+            }
+            check(stock.prepared_count==65&&stock.bindings.count==65&&
+                  claims.count==65&&hides::valid(stock,65)&&
+                  !claims.add(1,99),"physical stock and exclusive reservation conservation");
+            hides::Store raw{};
+            for(unsigned i=0;i<65;++i)hides::record(raw,i,wildlife::rabbit,1);
+            check(raw.count==65&&!raw.discarded&&hides::valid(raw,1),
+                  "raw lot capacity beyond legacy global cap");
+        }
+#endif
         hides::Store s{};
         hides::record(s,12,wildlife::deer,1);
         hides::record(s,10,wildlife::cattle,2);

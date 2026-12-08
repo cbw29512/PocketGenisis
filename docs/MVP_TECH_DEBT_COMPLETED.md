@@ -63,6 +63,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.x | D01 | Common building benefit/cost contract applied to livestock; shared completed/accessibility gate for managed feeding and work, controlled incomplete/water/Eden/debit/starvation fixture | This revision; qualification pending |
  
 | D01.y | D01 | Complete concurrent construction-tool evidence consumer: mandatory producer files, per-site durability/craft/assistance snapshots, independent deterministic transaction replay, lifecycle/actor/work conservation and checkpoint boundaries | This revision; qualification pending |
+ 
+| D01.z | D01,D02 | Remove global 64-location prepared hide/cordage and material work bottlenecks; retain actual local debits and exclusive site work; bind raw expiry lots to mortal capacity and local stocks to the map; update persistence, metadata, auditors and unified fixture | This revision; qualification pending |
 
 ## Fully closed top-level blockers
 

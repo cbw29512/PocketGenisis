@@ -13,7 +13,7 @@ from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 from audit_food_council import FIELDS as COUNCIL_FIELDS, boundary as council_boundary
 from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, exchange as barter_exchange, boundary as barter_boundary
-from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary
+from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary, capacities
 from audit_manure_work import receipts as manure_receipts, death_drops, cargo_slots
 from audit_cordage_work import FIELDS as CORDAGE_FIELDS, boundary as cordage_boundary
 from audit_food_sites import FoodSites, SITE_FIELDS
@@ -169,6 +169,7 @@ def audit(root, through):
     material_version = info.get("material_work_version")
     if material_version not in (None, "1", "2", "3"):
         raise ValueError("Unsupported material work policy")
+    raw_slots, location_slots = capacities(info)
     material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
     manure_paid = info.get("manure_paid_work_version")
     if (manure_paid not in (None, "1", "2") or
@@ -276,11 +277,13 @@ def audit(root, through):
         if barter_version:
             barter_previous = barter_boundary(folder, prefix, start, end, barter_previous)
         if material_version:
-            material_previous = material_boundary(folder, prefix, start, end, material_previous, clothing, multiple)
+            material_previous = material_boundary(folder, prefix, start, end, material_previous, clothing, multiple,
+                                                  raw_slots, location_slots)
         if cordage_version:
             old_consumed = cordage_previous.get("consumed_total", 0)
             old = cordage_previous["produced_total"]
-            cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous, clothing, multiple)
+            cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous, clothing, multiple,
+                                                 location_slots)
             n = cordage_previous["produced_total"]-old
             activity["material-work/cordage"] += n
             role_counts["10"] += n

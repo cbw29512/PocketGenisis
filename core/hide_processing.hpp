@@ -7,17 +7,22 @@ namespace genesis::hides {
 struct Preparation {unsigned raw{},dest{};bool existing{},ready{};};
 inline Preparation plan(const Store& s,std::uint64_t tick,std::size_t tile,
                         const Tile& resources) noexcept {
-    if(s.fault||s.count>slots||s.prepared_count>slots||!resources.water||
+    if(s.fault||s.count>slots||s.prepared_count>prepared_slots||!resources.water||
        !resources.stone||tile>=std::size_t(width)*height)return {};
     unsigned raw=0;
     while(raw<s.count&&(s.lots[raw].tile!=tile||s.lots[raw].expires<=tick))++raw;
     if(raw==s.count||!s.lots[raw].units)return {};
-    unsigned dest=0;
-    while(dest<s.prepared_count&&s.prepared[dest].tile<tile)++dest;
+    unsigned first=0,last=s.prepared_count;
+    while(first<last){
+        const auto mid=first+(last-first)/2;
+        if(s.prepared[mid].tile<tile)first=mid+1;
+        else last=mid;
+    }
+    const auto dest=first;
     const bool existing=dest<s.prepared_count&&s.prepared[dest].tile==tile;
     if(existing){
         if(s.prepared[dest].units==std::numeric_limits<std::uint16_t>::max())return {};
-    }else if(s.prepared_count==slots)return {};
+    }else if(s.prepared_count==prepared_slots)return {};
     return {raw,dest,existing,true};
 }
 // One raw unit, one water unit and one stone/tool-material unit are paid.

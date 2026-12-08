@@ -19,7 +19,8 @@ def receipts(folder, prefix, multiple=False):
         yield tick, actor, produced
 
 
-def boundary(folder, prefix, start, end, previous, clothing_version=None, multiple=False):
+def boundary(folder, prefix, start, end, previous, clothing_version=None, multiple=False,
+             location_slots=64):
     source = iter(receipts(folder, prefix, multiple))
     work = next(source, None)
     produced = previous["produced_total"]
@@ -37,7 +38,7 @@ def boundary(folder, prefix, start, end, previous, clothing_version=None, multip
         observed = {k: uint(row[k], k, U64) for k in fields}
         if (not start <= tick <= end or (last is None and (tick != start or observed != previous)) or
                 (last is not None and tick <= last) or observed["stock"] + observed.get("consumed_total", 0) != observed["produced_total"] or
-                not 0 <= observed["locations"] <= min(64, observed["stock"]) or
+                not 0 <= observed["locations"] <= min(location_slots, observed["stock"]) or
                 bool(observed["locations"]) != bool(observed["stock"])):
             raise ValueError("Invalid cordage inventory")
         while work is not None and work[0] <= tick:

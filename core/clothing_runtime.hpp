@@ -8,11 +8,18 @@ inline Sink sink=nullptr;
 inline void* context=nullptr;
 struct Inputs {unsigned hide{},binding{};bool ready{};};
 inline Inputs plan(const hides::Store& s,unsigned tile,unsigned stone) noexcept {
-    if(!stone||s.fault||s.prepared_count>hides::slots||s.bindings.count>cordage::slots||
+    if(!stone||s.fault||s.prepared_count>hides::prepared_slots||s.bindings.count>cordage::slots||
        s.garments_made==UINT64_MAX)return {};
-    unsigned h=0,b=0;
-    while(h<s.prepared_count&&s.prepared[h].tile<tile)++h;
-    while(b<s.bindings.count&&s.bindings.lots[b].tile<tile)++b;
+    const auto lower=[&](const auto& lots,unsigned count) noexcept {
+        unsigned first=0;
+        while(first<count){
+            const auto mid=first+(count-first)/2;
+            if(lots[mid].tile<tile)first=mid+1;
+            else count=mid;
+        }
+        return first;
+    };
+    const auto h=lower(s.prepared,s.prepared_count),b=lower(s.bindings.lots,s.bindings.count);
     return {h,b,h<s.prepared_count&&s.prepared[h].tile==tile&&s.prepared[h].units&&
         b<s.bindings.count&&s.bindings.lots[b].tile==tile&&s.bindings.lots[b].units};
 }

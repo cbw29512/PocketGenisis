@@ -10,7 +10,15 @@
 namespace genesis::hides {
 // Abstract raw material units, not kilograms. No crafted leather or garment
 // benefit is granted by this stock. The fixed table bounds memory.
-inline constexpr unsigned slots=64;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Raw lots retain their individual expiration clocks. Prepared stocks
+// occupy at most one record per physical tile, not one per civilization.
+inline constexpr unsigned slots=static_cast<unsigned>(descendant_capacity);
+inline constexpr unsigned prepared_slots=unsigned(width)*height;
+#else
+inline constexpr unsigned slots=64,prepared_slots=64;
+#endif
+static_assert(slots<=UINT16_MAX&&prepared_slots<=UINT16_MAX);
 inline constexpr std::uint64_t lifetime=ticks_per_year*3/365;
 inline constexpr std::array<unsigned,wildlife::species_count> yield{{2,1,2,3,0,0,0}};
 struct Lot {
@@ -24,7 +32,7 @@ struct Store {
     std::uint16_t count{};
     std::uint64_t produced{},spoiled{},discarded{};
     std::uint8_t fault{};
-    std::array<PreparedLot,slots> prepared{};
+    std::array<PreparedLot,prepared_slots> prepared{};
     std::uint16_t prepared_count{};
     std::uint64_t converted{},water_used{},stone_used{},work_used{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -33,7 +41,7 @@ struct Store {
 #endif
 };
 inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1+
-    slots*(2+2)+2+4*8
+    prepared_slots*(2+2)+2+4*8
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     +cordage::wire_size+8
 #endif
@@ -59,10 +67,10 @@ inline bool valid(const Store& s,std::uint64_t tick) noexcept {
         }else if(lot.units||lot.tile||lot.expires)return false;
     }
     if(s.converted>s.produced-s.spoiled-s.discarded||
-       s.prepared_count>slots||s.water_used!=s.converted||
+       s.prepared_count>prepared_slots||s.water_used!=s.converted||
        s.stone_used!=s.converted||s.work_used!=s.converted)return false;
     std::uint64_t prepared_total=0;
-    for(unsigned n=0;n<slots;++n){
+    for(unsigned n=0;n<prepared_slots;++n){
         const auto& lot=s.prepared[n];
         if(n<s.prepared_count){
             if(!lot.units||lot.tile>=std::size_t(width)*height||

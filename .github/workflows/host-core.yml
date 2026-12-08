@@ -50,6 +50,15 @@ jobs:
             -DPG_CARGO_FIXTURE_ONLY -Icore tests/lab_economy_component_test.cpp \
             -o /tmp/unified-fertilizer-cargo
           /tmp/unified-fertilizer-cargo
+      - name: Verify unified local material capacity
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+            -DPG_LAB_MVP_WIRING_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500 \
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
+            -DPG_MATERIAL_CAPACITY_FIXTURE -Icore tests/hide_processing_test.cpp \
+            -o /tmp/unified-material-capacity
+          /tmp/unified-material-capacity
   golden-horizon:
     runs-on: ubuntu-latest
     timeout-minutes: 20

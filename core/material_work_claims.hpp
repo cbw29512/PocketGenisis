@@ -5,8 +5,9 @@ namespace genesis::material_work {
 // concurrently. The existing stock capacity bounds scratch; commits still
 // recheck actual inputs, expiry, capacity and paid-time eligibility.
 inline constexpr unsigned batch_version=1;
+inline constexpr unsigned work_slots=hides::slots;
 struct Claim {std::uint64_t actor{},recipient{};unsigned tile{};};
-template<unsigned Capacity=hides::slots> struct LocalClaims {
+template<unsigned Capacity=work_slots> struct LocalClaims {
     std::array<Claim,Capacity> entries{};
     unsigned count{};
     bool room(unsigned tile) const noexcept {

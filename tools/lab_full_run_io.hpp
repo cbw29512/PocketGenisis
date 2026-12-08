@@ -191,6 +191,9 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
     #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     out<<"material_batch_version="<<material_work::batch_version<<"\n"
+       <<"material_capacity_version=1\n"
+       <<"raw_hide_slots="<<hides::slots<<"\n"
+       <<"material_location_slots="<<hides::prepared_slots<<"\n"
        <<"clothing_work_version="<<clothing::version<<"\n"
        <<"cordage_work_version="<<cordage::version<<"\n"
        <<"manure_paid_work_version="<<manure::paid::version<<"\n"
@@ -209,6 +212,10 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
 inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
     const auto m=read_meta(path);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(field(m,"material_capacity_version")!=1||
+       field(m,"raw_hide_slots")!=hides::slots||
+       field(m,"material_location_slots")!=hides::prepared_slots)
+        throw std::runtime_error("material capacity mismatch");
     if(field(m,"material_batch_version")!=material_work::batch_version)
         throw std::runtime_error("material batch policy mismatch");
     if(field(m,"clothing_work_version")!=clothing::version)
@@ -235,6 +242,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     if(field(m,"manure_cargo_lifecycle_version")!=manure::cargo_lifecycle_version)
         throw std::runtime_error("manure cargo lifecycle policy mismatch");
 #else
+    if(m.count("material_capacity_version")||m.count("raw_hide_slots")||m.count("material_location_slots"))
+        throw std::runtime_error("unexpected material capacity policy");
     if(m.count("material_batch_version"))throw std::runtime_error("unexpected material batch policy");
     if(m.count("clothing_work_version"))throw std::runtime_error("unexpected clothing work policy");
     if(m.count("cordage_work_version"))throw std::runtime_error("unexpected cordage work policy");
