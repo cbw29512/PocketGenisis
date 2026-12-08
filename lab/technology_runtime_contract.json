@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "runtime_reconciliation",
-  "notes": "Current legacy rules, not new design prerequisites. No balance or runtime admission claims. All ten ordinary level benefits remain unwired.",
+  "notes": "Existing runtime discovery rules, including opt-in host basic wound care. No balance or qualification claim. Level-specific benefits remain unqualified; operating first aid is a candidate service.",
   "runtime": [
     {
       "id": "fire",
@@ -174,6 +174,24 @@
       "activation": "Preserve real food using heat and fuel",
       "metric": "Preserved-food spoilage",
       "counterweight": "Fuel, capacity, time and expiry; related catalog capability not equivalent",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "wound_care",
+      "name": "Basic wound care",
+      "catalog_id": "wound_care",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation": "Opt-in host recovery profile: healthy adult with personally retained wound-care knowledge spends one local discretionary action and one wood unit on a living injured patient outside Eden",
+      "metric": "Attributed traumatic wound recovery duration, actual D1000 assessments and restored health",
+      "counterweight": "Actual material and labor cost; provisional research prerequisite differs from catalog food identification; level-specific effects and independent replay not qualified",
       "status": "unqualified",
       "benefit_status": "unwired",
       "qualification": {
