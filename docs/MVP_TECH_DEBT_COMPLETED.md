@@ -118,6 +118,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D04.f-membership-history | D04 | Record bounded sparse physical-anchor affiliation frames on every actual membership change and checkpoint boundary; independent snapshot and cross-segment replay, no lifetime history in engine RAM. Preserve trade terms per actual pair and make current reciprocal compact authority expire on leadership loss; exercise actual succession at the same settlement identity | This revision; qualification pending |
 
+| D06.a-peaceful-movement | D06 | Convert existing retreat and reciprocal negotiation choices into real exclusive movement actions in unified late conflict; preserve resource stock and shared health/mortality, reserve movement identity in the existing receipt batch, audit decision/adjacency and repair combined event namespace admission | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

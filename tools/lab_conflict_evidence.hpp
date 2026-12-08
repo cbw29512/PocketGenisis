@@ -28,7 +28,7 @@ class ConflictEvidence {
            p.actor<3||p.other<3||p.actor==p.other||p.x>=width||p.y>=height||
            p.claimant_count<2||p.claimant_count>descendant_capacity||
            unsigned(p.resource)>1||
-           r.event!=r.tick*c::tile_groups+2*(std::uint64_t(p.y)*width+p.x)+unsigned(p.resource)+1||
+           r.event!=(c::event_namespace|(r.tick*c::tile_groups+2*(std::uint64_t(p.y)*width+p.x)+unsigned(p.resource)+1))||
            !personality_policy::valid(r.actor_traits)||!personality_policy::valid(r.other_traits)||
            r.actor_need<12||r.actor_need>100||r.other_need<12||r.other_need>100||
            !r.actor_health||r.actor_health>100||!r.before||r.before>100||
@@ -42,6 +42,24 @@ class ConflictEvidence {
         if(hit&&(r.actor.choice!=c::confront||r.other_choice!=c::confront||
                  r.actor.gate_roll>=r.policy.decisions.winning_faces||
                  r.escalation_roll>=r.policy.escalation_faces||r.damage_roll>=c::faces))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto& peace=r.peace;
+        if(peace.kind==c::Peace::none){
+            if(peace.mover||peace.destination_plus_one)return false;
+        }else{
+            if(r.disposition!=c::Disposition::non_escalating||r.damage||
+               (peace.mover!=p.actor&&peace.mover!=p.other)||
+               !peace.destination_plus_one||peace.destination_plus_one>unsigned(width)*height)return false;
+            const auto to=peace.destination_plus_one-1;
+            if(std::abs(int(to%width)-int(p.x))+std::abs(int(to/width)-int(p.y))!=1)return false;
+            if(peace.kind==c::Peace::retreat){
+                if((peace.mover==p.actor?r.actor.choice:r.other_choice)!=c::retreat)return false;
+            }else if(peace.kind==c::Peace::negotiated_yield){
+                if(r.actor.choice!=c::negotiate||r.other_choice!=c::negotiate||
+                   peace.mover!=(r.actor_need<=r.other_need?p.actor:p.other))return false;
+            }else return false;
+        }
+#endif
         return true;
     }
 public:
@@ -52,7 +70,11 @@ public:
             for(unsigned i=0;i<local_conflict::count;++i)out_<<','<<prefix_name<<'_'<<i;
         for(const char* prefix_name:{"actor_trait","other_trait"})
             for(unsigned i=0;i<personality_policy::trait_count;++i)out_<<','<<prefix_name<<'_'<<i;
-        out_<<",actor_admitted,other_admitted,gate_roll,actor_roll,actor_choice,other_roll,other_choice,escalation_roll,damage_roll,disposition\n";
+        out_<<",actor_admitted,other_admitted,gate_roll,actor_roll,actor_choice,other_roll,other_choice,escalation_roll,damage_roll";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        out_<<",peace_kind,peace_mover,peace_destination_plus_one";
+#endif
+        out_<<",disposition\n";
     }
     ConflictEvidence(const ConflictEvidence&)=delete;
     ConflictEvidence& operator=(const ConflictEvidence&)=delete;
@@ -77,8 +99,11 @@ public:
             values(r.actor_traits);values(r.other_traits);
             out_<<','<<r.actor.exposure.admitted<<','<<r.other.admitted<<','<<r.actor.gate_roll
                 <<','<<r.actor.choice_roll<<','<<unsigned(r.actor.choice)<<','<<r.other_roll
-                <<','<<unsigned(r.other_choice)<<','<<r.escalation_roll<<','<<r.damage_roll
-                <<','<<unsigned(r.disposition)<<'\n';
+                <<','<<unsigned(r.other_choice)<<','<<r.escalation_roll<<','<<r.damage_roll;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            out_<<','<<unsigned(r.peace.kind)<<','<<r.peace.mover<<','<<r.peace.destination_plus_one;
+#endif
+            out_<<','<<unsigned(r.disposition)<<'\n';
         }
         if(size_)last_tick_=pending_[0].tick;
         size_=0;

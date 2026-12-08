@@ -2,14 +2,16 @@
 from collections import Counter
 from contextlib import closing
 from itertools import groupby
-from conflict_replay import FIELDS, replay, BLOCKED, FATAL, INJURED, MASK
+from conflict_replay import FIELDS, PEACE_FIELDS, replay, BLOCKED, FATAL, INJURED, MASK
 from observatory_evidence import rows, uint
 from audit_conflict_pulses import audit_pulse_stream
 
 
 def audit(info, segments, prefix, people):
-    if info.get("conflict_runtime_version") != "1":
+    version = info.get("conflict_runtime_version")
+    if version not in ("1", "2"):
         raise ValueError("Missing conflict policy identity")
+    fields = FIELDS + (PEACE_FIELDS if version == "2" else ())
     seed = uint(info["accepted_seed"], "seed", MASK)
     year = uint(info["ticks_per_year"], "ticks per year")
     if year != 43200:
@@ -35,8 +37,8 @@ def audit(info, segments, prefix, people):
     def validated_records():
         previous_tick, previous_event, participants = 0, 0, set()
         for start, end, folder in segments:
-            for raw in rows(folder/f"{prefix}.conflicts.csv", FIELDS):
-                r = {k: uint(raw[k], k, MASK) for k in FIELDS}
+            for raw in rows(folder/f"{prefix}.conflicts.csv", fields):
+                r = {k: uint(raw[k], k, MASK) for k in fields}
                 tick, event = r["tick"], r["event_id"]
                 if tick != previous_tick:
                     participants.clear()
@@ -63,7 +65,10 @@ def audit(info, segments, prefix, people):
                         raise ValueError("Conflict participant died before late phase")
                     participants.add(ident)
                 previous_tick, previous_event = tick, event
-                replay(r, seed)
+                replay(r, seed, version, width, height)
+                if version == "2":
+                    totals["retreats"] += int(r["peace_kind"] == 1)
+                    totals["negotiated_yields"] += int(r["peace_kind"] == 2)
                 totals["opportunities"] += 1
                 totals["blocked"] += int(r["disposition"] == BLOCKED)
                 totals["drawn"] += int(r["gate_roll"] < 1000)
@@ -99,7 +104,8 @@ def audit(info, segments, prefix, people):
             coverage = None
     if fatalities:
         raise ValueError("Conflict receipts disagree with death archive")
-    return dict(**({"pulse_coverage": coverage} if coverage is not None else {}), **{k: totals[k] for k in ("opportunities", "blocked", "drawn",
+    return dict(**({"pulse_coverage": coverage} if coverage is not None else {}),
+                **({k: totals[k] for k in ("retreats", "negotiated_yields")} if version == "2" else {}), **{k: totals[k] for k in ("opportunities", "blocked", "drawn",
                  "gate_winning_faces", "gate_successes", "injuries", "fatalities", "damage")},
                 expected_gate_successes=totals["gate_winning_faces"]/1000,
                 scope="recorded_local_conflict_proposals_only")

@@ -1,6 +1,9 @@
 #pragma once
 #include "local_conflict_pairs.hpp"
 #include "injury.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "land_movement.hpp"
+#endif
 
 namespace genesis::local_conflict {
 // Caller selects experimental parameters explicitly. Neither confrontation
@@ -30,6 +33,30 @@ inline constexpr std::uint64_t event_payload_max=(UINT64_C(1)<<62)-1;
 #else
 inline constexpr std::uint64_t event_namespace=0,event_payload_max=UINT64_MAX;
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// A peaceful decision spends one existing movement action. It does not
+// grant the other Pixel a resource debit, heal, or promise future access.
+enum class Peace : unsigned { none,retreat,negotiated_yield };
+struct PeacefulMove {
+    Peace kind{};
+    std::uint64_t mover{};
+    unsigned destination_plus_one{};
+};
+inline unsigned retreat_destination(const World& w,const Citizen& c,
+        bool water,const founder_policy::Sanctuary* sanctuary) noexcept {
+    constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
+    unsigned best=0,stock=0;
+    for(unsigned i=0;i<4;++i){
+        const int x=int(c.x)+dx[i],y=int(c.y)+dy[i];
+        if(!land_walkable(w,x,y)||!sanctuary_step_allowed(w,c.x,c.y,x,y)||
+           (sanctuary&&founder_policy::contains(*sanctuary,unsigned(x),unsigned(y))))continue;
+        const auto tile=unsigned(y*width+x);
+        const auto supply=unsigned(water?w.tiles[tile].water:w.tiles[tile].food);
+        if(!best||supply>stock){best=tile+1;stock=supply;}
+    }
+    return best;
+}
+#endif
 struct EncounterReceipt {
     Pair pair{};
     std::uint64_t tick{},event{};
@@ -44,6 +71,9 @@ struct EncounterReceipt {
     unsigned other_roll{no_choice_roll},escalation_roll{no_gate},damage_roll{no_gate};
     unsigned before{},after{},damage{};
     Disposition disposition{Disposition::blocked};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    PeacefulMove peace{};
+#endif
 };
 inline bool plan_encounter(const World& w,const Pair& pair,
         const PhysicalPolicy& rules,const std::array<bool,count>& actor_available,
@@ -82,7 +112,21 @@ inline bool plan_encounter(const World& w,const Pair& pair,
     if(r.actor.gate_roll>=rules.decisions.winning_faces){
         r.disposition=Disposition::missed;return true;
     }
-    if(r.actor.choice!=confront){r.disposition=Disposition::non_escalating;return true;}
+    if(r.actor.choice!=confront){
+        r.disposition=Disposition::non_escalating;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(r.actor.choice==retreat){
+            const auto destination=retreat_destination(w,*a,water,sanctuary);
+            if(destination)r.peace={Peace::retreat,a->id,destination};
+            return true;
+        }
+        // Negotiation requires a real response from the counterparty,
+        // rather than treating a one-sided intention as an agreement.
+        if(r.actor.choice!=negotiate)return true;
+#else
+        return true;
+#endif
+    }
     // Counterparty has a separate personality response, not automatic consent.
     // Only one opportunity gate is drawn for the pair.
     auto primary=event_rng(w.seed,r.actor.exposure);
@@ -96,6 +140,23 @@ inline bool plan_encounter(const World& w,const Pair& pair,
     }
     if(!active||selected>=count)return false;
     r.other_choice=static_cast<Choice>(selected);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(r.other_choice==retreat){
+        const auto destination=retreat_destination(w,*b,water,sanctuary);
+        if(destination)r.peace={Peace::retreat,b->id,destination};
+        r.disposition=Disposition::non_escalating;return true;
+    }
+    if(r.actor.choice==negotiate){
+        if(r.other_choice==negotiate){
+            // Both parties consent. The one with lower immediate need
+            // yields; canonical actor order resolves an exact tie.
+            const auto* yielding=r.actor_need<=r.other_need?a:b;
+            const auto destination=retreat_destination(w,*yielding,water,sanctuary);
+            if(destination)r.peace={Peace::negotiated_yield,yielding->id,destination};
+        }
+        r.disposition=Disposition::non_escalating;return true;
+    }
+#endif
     if(r.other_choice!=confront){r.disposition=Disposition::non_escalating;return true;}
     rng.bounded(faces,die);r.escalation_roll=die;
     if(die>=rules.escalation_faces){r.disposition=Disposition::escalation_missed;return true;}

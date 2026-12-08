@@ -30,6 +30,34 @@ int main(int argc,char** argv){
             return confront;
         };
         auto phase=std::make_unique<conflict::Phase>();
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Real mutually chosen negotiation uses a single movement action.
+        // Existing physical stock and both health values must survive.
+        const std::array<bool,conflict::count> negotiate{{false,true,false}};
+        auto peaceful_world=std::make_unique<World>(*w);
+        bool yielded=false;
+        for(unsigned seed=1;seed<10000&&!yielded;++seed){
+            peaceful_world->seed=seed;
+            check(conflict::discover_pairs(*peaceful_world,phase->pairs,nullptr,[&](auto p) noexcept {
+                conflict::EncounterReceipt r{};
+                if(!conflict::plan_encounter(*peaceful_world,p,policy,negotiate,negotiate,nullptr,r))return false;
+                yielded=r.peace.kind==conflict::Peace::negotiated_yield;
+                return true;
+            }),"negotiation proposal");
+        }
+        check(yielded,"mutual negotiation has actual movement plan");
+        bool peaceful_fatality=false;
+        const auto only_negotiate=[&](const World&,conflict::Pair,std::uint64_t) noexcept {return negotiate;};
+        check(conflict::execute_phase(*peaceful_world,*phase,policy,nullptr,only_negotiate,
+              [](const auto*,std::size_t) noexcept{return true;},peaceful_fatality)&&!peaceful_fatality&&
+              phase->size==1&&phase->receipts[0].peace.kind==conflict::Peace::negotiated_yield,
+              "commit negotiated yielding through existing movement owner");
+        const auto* mover=live_citizen(*peaceful_world,phase->receipts[0].peace.mover);
+        check(mover&&mover->action==Action::move&&
+              peaceful_world->tiles[10*width+10].water==1&&!peaceful_world->archive_count,
+              "peace consumes action but no imaginary water or injury");
+        phase->last_tick=0;phase->size=0;
+#endif
         conflict::EncounterReceipt lethal{};
         bool found=false,miss=false,escaped=false;
         for(unsigned seed=1;seed<10000&&(!found||!miss||!escaped);++seed){

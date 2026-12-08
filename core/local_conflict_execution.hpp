@@ -50,6 +50,22 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
     hazard_death::HazardFatalities proof{};
     for(std::size_t i=0;i<phase.size;++i){
         const auto& row=phase.receipts[i];
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(row.peace.kind!=Peace::none){
+            // The complete batch was reserved before any move or injury.
+            // Pairs own disjoint people, so another pair cannot spend this
+            // participant's action. Movement uses the shared land owner.
+            const auto slot=live_slot(w,row.peace.mover);
+            if(slot<2||slot>=live_capacity||!row.peace.destination_plus_one||
+               row.peace.destination_plus_one>w.tiles.size()||row.damage)return false;
+            auto& mover=w.descendants[slot-2];
+            const auto destination=row.peace.destination_plus_one-1;
+            if(mover.action!=Action::idle||mover.x!=row.pair.x||mover.y!=row.pair.y||
+               !move_toward(w,mover,int(destination%width),int(destination/width))||
+               mover.x!=destination%width||mover.y!=destination/width||
+               mover.action!=Action::move)return false;
+        }
+#endif
         if(!row.damage)continue;
         const auto slot=live_slot(w,row.pair.other);
         if(slot<2||slot==live_capacity||

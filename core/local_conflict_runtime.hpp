@@ -19,7 +19,11 @@
 #include <stdexcept>
 
 namespace genesis::local_conflict::runtime {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned version=2;
+#else
 inline constexpr unsigned version=1;
+#endif
 inline constexpr std::uint64_t interval=observation::interval;
 inline constexpr PhysicalPolicy rules{{PG_CONFLICT_GATE_FACES,{30,30,30}},
     PG_CONFLICT_ESCALATION_FACES,PG_CONFLICT_MAX_DAMAGE};
@@ -57,8 +61,8 @@ public:
     }
 };
 // Remaining idle thirsty adults after survival and work. Reachable alternate
-// natural water excludes confrontation. Nonphysical choices are intentions,
-// not completed movement or resource transfers.
+// natural water excludes confrontation. In the unified profile an
+// admitted retreat or reciprocal negotiated yield spends a real move.
 inline std::array<bool,count> available(const World& w,Pair p,std::uint64_t id) noexcept {
     const auto* c=live_citizen(w,id);
     if(!c||p.resource!=Resource::water)return {};
@@ -69,7 +73,11 @@ inline std::array<bool,count> available(const World& w,Pair p,std::uint64_t id) 
         exit|=land_walkable(w,x,y)&&sanctuary_step_allowed(w,c->x,c->y,x,y);
     }
     const bool alternate=find_resource(w,*c,true).found;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    return {exit,exit,!alternate};
+#else
     return {exit,true,!alternate};
+#endif
 }
 template<class Admit=hazard_death::NoRawWoundAdmission>
 inline bool finish(World& w,const founder_policy::Sanctuary* sanctuary,bool& fatalities,

@@ -4,7 +4,8 @@ from audit_predator_prefix import MASK, next_word
 DOMAIN = 0x4C4F43414C434631
 RESPONSE_DOMAIN = 0x434F4E4652455331
 BLOCKED, MISSED, NON_ESCALATING, ESCALATION_MISSED, INJURED, FATAL = range(6)
-CONFRONT, NO_CHOICE = 2, 3
+RETREAT, NEGOTIATE, CONFRONT, NO_CHOICE = range(4)
+PEACE_FIELDS = ("peace_kind", "peace_mover", "peace_destination_plus_one")
 NO_D100, NO_D1000 = 100, 1000
 FIELDS = ("tick", "event_id", "actor_id", "other_id", "x", "y", "resource",
           "claimants", "stock", "actor_need", "other_need", "actor_health",
@@ -58,7 +59,7 @@ def decision(state, counts):
     raise ValueError("Invalid conflict choice distribution")
 
 
-def replay(r, seed):
+def replay(r, seed, version="1", width=100, height=60):
     if not 0 <= seed <= MASK or any(type(r[k]) is not int or not 0 <= r[k] <= MASK
                                     for k in FIELDS):
         raise ValueError("Invalid conflict evidence integer")
@@ -96,11 +97,12 @@ def replay(r, seed):
         if gate < r["gate_faces"]:
             _, roll, choice = decision(state, distributions[0])
             expected.update(actor_roll=roll, actor_choice=choice, disposition=NON_ESCALATING)
-            if choice == CONFRONT:
+            if choice == CONFRONT or (version == "2" and choice == NEGOTIATE):
+                first_choice = choice
                 _, word = next_word(initial)
                 state, roll, choice = decision(word ^ RESPONSE_DOMAIN, distributions[1])
                 expected.update(other_roll=roll, other_choice=choice)
-                if choice == CONFRONT:
+                if first_choice == CONFRONT and choice == CONFRONT:
                     state, escalation = bounded(state, 1000)
                     expected.update(escalation_roll=escalation, disposition=ESCALATION_MISSED)
                     if escalation < r["escalation_faces"]:
@@ -111,4 +113,20 @@ def replay(r, seed):
                                         disposition=INJURED if remaining else FATAL)
     if any(r[k] != v for k, v in expected.items()):
         raise ValueError("Conflict replay mismatch")
+    if version == "2":
+        kind, mover, to = (r[k] for k in PEACE_FIELDS)
+        if kind not in (0, 1, 2) or any(type(r[k]) is not int or not 0 <= r[k] <= MASK for k in PEACE_FIELDS):
+            raise ValueError("Invalid peaceful consequence")
+        actor, other = expected["actor_choice"], expected["other_choice"]
+        planned = (1, r["actor_id"]) if actor == RETREAT else (
+            (1, r["other_id"]) if other == RETREAT else (
+                (2, r["actor_id"] if r["actor_need"] <= r["other_need"] else r["other_id"])
+                if actor == NEGOTIATE and other == NEGOTIATE else (0, 0)))
+        if (kind, mover) != planned:
+            raise ValueError("Peaceful choice lacks matching physical move")
+        if kind:
+            if not 1 <= to <= width*height or abs((to-1)%width-r["x"])+abs((to-1)//width-r["y"]) != 1:
+                raise ValueError("Nonlocal peaceful movement")
+        elif to:
+            raise ValueError("Unearned peaceful movement")
     return expected
