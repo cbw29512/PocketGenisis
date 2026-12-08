@@ -135,7 +135,9 @@ def query(root, through, ident, table="pixels", start_tick=0, end_tick=None,
     end_tick = through if end_tick is None else end_tick
     if not 0 <= start_tick <= end_tick <= through or offset < 0 or not 1 <= limit <= MAX_PAGE:
         raise ValueError("Invalid query range or page")
-    info, segments = committed_prefix(root, through)
+    selected = "pixels" if table == "family" else table
+    evidence = ("pixels",) if selected == "pixels" else ("pixels", selected)
+    info, segments = committed_prefix(root, through, evidence)
     target, prefix = str(ident), f"seed-{info['requested_seed']}"
     result = life_rows(segments, prefix, target, "genesis_policy_version" in info)
     result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
