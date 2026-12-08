@@ -46,6 +46,43 @@ static void check_reserve_access(){
           reserve.withdrawn==1&&reserve.assisted==1&&storage::valid(reserve),
           "accessible assisted meal did not reconcile");
 }
+static void check_enclosure_operating_effects(){
+    auto w=std::make_unique<World>();
+    auto animals=std::make_unique<livestock::State>();
+    construction::State sites{};
+    auto& pen=sites.sites[construction::enclosure];
+    pen.tile=width+1;pen.stage=construction::Stage::building;
+    w->surface_rules=physical_surface_rules_id;
+    auto& stock=w->tiles[pen.tile];
+    stock.surface=Surface::land;stock.water_body_id=0;
+    stock.food=80;stock.water=80;
+    animals->groups[0].count=1;animals->groups[0].captured=1;
+    w->tick=wildlife::original_cadence.feeding;
+    livestock::pulse(*w,sites,*animals);
+    check(!animals->last_pulse&&stock.food==80&&stock.water==80,
+          "unfinished enclosure cannot operate");
+    pen.stage=construction::Stage::complete;stock.surface=Surface::river;
+    livestock::pulse(*w,sites,*animals);
+    check(!animals->last_pulse&&stock.food==80&&stock.water==80,
+          "inaccessible enclosure cannot operate");
+    stock.surface=Surface::land;
+    founder_policy::Sanctuary sanctuary{};
+    sanctuary.x=1;sanctuary.y=1;sanctuary.columns=1;sanctuary.rows=1;
+    w->movement_sanctuary=&sanctuary;
+    livestock::pulse(*w,sites,*animals);
+    check(!animals->last_pulse&&stock.food==80&&stock.water==80,
+          "Eden enclosure cannot operate");
+    w->movement_sanctuary=nullptr;
+    livestock::pulse(*w,sites,*animals);
+    check(animals->last_pulse==w->tick&&animals->groups[0].count==1&&
+          stock.food==79&&stock.water==79&&animals->organic.feed==1&&
+          livestock::valid(*animals),"completed enclosure pays actual feed cost");
+    w->tick+=wildlife::original_cadence.feeding;
+    stock.food=0;stock.water=0;
+    livestock::pulse(*w,sites,*animals);
+    check(!animals->groups[0].count&&animals->groups[0].deaths==1&&
+          livestock::valid(*animals),"enclosure does not prevent starvation");
+}
 static void check_full_cargo_capacity(){
     auto book=std::make_unique<manure::cargo::Book>();
     for(unsigned i=0;i<manure::cargo::slots;++i)
@@ -86,6 +123,7 @@ static void check_cargo_drop_batch(){
 int main(){
     try{
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        check_enclosure_operating_effects();
         check_full_cargo_capacity();
         check_cargo_drop_batch();
         check_reserve_access();

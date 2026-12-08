@@ -9,6 +9,9 @@
 #error "Livestock requires its isolated probe profile"
 #endif
 #include "crop_loss.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "farm_distribution.hpp"
+#endif
 #include "wildlife.hpp"
 #include "livestock_fodder.hpp"
 #ifdef PG_LAB_CAREER_EVIDENCE
@@ -55,9 +58,17 @@ inline unsigned population(const State& s) noexcept {
 inline std::uint64_t captures(const State& s) noexcept {
     std::uint64_t n=0;for(const auto& g:s.groups)n+=g.captured;return n;
 }
+// All benefits and ongoing operating costs require a completed physical
+// enclosure. The same access gate applies to planning, work and feeding.
+inline bool ready_pen_at(const World& w,const construction::Site& pen) noexcept {
+    return pen.stage==construction::Stage::complete&&pen.tile<w.tiles.size()
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        &&farm_distribution::accessible(w,pen.tile)
+#endif
+        ;
+}
 inline bool ready_pen(const World& w,const construction::State& sites) noexcept {
-    const auto& pen=sites.sites[construction::enclosure];
-    return pen.stage==construction::Stage::complete&&pen.tile<w.tiles.size();
+    return ready_pen_at(w,sites.sites[construction::enclosure]);
 }
 inline void mark_development(const World& w,const construction::State& sites,wildlife::Wildlife& wild) noexcept {
     // No crowd-based development; only actual completed physical structures.
@@ -82,9 +93,7 @@ inline Choice choose(const World& w,const discovery::State& knowledge,const cons
     if(tile>=w.tiles.size()) return {};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // Source and destination must be accessible, with no Eden transfers.
-    if(!land_walkable(w,c.x,c.y)||!land_walkable(w,pen%width,pen/width)||
-       (w.movement_sanctuary&&(founder_policy::contains(*w.movement_sanctuary,c.x,c.y)||
-          founder_policy::contains(*w.movement_sanctuary,pen%width,pen/width)))||
+    if(c.x>=width||c.y>=height||!farm_distribution::accessible(w,tile)||
        discovery::is_researcher(knowledge,c.id)||is_ill(c))return {};
 #endif
     // Capture is a local transfer from an adjacent wild tile; no magic spawning.

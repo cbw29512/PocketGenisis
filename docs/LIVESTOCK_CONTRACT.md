@@ -11,3 +11,21 @@ Supply CI 46087927287 passed controlled cases, but no natural supplies in latest
 CI 46088508146 passed, combined crops26 but pen abandoned. Shared construction recovery now allows a genuine paid unfinished pen to resume after cooldown with retained labor and materials, under actual site demand and personal knowledge. See CONSTRUCTION_RESUME_CONTRACT.md; CI pending.
 
 PX-11 CI 46090442973 passed: natural seed42 hunted157 meals426 wild yield779 managed yield10 spoilage359 remaining4, crops26 wild10512, captures4, managed births4 deaths6 final0, supply food36. PX-14 next candidate adds separate bounded fodder inventory (192 maximum, target 18 feed pulses * max(2, current animals), capped). Actual handler gathers up to4 from undeveloped adjacent surplus, retains source24; ordinary food/water/capture/harvest work precedes stockpile. Completed empty pen can prepare in summer/autumn; winter collection requires animals. No free storage fill, no human consumption from committed fodder. Feed releases only actual local food deficit supported by water, uses shared graze; newborns still require ordinary available food. Conservation deposited=released+balance, no production credit. Combined profile opts in; standalone defaults unchanged. Controlled real-tick deposit and 18 winter pulse comparison with/without reserve plus eventual exhaustion and no-water test; natural-world effect pending CI. Provisional rates, no guaranteed survival; future transport/pasture/spoilage and terrain changes remain open.
+
+## Unified MVP building benefit/penalty rule — owner direction 2026-12-08
+
+An enclosure is an ordinary paid physical building, not a free herd, abstract global upgrade, or separate progression system. It follows the construction, local ownership, knowledge, exclusive labor, physical access and conservation contracts used by other buildings. Each future additional enclosure must have its own local herd, feed stock, responsible worker and attributable outcomes.
+
+| Operating benefit | Corresponding cost or penalty |
+| --- | --- |
+| Managed capture, breeding and harvesting of cattle/chickens | Real captured animals, finite enclosure capacity, paid handler labor and local wild-population debit |
+| Dependable local meat and raw-hide production | Real harvested animals leave the herd; retain breeding floor and meat capacity |
+| Winter fodder reserve | Actual food removed from nearby donor stock; finite fodder capacity and no guaranteed winter survival |
+| Organic fertilizer byproduct | Actual feed consumption; overflow becomes local pollution, collection/recovery/application require paid labor |
+| Development of a managed site | Actual construction wood, stone and work; a developed tile removes wild habitat; continuing herd food/water demand competes with other local uses |
+
+All operating benefits and ongoing costs require a completed accessible enclosure outside Eden. No food, water, animals, labor or knowledge may appear for free. A completed enclosure does not grant immunity to starvation. Disease and environmental exposure use the shared D07 health mechanisms when that owner is wired, rather than inventing enclosure-only disease rules.
+
+Use D10, D100 or D1000 for genuinely uncertain events, selecting resolution appropriate to the shared mechanic. Where an existing probability check admits building effects, combine eligible signed modifiers through the shared probability owner; preserve existing physical gates and deterministic debits. No blanket bonus, new percentage, additional chance roll, or unqualified coefficient is introduced by this contract. Current numeric costs and herd limits remain provisional until integrated calibration.
+
+Implementation: shared physical enclosure readiness now gates managed feeding, work planning, paid livestock work and fertilizer collection; controlled unified fixture checks incomplete, river and Eden rejection, actual food/water debit and shortage mortality. Independent multi-enclosure inventories, local managers, manure sourcing and evidence remain D01 obligations.
