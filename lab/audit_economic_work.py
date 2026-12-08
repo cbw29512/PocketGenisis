@@ -11,6 +11,7 @@ from pathlib import Path
 
 from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
+from audit_food_council import FIELDS as COUNCIL_FIELDS, boundary as council_boundary
 
 LOG = logging.getLogger(__name__)
 METRICS = ("crop_harvests", "crop_units", "livestock_meat",
@@ -144,6 +145,10 @@ def audit(root, through):
     manure_previous = dict.fromkeys(MANURE_FIELDS, 0)
     if manure_version == "2":
         manure_previous.update(pollution_recovered=0, pollution_burden=0, polluted_tiles=0)
+    council_version = info.get("food_council_version")
+    if council_version not in (None, "1"):
+        raise ValueError("Unsupported food council policy")
+    council_previous = dict.fromkeys(COUNCIL_FIELDS, 0)
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
         totals = Counter()
@@ -171,10 +176,13 @@ def audit(root, through):
         previous = final
         if manure_version:
             manure_previous = manure_boundary(folder, prefix, start, end, manure_previous, manure_version)
+        if council_version:
+            council_previous = council_boundary(folder, prefix, start, end, council_previous)
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),
                 reconciled_engine_totals=previous,
+                **({"food_council": council_previous} if council_version else {}),
                 **({"manure_inventory": manure_previous,
                     "manure_scope": ("local_organic_burden_and_recovery_not_health_exposure"
                                      if manure_version == "2" else "physical_stock_and_loss_not_pollution_exposure")}

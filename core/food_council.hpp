@@ -23,7 +23,7 @@ inline std::uint64_t eligible_chair(const World& w,const discovery::State& knowl
        (sanctuary&&founder_policy::contains(*sanctuary,store.tile%width,store.tile/width)))return 0;
     const auto eligible=[&](std::uint64_t id,workplace_responsibility::Role role) noexcept {
         const auto* c=live_citizen(w,id);
-        return c&&workplace_responsibility::qualified(w,knowledge,*c,role)&&near(*c,store)&&
+        return c&&workplace_responsibility::qualified(w,knowledge,*c,role)&&
             !(sanctuary&&founder_policy::contains(*sanctuary,c->x,c->y));
     };
     const auto chair=farms.storekeeper.manager;
@@ -33,8 +33,11 @@ inline std::uint64_t eligible_chair(const World& w,const discovery::State& knowl
         const auto manager=farms.roles[i].manager;
         if(plot.stage==construction::Stage::complete&&plot.tile<w.tiles.size()&&
            manager!=chair&&eligible(manager,workplace_responsibility::Role::farmer)){
-            const auto* c=live_citizen(w,manager);
-            if(near(*c,plot))return chair;
+            // Membership follows the existing persistent workplace lease.
+            // Ordinary errands must not dissolve and re-form government.
+            const auto d=std::abs(int(plot.tile%width)-int(store.tile%width))+
+                         std::abs(int(plot.tile/width)-int(store.tile/width));
+            if(unsigned(d)<=workplace_responsibility::local_radius)return chair;
         }
     }
     return 0;
