@@ -29,12 +29,13 @@ struct Store {
     std::uint64_t converted{},water_used{},stone_used{},work_used{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     cordage::Store bindings{};
+    std::uint64_t garments_made{};
 #endif
 };
 inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1+
     slots*(2+2)+2+4*8
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +cordage::wire_size
+    +cordage::wire_size+8
 #endif
     ;
 inline std::uint64_t balance(const Store& s) noexcept {
@@ -44,7 +45,8 @@ inline std::uint64_t balance(const Store& s) noexcept {
 }
 inline bool valid(const Store& s,std::uint64_t tick) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!cordage::valid(s.bindings))return false;
+    if(!cordage::valid(s.bindings)||s.bindings.consumed!=s.garments_made||
+       s.garments_made>s.converted)return false;
 #endif
     if(s.fault||s.count>slots||s.spoiled>s.produced||
        s.discarded>s.produced-s.spoiled)return false;
@@ -68,7 +70,11 @@ inline bool valid(const Store& s,std::uint64_t tick) noexcept {
             prepared_total+=lot.units;
         }else if(lot.tile||lot.units)return false;
     }
-    return prepared_total==s.converted&&
+    return prepared_total==s.converted
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           -s.garments_made
+#endif
+           &&
            balance(s)==s.produced-s.spoiled-s.discarded-s.converted;
 }
 // Expire oldest lots first; the usual tick is one comparison, no map pass.

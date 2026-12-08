@@ -53,7 +53,7 @@ enum Tech : TechId { fire,stone_tools,shelter,cooking,food_storage,
     water_boiling,
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    hide_processing,cordage,
+    hide_processing,cordage,sewing,clothing,
 #endif
     tech_count };
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
@@ -110,6 +110,8 @@ inline constexpr std::array<Rule,tech_count> rules{{
     // Provisional existing simple-service research envelope; no balance claim.
     ,{"Hide processing",tech_bit(stone_tools),1,0,1,35}
     ,{"Cordage",tech_bit(stone_tools),1,0,1,35}
+    ,{"Sewing",tech_bit(hide_processing)|tech_bit(cordage),1,0,1,35}
+    ,{"Clothing",tech_bit(sewing),1,0,1,35}
 #endif
 }};
 inline constexpr unsigned work_required=30;

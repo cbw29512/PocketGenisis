@@ -7,14 +7,14 @@ namespace genesis::cordage {
 // Abstract binding stock from finite rooted plant biomass. The existing
 // 64-location material cap is reused; units are game bookkeeping, not
 // a physical recipe. No finished equipment or capability bonus.
-inline constexpr unsigned slots=64,version=1;
+inline constexpr unsigned slots=64,version=2;
 struct Lot {std::uint16_t tile{},units{};};
 struct Store {
     std::array<Lot,slots> lots{};
     std::uint16_t count{};
-    std::uint64_t produced{};
+    std::uint64_t produced{},consumed{};
 };
-inline constexpr std::size_t wire_size=slots*4+2+8;
+inline constexpr std::size_t wire_size=slots*4+2+16;
 inline bool valid(const Store& s) noexcept {
     if(s.count>slots)return false;
     std::uint64_t sum=0;
@@ -26,7 +26,7 @@ inline bool valid(const Store& s) noexcept {
             sum+=l.units;
         }else if(l.tile||l.units)return false;
     }
-    return sum==s.produced;
+    return s.consumed<=s.produced&&sum==s.produced-s.consumed;
 }
 struct Plan {unsigned slot{};bool existing{},ready{};};
 inline Plan plan(const Store& s,unsigned tile,unsigned biomass) noexcept {

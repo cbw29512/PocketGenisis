@@ -96,7 +96,7 @@ inline bool valid_agent(const Citizen& c) noexcept {
     for(auto trait:c.personality) if(trait>100) return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!military::valid_inclination(c.id,c.combat_inclination)||
-       !valid_military_service(c,UINT64_MAX))return false;
+       !valid_military_service(c,UINT64_MAX)||!valid_clothing(c,UINT64_MAX))return false;
 #endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     for(auto trait:c.birth_personality)if(trait>100)return false;

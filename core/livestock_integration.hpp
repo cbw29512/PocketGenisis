@@ -4,6 +4,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "hide_work_runtime.hpp"
 #include "cordage_runtime.hpp"
+#include "clothing_runtime.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
 #include "injury_runtime.hpp"
@@ -51,7 +52,7 @@ struct Work : multi_field::Work {
     const State& animals;
     mutable std::uint64_t handler{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    mutable std::uint64_t material_worker{},cordage_worker{};
+    mutable std::uint64_t material_worker{},cordage_worker{},clothing_worker{};
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     injury::runtime::Registry* wounds{};
@@ -117,6 +118,8 @@ struct Work : multi_field::Work {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         // Reserve only; commit after higher-priority economy owners.
         // The reservation cannot consume a paid action or preempt food.
+        if(!clothing_worker&&!handler&&!chosen&&
+           clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_worker))return true;
         if(!material_worker&&!handler&&!chosen&&
            hides::runtime::reserve_or_seek(wild.raw_hides,w,research,c,sanctuary,material_worker))
             return true;
@@ -387,7 +390,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     // stock before admitting any material conversion for this tick.
     hides::expire(wild.raw_hides,w.tick);
     if(wild.raw_hides.fault)return false;
-    if((policy.material_worker||policy.cordage_worker)&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
+    if((policy.material_worker||policy.cordage_worker||policy.clothing_worker)&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
        work_accident::available()){
         // A perishable hide reservation has first call on the shared slot.
@@ -395,6 +398,11 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             const auto slot=live_slot(w,policy.material_worker);
             if(slot>=2&&slot<live_capacity)
                 (void)hides::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
+        }
+        if(policy.clothing_worker&&work_accident::available()){
+            const auto slot=live_slot(w,policy.clothing_worker);
+            if(slot>=2&&slot<live_capacity)
+                (void)clothing::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
         }
         if(policy.cordage_worker&&work_accident::available()){
             const auto slot=live_slot(w,policy.cordage_worker);

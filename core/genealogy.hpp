@@ -56,7 +56,7 @@ template<class Lookup> inline bool valid_genealogy(const Citizen& c,std::uint64_
     if(!valid_career_time(c,observed_tick))return false;
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!valid_military_service(c,observed_tick)||
+    if(!valid_clothing(c,observed_tick)||!valid_military_service(c,observed_tick)||
        !military::service::runtime_admitted(c.military_service))return false;
 #endif
     auto parent_valid=[&](std::uint64_t id) {

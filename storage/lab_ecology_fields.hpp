@@ -54,7 +54,8 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     io.field(hides.stone_used);io.field(hides.work_used);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     for(auto& lot:hides.bindings.lots){io.field(lot.tile);io.field(lot.units);}
-    io.field(hides.bindings.count);io.field(hides.bindings.produced);
+    io.field(hides.bindings.count);io.field(hides.bindings.produced);io.field(hides.bindings.consumed);
+    io.field(hides.garments_made);
 #endif
 #endif
     io.field(s.wild.forage_grown);io.field(s.wild.forage_cleared);

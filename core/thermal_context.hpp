@@ -55,7 +55,14 @@ inline Stress at(const World& w,const Citizen& c) noexcept {
     const auto stress=evaluate({climate.temperature,
                      context.weather.at(w.tick,tile)==regional_weather::Kind::rain,false});
     if(!stress.cold&&!stress.heat)return stress;
-    return sheltered(stress,context.shelters.condition_at(c,tile));
+    auto result=sheltered(stress,context.shelters.condition_at(c,tile));
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Wear insulation only when cold. Multiply remaining exposure; do not
+    // add shelter and clothing relief or grant direct health restoration.
+    const auto condition=clothing::condition(c.garment,w.tick,ticks_per_year);
+    result.cold=result.cold*(10000-condition*clothing::cold_relief)/10000;
+#endif
+    return result;
 }
 inline void accrue_needs(const World& w,Citizen& c) noexcept {
     const auto stress=at(w,c);
