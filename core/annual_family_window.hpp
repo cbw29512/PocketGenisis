@@ -1,5 +1,6 @@
 #pragma once
 #include "annual_family_policy.hpp"
+#include "probability.hpp"
 #ifdef PG_LAB_FAMILY_EVIDENCE
 #include "annual_family_evidence.hpp"
 #endif
@@ -62,7 +63,8 @@ inline void attempt_window(World& w,const Admission& admit,const Eligible& eligi
         auto& b=w.descendants[other-2];
         const auto probability=odds(c,b,w.tick);
         const auto value=roll(w.seed,c.id,year);
-        const bool success=value<probability.effective;
+        const bool success=genesis::probability::succeeds_on<family_rules::dice_faces>(
+            value,std::min(probability.effective,family_rules::dice_faces));
         // Consume the initiation even on a failed die. Save this stamp before
         // any subsequent opportunity; restart cannot grant another draw.
         c.last_conception_tick=w.tick;

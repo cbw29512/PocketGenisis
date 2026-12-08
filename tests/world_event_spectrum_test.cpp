@@ -18,7 +18,12 @@ int main(){
         check(s::title(594)=="Year of the Vorpal Bunny"&&s::title(595)=="Soothing North Winds"&&
               s::title(596)=="Bigfoot Discovered","owner example names preserved");
         std::array<unsigned,6> faces{};
-        for(unsigned f=1;f<=1000;++f)++faces[unsigned(s::band(f))];
+        for(unsigned f=1;f<=1000;++f){
+            const auto prior=f<=10?s::Band::catastrophic:f<=100?s::Band::adverse:
+                f<=900?s::Band::neutral:f<=989?s::Band::favorable:s::Band::extraordinary;
+            check(s::band(f)==prior,"exact annual face parity");
+            ++faces[unsigned(s::band(f))];
+        }
         check(faces==std::array<unsigned,6>{0,10,90,800,89,11},"exact inclusive band budget");
         check(s::band(0)==s::Band::invalid&&s::band(1001)==s::Band::invalid,"invalid displayed face");
         check(s::band(10)==s::Band::catastrophic&&s::band(11)==s::Band::adverse&&
@@ -31,9 +36,16 @@ int main(){
         for(unsigned f=1;f<=10;++f)for(unsigned c=1;c<=1000;++c){
             const auto p=s::classify(f,c);
             check(p.band==s::Band::catastrophic&&p.family!=s::Family::invalid,"valid disaster family");
+            check(p.severity==(c<=10?s::Severity::world_shattering:
+                  c<=100?s::Severity::severe:s::Severity::threat),"conditional severity parity");
             ++severity[unsigned(p.severity)];
         }
-        for(unsigned c=1;c<=1000;++c)alien+=s::classify(1000,c).family==s::Family::alien_artifact;
+        for(unsigned c=1;c<=1000;++c){
+            const auto family=s::classify(1000,c).family;
+            check(family==(c<=10?s::Family::alien_artifact:s::Family::discovery),
+                  "conditional extraordinary parity");
+            alien+=family==s::Family::alien_artifact;
+        }
         check(severity==std::array<unsigned,4>{0,9000,900,100},"conditional severity distribution");
         check(alien==10,"rare alien opportunity");
         check(s::classify(1).band==s::Band::invalid&&s::classify(1000,1001).band==s::Band::invalid&&

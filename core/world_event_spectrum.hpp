@@ -1,6 +1,7 @@
 #pragma once
 #include "annual_world_event.hpp"
 #include "world_event_names.hpp"
+#include "probability.hpp"
 
 namespace genesis::event_spectrum {
 // Lab candidate only. This policy selects proposals; it never mutates a
@@ -21,11 +22,12 @@ struct Proposal {
 };
 constexpr Band band(unsigned face) noexcept {
     if(!face||face>1000)return Band::invalid;
-    if(face<=10)return Band::catastrophic;
-    if(face<=100)return Band::adverse;
-    if(face<=900)return Band::neutral;
-    if(face<=989)return Band::favorable;
-    return Band::extraordinary;
+    constexpr std::array<unsigned,5> counts{{10,90,800,89,11}};
+    constexpr std::array<Band,5> outcomes{{Band::catastrophic,Band::adverse,
+        Band::neutral,Band::favorable,Band::extraordinary}};
+    std::size_t selected{};
+    return probability::select_face<1000>(counts,face-1,selected)?
+        outcomes[selected]:Band::invalid;
 }
 // Conditional severity is a provisional game-design choice, not a
 // historical frequency. It cannot by itself apply mortality or damage.
@@ -40,12 +42,20 @@ constexpr Proposal classify(unsigned face,unsigned conditional=0) noexcept {
             Family::famine,Family::geological,Family::ecology,Family::civilization
         };
         p.conditional_face=conditional;p.family=families[face-1];
-        p.severity=conditional<=10?Severity::world_shattering:
-                   conditional<=100?Severity::severe:Severity::threat;
+        constexpr std::array<unsigned,3> counts{{10,90,900}};
+        constexpr std::array<Severity,3> outcomes{{Severity::world_shattering,
+            Severity::severe,Severity::threat}};
+        std::size_t selected{};
+        if(!probability::select_face<1000>(counts,conditional-1,selected))return {};
+        p.severity=outcomes[selected];
     }else if(face==1000) {
         if(!conditional||conditional>1000)return {};
         p.conditional_face=conditional;
-        p.family=conditional<=10?Family::alien_artifact:Family::discovery;
+        constexpr std::array<unsigned,2> counts{{10,990}};
+        constexpr std::array<Family,2> outcomes{{Family::alien_artifact,Family::discovery}};
+        std::size_t selected{};
+        if(!probability::select_face<1000>(counts,conditional-1,selected))return {};
+        p.family=outcomes[selected];
     }else{
         if(conditional)return {};
         p.family=p.band==Band::adverse?Family::adverse:

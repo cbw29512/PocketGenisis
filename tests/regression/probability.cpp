@@ -17,6 +17,15 @@ static_assert(succeeds(0,1));
 static_assert(!succeeds(1,1));
 static_assert(!succeeds(999,999));
 static_assert(!succeeds(1000,1000));
+static_assert(succeeds_on<10>(9,10));
+static_assert(!succeeds_on<10>(10,10));
+static_assert(!succeeds_on<10>(0,11));
+static_assert(succeeds_on<100>(0,1));
+static_assert(!succeeds_on<100>(1,1));
+static_assert(succeeds_on<10000>(4,5));
+static_assert(!succeeds_on<10000>(5,5));
+static_assert(succeeds_on<1000000000u>(999999998u,999999999u));
+static_assert(!succeeds_on<1000000000u>(999999999u,999999999u));
 static_assert(annual_research_threshold({5000,0,0,true,true}) == 0);
 static_assert(annual_research_threshold({5000,0,100,false,true}) == 0);
 static_assert(annual_research_threshold({5000,0,100,true,false}) == 0);
@@ -37,6 +46,15 @@ int main() {
         for (unsigned roll=0; roll<faces; ++roll)
             observed += succeeds(roll,expected);
         if (observed!=expected) return 1;
+    }
+    // Exact D100 and D10000 boundary checks, including rare sub-D1000 risks.
+    for(unsigned chance=0;chance<=100;++chance)
+        for(unsigned roll=0;roll<100;++roll)
+            if(succeeds_on<100>(roll,chance)!=(roll<chance))return 3;
+    for(unsigned chance=0;chance<=10000;++chance){
+        if(succeeds_on<10000>(chance,chance))return 4;
+        if(chance&&!succeeds_on<10000>(chance-1,chance))return 5;
+        if(succeeds_on<10000>(10000,chance))return 6;
     }
     // Additional paid researchers must never reduce the chance or guarantee it.
     unsigned previous=0;

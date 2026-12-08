@@ -27,6 +27,12 @@ static void setup(World& w) {
 }
 int main() {
     try {
+        // Exhaust every admitted risk and face against the original rule.
+        for(unsigned risk=0;risk<=750;++risk)
+            for(unsigned roll=0;roll<10000;++roll)
+                check(parental_damage(risk,roll)==(roll>=risk?0u:roll<risk/10?100u:30u),
+                      "parental complication face parity");
+        check(!parental_damage(751,0)&&!parental_damage(50,10000),"invalid faces rejected");
         auto w=std::make_unique<World>();setup(*w);Production p{};
         const auto risk=parental_risk(w->descendants[0],w->descendants[1]);
         check(risk==50,"provisional baseline");

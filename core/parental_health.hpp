@@ -7,18 +7,27 @@ namespace genesis {
 inline unsigned parental_risk(const Citizen& a,const Citizen& b) noexcept {
     return birth_risk(a,b)/2;
 }
+// One delivery die determines severity, with conditional parent selection.
+// The prior severe/ordinary/no-injury face boundaries are unchanged.
+inline constexpr unsigned parental_damage(unsigned risk,unsigned roll) noexcept {
+    if(risk>750)return 0;
+    const std::array<unsigned,3> counts{{risk/10,risk-risk/10,10000-risk}};
+    constexpr std::array<unsigned,3> damage{{100,30,0}};
+    std::size_t selected{};
+    return probability::select_face<10000>(counts,roll,selected)?damage[selected]:0;
+}
 inline void apply_parental_health(World& w,Citizen& a,Citizen& b) noexcept {
     const auto risk=parental_risk(a,b);
     std::uint32_t roll{};
     w.streams[parental_health_events].bounded(10000,roll);
-    if(roll>=risk) return;
+    const auto damage=parental_damage(risk,roll);
+    if(!damage)return;
     std::uint32_t choice{};w.streams[parental_health_events].bounded(2,choice);
     auto& affected=choice?b:a;
     // One parent is affected. Severe complications can kill mortals;
     // the existing immortal health floor applies to both founders.
-    const int damage=roll<risk/10?100:30;
     const int floor=affected.id<=2?1:0;
-    affected.health=static_cast<std::uint8_t>(std::max(floor,int(affected.health)-damage));
+    affected.health=static_cast<std::uint8_t>(std::max(floor,int(affected.health)-int(damage)));
 }
 // Run after ALL due births, while the live array still has stable slots.
 // No new pregnancy can reference a fatally injured parent in this phase.

@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include "probability.hpp"
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
 #include "annual_world_policy.hpp"
 #endif
@@ -19,11 +20,11 @@ inline constexpr Kind classify(unsigned roll,unsigned season_index) noexcept {
     // Summer is more drought-prone; winter growth still follows the
     // authoritative seasonal baseline. No weather can override winter zero.
     const unsigned drought=season_index==1?15:5;
-    const unsigned dry=drought+20;
-    if(roll<drought) return Kind::drought;
-    if(roll<dry) return Kind::dry;
-    if(roll>=80) return Kind::rain;
-    return Kind::normal;
+    const std::array<unsigned,4> faces{{drought,20,60-drought,20}};
+    constexpr std::array<Kind,4> outcomes{{Kind::drought,Kind::dry,Kind::normal,Kind::rain}};
+    std::size_t selected{};
+    // Retain the historical invalid-face fallback (rain).
+    return probability::select_face<100>(faces,roll,selected)?outcomes[selected]:Kind::rain;
 }
 inline constexpr unsigned region(std::size_t tile) noexcept {
     // Invalid tile indices map to an explicit sentinel, never a region slot.

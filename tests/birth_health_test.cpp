@@ -23,6 +23,11 @@ static void setup(World& w,std::uint64_t state) {
 }
 int main() {
     try {
+        // All supported risk values and raw faces preserve the old outcomes.
+        for(unsigned risk=0;risk<=1500;++risk)
+            for(unsigned roll=0;roll<10000;++roll)
+                check(birth_outcome(risk,roll)==(roll<risk/5?BirthOutcome::fatal:
+                    roll<risk?BirthOutcome::complicated:BirthOutcome::normal),"birth face parity");
         World healthy{},weak{},fatal{};Production p{};
         setup(healthy,fixture(100,10000));setup(weak,fixture(20,100));setup(fatal,fixture(0,20));
         check(birth_risk(healthy.founders[0],healthy.founders[1])==100,"healthy baseline risk");

@@ -33,20 +33,27 @@ def summarize_age_exposure(people, end, year, start=0):
         birth, last = p["birth"], p["last"]
         if not 0 <= birth <= last <= end or (not p["dead"] and last != end):
             raise ValueError(f"Unaligned lifetime: {ident}")
-        if not p["live_birth"]:
+        initial = p.get("initial", 0)
+        created = p.get("origin") == "creation"
+        if (type(initial) is not int or initial != (18 if created else 0)
+                or (created and p["live_birth"])):
+            raise ValueError(f"Invalid biological age origin: {ident}")
+        if not p["live_birth"] and not created:
             # Fatal deliveries are ambiguous; never silently treat an
             # unrecorded birth as a live birth or discard unrelated deaths.
-            if not (p["dead"] and birth == last and p.get("cause") == "4"):
+            if not (p["dead"] and birth == last and str(p.get("cause")) == "4"):
                 raise ValueError(f"Missing live-birth evidence: {ident}")
             continue
         left = max(start, birth)
         right = last
+        # Creation at biological age 18 does not create 18 years of exposure.
+        biological_origin = birth - initial * year
         for i, edge in enumerate(EDGES):
-            age_start = birth + edge * year
-            age_end = birth + EDGES[i + 1] * year if i + 1 < len(EDGES) else right
+            age_start = biological_origin + edge * year
+            age_end = biological_origin + EDGES[i + 1] * year if i + 1 < len(EDGES) else right
             exposure[i] += max(0, min(right, age_end) - max(left, age_start))
         if p["dead"] and (start < last or start == last == 0):
-            age = (last - birth) // year
+            age = (last - biological_origin) // year
             i = max(i for i, edge in enumerate(EDGES) if edge <= age)
             deaths[i][str(p.get("cause") or "unavailable")] += 1
 
