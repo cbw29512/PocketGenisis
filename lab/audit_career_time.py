@@ -16,6 +16,7 @@ from audit_manure_work import receipts as manure_receipts, death_drops, cargo_sl
 from audit_cordage_work import receipts as cordage_receipts
 from audit_clothing_work import receipts as garment_receipts
 from audit_material_tools import tool_receipts
+from audit_career_support import SupportEvidence
 from audit_material_handoffs import handoffs
 from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
@@ -51,7 +52,7 @@ def tracked_roles(info):
         return ROLES_TRACKED
     if version == "2" and info.get("material_work_version") in ("1", "2", "3"):
         return (*ROLES_TRACKED, 10)
-    if (version in ("3", "4", "5", "6") and info.get("material_work_version") == "3" and
+    if (version in ("3", "4", "5", "6", "7") and info.get("material_work_version") == "3" and
             info.get("recovery_runtime_version") == "3"):
         return (*ROLES_TRACKED, 9, 10)
     raise ValueError("Unsupported career work time policy")
@@ -127,7 +128,7 @@ def paid_work_rows(info, folder, prefix):
     return ordered()
 
 
-def pixel_rows(folder, prefix, ranked=False, tracked=ROLES_TRACKED, clothing=False, occupation=False, last_role=False):
+def pixel_rows(folder, prefix, ranked=False, tracked=ROLES_TRACKED, clothing=False, occupation=False, last_role=False, retirement=False):
     counters = tuple(f"career_role_{role}_paid_ticks" for role in tracked)
     ranks = tuple(f"career_role_{role}_paid_rank" for role in tracked)
     for row in rows(folder / f"{prefix}.pixels.csv",
@@ -135,6 +136,7 @@ def pixel_rows(folder, prefix, ranked=False, tracked=ROLES_TRACKED, clothing=Fal
                      *counters, STAMP, *(ranks if ranked else ()),
                      *(("career_occupation", "career_occupation_since") if occupation else ()),
                      *(("career_last_paid_role",) if last_role else ()),
+                     *(("career_retired_since", "career_support_site") if retirement else ()),
                      *(("clothing_issued_tick", "clothing_made", "clothing_received") if clothing else ()))):
         yield uint(row["tick"], "tick"), row
 
@@ -157,9 +159,12 @@ def audit(root, through):
     counters = tuple(f"career_role_{role}_paid_ticks" for role in tracked)
     ranks = tuple(f"career_role_{role}_paid_rank" for role in tracked)
     role_index = {role: index for index, role in enumerate(tracked)}
-    persistent_occupation = info.get("career_work_time_version") in ("4", "5", "6")
-    last_role = info.get("career_work_time_version") in ("5", "6")
-    displacement = info.get("career_work_time_version") == "6"
+    persistent_occupation = info.get("career_work_time_version") in ("4", "5", "6", "7")
+    last_role = info.get("career_work_time_version") in ("5", "6", "7")
+    displacement = info.get("career_work_time_version") in ("6", "7")
+    retirement = info.get("career_work_time_version") == "7"
+    supports = SupportEvidence() if retirement else None
+    retired_jobs = {}
     last_roles = {i: 0 for i in (1, 2)} if last_role else {}
     occupations = {i: (0, 0) for i in (1, 2)} if persistent_occupation else {}
     version = info.get("career_paid_rank_version")
@@ -194,7 +199,7 @@ def audit(root, through):
         initial = set()
         final = set()
         work = paid_work_rows(info, folder, prefix)
-        events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked, family_clothing, persistent_occupation, last_role))
+        events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked, family_clothing, persistent_occupation, last_role, retirement))
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
         clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix, clothing_version, info.get("material_batch_version") == "1")) if family_clothing else iter(())
         loads = ((r[0], 3, r) for r in manure_receipts(folder, prefix, "2", ownership=True, slots=slots)) if cargo_version == "2" else iter(())
@@ -202,12 +207,13 @@ def audit(root, through):
         stocks = ((uint(r["tick"], "stock tick"), 5, r) for r in rows(
             folder / f"{prefix}.services.csv", ("tick", "manure_carried"))) if spatial_drops else iter(())
         appointments = occupation_appointments(folder, prefix, displacement) if persistent_occupation else iter(())
-        for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, loads, drops, stocks, appointments, key=lambda r: r[0]),
+        support_actions = supports.segment(folder, prefix, start, end) if retirement else iter(())
+        for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, loads, drops, stocks, appointments, support_actions, key=lambda r: r[0]),
                                               key=lambda r: r[0]):
             if not start <= tick <= end:
                 raise ValueError("Career evidence outside committed segment")
-            records, actions, clothing_actions, cargo_actions, drop_actions, stock_rows, job_actions = ([] for _ in range(7))
-            buckets = (records, actions, clothing_actions, cargo_actions, drop_actions, stock_rows, job_actions)
+            records, actions, clothing_actions, cargo_actions, drop_actions, stock_rows, job_actions, retirement_actions = ([] for _ in range(8))
+            buckets = (records, actions, clothing_actions, cargo_actions, drop_actions, stock_rows, job_actions, retirement_actions)
             for _, kind, row in group:
                 buckets[kind].append(row)
             pending_drops = {actor: (tile, units) for _, actor, tile, units in drop_actions}
@@ -262,8 +268,8 @@ def audit(root, through):
             if info.get("work_accident_version") in ("1", "2") and len(actions) > 1:
                 raise ValueError("Multiple paid actions in a single-slot world tick")
             for actor, role in actions:
-                if tick <= start or actor not in active:
-                    raise ValueError("Work before origin or after death/boundary")
+                if tick <= start or actor not in active or actor in retired_jobs:
+                    raise ValueError("Work before origin, after retirement, or after death/boundary")
                 born, age, counts, last = active[actor]
                 if tick <= last or tick-born < max(0, 18-age)*year:
                     raise ValueError("Duplicate or underage paid work")
@@ -288,6 +294,17 @@ def audit(root, through):
                     raise ValueError("Primary occupation transfer without actual paid vacancy admission")
                 if occupations[actor][0] != role:
                     occupations[actor] = (role, tick)
+            for actor, site, since, role, reentry in retirement_actions:
+                if tick <= start or actor not in active:
+                    raise ValueError("Retirement outside live career")
+                if reentry:
+                    if retired_jobs.pop(actor, None) != (since, site):
+                        raise ValueError("Re-entry without actual retirement")
+                else:
+                    if actor in retired_jobs or occupations[actor][0] != role:
+                        raise ValueError("Retirement without current occupation")
+                    occupations[actor] = (0, 0)
+                    retired_jobs[actor] = (since, site)
             seen_samples = set()
             for row in records:
                 ident = int(pixel_id(row["pixel_id"]))
@@ -305,6 +322,8 @@ def audit(root, through):
                     raise ValueError(f"Paid-work rank mismatch for Pixel {ident} at {tick}")
                 if last_role and uint(row["career_last_paid_role"], "last paid role", 65535) != last_roles[ident]:
                     raise ValueError("Last actual paid role mismatch")
+                if retirement and tuple(uint(row[k], k, MAX_U64) for k in ("career_retired_since", "career_support_site")) != retired_jobs.get(ident, (0, 0)):
+                    raise ValueError("Retirement and support history mismatch")
                 if persistent_occupation:
                     observed_job = (uint(row["career_occupation"], "occupation", 65535),
                                     uint(row["career_occupation_since"], "occupation since", MAX_U64))
@@ -323,6 +342,7 @@ def audit(root, through):
                         if ranked and count:
                             archived_ranks[f"{role}:{paid_rank(count, year)}"] += 1
                     del active[ident]
+                    retired_jobs.pop(ident, None)
                     if last_role:
                         del last_roles[ident]
                     if persistent_occupation:

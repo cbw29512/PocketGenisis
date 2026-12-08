@@ -29,6 +29,7 @@ class CareerPositionEvidence {
         case E::worker_missing:return "worker_missing";
         case E::reviewed:return "reviewed";
         case E::transfer:return "transfer";
+        case E::retired:return "retired";
         }
         throw std::runtime_error("unknown career position event");
     }
@@ -73,7 +74,11 @@ public:
 #else
                     r.staffed>r.required||
 #endif
-                    (r.decision!=unsigned(career::Decision::retain)&&r.decision!=unsigned(career::Decision::reconsider))):
+                    (r.decision!=unsigned(career::Decision::retain)&&r.decision!=unsigned(career::Decision::reconsider)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    &&r.decision!=unsigned(career::Decision::retire)
+#endif
+                    )):
                     bool(r.review_age||r.decision||r.rank||r.factor||r.bps||r.required||r.staffed)))
                 throw std::runtime_error("invalid career position receipt");
             out_<<r.tick<<','<<r.pixel_id<<','<<r.building_id<<','<<r.site_slot<<','

@@ -9,7 +9,7 @@ from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 
 LOG = logging.getLogger(__name__)
-RELEASES = {"death", "ruin", "qualification_lost", "absence", "worker_missing", "transfer"}
+RELEASES = {"death", "ruin", "qualification_lost", "absence", "worker_missing", "transfer", "retired"}
 
 
 def audit(root, through):
@@ -24,8 +24,9 @@ def audit(root, through):
     farm_positions = version in ("1", "2", "3")
     reviewed = version == "3"
     review_version = info.get("workplace_review_version")
-    transfers = review_version in ("2", "3")
-    if reviewed != (review_version in ("1", "2", "3")):
+    transfers = review_version in ("2", "3", "4")
+    retirement = review_version == "4"
+    if reviewed != (review_version in ("1", "2", "3", "4")):
         raise ValueError("Workplace review identity mismatch")
     stamps = {}
     primary = {}
@@ -71,10 +72,10 @@ def audit(root, through):
             if kind == "reviewed":
                 if (not reviewed or role == 1 or manager != ident or since != old_since or
                         (assigned, vacant) != (old_assigned, old_vacant) or primary.get(ident) != building or
-                        age < 18 or age <= stamps.get(building, 0) or decision not in (1, 3) or rank > 3 or
+                        age < 18 or age <= stamps.get(building, 0) or decision not in ((1, 3, 5) if retirement else (1, 3)) or rank > 3 or
                         not 50 <= factor <= 150 or not 1 <= staffed <= required+int(transfers) or not required or
                         (staffed <= required and bps not in (0, max(1, 10*factor//100))) or
-                        (staffed > required and (not transfers or not 1 <= bps <= 3000)) or
+                        (staffed > required and (not transfers or not (0 if retirement else 1) <= bps <= 3000)) or
                         (decision == 3 and not bps)):
                     raise ValueError("Invalid essential-workplace review")
                 stamps[building] = age
@@ -113,12 +114,14 @@ def audit(root, through):
                     raise ValueError("Invalid career departure")
                 if kind == "worker_missing":
                     raise ValueError("Position departed without authoritative worker history")
-                if kind == "transfer":
+                if kind in ("transfer", "retired"):
+                    if kind == "retired" and not retirement:
+                        raise ValueError("Unsupported retirement")
                     review = last_reviews.get(building)
-                    if (not transfers or not review or review[0] != ident or review[1] != 3 or
+                    if (not transfers or not review or review[0] != ident or review[1] != (5 if kind == "retired" else 3) or
                             review[3] != review[2]+1 or building in pending):
                         raise ValueError("Transfer without reviewed actual surplus")
-                    pending[building] = (ident, role, False, False)
+                    pending[building] = (ident, role, False, kind == "retired")
                 tenure_ticks += tick - since
                 state[building] = (0, 0, assigned, vacant)
                 del active[key]

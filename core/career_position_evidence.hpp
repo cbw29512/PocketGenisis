@@ -3,7 +3,7 @@
 namespace genesis::career::position {
 // Actual site-owned responsibility, not a full-time job or a preference.
 // Building identity is the existing immutable construction start tick.
-enum class Event : std::uint8_t { appointed,death,ruin,qualification_lost,absence,worker_missing,reviewed,transfer };
+enum class Event : std::uint8_t { appointed,death,ruin,qualification_lost,absence,worker_missing,reviewed,transfer,retired };
 struct Receipt {
     std::uint64_t tick{},pixel_id{},building_id{},since{},assignments{},vacancies{};
     unsigned site_slot{},role_id{};

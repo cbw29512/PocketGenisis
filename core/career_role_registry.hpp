@@ -42,6 +42,9 @@ template<class Commit>
 inline bool admit_project(Role role,const Citizen& worker,std::uint64_t tick,
                           Commit&& commit) noexcept {
     static_assert(noexcept(commit()),"role owner commit must be noexcept");
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(worker.career_time.retired_since)return false;
+#endif
     const auto id=static_cast<std::uint16_t>(role);
     const auto preference=intent(role);
     if(preference==personality_policy::Intent::count)return false;

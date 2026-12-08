@@ -2,7 +2,7 @@
 #include "multi_field.hpp"
 #include "career_review_transaction.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-#include "workplace_transfer.hpp"
+#include "career_support.hpp"
 #endif
 
 namespace genesis::workplace_review {
@@ -10,14 +10,18 @@ using namespace career;
 using workplace_responsibility::Role;
 using workplace_responsibility::Position;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=3;
+inline constexpr unsigned version=4;
 using Place=workplace_transfer::Place;
 #else
 inline constexpr unsigned version=1;
 struct Place {Position* position;unsigned slot;Role role;};
 #endif
 inline bool finish(World& w,const discovery::State& knowledge,
-                   const construction::State& sites,multi_field::State& farms) noexcept {
+                   const construction::State& sites,multi_field::State& farms
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                   ,const storage::State* reserve=nullptr
+#endif
+                   ) noexcept {
     if(!multi_field::unique_primary(farms))return false;
     std::array<Place,construction::field_count+construction::enclosure_count+construction::store_count> all{};
     for(unsigned i=0;i<construction::field_count;++i)
@@ -82,16 +86,21 @@ inline bool finish(World& w,const discovery::State& knowledge,
                !workplace_transfer::paid_here(w,knowledge,sites.sites[target.slot],*c,target.role))continue;
             destination=&target;break;
         }
-        if(destination&&p.assignments!=UINT64_MAX&&
+        const auto support=reserve?career_support::offer(w,knowledge,sites,farms,*reserve,*c,true):career_support::Offer{};
+        const auto retirement_chance=support.site?career_support::chance(*c,w.tick):0;
+        if((destination||retirement_chance)&&p.assignments!=UINT64_MAX&&
            slots[index].demand.staffed==slots[index].demand.required)
             helper=workplace_transfer::replacement(w,knowledge,sites.sites[place.slot],farms,*c,place.role);
         if(helper){
             // Count only the actual replacement; no invented surplus.
             ++staffing[index].demand.staffed;
-            for(auto& option:options)option.available=option.role_id==unsigned(destination->role);
+            for(auto& option:options)option.available=destination&&option.role_id==unsigned(destination->role);
+            ctx.support_available=retirement_chance!=0;
+            ctx.retirement_chance_bps=retirement_chance;
+            ctx.early_withdrawal_eligible=c->health<50;
         }
         const auto review_demand=staffing[index].demand;
-        bool transferred=false;
+        bool transferred=false,retired=false;
 #endif
         unsigned initial_age=0;
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
@@ -106,12 +115,15 @@ inline bool finish(World& w,const discovery::State& knowledge,
 #endif
             options,
             c->personality,ctx,[&](const employment::ReviewReceipt& receipt) noexcept {
-                if(!position::sink||receipt.entry.after.status!=employment::Status::employed)return false;
+                if(!position::sink)return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-                const bool changing=receipt.entry.after.role_id!=state.role_id;
+                const bool retiring=receipt.entry.after.status==employment::Status::retired;
+                if(retiring&&(!helper||!support.site||!retirement_chance))return false;
+                if(!retiring&&receipt.entry.after.status!=employment::Status::employed)return false;
+                const bool changing=!retiring&&receipt.entry.after.role_id!=state.role_id;
                 if(changing&&(!helper||!destination||receipt.entry.after.role_id!=unsigned(destination->role)))return false;
 #else
-                if(receipt.entry.after.role_id!=state.role_id)return false;
+                if(receipt.entry.after.status!=employment::Status::employed||receipt.entry.after.role_id!=state.role_id)return false;
 #endif
                 position::record({w.tick,c->id,sites.sites[place.slot].started,p.since,
                     p.assignments,p.vacancies,place.slot,unsigned(place.role),position::Event::reviewed,
@@ -119,7 +131,10 @@ inline bool finish(World& w,const discovery::State& knowledge,
                     unsigned(ctx.current_rank),receipt.reconsider_factor,receipt.reconsider_bps,
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                     review_demand.required,review_demand.staffed});
-                if(changing){
+                if(retiring){
+                    if(!career_support::retire(w,knowledge,sites,farms,place,*c,*helper,support,retirement_chance))return false;
+                    retired=true;
+                }else if(changing){
                     if(!workplace_transfer::commit(w,knowledge,sites,farms,place,*destination,*c,*helper))return false;
                     transferred=true;
                 }
@@ -130,6 +145,7 @@ inline bool finish(World& w,const discovery::State& knowledge,
             });
         if(result!=employment::ReviewResult::committed)return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(retired)continue;
         if(transferred){
             const auto dest_index=employment::index(slots,state.role_id);
             if(dest_index==slots.size())return false;

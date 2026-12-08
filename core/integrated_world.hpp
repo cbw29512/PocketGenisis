@@ -505,9 +505,18 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
            construction::store,career::registry::Role::storekeeper)||
        !workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.herder,
            construction::enclosure,career::registry::Role::livestock_handler)||
-       !workplace_review::finish(s.world,s.knowledge,s.sites,s.farms)){
+       !workplace_review::finish(s.world,s.knowledge,s.sites,s.farms
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ,&s.reserve
+#endif
+            )){
         sim.ready_=false;return false;
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!career_support::reconcile(s.world,s.knowledge,s.sites,s.farms,s.reserve)){
+        sim.ready_=false;return false;
+    }
+#endif
 #endif
  #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     if(!injury::runtime::finish(s.wounds,s.world)){sim.ready_=false;return false;}

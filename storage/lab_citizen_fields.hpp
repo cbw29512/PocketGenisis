@@ -47,6 +47,7 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     io.field(c.career_time.last_tick);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     io.field(c.career_time.occupation);io.field(c.career_time.occupation_since);io.field(c.career_time.last_role);
+    io.field(c.career_time.retired_since);io.field(c.career_time.support_site);
 #endif
 #endif
     io.field(c.hunger);io.field(c.thirst);

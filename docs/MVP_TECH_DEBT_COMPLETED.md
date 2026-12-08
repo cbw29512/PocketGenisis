@@ -84,6 +84,8 @@ The source links identify completed coding increments, not a claim that the enti
  
 | D03.c-closure | D03 | Correct post-work transfer eligibility (idle is a pre-work gate); on authoritative physical workplace ruin displace the primary occupation, preserve earned history, permit actual paid re-entry, and replay departure/re-entry against site events. Temporary outages retain the profession | This revision; qualification pending |
 
+| D03.d-retirement | D03 | Connect supported workplace retirement and re-entry to actual staffed reserve and water, paid source replacement, persisted retired/support identity, common work admission and independent lifecycle evidence. Candidate age/health/personality probability is uncalibrated; non-site professions and deployment-driven career changes remain open | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |
