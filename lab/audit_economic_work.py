@@ -193,11 +193,24 @@ def audit(root, through):
                 activity[f"{table}/{row['task']}"] += 1
                 if role:
                     role_counts[str(role)] += 1
-        snapshots = list(rows(folder / f"{prefix}.years.csv", ("tick", *METRICS)))
-        if not snapshots or int(snapshots[0]["tick"]) != start or int(snapshots[-1]["tick"]) != end:
+        # Stream the committed segment. Never retain a list of all years.
+        first = last = None
+        prior_tick = None
+        prior_metrics = None
+        for row in rows(folder / f"{prefix}.years.csv", ("tick", *METRICS)):
+            tick = uint(row["tick"], "year snapshot tick")
+            current = {k: uint(row[k], k) for k in METRICS}
+            if not start <= tick <= end or (prior_tick is not None and tick <= prior_tick):
+                raise ValueError("Invalid economic snapshot chronology")
+            if prior_metrics is not None and any(current[k] < prior_metrics[k] for k in METRICS):
+                raise ValueError("Economic lifetime counter regressed")
+            if first is None:
+                first = (tick, current)
+            last = (tick, current)
+            prior_tick, prior_metrics = tick, current
+        if first is None or first[0] != start or last[0] != end:
             raise ValueError("Missing work accounting boundary")
-        initial, final = ({k: uint(row[k], k) for k in METRICS}
-                          for row in (snapshots[0], snapshots[-1]))
+        initial, final = first[1], last[1]
         if initial != previous or any(final[k]-initial[k] != totals[k] for k in METRICS):
             raise ValueError(f"Economic receipts do not reconcile at tick {end}: "
                              f"expected {totals}, observed {dict((k, final[k]-initial[k]) for k in METRICS)}")
@@ -222,11 +235,11 @@ def audit(root, through):
         if barter_version:
             barter_previous = barter_boundary(folder, prefix, start, end, barter_previous)
         if material_version:
-            material_previous = material_boundary(folder, prefix, start, end, material_previous)
+            material_previous = material_boundary(folder, prefix, start, end, material_previous, clothing)
         if cordage_version:
             old_consumed = cordage_previous.get("consumed_total", 0)
             old = cordage_previous["produced_total"]
-            cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous)
+            cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous, clothing)
             n = cordage_previous["produced_total"]-old
             activity["material-work/cordage"] += n
             role_counts["10"] += n

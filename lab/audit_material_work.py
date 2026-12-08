@@ -59,7 +59,7 @@ def conversions(folder, prefix, start, end):
         yield tick, uint(row["converted_total"], "conversion", U64)
 
 
-def boundary(folder, prefix, start, end, previous):
+def boundary(folder, prefix, start, end, previous, clothing_version=None):
     """Check every snapshot against the receipts since the prior boundary.
 
     Two forward-only readers and one stock snapshot bound audit memory,
@@ -73,7 +73,9 @@ def boundary(folder, prefix, start, end, previous):
     converted = previous["converted_total"]
     garment = "garments_made" in previous
     fields = FIELDS + (("garments_made",) if garment else ())
-    clothes = iter(garment_receipts(folder, prefix)) if garment else iter(())
+    if garment != bool(clothing_version):
+        raise ValueError("Clothing evidence policy and stock schema disagree")
+    clothes = iter(garment_receipts(folder, prefix, clothing_version)) if garment else iter(())
     garment_work = next(clothes, None)
     made = previous.get("garments_made", 0)
     final = None

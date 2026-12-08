@@ -1,11 +1,15 @@
-"""Actual self-manufactured garments: one paid assembly and material debit."""
+"""Actual garment assembly, versioned ownership and material debit."""
 from observatory_evidence import rows, uint
 U64 = (1 << 64) - 1
 
 
-def receipts(folder, prefix):
+def receipts(folder, prefix, version="1"):
+    if version not in ("1", "2"):
+        raise ValueError("Unsupported clothing receipt schema")
     fields = ("tick", "actor_id", "community_id", "tile", "stone_before",
               "stone_after", "made_total", "personal_made")
+    if version == "2":
+        fields += ("recipient_id", "recipient_received")
     previous = 0
     for row in rows(folder / f"{prefix}.clothing-work.csv", fields):
         tick, actor, community, tile, before, after, made, personal = (
@@ -14,8 +18,13 @@ def receipts(folder, prefix):
                 not 1 <= before <= 65535 or after != before-1 or not made or not personal):
             raise ValueError("Invalid garment assembly")
         previous = tick
-        recipient = uint(row.get("recipient_id", str(actor)), "recipient", U64)
-        received = uint(row.get("recipient_received", str(personal)), "received", U64)
+        if version == "2":
+            recipient = uint(row["recipient_id"], "recipient", U64)
+            received = uint(row["recipient_received"], "received", U64)
+        else:
+            if "recipient_id" in row or "recipient_received" in row:
+                raise ValueError("Unexpected family clothing receipt schema")
+            recipient, received = actor, personal
         if recipient < 3 or not received:
             raise ValueError("Invalid garment recipient")
         yield tick, actor, made, personal, recipient, received

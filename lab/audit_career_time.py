@@ -103,7 +103,7 @@ def paid_work_rows(info, folder, prefix):
     if clothing not in (None, "1", "2") or (clothing and cordage != "2"):
         raise ValueError("Unsupported clothing work policy")
     if clothing:
-        sources.append((tick, actor, 10) for tick, actor, *_ in garment_receipts(folder, prefix))
+        sources.append((tick, actor, 10) for tick, actor, *_ in garment_receipts(folder, prefix, clothing))
     return heapq.merge(*sources, key=lambda row: row[0])
 
 
@@ -148,7 +148,7 @@ def audit(root, through):
         work = paid_work_rows(info, folder, prefix)
         events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked, family_clothing))
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
-        clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix)) if family_clothing else iter(())
+        clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix, "2")) if family_clothing else iter(())
         for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, key=lambda r: r[0]),
                                               key=lambda r: r[0]):
             if not start <= tick <= end:
@@ -186,6 +186,8 @@ def audit(root, through):
                 if received != old_received+1 or (issued and tick-issued < year):
                     raise ValueError("Duplicate or premature garment replacement")
                 garments[recipient] = (tick, old_made, received)
+            if info.get("work_accident_version") in ("1", "2") and len(actions) > 1:
+                raise ValueError("Multiple paid actions in a single-slot world tick")
             for actor, role in actions:
                 if tick <= start or actor not in active:
                     raise ValueError("Work before origin or after death/boundary")

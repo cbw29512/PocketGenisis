@@ -19,13 +19,15 @@ def receipts(folder, prefix):
         yield tick, actor, produced
 
 
-def boundary(folder, prefix, start, end, previous):
+def boundary(folder, prefix, start, end, previous, clothing_version=None):
     source = iter(receipts(folder, prefix))
     work = next(source, None)
     produced = previous["produced_total"]
     garment = "consumed_total" in previous
     fields = FIELDS + (("consumed_total",) if garment else ())
-    clothes = iter(garment_receipts(folder, prefix)) if garment else iter(())
+    if garment != bool(clothing_version):
+        raise ValueError("Clothing evidence policy and stock schema disagree")
+    clothes = iter(garment_receipts(folder, prefix, clothing_version)) if garment else iter(())
     garment_work = next(clothes, None)
     consumed = previous.get("consumed_total", 0)
     last = None
