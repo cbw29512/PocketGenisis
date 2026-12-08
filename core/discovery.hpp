@@ -764,16 +764,37 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
     // Update the unique contributor set for every experiment before resolving
     // any completion. This makes same-tick completions share one stable count.
     for(std::uint32_t i=0;i<s.experiment_count;++i) {
-        const auto& job=s.experiments[i];
+        auto& job=s.experiments[i];
         if(job.community==no_community||job.community>=s.community_count||
            job.researcher==s.excluded_worker||w.tick<=job.last_work_tick) continue;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        auto* citizen=find_mortal(w,job.researcher);
+#else
         const auto* citizen=find_mortal(w,job.researcher);
+#endif
         if(!citizen||inside_sanctuary(*citizen,sanctuary)||!available(*citizen)||
            !founder_policy::may_work(*citizen,w.tick)
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
            ||project_labor::blocked(w,citizen->id)
 #endif
            ) continue;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Commit actual research labor before any same-tick completion roll.
+        // A rejected paid action must not advance work or contributor counts.
+        if(job.work>=work_required||!career::registry::admit_paid_task(
+               career::registry::Role::researcher,*citizen,w.tick,[&]() noexcept {
+                   job.last_work_tick=w.tick;++job.work;
+                   project_labor::used(w,citizen->id);
+                   return true;
+               }))continue;
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+        // Kind none is a progress-only receipt, not a world event or roll.
+        // The terminal receipt records the last paid tick instead.
+        if(job.work<work_required)
+            observe_research({w.tick,job.researcher,evidence_community(s,job.community),
+                              EventKind::none,job.tech,job.work});
+#endif
+#endif
         const auto slot=holder_index(s,job.researcher);
         if(slot<s.holder_count&&s.holders[slot].id==job.researcher&&
            s.holders[slot].community==job.community)
@@ -799,19 +820,20 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
             ++i;
             continue;
         }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Progress was committed in the first pass, before contributor totals
+        // are consumed. Only newly completed work may resolve an experiment.
+        if(job.last_work_tick>w.tick||(job.last_work_tick==w.tick&&job.work!=work_required)){
+            ++i;continue;
+        }
+        if(job.last_work_tick<w.tick&&w.tick-job.last_work_tick>=stall_limit) {
+#else
         if(w.tick<=job.last_work_tick) { ++i; continue; }
         const bool working=job.researcher!=s.excluded_worker&&available(*c)&&
-            founder_policy::may_work(*c,w.tick)
-#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            &&!project_labor::blocked(w,c->id)
-#endif
-            ;
-        if(working) { job.last_work_tick=w.tick;++job.work;
-#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            project_labor::used(w,c->id);
-#endif
-        }
+            founder_policy::may_work(*c,w.tick);
+        if(working) { job.last_work_tick=w.tick;++job.work; }
         else if(w.tick-job.last_work_tick>=stall_limit) {
+#endif
             if(notable.kind==EventKind::none)
                 notable={EventKind::abandoned,job.tech,job.researcher};
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
@@ -821,7 +843,11 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
             add_sat(s.abandoned_labor,job.work);
             erase_experiment(s,i);++s.abandoned;continue;
         }
-        if(job.work!=work_required) { ++i; continue; }
+        if(job.work!=work_required
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           ||job.last_work_tick!=w.tick
+#endif
+           ) { ++i; continue; }
         const auto tech=static_cast<Tech>(job.tech);
         const auto id=job.researcher;
         const auto tech_id=job.tech;

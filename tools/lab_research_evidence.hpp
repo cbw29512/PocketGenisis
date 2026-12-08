@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <string>
 namespace genesis::lab {
-// One receipt per start or termination, or one teaching, in a tick. A
+// One receipt per paid progress, start or termination, or one teaching, in a tick. A
 // bounded buffer avoids allocations and I/O inside the simulation phase.
 class ResearchEvidence {
     std::array<discovery::ResearchReceipt,descendant_capacity+1> pending_{};
@@ -31,8 +31,10 @@ public:
         if(overflow_)throw std::runtime_error("research receipt capacity exceeded");
         for(std::size_t i=0;i<count_;++i){
             const auto& r=pending_[i];
-            events<<r.tick<<','<<unsigned(r.kind)<<','<<unsigned(r.tech)<<','<<r.actor
-                  <<','<<names.display(r.actor)<<','<<discovery::rules.at(r.tech).name<<'\n';
+            // Paid progress is an audit row, not a discovery announcement.
+            if(r.kind!=discovery::EventKind::none)
+                events<<r.tick<<','<<unsigned(r.kind)<<','<<unsigned(r.tech)<<','<<r.actor
+                      <<','<<names.display(r.actor)<<','<<discovery::rules.at(r.tech).name<<'\n';
             // Do not imply a skipped or unadmitted check is a measured chance.
             rolls_<<r.tick<<','<<r.actor<<','<<r.teacher_id<<','<<r.community<<','<<unsigned(r.tech)<<','
                   <<unsigned(r.kind)<<','<<r.work<<','<<unsigned(r.drawn)<<','<<unsigned(r.admitted)<<',';
