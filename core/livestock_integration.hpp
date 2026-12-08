@@ -3,6 +3,7 @@
 #include "tick_phase_profile.hpp"
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
 #include "injury_runtime.hpp"
+#include "medical_work.hpp"
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
 #include "local_conflict_runtime.hpp"
@@ -38,6 +39,9 @@ struct Work : multi_field::Work {
     const wildlife::Wildlife& wild;
     const State& animals;
     mutable std::uint64_t handler{};
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    injury::runtime::Registry* wounds{};
+#endif
 #ifdef PG_MANURE_PROBE
     mutable std::uint64_t soil_worker{};
     mutable manure::Task soil_task{};
@@ -60,6 +64,9 @@ struct Work : multi_field::Work {
 #endif
     }
     bool operator()(World& w,Citizen& c) const noexcept {
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        if(wounds&&injury::medical::treat(*wounds,w,research,c,sanctuary))return true;
+#endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
         if(conditions&&upkeep&&!research_paused(w)&&construction::active(sites)<0&&
            !storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)&&
@@ -137,6 +144,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     const bool busy=research_paused_now()||construction::active(sites)>=0;
     const auto deposits=reserve.deposited;
     Work policy{{research,sites,reserve,farms,home,cadence},wild,animals};
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    policy.wounds=wounds;
+#endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
     policy.conditions=conditions;policy.upkeep=upkeep;
 #endif

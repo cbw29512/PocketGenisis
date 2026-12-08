@@ -54,6 +54,8 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,injury_component::version);h=mix(h,injury::runtime::version);
     h=mix(h,injury::recovery_domain);h=mix(h,injury::runtime::rule);
     for(const auto& row:injury::runtime::natural_row){h=mix(h,row.duration_ticks);h=mix(h,row.winning_faces);}
+    for(const auto& row:injury::runtime::first_aid_row){h=mix(h,row.duration_ticks);h=mix(h,row.winning_faces);}
+    h=mix(h,injury::runtime::first_aid_rule);h=mix(h,injury::runtime::treatment_wood);
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     for(const auto value:local_conflict::runtime::identity_parameters)h=mix(h,value);

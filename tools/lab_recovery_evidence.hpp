@@ -17,7 +17,7 @@ public:
     explicit RecoveryEvidence(const std::string& prefix):out_(prefix+".recovery.csv"){
         if(injury::runtime::sink)throw std::runtime_error("duplicate recovery observer");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
-        out_<<"tick,kind,pixel_id,event_id,source,severity,wound_points,care_level,rule,start,due,winning_faces,status,assessed_tick,assessment_roll,health_before,health_after,restored\n";
+        out_<<"tick,kind,pixel_id,event_id,source,severity,wound_points,care_level,rule,start,due,winning_faces,status,assessed_tick,assessment_roll,health_before,health_after,restored,treatment_tick,provider_id,wood_paid\n";
         injury::runtime::context=this;injury::runtime::sink=collect;
     }
     RecoveryEvidence(const RecoveryEvidence&)=delete;
@@ -31,7 +31,8 @@ public:
                 <<','<<a.severity<<','<<a.wound_points<<','<<a.care_level<<','<<a.rule<<','<<a.start
                 <<','<<a.due<<','<<a.winning_faces<<','<<unsigned(a.status)<<','<<a.assessed_tick
                 <<','<<a.assessment_roll<<','<<e.result.health_before<<','<<e.result.health_after
-                <<','<<e.result.restored<<'\n';
+                <<','<<e.result.restored<<','<<a.treatment_tick<<','<<a.provider
+                <<','<<(e.kind==injury::runtime::Kind::treated?injury::runtime::treatment_wood:0)<<'\n';
         }
         pending_.clear();
     }

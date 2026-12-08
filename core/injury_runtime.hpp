@@ -8,7 +8,8 @@
 #include <vector>
 
 namespace genesis::injury::runtime {
-inline constexpr unsigned version=1,rule=1;
+inline constexpr unsigned version=2,rule=1,first_aid_rule=2;
+inline constexpr unsigned treatment_wood=1;
 // Provisional natural recovery row from the design discussion, not a
 // calibrated historical rate. No medical capability is credited yet.
 // Durations are rounded upward to simulation ticks; D1000 winning faces.
@@ -20,11 +21,19 @@ inline constexpr RecoveryRow natural_row=[]() constexpr {
         row[i]={(std::uint64_t(days[i])*ticks_per_year+364)/365,faces[i]};
     return row;
 }();
+inline constexpr unsigned aid_days[]{1,3,7,14,30,45,90,135,180,365};
+inline constexpr unsigned aid_faces[]{990,950,900,800,700,500,400,300,150,50};
+inline constexpr RecoveryRow first_aid_row=[]() constexpr {
+    RecoveryRow row{};
+    for(unsigned i=0;i<severity_faces;++i)
+        row[i]={(std::uint64_t(aid_days[i])*ticks_per_year+364)/365,aid_faces[i]};
+    return row;
+}();
 // At most 99 positive nonfatal wound points per living mortal. Allocate
 // ledgers only on actual injury; keep identity watermark until death.
 using Ledger=WoundLedger<99>;
-struct Registry {std::vector<Ledger> patients;};
-enum class Kind : std::uint8_t {admitted=1,assessed=2,death_closed=3};
+struct Registry {std::vector<Ledger> patients;bool service_fault{};};
+enum class Kind : std::uint8_t {admitted=1,assessed=2,death_closed=3,treated=4};
 struct Evidence {Kind kind{};std::uint64_t tick{};RecoveryEpisode episode{};RecoveryReceipt result{};};
 using Sink=bool(*)(void*,const Evidence&) noexcept;
 inline Sink sink=nullptr;
@@ -39,16 +48,22 @@ inline Citizen* patient(World& w,std::uint64_t pixel) noexcept {
     return slot>=2&&slot<live_capacity?&w.descendants[slot-2]:nullptr;
 }
 inline bool valid(const Registry& r,const World& w) noexcept {
-    if(w.descendant_count>descendant_capacity||r.patients.size()>w.descendant_count)return false;
+    if(r.service_fault||w.descendant_count>descendant_capacity||r.patients.size()>w.descendant_count)return false;
     std::uint64_t previous=0;
     for(const auto& l:r.patients){
         const auto* c=live_citizen(w,l.pixel);unsigned total{};
         if(l.pixel<=previous||l.pixel<3||!c||!c->health||l.last_tick>w.tick||
            !wound_total(l,c->health,total))return false;
         for(std::size_t i=0;i<l.count;++i){
-            const auto& e=l.active[i];const auto policy=recovery_policy(natural_row,e.severity);
-            if(e.rule!=rule||e.care_level||e.assessed_tick>w.tick||
-               e.due-e.start!=policy.duration_ticks||e.winning_faces!=policy.winning_faces||
+            const auto& e=l.active[i];
+            const bool aided=e.rule==first_aid_rule;
+            const auto policy=recovery_policy(aided?first_aid_row:natural_row,e.severity);
+            const auto begun=aided?e.treatment_tick:e.start;
+            if((!aided&&e.rule!=rule)||e.care_level!=unsigned(aided)||
+               e.assessed_tick>w.tick||e.treatment_tick>w.tick||
+               (aided?(!e.provider||e.provider>=w.next_citizen_id||!e.treatment_tick):
+                       (e.provider||e.treatment_tick))||
+               e.due-begun!=policy.duration_ticks||e.winning_faces!=policy.winning_faces||
                (e.status==EpisodeStatus::failed&&e.assessment_roll!=assessment_face(w.seed,e)))return false;
         }
         previous=l.pixel;
@@ -90,6 +105,7 @@ struct Ceiling {
 // Run once after both hazard phases and lifecycle, before the next tick.
 // Only patients are visited; stable identity survives population compaction.
 inline bool finish(Registry& registry,World& w) noexcept {
+    if(registry.service_fault)return false;
     for(std::size_t i=0;i<registry.patients.size();){
         auto& l=registry.patients[i];auto* c=patient(w,l.pixel);
         if(!c){

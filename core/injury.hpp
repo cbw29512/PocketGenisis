@@ -96,6 +96,7 @@ struct RecoveryEpisode {
     unsigned severity{},wound_points{},care_level{},winning_faces{};
     EpisodeStatus status{};
     std::uint64_t assessed_tick{};
+    std::uint64_t treatment_tick{},provider{};
     unsigned assessment_roll{recovery_faces};
 };
 inline constexpr bool traumatic(Source source) noexcept {
@@ -106,6 +107,8 @@ inline constexpr bool valid_episode(const RecoveryEpisode& e) noexcept {
         e.severity&&e.severity<=severity_faces&&e.wound_points&&e.wound_points<100&&
         e.winning_faces<recovery_faces&&e.status>=EpisodeStatus::pending&&
         e.status<=EpisodeStatus::failed&&
+        ((!e.treatment_tick&&!e.provider)||(e.treatment_tick>=e.start&&
+         e.treatment_tick<e.due&&e.provider>=3&&e.provider!=e.pixel))&&
         (e.status==EpisodeStatus::pending?!e.assessed_tick&&e.assessment_roll==recovery_faces:
          e.assessed_tick>=e.due&&e.assessment_roll<recovery_faces&&
          (e.status==EpisodeStatus::recovered)==(e.assessment_roll<e.winning_faces));

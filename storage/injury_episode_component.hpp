@@ -8,15 +8,15 @@ namespace genesis::storage::injury_component {
 // object-image serialization. Health belongs to the caller's Citizen.
 static_assert(sizeof(unsigned)==4,"wound component requires 32-bit unsigned fields");
 inline constexpr std::uint32_t magic=0x444e5750; // PWND
-inline constexpr std::uint16_t version=1;
+inline constexpr std::uint16_t version=2;
 inline constexpr std::size_t header_bytes=4+2+2+8*6+2;
-inline constexpr std::size_t episode_bytes=8*5+4+1+4*5+1;
+inline constexpr std::size_t episode_bytes=8*7+4+1+4*5+1;
 template<class IO,class E>
 inline void episode_fields(IO& io,E& e){
     io.field(e.pixel);io.field(e.event);io.field(e.start);io.field(e.due);
     io.field(e.rule);io.field(e.source);io.field(e.severity);io.field(e.wound_points);
     io.field(e.care_level);io.field(e.winning_faces);io.field(e.status);
-    io.field(e.assessed_tick);io.field(e.assessment_roll);
+    io.field(e.assessed_tick);io.field(e.treatment_tick);io.field(e.provider);io.field(e.assessment_roll);
 }
 template<std::size_t N>
 inline bool valid(const injury::WoundLedger<N>& w,std::uint64_t pixel,
@@ -25,7 +25,7 @@ inline bool valid(const injury::WoundLedger<N>& w,std::uint64_t pixel,
     if(pixel<3||(w.pixel&&w.pixel!=pixel)||w.last_tick>tick||
        !injury::wound_total(w,health,points))return false;
     for(std::size_t i=0;i<w.count;++i)
-        if(w.active[i].assessed_tick>tick)return false;
+        if(w.active[i].assessed_tick>tick||w.active[i].treatment_tick>tick)return false;
     return true;
 }
 template<std::size_t N>
