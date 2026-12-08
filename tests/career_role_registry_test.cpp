@@ -16,6 +16,11 @@ int main(){
             check(r::admit_project(role,worker,age,assign),"adult admitted");
         }
         check(count==8,"one owner commitment per project");
+        using genesis::career::Opportunity;
+        for(auto state:{Opportunity::not_established,Opportunity::temporarily_blocked,
+                        Opportunity::permanently_closed})
+            check(!r::admit_project(r::Role::builder,worker,age,assign,state),
+                  "discovery or unavailable deployment cannot open job");
         check(!r::admit_project(static_cast<r::Role>(999),worker,age,assign),"unregistered role");
         worker.health=0;
         check(!r::admit_project(r::Role::builder,worker,age,assign),"dead worker");

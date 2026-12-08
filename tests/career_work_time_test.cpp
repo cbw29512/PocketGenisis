@@ -36,7 +36,11 @@ int main(){
               valid_career_time(c,w->tick),"next real work tick");
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         auto career=c.career_time;
-        check(career::work_time::displace(career,7)&&!career.occupation&&
+        for(auto state:{career::Opportunity::not_established,career::Opportunity::temporarily_blocked,
+                        career::Opportunity::operational})
+            check(!career::work_time::displace_on_closure(career,7,state)&&career.occupation==7&&
+                  career.ticks[3]==2,"temporary technology loss preserves career and experience");
+        check(career::work_time::displace_on_closure(career,7,career::Opportunity::permanently_closed)&&!career.occupation&&
               career.ticks[3]==2&&career::work_time::valid(career,c.id,c.birth_tick,0,ticks_per_year,w->tick),
               "confirmed closure preserves earned work");
         check(career::work_time::credit(career,4,w->tick+1)&&career.occupation==4&&

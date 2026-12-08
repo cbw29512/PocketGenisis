@@ -40,7 +40,13 @@ inline bool valid_responsibilities(const World& w,const discovery::State& knowle
 }
 // Death, loss of qualification, ruin or sustained departure releases the
 // position. Temporary illness/urgent survival does not erase responsibility.
-inline void reconcile_roles(const World& w,const discovery::State& knowledge,
+inline void reconcile_roles(
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        World& w,
+#else
+        const World& w,
+#endif
+        const discovery::State& knowledge,
         const construction::State& sites,const Shelters& conditions,
         Responsibilities& roles) noexcept {
     constexpr std::uint64_t absence_grace=ticks_per_year/12;
@@ -55,6 +61,19 @@ inline void reconcile_roles(const World& w,const discovery::State& knowledge,
             release=d>8&&w.tick>=role.last_near&&w.tick-role.last_near>=absence_grace;
         }
         if(release){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            // Shelter responsibility may be supplemental. Only actual ruin
+            // of a primary maintenance workplace displaces the occupation.
+            const auto slot=live_slot(w,role.manager);
+            if(slot>=2&&slot<live_capacity&&w.descendants[slot-2].health&&
+               !conditions[k].remaining){
+                auto& book=w.descendants[slot-2].career_time;
+                const auto id=unsigned(career::registry::Role::shelter_maintainer);
+                if(book.occupation==id)
+                    (void)career::work_time::displace_on_closure(book,id,
+                        career::opportunity({true,false,false,false,false,true}));
+            }
+#endif
 #ifdef PG_LAB_CAREER_EVIDENCE
             // Classify only when a position actually releases. No additional
             // population scans during ordinary retained employment.
@@ -112,6 +131,9 @@ inline bool accept_responsibility(const World& w,const discovery::State& knowled
     // mortal shelter appointments now use the shared employment boundary.
     // No extra persisted state or RNG: the same manager record owns the role.
     if(worker.id<3)return assign();
-    return career::registry::admit_shelter_maintainer(worker,tick,assign);
+    const auto deployed=career::opportunity({true,qualified_repairer(w,knowledge,worker,k),
+        matches(conditions[k],sites.sites[k])&&conditions[k].remaining!=0,
+        construction::location(worker)==sites.sites[k].tile,false,false});
+    return career::registry::admit_shelter_maintainer(worker,tick,assign,deployed);
 }
 }

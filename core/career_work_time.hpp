@@ -2,11 +2,12 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include "career_opportunity.hpp"
 namespace genesis::career::work_time {
 // Paid action ticks are not FTE years, XP or permanent employment.
 inline constexpr unsigned first_role=4,last_role=8;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=10;
+inline constexpr unsigned version=11;
 // Append stable shelter maintainer ID without shifting existing paid counters.
 inline constexpr std::array<unsigned,10> roles{{4,5,6,7,8,9,10,2,3,1}};
 #else
@@ -75,6 +76,10 @@ inline bool can_credit(const Book& b,unsigned role,std::uint64_t tick) noexcept 
 inline bool displace(Book& b,unsigned role) noexcept {
     if(!tracked(role)||b.occupation!=role||!b.occupation_since)return false;
     b.occupation=0;b.occupation_since=0;return true;
+}
+// Only an authoritative permanent closure can displace an occupation.
+inline bool displace_on_closure(Book& b,unsigned role,Opportunity state) noexcept {
+    return state==Opportunity::permanently_closed&&displace(b,role);
 }
 inline bool retire(Book& b,unsigned role,std::uint64_t tick,std::uint64_t site) noexcept {
     if(b.retired_since||b.support_site||!site||site>=tick||tick<b.last_tick||!displace(b,role))return false;

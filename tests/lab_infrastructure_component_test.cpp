@@ -166,6 +166,16 @@ static void check_paid_expansion(){
     builder.action=Action::idle;
     check(!infrastructure::maintain(w,knowledge,sites,state->shelter_conditions,state->upkeep,builder)&&
           tile.wood==1&&tile.stone==1,"duplicate repair cannot debit or earn credit");
+    // Ruin releases the supplemental responsibility, not the builder's
+    // primary profession or previously earned maintenance time.
+    w.tick=repair_tick;
+    check(state->upkeep.roles[hut_slot].manager==builder.id,"actual shelter responsibility");
+    w.tick+=100*infrastructure::wear_interval;
+    check(infrastructure::sync_shelters(state->shelter_conditions,sites,w.tick),"physical ruin");
+    infrastructure::reconcile_roles(w,knowledge,sites,state->shelter_conditions,state->upkeep.roles);
+    check(!state->upkeep.roles[hut_slot].manager&&builder.career_time.occupation==2&&
+          builder.career_time.ticks[career::work_time::index(1)]==1,
+          "supplemental shelter closure preserves primary and experience");
 }
 #endif
 int main(){

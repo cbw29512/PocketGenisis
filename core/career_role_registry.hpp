@@ -40,7 +40,7 @@ inline personality_policy::Intent intent(Role role) noexcept {
 // the authoritative reservation and its own completion/release semantics.
 template<class Commit>
 inline bool admit_project(Role role,const Citizen& worker,std::uint64_t tick,
-                          Commit&& commit) noexcept {
+                          Commit&& commit,Opportunity opportunity=Opportunity::operational) noexcept {
     static_assert(noexcept(commit()),"role owner commit must be noexcept");
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(worker.career_time.retired_since)return false;
@@ -48,7 +48,7 @@ inline bool admit_project(Role role,const Citizen& worker,std::uint64_t tick,
     const auto id=static_cast<std::uint16_t>(role);
     const auto preference=intent(role);
     if(preference==personality_policy::Intent::count)return false;
-    std::array<employment::Slot,1> slots{{{id,{1,0},0,0,true}}};
+    std::array<employment::Slot,1> slots{{{id,{1,0},0,0,true,opportunity}}};
     const std::array<selection::Option,1> offers{{
         {id,preference,{},50,true,true,false}
     }};
@@ -88,7 +88,7 @@ inline bool admit_paid_task(Role role,Citizen& worker,std::uint64_t tick,Commit&
 }
 template<class Commit>
 inline bool admit_shelter_maintainer(const Citizen& worker,std::uint64_t tick,
-                                    Commit&& commit) noexcept {
-    return admit_project(Role::shelter_maintainer,worker,tick,commit);
+                                    Commit&& commit,Opportunity opportunity=Opportunity::operational) noexcept {
+    return admit_project(Role::shelter_maintainer,worker,tick,commit,opportunity);
 }
 }

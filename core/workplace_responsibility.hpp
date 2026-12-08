@@ -63,13 +63,15 @@ inline bool appoint(const World& w,const discovery::State& knowledge,
     const auto& site=sites.sites[slot];
     if(r.manager||r.assignments==UINT64_MAX||site.stage!=construction::Stage::complete||
        !site.finished||site.finished>w.tick||distance(worker,site)>work_radius)return false;
+    const auto deployed=career::opportunity({true,qualified(w,knowledge,worker,role),
+        site.stage==construction::Stage::complete,distance(worker,site)<=work_radius,false,false});
     return career::registry::admit_project(role,worker,w.tick,[&]() noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         if(!career::work_time::appoint_occupation(worker.career_time,unsigned(role),w.tick))return false;
 #endif
         r.manager=worker.id;r.since=r.last_near=w.tick;r.review={};++r.assignments;
         record(w,sites,slot,r,role,career::position::Event::appointed);return true;
-    });
+    },deployed);
 }
 inline bool reconcile(World& w,const discovery::State& knowledge,
         const construction::State& sites,Position& r,unsigned slot,Role role) noexcept {
@@ -103,7 +105,10 @@ inline bool reconcile(World& w,const discovery::State& knowledge,
     if(reason==E::ruin){
         const auto slot=live_slot(w,r.manager);
         if(slot<2||slot>=live_capacity)return false;
-        if(!career::work_time::displace(w.descendants[slot-2].career_time,unsigned(role)))return false;
+        const auto closed=career::opportunity({true,false,false,false,false,
+            site.stage!=construction::Stage::complete});
+        if(!career::work_time::displace_on_closure(w.descendants[slot-2].career_time,
+                                                   unsigned(role),closed))return false;
     }
 #endif
     ++r.vacancies;record(w,sites,slot,r,role,reason);

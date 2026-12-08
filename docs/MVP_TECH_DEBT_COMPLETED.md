@@ -102,6 +102,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D03.k-maintenance | D03 | Credit actual local shelter repairs through the shared paid-work and hazard owner, align repair and appointment evidence with the committed tick, reserve early paid labor, append stable role ID and replay existing building repair receipts | This revision; qualification pending |
 
+| D03.l-opportunity | D03 | Connect the existing opportunity classifier to actual physical site appointment/transfer and permanent closure; replay primary shelter displacement without erasing unrelated supplemental careers. Actual replacement technology deployment remains a linked D09 dependency | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

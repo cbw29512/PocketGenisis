@@ -11,11 +11,12 @@ inline bool fit_after_work(const Citizen& c) noexcept {
 }
 inline bool paid_here(const World& w,const discovery::State& knowledge,
         const construction::Site& site,const Citizen& c,Role role) noexcept {
-    return site.stage==construction::Stage::complete&&
-        site.finished&&site.finished<=w.tick&&site.tile==construction::location(c)&&
-        c.career_time.last_tick==w.tick&&c.career_time.last_role==unsigned(role)&&
-        workplace_responsibility::qualified(w,knowledge,c,role)&&
-        fit_after_work(c);
+    const auto deployed=career::opportunity({
+        true,workplace_responsibility::qualified(w,knowledge,c,role),
+        site.stage==construction::Stage::complete&&site.finished&&site.finished<=w.tick,
+        site.tile==construction::location(c),!fit_after_work(c),false});
+    return deployed==career::Opportunity::operational&&
+        c.career_time.last_tick==w.tick&&c.career_time.last_role==unsigned(role);
 }
 inline Citizen* replacement(World& w,const discovery::State& knowledge,
         const construction::Site& site,const multi_field::State& farms,
