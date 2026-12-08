@@ -18,6 +18,9 @@ def audit(root, through):
     # building ID -> (manager, since, assignments, vacancies)
     state = {}
     active = {}
+    farm_positions = info.get("farm_position_version") == "1"
+    if "farm_position_version" in info and not farm_positions:
+        raise ValueError("Unsupported farm position policy")
     counts = Counter()
     tenure_ticks = 0
     for start, end, path in segments:
@@ -29,25 +32,27 @@ def audit(root, through):
             building, since, assigned, vacant = (
                 uint(row[k], k) for k in ("building_local_id", "since", "assignments", "vacancies"))
             kind = row["event"]
+            role = uint(row["role_id"], "role")
+            key = (role, ident)
             if (not start <= tick <= end or not 0 < building <= since <= tick or
-                    not ident or row["role_id"] != "1" or vacant > assigned):
+                    not ident or role not in ((1, 4) if farm_positions else (1,)) or vacant > assigned):
                 raise ValueError("Invalid position receipt")
             manager, old_since, old_assigned, old_vacant = state.get(building, (0, 0, 0, 0))
             if kind == "appointed":
-                if manager or ident in active or since != tick or (
+                if manager or key in active or since != tick or (
                         assigned, vacant) != (old_assigned + 1, old_vacant):
                     raise ValueError("Invalid career appointment")
                 state[building] = (ident, since, assigned, vacant)
-                active[ident] = building
+                active[key] = building
             elif kind in RELEASES:
-                if manager != ident or old_since != since or active.get(ident) != building or (
+                if manager != ident or old_since != since or active.get(key) != building or (
                         assigned, vacant) != (old_assigned, old_vacant + 1):
                     raise ValueError("Invalid career departure")
                 if kind == "worker_missing":
                     raise ValueError("Position departed without authoritative worker history")
                 tenure_ticks += tick - since
                 state[building] = (0, 0, assigned, vacant)
-                del active[ident]
+                del active[key]
             else:
                 raise ValueError("Unknown career event")
             counts[kind] += 1
@@ -55,7 +60,7 @@ def audit(root, through):
         fields = ("tick", "building_local_id", "manager_id", "manager_since",
                   "manager_assignments", "manager_vacancies")
         found = {}
-        for row in rows(path / f"{prefix}.building-samples.csv", fields):
+        for row in rows(path / f"{prefix}.building-samples.csv", fields + (("building_kind",) if farm_positions else ())):
             if uint(row["tick"], "tick") != end or not row["manager_assignments"]:
                 continue
             building = uint(row["building_local_id"], "building id")
@@ -71,7 +76,9 @@ def audit(root, through):
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="site_responsibility_not_full_time_employment",
                 events=dict(counts), active_positions=len(active),
-                completed_responsibility_ticks=tenure_ticks)
+                completed_responsibility_ticks=tenure_ticks,
+                **({"active_farm_positions": sum(role == 4 for role, _ in active),
+                    "active_shelter_positions": sum(role == 1 for role, _ in active)} if farm_positions else {}))
 
 
 def main():

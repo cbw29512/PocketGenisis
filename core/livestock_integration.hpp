@@ -259,9 +259,12 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         const auto slot=live_slot(w,policy.chosen);
         if(slot<live_capacity) {
             auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
-            if(agriculture::work(w,research,sites,farms.crops[field],worker,
-               construction::field_slot(field))==agriculture::Task::harvest)
-                p.food+=farms.crops[field].food-before;
+            const auto action=agriculture::work(w,research,sites,farms.crops[field],worker,
+               construction::field_slot(field));
+            if(action==agriculture::Task::harvest)p.food+=farms.crops[field].food-before;
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            (void)farm_responsibility::appoint(w,research,sites,farms.roles,field,worker,action);
+#endif
         }
     }
     irrigation::transfer(w,sites,water);

@@ -90,6 +90,9 @@ inline Rules persistable_laws(std::uint64_t cadence) noexcept {
 #ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
     laws.mechanic_bits|=std::uint64_t{1}<<18;
 #endif
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<19;
+#endif
     return laws;
 }
 // Zero is the explicit legacy decoder sentinel. A populated record must
@@ -265,6 +268,9 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
         amended+=crop.nutrients.amended;
     }
     if(amended!=s.animals.organic.applied*manure::nutrient_value) return false;
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    if(!farm_responsibility::valid(s.world,s.knowledge,s.sites,s.farms.roles))return false;
+#endif
     std::uint64_t meat=0;
     for(std::size_t i=0;i<s.world.tiles.size();++i) {
         meat+=s.wild.tiles[i].meat;
@@ -454,6 +460,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     if(!garden::complete_integrated_tick(s.world,s.garden,validate)){
         sim.ready_=false;return false;
     }
+#endif
+ #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    if(!farm_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.roles)){sim.ready_=false;return false;}
 #endif
  #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     if(!injury::runtime::finish(s.wounds,s.world)){sim.ready_=false;return false;}

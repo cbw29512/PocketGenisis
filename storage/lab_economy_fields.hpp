@@ -63,6 +63,12 @@ template<class IO,class S> inline void selection_fields(IO& io,S& s){
 }
 template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& crop:s.farms.crops)agriculture_fields(io,crop);
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    for(auto& role:s.farms.roles){
+        io.field(role.manager);io.field(role.since);io.field(role.last_near);
+        io.field(role.assignments);io.field(role.vacancies);
+    }
+#endif
     io.field(s.water.last_transfer);io.field(s.water.transfers);io.field(s.water.water);
     for(auto& group:s.animals.groups){
         io.field(group.count);io.field(group.captured);io.field(group.births);

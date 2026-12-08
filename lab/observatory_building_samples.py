@@ -88,7 +88,7 @@ def validate_building_sample(row, history, prior_events, world_id, tick, previou
             (repair_tick and not repairer) or (repairer and not repair_tick)):
         raise ValueError("Invalid historical repair sample")
     tracked_hut_state = any(value is not None for value in
-                            (condition, repair_tick, repairer, manager, occupied, capacity))
+                            (condition, repair_tick, repairer, occupied, capacity))
     if tracked_hut_state and (kind != "Shelter" or stage != "complete"):
         raise ValueError("Shelter-only state is attached to a non-completed shelter")
     if ((occupied is None) != (capacity is None) or
@@ -105,7 +105,7 @@ def validate_building_sample(row, history, prior_events, world_id, tick, previou
                 manager_assignments is not None and manager_vacancies is not None and
                 manager_assignments != manager_vacancies):
             raise ValueError("Manager counters lack an assigned manager")
-    elif (kind != "Shelter" or stage != "complete" or not finished or
+    elif (kind not in ("Shelter", "Prepared field") or stage != "complete" or not finished or
           not manager_since or not manager_last_near or not manager_assignments or
           manager_vacancies > manager_assignments or
           manager_assignments - manager_vacancies != 1 or

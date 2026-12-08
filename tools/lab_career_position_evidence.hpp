@@ -46,8 +46,13 @@ public:
             const auto& r=pending_[i];
             if(!r.pixel_id||!r.building_id||!r.since||r.since<r.building_id||
                r.since>r.tick||r.site_slot>=construction::site_count||
-               construction::kind_at(r.site_slot)!=construction::hut||
-               r.role_id!=unsigned(career::registry::Role::shelter_maintainer)||
+               !((construction::kind_at(r.site_slot)==construction::hut&&
+                  r.role_id==unsigned(career::registry::Role::shelter_maintainer))
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+                 ||(construction::kind_at(r.site_slot)==construction::field&&
+                    r.role_id==unsigned(career::registry::Role::farmer))
+#endif
+                )||
                r.vacancies>r.assignments||
                r.assignments-r.vacancies!=unsigned(r.event==career::position::Event::appointed))
                 throw std::runtime_error("invalid career position receipt");

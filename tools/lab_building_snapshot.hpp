@@ -49,7 +49,19 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
                 const auto& role=s.upkeep.roles[i];
                 if(role.manager)samples<<role.manager;
                 samples<<','<<role.since<<','<<role.last_near<<','<<role.assignments<<','<<role.vacancies;
-            } else samples<<",,,,";
+            }
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            else if(kind==construction::field&&site.stage==construction::Stage::complete){
+                for(unsigned field=0;field<construction::field_count;++field){
+                    if(construction::field_slot(field)!=i)continue;
+                    const auto& role=s.farms.roles[field];
+                    if(role.manager)samples<<role.manager;
+                    samples<<','<<role.since<<','<<role.last_near<<','<<role.assignments<<','<<role.vacancies;
+                    break;
+                }
+            }
+#endif
+            else samples<<",,,,";
 #else
             samples<<",,,,";
 #endif

@@ -3,6 +3,9 @@
 #error "Multi-field farming requires its isolated profile"
 #endif
 #include "irrigation.hpp"
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+#include "farm_responsibility.hpp"
+#endif
 #ifdef PG_FARM_APPRENTICE_PROBE
 #ifndef PG_MORTAL_FARMING_PROBE
 #error "Apprenticeship requires existing mortal farming"
@@ -13,6 +16,9 @@
 namespace genesis::multi_field {
 struct State {
     std::array<agriculture::State,construction::field_count> crops{};
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    farm_responsibility::Positions roles{};
+#endif
 };
 inline bool valid(const State& s) noexcept {
     for(const auto& c:s.crops) if(!agriculture::valid(c)) return false;
@@ -65,7 +71,11 @@ struct Work {
                 if(agriculture::task(w,sites,farms.crops[i],w.tick+1,slot)==agriculture::Task::none) continue;
                 const auto tile=sites.sites[slot].tile;
                 const int d=std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width));
-                if(d<best) {best=d;ready=int(i);}
+                if(d<best
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+                   ||(d==best&&farms.roles[i].manager==c.id)
+#endif
+                   ) {best=d;ready=int(i);}
             }
             if(ready>=0) {
                 if(!best) {chosen=c.id;selected=unsigned(ready);return true;}
