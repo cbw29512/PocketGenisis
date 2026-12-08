@@ -30,6 +30,16 @@ jobs:
             -DPG_LAB_MVP_WIRING_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500 \
             -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
             -Icore -fsyntax-only tools/lab_full_engine.cpp
+      - name: Verify controlled unified physical storage expansion
+        run: |
+          set -euo pipefail
+          # Controlled transaction fixtures only; no statistical world run.
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+            -DPG_LAB_MVP_WIRING_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500 \
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
+            -DPG_STORAGE_FIXTURE_ONLY -Icore tests/lab_infrastructure_component_test.cpp \
+            -o /tmp/unified-storage-expansion
+          /tmp/unified-storage-expansion
   golden-horizon:
     runs-on: ubuntu-latest
     timeout-minutes: 20

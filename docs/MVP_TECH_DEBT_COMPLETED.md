@@ -50,7 +50,7 @@ The source links identify completed coding increments, not a claim that the enti
  
 | D01.r | D01 | Versioned food work evidence records the exact receiving reserve and workplace building IDs; independent streaming completion/locality audit and actual separate campfire/store fixtures | 1d32e3d; test compile regression (signed comparison), repaired in successor; qualification pending |
  
-| D01.s | D01 | First additional physical food store: actual construction admission, independent local reserve, unique resident coverage allocation, exclusive paid work and manager, versioned persistence, aggregate statistics and per-site expiry tracking | This revision; qualification pending |
+| D01.s | D01 | First additional physical food store: actual construction admission, independent local reserve, unique resident coverage allocation, exclusive paid work and manager, versioned persistence, aggregate statistics and per-site expiry tracking | ccccf91; unified compile and golden horizon passed; controlled paid construction and codec fixture wired into unified CI in successor, qualification pending |
 
 ## Fully closed top-level blockers
 

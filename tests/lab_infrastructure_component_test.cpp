@@ -39,11 +39,54 @@ static void check_expansion(){
     second.stage=construction::Stage::building;
     check(!storage::valid_sites(reserve,sites),"unfinished store cannot own historical food");
 }
+static void check_paid_expansion(){
+    auto state=std::make_unique<integrated::State>();
+    auto& w=state->world;auto& sites=state->sites;auto& knowledge=state->knowledge;
+    w.tick=20*ticks_per_year;w.descendant_count=1;w.next_citizen_id=4;
+    auto& builder=w.descendants[0];
+    builder.id=3;builder.birth_tick=1;builder.x=3;builder.y=1;
+    builder.personality.fill(50);builder.action=Action::idle;
+    auto* holder=discovery::insert_holder(knowledge,builder.id);
+    check(holder!=nullptr,"storage knowledge holder");
+    holder->community=0;knowledge.community_count=1;knowledge.communities[0].id=7;
+    knowledge.communities[0].annual[discovery::food_storage].level=1;
+    auto& first=sites.sites[construction::store];
+    first.stage=construction::Stage::complete;first.tile=width+1;
+    first.started=1;first.finished=first.last_work=2;
+    first.work=static_cast<std::uint8_t>(construction::blueprints[construction::store].work);
+    const auto slot=construction::store_slot(1);
+    auto& tile=w.tiles[construction::location(builder)];tile.food=100;
+    const auto& bp=construction::blueprints[construction::store];
+    tile.wood=bp.wood;tile.stone=bp.stone;
+    sites.pending_builder=builder.id;sites.pending_slot=static_cast<std::uint16_t>(slot);
+    check(construction::admit_next(w,knowledge,sites).kind==construction::EventKind::started&&
+          !tile.wood&&!tile.stone,"actual expansion consumes materials");
+    for(unsigned i=0;i<bp.work;++i){++w.tick;(void)construction::progress(w,knowledge,sites,slot);}
+    check(sites.sites[slot].stage==construction::Stage::complete,"paid expansion completes");
+    w.tick+=storage::goal::survey_interval-w.tick%storage::goal::survey_interval;
+    storage::refresh_goal(w,sites,state->reserve);
+    work_accident::Capture exposure;
+    check(storage::deposit(w,sites,state->reserve,builder,&knowledge)&&tile.food==99&&
+          !state->reserve.balance&&storage::local_state(state->reserve,1).balance==1&&
+          exposure.pending().work.size()==1,"paid food reaches only the second store");
+    const auto bytes=c::encode_external(*state);
+    auto restored=c::decode(bytes,w,knowledge);
+    check(storage::local_state(restored->reserve,1).balance==1&&
+          storage::local_state(restored->reserve,1).lots.count==1,
+          "second store survives actual infrastructure codec");
+    c::install(*state,*restored);
+    check(c::encode_external(*state)==bytes,"second store exact checkpoint roundtrip");
+}
 #endif
 int main(){
     try{
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         check_expansion();
+        check_paid_expansion();
+#ifdef PG_STORAGE_FIXTURE_ONLY
+        std::cout<<"PASS unified physical storage expansion and persistence\n";
+        return 0;
+#endif
 #endif
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(1),"actual world admitted");
