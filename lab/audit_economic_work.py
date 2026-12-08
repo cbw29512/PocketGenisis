@@ -13,6 +13,7 @@ from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 from audit_food_council import FIELDS as COUNCIL_FIELDS, boundary as council_boundary
 from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, exchange as barter_exchange, boundary as barter_boundary
+from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary
 
 LOG = logging.getLogger(__name__)
 METRICS = ("crop_harvests", "crop_units", "livestock_meat",
@@ -155,6 +156,10 @@ def audit(root, through):
     if barter_version not in (None, "1"):
         raise ValueError("Unsupported food barter policy")
     barter_previous = dict.fromkeys(BARTER_TOTALS, 0)
+    material_version = info.get("material_work_version")
+    if material_version not in (None, "1"):
+        raise ValueError("Unsupported material work policy")
+    material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
         totals = Counter()
@@ -188,12 +193,15 @@ def audit(root, through):
             council_previous = council_boundary(folder, prefix, start, end, council_previous)
         if barter_version:
             barter_previous = barter_boundary(folder, prefix, start, end, barter_previous)
+        if material_version:
+            material_previous = material_boundary(folder, prefix, start, end, material_previous)
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),
                 reconciled_engine_totals=previous,
                 **({"food_council": council_previous} if council_version else {}),
                 **({"food_barter": barter_previous} if barter_version else {}),
+                **({"material_inventory": material_previous} if material_version else {}),
                 **({"manure_inventory": manure_previous,
                     "manure_scope": ("local_organic_burden_and_recovery_not_health_exposure"
                                      if manure_version == "2" else "physical_stock_and_loss_not_pollution_exposure")}

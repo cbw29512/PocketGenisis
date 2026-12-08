@@ -39,6 +39,9 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     std::ofstream material_csv(prefix+".materials.csv");
     material_csv.exceptions(std::ios::badbit|std::ios::failbit);
     materials::header(material_csv);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    materials::ProcessingEvidence material_work(prefix,sim.state().wild.raw_hides,sim.state().world.tick);
+#endif
 #endif
     std::ostringstream catalog,gaps;write_event_catalog(catalog);write_accounting_gaps(gaps);
     run_storage::immutable_text(directory/"event_catalog.csv",catalog.str());
@@ -87,7 +90,11 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
                                      std::to_string(sim.state().world.tick));
         phases.finish();
         timing.engine();
-        evidence.step(sim);timing.evidence();const auto& state=sim.state();
+        evidence.step(sim);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        material_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
+#endif
+        timing.evidence();const auto& state=sim.state();
         food.account(lots_before,state.reserve.lots,state.world.tick);
         const auto active=discovery::active_experiments(state.knowledge);
         active_sum+=active;active_max=std::max<std::uint64_t>(active_max,active);
@@ -114,6 +121,9 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         emit(status.c_str());break;
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    material_work.flush();
+#endif
     timing.report(std::cerr,requested_seed,sim.state().world.tick);
     phases.report(std::cerr,requested_seed,sim.state().world.tick);
     return {sim.state().world.tick,peak,status};
