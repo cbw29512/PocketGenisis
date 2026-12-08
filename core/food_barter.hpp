@@ -23,11 +23,12 @@ inline bool valid(const State& s,std::uint64_t tick) noexcept {
 inline Receipt plan(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const Citizen& actor,unsigned slot,
         std::uint64_t farmer,std::uint64_t storekeeper,
-        const founder_policy::Sanctuary* sanctuary) noexcept {
+        const founder_policy::Sanctuary* sanctuary,unsigned store_slot=construction::store) noexcept {
     if(actor.id!=farmer||actor.id==storekeeper||!founder_policy::may_work(actor,w.tick)||
-       !discovery::available(actor)||slot>=sites.sites.size())return {};
+       !discovery::available(actor)||slot>=sites.sites.size()||
+       store_slot>=sites.sites.size()||construction::kind_at(store_slot)!=construction::store)return {};
     const auto* partner=live_citizen(w,storekeeper);
-    const auto& field=sites.sites[slot];const auto& store=sites.sites[construction::store];
+    const auto& field=sites.sites[slot];const auto& store=sites.sites[store_slot];
     if(!partner||!founder_policy::may_work(*partner,w.tick)||!discovery::available(*partner)||
        partner->career_time.last_tick==w.tick||project_labor::blocked(w,partner->id)||
        discovery::is_researcher(knowledge,partner->id)||

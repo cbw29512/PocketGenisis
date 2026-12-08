@@ -54,7 +54,7 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
             else if((kind==construction::store||kind==construction::enclosure)&&
                     site.stage==construction::Stage::complete){
                 const auto& role=kind==construction::store?
-                    multi_field::store_position(s.farms,i==construction::store?0:1):s.farms.herder;
+                    multi_field::store_position(s.farms,construction::store_index(i)):s.farms.herder;
                 if(role.manager)samples<<role.manager;
                 samples<<','<<role.since<<','<<role.last_near<<','<<role.assignments<<','<<role.vacancies;
             }
@@ -81,7 +81,7 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
 #endif
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
             samples<<',';
-            if(kind==construction::store)samples<<multi_field::store_position(s.farms,i==construction::store?0:1).review.last_age;
+            if(kind==construction::store)samples<<multi_field::store_position(s.farms,construction::store_index(i)).review.last_age;
             else if(kind==construction::enclosure)samples<<s.farms.herder.review.last_age;
             else if(kind==construction::field){
                 for(unsigned j=0;j<construction::field_count;++j)

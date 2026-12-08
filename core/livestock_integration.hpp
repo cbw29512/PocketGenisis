@@ -504,9 +504,20 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                farms.council.last_tick>=w.tick))return false;
 #endif
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            const auto offer=proposed==agriculture::Task::distribute&&farms.market.last_tick<w.tick?
-                food_barter::plan(w,research,sites,worker,construction::field_slot(field),
-                    farms.roles[field].manager,farms.storekeeper.manager,sanctuary):food_barter::Receipt{};
+            food_barter::Receipt offer{};
+            if(proposed==agriculture::Task::distribute&&farms.market.last_tick<w.tick){
+                const auto field_slot=construction::field_slot(field);
+                const auto dest=farm_distribution::destination(w,sites,sites.sites[field_slot].tile);
+                if(dest>=0)for(unsigned i=0;i<construction::store_count;++i){
+                    const auto slot=construction::store_slot(i);
+                    const auto& site=sites.sites[slot];
+                    if(site.stage!=construction::Stage::complete||site.tile!=unsigned(dest))continue;
+                    offer=food_barter::plan(w,research,sites,worker,field_slot,
+                        farms.roles[field].manager,multi_field::store_position(farms,i).manager,
+                        sanctuary,slot);
+                    break;
+                }
+            }
 #endif
             const auto action=agriculture::work(w,research,sites,farms.crops[field],worker,
                construction::field_slot(field)

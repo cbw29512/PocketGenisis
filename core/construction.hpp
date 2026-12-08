@@ -69,6 +69,9 @@ inline constexpr unsigned store_count=1+extra_stores;
 inline constexpr unsigned store_slot(unsigned i) noexcept {
     return i==0?unsigned(store):kind_count+extra_huts+extra_fields+i-1;
 }
+inline constexpr unsigned store_index(unsigned slot) noexcept {
+    return slot==unsigned(store)?0:slot-(kind_count+extra_huts+extra_fields)+1;
+}
 inline constexpr unsigned site_count=kind_count+extra_huts+extra_fields+extra_stores,housing_capacity=2;
 inline constexpr Kind kind_at(unsigned slot) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT

@@ -49,7 +49,9 @@ static void check_paid_expansion(){
     auto* holder=discovery::insert_holder(knowledge,builder.id);
     check(holder!=nullptr,"storage knowledge holder");
     holder->community=0;knowledge.community_count=1;knowledge.communities[0].id=7;
-    knowledge.communities[0].annual[discovery::food_storage].level=1;
+    auto* learned=discovery::reserve_annual(knowledge,0,discovery::food_storage);
+    check(learned!=nullptr,"sparse storage knowledge record");
+    learned->level=1;learned->historical_max=1;
     auto& first=sites.sites[construction::store];
     first.stage=construction::Stage::complete;first.tile=width+1;
     first.started=1;first.finished=first.last_work=2;

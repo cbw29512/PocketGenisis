@@ -18,29 +18,35 @@ template<class Farms>
 inline std::uint64_t eligible_chair(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const Farms& farms,
         const founder_policy::Sanctuary* sanctuary) noexcept {
-    const auto& store=sites.sites[construction::store];
-    if(store.stage!=construction::Stage::complete||store.tile>=w.tiles.size()||
-       (sanctuary&&founder_policy::contains(*sanctuary,store.tile%width,store.tile/width)))return 0;
     const auto eligible=[&](std::uint64_t id,workplace_responsibility::Role role) noexcept {
         const auto* c=live_citizen(w,id);
         return c&&workplace_responsibility::qualified(w,knowledge,*c,role)&&
             !(sanctuary&&founder_policy::contains(*sanctuary,c->x,c->y));
     };
-    const auto chair=farms.storekeeper.manager;
-    if(!eligible(chair,workplace_responsibility::Role::storekeeper))return 0;
-    for(unsigned i=0;i<farms.roles.size();++i){
-        const auto& plot=sites.sites[construction::field_slot(i)];
-        const auto manager=farms.roles[i].manager;
-        if(plot.stage==construction::Stage::complete&&plot.tile<w.tiles.size()&&
-           manager!=chair&&eligible(manager,workplace_responsibility::Role::farmer)){
-            // Membership follows the existing persistent workplace lease.
-            // Ordinary errands must not dissolve and re-form government.
+    std::uint64_t candidate=0;
+    for(unsigned index=0;index<construction::store_count;++index){
+        const auto& store=sites.sites[construction::store_slot(index)];
+        if(store.stage!=construction::Stage::complete||
+           !farm_distribution::accessible(w,store.tile)||
+           (sanctuary&&founder_policy::contains(*sanctuary,store.tile%width,store.tile/width)))continue;
+        const auto chair=index?farms.extra_storekeepers[index-1].manager:farms.storekeeper.manager;
+        if(!eligible(chair,workplace_responsibility::Role::storekeeper))continue;
+        for(unsigned i=0;i<farms.roles.size();++i){
+            const auto& plot=sites.sites[construction::field_slot(i)];
+            const auto manager=farms.roles[i].manager;
+            if(plot.stage!=construction::Stage::complete||
+               !farm_distribution::accessible(w,plot.tile)||manager==chair||
+               !eligible(manager,workplace_responsibility::Role::farmer))continue;
+            // Preserve a qualified incumbent rather than dissolving a
+            // functioning local council when another store is staffed.
             const auto d=std::abs(int(plot.tile%width)-int(store.tile%width))+
                          std::abs(int(plot.tile/width)-int(store.tile/width));
-            if(unsigned(d)<=workplace_responsibility::local_radius)return chair;
+            if(unsigned(d)>workplace_responsibility::local_radius)continue;
+            if(chair==farms.council.chair)return chair;
+            if(!candidate)candidate=chair;
         }
     }
-    return 0;
+    return candidate;
 }
 inline bool valid(const State& s,std::uint64_t tick) noexcept {
     if(s.ended>s.formed||s.formed-s.ended!=unsigned(bool(s.chair))||
@@ -73,17 +79,24 @@ template<class Farms>
 inline bool priority(const World& w,const construction::State& sites,
         const storage::State& reserve,const Farms& farms,const Citizen& c,
         unsigned field,agriculture::Task task) noexcept {
-    if(!farms.council.chair||!reserve.refilling||!reserve.target||
-       reserve.balance>=reserve.target||field>=farms.roles.size()||
+    if(!farms.council.chair||field>=farms.roles.size()||
        farms.roles[field].manager!=c.id||c.id==farms.council.chair)return false;
-    const auto& store=sites.sites[construction::store];
     const auto& plot=sites.sites[construction::field_slot(field)];
-    if(store.stage!=construction::Stage::complete||plot.stage!=construction::Stage::complete||
-       store.tile>=w.tiles.size()||plot.tile>=w.tiles.size()||
-       !near(c,store)||!near(c,plot))return false;
-    return task==agriculture::Task::harvest||
-        (task==agriculture::Task::distribute&&
-         farm_distribution::destination(w,sites,plot.tile)==int(store.tile));
+    if(plot.stage!=construction::Stage::complete||
+       !farm_distribution::accessible(w,plot.tile)||!near(c,plot))return false;
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto manager=i?farms.extra_storekeepers[i-1].manager:farms.storekeeper.manager;
+        if(manager!=farms.council.chair)continue;
+        const auto& store=sites.sites[construction::store_slot(i)];
+        const auto& stock=storage::local_state(reserve,i);
+        if(!stock.refilling||!stock.target||stock.balance>=stock.target||
+           store.stage!=construction::Stage::complete||
+           !farm_distribution::accessible(w,store.tile)||!near(c,store))return false;
+        return task==agriculture::Task::harvest||
+            (task==agriculture::Task::distribute&&
+             farm_distribution::destination(w,sites,plot.tile)==int(store.tile));
+    }
+    return false;
 }
 inline bool record(State& s,std::uint64_t tick,std::uint64_t actor,unsigned field,
                    agriculture::Task task) noexcept {
