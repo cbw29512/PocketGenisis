@@ -47,7 +47,7 @@ struct Work : multi_field::Work {
     const State& animals;
     mutable std::uint64_t handler{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    mutable bool material_processed{};
+    mutable std::uint64_t material_worker{};
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     injury::runtime::Registry* wounds{};
@@ -109,14 +109,11 @@ struct Work : multi_field::Work {
             return true;
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        // Productive farm and herd work has already had priority. This is
-        // one real idle action, not an additional job or a second work tick.
-        if(!material_processed&&!handler&&!chosen&&
-           hides::runtime::work_or_seek(wild.raw_hides,w,research,c,sanctuary)){
-            // Travel consumes only the worker's movement action. Only the
-            // committed local conversion occupies the material work slot.
-            material_processed=c.action==Action::process_material;return true;
-        }
+        // Reserve only; commit after higher-priority economy owners.
+        // The reservation cannot consume a paid action or preempt food.
+        if(!material_worker&&!handler&&!chosen&&
+           hides::runtime::reserve_or_seek(wild.raw_hides,w,research,c,sanctuary,material_worker))
+            return true;
 #endif
         return locality(w,c);
     }
@@ -372,6 +369,19 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
             manure::work(w,research,sites,farms,animals.organic,worker,policy.soil_task);
         }
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // The clock has advanced and ordinary mortality is complete. Expire
+    // stock before admitting any material conversion for this tick.
+    hides::expire(wild.raw_hides,w.tick);
+    if(wild.raw_hides.fault)return false;
+    if(policy.material_worker&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
+       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
+       work_accident::available()){
+        const auto slot=live_slot(w,policy.material_worker);
+        if(slot>=2&&slot<live_capacity)
+            (void)hides::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
+    }
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     bool fatality=false;

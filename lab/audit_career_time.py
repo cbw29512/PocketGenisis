@@ -44,7 +44,7 @@ def tracked_roles(info):
     version = info.get("career_work_time_version")
     if version == "1":
         return ROLES_TRACKED
-    if version == "2" and info.get("material_work_version") in ("1", "2"):
+    if version == "2" and info.get("material_work_version") in ("1", "2", "3"):
         return (*ROLES_TRACKED, 10)
     raise ValueError("Unsupported career work time policy")
 
