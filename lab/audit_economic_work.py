@@ -166,9 +166,15 @@ def audit(root, through):
     if manure_paid not in (None, "1") or (manure_paid and manure_version != "2"):
         raise ValueError("Unsupported manure work policy")
     cordage_version = info.get("cordage_work_version")
-    if cordage_version not in (None, "1") or (cordage_version and not material_version):
+    if cordage_version not in (None, "1", "2") or (cordage_version and not material_version):
         raise ValueError("Unsupported cordage work policy")
     cordage_previous = dict.fromkeys(CORDAGE_FIELDS, 0)
+    clothing = info.get("clothing_work_version")
+    if clothing not in (None, "1") or bool(clothing) != (cordage_version == "2"):
+        raise ValueError("Unsupported clothing policy")
+    if clothing:
+        material_previous["garments_made"] = 0
+        cordage_previous["consumed_total"] = 0
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
         totals = Counter()
@@ -218,11 +224,18 @@ def audit(root, through):
         if material_version:
             material_previous = material_boundary(folder, prefix, start, end, material_previous)
         if cordage_version:
+            old_consumed = cordage_previous.get("consumed_total", 0)
             old = cordage_previous["produced_total"]
             cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous)
             n = cordage_previous["produced_total"]-old
             activity["material-work/cordage"] += n
             role_counts["10"] += n
+            if clothing:
+                if cordage_previous["consumed_total"] != material_previous["garments_made"]:
+                    raise ValueError("Garment input inventories disagree")
+                made = cordage_previous["consumed_total"]-old_consumed
+                activity["material-work/clothing"] += made
+                role_counts["10"] += made
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),

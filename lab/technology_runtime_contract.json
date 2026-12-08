@@ -253,6 +253,43 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "sewing",
+      "name": "Sewing",
+      "catalog_id": "sewing",
+      "requires": [
+        "hide_processing",
+        "cordage"
+      ],
+      "activation": "Actual garment assembly with prepared hide, cordage and disposable tool material",
+      "metric": "Paid assembly",
+      "counterweight": "One abstract unit each of prepared hide, cordage, tool material and paid labor; one-year garment life and 30% maximum cold relief are provisional. No child provisioning, trade or separate needle inventory.",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "clothing",
+      "name": "Clothing",
+      "catalog_id": "clothing",
+      "requires": [
+        "sewing"
+      ],
+      "activation": "Actual owned garment with declining cold insulation",
+      "metric": "Cold stress and paid material use",
+      "counterweight": "One abstract unit each of prepared hide, cordage, tool material and paid labor; one-year garment life and 30% maximum cold relief are provisional. No child provisioning, trade or separate needle inventory.",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

@@ -12,7 +12,7 @@ namespace genesis::lab::pixel_audit {
 inline void header(std::ostream& out) {
     out<<",guardian_since_tick,birth_outcome";
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    out<<",combat_inclination_natal,military_organization,military_first_enlisted,military_enlisted,military_ended,military_terms,military_training_ticks,military_duty_ticks,military_last_action,military_last_promotion,military_prior_occupation,military_grade,military_status";
+    out<<",clothing_issued_tick,clothing_made,combat_inclination_natal,military_organization,military_first_enlisted,military_enlisted,military_ended,military_terms,military_training_ticks,military_duty_ticks,military_last_action,military_last_promotion,military_prior_occupation,military_grade,military_status";
 #endif
 #ifdef PG_FATIGUE_PROBE
     out<<",rest_intent";
@@ -45,7 +45,7 @@ inline void header(std::ostream& out) {
 inline void values(std::ostream& out,const Citizen& c) {
     out<<','<<c.guardian_since_tick<<','<<unsigned(c.birth_outcome);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    out<<','<<unsigned(c.combat_inclination);
+    out<<','<<c.garment.issued<<','<<c.garment.made<<','<<unsigned(c.combat_inclination);
     const auto& service=c.military_service;
     out<<','<<service.organization<<','<<service.first_enlisted<<','<<service.enlisted
        <<','<<service.ended<<','<<service.terms<<','<<service.training<<','<<service.duty

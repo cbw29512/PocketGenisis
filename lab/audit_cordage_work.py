@@ -1,5 +1,6 @@
 """Conserved fictional cordage stock and actual paid vegetation conversion."""
 from observatory_evidence import rows, uint
+from audit_clothing_work import receipts as garment_receipts
 
 FIELDS = ("stock", "locations", "produced_total")
 U64 = (1 << 64) - 1
@@ -22,13 +23,18 @@ def boundary(folder, prefix, start, end, previous):
     source = iter(receipts(folder, prefix))
     work = next(source, None)
     produced = previous["produced_total"]
+    garment = "consumed_total" in previous
+    fields = FIELDS + (("consumed_total",) if garment else ())
+    clothes = iter(garment_receipts(folder, prefix)) if garment else iter(())
+    garment_work = next(clothes, None)
+    consumed = previous.get("consumed_total", 0)
     last = None
     final = previous
-    for row in rows(folder / f"{prefix}.cordage.csv", ("tick", *FIELDS)):
+    for row in rows(folder / f"{prefix}.cordage.csv", ("tick", *fields)):
         tick = uint(row["tick"], "tick", U64)
-        observed = {k: uint(row[k], k, U64) for k in FIELDS}
+        observed = {k: uint(row[k], k, U64) for k in fields}
         if (not start <= tick <= end or (last is None and (tick != start or observed != previous)) or
-                (last is not None and tick <= last) or observed["stock"] != observed["produced_total"] or
+                (last is not None and tick <= last) or observed["stock"] + observed.get("consumed_total", 0) != observed["produced_total"] or
                 not 0 <= observed["locations"] <= min(64, observed["stock"]) or
                 bool(observed["locations"]) != bool(observed["stock"])):
             raise ValueError("Invalid cordage inventory")
@@ -37,9 +43,16 @@ def boundary(folder, prefix, start, end, previous):
                 raise ValueError("Invalid cordage chronology")
             produced += 1
             work = next(source, None)
+        while garment_work is not None and garment_work[0] <= tick:
+            if garment_work[0] <= start or garment_work[2] != consumed+1:
+                raise ValueError("Garment receipt chronology mismatch")
+            consumed += 1
+            garment_work = next(clothes, None)
+        if consumed != observed.get("consumed_total", 0):
+            raise ValueError("Cordage consumption mismatch")
         if produced != observed["produced_total"]:
             raise ValueError("Cordage receipt count mismatch")
         last, final = tick, observed
-    if last != end or work is not None:
+    if last != end or work is not None or garment_work is not None:
         raise ValueError("Incomplete cordage segment")
     return final

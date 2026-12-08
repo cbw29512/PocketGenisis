@@ -57,7 +57,11 @@ public:
 inline void header(std::ostream& out) {
     out<<"tick,raw_stock,prepared_stock,raw_lots,prepared_locations,"
          "produced_total,spoiled_total,discarded_total,converted_total,"
-         "water_used_total,stone_used_total,work_used_total\n";
+         "water_used_total,stone_used_total,work_used_total"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+         ",garments_made"
+#endif
+         "\n";
 }
 inline void snapshot(std::ostream& out,const hides::Store& s,std::uint64_t tick) {
     if(!hides::valid(s,tick))
@@ -67,7 +71,11 @@ inline void snapshot(std::ostream& out,const hides::Store& s,std::uint64_t tick)
     out<<tick<<','<<hides::balance(s)<<','<<prepared<<','<<s.count<<','
        <<s.prepared_count<<','<<s.produced<<','<<s.spoiled<<','<<s.discarded
        <<','<<s.converted<<','<<s.water_used<<','<<s.stone_used<<','
-       <<s.work_used<<'\n';
+       <<s.work_used;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<','<<s.garments_made;
+#endif
+    out<<'\n';
     if(!out)throw std::runtime_error("material evidence output failed");
 }
 }

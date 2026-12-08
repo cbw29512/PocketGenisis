@@ -20,7 +20,7 @@ public:
         if(cordage::runtime::sink)throw std::runtime_error("duplicate cordage observer");
         for(auto* out:{&work_,&stocks_})out->exceptions(std::ios::badbit|std::ios::failbit);
         work_<<"tick,actor_id,community_id,tile,biomass_before,biomass_after,produced_total\n";
-        stocks_<<"tick,stock,locations,produced_total\n";
+        stocks_<<"tick,stock,locations,produced_total,consumed_total\n";
         cordage::runtime::context=this;cordage::runtime::sink=collect;
     }
     CordageEvidence(const CordageEvidence&)=delete;
@@ -41,7 +41,7 @@ public:
     void snapshot(const cordage::Store& s,std::uint64_t tick){
         if(!cordage::valid(s)||s.produced!=produced_)throw std::runtime_error("invalid cordage snapshot");
         std::uint64_t total=0;for(unsigned i=0;i<s.count;++i)total+=s.lots[i].units;
-        stocks_<<tick<<','<<total<<','<<s.count<<','<<s.produced<<'\n';
+        stocks_<<tick<<','<<total<<','<<s.count<<','<<s.produced<<','<<s.consumed<<'\n';
     }
     void flush(){work_.flush();stocks_.flush();}
 };

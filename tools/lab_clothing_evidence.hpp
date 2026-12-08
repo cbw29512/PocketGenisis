@@ -1,0 +1,42 @@
+#pragma once
+#include "../core/clothing_runtime.hpp"
+#include <fstream>
+#include <stdexcept>
+#include <string>
+namespace genesis::lab {
+class ClothingEvidence {
+    clothing::runtime::Receipt pending_{};
+    bool fault_{};
+    std::uint64_t made_{};
+    std::ofstream out_;
+    static void collect(void* context,const clothing::runtime::Receipt& r) noexcept {
+        auto& self=*static_cast<ClothingEvidence*>(context);
+        if(self.pending_.actor){self.fault_=true;return;}
+        self.pending_=r;
+    }
+public:
+    ClothingEvidence(const std::string& prefix,const hides::Store& s):
+        made_(s.garments_made),out_(prefix+".clothing-work.csv"){
+        if(clothing::runtime::sink)throw std::runtime_error("duplicate clothing observer");
+        out_.exceptions(std::ios::badbit|std::ios::failbit);
+        out_<<"tick,actor_id,community_id,tile,stone_before,stone_after,made_total,personal_made\n";
+        clothing::runtime::context=this;clothing::runtime::sink=collect;
+    }
+    ClothingEvidence(const ClothingEvidence&)=delete;
+    ClothingEvidence& operator=(const ClothingEvidence&)=delete;
+    ~ClothingEvidence(){clothing::runtime::sink=nullptr;clothing::runtime::context=nullptr;}
+    void drain(const hides::Store& s,std::uint64_t tick){
+        const auto& r=pending_;
+        if(fault_||s.garments_made<made_||s.garments_made-made_!=unsigned(bool(r.actor)))
+            throw std::runtime_error("unreconciled clothing manufacture");
+        if(r.actor){
+            if(r.tick!=tick||r.actor<3||!r.community||!r.personal||r.made!=s.garments_made||
+               r.tile>=std::size_t(width)*height||!r.stone_before||r.stone_before-1!=r.stone_after)
+                throw std::runtime_error("invalid clothing receipt");
+            out_<<r.tick<<','<<r.actor<<','<<r.community<<','<<r.tile<<','<<r.stone_before<<','<<r.stone_after<<','<<r.made<<','<<r.personal<<'\n';
+        }
+        made_=s.garments_made;pending_={};
+    }
+    void flush(){out_.flush();}
+};
+}

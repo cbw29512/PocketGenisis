@@ -1,5 +1,6 @@
 """Conserved material stocks and actual processing actions, not equipment."""
 from observatory_evidence import rows, uint
+from audit_clothing_work import receipts as garment_receipts
 
 FIELDS = ("raw_stock", "prepared_stock", "raw_lots", "prepared_locations",
           "produced_total", "spoiled_total", "discarded_total", "converted_total",
@@ -12,7 +13,7 @@ def validate(state):
     raw, prepared, lots, locations, made, spoiled, discarded, converted, water, stone, work = (
         state[k] for k in FIELDS)
     if (raw + spoiled + discarded + converted != made or
-            prepared != converted or water != converted or
+            prepared + state.get("garments_made", 0) != converted or water != converted or
             stone != converted or work != converted or
             not 0 <= lots <= 64 or not lots <= raw <= 3*lots or
             not 0 <= locations <= min(64, prepared) or bool(locations) != bool(prepared)):
@@ -70,18 +71,23 @@ def boundary(folder, prefix, start, end, previous):
     conversion = next(work, None)
     produced = previous["produced_total"]
     converted = previous["converted_total"]
+    garment = "garments_made" in previous
+    fields = FIELDS + (("garments_made",) if garment else ())
+    clothes = iter(garment_receipts(folder, prefix)) if garment else iter(())
+    garment_work = next(clothes, None)
+    made = previous.get("garments_made", 0)
     final = None
     last_tick = None
-    for row in rows(folder / f"{prefix}.materials.csv", ("tick", *FIELDS)):
+    for row in rows(folder / f"{prefix}.materials.csv", ("tick", *fields)):
         tick = uint(row["tick"], "material tick", U64)
-        state = {k: uint(row[k], k, U64) for k in FIELDS}
+        state = {k: uint(row[k], k, U64) for k in fields}
         validate(state)
         if not start <= tick <= end or (last_tick is not None and tick <= last_tick):
             raise ValueError("Invalid material snapshot chronology")
         if final is None:
             if tick != start or state != previous:
                 raise ValueError("Missing material origin")
-        elif any(state[k] < final[k] for k in FIELDS[4:]):
+        elif any(state[k] < final[k] for k in fields[4:]):
             raise ValueError("Material lifetime counter regressed")
         while harvest is not None and harvest[0] <= tick:
             produced += harvest[1]
@@ -91,11 +97,18 @@ def boundary(folder, prefix, start, end, previous):
             if conversion[1] != converted:
                 raise ValueError("Missing material conversion receipt")
             conversion = next(work, None)
+        while garment_work is not None and garment_work[0] <= tick:
+            if garment_work[0] <= start or garment_work[2] != made+1:
+                raise ValueError("Garment receipt chronology mismatch")
+            made += 1
+            garment_work = next(clothes, None)
+        if made != state.get("garments_made", 0):
+            raise ValueError("Garment consumption mismatch")
         if produced != state["produced_total"]:
             raise ValueError("Material yield does not reconcile with actual harvests")
         if converted != state["converted_total"]:
             raise ValueError("Processing work does not reconcile with material stock")
         final, last_tick = state, tick
-    if final is None or last_tick != end or harvest is not None or conversion is not None:
+    if final is None or last_tick != end or harvest is not None or conversion is not None or garment_work is not None:
         raise ValueError("Missing material final boundary or unconsumed receipts")
     return final

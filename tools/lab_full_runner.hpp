@@ -12,6 +12,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "lab_manure_work_evidence.hpp"
 #include "lab_cordage_evidence.hpp"
+#include "lab_clothing_evidence.hpp"
 #endif
 #endif
 #include "../storage/lab_full_history_index.hpp"
@@ -47,6 +48,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     materials::ProcessingEvidence material_work(prefix,sim.state().wild.raw_hides,sim.state().world.tick);
     ManureWorkEvidence manure_work(prefix);
     CordageEvidence cordage_work(prefix,sim.state().wild.raw_hides.bindings);
+    ClothingEvidence clothing_work(prefix,sim.state().wild.raw_hides);
 #endif
 #endif
     std::ostringstream catalog,gaps;write_event_catalog(catalog);write_accounting_gaps(gaps);
@@ -104,6 +106,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         material_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
         manure_work.drain(sim.state().world.tick);
         cordage_work.drain(sim.state().wild.raw_hides.bindings,sim.state().world.tick);
+        clothing_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
 #endif
         timing.evidence();const auto& state=sim.state();
         food.account(lots_before,state.reserve.lots,state.world.tick);
@@ -133,7 +136,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    material_work.flush();manure_work.flush();cordage_work.flush();
+    material_work.flush();manure_work.flush();cordage_work.flush();clothing_work.flush();
 #endif
     timing.report(std::cerr,requested_seed,sim.state().world.tick);
     phases.report(std::cerr,requested_seed,sim.state().world.tick);
