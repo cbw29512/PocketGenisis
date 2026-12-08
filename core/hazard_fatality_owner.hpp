@@ -11,6 +11,13 @@ namespace genesis::hazard_death {
 inline constexpr bool enabled(Cause cause) noexcept {
     return unsigned(cause)>=7&&unsigned(cause)<=death_cause_count;
 }
+// Optional nonfatal admission seam. The callback reserves and commits
+// attributed wound state before the already-validated health assignment.
+// It must leave state unchanged on refusal; the default preserves gameplay.
+struct NoWoundAdmission {
+    bool operator()(const World&,const Citizen&,std::uint64_t,
+                    const injury::Receipt&) const noexcept {return true;}
+};
 class HazardFatalities {
     std::bitset<descendant_capacity> present_{};
     std::array<Record,descendant_capacity> records_{};
@@ -34,8 +41,10 @@ public:
     // A receipt from another actor/tick cannot be used to mutate this actor.
     // The actual exposure owner still verifies local conditions and dice
     // before supplying requested damage.
+    template<class WoundAdmission=NoWoundAdmission>
     bool apply(World& w,std::size_t slot,std::uint64_t event_id,injury::Source source,
-               unsigned damage,bool protect_watchers,const founder_policy::Sanctuary* sanctuary) noexcept {
+               unsigned damage,bool protect_watchers,const founder_policy::Sanctuary* sanctuary,
+               const WoundAdmission& admit={}) noexcept {
         if(!enabled(from_source(source)))return false;
         if(slot>=w.descendant_count||slot>=descendant_capacity||has(slot)||!event_id||!w.tick)
             return false;
@@ -48,7 +57,7 @@ public:
             Record evidence{};
             if(!propose(c,event_id,w.tick,hit,false,evidence))return false;
             records_[slot]=evidence;present_.set(slot);
-        }else if(hit.outcome!=injury::Outcome::injured)return false;
+        }else if(hit.outcome!=injury::Outcome::injured||!admit(w,c,event_id,hit))return false;
         c.health=static_cast<std::uint8_t>(hit.health_after);
         return true;
     }

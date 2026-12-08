@@ -55,6 +55,8 @@ inline constexpr bool admit_wound(WoundLedger<N>& w,unsigned& health,
     unsigned wounds{};
     if(!wound_total(w,health,wounds)||w.count==N||hit.health_before!=health||
        (w.pixel&&w.pixel!=pixel)||!later(tick,event,w.last_tick,w.last_event))return false;
+    // An active event cannot be relabeled as a later injury.
+    for(std::size_t i=0;i<w.count;++i)if(w.active[i].event==event)return false;
     const auto e=admit_episode(pixel,event,tick,hit,raw,row,care_level,rule);
     if(!valid_episode(e)||wounds+e.wound_points>100-hit.health_after)return false;
     w.pixel=pixel;w.last_tick=tick;w.last_event=event;
