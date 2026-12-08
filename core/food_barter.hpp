@@ -58,7 +58,9 @@ inline unsigned exchange(World& w,State& state,unsigned source,const Receipt& of
        !valid(state,w.tick)||state.last_tick>=w.tick||state.exchanges==UINT64_MAX||
        offer.units>UINT64_MAX-state.units||source>=w.tiles.size()||
        offer.destination>=w.tiles.size()||source==offer.destination||
-       !construction::channel_adjacent(source,offer.destination))return 0;
+       !construction::channel_adjacent(source,offer.destination)||
+       !farm_distribution::accessible(w,source)||
+       !farm_distribution::accessible(w,offer.destination))return 0;
     auto& a=w.tiles[source];auto& b=w.tiles[offer.destination];
     if(b.food!=offer.food_before||b.water!=offer.water_before)return 0;
     auto af=a.food,aw=a.water,bf=b.food,bw=b.water;

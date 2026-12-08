@@ -38,6 +38,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,food_council::version);
     h=identity_mix(h,food_barter::version);
     h=identity_mix(h,food_barter::water_target);
+    h=identity_mix(h,farm_distribution::logistics_version);
 #endif
     h=identity_mix(h,world_admission::max_attempts);
     h=identity_mix(h,world_admission::min_biome_tiles);

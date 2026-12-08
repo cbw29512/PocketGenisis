@@ -17,6 +17,19 @@ jobs:
         run: python3 -m unittest discover -s tests -p test_ci_qualification.py
       - name: Compile and test portable simulation
         run: bash scripts/test-host.sh
+  unified-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile unified MVP runner (no simulation)
+        run: |
+          set -euo pipefail
+          # Existing conflict stress-fixture parameters are compile inputs
+          # only. Never run the resulting binary or use these for balance.
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+            -DPG_LAB_MVP_WIRING_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500 \
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
+            -Icore -fsyntax-only tools/lab_full_engine.cpp
   golden-horizon:
     runs-on: ubuntu-latest
     timeout-minutes: 20
