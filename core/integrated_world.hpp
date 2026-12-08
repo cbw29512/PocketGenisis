@@ -273,7 +273,10 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(s.animals.organic.applied>UINT64_MAX/manure::nutrient_value||
        amended!=s.animals.organic.applied*manure::nutrient_value) return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!manure::valid_carrier(s.world,s.animals.organic))return false;
+    if(!manure::valid_carrier(s.world,s.animals.organic)||
+       !food_council::valid(s.farms.council,tick)||
+       s.farms.council.chair!=food_council::eligible_chair(s.world,s.knowledge,s.sites,s.farms,
+                                                        &s.garden.sanctuary))return false;
 #endif
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     if(!multi_field::unique_primary(s.farms)||
@@ -487,7 +490,10 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     if(!injury::runtime::finish(s.wounds,s.world)){sim.ready_=false;return false;}
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!manure::reconcile_carrier(s.world,s.animals.organic)){sim.ready_=false;return false;}
+    if(!manure::reconcile_carrier(s.world,s.animals.organic)||
+       !food_council::reconcile(s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)){
+        sim.ready_=false;return false;
+    }
 #endif
     return true;
 }

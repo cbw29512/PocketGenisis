@@ -70,6 +70,12 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     };
     for(auto& role:s.farms.roles)position(role);
     position(s.farms.storekeeper);position(s.farms.herder);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    auto& council=s.farms.council;
+    io.field(council.chair);io.field(council.since);io.field(council.formed);io.field(council.ended);
+    io.field(council.coordinated);io.field(council.last_tick);io.field(council.last_actor);
+    io.field(council.last_chair);io.field(council.last_field);io.field(council.last_task);
+#endif
 #endif
     io.field(s.water.last_transfer);io.field(s.water.transfers);io.field(s.water.water);
     for(auto& group:s.animals.groups){

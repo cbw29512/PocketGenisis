@@ -91,6 +91,17 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 
 class Evidence {
     std::ofstream people_,events_,land_,services_,hall_;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::ofstream council_events_;
+    food_council::State previous_council_{};
+    void council_event(const integrated::State& s,const char* kind){
+        const auto& c=s.farms.council;
+        council_events_<<s.world.tick<<','<<kind<<','<<c.chair<<','<<c.since<<','
+            <<c.formed<<','<<c.ended<<','<<c.coordinated<<','<<c.last_tick<<','
+            <<c.last_actor<<','<<c.last_chair<<','<<c.last_field<<','<<c.last_task<<'\n';
+        previous_council_=c;
+    }
+#endif
     BuildingEvidence building_evidence_;
 #ifdef PG_LAB_CAREER_EVIDENCE
     CareerPositionEvidence career_positions_;
@@ -285,6 +296,12 @@ public:
 #endif
 #endif
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        council_events_.open(prefix+".food-council.csv");
+        council_events_.exceptions(std::ios::badbit|std::ios::failbit);
+        council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id\n";
+        // The constructor's existing snapshot writes the initial boundary.
+#endif
         if(bool(lifetime_names)!=bool(lifetime_completed))
             throw std::runtime_error("incomplete lifetime evidence owner");
         if(lifetime_names){
@@ -476,12 +493,20 @@ public:
         if(e.kind!=discovery::EventKind::none)
             events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<','<<names_.display(e.founder)<<','<<discovery::rules.at(e.tech).name<<'\n';
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto& council=s.farms.council;
+        if(council.formed!=previous_council_.formed||council.ended!=previous_council_.ended||
+           council.coordinated!=previous_council_.coordinated)council_event(s,"change");
+#endif
         building_evidence_.step(sim);
 #ifdef PG_LAB_CAREER_EVIDENCE
         career_positions_.drain();livestock_work_.drain();food_work_.drain();
 #endif
     }
     void snapshot(const integrated::State& s){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        council_event(s,"boundary");council_events_.flush();
+#endif
         hall::snapshot(hall_,s.world,s.knowledge,names_,
                        lifetime_completed_?*lifetime_completed_:hall::Record{});hall_.flush();
         building_evidence_.snapshot(s);

@@ -296,8 +296,21 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         const auto slot=live_slot(w,policy.chosen);
         if(slot<live_capacity) {
             auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const auto proposed=agriculture::task(w,sites,farms.crops[field],w.tick,
+                construction::field_slot(field));
+            const bool coordinated=policy.council_selected&&
+                food_council::eligible_chair(w,research,sites,farms,sanctuary)==farms.council.chair&&
+                food_council::priority(w,sites,reserve,farms,worker,field,proposed);
+            if(coordinated&&(farms.council.coordinated==UINT64_MAX||
+               farms.council.last_tick>=w.tick))return false;
+#endif
             const auto action=agriculture::work(w,research,sites,farms.crops[field],worker,
                construction::field_slot(field));
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(coordinated&&action!=agriculture::Task::none&&
+               (action!=proposed||!food_council::record(farms.council,w.tick,worker.id,field,action)))return false;
+#endif
             if(action==agriculture::Task::harvest)p.food+=farms.crops[field].food-before;
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
             if(!multi_field::has_primary(farms,worker.id))

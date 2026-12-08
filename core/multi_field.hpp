@@ -5,6 +5,9 @@
 #include "irrigation.hpp"
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
 #include "farm_responsibility.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "food_council.hpp"
+#endif
 #endif
 #ifdef PG_FARM_APPRENTICE_PROBE
 #ifndef PG_MORTAL_FARMING_PROBE
@@ -19,6 +22,9 @@ struct State {
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     farm_responsibility::Positions roles{};
     workplace_responsibility::Position storekeeper{},herder{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    food_council::State council{};
+#endif
 #endif
 };
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
@@ -60,6 +66,9 @@ struct Work {
     mutable std::uint64_t apprentice{};
 #endif
     const founder_policy::Sanctuary* sanctuary{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    mutable bool council_selected{};
+#endif
     bool productive(const World& w,Citizen& c) const noexcept {
         if(storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)) return true;
         if(discovery::economy_paused(research,&w,sanctuary)||construction::active(sites)>=0) {
@@ -80,9 +89,18 @@ struct Work {
 #else
             int best=settlement::home_radius+1,ready=-1;
 #endif
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            bool preferred=false;
+#endif
             for(unsigned i=0;i<construction::field_count;++i) {
                 const auto slot=construction::field_slot(i);
-                if(agriculture::task(w,sites,farms.crops[i],w.tick+1,slot)==agriculture::Task::none) continue;
+                const auto task=agriculture::task(w,sites,farms.crops[i],w.tick+1,slot);
+                if(task==agriculture::Task::none) continue;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                const bool priority=food_council::priority(w,sites,reserve,farms,c,i,task);
+                if(preferred&&!priority)continue;
+                if(priority&&!preferred){best=width+height;preferred=true;}
+#endif
                 const auto tile=sites.sites[slot].tile;
                 const int d=std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width));
                 if(d<best
@@ -92,7 +110,11 @@ struct Work {
                    ) {best=d;ready=int(i);}
             }
             if(ready>=0) {
-                if(!best) {chosen=c.id;selected=unsigned(ready);return true;}
+                if(!best) {chosen=c.id;selected=unsigned(ready);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    council_selected=preferred;
+#endif
+                    return true;}
                 if(c.hunger<=8&&c.thirst<=8) {
                     const auto tile=sites.sites[construction::field_slot(unsigned(ready))].tile;
                     move_toward(w,c,tile%width,tile/width);return true;
