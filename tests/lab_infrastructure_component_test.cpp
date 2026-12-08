@@ -117,7 +117,16 @@ static void check_paid_expansion(){
     sites.pending_builder=builder.id;sites.pending_slot=static_cast<std::uint16_t>(slot);
     check(construction::admit_next(w,knowledge,sites).kind==construction::EventKind::started&&
           !tile.wood&&!tile.stone,"actual expansion consumes materials");
-    for(unsigned i=0;i<bp.work;++i){++w.tick;(void)construction::progress(w,knowledge,sites,slot);}
+    for(unsigned i=0;i<bp.work;++i){
+        ++w.tick;
+        work_accident::Capture work;
+        (void)construction::progress(w,knowledge,sites,slot);
+        check(work.pending().work.size()==1&&work.pending().work.front().actor==builder.id&&
+              work.pending().work.front().role==unsigned(career::registry::Role::builder),
+              "each actual building action has shared hazard provenance");
+    }
+    check(builder.career_time.ticks[career::work_time::index(2)]==bp.work&&
+          builder.career_time.occupation==2,"actual building labor establishes career");
     check(sites.sites[slot].stage==construction::Stage::complete,"paid expansion completes");
     w.tick+=storage::goal::survey_interval-w.tick%storage::goal::survey_interval;
     storage::refresh_goal(w,sites,state->reserve);
