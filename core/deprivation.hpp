@@ -34,7 +34,8 @@ inline unsigned pulse(std::uint16_t& remainder,unsigned rate,unsigned threshold)
 }
 // Return the cause of this tick's injury. Caller only records it if lethal.
 // Need relief still requires a real existing consumption transaction.
-inline DeathCause update(Citizen& c,bool immortal,std::uint64_t tick,bool ill) noexcept {
+inline DeathCause update(Citizen& c,bool immortal,std::uint64_t tick,bool ill,
+                         unsigned healing_ceiling=100) noexcept {
     if(!c.health)return DeathCause::old_age;
     if(c.hunger==100||c.thirst==100){
         // The exposure rate cannot affect an unsaturated need or healing.
@@ -47,7 +48,7 @@ inline DeathCause update(Citizen& c,bool immortal,std::uint64_t tick,bool ill) n
         c.health=static_cast<std::uint8_t>(hit.health_after);
         return water?DeathCause::dehydration:food?DeathCause::starvation:DeathCause::old_age;
     }
-    if(c.hunger<=24&&c.thirst<=24&&!ill&&c.health<100){
+    if(c.hunger<=24&&c.thirst<=24&&!ill&&c.health<std::min(100u,healing_ceiling)){
         if(++c.recovery_ticks==recovery_interval){++c.health;c.recovery_ticks=0;}
     }else c.recovery_ticks=0;
     return DeathCause::old_age;

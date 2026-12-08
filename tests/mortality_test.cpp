@@ -11,6 +11,11 @@ static Citizen person(std::uint64_t id,std::uint64_t birth) {
 }
 int main() {
     try {
+        Citizen wounded{};wounded.id=3;wounded.health=79;
+        update_health(wounded,false,80);update_health(wounded,false,80);
+        check(wounded.health==80,"legacy ordinary healing ceiling");
+        wounded.thirst=100;update_health(wounded,false,80);
+        check(wounded.health==79,"legacy deprivation unaffected");
         World w{};Production p{};
         initialize(w,42);w.tick=70*ticks_per_year;
         w.descendant_count=3;w.next_citizen_id=6;

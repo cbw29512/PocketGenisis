@@ -23,10 +23,10 @@
 #endif
 
 namespace genesis {
-inline void update_health(Citizen& c,bool immortal) noexcept {
+inline void update_health(Citizen& c,bool immortal,unsigned healing_ceiling=100) noexcept {
     if(c.hunger==100||c.thirst==100) {
         if(c.health>(immortal?1:0)) --c.health;
-    } else if(c.hunger<=24&&c.thirst<=24&&c.health<100&&!is_ill(c)) {
+    } else if(c.hunger<=24&&c.thirst<=24&&c.health<std::min(100u,healing_ceiling)&&!is_ill(c)) {
         ++c.health;
     }
 }
@@ -74,7 +74,13 @@ struct ExistingOldAge {
 #endif
     }
 };
-template<class Recovery=NoRecoveryBonus,class OldAge=ExistingOldAge>
+// The future wound owner supplies a per-Pixel ceiling derived from its
+// outstanding attributed wound loss. The default preserves legacy behavior.
+struct UnrestrictedHealing {
+    unsigned operator()(const Citizen&) const noexcept {return 100;}
+};
+template<class Recovery=NoRecoveryBonus,class OldAge=ExistingOldAge,
+         class HealingCeiling=UnrestrictedHealing>
 inline bool update_mortality(World& w,const Recovery& recovery={},
                              const OldAge& old_age={},bool protect_watchers=false,
                              const DiseaseFatalities* disease_fatalities=nullptr
@@ -84,6 +90,7 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
                              ,bool late_hazard_only=false
 #endif
 #endif
+                             ,const HealingCeiling& healing_ceiling={}
                              ) noexcept {
     // Validate the actual array and worst-case archive admission before any mutation.
     if(w.descendant_count>w.descendants.size()||w.archive_count>w.archive.size()||
@@ -116,13 +123,22 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
         if(late_hazard_only)return DeathCause::starvation; // no second healing/deprivation
         #endif
         const auto prior=c.health;
+        // A ceiling limits restoration, never inflicts damage. Founders
+        // retain their existing healing policy; only mortals carry wounds.
+        const unsigned ceiling=immortal?100u:std::min(100u,healing_ceiling(c));
         #ifdef PG_DEPRIVATION_CLOCK_PROBE
-        const auto injury=deprivation::update(c,immortal,w.tick,is_ill(c));
+        const auto injury=deprivation::update(c,immortal,w.tick,is_ill(c),ceiling);
         #else
-        update_health(c,immortal);
+        update_health(c,immortal,ceiling);
         const auto injury=c.thirst==100?DeathCause::dehydration:DeathCause::starvation;
         #endif
-        if(c.health>prior) recovery(c);
+        // Do not debit a shelter slot when ordinary recovery has already
+        // reached the wound ceiling. Existing unrestricted callbacks retain
+        // their original invocation behavior at full health.
+        if(c.health>prior&&(ceiling==100||c.health<ceiling)) {
+            recovery(c);
+            if(ceiling<100&&c.health>ceiling)c.health=static_cast<std::uint8_t>(ceiling);
+        }
         return injury;
     };
     if(!protect_watchers) for(auto& f:w.founders) heal(f,true);
