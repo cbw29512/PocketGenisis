@@ -1,7 +1,9 @@
 #define PG_D1000_RESEARCH_PROBE
 #define PG_STONE_TOOL_BENEFIT_PROBE
 #define PG_LAB_TECHNOLOGY_EVIDENCE
-#include "../core/construction.hpp"
+#define PG_FOOD_BATCH_PROBE
+#define PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
+#include "../core/food_store.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -95,6 +97,28 @@ int main(){
         check(observed.level==0&&!observed.knowledge&&observed.work_after==9&&
               observed.durability_before==observed.durability_after,
               "lost knowledge still granted tool-assisted work");
+        holder->known=discovery::tech_bit(discovery::food_storage);
+        auto& local_storage=knowledge.communities[0].annual[discovery::food_storage];
+        auto& remote_storage=knowledge.communities[1].annual[discovery::food_storage];
+        remote_storage.level=5;
+        auto& physical_store=sites.sites[construction::store];
+        physical_store.stage=construction::Stage::complete;
+        physical_store.tile=0;
+        w.tiles[0].food=50;
+        storage::State bins{};
+        check(storage::deposit(w,sites,bins,w.descendants[0],&knowledge)&&
+              bins.lots.expiry[0]==w.tick+240,"remote knowledge extended fresh stock");
+        ++w.tick;local_storage.level=5;
+        check(storage::deposit(w,sites,bins,w.descendants[0],&knowledge)&&
+              bins.lots.expiry[1]==w.tick+241&&bins.deposited==2&&w.tiles[0].food==48,
+              "retained storage failed to extend the actual paid batch");
+        local_storage.level=0;
+        storage::spoil(w.tick+240,bins);
+        check(bins.balance==1&&bins.spoiled==1&&storage::valid(bins),
+              "original batch was refreshed or new food spoiled too early");
+        storage::spoil(w.tick+241,bins);
+        check(!bins.balance&&bins.spoiled==2&&storage::valid(bins),
+              "improved batch became permanent or lost stock");
         te::tool_sink=nullptr;te::tool_context=nullptr;
         std::cout<<"PASS technology level boundary and real stone-tool transaction evidence\n";
         return 0;
