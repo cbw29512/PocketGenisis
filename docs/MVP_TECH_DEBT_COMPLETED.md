@@ -120,6 +120,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D06.a-peaceful-movement | D06 | Convert existing retreat and reciprocal negotiation choices into real exclusive movement actions in unified late conflict; preserve resource stock and shared health/mortality, reserve movement identity in the existing receipt batch, audit decision/adjacency and repair combined event namespace admission | This revision; qualification pending |
 
+| D06.b-resource-disputes | D06 | Existing bounded disjoint-pair scheduler covers both food and water, independent projected pulse and receipt replay distinguish resource kinds. Mutual food negotiation spends one real portion via ordinary consumption/need relief; late water cannot skip disease provenance. No new coefficients or parallel economy | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

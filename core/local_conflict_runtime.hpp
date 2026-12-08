@@ -20,7 +20,7 @@
 
 namespace genesis::local_conflict::runtime {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=2;
+inline constexpr unsigned version=3;
 #else
 inline constexpr unsigned version=1;
 #endif
@@ -60,19 +60,23 @@ public:
         return sink_(context_,r,n);
     }
 };
-// Remaining idle thirsty adults after survival and work. Reachable alternate
-// natural water excludes confrontation. In the unified profile an
-// admitted retreat or reciprocal negotiated yield spends a real move.
+// Remaining idle adults after survival and work. Reachable alternate
+// natural stock excludes confrontation. Unified profile handles both
+// resource kinds through the same disjoint-pair scheduler.
 inline std::array<bool,count> available(const World& w,Pair p,std::uint64_t id) noexcept {
     const auto* c=live_citizen(w,id);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!c||unsigned(p.resource)>unsigned(Resource::water))return {};
+#else
     if(!c||p.resource!=Resource::water)return {};
+#endif
     constexpr int dx[]={-1,1,0,0},dy[]={0,0,-1,1};
     bool exit=false;
     for(unsigned i=0;i<4;++i){
         const int x=int(c->x)+dx[i],y=int(c->y)+dy[i];
         exit|=land_walkable(w,x,y)&&sanctuary_step_allowed(w,c->x,c->y,x,y);
     }
-    const bool alternate=find_resource(w,*c,true).found;
+    const bool alternate=find_resource(w,*c,p.resource==Resource::water).found;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     return {exit,exit,!alternate};
 #else
@@ -92,7 +96,13 @@ inline bool finish(World& w,const founder_policy::Sanctuary* sanctuary,bool& fat
     if(pulse.tick&&pulse.tick!=w.tick)return false;
     if(!execute_phase(w,active->phase(),rules,sanctuary,available,
         [](const EncounterReceipt* r,std::size_t n) noexcept{return active->reserve(r,n);},
-        fatalities,true,admit))return false;
+        fatalities,
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        false,
+#else
+        true,
+#endif
+        admit))return false;
     // Standalone consequence fixtures may omit the earlier survival phase;
     // the real segment evidence owner requires both observations.
     if(pulse.tick){

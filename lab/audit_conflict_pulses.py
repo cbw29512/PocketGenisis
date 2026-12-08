@@ -8,8 +8,10 @@ FIELDS = ("tick", "pre_eligible", "pre_contested_tiles", "pre_contested_claimant
 
 def audit_pulse_stream(info, segments, prefix, aggregates):
     """Reconcile a sorted, single-pass stream of (tick, pairs, claimants)."""
-    if info.get("conflict_observation_version") != "1":
+    version = info.get("conflict_observation_version")
+    if version not in ("1", "2"):
         raise ValueError("Unsupported conflict observation policy")
+    groups = 2 if version == "2" else 1
     interval = uint(info["conflict_interval"], "interval")
     cap = uint(info["active_capacity"], "capacity")
     width = uint(info["map_width"], "width")
@@ -35,8 +37,8 @@ def audit_pulse_stream(info, segments, prefix, aggregates):
             if not (2*r["pre_contested_tiles"] <= r["pre_contested_claimants"]
                     <= r["pre_eligible"] <= cap and
                     2*r["late_pairs"] <= r["late_claimants"] <= cap and
-                    r["pre_contested_tiles"] <= width*height and
-                    r["late_pairs"] <= width*height and
+                    r["pre_contested_tiles"] <= groups*width*height and
+                    r["late_pairs"] <= groups*width*height and
                     bool(r["pre_contested_tiles"]) == bool(r["pre_contested_claimants"]) and
                     bool(r["late_pairs"]) == bool(r["late_claimants"])):
                 raise ValueError("Impossible conflict pulse counts")

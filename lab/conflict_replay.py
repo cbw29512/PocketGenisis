@@ -6,6 +6,8 @@ RESPONSE_DOMAIN = 0x434F4E4652455331
 BLOCKED, MISSED, NON_ESCALATING, ESCALATION_MISSED, INJURED, FATAL = range(6)
 RETREAT, NEGOTIATE, CONFRONT, NO_CHOICE = range(4)
 PEACE_FIELDS = ("peace_kind", "peace_mover", "peace_destination_plus_one")
+MEAL_FIELDS = ("peace_food_recipient", "peace_food_before", "peace_food_after",
+               "peace_hunger_before", "peace_hunger_after")
 NO_D100, NO_D1000 = 100, 1000
 FIELDS = ("tick", "event_id", "actor_id", "other_id", "x", "y", "resource",
           "claimants", "stock", "actor_need", "other_need", "actor_health",
@@ -97,7 +99,7 @@ def replay(r, seed, version="1", width=100, height=60):
         if gate < r["gate_faces"]:
             _, roll, choice = decision(state, distributions[0])
             expected.update(actor_roll=roll, actor_choice=choice, disposition=NON_ESCALATING)
-            if choice == CONFRONT or (version == "2" and choice == NEGOTIATE):
+            if choice == CONFRONT or (version in ("2", "3") and choice == NEGOTIATE):
                 first_choice = choice
                 _, word = next_word(initial)
                 state, roll, choice = decision(word ^ RESPONSE_DOMAIN, distributions[1])
@@ -113,7 +115,7 @@ def replay(r, seed, version="1", width=100, height=60):
                                         disposition=INJURED if remaining else FATAL)
     if any(r[k] != v for k, v in expected.items()):
         raise ValueError("Conflict replay mismatch")
-    if version == "2":
+    if version in ("2", "3"):
         kind, mover, to = (r[k] for k in PEACE_FIELDS)
         if kind not in (0, 1, 2) or any(type(r[k]) is not int or not 0 <= r[k] <= MASK for k in PEACE_FIELDS):
             raise ValueError("Invalid peaceful consequence")
@@ -129,4 +131,15 @@ def replay(r, seed, version="1", width=100, height=60):
                 raise ValueError("Nonlocal peaceful movement")
         elif to:
             raise ValueError("Unearned peaceful movement")
+    if version == "3":
+        meal = tuple(r[k] for k in MEAL_FIELDS)
+        if r["peace_kind"] == 2 and r["resource"] == 0:
+            actor_yields = r["peace_mover"] == r["actor_id"]
+            recipient = r["other_id"] if actor_yields else r["actor_id"]
+            hunger = r["other_need"] if actor_yields else r["actor_need"]
+            planned_meal = (recipient, 1, 0, hunger, hunger-12)
+        else:
+            planned_meal = (0, 0, 0, 0, 0)
+        if meal != planned_meal:
+            raise ValueError("Negotiated food debit does not reconcile")
     return expected

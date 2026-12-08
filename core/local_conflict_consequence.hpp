@@ -34,13 +34,17 @@ inline constexpr std::uint64_t event_payload_max=(UINT64_C(1)<<62)-1;
 inline constexpr std::uint64_t event_namespace=0,event_payload_max=UINT64_MAX;
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-// A peaceful decision spends one existing movement action. It does not
-// grant the other Pixel a resource debit, heal, or promise future access.
+// A peaceful decision spends one existing movement action. Mutually
+// negotiated food yielding may also admit one real ordinary meal for the
+// other participant. Late water remains untouched: disease exposure has
+// already been resolved in this phase.
 enum class Peace : unsigned { none,retreat,negotiated_yield };
 struct PeacefulMove {
     Peace kind{};
     std::uint64_t mover{};
     unsigned destination_plus_one{};
+    std::uint64_t food_recipient{};
+    unsigned food_before{},food_after{},hunger_before{},hunger_after{};
 };
 inline unsigned retreat_destination(const World& w,const Citizen& c,
         bool water,const founder_policy::Sanctuary* sanctuary) noexcept {
@@ -152,7 +156,16 @@ inline bool plan_encounter(const World& w,const Pair& pair,
             // yields; canonical actor order resolves an exact tie.
             const auto* yielding=r.actor_need<=r.other_need?a:b;
             const auto destination=retreat_destination(w,*yielding,water,sanctuary);
-            if(destination)r.peace={Peace::negotiated_yield,yielding->id,destination};
+            if(destination){
+                r.peace={Peace::negotiated_yield,yielding->id,destination};
+                if(!water){
+                    const auto* recipient=yielding==a?b:a;
+                    r.peace.food_recipient=recipient->id;
+                    r.peace.food_before=1;r.peace.food_after=0;
+                    r.peace.hunger_before=recipient->hunger;
+                    r.peace.hunger_after=recipient->hunger-12;
+                }
+            }
         }
         r.disposition=Disposition::non_escalating;return true;
     }

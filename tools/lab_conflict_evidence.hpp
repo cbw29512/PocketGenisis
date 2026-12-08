@@ -59,6 +59,14 @@ class ConflictEvidence {
                    peace.mover!=(r.actor_need<=r.other_need?p.actor:p.other))return false;
             }else return false;
         }
+        const bool meal=peace.kind==c::Peace::negotiated_yield&&p.resource==c::Resource::food;
+        if(meal){
+            const auto recipient=peace.mover==p.actor?p.other:p.actor;
+            const auto hunger=recipient==p.actor?r.actor_need:r.other_need;
+            if(peace.food_recipient!=recipient||peace.food_before!=1||peace.food_after||
+               peace.hunger_before!=hunger||peace.hunger_after!=hunger-12)return false;
+        }else if(peace.food_recipient||peace.food_before||peace.food_after||
+                  peace.hunger_before||peace.hunger_after)return false;
 #endif
         return true;
     }
@@ -72,7 +80,7 @@ public:
             for(unsigned i=0;i<personality_policy::trait_count;++i)out_<<','<<prefix_name<<'_'<<i;
         out_<<",actor_admitted,other_admitted,gate_roll,actor_roll,actor_choice,other_roll,other_choice,escalation_roll,damage_roll";
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        out_<<",peace_kind,peace_mover,peace_destination_plus_one";
+        out_<<",peace_kind,peace_mover,peace_destination_plus_one,peace_food_recipient,peace_food_before,peace_food_after,peace_hunger_before,peace_hunger_after";
 #endif
         out_<<",disposition\n";
     }
@@ -101,7 +109,9 @@ public:
                 <<','<<r.actor.choice_roll<<','<<unsigned(r.actor.choice)<<','<<r.other_roll
                 <<','<<unsigned(r.other_choice)<<','<<r.escalation_roll<<','<<r.damage_roll;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            out_<<','<<unsigned(r.peace.kind)<<','<<r.peace.mover<<','<<r.peace.destination_plus_one;
+            out_<<','<<unsigned(r.peace.kind)<<','<<r.peace.mover<<','<<r.peace.destination_plus_one
+                <<','<<r.peace.food_recipient<<','<<r.peace.food_before<<','<<r.peace.food_after
+                <<','<<r.peace.hunger_before<<','<<r.peace.hunger_after;
 #endif
             out_<<','<<unsigned(r.disposition)<<'\n';
         }

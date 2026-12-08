@@ -4,6 +4,9 @@
 #endif
 #include "local_conflict_consequence.hpp"
 #include "late_hazard_mortality.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "care.hpp"
+#endif
 #include <utility>
 
 namespace genesis::local_conflict {
@@ -64,6 +67,19 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
                !move_toward(w,mover,int(destination%width),int(destination/width))||
                mover.x!=destination%width||mover.y!=destination/width||
                mover.action!=Action::move)return false;
+            if(row.peace.food_recipient){
+                const auto target=live_slot(w,row.peace.food_recipient);
+                if(row.pair.resource!=Resource::food||
+                   row.peace.kind!=Peace::negotiated_yield||target<2||target>=live_capacity||
+                   row.peace.food_recipient==mover.id)return false;
+                auto& recipient=w.descendants[target-2];
+                auto& stock=w.tiles[std::size_t(row.pair.y)*width+row.pair.x].food;
+                if(recipient.action!=Action::idle||recipient.x!=row.pair.x||recipient.y!=row.pair.y||
+                   recipient.hunger!=row.peace.hunger_before||stock!=row.peace.food_before||
+                   !consume_resource(w,recipient,recipient.x,recipient.y,false)||
+                   stock!=row.peace.food_after||recipient.hunger!=row.peace.hunger_after||
+                   recipient.action!=Action::eat)return false;
+            }
         }
 #endif
         if(!row.damage)continue;
