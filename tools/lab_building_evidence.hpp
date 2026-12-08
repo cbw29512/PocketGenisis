@@ -75,8 +75,9 @@ public:
         if(!valid_building_identities(s))
             throw std::runtime_error("building identity invariant failed during evidence capture");
 #ifdef PG_BUILDING_UPKEEP_PROBE
-        // Repairs occur during the action phase and use world.tick - 1.
-        // Emit them before any construction event created after clock advance.
+        // Repairs occur during the action phase. Unified paid repair uses
+        // the committed tick; legacy repair records the pre-advance tick.
+        // Emit before construction events created after clock advance.
         for(unsigned i=0;i<construction::site_count;++i) {
             const auto& site=s.sites.sites[i];
             if(construction::kind_at(i)!=construction::hut||
@@ -85,7 +86,13 @@ public:
             if(condition.last_repair<last_repair_[i])
                 throw std::runtime_error("building repair history moved backwards");
             if(condition.last_repair>last_repair_[i]) {
-                if(!s.world.tick||condition.last_repair!=s.world.tick-1)
+                if(!s.world.tick||condition.last_repair!=
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    s.world.tick
+#else
+                    s.world.tick-1
+#endif
+                    )
                     throw std::runtime_error("repair timestamp is not from the just-completed tick");
                 if(!s.upkeep.last_worker[i])
                     throw std::runtime_error("repair timestamp lacks worker provenance");

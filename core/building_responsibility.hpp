@@ -80,19 +80,29 @@ inline void reconcile_roles(const World& w,const discovery::State& knowledge,
 // an existing manager; a vacant role may be filled by an unassigned worker.
 inline bool accept_responsibility(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const Shelters& conditions,
-        Responsibilities& roles,unsigned k,const Citizen& worker) noexcept {
-    if(k>=roles.size()||!w.tick||roles[k].manager||
+        Responsibilities& roles,unsigned k,const Citizen& worker
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ,std::uint64_t service_tick=0
+#endif
+        ) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(service_tick&&(w.tick==UINT64_MAX||service_tick!=w.tick+1))return false;
+    const auto tick=service_tick?service_tick:w.tick;
+#else
+    const auto tick=w.tick;
+#endif
+    if(k>=roles.size()||!tick||roles[k].manager||
        roles[k].assignments==std::numeric_limits<std::uint64_t>::max()||
-       conditions[k].last_repair!=w.tick||worker.action!=Action::maintain||
+       conditions[k].last_repair!=tick||worker.action!=Action::maintain||
        live_citizen(w,worker.id)!=&worker||
        construction::location(worker)!=sites.sites[k].tile||
        !manager_eligible(w,knowledge,sites,conditions,k,worker.id))return false;
     for(const auto& role:roles)if(role.manager==worker.id)return false;
     auto& role=roles[k];
     const auto assign=[&]() noexcept {
-        role.manager=worker.id;role.since=w.tick;role.last_near=w.tick;++role.assignments;
+        role.manager=worker.id;role.since=tick;role.last_near=tick;++role.assignments;
 #ifdef PG_LAB_CAREER_EVIDENCE
-        career::position::record({w.tick,worker.id,sites.sites[k].started,
+        career::position::record({tick,worker.id,sites.sites[k].started,
             role.since,role.assignments,role.vacancies,k,
             unsigned(career::registry::Role::shelter_maintainer),career::position::Event::appointed});
 #endif
@@ -102,6 +112,6 @@ inline bool accept_responsibility(const World& w,const discovery::State& knowled
     // mortal shelter appointments now use the shared employment boundary.
     // No extra persisted state or RNG: the same manager record owns the role.
     if(worker.id<3)return assign();
-    return career::registry::admit_shelter_maintainer(worker,w.tick,assign);
+    return career::registry::admit_shelter_maintainer(worker,tick,assign);
 }
 }

@@ -52,8 +52,10 @@ def tracked_roles(info):
         return ROLES_TRACKED
     if version == "2" and info.get("material_work_version") in ("1", "2", "3"):
         return (*ROLES_TRACKED, 10)
-    if (version in ("3", "4", "5", "6", "7", "8", "9") and info.get("material_work_version") == "3" and
+    if (version in ("3", "4", "5", "6", "7", "8", "9", "10") and info.get("material_work_version") == "3" and
             info.get("recovery_runtime_version") == "3"):
+        if version == "10":
+            return (*ROLES_TRACKED, 9, 10, 2, 3, 1)
         if version == "9":
             return (*ROLES_TRACKED, 9, 10, 2, 3)
         return (*ROLES_TRACKED, 9, 10, 2) if version == "8" else (*ROLES_TRACKED, 9, 10)
@@ -113,6 +115,18 @@ def research_rows(folder, prefix):
         yield uint(row["tick"], "research tick"), actor, 3
 
 
+def shelter_rows(folder, prefix):
+    # Building lifecycle already identifies actual repairs and their workers.
+    fields = ("tick", "event_kind", "building_kind", "repairer_id", "builder_id")
+    for row in rows(folder / f"{prefix}.buildings.csv", fields):
+        if row["event_kind"] != "repaired":
+            continue
+        actor = int(pixel_id(row["repairer_id"]))
+        if actor < 3 or row["building_kind"] != "Shelter" or row["builder_id"]:
+            raise ValueError("Invalid paid shelter repair")
+        yield uint(row["tick"], "repair tick"), actor, 1
+
+
 def paid_work_rows(info, folder, prefix):
     sources = [work_rows(folder, prefix, table) for table in ROLES]
     roles = tracked_roles(info)
@@ -120,6 +134,8 @@ def paid_work_rows(info, folder, prefix):
         sources.append(construction_rows(folder, prefix))
     if 3 in roles:
         sources.append(research_rows(folder, prefix))
+    if 1 in roles:
+        sources.append(shelter_rows(folder, prefix))
     if 10 in roles:
         sources.append(material_rows(folder, prefix))
     if 9 in roles:
@@ -191,10 +207,10 @@ def audit(root, through):
     counters = tuple(f"career_role_{role}_paid_ticks" for role in tracked)
     ranks = tuple(f"career_role_{role}_paid_rank" for role in tracked)
     role_index = {role: index for index, role in enumerate(tracked)}
-    persistent_occupation = info.get("career_work_time_version") in ("4", "5", "6", "7", "8", "9")
-    last_role = info.get("career_work_time_version") in ("5", "6", "7", "8", "9")
-    displacement = info.get("career_work_time_version") in ("6", "7", "8", "9")
-    retirement = info.get("career_work_time_version") in ("7", "8", "9")
+    persistent_occupation = info.get("career_work_time_version") in ("4", "5", "6", "7", "8", "9", "10")
+    last_role = info.get("career_work_time_version") in ("5", "6", "7", "8", "9", "10")
+    displacement = info.get("career_work_time_version") in ("6", "7", "8", "9", "10")
+    retirement = info.get("career_work_time_version") in ("7", "8", "9", "10")
     supports = SupportEvidence(info.get("workplace_review_version") in ("5", "6", "7"),
                                info.get("workplace_review_version") in ("6", "7"),
                                info.get("food_stock_evidence_version") == "2",

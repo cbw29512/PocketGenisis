@@ -352,6 +352,12 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     research.excluded_worker=building?sites.sites[static_cast<unsigned>(construction::active(sites))].builder:sites.pending_builder;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     project_labor::Scope projects;
+    // Early paid repair and care already spent their action on this tick.
+    // They cannot be recruited for a new research or teaching assignment.
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    for(const auto& exposure:accident_exposures.pending().work)
+        projects.reserve(w,exposure.actor);
+#endif
     projects.reserve(w,sites.pending_builder);
     for(const auto& site:sites.sites)
         if(site.stage==construction::Stage::building)projects.reserve(w,site.builder);

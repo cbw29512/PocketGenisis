@@ -141,6 +141,31 @@ static void check_paid_expansion(){
           "second store survives actual infrastructure codec");
     c::install(*state,*restored);
     check(c::encode_external(*state)==bytes,"second store exact checkpoint roundtrip");
+    // Actual repair, not a lesson or a journey, earns the new career credit.
+    const auto hut_slot=construction::hut;
+    auto& hut=sites.sites[hut_slot];
+    hut.stage=construction::Stage::complete;hut.tile=construction::location(builder);
+    hut.finished=w.tick-20*infrastructure::wear_interval;hut.started=hut.finished-40;
+    hut.last_work=hut.finished;hut.work=40;
+    auto* shelter_tech=discovery::reserve_annual(knowledge,0,discovery::shelter);
+    check(shelter_tech!=nullptr,"shelter knowledge record");
+    shelter_tech->level=1;shelter_tech->historical_max=1;
+    check(infrastructure::sync_shelters(state->shelter_conditions,sites,w.tick+1),"real shelter wear");
+    builder.action=Action::idle;tile.wood=2;tile.stone=2;
+    work_accident::Capture repair_exposure;
+    check(infrastructure::maintain(w,knowledge,sites,state->shelter_conditions,state->upkeep,builder),
+          "actual local shelter repair");
+    const auto repair_tick=w.tick+1;
+    check(builder.career_time.ticks[career::work_time::index(1)]==1&&
+          builder.career_time.last_tick==repair_tick&&builder.career_time.occupation==2&&
+          state->shelter_conditions[hut_slot].last_repair==repair_tick&&
+          tile.wood==1&&tile.stone==1&&repair_exposure.pending().work.size()==1&&
+          repair_exposure.pending().work.front().role==1&&
+          repair_exposure.pending().work.front().tick==repair_tick,
+          "repair cost, supplemental career, and committed hazard tick");
+    builder.action=Action::idle;
+    check(!infrastructure::maintain(w,knowledge,sites,state->shelter_conditions,state->upkeep,builder)&&
+          tile.wood==1&&tile.stone==1,"duplicate repair cannot debit or earn credit");
 }
 #endif
 int main(){

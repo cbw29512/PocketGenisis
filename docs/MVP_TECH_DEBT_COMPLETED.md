@@ -100,6 +100,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D03.j-research | D03 | Credit actual research progress through the shared paid-work and hazard owner; only admitted actions count toward contributors; append stable researcher role and replay progress/terminal receipts | This revision; qualification pending |
 
+| D03.k-maintenance | D03 | Credit actual local shelter repairs through the shared paid-work and hazard owner, align repair and appointment evidence with the committed tick, reserve early paid labor, append stable role ID and replay existing building repair receipts | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |
