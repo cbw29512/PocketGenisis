@@ -41,7 +41,12 @@ inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& 
     out.field(history.requested_seed);out.field(history.count);out.field(history.fingerprint);
     out.field(history.next_id);out.field(history.descendants);out.field(history.archive);
     for(const auto cause:history.causes)out.field(cause);
-    for(const auto& part:parts)lab_full_checkpoint::append(out,part);
+    std::size_t payload_size=0;
+    for(const auto& part:parts){
+        payload_size=lab_full_checkpoint::add_payload(payload_size,part.size());
+        lab_full_checkpoint::append(out,part);
+    }
+    out.bytes.reserve(lab_full_checkpoint::checked_envelope_size(out.bytes.size(),payload_size));
     for(const auto& part:parts)out.bytes.insert(out.bytes.end(),part.begin(),part.end());
     out.field(crc32(out.bytes,out.bytes.size()));
     if(out.bytes.size()>lab_full_checkpoint::limit)

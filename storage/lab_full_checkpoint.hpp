@@ -37,7 +37,14 @@ inline constexpr std::uint8_t component_count=8;
 #else
 inline constexpr std::uint8_t component_count=7;
 #endif
-inline constexpr std::size_t limit=16*1024*1024;
+// Retain the legacy envelope budget and add only the derived recovery
+// component allowance for the disposable recovery-enabled host profile.
+inline constexpr std::size_t base_limit=16*1024*1024;
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+inline constexpr std::size_t limit=base_limit+injury_registry::max_bytes+sizeof(std::uint32_t);
+#else
+inline constexpr std::size_t limit=base_limit;
+#endif
 struct Context {std::uint64_t seed{},tick{},cadence{};};
 struct Snapshot {
     Context context{};
@@ -148,6 +155,18 @@ inline void append(Writer& out,const Bytes& part) {
         throw std::runtime_error("full checkpoint component exceeds wire length");
     out.field(static_cast<std::uint32_t>(part.size()));
 }
+// Both envelope encoders must reject impossible sizes before concatenating
+// component buffers. Include the already-written header and outer CRC.
+inline std::size_t checked_envelope_size(std::size_t header,std::size_t payload) {
+    if(header>limit-4||payload>limit-header-4)
+        throw std::runtime_error("full checkpoint exceeds size limit");
+    return header+payload+4;
+}
+inline std::size_t add_payload(std::size_t total,std::size_t part) {
+    if(total>limit||part>limit-total)
+        throw std::runtime_error("full checkpoint payload too large");
+    return total+part;
+}
 inline Bytes take(Reader& in,std::uint32_t length) {
     if(in.pos>in.limit||length>in.limit-in.pos)
         throw std::runtime_error("truncated full checkpoint component");
@@ -184,12 +203,10 @@ inline Bytes encode(const integrated::State& s) {
     out.field(seed);out.field(tick);out.field(cadence);out.field(profile_identity());
     std::size_t payload_size=0;
     for(const auto* part:parts) {
-        if(part->size()>limit-payload_size)throw std::runtime_error("full checkpoint payload too large");
-        payload_size+=part->size();
+        payload_size=add_payload(payload_size,part->size());
         append(out,*part);
     }
-    if(out.bytes.size()>limit-4||payload_size>limit-out.bytes.size()-4)
-        throw std::runtime_error("full checkpoint exceeds size limit");
+    out.bytes.reserve(checked_envelope_size(out.bytes.size(),payload_size));
     for(const auto* part:parts)out.bytes.insert(out.bytes.end(),part->begin(),part->end());
     out.field(crc32(out.bytes,out.bytes.size()));
     if(out.bytes.size()>limit)throw std::runtime_error("full checkpoint exceeds size limit");
