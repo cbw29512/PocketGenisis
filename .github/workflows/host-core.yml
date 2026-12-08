@@ -40,6 +40,16 @@ jobs:
             -DPG_STORAGE_FIXTURE_ONLY -Icore tests/lab_infrastructure_component_test.cpp \
             -o /tmp/unified-storage-expansion
           /tmp/unified-storage-expansion
+      - name: Verify unified fertilizer cargo ownership and capacity
+        run: |
+          set -euo pipefail
+          # Controlled transactions only, not a balance run.
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -pedantic -fwrapv -ffp-contract=off \
+            -DPG_LAB_MVP_WIRING_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500 \
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
+            -DPG_CARGO_FIXTURE_ONLY -Icore tests/lab_economy_component_test.cpp \
+            -o /tmp/unified-fertilizer-cargo
+          /tmp/unified-fertilizer-cargo
   golden-horizon:
     runs-on: ubuntu-latest
     timeout-minutes: 20
