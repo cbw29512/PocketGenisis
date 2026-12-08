@@ -102,7 +102,8 @@ inline bool deposit_at(World& w,const construction::Site& site,
 #endif
         food_work::record({w.tick,c.id,0,community,level,source,workplace,
             c.id>=3?unsigned(dry?career::registry::Role::food_preserver:career::registry::Role::storekeeper):0u,
-            dry?food_work::Task::start_drying:food_work::Task::deposit,before,stocks()});
+            dry?food_work::Task::start_drying:food_work::Task::deposit,before,stocks(),
+            dry?fire.started:site.started,site.started,site.tile});
 #endif
         return true;
     };

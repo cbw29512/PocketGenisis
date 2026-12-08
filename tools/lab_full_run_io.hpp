@@ -192,6 +192,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"cordage_work_version="<<cordage::version<<"\n"
        <<"manure_paid_work_version="<<manure::paid::version<<"\n"
        <<"manure_cargo_lifecycle_version="<<manure::cargo_lifecycle_version<<"\n"
+       <<"food_site_evidence_version="<<food_work::site_evidence_version<<"\n"
        <<"food_council_version="<<food_council::version<<"\n"
        <<"food_barter_version="<<food_barter::version<<"\n"
        <<"material_work_version="<<hides::runtime::version<<"\n";
@@ -213,6 +214,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("material work policy mismatch");
     if(field(m,"food_barter_version")!=food_barter::version)
         throw std::runtime_error("food barter policy mismatch");
+    if(field(m,"food_site_evidence_version")!=food_work::site_evidence_version)
+        throw std::runtime_error("food site evidence policy mismatch");
     if(field(m,"food_council_version")!=food_council::version)
         throw std::runtime_error("food council policy mismatch");
     if(field(m,"manure_cargo_lifecycle_version")!=manure::cargo_lifecycle_version)
@@ -224,6 +227,7 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     if(m.count("manure_paid_work_version"))throw std::runtime_error("unexpected manure paid work policy");
     if(m.count("material_work_version"))throw std::runtime_error("unexpected material work policy");
     if(m.count("food_barter_version"))throw std::runtime_error("unexpected food barter policy");
+    if(m.count("food_site_evidence_version"))throw std::runtime_error("unexpected food site evidence policy");
     if(m.count("food_council_version"))throw std::runtime_error("unexpected food council policy");
     if(m.count("manure_cargo_lifecycle_version"))
         throw std::runtime_error("unexpected manure cargo lifecycle policy");

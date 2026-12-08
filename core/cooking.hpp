@@ -71,7 +71,8 @@ struct MealPolicy {
         constexpr unsigned community=0,level=0;
 #endif
         food_work::record({w.tick,provider.id,recipient.id,community,level,
-            construction::location(provider),fire.tile,0,food_work::Task::cook,before,stocks()});
+            construction::location(provider),fire.tile,0,food_work::Task::cook,before,stocks(),
+            fire.started,0,0});
 #endif
     }
 };

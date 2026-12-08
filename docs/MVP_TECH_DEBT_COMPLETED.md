@@ -47,6 +47,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.p | D01 | Uncapped local reserve demand separated from physical refill capacity; shared land/Eden admission for reserve work, meals and gathering; regression fixtures cover excess demand and inaccessible endpoints | This revision; qualification pending |
  
 | D01.q | D01 | Extract and wire explicit physical store/ledger transaction owners (demand, refill, deposit, withdrawal and portable-food policy); two-site isolation fixture uses existing stock rules | This revision; qualification pending |
+ 
+| D01.r | D01 | Versioned food work evidence records the exact receiving reserve and workplace building IDs; independent streaming completion/locality audit and actual separate campfire/store fixtures | This revision; qualification pending |
 
 ## Fully closed top-level blockers
 

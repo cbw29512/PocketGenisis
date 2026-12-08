@@ -16,6 +16,7 @@ from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, 
 from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary
 from audit_manure_work import receipts as manure_receipts, death_drops
 from audit_cordage_work import FIELDS as CORDAGE_FIELDS, boundary as cordage_boundary
+from audit_food_sites import FoodSites, SITE_FIELDS
 
 LOG = logging.getLogger(__name__)
 METRICS = ("crop_harvests", "crop_units", "livestock_meat",
@@ -181,8 +182,14 @@ def audit(root, through):
     if clothing:
         material_previous["garments_made"] = 0
         cordage_previous["consumed_total"] = 0
+    site_version = info.get("food_site_evidence_version")
+    if site_version not in (None, "1"):
+        raise ValueError("Unsupported food site evidence policy")
+    food_sites = FoodSites() if site_version else None
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
+        if food_sites:
+            food_sites.segment(folder, prefix, start, end)
         totals = Counter()
         for table, stock in STOCKS.items():
             required = ("tick", "actor_id", "role_id", "task", "retained_level", "community_id")
@@ -191,10 +198,14 @@ def audit(root, through):
             if barter_version and table == "farm-work":
                 required += BARTER_FIELDS
             required += ("recipient_id",) if table == "food-work" else ()
+            if food_sites and table == "food-work":
+                required += SITE_FIELDS
             for row in rows(folder / f"{prefix}.{table}.csv", required):
                 if not start <= uint(row["tick"], "tick") <= end:
                     raise ValueError("Work receipt outside segment")
                 _, role, delta = transaction(table, row)
+                if food_sites and table == "food-work":
+                    food_sites.verify(row)
                 totals.update(delta)
                 activity[f"{table}/{row['task']}"] += 1
                 if role:

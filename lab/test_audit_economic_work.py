@@ -3,6 +3,7 @@ import csv
 import unittest
 
 from audit_economic_work import audit, transaction, METRICS, STOCKS
+from audit_food_sites import SITE_FIELDS, BUILDING_FIELDS
 from test_audit_career_positions import CareerPositionAuditTest
 
 
@@ -45,6 +46,31 @@ class EconomicWorkAuditTest(unittest.TestCase):
         result = audit(self.root, 200)
         self.assertEqual(result["registered_role_tasks"], {"7": 1})
         self.assertEqual(result["reconciled_engine_totals"]["food_deposited"], 1)
+
+    def test_versioned_food_sites(self):
+        with (self.root / "run.meta").open("a") as stream:
+            stream.write("food_site_evidence_version=1\n")
+        self.fields["food-work"] += SITE_FIELDS
+        self.write(1, "food-work", [])
+        self.fixture.write(0, "buildings", BUILDING_FIELDS,
+                           [(20, "completed", 10, "Food store", 101, 10, 20, "complete"),
+                            (30, "completed", 11, "Campfire", 103, 11, 30, "complete")])
+        self.fixture.write(1, "buildings", BUILDING_FIELDS, [])
+        row = dict(self.deposit, source_tile=102, workplace_tile=101,
+                   workplace_building_id=10, reserve_building_id=10, reserve_tile=101)
+        self.write(0, "food-work", [row])
+        self.assertEqual(audit(self.root, 200)["reconciled_engine_totals"]["food_deposited"], 1)
+        drying = dict(row, task="start_drying", role_id=8, workplace_tile=103,
+                      workplace_building_id=11, balance_after=0, pending_after=1,
+                      fuel_before=2, fuel_after=1)
+        self.write(0, "food-work", [drying])
+        self.assertEqual(audit(self.root, 200)["registered_role_tasks"], {"8": 1})
+        for forged in (dict(drying, reserve_building_id=11),
+                       dict(drying, reserve_tile=900), dict(drying, tick=25),
+                       dict(drying, reserve_building_id=99)):
+            self.write(0, "food-work", [forged])
+            with self.assertRaises(ValueError):
+                audit(self.root, 200)
 
     def test_missing_receipt(self):
         self.write(0, "food-work", [])

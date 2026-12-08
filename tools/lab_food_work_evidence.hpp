@@ -43,6 +43,29 @@ class FoodWorkEvidence {
         }
         throw std::runtime_error("invalid food work conservation");
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    static bool local(unsigned a,unsigned b) noexcept {
+        return a<std::size_t(width)*height&&b<std::size_t(width)*height&&
+            std::abs(int(a%width)-int(b%width))+std::abs(int(a/width)-int(b/width))<=1;
+    }
+    static void validate_sites(const food_work::Receipt& r){
+        using T=food_work::Task;
+        if(!r.workplace_building||r.workplace_building>r.tick||
+           !local(r.source_tile,r.workplace_tile))
+            throw std::runtime_error("invalid food workplace identity");
+        if(r.task==T::cook){
+            if(r.reserve_building||r.reserve_tile)
+                throw std::runtime_error("cooking receipt has a reserve destination");
+            return;
+        }
+        if(!r.reserve_building||r.reserve_building>r.tick||
+           !local(r.source_tile,r.reserve_tile)||
+           (r.task==T::deposit&&(r.reserve_building!=r.workplace_building||
+                               r.reserve_tile!=r.workplace_tile))||
+           (r.task==T::start_drying&&r.reserve_building==r.workplace_building))
+            throw std::runtime_error("invalid food reserve destination");
+    }
+#endif
     void stocks(const food_work::Stocks& s){
         out_<<','<<s.food<<','<<s.balance<<','<<s.pending<<','<<s.fuel<<','<<s.hunger;
     }
@@ -53,6 +76,9 @@ public:
         out_<<"tick,actor_id,recipient_id,community_id,retained_level,source_tile,workplace_tile,role_id,task";
         for(const char* label:{"before","after"})
             for(const char* field:{"food","balance","pending","fuel","hunger"})out_<<','<<field<<'_'<<label;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        out_<<",workplace_building_id,reserve_building_id,reserve_tile";
+#endif
         out_<<'\n';
         food_work::context=this;food_work::sink=collect;
     }
@@ -66,9 +92,16 @@ public:
             if(!r.actor||r.level>5||(r.level&&!r.community)||
                r.source_tile>=std::size_t(width)*height||r.workplace_tile>=std::size_t(width)*height)
                 throw std::runtime_error("invalid food work identity");
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            validate_sites(r);
+#endif
             out_<<r.tick<<','<<r.actor<<','<<r.recipient<<','<<r.community<<','<<r.level
                 <<','<<r.source_tile<<','<<r.workplace_tile<<','<<r.role<<','<<validate(r);
-            stocks(r.before);stocks(r.after);out_<<'\n';
+            stocks(r.before);stocks(r.after);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            out_<<','<<r.workplace_building<<','<<r.reserve_building<<','<<r.reserve_tile;
+#endif
+            out_<<'\n';
         }
         size_=0;
     }

@@ -28,8 +28,10 @@ int main(){
         for(auto slot:{construction::store,construction::campfire}){
             sites.sites[slot].stage=construction::Stage::complete;
             sites.sites[slot].tile=tile;
+            sites.sites[slot].started=10+unsigned(slot);
         }
-        w->tiles[tile].food=50;w->tiles[tile].wood=10;
+        sites.sites[construction::campfire].tile=tile+1;
+        w->tiles[tile].food=50;w->tiles[tile+1].wood=10;
         auto* h=discovery::insert_holder(*research,c.id);
         check(h!=nullptr,"holder");h->community=0;
         research->community_count=1;research->communities[0].id=7;
@@ -40,12 +42,19 @@ int main(){
         annual[discovery::food_storage].level=1;
         check(storage::deposit(*w,sites,reserve,c,research.get())&&
               evidence.last.role==7&&evidence.last.level==1&&reserve.balance==1&&
-              w->tiles[tile].food==49,"actual storekeeper transfer");
+              w->tiles[tile].food==49&&evidence.last.reserve_tile==tile&&
+              evidence.last.reserve_building==sites.sites[construction::store].started&&
+              evidence.last.workplace_building==evidence.last.reserve_building,
+              "actual storekeeper transfer");
         annual[discovery::heat_drying].level=2;
         check(storage::deposit(*w,sites,reserve,c,research.get())&&
               evidence.last.role==8&&evidence.last.level==2&&
               evidence.last.task==food_work::Task::start_drying&&storage::pending(reserve)==1&&
-              w->tiles[tile].food==48&&w->tiles[tile].wood==9,"actual preservation costs");
+              w->tiles[tile].food==48&&w->tiles[tile+1].wood==9&&
+              evidence.last.workplace_tile==tile+1&&evidence.last.reserve_tile==tile&&
+              evidence.last.workplace_building==sites.sites[construction::campfire].started&&
+              evidence.last.reserve_building==sites.sites[construction::store].started,
+              "actual preservation costs and receiving reserve");
         w->tick+=storage::batches::drying_time;
         storage::advance_batches(w->tick,reserve);
         check(reserve.dried==1&&reserve.balance==2&&storage::valid(reserve),
@@ -56,7 +65,8 @@ int main(){
         policy.after_food(*w,c,c);
         check(evidence.count==3&&evidence.last.task==food_work::Task::cook&&
               evidence.last.level==3&&!evidence.last.role&&c.hunger==6&&
-              w->tiles[tile].wood==8&&cooking::valid(cooked),"cooking is paid care not employment");
+              w->tiles[tile+1].wood==8&&!evidence.last.reserve_building&&
+              !evidence.last.reserve_tile&&cooking::valid(cooked),"cooking is paid care not employment");
         annual[discovery::cooking].level=0;c.hunger=12;
         policy.after_food(*w,c,c);
         check(evidence.count==3&&c.hunger==12,"lost technology blocks benefit");
