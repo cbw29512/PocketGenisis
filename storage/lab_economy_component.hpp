@@ -6,13 +6,19 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=11,rules=2;
+inline constexpr std::uint16_t version=12,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
 inline constexpr std::uint16_t version=2,rules=1;
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Previous component allowance plus the maximum additional serialized
+// actor ID and unit byte for each cargo slot. Outer envelope is unchanged.
+inline constexpr std::size_t limit=64*1024+9*manure::cargo::slots;
+#else
 inline constexpr std::size_t limit=64*1024;
+#endif
 inline constexpr std::uint64_t identity_mix(std::uint64_t h,std::uint64_t v) noexcept {
     return (h^v)*UINT64_C(1099511628211);
 }

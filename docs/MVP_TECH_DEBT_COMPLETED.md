@@ -57,6 +57,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.u | D01 | Replace two-store special-case admission with shared bounded maximum-flow demand allocation across four physical stores; count funded projects only for planning; persist existing independent inventories and reject duplicate coverage | 2ae2cb5; all eleven workflows passed, including controlled unified fixture |
  
 | D01.v | D01 | Required per-store stock boundary records, independent reconciliation of physical identity, local conservation, paid deposit/drying attribution, continuation and aggregate services; wrong-store forgery regression fixture | This revision; qualification pending |
+ 
+| D01.w | D01 | Expand fertilizer cargo and paid work reservation capacity to the active mortal population limit, retain individual carry cost, binary owner lookup, linear death batch compaction and versioned capacity validation in persistence and independent audits | This revision; qualification pending |
 
 ## Fully closed top-level blockers
 

@@ -1,16 +1,23 @@
 #pragma once
+#include "world.hpp"
 #include <array>
 #include <cstdint>
 namespace genesis::manure::cargo {
-// Reuse the existing 64-unit reserve bound as a conservative maximum
-// number of simultaneous loads. Each load is at most four units.
-// Only active loads are stored; no lifetime worker history.
-inline constexpr unsigned slots=64,version=1;
+// One possible load per living mortal, independent of the reserve's
+// current stock. Retain the existing four-unit per-person carry limit.
+inline constexpr unsigned slots=static_cast<unsigned>(descendant_capacity),version=2;
+static_assert(slots<=UINT16_MAX);
 struct Load {std::uint64_t actor{};std::uint8_t units{};};
 struct Book {std::array<Load,slots> loads{};std::uint16_t count{};};
 inline unsigned index(const Book& b,std::uint64_t actor) noexcept {
-    for(unsigned i=0;i<b.count&&i<slots;++i)if(b.loads[i].actor==actor)return i;
-    return slots;
+    if(b.count>slots)return slots;
+    unsigned first=0,last=b.count;
+    while(first<last){
+        const auto mid=first+(last-first)/2;
+        if(b.loads[mid].actor<actor)first=mid+1;
+        else last=mid;
+    }
+    return first<b.count&&b.loads[first].actor==actor?first:slots;
 }
 inline unsigned held(const Book& b,std::uint64_t actor) noexcept {
     const auto i=index(b,actor);return i<slots?b.loads[i].units:0;

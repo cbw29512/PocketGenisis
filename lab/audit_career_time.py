@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from audit_economic_work import ROLES
-from audit_manure_work import receipts as manure_receipts, death_drops
+from audit_manure_work import receipts as manure_receipts, death_drops, cargo_slots
 from audit_cordage_work import receipts as cordage_receipts
 from audit_clothing_work import receipts as garment_receipts
 from observatory_evidence import rows, uint, pixel_id
@@ -93,7 +93,7 @@ def paid_work_rows(info, folder, prefix):
     if version not in (None, "1", "2") or (version == "2" and info.get("work_accident_version") != "3"):
         raise ValueError("Unsupported manure work policy")
     if version:
-        sources.append((tick, actor, role) for tick, actor, role, *_ in manure_receipts(folder, prefix, version))
+        sources.append((tick, actor, role) for tick, actor, role, *_ in manure_receipts(folder, prefix, version, slots=cargo_slots(info)))
     batch = info.get("material_batch_version")
     if batch not in (None, "1") or (batch and info.get("work_accident_version") != "3"):
         raise ValueError("Unsupported material batch policy")
@@ -156,7 +156,8 @@ def audit(root, through):
     # ownership; the economic auditor separately checks aggregate waste.
     cargo = {}
     cargo_version = info.get("manure_paid_work_version")
-    spatial_drops = info.get("manure_cargo_lifecycle_version") == "4"
+    slots = cargo_slots(info)
+    spatial_drops = info.get("manure_cargo_lifecycle_version") in ("4", "5")
     if spatial_drops and cargo_version != "2":
         raise ValueError("Spatial cargo evidence requires individual cargo ownership")
     for start, end, folder in segments:
@@ -166,8 +167,8 @@ def audit(root, through):
         events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked, family_clothing))
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
         clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix, "2", info.get("material_batch_version") == "1")) if family_clothing else iter(())
-        loads = ((r[0], 3, r) for r in manure_receipts(folder, prefix, "2", ownership=True)) if cargo_version == "2" else iter(())
-        drops = ((r[0], 4, r) for r in death_drops(folder, prefix)) if spatial_drops else iter(())
+        loads = ((r[0], 3, r) for r in manure_receipts(folder, prefix, "2", ownership=True, slots=slots)) if cargo_version == "2" else iter(())
+        drops = ((r[0], 4, r) for r in death_drops(folder, prefix, slots)) if spatial_drops else iter(())
         stocks = ((uint(r["tick"], "stock tick"), 5, r) for r in rows(
             folder / f"{prefix}.services.csv", ("tick", "manure_carried"))) if spatial_drops else iter(())
         for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, loads, drops, stocks, key=lambda r: r[0]),
@@ -202,7 +203,7 @@ def audit(root, through):
                     raise ValueError("Fertilizer cargo ownership mismatch")
                 if after:
                     cargo[actor] = after
-                    if len(cargo) > 64:
+                    if len(cargo) > slots:
                         raise ValueError("Fertilizer cargo capacity exceeded")
                 else:
                     cargo.pop(actor, None)
@@ -280,7 +281,7 @@ def audit(root, through):
                     raise ValueError("New identity inherited work time")
             if pending_drops:
                 raise ValueError("Fertilizer drop lacks matching carrier death")
-            if len(stock_rows) > 1 or any(uint(row["manure_carried"], "cargo stock", 256) != sum(cargo.values()) for row in stock_rows):
+            if len(stock_rows) > 1 or any(uint(row["manure_carried"], "cargo stock", 4*slots) != sum(cargo.values()) for row in stock_rows):
                 raise ValueError("Individual cargo does not reconcile with stock snapshot")
             if spatial_drops and tick in (start, end) and not stock_rows:
                 raise ValueError("Missing cargo stock boundary")

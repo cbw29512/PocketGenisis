@@ -7,7 +7,7 @@
 namespace genesis::manure {
 inline constexpr unsigned amendment_threshold=40;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned cargo_lifecycle_version=4;
+inline constexpr unsigned cargo_lifecycle_version=5;
 // Record the actual transfer to the local pollution ledger, not an
 // inferred death loss. The observer drains only successful ticks.
 struct CargoDrop {std::uint64_t tick{},actor{},burden_before{},burden_after{},lost_before{},lost_after{};unsigned tile{},units{};};
@@ -32,6 +32,9 @@ inline bool reconcile_carrier(const World& w,Store& s) noexcept {
     std::array<PlannedDrop,cargo::slots> planned{};
     unsigned count=0;
     std::uint64_t total_loss=0;
+    if(!s.cargoes.count)return true;
+    // Scratch is bounded by the physical map, not the number of carrier pairs.
+    std::array<std::uint64_t,std::size_t(width)*height> tile_loss{};
     for(unsigned i=0;i<s.cargoes.count;++i){
         const auto load=s.cargoes.loads[i];
         const auto* worker=live_citizen(w,load.actor);
@@ -50,9 +53,8 @@ inline bool reconcile_carrier(const World& w,Store& s) noexcept {
         if(total_loss>UINT64_MAX-s.lost)return false;
         // Multiple deaths may deposit at the same tile in one tick.
         // Check the combined planned amount, not just each isolated load.
-        std::uint64_t local_loss=load.units;
-        for(unsigned j=0;j<count;++j)
-            if(planned[j].tile==death_tile)local_loss+=planned[j].units;
+        auto& local_loss=tile_loss[death_tile];
+        local_loss+=load.units;
         if(!pollution::can_deposit(s.pollution,death_tile,local_loss))return false;
         planned[count++]={load.actor,unsigned(death_tile),load.units};
     }
@@ -60,10 +62,21 @@ inline bool reconcile_carrier(const World& w,Store& s) noexcept {
         const auto& drop=planned[i];
         const auto burden_before=s.pollution.burden[drop.tile],lost_before=s.lost;
         pollution::deposit_reserved(s.pollution,drop.tile,drop.units);
-        s.lost+=drop.units;cargo::erase(s.cargoes,cargo::index(s.cargoes,drop.actor));
+        s.lost+=drop.units;
         if(drop_sink)drop_sink(drop_context,{w.tick,drop.actor,burden_before,
             s.pollution.burden[drop.tile],lost_before,s.lost,drop.tile,drop.units});
     }
+    // Both lists are in actor order. Compact once, rather than shifting
+    // the entire sorted cargo book separately for each death.
+    unsigned retained=0,dropped=0;
+    const auto original=s.cargoes.count;
+    for(unsigned i=0;i<original;++i){
+        const auto load=s.cargoes.loads[i];
+        if(dropped<count&&planned[dropped].actor==load.actor){++dropped;continue;}
+        s.cargoes.loads[retained++]=load;
+    }
+    for(unsigned i=retained;i<original;++i)s.cargoes.loads[i]={};
+    s.cargoes.count=static_cast<std::uint16_t>(retained);
     return valid_inventory(s);
 }
 #endif

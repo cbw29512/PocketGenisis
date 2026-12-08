@@ -4,7 +4,19 @@ STOCK = ("stored", "carried", "burden", "recovered", "applied", "fertility")
 U64 = (1 << 64) - 1
 
 
-def receipts(folder, prefix, version="1", *, ownership=False):
+def cargo_slots(info):
+    """Legacy profiles retain their original limit; new profiles bind to live capacity."""
+    if info.get("manure_cargo_lifecycle_version") != "5":
+        if "manure_cargo_slots" in info:
+            raise ValueError("Unexpected manure cargo capacity")
+        return 64
+    slots = uint(info["manure_cargo_slots"], "cargo slots", 65535)
+    if not slots or slots != uint(info["active_capacity"], "active capacity", 65535):
+        raise ValueError("Manure cargo capacity differs from live capacity")
+    return slots
+
+
+def receipts(folder, prefix, version="1", *, ownership=False, slots=64):
     if version not in ("1", "2"):
         raise ValueError("Unsupported manure work version")
     fields = ("tick", "actor_id", "role_id", "community_id", "retained_level",
@@ -18,7 +30,7 @@ def receipts(folder, prefix, version="1", *, ownership=False):
             raise ValueError("Invalid manure work identity")
         if tick != previous:
             actors.clear()
-        if actor in actors or len(actors) >= 64:
+        if actor in actors or len(actors) >= slots:
             raise ValueError("Duplicate or excessive fertilizer workers on one tick")
         actors.add(actor)
         a, b = ({k: uint(row[f"{k}_{side}"], k, U64) for k in STOCK} for side in ("before", "after"))
@@ -40,7 +52,7 @@ def receipts(folder, prefix, version="1", *, ownership=False):
         yield (*receipt, a["carried"], b["carried"]) if ownership else receipt
 
 
-def death_drops(folder, prefix):
+def death_drops(folder, prefix, slots=64):
     """Validate actual local burden and lifetime loss debits in tick order."""
     fields = ("tick", "actor_id", "tile", "units", "burden_before",
               "burden_after", "lost_before", "lost_after")
@@ -57,7 +69,7 @@ def death_drops(folder, prefix):
                 tile >= 6000 or not 1 <= units <= 4 or after-before != units or
                 new-old != units or old < lost_after or
                 (count and old != lost_after) or
-                (tile in tiles and before != tiles[tile]) or count >= 64):
+                (tile in tiles and before != tiles[tile]) or count >= slots):
             raise ValueError("Invalid fertilizer death-drop transaction")
         previous, actor_before, lost_after = tick, actor, new
         tiles[tile] = after

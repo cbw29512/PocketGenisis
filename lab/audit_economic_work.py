@@ -14,7 +14,7 @@ from observatory_segment_prefix import committed_prefix
 from audit_food_council import FIELDS as COUNCIL_FIELDS, boundary as council_boundary
 from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, exchange as barter_exchange, boundary as barter_boundary
 from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary
-from audit_manure_work import receipts as manure_receipts, death_drops
+from audit_manure_work import receipts as manure_receipts, death_drops, cargo_slots
 from audit_cordage_work import FIELDS as CORDAGE_FIELDS, boundary as cordage_boundary
 from audit_food_sites import FoodSites, SITE_FIELDS
 from audit_food_stocks import FoodStockAudit
@@ -109,24 +109,24 @@ def transaction(table, row):
     return actor, role, totals
 
 
-def manure_boundary(folder, prefix, start, end, previous, version):
+def manure_boundary(folder, prefix, start, end, previous, version, slots=64):
     """Stream conserved physical stocks; no inferred health exposure."""
     fields = MANURE_FIELDS + (("pollution_recovered", "pollution_burden", "polluted_tiles")
-                              if version in ("2", "3", "4") else ())
+                              if version in ("2", "3", "4", "5") else ())
     first = last = None
     last_tick = None
     for row in rows(folder / f"{prefix}.services.csv", ("tick", *fields)):
         tick = uint(row["tick"], "manure tick")
         observed = {key: uint(row[key], key, (1 << 64)-1) for key in fields}
         recovered = observed.get("pollution_recovered", 0)
-        if version in ("2", "3", "4") and (recovered > observed["manure_lost"] or
+        if version in ("2", "3", "4", "5") and (recovered > observed["manure_lost"] or
                 observed["pollution_burden"] != observed["manure_lost"] - recovered or
                 observed["polluted_tiles"] > min(6000, observed["pollution_burden"]) or
                 bool(observed["polluted_tiles"]) != bool(observed["pollution_burden"])):
             raise ValueError("Invalid organic pollution inventory")
         if (not start <= tick <= end or (last_tick is not None and tick <= last_tick) or
                 observed["manure_produced"] != observed["manure_feed"] // 2 or
-                observed["manure_stored"] > 64 or observed["manure_carried"] > (256 if version in ("3", "4") else 12) or
+                observed["manure_stored"] > 64 or observed["manure_carried"] > (4*slots if version in ("3", "4", "5") else 12) or
                 observed["manure_produced"] + recovered != sum(observed[k] for k in MANURE_FIELDS[2:])):
             raise ValueError("Invalid conserved manure inventory")
         if first is None:
@@ -147,10 +147,11 @@ def audit(root, through):
     prefix = f"seed-{info['requested_seed']}"
     previous = dict.fromkeys(METRICS, 0)
     manure_version = info.get("manure_cargo_lifecycle_version")
-    if manure_version not in (None, "1", "2", "3", "4"):
+    if manure_version not in (None, "1", "2", "3", "4", "5"):
         raise ValueError("Unsupported manure cargo lifecycle policy")
+    slots = cargo_slots(info)
     manure_previous = dict.fromkeys(MANURE_FIELDS, 0)
-    if manure_version in ("2", "3", "4"):
+    if manure_version in ("2", "3", "4", "5"):
         manure_previous.update(pollution_recovered=0, pollution_burden=0, polluted_tiles=0)
     council_version = info.get("food_council_version")
     if council_version not in (None, "1"):
@@ -171,7 +172,7 @@ def audit(root, through):
     manure_paid = info.get("manure_paid_work_version")
     if (manure_paid not in (None, "1", "2") or
             (manure_paid == "1" and manure_version != "2") or
-            (manure_paid == "2" and (manure_version not in ("3", "4") or info.get("work_accident_version") != "3"))):
+            (manure_paid == "2" and (manure_version not in ("3", "4", "5") or info.get("work_accident_version") != "3"))):
         raise ValueError("Unsupported manure work policy")
     cordage_version = info.get("cordage_work_version")
     if cordage_version not in (None, "1", "2") or (cordage_version and not material_version):
@@ -242,10 +243,10 @@ def audit(root, through):
             food_stocks.boundary(folder, prefix, start, end, food_sites)
         if manure_version:
             old = manure_previous
-            manure_previous = manure_boundary(folder, prefix, start, end, old, manure_version)
-            if manure_version == "4":
+            manure_previous = manure_boundary(folder, prefix, start, end, old, manure_version, slots)
+            if manure_version in ("4", "5"):
                 dropped = 0
-                for tick, _, _, units in death_drops(folder, prefix):
+                for tick, _, _, units in death_drops(folder, prefix, slots):
                     if not start < tick <= end:
                         raise ValueError("Death drop outside committed segment")
                     dropped += units
@@ -253,7 +254,7 @@ def audit(root, through):
                     raise ValueError("Death drops exceed actual lifetime losses")
             if manure_paid:
                 applied = recovered = 0
-                for tick, _, role, task, a, rec in manure_receipts(folder, prefix, manure_paid):
+                for tick, _, role, task, a, rec in manure_receipts(folder, prefix, manure_paid, slots=slots):
                     if not start < tick <= end:
                         raise ValueError("Manure work outside committed segment")
                     activity[f"manure-work/{task}"] += 1
@@ -292,7 +293,7 @@ def audit(root, through):
                 **({"cordage_inventory": cordage_previous} if cordage_version else {}),
                 **({"manure_inventory": manure_previous,
                     "manure_scope": ("local_organic_burden_and_recovery_not_health_exposure"
-                                     if manure_version in ("2", "3", "4") else "physical_stock_and_loss_not_pollution_exposure")}
+                                     if manure_version in ("2", "3", "4", "5") else "physical_stock_and_loss_not_pollution_exposure")}
                    if manure_version else {}))
 
 

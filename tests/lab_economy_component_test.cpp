@@ -46,6 +46,19 @@ static void check_reserve_access(){
           reserve.withdrawn==1&&reserve.assisted==1&&storage::valid(reserve),
           "accessible assisted meal did not reconcile");
 }
+static void check_full_cargo_capacity(){
+    auto book=std::make_unique<manure::cargo::Book>();
+    for(unsigned i=0;i<manure::cargo::slots;++i)
+        check(manure::cargo::add(*book,3+i,manure::carry_capacity,manure::carry_capacity),
+              "live population capacity must support individual cargo");
+    check(manure::cargo::valid(*book,manure::carry_capacity)&&
+          manure::cargo::total(*book)==manure::cargo::slots*manure::carry_capacity&&
+          !manure::cargo::add(*book,3+manure::cargo::slots,1,manure::carry_capacity),
+          "full cargo capacity and overflow");
+    check(manure::cargo::spend(*book,3+manure::cargo::slots-1)&&
+          manure::cargo::held(*book,3+manure::cargo::slots-1)==manure::carry_capacity-1,
+          "binary search reaches final owner");
+}
 static void check_cargo_drop_batch(){
     auto w=std::make_unique<World>();
     w->tick=10;
@@ -73,8 +86,13 @@ static void check_cargo_drop_batch(){
 int main(){
     try{
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        check_full_cargo_capacity();
         check_cargo_drop_batch();
         check_reserve_access();
+#ifdef PG_CARGO_FIXTURE_ONLY
+        std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";
+        return 0;
+#endif
 #endif
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(41),"economy fixture founding rejected");
