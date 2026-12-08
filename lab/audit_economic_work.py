@@ -18,6 +18,7 @@ from audit_manure_work import receipts as manure_receipts, death_drops, cargo_sl
 from audit_cordage_work import FIELDS as CORDAGE_FIELDS, boundary as cordage_boundary
 from audit_food_sites import FoodSites, SITE_FIELDS
 from audit_food_stocks import FoodStockAudit
+from audit_construction_tools import ConstructionToolAudit
 
 LOG = logging.getLogger(__name__)
 METRICS = ("crop_harvests", "crop_units", "livestock_meat",
@@ -193,8 +194,14 @@ def audit(root, through):
             not stock_version and "food_store_count" in info):
         raise ValueError("Unsupported food stock evidence policy")
     food_stocks = FoodStockAudit(uint(info["food_store_count"], "food store count", 8)) if stock_version else None
+    tool_version = info.get("construction_tool_audit_version")
+    if tool_version not in (None, "1"):
+        raise ValueError("Unsupported construction tool evidence policy")
+    tools = ConstructionToolAudit() if tool_version else None
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
+        if tools:
+            tools.segment(folder, prefix, start, end)
         if food_sites:
             food_sites.segment(folder, prefix, start, end)
         totals = Counter()
@@ -287,6 +294,7 @@ def audit(root, through):
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),
                 reconciled_engine_totals=previous,
+                **({"construction_tools": dict(tools.totals)} if tools else {}),
                 **({"food_council": council_previous} if council_version else {}),
                 **({"food_barter": barter_previous} if barter_version else {}),
                 **({"material_inventory": material_previous} if material_version else {}),

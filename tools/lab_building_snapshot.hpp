@@ -88,6 +88,12 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
                     if(construction::field_slot(j)==i)samples<<s.farms.roles[j].review.last_age;
             }
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(!construction::tools::valid(site.implement))
+                throw std::runtime_error("invalid construction tool ledger");
+            samples<<','<<unsigned(site.implement.remaining)<<','<<site.implement.crafted
+                   <<','<<site.implement.assisted;
+#endif
             samples<<'\n';
         }
         counts<<s.world.tick<<','<<site_count<<'\n';

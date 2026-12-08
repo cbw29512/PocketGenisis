@@ -8,8 +8,8 @@
 #include <stdexcept>
 #include <string>
 namespace genesis::lab {
-// Construction admits at most one active build action per tick. The sink
-// stores exactly one receipt in bounded scratch; all I/O is outside the tick.
+// Unified construction can advance each active physical site once per tick.
+// Legacy profiles retain one receipt. All I/O is outside the tick.
 class TechnologyToolEvidence {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     std::array<technology_effects::ToolReceipt,construction::site_count> pending_{};

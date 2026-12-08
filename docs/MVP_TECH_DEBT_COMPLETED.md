@@ -61,6 +61,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.w | D01 | Expand fertilizer cargo and paid work reservation capacity to the active mortal population limit, retain individual carry cost, binary owner lookup, linear death batch compaction and versioned capacity validation in persistence and independent audits | This revision; qualification pending |
  
 | D01.x | D01 | Common building benefit/cost contract applied to livestock; shared completed/accessibility gate for managed feeding and work, controlled incomplete/water/Eden/debit/starvation fixture | This revision; qualification pending |
+ 
+| D01.y | D01 | Complete concurrent construction-tool evidence consumer: mandatory producer files, per-site durability/craft/assistance snapshots, independent deterministic transaction replay, lifecycle/actor/work conservation and checkpoint boundaries | This revision; qualification pending |
 
 ## Fully closed top-level blockers
 

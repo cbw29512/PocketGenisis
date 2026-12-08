@@ -58,6 +58,9 @@ public:
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
                    ",manager_review_age"
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                   ",tool_remaining,tool_crafted,tool_assisted"
+#endif
                    "\n";
         counts_<<"tick,site_count\n";
         if(!valid_building_identities(initial))
