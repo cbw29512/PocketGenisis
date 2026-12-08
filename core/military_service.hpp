@@ -37,6 +37,12 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
         b.training&&b.last_promotion>=b.first_enlisted&&b.last_promotion<=limit&&
         b.last_promotion<=b.last_action);
 }
+// Canonical world admission is deliberately closed until the actual
+// authority, equipment and labor owners can verify nonempty service.
+// Shared live, genealogy and archive validators all use this gate.
+inline bool runtime_admitted(const Book& b) noexcept {
+    return b.status==Status::never;
+}
 // The caller must reserve real organization membership, equipment, labor
 // and rations through their authoritative owners before publishing admission.
 // This does not create those assets or an enlistment opportunity.
