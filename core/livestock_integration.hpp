@@ -355,6 +355,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         discovery::mirror_experiment(research);
     }
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(research.research_storage_fault)return false;
+#endif
     phase_profile::mark(Phase::animal_ecology);
     pulse(w,sites,animals,wildlife::sustainable_candidate,true);
     wildlife::advance(w,wild,ecology,wildlife::predator_candidate,false

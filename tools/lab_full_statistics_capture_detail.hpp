@@ -25,6 +25,13 @@ inline void capture_research(const integrated::State& state,YearRow& row,
     row.research_active=discovery::active_experiments(knowledge);
     row.research_active_max=active_max;row.research_active_sum=active_sum;
     const auto contributor_year=state.world.tick/discovery::normal_cadence+1;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto& retired=knowledge.retired_communities;
+    row.annual_attempts=retired.attempts;row.annual_failures=retired.failures;
+    row.annual_advances=retired.advances;row.configured_ppm=retired.configured_ppm;
+    row.effective_ppm=retired.effective_ppm;
+    if(retired.contributors_year==contributor_year)row.research_contributors=retired.contributors;
+#endif
     for(std::uint32_t community=0;community<knowledge.community_count;++community) {
         const auto& community_state=knowledge.communities[community];
         if(community_state.contributors_year==contributor_year)

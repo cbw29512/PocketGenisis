@@ -8,6 +8,9 @@
 #error "Sparse research requires word knowledge and widened host IDs"
 #endif
 #include "sparse_annual_research.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "research_community_lifecycle.hpp"
+#endif
 #endif
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
 #if !defined(PG_D1000_RESEARCH_PROBE) || !defined(PG_DISPOSABLE_4096_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
@@ -149,6 +152,9 @@ struct State {
     std::array<Holder,descendant_capacity> holders{};
     std::uint32_t community_count{},holder_count{};
     std::uint64_t next_community{1},seen_archive{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    community_lifecycle::Totals retired_communities{};
+#endif
     Mask founder_archive{};
     std::uint64_t rediscoveries{},losses{},teachings{};
     std::uint64_t material_wood{},material_stone{},material_food{},abandoned_labor{};
@@ -470,6 +476,10 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
         ++s.abandoned;abandoned=true;
     }
     s.seen_archive=w.archive_count;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!community_lifecycle::compact(s,w.tick/normal_cadence+1,no_community))
+        s.research_storage_fault=true;
+#endif
     return abandoned;
 }
 inline bool records_valid(const World& w,const State& s) noexcept {
@@ -502,6 +512,14 @@ inline bool records_valid(const World& w,const State& s) noexcept {
         }
     }
     const auto current_contributor_year=w.tick/normal_cadence+1;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto& retired=s.retired_communities;
+    const auto issued=s.next_community?s.next_community-1:UINT64_MAX;
+    if(!community_lifecycle::valid(retired,current_contributor_year)||
+       retired.communities>issued||issued-retired.communities!=s.community_count||
+       retired.attempts>s.attempts)return false;
+    std::array<bool,descendant_capacity> occupied{};
+#endif
     std::uint64_t previous=0;
     for(std::uint32_t i=0;i<s.holder_count;++i) {
         const auto& holder=s.holders[i];
@@ -514,8 +532,14 @@ inline bool records_valid(const World& w,const State& s) noexcept {
            (holder.contributed_year&&
             s.communities[holder.community].contributors_year<holder.contributed_year)) return false;
         previous=holder.id;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(holder.community!=no_community)occupied[holder.community]=true;
+#endif
     }
     for(std::uint32_t c=0;c<s.community_count;++c) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!occupied[c])return false;
+#endif
         const auto& community=s.communities[c];
         if(!community.id||(c&&community.id<=s.communities[c-1].id)||
            community.contributors_year>current_contributor_year||
@@ -661,6 +685,9 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
     if(s.experiment_count==0&&s.job.active&&!find_mortal(w,s.job.researcher))
         dead={EventKind::abandoned,s.job.tech,s.job.researcher};
     const bool dropped=reconcile_holders(w,s);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.research_storage_fault){mirror_experiment(s);return {};}
+#endif
     if(dropped&&s.experiment_count==0) { mirror_experiment(s);return dead; }
     Event notable=dropped?dead:Event{};
     std::uint32_t population=0;

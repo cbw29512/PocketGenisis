@@ -6,7 +6,9 @@
 
 namespace genesis::storage::lab_research_state {
 inline constexpr std::uint32_t magic=0x53524750; // PGRS
-#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+inline constexpr std::uint16_t version=7,rules=7;
+#elif defined(PG_LAB_SPARSE_RESEARCH_EXPERIMENT)
 inline constexpr std::uint16_t version=6,rules=6;
 #elif defined(PG_LAB_WORD_KNOWLEDGE_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=5;
@@ -14,7 +16,11 @@ inline constexpr std::uint16_t version=5,rules=5;
 inline constexpr std::uint16_t version=3,rules=3;
 #endif
 inline constexpr std::size_t annual_bytes=51;
-inline constexpr std::size_t fixed_bytes=203+sizeof(discovery::TechId)+3*discovery::mask_wire_bytes+std::size_t(discovery::tech_count)*16;
+inline constexpr std::size_t fixed_bytes=203+sizeof(discovery::TechId)+3*discovery::mask_wire_bytes+std::size_t(discovery::tech_count)*16
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    +8*8
+#endif
+    ;
 inline constexpr std::size_t experiment_bytes=21+sizeof(discovery::TechId);
 inline constexpr std::size_t holder_bytes=18+discovery::mask_wire_bytes;
 #ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
@@ -55,6 +61,10 @@ inline bool valid(const World& w,const discovery::State& s,std::uint64_t cadence
        s.last_opportunity>w.tick||s.last_teaching>w.tick||
        s.known[0]||s.known[1]||s.job.owner||
        !discovery::records_valid(w,s)||!discovery::founder_archive_valid(s)) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.community_count&&s.next_community&&
+       s.next_community<=s.communities[s.community_count-1].id)return false;
+#else
     if(!s.community_count) {
         if(s.next_community!=1) return false;
     } else {
@@ -62,6 +72,7 @@ inline bool valid(const World& w,const discovery::State& s,std::uint64_t cadence
         if((s.next_community&&s.next_community<=last)||
            (!s.next_community&&last!=std::numeric_limits<std::uint64_t>::max())) return false;
     }
+#endif
     const discovery::Experiment empty{};
     const auto& mirror=s.experiment_count?s.experiments[0]:empty;
     if(!same(s.job,mirror)||s.job.tech>=discovery::tech_count||

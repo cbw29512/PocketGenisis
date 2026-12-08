@@ -42,6 +42,9 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     hash=mix_identity(hash,probability::faces);hash=mix_identity(hash,probability::full);
     hash=mix_identity(hash,annual_research::ppm_per_success);
     hash=mix_identity(hash,discovery::contributor_policy_version);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    hash=mix_identity(hash,discovery::community_lifecycle::version);
+#endif
     hash=mix_identity(hash,discovery::founder_archive_version);
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     hash=mix_identity(hash,probability::population_policy_version);
@@ -138,6 +141,12 @@ inline void community_annual_fields(Reader& io,discovery::SparseAnnualBook<disco
 // from experiments; excluded_worker is transient and must be zero at a boundary.
 template<class IO,class S> inline void fields(IO& io,S& s){
     io.field(s.next_community);io.field(s.seen_archive);mask_fields(io,s.founder_archive);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    auto& retired=s.retired_communities;
+    io.field(retired.communities);io.field(retired.attempts);io.field(retired.failures);
+    io.field(retired.advances);io.field(retired.configured_ppm);io.field(retired.effective_ppm);
+    io.field(retired.contributors_year);io.field(retired.contributors);
+#endif
     io.field(s.rediscoveries);io.field(s.losses);io.field(s.teachings);
     io.field(s.material_wood);io.field(s.material_stone);io.field(s.material_food);
     io.field(s.abandoned_labor);io.field(s.attempts);io.field(s.successes);
