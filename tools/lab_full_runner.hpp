@@ -11,6 +11,7 @@
 #include "lab_material_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "lab_manure_work_evidence.hpp"
+#include "lab_pollution_evidence.hpp"
 #include "lab_cordage_evidence.hpp"
 #include "lab_clothing_evidence.hpp"
 #include "lab_material_handoff_evidence.hpp"
@@ -49,6 +50,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     materials::ProcessingEvidence material_work(prefix,sim.state().wild.raw_hides,sim.state().world.tick);
     ManureWorkEvidence manure_work(prefix);
+    PollutionEvidence pollution_evidence(prefix,sim.state().animals.organic.pollution);
     CordageEvidence cordage_work(prefix,sim.state().wild.raw_hides.bindings);
     ClothingEvidence clothing_work(prefix,sim.state().wild.raw_hides);
     MaterialHandoffEvidence material_handoffs(prefix);
@@ -117,6 +119,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         material_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
         manure_work.drain(sim.state().world.tick);
+        pollution_evidence.drain(sim.state().world.tick);
         cordage_work.drain(sim.state().wild.raw_hides.bindings,sim.state().world.tick);
         clothing_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
         material_handoffs.drain(sim.state().world.tick);
@@ -151,7 +154,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    material_work.flush();manure_work.flush();cordage_work.flush();clothing_work.flush();material_handoffs.flush();career_supports.flush();
+    material_work.flush();manure_work.flush();pollution_evidence.flush();cordage_work.flush();clothing_work.flush();material_handoffs.flush();career_supports.flush();
 #endif
     timing.report(std::cerr,requested_seed,sim.state().world.tick);
     phases.report(std::cerr,requested_seed,sim.state().world.tick);

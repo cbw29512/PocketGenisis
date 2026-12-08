@@ -17,6 +17,13 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     polluted = evidence_version == "4"
     if polluted != (info.get("pollution_exposure_version") == "1"):
         raise ValueError("Pollution exposure policy identity mismatch")
+    ledger_version = info.get("pollution_ledger_evidence_version")
+    if ledger_version not in (None, "1") or (ledger_version and not polluted):
+        raise ValueError("Unsupported spatial pollution evidence")
+    spatial = None
+    if ledger_version:
+        from audit_pollution import PollutionReplay
+        spatial = PollutionReplay(int(info["map_width"])*int(info["map_height"]))
     kinds = KINDS + (("pollution_exposure",) if polluted else ())
     pollution_fields = ("water_tile", "organic_burden", "water_before", "water_after", "resistance")
     polluted_draws = set()
@@ -37,6 +44,8 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     # Match each observed case/recovery to its actual draw receipt, keyed
     # by tick, strain and identity, rather than just comparing totals.
     for start, end, folder in segments:
+        if spatial:
+            spatial.segment(folder, prefix, start, end)
         events = folder / f"{prefix}.disease.csv"
         rolls = folder / f"{prefix}.disease-rolls.csv"
         events_due = Counter()
@@ -185,5 +194,8 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     return dict(events={kind: counts[kind] for kind in EVENTS},
                 opportunities=dict(draws), raw_dice_faces_recorded=strict,
                 verified_draws=verified_draws,
+                **({"pollution": dict(deposited=spatial.deposited, recovered=spatial.recovered,
+                    contaminated_drinks=spatial.drinks, matched_draws=spatial.draws,
+                    polluted_tiles=len(spatial.burden))} if spatial else {}),
                 **({"water_treatment": {k: prevention[k] for k in ("paid_drinks", "fuel_units",
                     "exposures_modified", "winning_faces_removed")}} if treated else {}))

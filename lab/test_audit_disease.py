@@ -59,3 +59,32 @@ class DiseaseAuditTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class SpatialPollutionTest(unittest.TestCase):
+    def test_spatial_replay_and_forged_exposure(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        try:
+            from audit_pollution import PollutionReplay
+            with tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                prefix = "seed-1"
+                (root / f"{prefix}.pollution.csv").write_text(
+                    "tick,sequence,event,tile,burden_before,burden_after,actor_id,water_before,water_after\n"
+                    "1,0,1,8,0,5,0,0,0\n60,0,3,8,5,5,3,9,8\n60,1,2,8,5,1,0,0,0\n")
+                rolls = root / f"{prefix}.disease-rolls.csv"
+                rolls.write_text("tick,roll_kind,pixel_id,water_tile,organic_burden,water_before,water_after\n"
+                                 "60,pollution_exposure,3,8,5,9,8\n")
+                (root / f"{prefix}.services.csv").write_text(
+                    "tick,manure_lost,pollution_recovered,pollution_burden,polluted_tiles\n"
+                    "0,0,0,0,0\n60,5,4,1,1\n")
+                replay = PollutionReplay(6000)
+                replay.segment(root, prefix, 0, 60)
+                self.assertEqual((replay.burden, replay.draws), ({8: 1}, 1))
+                rolls.write_text(rolls.read_text().replace(",3,8,5,9,8", ",3,9,5,9,8"))
+                with self.assertRaisesRegex(ValueError, "matching actual contaminated drink"):
+                    PollutionReplay(6000).segment(root, prefix, 0, 60)
+        finally:
+            sys.path.pop(0)

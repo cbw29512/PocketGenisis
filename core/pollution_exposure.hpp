@@ -50,6 +50,8 @@ inline void record(const World& w,const Citizen& c,unsigned tile,unsigned before
     if(slot>=live_capacity||active->drinks[slot].actor)return;
     active->drinks[slot]={c.id,active->waste->burden[tile],tile,before,after};
     active->exposed=true;
+    pollution::observe(*active->waste,{pollution::Event::drink,tile,
+        active->waste->burden[tile],active->waste->burden[tile],c.id,before,after});
 }
 inline bool present(const World& w) noexcept {
     return active&&active->world==&w&&active->tick==w.tick&&active->exposed;
