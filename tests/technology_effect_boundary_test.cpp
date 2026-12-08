@@ -4,6 +4,7 @@
 #define PG_FOOD_BATCH_PROBE
 #define PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
 #include "../core/food_store.hpp"
+#include "../tools/lab_full_food_watch.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -119,19 +120,36 @@ int main(){
         physical_store.tile=0;
         w.tiles[0].food=50;
         storage::State bins{};
+        lab::full_engine::FoodWatch watch;
+        auto before=bins.lots;
         check(storage::deposit(w,sites,bins,w.descendants[0],&knowledge)&&
               bins.lots.expiry[0]==w.tick+240,"remote knowledge extended fresh stock");
+        watch.account(before,bins.lots,w.tick);
+        before=bins.lots;
         ++w.tick;local_storage.level=5;
         check(storage::deposit(w,sites,bins,w.descendants[0],&knowledge)&&
               bins.lots.expiry[1]==w.tick+252&&bins.deposited==2&&w.tiles[0].food==48,
               "retained storage failed to extend the actual paid batch");
+        watch.account(before,bins.lots,w.tick);
+        check(watch.fresh_deposited==2&&watch.dried_completed==0,
+              "lab statistics omitted an actual extended fresh deposit");
+        before=bins.lots;
         local_storage.level=0;
         storage::spoil(w.tick+240,bins);
         check(bins.balance==1&&bins.spoiled==1&&storage::valid(bins),
               "original batch was refreshed or new food spoiled too early");
+        watch.account(before,bins.lots,w.tick+240);
+        before=bins.lots;
         storage::spoil(w.tick+252,bins);
         check(!bins.balance&&bins.spoiled==2&&storage::valid(bins),
               "improved batch became permanent or lost stock");
+        watch.account(before,bins.lots,w.tick+252);
+        check(watch.fresh_spoiled==2&&watch.unknown_spoiled==0,
+              "lab statistics lost the attribution of extended fresh spoilage");
+        for(const auto duration:shelf_lives)
+            check(watch.fresh_duration(duration),"lab statistics omitted a valid fresh lifetime");
+        check(!watch.fresh_duration(241)&&!watch.fresh_duration(storage::batches::dried_life),
+              "lab statistics classified a non-fresh duration as fresh");
         // Complete a real funded Food Storage upgrade on the existing D1000 path.
         w.tick=22*ticks_per_year;
         w.descendants[0].action=Action::idle;
