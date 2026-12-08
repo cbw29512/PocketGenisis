@@ -19,8 +19,58 @@ def validate(state):
         raise ValueError("Invalid conserved raw/prepared material stocks")
 
 
+def harvests(folder, prefix, start, end):
+    """Normalize survival-clock receipts to the completed engine tick."""
+    previous = start
+    for row in rows(folder / f"{prefix}.animal-harvests.csv",
+                    ("tick", "species", "source", "actor_id", "tile",
+                     "animals_before", "animals_after", "meat_added")):
+        tick = uint(row["tick"], "harvest tick", U64)
+        species = uint(row["species"], "harvest species", 4)
+        kind = row["source"]
+        if (kind not in ("wild", "managed") or
+                (kind == "managed" and species not in (3, 4)) or
+                uint(row["actor_id"], "harvest actor", U64) == 0 or
+                uint(row["tile"], "harvest tile", 5999) >= 6000 or
+                not uint(row["meat_added"], "meat added") or
+                uint(row["animals_before"], "before") != uint(row["animals_after"], "after")+1):
+            raise ValueError("Invalid material source harvest")
+        completed = tick + int(kind == "wild")
+        if not start < completed <= end or completed < previous:
+            raise ValueError("Harvest outside committed chronology")
+        previous = completed
+        yield completed, YIELD[species]
+
+
+def conversions(folder, prefix, start, end):
+    previous = start
+    for row in rows(folder / f"{prefix}.material-work.csv",
+                    ("tick", "actor_id", "community_id", "tile", "water_before", "water_after",
+                     "stone_before", "stone_after", "converted_total")):
+        tick = uint(row["tick"], "processing tick", U64)
+        if (not previous < tick <= end or uint(row["actor_id"], "actor", U64) < 3 or
+                not uint(row["community_id"], "community", U64) or
+                uint(row["tile"], "tile", 5999) >= 6000 or
+                any(uint(row[k+"_before"], k, 65535) != uint(row[k+"_after"], k, 65535)+1
+                    for k in ("water", "stone"))):
+            raise ValueError("Invalid paid material processing")
+        previous = tick
+        yield tick, uint(row["converted_total"], "conversion", U64)
+
+
 def boundary(folder, prefix, start, end, previous):
-    first = final = None
+    """Check every snapshot against the receipts since the prior boundary.
+
+    Two forward-only readers and one stock snapshot bound audit memory,
+    regardless of how many harvests occurred over a long run.
+    """
+    source = iter(harvests(folder, prefix, start, end))
+    work = iter(conversions(folder, prefix, start, end))
+    harvest = next(source, None)
+    conversion = next(work, None)
+    produced = previous["produced_total"]
+    converted = previous["converted_total"]
+    final = None
     last_tick = None
     for row in rows(folder / f"{prefix}.materials.csv", ("tick", *FIELDS)):
         tick = uint(row["tick"], "material tick", U64)
@@ -28,45 +78,24 @@ def boundary(folder, prefix, start, end, previous):
         validate(state)
         if not start <= tick <= end or (last_tick is not None and tick <= last_tick):
             raise ValueError("Invalid material snapshot chronology")
-        if first is None:
+        if final is None:
             if tick != start or state != previous:
                 raise ValueError("Missing material origin")
-            first = state
         elif any(state[k] < final[k] for k in FIELDS[4:]):
             raise ValueError("Material lifetime counter regressed")
+        while harvest is not None and harvest[0] <= tick:
+            produced += harvest[1]
+            harvest = next(source, None)
+        while conversion is not None and conversion[0] <= tick:
+            converted += 1
+            if conversion[1] != converted:
+                raise ValueError("Missing material conversion receipt")
+            conversion = next(work, None)
+        if produced != state["produced_total"]:
+            raise ValueError("Material yield does not reconcile with actual harvests")
+        if converted != state["converted_total"]:
+            raise ValueError("Processing work does not reconcile with material stock")
         final, last_tick = state, tick
-    if first is None or last_tick != end:
-        raise ValueError("Missing material final boundary")
-    produced = 0
-    for row in rows(folder / f"{prefix}.animal-harvests.csv",
-                    ("tick", "species", "source", "actor_id", "animals_before", "animals_after")):
-        tick = uint(row["tick"], "harvest tick", U64)
-        species = uint(row["species"], "harvest species", 4)
-        kind = row["source"]
-        if (kind not in ("wild", "managed") or
-                not (start <= tick < end if kind == "wild" else start < tick <= end) or
-                uint(row["actor_id"], "harvest actor", U64) == 0 or
-                uint(row["animals_before"], "before") != uint(row["animals_after"], "after")+1):
-            raise ValueError("Invalid material source harvest")
-        produced += YIELD[species]
-    if produced != final["produced_total"]-first["produced_total"]:
-        raise ValueError("Material yield does not reconcile with actual harvests")
-    converted = first["converted_total"]
-    last_work = start
-    for row in rows(folder / f"{prefix}.material-work.csv",
-                    ("tick", "actor_id", "community_id", "tile", "water_before", "water_after",
-                     "stone_before", "stone_after", "converted_total")):
-        tick = uint(row["tick"], "processing tick", U64)
-        if (not last_work < tick <= end or uint(row["actor_id"], "actor", U64) < 3 or
-                not uint(row["community_id"], "community", U64) or
-                uint(row["tile"], "tile", 5999) >= 6000 or
-                any(uint(row[k+"_before"], k, 65535) != uint(row[k+"_after"], k, 65535)+1
-                    for k in ("water", "stone"))):
-            raise ValueError("Invalid paid material processing")
-        converted += 1
-        if uint(row["converted_total"], "conversion", U64) != converted:
-            raise ValueError("Missing material conversion receipt")
-        last_work = tick
-    if converted != final["converted_total"]:
-        raise ValueError("Processing work does not reconcile with material stock")
+    if final is None or last_tick != end or harvest is not None or conversion is not None:
+        raise ValueError("Missing material final boundary or unconsumed receipts")
     return final
