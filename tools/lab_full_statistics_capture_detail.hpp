@@ -99,6 +99,12 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
             m.effect==E::neutral?"neutral":row.world_event_evaluated?"mapped_rate":"scheduled_rate";
         row.world_event_category=spectrum_band_name(proposal.band);
         row.world_event_enabled=m.effect!=E::reserved;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(spectrum_impact::admitted(proposal)){
+            row.world_event_enabled=true;
+            row.world_event_outcome=row.world_event_evaluated?"mapped_stock":"scheduled_stock";
+        }
+#endif
 #else
         const auto& selected=annual_world::selected(event.roll);
         const auto& effective=annual_world::effective(event.roll);

@@ -51,11 +51,13 @@ def proposal(seed, year, ticks):
                 severity=severity, family=family, band=band)
 
 
-def verify_event(row, expected, definition, ticks):
+def verify_event(row, expected, definition, ticks, physical=False):
     for key, value in expected.items():
         if row[key] != str(value):
             raise ValueError(f"spectrum draw mismatch: {key}")
     status = STATUSES[definition["proposal_status"]]
+    if physical and expected["family"] == 1 and expected["severity"] == 1:
+        status = "mapped_stock"
     duration = int(definition["candidate_duration_years"])
     if (definition["band"] != expected["band"] or row["title"] != definition["title"]
             or row["status"] != status or row["effect_policy_version"] != "2"
@@ -63,7 +65,7 @@ def verify_event(row, expected, definition, ticks):
             or int(row["expires_tick"]) != (expected["tick"] + ticks * duration if duration else 0)
             or any(row[k] != definition[k] for k in RATE_FIELDS)):
         raise ValueError("event does not match versioned catalog")
-    if status in ("neutral", "reserved_no_effect"):
+    if status in ("neutral", "reserved_no_effect", "mapped_stock"):
         if duration or any(int(row[k]) != 100 for k in RATE_FIELDS):
             raise ValueError("neutral or reserved event has physical modifier")
     elif duration != 1 or not any(int(row[k]) != 100 for k in RATE_FIELDS):
@@ -74,6 +76,13 @@ def verify_event(row, expected, definition, ticks):
 def run(root, through):
     info = meta(root / "run.meta")
     ticks, seed = int(info["ticks_per_year"]), int(info["accepted_seed"])
+    impact_version = info.get("spectrum_impact_version")
+    if impact_version not in (None, "1"):
+        raise ValueError("Unsupported physical impact policy")
+    physical = impact_version == "1"
+    width, height = int(info.get("map_width", "100")), int(info.get("map_height", "60"))
+    impacts = 0
+    stock_loss = Counter()
     if ticks != 43200 or through <= 0 or through % ticks or not int(info["mechanic_bits"]) & (1 << 13):
         raise ValueError("expected completed-year spectrum profile")
     with (root / "event_catalog.csv").open(newline="", encoding="utf-8") as stream:
@@ -103,21 +112,48 @@ def run(root, through):
     for start, end, path in sorted(segments):
         if start != previous or not start < end <= through:
             raise ValueError("noncontiguous spectrum history")
+        expected_impacts = {}
         with (path / f"seed-{info['requested_seed']}.world-events.csv").open(
                 newline="", encoding="utf-8") as stream:
             for row in csv.DictReader(stream):
                 expected = proposal(seed, year, ticks)
                 if not start < expected["tick"] <= end:
                     raise ValueError("spectrum event outside committed segment")
-                statuses[verify_event(row, expected, catalog[expected["face"]], ticks)] += 1
+                status = verify_event(row, expected, catalog[expected["face"]], ticks, physical)
+                statuses[status] += 1
+                if status == "mapped_stock":
+                    expected_impacts[expected["tick"]] = bounded(
+                        seed, 0x53504543494d5043, year, width*height)
                 bands[expected["band"]] += 1
                 year += 1
+        if physical:
+            # Exactly one physical transaction per admitted event, including
+            # zero-stock footprints. Face 1000 may not produce legacy iron.
+            with (path / f"seed-{info['requested_seed']}.falls.csv").open(
+                    newline="", encoding="utf-8") as stream:
+                for row in csv.DictReader(stream):
+                    at = int(row["tick"])
+                    tile = expected_impacts.pop(at, None)
+                    if (tile is None or row["kind"] != "3" or
+                            (int(row["x"]), int(row["y"])) != (tile % width, tile // width) or
+                            int(row["meteoritic_iron_delivered"])):
+                        raise ValueError("Unscheduled physical impact or legacy reward")
+                    for field in ("food_lost", "wood_lost"):
+                        n = int(row[field])
+                        if not 0 <= n <= 13*32767:
+                            raise ValueError("Impact loss outside bounded footprint")
+                        stock_loss[field] += n
+                    impacts += 1
+            if expected_impacts:
+                raise ValueError("Missing admitted physical impact")
         previous = end
     if previous != through or year - 1 != through // ticks:
         raise ValueError("missing or duplicate annual events")
     return {"checkpoint_tick": through, "events": year - 1,
             "statuses": dict(statuses), "bands": dict(bands),
-            "scope": "seeded_chronology_and_catalog_semantics_not_physical_effects"}
+            "scope": ("seeded_chronology_and_bounded_stock_receipts" if physical
+                      else "seeded_chronology_and_catalog_semantics_not_physical_effects"),
+            **({"physical_impacts": impacts, "stock_losses": dict(stock_loss)} if physical else {})}
 
 
 if __name__ == "__main__":

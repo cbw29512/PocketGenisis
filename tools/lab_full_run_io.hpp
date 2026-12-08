@@ -121,7 +121,8 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        "disease_roll_evidence_version=4\n";
     out<<"pollution_exposure_version="<<pollution_exposure::version<<"\n"
        <<"pollution_ledger_evidence_version="<<pollution::evidence_version<<"\n"
-       <<"disease_episode_version="<<disease_episode_version<<"\n";
+       <<"disease_episode_version="<<disease_episode_version<<"\n"
+       <<"spectrum_impact_version="<<spectrum_impact::version<<"\n";
 #else
        "disease_roll_evidence_version=3\n";
 #endif
@@ -354,6 +355,7 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
        4||field(m,"pollution_exposure_version")!=pollution_exposure::version||
        field(m,"pollution_ledger_evidence_version")!=pollution::evidence_version||
        field(m,"disease_episode_version")!=disease_episode_version||
+       field(m,"spectrum_impact_version")!=spectrum_impact::version||
 #else
        3||
 #endif

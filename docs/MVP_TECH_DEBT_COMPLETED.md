@@ -130,6 +130,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D07.d-episode-continuity | D07/D10 | Stable two-strain fictional registry; independent bounded infection, recovery, immunity expiry and fatality replay tied to actual recovery draws and persisted Pixel counters at segment boundaries. No new epidemiological coefficients. Exact-head qualification pending | This revision; qualification pending |
 
+| D08.a-local-impact | D08 | Existing local stock impact bound to actual seeded asteroid threat, Eden filtered in shared transaction, once-only evaluation and conserved food/wood debits, no legacy iron delivery. Chronicle and offline identity/receipt audit distinguish mapped stock from reserved proposals; exact-head qualification pending | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

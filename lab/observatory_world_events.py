@@ -61,12 +61,14 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
             version = uint(row["effect_policy_version"], "effect policy version")
             status = row["status"]
             if (row["band"] != band(face) or bool(conditional) != (face <= 10 or face == 1000)
-                    or status not in ("reserved_no_effect", "neutral", "mapped_rate")
+                    or status not in ("reserved_no_effect", "neutral", "mapped_rate", "mapped_stock")
                     or not version or not family
                     or (face <= 10 and (severity != (3 if conditional <= 10 else
                                                       2 if conditional <= 100 else 1)
-                                        or status != "reserved_no_effect"))
-                    or (face > 10 and severity != 0)):
+                                        or status not in (("reserved_no_effect", "mapped_stock")
+                                                          if face == 1 and severity == 1 and family == 1
+                                                          else ("reserved_no_effect",))))
+                    or (face > 10 and (severity != 0 or status == "mapped_stock"))):
                 raise ValueError("Invalid spectrum event")
             details = {"title": row["title"], "selected_candidate": None,
                        "effective_event": None, "enabled": None, "status": status,

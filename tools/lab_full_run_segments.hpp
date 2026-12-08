@@ -48,7 +48,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         // A rewritten manifest cannot make a missing authoritative producer
         // look like an empty event history. Each file must include its header.
         const auto prefix="seed-"+std::to_string(seed);
-        for(const auto* suffix:{".world-events.csv",".career-positions.csv",".career-support.csv",
+        for(const auto* suffix:{".world-events.csv",".falls.csv",".career-positions.csv",".career-support.csv",
                 ".farm-work.csv",".livestock-work.csv",".enclosure-stocks.csv",".food-work.csv",".food-stocks.csv",".food-withdrawals.csv",
                 ".technology-tool-work.csv",".buildings.csv",".building-samples.csv",".building-counts.csv",
                 ".pixels.csv",".disease-rolls.csv",".pollution.csv",".services.csv",".food-council.csv",".polity-membership.csv",

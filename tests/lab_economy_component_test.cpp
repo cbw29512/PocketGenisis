@@ -181,6 +181,33 @@ static void check_polluted_drink_exposure(){
     }
     check(!pollution_exposure::present(*w),"transient exposure cannot leak across ticks");
 }
+static void check_spectrum_stock_impact(){
+    auto w=std::make_unique<World>();
+    auto state=std::make_unique<exceptional::State>();
+    event_spectrum::Proposal p{};
+    for(std::uint64_t seed=1;seed<100000;++seed){
+        p=event_spectrum::schedule(seed,1);
+        if(spectrum_impact::admitted(p)){w->seed=seed;break;}
+    }
+    check(w->seed&&spectrum_impact::admitted(p),"seeded asteroid threat fixture");
+    w->tick=p.tick;
+    const auto tile=spectrum_impact::center(w->seed,1);
+    founder_policy::Sanctuary sanctuary{};
+    sanctuary.x=tile%width;sanctuary.y=tile/width;sanctuary.columns=1;sanctuary.rows=1;
+    for(auto& t:w->tiles){t.food=100;t.wood=80;}
+    unsigned eligible=0;
+    impact_stock::each({tile,2,50},[&](std::size_t i) noexcept{eligible+=i!=tile;});
+    exceptional::Event e{};
+    check(exceptional::advance(*w,*state,e,&sanctuary)&&
+          e.kind==exceptional::Kind::spectrum_stock_impact&&state->events==1&&
+          e.food_lost==50*eligible&&e.wood_lost==40*eligible&&!e.delivered&&
+          w->tiles[tile].food==100&&w->tiles[tile].wood==80&&
+          exceptional::valid_for_seed(*state,w->seed,w->tick),
+          "actual impact conserves stock and excludes Eden");
+    const auto food=state->food_lost;
+    check(exceptional::advance(*w,*state,e,&sanctuary)&&e.kind==exceptional::Kind::none&&
+          state->events==1&&state->food_lost==food,"impact executes once");
+}
 static void check_off_pulse_exposure(){
     auto w=std::make_unique<World>();
     auto waste=std::make_unique<pollution::Ledger>();
@@ -374,6 +401,7 @@ int main(){
         check_council_jurisdiction();
         check_polluted_drink_exposure();
         check_off_pulse_exposure();
+        check_spectrum_stock_impact();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";
         return 0;

@@ -473,7 +473,11 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
         }
         phase_profile::mark(phase_profile::Phase::finalization);
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
-        if(!exceptional::advance(s.world,s.falls,sim.observation_.fall)){
+        if(!exceptional::advance(s.world,s.falls,sim.observation_.fall
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                ,&s.garden.sanctuary
+#endif
+                )){
             sim.ready_=false;return false;
         }
 #endif
