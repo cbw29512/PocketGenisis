@@ -13,6 +13,7 @@
 #include "lab_manure_work_evidence.hpp"
 #include "lab_cordage_evidence.hpp"
 #include "lab_clothing_evidence.hpp"
+#include "lab_material_handoff_evidence.hpp"
 #endif
 #endif
 #include "../storage/lab_full_history_index.hpp"
@@ -49,6 +50,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     ManureWorkEvidence manure_work(prefix);
     CordageEvidence cordage_work(prefix,sim.state().wild.raw_hides.bindings);
     ClothingEvidence clothing_work(prefix,sim.state().wild.raw_hides);
+    MaterialHandoffEvidence material_handoffs(prefix);
 #endif
 #endif
     std::ostringstream catalog,gaps;write_event_catalog(catalog);write_accounting_gaps(gaps);
@@ -74,6 +76,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         materials::snapshot(material_csv,state.wild.raw_hides,state.world.tick);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         cordage_work.snapshot(state.wild.raw_hides.bindings,state.world.tick);
+        material_handoffs.snapshot(state.wild.raw_hides,state.world.tick);
 #endif
         material_csv.flush();
 #endif
@@ -113,6 +116,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         manure_work.drain(sim.state().world.tick);
         cordage_work.drain(sim.state().wild.raw_hides.bindings,sim.state().world.tick);
         clothing_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
+        material_handoffs.drain(sim.state().world.tick);
 #endif
         timing.evidence();const auto& state=sim.state();
         for(unsigned i=0;i<construction::store_count;++i)
@@ -143,7 +147,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    material_work.flush();manure_work.flush();cordage_work.flush();clothing_work.flush();
+    material_work.flush();manure_work.flush();cordage_work.flush();clothing_work.flush();material_handoffs.flush();
 #endif
     timing.report(std::cerr,requested_seed,sim.state().world.tick);
     phases.report(std::cerr,requested_seed,sim.state().world.tick);

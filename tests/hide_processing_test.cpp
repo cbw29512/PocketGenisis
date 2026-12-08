@@ -2,6 +2,7 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../core/integrated_world.hpp"
 #include "../core/material_work_claims.hpp"
+#include "../core/material_handoff.hpp"
 #endif
 #include "../core/hide_processing.hpp"
 #include <iostream>
@@ -30,6 +31,11 @@ int main(){
                   !claims.add(1,99),"physical stock and exclusive reservation conservation");
             hides::Store raw{};
             for(unsigned i=0;i<65;++i)hides::record(raw,i,wildlife::rabbit,1);
+            check(material_handoff::move_one(stock.prepared,stock.prepared_count,65,66)&&
+                  !material_handoff::units(stock.prepared,stock.prepared_count,65)&&
+                  material_handoff::units(stock.prepared,stock.prepared_count,66)==1&&
+                  !material_handoff::move_one(stock.prepared,stock.prepared_count,66,68)&&
+                  hides::valid(stock,65),"adjacent conserved handoff, remote transfer rejected");
             check(raw.count==65&&!raw.discarded&&hides::valid(raw,1),
                   "raw lot capacity beyond legacy global cap");
         }

@@ -15,6 +15,7 @@ from audit_economic_work import ROLES
 from audit_manure_work import receipts as manure_receipts, death_drops, cargo_slots
 from audit_cordage_work import receipts as cordage_receipts
 from audit_clothing_work import receipts as garment_receipts
+from audit_material_handoffs import handoffs
 from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 
@@ -108,6 +109,11 @@ def paid_work_rows(info, folder, prefix):
         raise ValueError("Unsupported clothing work policy")
     if clothing:
         sources.append((tick, actor, 10) for tick, actor, *_ in garment_receipts(folder, prefix, clothing, multiple))
+    handoff_version = info.get("material_handoff_version")
+    if handoff_version not in (None, "1") or (handoff_version and (not multiple or clothing != "2" or 10 not in roles)):
+        raise ValueError("Unsupported material handoff policy")
+    if handoff_version:
+        sources.append((tick, actor, 10) for tick, actor, *_ in handoffs(folder, prefix))
     merged = heapq.merge(*sources, key=lambda row: row[0])
     if info.get("work_accident_version") != "3":
         return merged

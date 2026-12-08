@@ -19,6 +19,7 @@ from audit_cordage_work import FIELDS as CORDAGE_FIELDS, boundary as cordage_bou
 from audit_food_sites import FoodSites, SITE_FIELDS
 from audit_food_stocks import FoodStockAudit
 from audit_construction_tools import ConstructionToolAudit
+from audit_material_handoffs import MaterialLocations
 
 LOG = logging.getLogger(__name__)
 METRICS = ("crop_harvests", "crop_units", "livestock_meat",
@@ -170,6 +171,10 @@ def audit(root, through):
     if material_version not in (None, "1", "2", "3"):
         raise ValueError("Unsupported material work policy")
     raw_slots, location_slots = capacities(info)
+    handoff_version = info.get("material_handoff_version")
+    if handoff_version not in (None, "1") or (handoff_version and info.get("clothing_work_version") != "2"):
+        raise ValueError("Unsupported material handoff evidence")
+    locations = MaterialLocations() if handoff_version else None
     material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
     manure_paid = info.get("manure_paid_work_version")
     if (manure_paid not in (None, "1", "2") or
@@ -201,6 +206,8 @@ def audit(root, through):
     tools = ConstructionToolAudit() if tool_version else None
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
+        if locations:
+            locations.segment(folder, prefix, start, end)
         if tools:
             tools.segment(folder, prefix, start, end)
         if food_sites:
@@ -297,6 +304,7 @@ def audit(root, through):
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),
                 reconciled_engine_totals=previous,
+                **({"material_handoffs": locations.transfers} if locations else {}),
                 **({"construction_tools": dict(tools.totals)} if tools else {}),
                 **({"food_council": council_previous} if council_version else {}),
                 **({"food_barter": barter_previous} if barter_version else {}),

@@ -5,6 +5,7 @@
 #include "hide_work_runtime.hpp"
 #include "cordage_runtime.hpp"
 #include "clothing_runtime.hpp"
+#include "material_handoff.hpp"
 #include "material_work_claims.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -55,7 +56,7 @@ struct Work : multi_field::Work {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // The pen and its four cardinal supply/capture tiles are real work sites.
     mutable material_work::LocalClaims<5> herd_workers{};
-    mutable material_work::Claims material_workers{},cordage_workers{},clothing_workers{};
+    mutable material_work::Claims material_workers{},cordage_workers{},clothing_workers{},handoff_workers{};
     // Each deposit uses one actual vacant portion slot. One additional
     // candidate allows the incumbent to join after earlier helper claims.
     struct StoreClaims {
@@ -197,6 +198,9 @@ struct Work : multi_field::Work {
         if(clothing_workers.room(tile)&&
            clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_requests,worker,recipient)&&
            clothing_workers.add(tile,worker,recipient))return true;
+        if(handoff_workers.room(tile)&&clothing::runtime::eligible(w,research,c,sanctuary)&&
+           material_handoff::plan(wild.raw_hides,w,c,sanctuary).kind!=material_handoff::Kind::none&&
+           handoff_workers.add(tile,c.id))return true;
         worker=0;
         if(material_workers.room(tile)&&
            hides::runtime::reserve_or_seek(wild.raw_hides,w,research,c,sanctuary,worker)){
@@ -329,7 +333,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     for(const auto& claims:policy.store_workers)
         for(unsigned i=0;i<claims.count;++i)projects.reserve(w,claims.actors[i]);
     for(unsigned i=0;i<policy.herd_workers.count;++i)projects.reserve(w,policy.herd_workers.entries[i].actor);
-    for(const auto* claims:{&policy.material_workers,&policy.cordage_workers,&policy.clothing_workers})
+    for(const auto* claims:{&policy.material_workers,&policy.cordage_workers,&policy.clothing_workers,&policy.handoff_workers})
         for(unsigned i=0;i<claims->count;++i)projects.reserve(w,claims->entries[i].actor);
 #ifdef PG_MANURE_PROBE
     for(unsigned i=0;i<policy.soil_count;++i)projects.reserve(w,policy.soil_workers[i].actor);
@@ -383,7 +387,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             // Do not steal another worker's already reserved action.
             if(policy.herd_workers.contains(worker.id)||policy.material_workers.contains(worker.id)||
-               policy.clothing_workers.contains(worker.id)||policy.cordage_workers.contains(worker.id)
+               policy.clothing_workers.contains(worker.id)||policy.cordage_workers.contains(worker.id)||
+               policy.handoff_workers.contains(worker.id)
 #ifdef PG_MANURE_PROBE
                ||policy.soil_reserved(worker.id)
 #endif
@@ -608,6 +613,12 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         const auto slot=live_slot(w,claim.actor);
         if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
             (void)cordage::runtime::commit(wild,w,research,w.descendants[slot-2],sanctuary);
+    }
+    for(unsigned i=0;i<policy.handoff_workers.count&&work_accident::available();++i){
+        const auto& claim=policy.handoff_workers.entries[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
+            (void)material_handoff::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
     }
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
