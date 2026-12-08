@@ -77,9 +77,10 @@ struct Event {EventKind kind{};std::uint8_t type{};std::uint16_t tile{};std::uin
 struct State {
     std::array<Site,site_count> sites{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    // Transient last-tick event batch. One transition per site; only one
-    // new admission per tick preserves started_tick as the building ID.
-    std::array<Event,site_count> events{};
+    // Transient last-tick event batch. A newly admitted project may also
+    // lose its builder later that tick. Preserve both real transitions.
+    // One new admission per tick preserves started_tick as building ID.
+    std::array<Event,site_count+1> events{};
     unsigned event_count{};
 #endif
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
@@ -281,7 +282,7 @@ inline bool can_start(const World& w,const discovery::State& research,const Stat
 inline unsigned completed(const State& s) noexcept {
     unsigned total=0;for(const auto& site:s.sites) total+=site.stage==Stage::complete;return total;
 }
-inline Event progress(World& w,const discovery::State& research,State& s,unsigned k) noexcept {
+inline Event progress(World& w,[[maybe_unused]] const discovery::State& research,State& s,unsigned k) noexcept {
     if(!w.tick||k>=site_count||s.sites[k].stage!=Stage::building)return {};
         auto& site=s.sites[k];
 #ifdef PG_D1000_RESEARCH_PROBE
@@ -429,6 +430,24 @@ inline Event advance(World& w,const discovery::State& research,State& s) noexcep
     return admit_next(w,research,s);
 #endif
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Called after all mortality and before checkpoint/observer capture.
+// Paid materials and accumulated work stay with the abandoned building.
+// A future qualified builder can resume using the existing cooldown.
+inline bool reconcile_builders(const World& w,State& s) noexcept {
+    if(s.event_count>s.events.size())return false;
+    for(unsigned i=0;i<site_count;++i){
+        auto& site=s.sites[i];
+        if(site.stage!=Stage::building)continue;
+        if(site.builder<3)return false;
+        if(const auto* worker=live_citizen(w,site.builder);worker&&worker->health)continue;
+        if(!w.tick||site.last_work>w.tick||s.event_count>=s.events.size())return false;
+        site.stage=Stage::abandoned;site.finished=w.tick;site.builder=0;
+        s.events[s.event_count++]={EventKind::abandoned,static_cast<std::uint8_t>(kind_at(i)),site.tile,0};
+    }
+    return true;
+}
+#endif
 inline void discard_pending(State& s) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
     s.pending_builder=0;s.pending_slot=0xFFFF;

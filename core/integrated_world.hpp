@@ -495,7 +495,8 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     if(!injury::runtime::finish(s.wounds,s.world)){sim.ready_=false;return false;}
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!manure::reconcile_carrier(s.world,s.animals.organic)||
+    if(!construction::reconcile_builders(s.world,s.sites)||
+       !manure::reconcile_carrier(s.world,s.animals.organic)||
        !food_council::reconcile(s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)){
         sim.ready_=false;return false;
     }

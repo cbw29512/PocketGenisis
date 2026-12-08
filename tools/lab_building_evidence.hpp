@@ -4,6 +4,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace genesis::lab {
 class BuildingEvidence {
@@ -15,12 +16,23 @@ class BuildingEvidence {
         const auto kind=construction::kind_at(slot);
         const auto& blueprint=construction::blueprints[kind];
         const auto x=unsigned(site.tile%width),y=unsigned(site.tile/width);
+        auto stage=site.stage;
+        auto finished=site.finished;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // A new/resumed project may lose its builder in the late hazard
+        // phase. No progress occurs on admission; work and identity are
+        // unchanged. Emit the actual earlier stage, not the terminal stage.
+        const std::string_view action(event);
+        if((action=="started"||action=="resumed")&&site.stage==construction::Stage::abandoned&&site.finished==event_tick){
+            stage=construction::Stage::building;finished=0;
+        }
+#endif
         events_<<event_tick<<','<<event<<','<<site.started<<','<<blueprint.name<<','
                <<slot<<','<<site.tile<<','<<x<<','<<y<<','<<site.started<<','
-               <<site.finished<<',';
+               <<finished<<',';
         if(builder)events_<<builder;
         events_<<','<<unsigned(site.work)<<','<<blueprint.work<<','
-               <<building_stage_name(site.stage)<<',';
+               <<building_stage_name(stage)<<',';
 #ifdef PG_SHELTER_CONDITION_PROBE
         if(kind==construction::hut&&infrastructure::matches(s.shelter_conditions[slot],site))
             events_<<s.shelter_conditions[slot].remaining;

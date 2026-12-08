@@ -30,7 +30,8 @@ The source changes below are present by ancestry on PR #179 at `961509268f50d0f7
 | D01.g | D01 | Remove unified global project/economy veto; reserve actual worker actions and exclude same-tick project participants from other work | 57c8ca4; unified syntax and golden horizon passed |
 
 | D01.h | D01 | Multiple actual food-deposit workers bounded by remaining reserve demand, with incumbent/experienced applicant priority and sequential stock/lot rechecks | a71b87c; unified syntax and golden horizon passed |
-| D01.i | D01 | Multiple independently advancing construction sites, unique builder/plot ownership, persisted invariant and batched building/tool evidence; one new admission per tick preserves historical IDs | This revision; exact-head qualification pending |
+| D01.i | D01 | Multiple independently advancing construction sites, unique builder/plot ownership, persisted invariant and batched building/tool evidence; one new admission per tick preserves historical IDs | 294f7d3; unified syntax passed, legacy compile failed (unused research parameter); repaired in current revision, qualification pending |
+| D01.j | D01 | Preserve abandoned building materials/work and release deceased builders before checkpoints; preserve both admission and late abandonment events; restore legacy compile compatibility | This revision; exact-head qualification pending |
 
 The source links identify completed coding increments, not a claim that the entire parent debt item is resolved. Qualification failures reopen the affected slice and its parent. New owners should append specific completed obligations and remove them from the active register in the same commit.
 

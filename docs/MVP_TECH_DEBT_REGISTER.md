@@ -40,7 +40,7 @@ D01 is the first systemic engine priority; D02 production/ownership can be advan
 
 ## Next action
 
-D01 shared labor and scheduling: complete remaining material/herd/fertilizer reservation ownership and per-project capacity; audit remaining evidence consumers. Physical reserve and lot capacity remain authoritative; the single active construction project veto is removed. Audit late builder mortality, complete tool receipt consumer migration and qualify multiple active sites. Existing per-actor paid-time admission remains authoritative. The queue above contains remaining obligations only; retired slices and their outstanding qualification checks are recorded separately.
+D01 shared labor and scheduling: complete remaining material/herd/fertilizer reservation ownership and per-project capacity; audit remaining evidence consumers. Physical reserve and lot capacity remain authoritative; the single active construction project veto is removed. Complete tool receipt consumer migration and qualify multiple active sites. The exact-head legacy compile failure from 294f7d3 is addressed; builder death now releases the project before checkpointing, including same-tick admission/abandonment. Verify both repairs in CI before considering D01.i qualified. Existing per-actor paid-time admission remains authoritative. The queue above contains remaining obligations only; retired slices and their outstanding qualification checks are recorded separately.
 
 ## Freeze conditions
 
