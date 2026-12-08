@@ -2,9 +2,11 @@
 import csv
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from observatory_pixel_segments import query
+from audit_personality_prefix import meta
 
 
 class SegmentedPixelTest(unittest.TestCase):
@@ -42,6 +44,15 @@ class SegmentedPixelTest(unittest.TestCase):
             writer = csv.writer(stream)
             writer.writerow(header)
             writer.writerows(records)
+        manifest = path.parent / "segment.meta"
+        data = {k: v for k, v in meta(manifest).items() if not k.startswith("file_")}
+        files = sorted(path.parent.glob("*.csv"))
+        data["file_count"] = len(files)
+        for index, item in enumerate(files):
+            payload = item.read_bytes()
+            data.update({f"file_{index}_name": item.name, f"file_{index}_bytes": len(payload),
+                         f"file_{index}_crc32": zlib.crc32(payload)})
+        self.metadata(manifest, data)
 
     def people(self, folder, records):
         self.write(folder / "seed-1.pixels.csv",
@@ -67,6 +78,29 @@ class SegmentedPixelTest(unittest.TestCase):
         self.assertIsNone(absent["matched_rows"])
         self.assertEqual(absent["coverage"], "unavailable")
 
+    def test_manufacturing_and_recovery_evidence_roles(self):
+        fixtures = {
+            "material-work": ("actor_id",),
+            "material-handoffs": ("actor_id", "recipient_id"),
+            "material-tools": ("actor_id",),
+            "clothing-work": ("actor_id", "recipient_id"),
+            "cordage-work": ("actor_id",),
+            "manure-work": ("actor_id",),
+            "manure-drops": ("actor_id",),
+            "recovery": ("pixel_id", "provider_id"),
+        }
+        for table, roles in fixtures.items():
+            with self.subTest(table=table):
+                self.write(self.first / f"seed-1.{table}.csv", ("tick", *roles),
+                           [(80, 3, *([4] if len(roles) == 2 else [])),
+                            (81, *([4, 3] if len(roles) == 2 else [4])),
+                            (82, 4, *([0] if len(roles) == 2 else []))])
+                result = query(self.root, 200, 3, table)
+                self.assertEqual(result["coverage"], "partial")
+                self.assertEqual(result["segments_missing"], 1)
+                self.assertEqual([r["matched_as"] for r in result["records"]],
+                                 [[role] for role in roles])
+
     def test_invalid_history(self):
         with self.assertRaises(LookupError):
             query(self.root, 200, 99)
@@ -75,6 +109,58 @@ class SegmentedPixelTest(unittest.TestCase):
         self.people(self.second, [(170, "death", 3, 5, 2, 0),
                                   (180, "sample", 3, 5, 0, 10)])
         with self.assertRaises(ValueError):
+            query(self.root, 200, 3)
+
+    def hazard_profile(self, key=None, version="1"):
+        for file in (self.root / "run.meta",
+                     self.first / "segment.meta", self.second / "segment.meta"):
+            data = meta(file)
+            if key:
+                data[key] = version
+            self.metadata(file, data)
+
+    def test_supported_hazard_deaths_keep_their_exact_causes(self):
+        for flag, version, code, cause in (
+                ("predator_runtime_version", "1", 7, "wildlife"),
+                ("work_accident_version", "2", 8, "accident"),
+                ("conflict_runtime_version", "1", 9, "violence")):
+            with self.subTest(flag=flag):
+                self.hazard_profile(flag, version)
+                self.people(self.second, [(100, "sample", 3, 5, 0, 80),
+                                          (170, "death", 3, 5, code, 0)])
+                result = query(self.root, 200, 3)
+                self.assertEqual((result["death_tick"], result["death_cause"],
+                                  result["death_cause_code"]), (170, cause, code))
+
+    def test_inactive_and_unknown_hazard_causes_are_rejected(self):
+        for code in (7, 8, 9, 10, 11, 99):
+            with self.subTest(code=code):
+                self.people(self.second, [(100, "sample", 3, 5, 0, 80),
+                                          (170, "death", 3, 5, code, 0)])
+                with self.assertRaisesRegex(ValueError, "Invalid Pixel lifetime"):
+                    query(self.root, 200, 3)
+
+    def test_same_size_receipt_change_is_rejected(self):
+        path = self.first / "seed-1.research-rolls.csv"
+        path.write_bytes(path.read_bytes().replace(b"594", b"595"))
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            query(self.root, 200, 3, "research-rolls")
+
+    def test_missing_declared_table_is_not_reported_as_unavailable(self):
+        (self.first / "seed-1.research-rolls.csv").unlink()
+        with self.assertRaisesRegex(ValueError, "missing"):
+            query(self.root, 200, 3, "research-rolls")
+
+    def test_unlisted_selected_table_is_not_read(self):
+        (self.first / "seed-1.manure-drops.csv").write_text("tick,actor_id\n12,3\n")
+        with self.assertRaisesRegex(ValueError, "unlisted"):
+            query(self.root, 200, 3, "manure-drops")
+
+    def test_missing_manifest_is_rejected(self):
+        manifest = self.first / "segment.meta"
+        self.metadata(manifest, {k: v for k, v in meta(manifest).items()
+                                 if not k.startswith("file_")})
+        with self.assertRaisesRegex(ValueError, "manifest"):
             query(self.root, 200, 3)
 
     def test_uncommitted_future_excluded(self):
