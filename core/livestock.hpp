@@ -1,4 +1,7 @@
 #pragma once
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "land_movement.hpp"
+#endif
 #if defined(PG_WORLD_EVENT_SPECTRUM_PROBE) && !defined(PG_ANNUAL_WORLD_EVENT_PROBE)
 #error "Spectrum fixture requires annual world rate contract"
 #endif
@@ -77,6 +80,13 @@ inline Choice choose(const World& w,const discovery::State& knowledge,const cons
     const auto pen=sites.sites[construction::enclosure].tile;
     const auto tile=construction::location(c);
     if(tile>=w.tiles.size()) return {};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Source and destination must be accessible, with no Eden transfers.
+    if(!land_walkable(w,c.x,c.y)||!land_walkable(w,pen%width,pen/width)||
+       (w.movement_sanctuary&&(founder_policy::contains(*w.movement_sanctuary,c.x,c.y)||
+          founder_policy::contains(*w.movement_sanctuary,pen%width,pen/width)))||
+       discovery::is_researcher(knowledge,c.id)||is_ill(c))return {};
+#endif
     // Capture is a local transfer from an adjacent wild tile; no magic spawning.
     if(!wild.developed[tile]&&construction::channel_adjacent(tile,pen))
         for(unsigned i=0;i<species.size();++i)

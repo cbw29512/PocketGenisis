@@ -32,7 +32,8 @@ The source changes below are present by ancestry on PR #179 at `961509268f50d0f7
 | D01.h | D01 | Multiple actual food-deposit workers bounded by remaining reserve demand, with incumbent/experienced applicant priority and sequential stock/lot rechecks | a71b87c; unified syntax and golden horizon passed |
 | D01.i | D01 | Multiple independently advancing construction sites, unique builder/plot ownership, persisted invariant and batched building/tool evidence; one new admission per tick preserves historical IDs | 294f7d3; unified syntax passed, legacy compile failed (unused research parameter); repaired in current revision, qualification pending |
 | D01.j | D01 | Preserve abandoned building materials/work and release deceased builders before checkpoints; preserve both admission and late abandonment events; restore legacy compile compatibility | cc8192d; unified syntax and golden horizon passed; legacy workflows recovered |
-| D01.k | D01 | Independent material sites, bounded multiple hide/cordage/garment receipts, versioned batch replay and correction of family receipt unpacking | This revision; exact-head qualification pending |
+| D01.k | D01 | Independent material sites, bounded multiple hide/cordage/garment receipts, versioned batch replay and correction of family receipt unpacking | 01763f0; ten workflows passed, consolidated qualification running at inspection |
+| D01.l | D01 | Independent livestock source-tile labor reservations, sequential herd/stock rechecks, shared paid-work accounting and accessible source/destination enforcement | This revision; exact-head qualification pending |
 
 The source links identify completed coding increments, not a claim that the entire parent debt item is resolved. Qualification failures reopen the affected slice and its parent. New owners should append specific completed obligations and remove them from the active register in the same commit.
 

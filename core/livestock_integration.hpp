@@ -53,6 +53,8 @@ struct Work : multi_field::Work {
     const State& animals;
     mutable std::uint64_t handler{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // The pen and its four cardinal supply/capture tiles are real work sites.
+    mutable material_work::LocalClaims<5> herd_workers{};
     mutable material_work::Claims material_workers{},cordage_workers{},clothing_workers{};
     // Each deposit uses one actual vacant portion slot. One additional
     // candidate allows the incumbent to join after earlier helper claims.
@@ -138,16 +140,22 @@ struct Work : multi_field::Work {
 #ifndef PG_LAB_MVP_WIRING_EXPERIMENT
         if(research_paused(w)||construction::active(sites)>=0) return false;
 #endif
-        if(!handler
-#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
-           &&!chosen
-#endif
-           ) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(herd_workers.count<herd_workers.entries.size()){
+            const auto source=construction::location(c);
+            if(herd_workers.room(source)&&choose(w,research,sites,wild,animals,c,true).task!=Task::none){
+                if(herd_workers.add(source,c.id))return true;
+            }
+            if(seek_work(w,research,sites,wild,animals,c,true))return true;
+        }
+#else
+        if(!handler&&!chosen) {
             if(choose(w,research,sites,wild,animals,c,true).task!=Task::none) {
                 handler=c.id;return true;
             }
             if(seek_work(w,research,sites,wild,animals,c,true)) return true;
         }
+#endif
 #ifdef PG_SETTLED_FOUNDER_PROBE
         if(conditions&&residences&&settled_founder::prefer_home(w,sites,*conditions,*residences,c,home))
             return true;
@@ -290,7 +298,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     for(const auto& site:sites.sites)
         if(site.stage==construction::Stage::building)projects.reserve(w,site.builder);
     for(unsigned i=0;i<policy.store_count;++i)projects.reserve(w,policy.store_workers[i]);
-    projects.reserve(w,policy.handler);
+    for(unsigned i=0;i<policy.herd_workers.count;++i)projects.reserve(w,policy.herd_workers.entries[i].actor);
     for(const auto* claims:{&policy.material_workers,&policy.cordage_workers,&policy.clothing_workers})
         for(unsigned i=0;i<claims->count;++i)projects.reserve(w,claims->entries[i].actor);
 #ifdef PG_MANURE_PROBE
@@ -339,7 +347,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             if(discovery::is_researcher(research,worker.id))return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             // Do not steal another worker's already reserved action.
-            if(worker.id==policy.handler||policy.material_workers.contains(worker.id)||
+            if(policy.herd_workers.contains(worker.id)||policy.material_workers.contains(worker.id)||
                policy.clothing_workers.contains(worker.id)||policy.cordage_workers.contains(worker.id)
 #ifdef PG_MANURE_PROBE
                ||worker.id==policy.soil_worker
@@ -477,15 +485,19 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     for(unsigned field=0;field<construction::field_count;++field)
         agriculture::recover_soil(w,sites,farms.crops[field],construction::field_slot(field));
     mark_development(w,sites,wild);
-    if(policy.handler
-#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
-       &&!busy&&!research_paused_now()&&construction::active(sites)<0&&
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(unsigned i=0;i<policy.herd_workers.count;++i){
+        const auto& claim=policy.herd_workers.entries[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot<2||slot>=live_capacity||construction::location(w.descendants[slot-2])!=claim.tile)continue;
+        auto& handler=w.descendants[slot-2];
+#else
+    if(policy.handler&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
-       !policy.chosen&&deposits==reserve.deposited
-#endif
-       )
+       !policy.chosen&&deposits==reserve.deposited)
         if(const auto slot=live_slot(w,policy.handler);slot<live_capacity) {
             auto& handler=slot<2?w.founders[slot]:w.descendants[slot-2];
+#endif
             const auto completed=
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                 discovery::is_researcher(research,handler.id)?Task::none:

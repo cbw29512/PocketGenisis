@@ -6,8 +6,8 @@ namespace genesis::material_work {
 // recheck actual inputs, expiry, capacity and paid-time eligibility.
 inline constexpr unsigned batch_version=1;
 struct Claim {std::uint64_t actor{},recipient{};unsigned tile{};};
-struct Claims {
-    std::array<Claim,hides::slots> entries{};
+template<unsigned Capacity=hides::slots> struct LocalClaims {
+    std::array<Claim,Capacity> entries{};
     unsigned count{};
     bool room(unsigned tile) const noexcept {
         if(count>=entries.size())return false;
@@ -25,4 +25,5 @@ struct Claims {
         entries[count++]={actor,recipient,tile};return true;
     }
 };
+using Claims=LocalClaims<>;
 }
