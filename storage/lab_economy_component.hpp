@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=7,rules=1;
+inline constexpr std::uint16_t version=8,rules=1;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -36,6 +36,8 @@ inline constexpr std::uint64_t rule_identity() noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     h=identity_mix(h,pollution::version);
     h=identity_mix(h,food_council::version);
+    h=identity_mix(h,food_barter::version);
+    h=identity_mix(h,food_barter::water_target);
 #endif
     h=identity_mix(h,world_admission::max_attempts);
     h=identity_mix(h,world_admission::min_biome_tiles);
@@ -84,7 +86,7 @@ template<class S> inline bool valid_fields(const World& w,const S& s,
         multi_field::valid(s.farms)&&irrigation::valid(s.water)&&
         livestock::valid(s.animals)&&
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        food_council::valid(s.farms.council,w.tick)&&
+        food_council::valid(s.farms.council,w.tick)&&food_barter::valid(s.farms.market,w.tick)&&
 #endif
         f.accepted&&f.report.valid_data&&
         f.report.accepted&&f.attempts>0&&f.attempts<=world_admission::max_attempts&&

@@ -24,6 +24,7 @@ struct State {
     workplace_responsibility::Position storekeeper{},herder{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     food_council::State council{};
+    food_barter::State market{};
 #endif
 #endif
 };

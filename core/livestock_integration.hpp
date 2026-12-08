@@ -305,8 +305,17 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             if(coordinated&&(farms.council.coordinated==UINT64_MAX||
                farms.council.last_tick>=w.tick))return false;
 #endif
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const auto offer=proposed==agriculture::Task::distribute?
+                food_barter::plan(w,research,sites,worker,construction::field_slot(field),
+                    farms.roles[field].manager,farms.storekeeper.manager,sanctuary):food_barter::Receipt{};
+#endif
             const auto action=agriculture::work(w,research,sites,farms.crops[field],worker,
-               construction::field_slot(field));
+               construction::field_slot(field)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+               ,&farms.market,offer
+#endif
+               );
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             if(coordinated&&action!=agriculture::Task::none&&
                (action!=proposed||!food_council::record(farms.council,w.tick,worker.id,field,action)))return false;

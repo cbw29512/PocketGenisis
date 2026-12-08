@@ -5,6 +5,9 @@
 #include "settlement.hpp"
 #include "population.hpp"
 #include "career_role_registry.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "food_barter.hpp"
+#endif
 #ifdef PG_D1000_RESEARCH_PROBE
 #include "technology_effects.hpp"
 #endif
@@ -170,7 +173,11 @@ inline career::registry::Role role_for_task(Task action) noexcept {
 }
 namespace detail {
 inline Task commit_work(World& w,[[maybe_unused]] const discovery::State& knowledge,
-        const construction::State& sites,State& s,[[maybe_unused]] Citizen& c,unsigned slot,Task action) noexcept {
+        const construction::State& sites,State& s,[[maybe_unused]] Citizen& c,unsigned slot,Task action
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ,food_barter::State* market=nullptr,const food_barter::Receipt& offer={}
+#endif
+        ) noexcept {
     auto& stock=w.tiles[sites.sites[slot].tile];
 #ifdef PG_LAB_FARM_WORK_EVIDENCE
     const unsigned before_food=stock.food,before_water=stock.water,before_stage=s.stage;
@@ -196,7 +203,11 @@ inline Task commit_work(World& w,[[maybe_unused]] const discovery::State& knowle
 #else
             0,
 #endif
-            c.id>=3?static_cast<unsigned>(role_for_task(action)):0u});
+            c.id>=3?static_cast<unsigned>(role_for_task(action)):0u
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ,offer
+#endif
+            });
     };
 #endif
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
@@ -212,7 +223,14 @@ inline Task commit_work(World& w,[[maybe_unused]] const discovery::State& knowle
 #endif
 #ifdef PG_LIVESTOCK_PROBE
     if(action==Task::distribute) {
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(offer.units&&(!market||s.distributed>UINT64_MAX-offer.units||
+                         s.mortal_tasks==UINT64_MAX))return Task::none;
+        const auto moved=offer.units?food_barter::exchange(w,*market,sites.sites[slot].tile,offer):
+            farm_distribution::deliver(w,sites,sites.sites[slot].tile);
+#else
         const auto moved=farm_distribution::deliver(w,sites,sites.sites[slot].tile);
+#endif
         if(!moved) return Task::none;
         s.distributed+=moved;
 #ifdef PG_MORTAL_FARMING_PROBE
@@ -257,19 +275,30 @@ inline Task commit_work(World& w,[[maybe_unused]] const discovery::State& knowle
 }
 }
 inline Task work(World& w,const discovery::State& knowledge,const construction::State& sites,
-                 State& s,Citizen& c,unsigned slot=construction::field) noexcept {
+                 State& s,Citizen& c,unsigned slot=construction::field
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                 ,food_barter::State* market=nullptr,const food_barter::Receipt& offer={}
+#endif
+                 ) noexcept {
     if(slot>=construction::site_count||construction::kind_at(slot)!=construction::field||
        !eligible_worker(w,knowledge,c)||construction::location(c)!=sites.sites[slot].tile)
         return Task::none;
     const auto action=task(w,sites,s,w.tick,slot);
     if(action==Task::none) return action;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(offer.units&&(action!=Task::distribute||!market||c.id<3))return Task::none;
+#endif
     // Admission uses real local field, stocks, worker qualification and
     // a concrete task, not the discovery flag alone. No extra die.
 #ifdef PG_D1000_RESEARCH_PROBE
     if(c.id>=3){
         Task completed=Task::none;
         const auto apply=[&]() noexcept {
-            completed=detail::commit_work(w,knowledge,sites,s,c,slot,action);
+            completed=detail::commit_work(w,knowledge,sites,s,c,slot,action
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                ,market,offer
+#endif
+                );
             return completed!=Task::none;
         };
         return career::registry::admit_paid_task(role_for_task(action),c,w.tick,apply)?

@@ -383,7 +383,7 @@ public:
         services_<<",seed_delivered";
 #endif
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost,pollution_recovered,pollution_burden,polluted_tiles";
+        services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost,pollution_recovered,pollution_burden,polluted_tiles,barter_exchanges,barter_units,barter_last_tick";
 #endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
@@ -564,6 +564,8 @@ public:
         for(auto n:organic.pollution.burden)polluted+=n!=0;
         services_<<','<<organic.pollution.recovered
                  <<','<<organic.lost-organic.pollution.recovered<<','<<polluted;
+        const auto& market=s.farms.market;
+        services_<<','<<market.exchanges<<','<<market.units<<','<<market.last_tick;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();
