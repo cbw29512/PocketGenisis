@@ -44,6 +44,18 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         // Preserve it, but do not require its output manifest to be complete.
         if(s.end>checkpoint_tick){uncommitted.push_back(path);continue;}
         verify_segment_file_manifest(path,m);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // A rewritten manifest cannot make a missing authoritative producer
+        // look like an empty event history. Each file must include its header.
+        const auto prefix="seed-"+std::to_string(seed);
+        for(const auto* suffix:{".world-events.csv",".career-positions.csv",
+                ".farm-work.csv",".livestock-work.csv",".food-work.csv",
+                ".pixels.csv",".disease-rolls.csv"}){
+            const auto required=path/(prefix+suffix);
+            if(!fs::is_regular_file(fs::symlink_status(required))||!fs::file_size(required))
+                throw std::runtime_error("missing required MVP evidence: "+required.string());
+        }
+#endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
         const auto recovery_file=path/("seed-"+std::to_string(seed)+".recovery.csv");
         if(!fs::is_regular_file(fs::symlink_status(recovery_file))||!fs::file_size(recovery_file))

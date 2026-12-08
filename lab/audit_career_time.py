@@ -66,6 +66,8 @@ def audit(root, through):
     retired = Counter()
     samples = 0
     archived_ranks = Counter()
+    # Derive promotions from actual paid actions, not age or sampling cadence.
+    promotions = Counter()
     for start, end, folder in segments:
         initial = set()
         final = set()
@@ -98,7 +100,11 @@ def audit(root, through):
                 born, age, counts, last = active[actor]
                 if tick <= last or tick-born < max(0, 18-age)*year:
                     raise ValueError("Duplicate or underage paid work")
+                previous_rank = paid_rank(counts[role-4], year)
                 counts[role-4] += 1
+                new_rank = paid_rank(counts[role-4], year)
+                if ranked and new_rank > previous_rank:
+                    promotions[f"{role}:{new_rank}"] += 1
                 active[actor] = (born, age, counts, tick)
                 paid[str(role)] += 1
             seen_samples = set()
@@ -155,7 +161,8 @@ def audit(root, through):
                 living_paid_ticks=dict(living), archived_paid_ticks={str(r): retired[str(r)] for r in ROLES_TRACKED},
                 **({"paid_rank_scope": "conservative_actual_action_time_only",
                     "living_role_rank_counts": dict(living_ranks),
-                    "archived_role_rank_counts": dict(archived_ranks)} if ranked else {}))
+                    "archived_role_rank_counts": dict(archived_ranks),
+                    "earned_rank_promotions": dict(promotions)} if ranked else {}))
 
 
 def main():

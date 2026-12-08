@@ -118,13 +118,21 @@
 #define PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
 #define PG_LAB_WATER_TREATMENT_EXPERIMENT
 #define PG_LAB_FARM_POSITION_EXPERIMENT
+// Reuse the existing versioned environmental and annual-event owners.
+// Reserved catastrophe proposals remain explicitly non-executing.
+#ifndef PG_LAB_SPECTRUM_EXPERIMENT
+#define PG_LAB_SPECTRUM_EXPERIMENT
+#endif
+#ifndef PG_LAB_THERMAL_EXPERIMENT
+#define PG_LAB_THERMAL_EXPERIMENT
+#endif
 #endif
 
 // PG_LAB_FAMILY_WINDOW_EXPERIMENT is an opt-in host calibration profile.
 // Its persistent conception stamp changes checkpoint and history identity.
 // PG_LAB_SPECTRUM_EXPERIMENT is a separate host-only candidate. Its
 // checkpoint identity differs; catastrophic/reserved faces remain no-effect.
-// It is deliberately not enabled by default.
+// Selected by the unified development candidate above, never by default.
 
 // Opt-in only: build with -DPG_LAB_FOOD_MOISTURE_EXPERIMENT to compare
 // actual full-world behavior. Ordinary lab and firmware rules stay intact.
