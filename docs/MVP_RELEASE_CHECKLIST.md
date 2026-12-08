@@ -33,3 +33,20 @@ The earlier baseline-first order above is superseded for release calibration. Sh
 4. Only then adjust statistical tables as separate versioned experiments with matched controls and holdout seeds. Optimize and security-audit without altering qualified outcomes; requalify the final profile for 100, 1000 and 10000 simulated years before device deployment.
 
 Current merged foundation d5db9345ea12f37fc6e9044deadb74b221e6d631 includes combined disease/wildlife/work injury candidate, recovery lookup and actual injury-severity evidence. PR 177 integrates shared probability, age-specific exposure and observer origin display; pending exact combined head. PR 179 adds episode state and an explicit ordinary-healing ceiling in legacy and deprivation-clock mortality paths; tests cover real mortality callback, deprivation and unrelated healing. The ceiling defaults to 100; no runtime wound ledger is bound yet. Outstanding: multiple wound accounting, persistent checkpoint ownership, treatment eligibility and operating medicine, all remaining actual hazard/economy/social/event bindings, full audit, long-run storage/scaling and physical verification. No statistical tuning or long-run calibration authorized by these increments.
+
+
+## Source and CI audit — 2026-12-07
+Merged revision 3bae6942357cd6ffd105c5bcf16d34e632c6f1f9 incorporates PR 177 with ten successful workflows; PRs 171, 173 and 175 are merged by ancestry. PR 179 head bf771c06f1f9d9833a37e1b7e6a74bb2fa94babd failed mortality attribution (run 47974249003): the nonfatal hazard fixture used a 99-tick-old direct Founder child with watcher protection enabled. Preserve protection; use an actual adult and explicitly test Eden refusal. The wound decoder also needed the active-event uniqueness invariant already enforced by admission; validate duplicate IDs even when chronology differs, with recomputed-CRC negative test. Both fixes submitted; exact new-head CI required.
+
+| Open release debt | Actual inspected state | Exit evidence |
+| --- | --- | --- |
+| Injury recovery | Candidate transactions and component only; predator/work default admission unchanged | Registry, actual raw draw and care selection, scheduled assessments, retries, death cleanup, healing ceiling binding, composite checkpoint and durable receipts |
+| Combined hazards | Local conflict runtime compile guard excludes wildlife/work | Disjoint identities, one mortality owner, actual pre-action/late outcomes and combined matched tests |
+| Medicine and other technology | lab/technology_catalog.json contains 156 planned design nodes; legacy executable discovery is separate | Actual local knowledge, qualified staffing, resources, deployment and benefits/penalties through existing owners |
+| Careers | Eight role IDs in career_role_registry; project and paid-task receipts, not general permanent employment | Persistent assignment, training, annual review, displacement and actual vacancies |
+| World events | Shared spectrum selects proposals, not automatic consequences | Bind reserved catastrophe and discovery effects to existing causal owners; no fabricated deaths or goods |
+| Storage/scale | Fixed host 4096 active / 8192 resident archive slots; external retirement implemented | Full save-time cost measurement, larger backend design and long-run qualification |
+| Observer/device | Origin display merged; PR 110 touch inspection remains open; actual full-run observatory export incomplete | Reconcile draft, physical touch, portable restore and unattended soak |
+| Statistical qualification | No current full-MVP 100-year run; runner accepts 25/100 only | Close integration debt, freeze exact profile, matched 100-year calibration, then extended 1000/10000 qualification |
+
+This is a targeted source/CI audit of inspected owners, not a full security or performance certification. No statistical coefficient changes or long-run calibration.

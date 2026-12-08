@@ -41,6 +41,14 @@ template<class Check> inline void run(const Check& check){
     const auto crc=genesis::storage::crc32(broken,broken.size()-4);
     for(unsigned i=0;i<4;++i)broken[broken.size()-4+i]=std::uint8_t(crc>>(i*8));
     check(rejects(broken,7,42,120,70),"reject forged assessment despite valid checksum");
+    // Forge duplicate active event IDs on different ticks while keeping
+    // the row's chronology and checksum valid. Admission already forbids it.
+    broken=bytes;
+    const auto duplicate=codec::header_bytes+codec::episode_bytes+8;
+    for(unsigned i=0;i<8;++i)broken[duplicate+i]=std::uint8_t(std::uint64_t{90}>>(i*8));
+    const auto duplicate_crc=genesis::storage::crc32(broken,broken.size()-4);
+    for(unsigned i=0;i<4;++i)broken[broken.size()-4+i]=std::uint8_t(duplicate_crc>>(i*8));
+    check(rejects(broken,7,42,120,70),"duplicate active event rejected on decode");
     // A compact component encodes active entries only.
     const WoundLedger<3> empty{};
     const auto empty_bytes=codec::encode(empty,7,42,120,100);

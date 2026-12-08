@@ -34,6 +34,9 @@ inline constexpr bool wound_total(const WoundLedger<N>& w,unsigned health,
            !later(e.start,e.event,tick,event)||
            later(e.start,e.event,w.last_tick,w.last_event)||
            e.wound_points>100-health-sum)return false;
+        // Decoded state must obey the same active-event uniqueness as
+        // live admission, even if forged records use different start ticks.
+        for(std::size_t j=0;j<i;++j)if(w.active[j].event==e.event)return false;
         sum+=e.wound_points;tick=e.start;event=e.event;
     }
     total=sum;return true;
