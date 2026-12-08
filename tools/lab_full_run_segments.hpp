@@ -51,7 +51,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         for(const auto* suffix:{".world-events.csv",".career-positions.csv",".career-support.csv",
                 ".farm-work.csv",".livestock-work.csv",".enclosure-stocks.csv",".food-work.csv",".food-stocks.csv",".food-withdrawals.csv",
                 ".technology-tool-work.csv",".buildings.csv",".building-samples.csv",".building-counts.csv",
-                ".pixels.csv",".disease-rolls.csv",".services.csv",".food-council.csv",
+                ".pixels.csv",".disease-rolls.csv",".services.csv",".food-council.csv",".polity-membership.csv",
                 ".animal-harvests.csv",".materials.csv",".material-work.csv",
                 ".material-handoffs.csv",".material-locations.csv",
                 ".material-tools.csv",".material-tool-stocks.csv",".manure-work.csv",".manure-drops.csv",".cordage-work.csv",".cordage.csv",".clothing-work.csv"}){

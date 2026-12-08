@@ -280,3 +280,37 @@ class BilateralTradeAuditTest(unittest.TestCase):
                        dict(receipt, trade_source_chair=4)):
             with self.assertRaises(ValueError):
                 exchange(encode(forged), -4, 4, 0)
+
+
+
+class PolityHistoryAuditTest(unittest.TestCase):
+    def test_sparse_history_and_restart_refusal(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from audit_polity_membership import history_frames, MEMBERSHIP
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "seed-1.polity-membership.csv"
+            marker = lambda tick, kind: (tick, kind, 0, 0, 0, 0)
+            records = [marker(0, "boundary"), marker(10, "change"),
+                       (10, "change", 3, 1, 1, 1),
+                       marker(20, "change"), (20, "change", 3, 7, 8, 3),
+                       marker(30, "boundary"), (30, "boundary", 3, 7, 8, 3)]
+
+            def write():
+                with path.open("w", newline="") as stream:
+                    writer = csv.writer(stream)
+                    writer.writerow(("tick", "event", "pixel_id", *MEMBERSHIP))
+                    writer.writerows(records)
+
+            write()
+            frames = list(history_frames(root, "seed-1", 0, 30, {}))
+            self.assertEqual(sum(frame[3] for frame in frames), 2)
+            self.assertEqual(frames[-1][2], {3: (7, 8, 3)})
+            with self.assertRaisesRegex(ValueError, "restart discontinuity"):
+                list(history_frames(root, "seed-1", 0, 30, {4: (1, 1, 1)}))
+            records[-1] = (30, "boundary", 3, 1, 1, 1)
+            write()
+            with self.assertRaisesRegex(ValueError, "Unrecorded polity membership change"):
+                list(history_frames(root, "seed-1", 0, 30, {}))

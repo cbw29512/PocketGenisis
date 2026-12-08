@@ -90,6 +90,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& pair:market.relations){
         io.field(pair.first);io.field(pair.second);io.field(pair.exchanges);
         io.field(pair.units);io.field(pair.last_tick);
+        io.field(pair.first_chair);io.field(pair.second_chair);
     }
     for(auto& window:s.farms.support_windows){
         io.field(window.site);io.field(window.manager);io.field(window.since);io.field(window.withdrawn_at_start);

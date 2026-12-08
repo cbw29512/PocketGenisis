@@ -86,7 +86,52 @@ def derive(buildings, councils):
     return expected
 
 
-def segment(folder, prefix, start, end):
+def history_frames(folder, prefix, start, end, previous):
+    """Replay compact membership changes and reject discontinuous restarts.
+
+    Snapshot frames are checked against independent building and pixel
+    evidence by segment(). Interior frames preserve actual observed changes;
+    they do not claim to independently reconstruct unobserved physical state.
+    """
+    last_tick, last_kind, current = start, None, dict(previous)
+    for (tick, kind), group in groupby(
+            rows(folder / f"{prefix}.polity-membership.csv",
+                 ("tick", "event", "pixel_id", *MEMBERSHIP)),
+            key=lambda row: (uint(row["tick"], "history tick"), row["event"])):
+        if (not start <= tick <= end or kind not in ("boundary", "change") or
+                tick < last_tick or (tick == last_tick and last_kind is not None and
+                (last_kind, kind) != ("change", "boundary"))):
+            raise ValueError("Invalid polity history chronology")
+        frame = {}
+        marker = next(group)
+        if uint(marker["pixel_id"], "frame marker", U64) or any(
+                uint(marker[k], k, U64) for k in MEMBERSHIP):
+            raise ValueError("Missing empty polity frame marker")
+        last_id = 2
+        for row in group:
+            person = uint(row["pixel_id"], "member", U64)
+            polity, anchor, source = (uint(row[k], k, U64) for k in MEMBERSHIP)
+            if person <= last_id or not polity or not anchor or source not in (1, 2, 3) or (
+                    source == 1 and polity != anchor):
+                raise ValueError("Invalid polity membership frame")
+            frame[person] = (polity, anchor, source)
+            last_id = person
+        if last_kind is None:
+            if kind != "boundary" or tick != start or frame != current:
+                raise ValueError("Polity history restart discontinuity")
+        elif kind == "change":
+            if frame == current:
+                raise ValueError("Unchanged polity history event")
+        elif frame != current:
+            raise ValueError("Unrecorded polity membership change")
+        changed = sum(frame.get(i) != current.get(i) for i in frame.keys() | current.keys())
+        current, last_tick, last_kind = frame, tick, kind
+        yield tick, kind, frame, changed
+    if last_tick != end or last_kind != "boundary":
+        raise ValueError("Missing final polity history boundary")
+
+
+def segment(folder, prefix, start, end, previous=None):
     def stream(name, columns, order, event=None):
         for row in rows(folder / f"{prefix}.{name}.csv", columns):
             if event is None or row["event"] == event:
@@ -95,6 +140,10 @@ def segment(folder, prefix, start, end):
                stream("building-samples", BUILDINGS, 1),
                stream("building-counts", ("tick", "site_count"), 2),
                stream("pixels", ("tick", "event", "pixel_id", *MEMBERSHIP), 3, "sample"))
+    history = iter(history_frames(folder, prefix, start, end, previous)) if previous is not None else None
+    event = next(history, None) if history is not None else None
+    transitions = 0
+    final_state = {}
     first = last = None
     final_count = 0
     for tick, group in groupby(merge(*sources, key=lambda r: (r[0], r[1])), key=lambda r: r[0]):
@@ -132,9 +181,26 @@ def segment(folder, prefix, start, end):
                 members += bool(observed[0])
         if expected is None or expected or not {1, 2} <= people:
             raise ValueError("Incomplete polity citizen snapshot")
+        if history is not None:
+            while event is not None and event[0] <= tick:
+                at, kind, frame, changed = event
+                transitions += changed
+                if kind == "boundary":
+                    if at != tick or frame != derive(buildings, councils):
+                        raise ValueError("Polity history disagrees with physical membership snapshot")
+                    final_state = frame
+                    event = next(history, None)
+                    break
+                event = next(history, None)
+            else:
+                raise ValueError("Missing polity history sample boundary")
         if first is None:
             first = tick
         last, final_count = tick, members
     if first != start or last != end:
         raise ValueError("Missing polity segment boundaries")
+    if history is not None:
+        if event is not None:
+            raise ValueError("Unmatched polity history frame")
+        return final_count, final_state, transitions
     return final_count

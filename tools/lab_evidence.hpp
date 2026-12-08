@@ -1,5 +1,8 @@
 #pragma once
 #include <string_view>
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "lab_polity_history.hpp"
+#endif
 #include "../core/integrated_world.hpp"
 #include "lab_regional_statistics.hpp"
 #include "lab_ecology_evidence.hpp"
@@ -99,6 +102,7 @@ class Evidence {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     std::ofstream council_events_,food_stocks_,enclosure_stocks_;
     std::array<food_council::State,construction::store_count> previous_councils_{};
+    PolityHistory polity_history_;
     void council_event(const integrated::State& s,const char* kind,unsigned slot){
         const auto& c=food_council::at(s.farms,slot);
         council_events_<<s.world.tick<<','<<kind<<','<<c.chair<<','<<c.since<<','
@@ -317,6 +321,7 @@ public:
         enclosure_stocks_.open(prefix+".enclosure-stocks.csv");
         enclosure_stocks_.exceptions(std::ios::badbit|std::ios::failbit);
         enclosure_stock_header(enclosure_stocks_);
+        polity_history_.open(prefix);
         council_events_.open(prefix+".food-council.csv");
         council_events_.exceptions(std::ios::badbit|std::ios::failbit);
         council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id,site_slot,store_id,field_mask,last_work_store_id,council_slot\n";
@@ -408,7 +413,8 @@ public:
         services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost,pollution_recovered,pollution_burden,polluted_tiles,barter_exchanges,barter_units,barter_last_tick,trade_exchanges,trade_units,trade_last_tick,trade_last_source,trade_last_destination,trade_last_source_chair,trade_last_destination_chair,trade_last_source_slot,trade_last_destination_slot,trade_last_field_index";
         for(unsigned i=0;i<food_barter::pair_count;++i)
             services_<<",trade_pair_"<<i<<"_first,trade_pair_"<<i<<"_second,trade_pair_"<<i
-                <<"_exchanges,trade_pair_"<<i<<"_units,trade_pair_"<<i<<"_last_tick";
+                <<"_exchanges,trade_pair_"<<i<<"_units,trade_pair_"<<i<<"_last_tick"
+                <<",trade_pair_"<<i<<"_first_chair,trade_pair_"<<i<<"_second_chair";
 #endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
@@ -527,6 +533,7 @@ public:
                council.coordinated!=previous.coordinated||
                council.store!=previous.store||council.fields!=previous.fields)council_event(s,"change",i);
         }
+        polity_history_.observe(s,false);
 #endif
         building_evidence_.step(sim);
 #ifdef PG_LAB_CAREER_EVIDENCE
@@ -537,6 +544,7 @@ public:
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         for(unsigned i=0;i<construction::store_count;++i)council_event(s,"boundary",i);
         council_events_.flush();
+        polity_history_.observe(s,true);
         food_stock_snapshot(food_stocks_,s);food_stocks_.flush();
         enclosure_stock_snapshot(enclosure_stocks_,s);enclosure_stocks_.flush();
 #endif
@@ -609,7 +617,8 @@ public:
             <<','<<market.last_authority.source_slot<<','<<market.last_authority.destination_slot
             <<','<<market.last_authority.field_slot;
         for(const auto& pair:market.relations)
-            services_<<','<<pair.first<<','<<pair.second<<','<<pair.exchanges<<','<<pair.units<<','<<pair.last_tick;
+            services_<<','<<pair.first<<','<<pair.second<<','<<pair.exchanges<<','<<pair.units<<','<<pair.last_tick
+                <<','<<pair.first_chair<<','<<pair.second_chair;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();

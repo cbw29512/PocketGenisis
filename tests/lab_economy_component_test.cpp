@@ -16,9 +16,9 @@ template<class F>static void rejects(F f,const char* why){
 static void check_council_jurisdiction(){
     auto state=std::make_unique<integrated::State>();
     auto& w=state->world;auto& sites=state->sites;auto& farms=state->farms;
-    w.tick=20*ticks_per_year;w.descendant_count=4;w.next_citizen_id=7;
+    w.tick=20*ticks_per_year;w.descendant_count=5;w.next_citizen_id=8;
     w.surface_rules=physical_surface_rules_id;
-    for(unsigned i=0;i<4;++i){
+    for(unsigned i=0;i<5;++i){
         auto& worker=w.descendants[i];
         worker.id=3+i;worker.birth_tick=1;worker.x=2+i;worker.y=1;
         worker.health=100;worker.personality.fill(50);
@@ -92,6 +92,12 @@ static void check_council_jurisdiction(){
           market.relations[food_barter::pair_index(0,1)].second==7&&food_barter::valid(market,w.tick)&&
           !food_barter::exchange(w,market,source,offer),
           "one conserved exchange with actual bilateral receipt");
+    farms.market=market;
+    check(food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
+          "real accepted reciprocal compact active under both chair terms");
+    const auto census=polity::census(w,sites,farms,state->residences);
+    check(census[0].id==3&&census[1].id==4&&census[2].id==5&&census[3].id==6&&
+          !census[4].id,"bounded census includes only actual affiliated people");
     // Membership uses existing staffed workplaces and residence claims.
     check(polity::membership(w,sites,farms,state->residences,w.descendants[0]).polity==1&&
           polity::membership(w,sites,farms,state->residences,w.descendants[2]).polity==7&&
@@ -114,6 +120,19 @@ static void check_council_jurisdiction(){
           "vacant leadership preserves settlement identity but not authority");
     check(!food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr).source,
           "vacancy cannot authorize bilateral exchange");
+    check(!food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr)&&
+          farms.market.relations[food_barter::pair_index(0,1)].exchanges==1,
+          "vacancy ends consent but preserves trade history");
+    // A real qualified replacement at the same workplace inherits only
+    // that office, never the previous chair's personal trade consent.
+    ++w.tick;w.descendants[4].x=2;w.descendants[4].y=1;
+    farms.storekeeper.manager=7;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.chair==7&&farms.council.store==1&&
+          farms.council.formed==2&&farms.council.ended==1&&
+          polity::authorizes(w,sites,farms,state->residences,w.descendants[4],1)&&
+          !food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
+          "successor inherits stable settlement not expired personal agreement");
 }
 static void check_polluted_drink_exposure(){
     auto w=std::make_unique<World>();

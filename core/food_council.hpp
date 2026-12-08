@@ -174,6 +174,24 @@ inline food_barter::Authority trade_authority(const World& w,
     if(!matches(a,live[source])||!matches(b,live[destination]))return {};
     return {a.store,b.store,a.chair,b.chair,source+1,destination+1,field+1};
 }
+// A reciprocal compact is a specific accepted trade agreement, not a
+// military alliance. It remains active only under the same live chair
+// terms; old trade history persists even when political consent expires.
+template<class Farms>
+inline bool active_compact(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const Farms& farms,unsigned a,unsigned b,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    const auto index=food_barter::pair_index(a,b);
+    if(index>=food_barter::pair_count)return false;
+    if(a>b){const auto swap=a;a=b;b=swap;}
+    const auto& pair=farms.market.relations[index];
+    if(!pair.exchanges)return false;
+    const auto& first=at(farms,a);const auto& second=at(farms,b);
+    const auto actual=jurisdictions(w,knowledge,sites,farms,sanctuary);
+    return first.chair&&second.chair&&matches(first,actual[a])&&matches(second,actual[b])&&
+        first.store==pair.first&&second.store==pair.second&&
+        first.chair==pair.first_chair&&second.chair==pair.second_chair;
+}
 // Existing work admission still owns availability, actual paid inputs,
 // one action, movement, and final task choice. Council only prioritizes
 // its own field manager's nearby food output while the reserve needs it.

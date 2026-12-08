@@ -6,12 +6,27 @@ namespace genesis::polity {
 // One identity per established physical reserve, independent of its chair.
 // Membership is derived from the existing persisted owners, not a second
 // population list, a proximity claim on strangers or a random assignment.
-inline constexpr unsigned version=1;
+inline constexpr unsigned version=2;
 enum class Source : unsigned { none,store,field,residence };
 struct Membership {
     std::uint64_t polity{},anchor{};
     Source source{};
 };
+inline bool operator==(const Membership& a,const Membership& b) noexcept {
+    return a.polity==b.polity&&a.anchor==b.anchor&&a.source==b.source;
+}
+struct Member {
+    std::uint64_t id{};
+    Membership affiliation{};
+};
+inline bool operator==(const Member& a,const Member& b) noexcept {
+    return a.id==b.id&&a.affiliation==b.affiliation;
+}
+// Only actual occupied beds and staffed workplaces can create membership.
+// Capacity depends on the existing physical catalog, never lifetime IDs.
+inline constexpr unsigned member_capacity=construction::site_count*housing::beds_per_hut+
+    construction::store_count+construction::field_count;
+using Census=std::array<Member,member_capacity>;
 template<class Farms>
 inline std::uint64_t identity(const construction::State& sites,const Farms& farms,
                               unsigned i) noexcept {
@@ -53,6 +68,27 @@ inline Membership membership(const World& w,const construction::State& sites,
         if(d<distance){distance=d;chosen=id;}
     }
     return chosen?Membership{chosen,hut.started,Source::residence}:Membership{};
+}
+template<class Farms>
+inline Census census(const World& w,const construction::State& sites,
+        const Farms& farms,const housing::State& homes) noexcept {
+    Census result{};
+    unsigned used=0;
+    const auto admit=[&](std::uint64_t id) noexcept {
+        if(id<3)return;
+        for(unsigned i=0;i<used;++i)if(result[i].id==id)return;
+        const auto* person=live_citizen(w,id);
+        if(!person)return;
+        const auto actual=membership(w,sites,farms,homes,*person);
+        if(actual.polity)result[used++]={id,actual};
+    };
+    for(unsigned i=0;i<construction::store_count;++i)
+        admit(i?farms.extra_storekeepers[i-1].manager:farms.storekeeper.manager);
+    for(const auto& role:farms.roles)admit(role.manager);
+    for(const auto& hut:homes.beds)for(const auto& bed:hut)admit(bed.id);
+    std::sort(result.begin(),result.begin()+used,
+        [](const Member& a,const Member& b) noexcept{return a.id<b.id;});
+    return result;
 }
 // This is a local cooperative authority, not yet a military commission,
 // election or criminal justice mandate. Vacant chairs have no authority.

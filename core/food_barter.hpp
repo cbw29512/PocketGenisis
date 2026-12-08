@@ -8,7 +8,7 @@ namespace genesis::food_barter {
 // One local handoff, no currency or independent political sovereignty.
 // Food and water are actual Tile stocks, not nutritional equivalence.
 // Existing farm batch/reserve and soil moisture threshold are reused.
-inline constexpr unsigned version=3,water_target=12;
+inline constexpr unsigned version=4,water_target=12;
 inline constexpr unsigned pair_count=construction::store_count*(construction::store_count-1)/2;
 inline constexpr unsigned pair_index(unsigned a,unsigned b) noexcept {
     if(a>=construction::store_count||b>=construction::store_count||a==b)return pair_count;
@@ -33,6 +33,9 @@ inline bool valid(const Authority& a) noexcept {
 }
 struct Relationship {
     std::uint64_t first{},second{},exchanges{},units{},last_tick{};
+    // The last actually accepted reciprocal terms belong to these
+    // specific chairs. A successor must consent through a new exchange.
+    std::uint64_t first_chair{},second_chair{};
 };
 struct State {
     std::uint64_t exchanges{},units{},last_tick{};
@@ -49,10 +52,11 @@ inline bool valid(const State& s,std::uint64_t tick) noexcept {
     std::uint64_t count=0,units=0,last=0;
     for(const auto& pair:s.relations){
         if(!pair.exchanges){
-            if(pair.first||pair.second||pair.units||pair.last_tick)return false;
+            if(pair.first||pair.second||pair.units||pair.last_tick||pair.first_chair||pair.second_chair)return false;
             continue;
         }
         if(!pair.first||!pair.second||pair.first==pair.second||!pair.last_tick||
+           pair.first_chair<3||pair.second_chair<3||pair.first_chair==pair.second_chair||
            pair.last_tick>tick||pair.exchanges>pair.units||
            (pair.units-1)/farm_distribution::batch>=pair.exchanges||
            pair.exchanges>UINT64_MAX-count||pair.units>UINT64_MAX-units)return false;
@@ -65,7 +69,9 @@ inline bool valid(const State& s,std::uint64_t tick) noexcept {
         const auto& pair=s.relations[pair_index(a,b)];
         if(pair.last_tick!=s.last_negotiated||
            pair.first!=(a<b?s.last_authority.source:s.last_authority.destination)||
-           pair.second!=(a<b?s.last_authority.destination:s.last_authority.source))return false;
+           pair.second!=(a<b?s.last_authority.destination:s.last_authority.source)||
+           pair.first_chair!=(a<b?s.last_authority.source_chair:s.last_authority.destination_chair)||
+           pair.second_chair!=(a<b?s.last_authority.destination_chair:s.last_authority.source_chair))return false;
     }
     return s.last_tick<=tick&&s.exchanges<=s.last_tick&&bool(s.last_tick)==bool(s.exchanges)&&
         s.exchanges<=s.units&&(!s.units||((s.units-1)/farm_distribution::batch<s.exchanges))&&
@@ -155,6 +161,8 @@ inline unsigned exchange(World& w,State& state,unsigned source,const Receipt& of
         const bool forward=auth.source_slot<auth.destination_slot;
         relation->first=forward?auth.source:auth.destination;
         relation->second=forward?auth.destination:auth.source;
+        relation->first_chair=forward?auth.source_chair:auth.destination_chair;
+        relation->second_chair=forward?auth.destination_chair:auth.source_chair;
         ++relation->exchanges;relation->units+=offer.units;relation->last_tick=w.tick;
     }
     return offer.units;

@@ -13,6 +13,8 @@ SLOT_TOTALS = ("trade_last_source_slot", "trade_last_destination_slot", "trade_l
 PAIRS = tuple((a, b) for a in range(1, 5) for b in range(a+1, 5))
 PAIR_TOTALS = tuple(f"trade_pair_{i}_{k}" for i in range(len(PAIRS))
                     for k in ("first", "second", "exchanges", "units", "last_tick"))
+PAIR_CHAIRS = tuple(f"trade_pair_{i}_{k}" for i in range(len(PAIRS))
+                    for k in ("first_chair", "second_chair"))
 MAX_U64 = (1 << 64) - 1
 
 
@@ -70,15 +72,18 @@ def exchange(row, food_delta, water_delta, stage_delta):
 
 
 def initial(version):
-    return dict.fromkeys(TOTALS + (TRADE_TOTALS if version in ("2", "3") else ()) +
-                         (SLOT_TOTALS + PAIR_TOTALS if version == "3" else ()), 0)
+    return dict.fromkeys(TOTALS + (TRADE_TOTALS if version in ("2", "3", "4") else ()) +
+                         (SLOT_TOTALS + PAIR_TOTALS if version in ("3", "4") else ()) +
+                         (PAIR_CHAIRS if version == "4" else ()), 0)
 
 
 def boundary(folder, prefix, start, end, previous, version="1"):
     """Reconcile each sampled boundary with the intervening work receipts."""
-    negotiated = version in ("2", "3")
-    paired = version == "3"
-    totals = TOTALS + (TRADE_TOTALS if negotiated else ()) + (SLOT_TOTALS + PAIR_TOTALS if paired else ())
+    negotiated = version in ("2", "3", "4")
+    paired = version in ("3", "4")
+    terms = version == "4"
+    totals = (TOTALS + (TRADE_TOTALS if negotiated else ()) +
+              (SLOT_TOTALS + PAIR_TOTALS if paired else ()) + (PAIR_CHAIRS if terms else ()))
     source = iter(rows(folder / f"{prefix}.farm-work.csv",
                        ("tick", "task", "actor_id", "community_id", "tile",
                         "food_before", "food_after", "water_before", "water_after",
@@ -145,6 +150,8 @@ def boundary(folder, prefix, start, end, previous, version="1"):
                             state[key+"exchanges"] += 1
                             state[key+"units"] += n
                             state[key+"last_tick"] = at
+                            if terms:
+                                state[key+"first_chair"], state[key+"second_chair"] = (x, y) if i < j else (y, x)
                         state["trade_exchanges"] += 1
                         state["trade_units"] += n
                         state["trade_last_tick"] = at
