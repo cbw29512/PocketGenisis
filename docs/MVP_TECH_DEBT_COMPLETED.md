@@ -106,6 +106,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D03.m-replacement | D03/D09 | Reconcile actual construction labor substitution net of paid tool creation from existing site-owned stock and work receipts; add the shared full-replacement displacement guard and prevent temporary unavailability from erasing careers. Whole-occupation superseding deployment remains an explicit D09 producer dependency | This revision; qualification pending |
 
+| D04.a-jurisdiction | D04 | Bind the existing cooperative council to its actual staffed store identity and local staffed fields; persist jurisdiction, reject out-of-scope coordination, and replay membership and work authority using the existing council evidence stream | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

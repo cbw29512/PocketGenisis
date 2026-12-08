@@ -13,6 +13,44 @@ template<class F>static void rejects(F f,const char* why){
     throw std::runtime_error(why);
 }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+static void check_council_jurisdiction(){
+    auto state=std::make_unique<integrated::State>();
+    auto& w=state->world;auto& sites=state->sites;auto& farms=state->farms;
+    w.tick=20*ticks_per_year;w.descendant_count=3;w.next_citizen_id=6;
+    w.surface_rules=physical_surface_rules_id;
+    for(unsigned i=0;i<3;++i){
+        auto& worker=w.descendants[i];
+        worker.id=3+i;worker.birth_tick=1;worker.x=2+i;worker.y=1;
+        worker.health=100;worker.personality.fill(50);
+        auto* holder=discovery::insert_holder(state->knowledge,worker.id);
+        check(holder!=nullptr,"council member holder");holder->community=0;
+    }
+    state->knowledge.community_count=1;state->knowledge.communities[0].id=7;
+    auto* tech=discovery::reserve_annual(state->knowledge,0,discovery::food_storage);
+    check(tech!=nullptr,"store knowledge");tech->level=1;tech->historical_max=1;
+    auto place=[&](unsigned slot,unsigned tile,std::uint64_t id){
+        auto& s=sites.sites[slot];s.stage=construction::Stage::complete;
+        s.tile=tile;s.started=id;s.finished=id+1;w.tiles[tile].surface=Surface::land;
+    };
+    place(construction::store,width+2,1);
+    place(construction::field_slot(0),width+3,3);
+    place(construction::field_slot(1),width+40,5);
+    farms.storekeeper.manager=3;farms.roles[0].manager=4;farms.roles[1].manager=5;
+    w.descendants[1].farming_lessons=7;w.descendants[2].farming_lessons=7;
+    w.descendants[2].x=40;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.chair==3&&farms.council.store==1&&farms.council.fields==1,
+          "authority limited to actual nearby staffed field");
+    check(!food_council::record(farms.council,w.tick,5,1,agriculture::Task::harvest),
+          "remote field not governed");
+    check(food_council::record(farms.council,w.tick,4,0,agriculture::Task::harvest)&&
+          farms.council.last_store==1,"actual local authority receipt");
+    ++w.tick;w.descendants[0].x=60;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          !farms.council.chair&&!farms.council.store&&!farms.council.fields&&
+          farms.council.ended==1&&farms.council.last_store==1,
+          "remote chair loses authority without erasing history");
+}
 static void check_polluted_drink_exposure(){
     auto w=std::make_unique<World>();
     auto waste=std::make_unique<pollution::Ledger>();
@@ -214,6 +252,7 @@ int main(){
         check_full_cargo_capacity();
         check_cargo_drop_batch();
         check_reserve_access();
+        check_council_jurisdiction();
         check_polluted_drink_exposure();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";

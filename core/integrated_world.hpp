@@ -283,8 +283,8 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(!manure::valid_carrier(s.world,s.animals.organic)||
        !career_support::valid_windows(s.world,s.sites,s.farms,s.reserve)||
        !food_council::valid(s.farms.council,tick)||!food_barter::valid(s.farms.market,tick)||
-       s.farms.council.chair!=food_council::eligible_chair(s.world,s.knowledge,s.sites,s.farms,
-                                                        &s.garden.sanctuary))return false;
+       !food_council::matches(s.farms.council,food_council::jurisdiction(
+           s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)))return false;
 #endif
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     for(unsigned i=1;i<construction::store_count;++i)

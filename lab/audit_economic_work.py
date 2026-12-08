@@ -11,7 +11,7 @@ from pathlib import Path
 
 from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
-from audit_food_council import FIELDS as COUNCIL_FIELDS, boundary as council_boundary
+from audit_food_council import FIELDS as COUNCIL_FIELDS, JURISDICTION_FIELDS, boundary as council_boundary
 from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, exchange as barter_exchange, boundary as barter_boundary
 from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary, capacities
 from audit_manure_work import receipts as manure_receipts, death_drops, cargo_slots
@@ -164,9 +164,9 @@ def audit(root, through):
     if manure_version in ("2", "3", "4", "5", "6"):
         manure_previous.update(pollution_recovered=0, pollution_burden=0, polluted_tiles=0)
     council_version = info.get("food_council_version")
-    if council_version not in (None, "1"):
+    if council_version not in (None, "1", "2"):
         raise ValueError("Unsupported food council policy")
-    council_previous = dict.fromkeys(COUNCIL_FIELDS, 0)
+    council_previous = dict.fromkeys(COUNCIL_FIELDS + (JURISDICTION_FIELDS if council_version == "2" else ()), 0)
     barter_version = info.get("food_barter_version")
     if barter_version not in (None, "1"):
         raise ValueError("Unsupported food barter policy")
@@ -302,7 +302,7 @@ def audit(root, through):
                         recovered != manure_previous["pollution_recovered"]-old["pollution_recovered"]):
                     raise ValueError("Manure work does not reconcile to inventory")
         if council_version:
-            council_previous = council_boundary(folder, prefix, start, end, council_previous)
+            council_previous = council_boundary(folder, prefix, start, end, council_previous, council_version)
         if barter_version:
             barter_previous = barter_boundary(folder, prefix, start, end, barter_previous)
         if material_version:

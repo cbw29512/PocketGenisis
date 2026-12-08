@@ -534,7 +534,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             // Council and barter have one existing institutional service
             // per tick. Additional fields may still execute ordinary work.
             const bool coordinated=policy.field_council[field]&&farms.council.last_tick<w.tick&&
-                food_council::eligible_chair(w,research,sites,farms,sanctuary)==farms.council.chair&&
+                food_council::matches(farms.council,
+                    food_council::jurisdiction(w,research,sites,farms,sanctuary))&&
                 food_council::priority(w,sites,reserve,farms,worker,field,proposed);
             if(coordinated&&(farms.council.coordinated==UINT64_MAX||
                farms.council.last_tick>=w.tick))return false;

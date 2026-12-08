@@ -103,7 +103,8 @@ class Evidence {
         council_events_<<s.world.tick<<','<<kind<<','<<c.chair<<','<<c.since<<','
             <<c.formed<<','<<c.ended<<','<<c.coordinated<<','<<c.last_tick<<','
             <<c.last_actor<<','<<c.last_chair<<','<<c.last_field<<','<<c.last_task<<','
-            <<(c.last_tick?construction::field_slot(c.last_field):0)<<'\n';
+            <<(c.last_tick?construction::field_slot(c.last_field):0)<<','
+            <<c.store<<','<<c.fields<<','<<c.last_store<<'\n';
         previous_council_=c;
     }
 #endif
@@ -310,7 +311,7 @@ public:
         enclosure_stock_header(enclosure_stocks_);
         council_events_.open(prefix+".food-council.csv");
         council_events_.exceptions(std::ios::badbit|std::ios::failbit);
-        council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id,site_slot\n";
+        council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id,site_slot,store_id,field_mask,last_work_store_id\n";
         // The constructor's existing snapshot writes the initial boundary.
 #endif
         if(bool(lifetime_names)!=bool(lifetime_completed))
@@ -507,7 +508,8 @@ public:
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         const auto& council=s.farms.council;
         if(council.formed!=previous_council_.formed||council.ended!=previous_council_.ended||
-           council.coordinated!=previous_council_.coordinated)council_event(s,"change");
+           council.coordinated!=previous_council_.coordinated||
+           council.store!=previous_council_.store||council.fields!=previous_council_.fields)council_event(s,"change");
 #endif
         building_evidence_.step(sim);
 #ifdef PG_LAB_CAREER_EVIDENCE
