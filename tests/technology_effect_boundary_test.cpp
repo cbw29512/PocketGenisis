@@ -97,6 +97,16 @@ int main(){
         check(observed.level==0&&!observed.knowledge&&observed.work_after==9&&
               observed.durability_before==observed.durability_after,
               "lost knowledge still granted tool-assisted work");
+        constexpr std::uint64_t shelf_lives[]{240,242,244,247,249,252};
+        for(unsigned level=0;level<=5;++level){
+            const auto modifier=probability::ordinary_level_v2(level);
+            check(modifier.benefit==int(level*100)&&modifier.counterweight==int(level*50),
+                  "ordinary technology level scale mismatch");
+            check(storage::batches::improved_fresh_life(level)==shelf_lives[level],
+                  "food-storage progression lost a level or rounded incorrectly");
+        }
+        check(storage::batches::improved_fresh_life(6)==240,
+              "invalid retained level granted storage improvement");
         holder->known=discovery::tech_bit(discovery::food_storage);
         auto& local_storage=knowledge.communities[0].annual[discovery::food_storage];
         auto& remote_storage=knowledge.communities[1].annual[discovery::food_storage];
@@ -110,13 +120,13 @@ int main(){
               bins.lots.expiry[0]==w.tick+240,"remote knowledge extended fresh stock");
         ++w.tick;local_storage.level=5;
         check(storage::deposit(w,sites,bins,w.descendants[0],&knowledge)&&
-              bins.lots.expiry[1]==w.tick+241&&bins.deposited==2&&w.tiles[0].food==48,
+              bins.lots.expiry[1]==w.tick+252&&bins.deposited==2&&w.tiles[0].food==48,
               "retained storage failed to extend the actual paid batch");
         local_storage.level=0;
         storage::spoil(w.tick+240,bins);
         check(bins.balance==1&&bins.spoiled==1&&storage::valid(bins),
               "original batch was refreshed or new food spoiled too early");
-        storage::spoil(w.tick+241,bins);
+        storage::spoil(w.tick+252,bins);
         check(!bins.balance&&bins.spoiled==2&&storage::valid(bins),
               "improved batch became permanent or lost stock");
         te::tool_sink=nullptr;te::tool_context=nullptr;
