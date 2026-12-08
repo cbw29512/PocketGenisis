@@ -2,7 +2,7 @@
 #if !defined(PG_LAB_RECOVERY_RUNTIME_EXPERIMENT) || !defined(PG_LAB_DISEASE_EVIDENCE)
 #error "Water treatment requires the disposable recovery/evidence profile"
 #endif
-#include "population.hpp"
+#include "live_population_lookup.hpp"
 #include "probability.hpp"
 
 namespace genesis::water_treatment {
