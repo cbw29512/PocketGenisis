@@ -39,7 +39,7 @@ def replay(seed, row):
 
 def audit(info, segments, prefix, people):
     policy = info.get("work_accident_version")
-    if policy not in ("1", "2"):
+    if policy not in ("1", "2", "3"):
         raise ValueError("Missing work accident policy")
     seed = uint(info["accepted_seed"], "seed", MASK)
     cap, width, height = (uint(info[k], k) for k in
@@ -50,7 +50,7 @@ def audit(info, segments, prefix, people):
     fatalities = {(p["id"], p["last"]) for p in people
                   if p["dead"] and p["cause"] == 8}
     identities = {p["id"]: p for p in people}
-    if policy == "2" and len(identities) != len(people):
+    if policy in ("2", "3") and len(identities) != len(people):
         raise ValueError("Duplicate occupational identity")
     seen = set()
     totals = Counter()
@@ -59,7 +59,7 @@ def audit(info, segments, prefix, people):
     if version not in (None, "1"):
         raise ValueError("Unsupported injury severity evidence")
     fields = FIELDS + (("injury_severity",) if version == "1" else ())
-    if policy == "2":
+    if policy in ("2", "3"):
         if version != "1":
             raise ValueError("Missing severity policy for occupational disposition")
         fields += ("canceled_cause",)
@@ -70,18 +70,27 @@ def audit(info, segments, prefix, people):
         work = paid_work_rows(info, folder, prefix)
         receipts = rows(folder/f"{prefix}.work-accidents.csv", fields)
         previous = start
+        previous_actor = 0
+        ordinal = 0
         for task, raw in zip_longest(work, receipts):
             if task is None or raw is None:
                 raise ValueError("Missing or extra work accident exposure")
             r = {k:uint(raw[k], k, MASK) for k in fields}
             tick, actor, role = task
+            if policy == "3":
+                valid_order = start < tick <= end and (tick > previous or
+                    (tick == previous and actor > previous_actor))
+                ordinal = ordinal+1 if tick == previous else 1
+            else:
+                valid_order = previous < tick <= end
+                ordinal = 1
             if ((r["tick"],r["actor_id"],r["role_id"]) != task or
-                    not previous < tick <= end or role not in allowed_roles or
-                    r["event_id"] != (namespace | (tick*cap+1)) or r["x"] >= width or r["y"] >= height):
+                    not valid_order or ordinal > cap or role not in allowed_roles or
+                    r["event_id"] != (namespace | (tick*cap+ordinal)) or r["x"] >= width or r["y"] >= height):
                 raise ValueError("Work accident exposure identity mismatch")
-            previous = tick
+            previous, previous_actor = tick, actor
             roles[str(role)] += 1
-            if policy == "2":
+            if policy in ("2", "3"):
                 person = identities.get(actor)
                 if person is None or not person["birth"] <= tick <= person["last"]:
                     raise ValueError("Occupational actor outside lifetime")
@@ -114,6 +123,6 @@ def audit(info, segments, prefix, people):
                 expected_accidents=totals["opportunities"]/1000,
                 role_opportunities={role: count-canceled_roles[role] for role, count in roles.items()},
                 **({"completed_paid_tasks": sum(roles.values()), "canceled_before_assessment": totals["canceled"],
-                    "role_cancellations": dict(canceled_roles)} if policy == "2" else {}),
+                    "role_cancellations": dict(canceled_roles)} if policy in ("2", "3") else {}),
                 scope="actual_completed_paid_task_exposure",
                 **({"injury_severity_counts": {str(i): severities[str(i)] for i in range(1,11)}} if version == "1" else {}))

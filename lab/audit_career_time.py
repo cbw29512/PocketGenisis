@@ -74,7 +74,7 @@ def care_rows(folder, prefix):
             continue
         tick, patient, provider, paid_at = (uint(row[k], k, MAX_U64) for k in
             ("tick", "pixel_id", "provider_id", "treatment_tick"))
-        if (tick <= previous or paid_at != tick or patient < 3 or provider < 3 or
+        if (tick < previous or paid_at != tick or patient < 3 or provider < 3 or
                 provider == patient or row["rule"] != "2" or row["care_level"] != "1" or
                 row["wood_paid"] != "1"):
             raise ValueError("Invalid paid wound care receipt")
@@ -104,7 +104,13 @@ def paid_work_rows(info, folder, prefix):
         raise ValueError("Unsupported clothing work policy")
     if clothing:
         sources.append((tick, actor, 10) for tick, actor, *_ in garment_receipts(folder, prefix, clothing))
-    return heapq.merge(*sources, key=lambda row: row[0])
+    merged = heapq.merge(*sources, key=lambda row: row[0])
+    if info.get("work_accident_version") != "3":
+        return merged
+    def ordered():
+        for _, group in itertools.groupby(merged, key=lambda row: row[0]):
+            yield from sorted(group, key=lambda row: row[1])
+    return ordered()
 
 
 def pixel_rows(folder, prefix, ranked=False, tracked=ROLES_TRACKED, clothing=False):

@@ -69,7 +69,7 @@ inline bool admit_paid_task(Role role,Citizen& worker,std::uint64_t tick,Commit&
     static_assert(unsigned(Role::farmer)==work_time::first_role&&unsigned(Role::food_preserver)==work_time::last_role);
     if(!work_time::can_credit(worker.career_time,unsigned(role),tick))return false;
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
-    if(!work_accident::available())return false;
+    if(!work_accident::prepare())return false;
 #endif
     return admit_project(role,worker,tick,[&]() noexcept {
         if(!commit())return false;
