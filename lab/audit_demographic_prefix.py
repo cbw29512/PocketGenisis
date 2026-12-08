@@ -64,11 +64,11 @@ def run(root, through):
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
     for key in ('predator_runtime_version', 'work_accident_version', 'conflict_runtime_version'):
-        if key in info and info[key] != '1':
+        if key in info and info[key] not in (('1', '2') if key == 'work_accident_version' else ('1',)):
             raise ValueError(f'Unsupported hazard policy version: {key}')
     predator = info.get('predator_runtime_version') == '1'
     cause_names = dict(DEATH_CAUSES)
-    accident = info.get('work_accident_version') == '1'
+    accident = info.get('work_accident_version') in ('1', '2')
     conflict = info.get('conflict_runtime_version') == '1'
     combined = info.get('combined_hazard_version') == '1'
     triple = info.get('combined_conflict_version') == '1'

@@ -40,7 +40,8 @@ def replay(seed, row):
 
 
 def audit(info, segments, prefix, people):
-    if info.get("work_accident_version") != "1":
+    policy = info.get("work_accident_version")
+    if policy not in ("1", "2"):
         raise ValueError("Missing work accident policy")
     seed = uint(info["accepted_seed"], "seed", MASK)
     cap, width, height = (uint(info[k], k) for k in
@@ -50,6 +51,9 @@ def audit(info, segments, prefix, people):
     namespace = 1 << 63 if info.get("combined_hazard_version") == "1" else 0
     fatalities = {(p["id"], p["last"]) for p in people
                   if p["dead"] and p["cause"] == 8}
+    identities = {p["id"]: p for p in people}
+    if policy == "2" and len(identities) != len(people):
+        raise ValueError("Duplicate occupational identity")
     seen = set()
     totals = Counter()
     roles = Counter()
@@ -57,6 +61,11 @@ def audit(info, segments, prefix, people):
     if version not in (None, "1"):
         raise ValueError("Unsupported injury severity evidence")
     fields = FIELDS + (("injury_severity",) if version == "1" else ())
+    if policy == "2":
+        if version != "1":
+            raise ValueError("Missing severity policy for occupational disposition")
+        fields += ("canceled_cause",)
+    canceled_roles = Counter()
     severities = Counter()
     for start, end, folder in segments:
         work = heapq.merge(*(work_rows(folder, prefix, t) for t in ROLES))
@@ -72,10 +81,27 @@ def audit(info, segments, prefix, people):
                     r["event_id"] != (namespace | (tick*cap+1)) or r["x"] >= width or r["y"] >= height):
                 raise ValueError("Work accident exposure identity mismatch")
             previous = tick
+            roles[str(role)] += 1
+            if policy == "2":
+                person = identities.get(actor)
+                if person is None or not person["birth"] <= tick <= person["last"]:
+                    raise ValueError("Occupational actor outside lifetime")
+                cause = r["canceled_cause"]
+                earlier = person["dead"] and person["last"] == tick and 1 <= person["cause"] <= 7
+                if cause:
+                    if (not earlier or cause != person["cause"] or
+                            (r["winning_faces"], r["total_faces"], r["roll"], r["damage_roll"],
+                             r["health_before"], r["health_after"], r["damage"], r["injury_severity"]) !=
+                            (0, 1000, 1000, 1000, 0, 0, 0, 0)):
+                        raise ValueError("Invalid occupational cancellation")
+                    canceled_roles[str(role)] += 1
+                    totals["canceled"] += 1
+                    continue
+                if earlier:
+                    raise ValueError("Accident assessed after earlier death")
             replay(seed, r)
             if r.get("injury_severity"):
                 severities[str(r["injury_severity"])] += 1
-            roles[str(role)] += 1
             totals["opportunities"] += 1
             totals["accidents"] += int(r["roll"] == 0)
             totals["injuries"] += int(r["damage"] > 0 and r["health_after"] > 0)
@@ -87,6 +113,8 @@ def audit(info, segments, prefix, people):
         raise ValueError("Work accident receipts disagree with death archive")
     return dict(**{k:totals[k] for k in ("opportunities","accidents","injuries","fatalities","damage")},
                 expected_accidents=totals["opportunities"]/1000,
-                role_opportunities=dict(roles),
+                role_opportunities={role: count-canceled_roles[role] for role, count in roles.items()},
+                **({"completed_paid_tasks": sum(roles.values()), "canceled_before_assessment": totals["canceled"],
+                    "role_cancellations": dict(canceled_roles)} if policy == "2" else {}),
                 scope="actual_completed_paid_task_exposure",
                 **({"injury_severity_counts": {str(i): severities[str(i)] for i in range(1,11)}} if version == "1" else {}))

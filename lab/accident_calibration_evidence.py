@@ -19,9 +19,16 @@ def validate_role_exposure(evidence, paid_ticks):
         if any(type(count) is not int or count < 0 for count in counts.values()):
             raise ValueError("Invalid accident exposure role count")
     opportunities = evidence["opportunities"]
-    if (type(opportunities) is not int or opportunities < 0 or
-            sum(role_counts.values()) != opportunities or
-            any(role_counts.get(role, 0) != paid_ticks[role] for role in ROLES)):
+    cancellations = evidence.get("role_cancellations", {})
+    canceled = evidence.get("canceled_before_assessment", 0)
+    completed = evidence.get("completed_paid_tasks", opportunities)
+    if (not isinstance(cancellations, dict) or not set(cancellations) <= ROLES or
+            any(type(n) is not int or n < 0 for n in cancellations.values()) or
+            type(canceled) is not int or canceled < 0 or sum(cancellations.values()) != canceled or
+            type(completed) is not int or completed != sum(paid_ticks.values()) or
+            type(opportunities) is not int or opportunities < 0 or
+            opportunities + canceled != completed or sum(role_counts.values()) != opportunities or
+            any(role_counts.get(role, 0) + cancellations.get(role, 0) != paid_ticks[role] for role in ROLES)):
         raise ValueError("Accident exposure role counts do not reconcile")
 
 

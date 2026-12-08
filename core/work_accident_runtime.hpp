@@ -29,6 +29,7 @@ struct Receipt {
     Exposure work{};
     std::uint64_t event{};
     unsigned roll{},damage_roll{faces},before{},after{},damage{};
+    unsigned canceled_cause{}; // nonzero only for a verified earlier death
     unsigned severity() const noexcept {return injury::severity_from_damage(damage_roll,damage);}
 };
 using Sink=bool(*)(void*,const Receipt&) noexcept;
@@ -62,7 +63,25 @@ inline bool finish(World& w,const Pending& pending,const founder_policy::Sanctua
        w.descendant_count>w.descendants.size()||w.archive_count>w.archive.size()||
        w.descendant_count>w.archive.size()-w.archive_count)return false;
     const auto slot=live_slot(w,e.actor);
-    if(slot<2||slot==live_capacity)return false;
+    if(slot<2)return false;
+    if(slot==live_capacity){
+        // Actual paid work can precede ordinary mortality in this tick.
+        // Only a verified same-tick archived worker permits cancellation.
+        // Preserve the task and its resource debit; do not draw a die.
+        for(std::size_t i=w.archive_count;i>0;--i){
+            const auto& d=w.archive[i-1];
+            if(d.death_tick!=w.tick)break;
+            const auto& c=d.citizen;
+            if(c.id!=e.actor)continue;
+            const auto cause=unsigned(d.cause);
+            if(!cause||cause>7||c.x!=e.x||c.y!=e.y||
+               c.career_time.last_tick!=e.tick||!c.career_time.ticks[e.role-4]||
+               (sanctuary&&founder_policy::contains(*sanctuary,e.x,e.y)))return false;
+            const Receipt canceled{e,event_id(w.tick),faces,faces,0,0,0,cause};
+            return sink&&sink(context,canceled);
+        }
+        return false; // missing worker is not proof of death
+    }
     const auto& worker=w.descendants[slot-2];
     if(!worker.health||worker.x!=e.x||worker.y!=e.y||worker.career_time.last_tick!=e.tick||
        !worker.career_time.ticks[e.role-4]||

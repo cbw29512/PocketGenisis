@@ -8,7 +8,7 @@ namespace genesis::work_accident {
 // Existing integrated discretionary project owners admit at most one paid
 // action per tick. Refuse additional actions until multi-worker scheduling
 // is explicitly qualified. No new persistent citizen field is necessary.
-inline constexpr unsigned version=1;
+inline constexpr unsigned version=2;
 struct Exposure {std::uint64_t tick{},actor{};unsigned role{},x{},y{};};
 struct Pending {Exposure work{};bool fault{};};
 inline Pending* active=nullptr;
