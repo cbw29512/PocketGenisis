@@ -5,7 +5,7 @@
 #include <string>
 namespace genesis::lab {
 class CareerSupportEvidence {
-    std::array<career_support::Receipt,live_capacity+construction::site_count> pending_{};
+    std::array<career_support::Receipt,live_capacity+construction::site_count+4*construction::store_count> pending_{};
     unsigned count_{};bool fault_{};
     std::ofstream out_;
     static void collect(void* context,const career_support::Receipt& r) noexcept {
@@ -27,6 +27,18 @@ public:
         if(fault_)throw std::runtime_error("career support evidence overflow");
         for(unsigned i=0;i<count_;++i){
             const auto& r=pending_[i];
+            if(r.transition){
+                if(r.tick!=tick||r.actor<3||r.actor!=r.manager||!r.site||r.site>=tick||
+                   r.retired_since||r.role||r.water||r.chance||r.reentry||r.independent||
+                   r.window_since<r.site||r.window_since>tick||r.withdrawn_now<r.withdrawn_start||
+                   (r.transition==1?(r.window_since!=tick||r.withdrawn_now!=r.withdrawn_start||
+                      !r.balance||r.balance>storage::capacity||!r.target||r.target>storage::capacity):
+                      (r.transition!=2||r.balance||r.target)))throw std::runtime_error("invalid support window transition");
+                out_<<r.tick<<','<<r.actor<<','<<r.site<<",0,0,"<<r.balance<<','<<r.target<<",0,0,"
+                    <<(r.transition==1?"window-open":"window-close")<<','<<r.window_since<<','
+                    <<r.withdrawn_start<<','<<r.withdrawn_now<<','<<r.manager<<'\n';
+                continue;
+            }
             if(r.tick!=tick||r.actor<3||!r.site||r.site>=r.retired_since||r.retired_since>tick||
                (r.reentry?(r.role||r.balance||r.target||r.water||r.chance||r.independent||r.window_since||r.withdrawn_start||r.withdrawn_now||r.manager):
                    (r.retired_since!=tick||!career::work_time::tracked(r.role)||!r.target||

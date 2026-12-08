@@ -1,12 +1,13 @@
 #pragma once
 #include "workplace_transfer.hpp"
 namespace genesis::career_support {
-inline constexpr unsigned version=3;
+inline constexpr unsigned version=4;
 struct Receipt {
     std::uint64_t tick{},actor{},site{},retired_since{};
     unsigned role{},balance{},target{},water{},chance{};
     bool reentry{},independent{};
     std::uint64_t window_since{},withdrawn_start{},withdrawn_now{},manager{};
+    unsigned transition{}; // 1: support window opens; 2: closes
 };
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;
@@ -16,22 +17,35 @@ struct Offer {std::uint64_t site{};unsigned balance{},target{},water{};
 // Observe sustained real reserve service, never create food or labor.
 // Use the already established reserve survey interval; stock may fluctuate
 // within that interval, but an empty or unstaffed store resets the window.
-inline void observe(const World& w,const discovery::State& k,const construction::State& sites,
+inline bool observe(const World& w,const discovery::State& k,const construction::State& sites,
         multi_field::State& farms,const storage::State& reserve) noexcept {
     for(unsigned i=0;i<construction::store_count;++i){
         auto& window=farms.support_windows[i];
         const auto& site=sites.sites[construction::store_slot(i)];
         const auto& local=storage::local_state(reserve,i);
         const auto& position=multi_field::store_position(farms,i);
+        const auto close=[&]() noexcept {
+            if(!window.site)return true;
+            if(!sink)return false;
+            sink(context,{w.tick,window.manager,window.site,0,0,0,0,0,0,false,false,
+                          window.since,window.withdrawn_at_start,local.withdrawn,window.manager,2});
+            window={};return true;
+        };
         if(!w.tick||site.stage!=construction::Stage::complete||!site.started||
            !position.manager||!local.balance||!local.target||
            !farm_distribution::accessible(w,site.tile)||
            !workplace_responsibility::valid(w,k,site,position,career::registry::Role::storekeeper)){
-            window={};continue;
+            if(!close())return false;
+            continue;
         }
-        if(window.site!=site.started||window.manager!=position.manager)
+        if(window.site!=site.started||window.manager!=position.manager){
+            if(!close()||!sink)return false;
             window={site.started,position.manager,w.tick,local.withdrawn};
+            sink(context,{w.tick,window.manager,window.site,0,0,local.balance,local.target,0,0,false,false,
+                          window.since,window.withdrawn_at_start,local.withdrawn,window.manager,1});
+        }
     }
+    return true;
 }
 inline bool valid_windows(const World& w,const construction::State& sites,
         const multi_field::State& farms,const storage::State& reserve) noexcept {

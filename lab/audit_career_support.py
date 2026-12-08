@@ -10,13 +10,15 @@ FIELDS = ("tick", "pixel_id", "support_site", "retired_since", "role_id",
 
 
 class SupportEvidence:
-    def __init__(self, independent=False, sustained=False, withdrawals=False):
+    def __init__(self, independent=False, sustained=False, withdrawals=False, windows=False):
         self.sites = FoodSites()
         self.independent = independent
         self.sustained = sustained
         self.tenures = {}
         self.withdrawals = withdrawals
         self.withdrawn = {}
+        self.windows = windows
+        self.active_windows = {}
         self.positions = {}
 
     def segment(self, folder, prefix, start, end):
@@ -42,6 +44,20 @@ class SupportEvidence:
                 tick, actor, site, since, role, balance, target, water, chance = (
                     uint(row[k], k) for k in FIELDS[:-1])
                 kind = row["event"]
+                if self.windows and kind in ("window-open", "window-close"):
+                    window = tuple(uint(row[k], k, (1 << 64)-1) for k in fields[len(FIELDS):])
+                    began, old, new, manager = window
+                    if (not start < tick <= end or tick < previous or actor != manager or manager < 3 or
+                            not 0 < site <= began <= tick or since or role or water or chance or new < old or
+                            (kind == "window-open" and (began != tick or old != new or not 0 < balance <= 64 or not 0 < target <= 64)) or
+                            (kind == "window-close" and (balance or target))):
+                        raise ValueError("Invalid support-window evidence")
+                    building = self.sites.completed.get(site)
+                    if not building or building[0] != "Food store" or building[2] > began:
+                        raise ValueError("Support window lacks physical store")
+                    previous = tick
+                    yield tick, 1, (actor, site, since, role, kind, window)
+                    continue
                 if (not start < tick <= end or tick < previous or actor < 3 or
                         not 0 < site < since <= tick or kind not in (("retired", "reentry", "retired-independent") if self.independent else ("retired", "reentry"))):
                     raise ValueError("Invalid support receipt identity")
@@ -109,6 +125,18 @@ class SupportEvidence:
                             raise ValueError("Duplicate retirement departure")
                         departures.add((actor, role))
             for actor, site, since, role, event, window in pending:
+                if event in ("window-open", "window-close"):
+                    began, old, new, manager = window
+                    if self.withdrawn.get(site, 0) != new:
+                        raise ValueError("Support window counter disagrees with actual meal debits")
+                    identity = (began, old, manager)
+                    if event == "window-open":
+                        if site in self.active_windows or (site, (manager, 7)) not in incumbents:
+                            raise ValueError("Support window without real staffed reserve")
+                        self.active_windows[site] = identity
+                    elif self.active_windows.pop(site, None) != identity:
+                        raise ValueError("Support window closure mismatch")
+                    continue
                 if event != "reentry":
                     if self.independent and not any(building == site and holder != actor and job == 7
                                                    for building, (holder, job) in incumbents):
@@ -117,6 +145,8 @@ class SupportEvidence:
                         began, old, new, manager = window
                         if self.withdrawals and (self.withdrawn.get(site, 0) != new or old >= new):
                             raise ValueError("Retirement support does not match actual reserve meal ledger")
+                        if self.windows and self.active_windows.get(site) != (began, old, manager):
+                            raise ValueError("Retirement claims unobserved support window")
                         tenure = tenures.get(site)
                         if not tenure or tenure[0] != manager or tenure[1] > began:
                             raise ValueError("Support interval precedes actual storekeeper tenure")

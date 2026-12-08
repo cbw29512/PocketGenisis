@@ -515,8 +515,8 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // Succession may have changed a storekeeper during the annual review.
-    career_support::observe(s.world,s.knowledge,s.sites,s.farms,s.reserve);
-    if(!career_support::reconcile(s.world,s.knowledge,s.sites,s.farms,s.reserve)||
+    if(!career_support::observe(s.world,s.knowledge,s.sites,s.farms,s.reserve)||
+       !career_support::reconcile(s.world,s.knowledge,s.sites,s.farms,s.reserve)||
        !career_support::review_independent(s.world,s.knowledge,s.sites,s.farms,s.reserve,
 #ifdef PG_BUILDING_UPKEEP_PROBE
             &s.upkeep.roles,

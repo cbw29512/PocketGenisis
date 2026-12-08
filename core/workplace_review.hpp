@@ -10,7 +10,7 @@ using namespace career;
 using workplace_responsibility::Role;
 using workplace_responsibility::Position;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=6;
+inline constexpr unsigned version=7;
 using Place=workplace_transfer::Place;
 #else
 inline constexpr unsigned version=1;
@@ -24,7 +24,7 @@ inline bool finish(World& w,const discovery::State& knowledge,
                    ) noexcept {
     if(!multi_field::unique_primary(farms))return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(reserve)career_support::observe(w,knowledge,sites,farms,*reserve);
+    if(reserve&&!career_support::observe(w,knowledge,sites,farms,*reserve))return false;
 #endif
     std::array<Place,construction::field_count+construction::enclosure_count+construction::store_count> all{};
     for(unsigned i=0;i<construction::field_count;++i)

@@ -94,6 +94,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D03.g-meals | D03 | Wire actual reserve meal and caregiver debits to existing food evidence observer, require the evidence stream in committed segments, reconcile per-store counts/assistance against stock boundaries and retirement-time support counters; exact start-window replay remains open | This revision; qualification pending |
 
+| D03.h-window | D03 | Observe actual support-window opening/closure with storekeeper and exact debit counters, replay across segment boundaries, reject unsupported retirement claims | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |
