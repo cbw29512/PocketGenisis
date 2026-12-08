@@ -57,6 +57,9 @@ inline bool appoint(const World& w,const discovery::State& knowledge,
        worker.career_time.last_tick!=w.tick||
        !career::work_time::tracked(unsigned(role))||
        !worker.career_time.ticks[career::work_time::index(unsigned(role))])return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(worker.career_time.last_role!=unsigned(role))return false;
+#endif
     const auto& site=sites.sites[slot];
     if(r.manager||r.assignments==UINT64_MAX||site.stage!=construction::Stage::complete||
        !site.finished||site.finished>w.tick||distance(worker,site)>work_radius)return false;

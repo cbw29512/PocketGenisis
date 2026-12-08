@@ -6,7 +6,7 @@ namespace genesis::career::work_time {
 // Paid action ticks are not FTE years, XP or permanent employment.
 inline constexpr unsigned first_role=4,last_role=8;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=4;
+inline constexpr unsigned version=5;
 inline constexpr std::array<unsigned,7> roles{{4,5,6,7,8,9,10}};
 #else
 inline constexpr unsigned version=1;
@@ -25,13 +25,13 @@ struct Book {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // Primary occupation is not the last paid task. Supplemental work
     // earns its own credit without changing this durable designation.
-    std::uint16_t occupation{};
+    std::uint16_t occupation{},last_role{};
     std::uint64_t occupation_since{};
 #endif
 };
 inline constexpr std::size_t wire_bytes=8*(roles.size()+1)
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +2+8
+    +4+8
 #endif
     ;
 inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
@@ -40,7 +40,7 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
     for(auto n:b.ticks){if(n>UINT64_MAX-total)return false;total+=n;}
     if(!total)return !b.last_tick
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        &&!b.occupation&&!b.occupation_since
+        &&!b.occupation&&!b.occupation_since&&!b.last_role
 #endif
         ;
     if(id<3||!year||!b.last_tick||b.last_tick>observed)return false;
@@ -50,6 +50,7 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
     const auto first=adult?adult:1;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!tracked(b.occupation)||!b.ticks[index(b.occupation)]||
+       !tracked(b.last_role)||!b.ticks[index(b.last_role)]||
        b.occupation_since<first||b.occupation_since>b.last_tick)return false;
 #endif
     return b.last_tick>=first&&total<=b.last_tick-first+1;
@@ -64,7 +65,7 @@ inline bool can_credit(const Book& b,unsigned role,std::uint64_t tick) noexcept 
 // membership. Ordinary helper tasks never invoke this operation.
 inline bool appoint_occupation(Book& b,unsigned role,std::uint64_t tick) noexcept {
     if(!tracked(role)||!b.ticks[index(role)]||!tick||b.last_tick!=tick||
-       !b.occupation||!b.occupation_since||b.occupation_since>tick)return false;
+       b.last_role!=role||!b.occupation||!b.occupation_since||b.occupation_since>tick)return false;
     if(b.occupation!=role){b.occupation=static_cast<std::uint16_t>(role);b.occupation_since=tick;}
     return true;
 }
@@ -73,6 +74,7 @@ inline bool credit(Book& b,unsigned role,std::uint64_t tick) noexcept {
     if(!can_credit(b,role,tick))return false;
     ++b.ticks[index(role)];b.last_tick=tick;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    b.last_role=static_cast<std::uint16_t>(role);
     if(!b.occupation){b.occupation=static_cast<std::uint16_t>(role);b.occupation_since=tick;}
 #endif
     return true;

@@ -1,14 +1,22 @@
 #pragma once
 #include "multi_field.hpp"
 #include "career_review_transaction.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "workplace_transfer.hpp"
+#endif
 
 namespace genesis::workplace_review {
 using namespace career;
 using workplace_responsibility::Role;
 using workplace_responsibility::Position;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned version=2;
+using Place=workplace_transfer::Place;
+#else
 inline constexpr unsigned version=1;
 struct Place {Position* position;unsigned slot;Role role;};
-inline bool finish(const World& w,const discovery::State& knowledge,
+#endif
+inline bool finish(World& w,const discovery::State& knowledge,
                    const construction::State& sites,multi_field::State& farms) noexcept {
     if(!multi_field::unique_primary(farms))return false;
     std::array<Place,construction::field_count+construction::enclosure_count+construction::store_count> all{};
@@ -38,8 +46,13 @@ inline bool finish(const World& w,const discovery::State& knowledge,
     for(const auto& place:all){
         auto& p=*place.position;
         if(!p.manager)continue;
-        const auto* c=live_citizen(w,p.manager);
-        if(!c||!c->health||w.tick<c->birth_tick)return false;
+        const auto slot=live_slot(w,p.manager);
+        if(slot<2||slot>=live_capacity)return false;
+        auto* c=&w.descendants[slot-2];
+        if(!c->health||w.tick<c->birth_tick)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(p.since==w.tick)continue;
+#endif
         if((w.tick-c->birth_tick)%ticks_per_year)continue;
         const auto age=biological_age_years(*c,w.tick);
         if(age<18||p.review.last_age>=age)continue;
@@ -61,6 +74,25 @@ inline bool finish(const World& w,const discovery::State& knowledge,
         auto staffing=slots;
         const auto index=employment::index(slots,state.role_id);
         if(index==slots.size())return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const Place* destination=nullptr;Citizen* helper=nullptr;
+        for(const auto& target:all){
+            if(target.role==place.role||target.position->manager||
+               target.position->assignments==UINT64_MAX||
+               !workplace_transfer::paid_here(w,knowledge,sites.sites[target.slot],*c,target.role))continue;
+            destination=&target;break;
+        }
+        if(destination&&p.assignments!=UINT64_MAX&&
+           slots[index].demand.staffed==slots[index].demand.required)
+            helper=workplace_transfer::replacement(w,knowledge,sites.sites[place.slot],farms,*c,place.role);
+        if(helper){
+            // Count only the actual replacement; no invented surplus.
+            ++staffing[index].demand.staffed;
+            for(auto& option:options)option.available=option.role_id==unsigned(destination->role);
+        }
+        const auto review_demand=staffing[index].demand;
+        bool transferred=false;
+#endif
         unsigned initial_age=0;
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
         initial_age=c->initial_age_years;
@@ -68,16 +100,37 @@ inline bool finish(const World& w,const discovery::State& knowledge,
         const auto result=employment::review_employed(staffing,state,w.seed,c->id,w.tick,
             c->birth_tick,initial_age,ticks_per_year,true,discovery::available(*c),options,
             c->personality,ctx,[&](const employment::ReviewReceipt& receipt) noexcept {
-                if(!position::sink||receipt.entry.after.role_id!=state.role_id||
-                   receipt.entry.after.status!=employment::Status::employed)return false;
+                if(!position::sink||receipt.entry.after.status!=employment::Status::employed)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                const bool changing=receipt.entry.after.role_id!=state.role_id;
+                if(changing&&(!helper||!destination||receipt.entry.after.role_id!=unsigned(destination->role)))return false;
+#else
+                if(receipt.entry.after.role_id!=state.role_id)return false;
+#endif
                 position::record({w.tick,c->id,sites.sites[place.slot].started,p.since,
                     p.assignments,p.vacancies,place.slot,unsigned(place.role),position::Event::reviewed,
                     receipt.entry.after.review.last_age,unsigned(receipt.decision),
                     unsigned(ctx.current_rank),receipt.reconsider_factor,receipt.reconsider_bps,
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    review_demand.required,review_demand.staffed});
+                if(changing){
+                    if(!workplace_transfer::commit(w,knowledge,sites,farms,place,*destination,*c,*helper))return false;
+                    transferred=true;
+                }
+#else
                     slots[index].demand.required,slots[index].demand.staffed});
+#endif
                 return true;
             });
         if(result!=employment::ReviewResult::committed)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(transferred){
+            const auto dest_index=employment::index(slots,state.role_id);
+            if(dest_index==slots.size())return false;
+            ++slots[dest_index].demand.staffed;
+            continue;
+        }
+#endif
         p.review=state.review;
     }
     return true;

@@ -65,7 +65,7 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,hides::runtime::version);h=mix(h,material_handoff::version);
     h=mix(h,cordage::version);
     h=mix(h,clothing::version);h=mix(h,clothing::cold_relief);h=mix(h,ticks_per_year);
-    h=mix(h,career::work_time::version);
+    h=mix(h,career::work_time::version);h=mix(h,workplace_review::version);
     for(auto role:career::work_time::roles)h=mix(h,role);
     h=mix(h,military::inclination_version);
     h=mix(h,military::service::version);

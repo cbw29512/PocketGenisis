@@ -9,7 +9,7 @@ namespace genesis::lab {
 // One appointment and one release per site per tick are sufficient for the
 // current owner. Preserve both when a worker dies on the appointment tick.
 class CareerPositionEvidence {
-    std::array<career::position::Receipt,2*construction::site_count> pending_{};
+    std::array<career::position::Receipt,4*construction::site_count> pending_{};
     std::size_t size_{};
     bool overflow_{};
     std::ofstream out_;
@@ -28,6 +28,7 @@ class CareerPositionEvidence {
         case E::absence:return "absence";
         case E::worker_missing:return "worker_missing";
         case E::reviewed:return "reviewed";
+        case E::transfer:return "transfer";
         }
         throw std::runtime_error("unknown career position event");
     }
@@ -66,7 +67,12 @@ public:
                r.vacancies>r.assignments||
                r.assignments-r.vacancies!=unsigned(r.event==career::position::Event::appointed||reviewed)||
                (reviewed?(r.review_age<18||r.rank>3||r.factor<50||r.factor>150||
-                    r.bps>career::scale||!r.staffed||r.staffed>r.required||
+                    r.bps>career::scale||!r.staffed||
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    !r.required||r.staffed>r.required+1||
+#else
+                    r.staffed>r.required||
+#endif
                     (r.decision!=unsigned(career::Decision::retain)&&r.decision!=unsigned(career::Decision::reconsider))):
                     bool(r.review_age||r.decision||r.rank||r.factor||r.bps||r.required||r.staffed)))
                 throw std::runtime_error("invalid career position receipt");

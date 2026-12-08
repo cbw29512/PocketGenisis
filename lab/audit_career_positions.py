@@ -9,7 +9,7 @@ from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 
 LOG = logging.getLogger(__name__)
-RELEASES = {"death", "ruin", "qualification_lost", "absence", "worker_missing"}
+RELEASES = {"death", "ruin", "qualification_lost", "absence", "worker_missing", "transfer"}
 
 
 def audit(root, through):
@@ -23,7 +23,9 @@ def audit(root, through):
         raise ValueError("Unsupported workplace position policy")
     farm_positions = version in ("1", "2", "3")
     reviewed = version == "3"
-    if reviewed != (info.get("workplace_review_version") == "1"):
+    review_version = info.get("workplace_review_version")
+    transfers = review_version == "2"
+    if reviewed != (review_version in ("1", "2")):
         raise ValueError("Workplace review identity mismatch")
     stamps = {}
     primary = {}
@@ -40,8 +42,16 @@ def audit(root, through):
                   "event", "since", "assignments", "vacancies")
         if reviewed:
             fields += ("review_age", "decision", "rank", "reconsider_factor", "reconsider_bps", "required", "staffed")
+        pending = {}
+        last_reviews = {}
+        current_tick = start
         for row in rows(path / f"{prefix}.career-positions.csv", fields):
             tick = uint(row["tick"], "tick")
+            if tick < current_tick or (tick != current_tick and pending):
+                raise ValueError("Unfinished or nonchronological career transfer")
+            if tick != current_tick:
+                last_reviews.clear()
+                current_tick = tick
             ident = int(pixel_id(row["pixel_id"]))
             building, since, assigned, vacant = (
                 uint(row[k], k) for k in ("building_local_id", "since", "assignments", "vacancies"))
@@ -62,14 +72,34 @@ def audit(root, through):
                 if (not reviewed or role == 1 or manager != ident or since != old_since or
                         (assigned, vacant) != (old_assigned, old_vacant) or primary.get(ident) != building or
                         age < 18 or age <= stamps.get(building, 0) or decision not in (1, 3) or rank > 3 or
-                        not 50 <= factor <= 150 or bps not in (0, max(1, 10*factor//100)) or
-                        not 1 <= staffed <= required or (decision == 3 and not bps)):
+                        not 50 <= factor <= 150 or not 1 <= staffed <= required+int(transfers) or not required or
+                        (staffed <= required and bps not in (0, max(1, 10*factor//100))) or
+                        (staffed > required and (not transfers or not 1 <= bps <= 3000)) or
+                        (decision == 3 and not bps)):
                     raise ValueError("Invalid essential-workplace review")
                 stamps[building] = age
+                last_reviews[building] = (ident, decision, required, staffed)
             elif kind == "appointed":
                 if manager or key in active or since != tick or (
                         assigned, vacant) != (old_assigned + 1, old_vacant):
                     raise ValueError("Invalid career appointment")
+                # A transfer must replace the source and appoint its former
+                # incumbent to a different-role vacancy within this tick.
+                if transfers:
+                    for source, entry in list(pending.items()):
+                        former, old_role, replaced, moved = entry
+                        if building == source:
+                            if ident == former or role != old_role or replaced:
+                                raise ValueError("Invalid source replacement")
+                            replaced = True
+                        if ident == former:
+                            if building == source or role == old_role or moved:
+                                raise ValueError("Invalid transfer destination")
+                            moved = True
+                        if replaced and moved:
+                            del pending[source]
+                        else:
+                            pending[source] = (former, old_role, replaced, moved)
                 state[building] = (ident, since, assigned, vacant)
                 active[key] = building
                 if reviewed and role != 1:
@@ -83,6 +113,12 @@ def audit(root, through):
                     raise ValueError("Invalid career departure")
                 if kind == "worker_missing":
                     raise ValueError("Position departed without authoritative worker history")
+                if kind == "transfer":
+                    review = last_reviews.get(building)
+                    if (not transfers or not review or review[0] != ident or review[1] != 3 or
+                            review[3] != review[2]+1 or building in pending):
+                        raise ValueError("Transfer without reviewed actual surplus")
+                    pending[building] = (ident, role, False, False)
                 tenure_ticks += tick - since
                 state[building] = (0, 0, assigned, vacant)
                 del active[key]
@@ -93,6 +129,8 @@ def audit(root, through):
             else:
                 raise ValueError("Unknown career event")
             counts[kind] += 1
+        if pending:
+            raise ValueError("Unfinished career transfer at segment boundary")
         # Check every end-of-segment snapshot, not merely the final total.
         fields = ("tick", "building_local_id", "manager_id", "manager_since",
                   "manager_assignments", "manager_vacancies")
