@@ -2,9 +2,11 @@
 import csv
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from observatory_pixel_segments import query
+from audit_personality_prefix import meta
 
 
 class SegmentedPixelTest(unittest.TestCase):
@@ -42,6 +44,15 @@ class SegmentedPixelTest(unittest.TestCase):
             writer = csv.writer(stream)
             writer.writerow(header)
             writer.writerows(records)
+        manifest = path.parent / "segment.meta"
+        data = {k: v for k, v in meta(manifest).items() if not k.startswith("file_")}
+        files = sorted(path.parent.glob("*.csv"))
+        data["file_count"] = len(files)
+        for index, item in enumerate(files):
+            payload = item.read_bytes()
+            data.update({f"file_{index}_name": item.name, f"file_{index}_bytes": len(payload),
+                         f"file_{index}_crc32": zlib.crc32(payload)})
+        self.metadata(manifest, data)
 
     def people(self, folder, records):
         self.write(folder / "seed-1.pixels.csv",
@@ -98,6 +109,29 @@ class SegmentedPixelTest(unittest.TestCase):
         self.people(self.second, [(170, "death", 3, 5, 2, 0),
                                   (180, "sample", 3, 5, 0, 10)])
         with self.assertRaises(ValueError):
+            query(self.root, 200, 3)
+
+    def test_same_size_receipt_change_is_rejected(self):
+        path = self.first / "seed-1.research-rolls.csv"
+        path.write_bytes(path.read_bytes().replace(b"594", b"595"))
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            query(self.root, 200, 3, "research-rolls")
+
+    def test_missing_declared_table_is_not_reported_as_unavailable(self):
+        (self.first / "seed-1.research-rolls.csv").unlink()
+        with self.assertRaisesRegex(ValueError, "missing"):
+            query(self.root, 200, 3, "research-rolls")
+
+    def test_unlisted_selected_table_is_not_read(self):
+        (self.first / "seed-1.manure-drops.csv").write_text("tick,actor_id\n12,3\n")
+        with self.assertRaisesRegex(ValueError, "unlisted"):
+            query(self.root, 200, 3, "manure-drops")
+
+    def test_missing_manifest_is_rejected(self):
+        manifest = self.first / "segment.meta"
+        self.metadata(manifest, {k: v for k, v in meta(manifest).items()
+                                 if not k.startswith("file_")})
+        with self.assertRaisesRegex(ValueError, "manifest"):
             query(self.root, 200, 3)
 
     def test_uncommitted_future_excluded(self):
