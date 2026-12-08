@@ -18,6 +18,15 @@ struct FoodWatch {
     void remember(std::uint64_t expiry,std::uint8_t kind){
         if(known_count<known.size())known[known_count++]={expiry,kind};
     }
+    static constexpr bool fresh_duration(std::uint64_t duration) noexcept {
+        if(duration==storage::batches::fresh_life)return true;
+#ifdef PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
+        // Admit only lifetimes produced by the engine, not every tick in the range.
+        for(unsigned level=1;level<=5;++level)
+            if(duration==storage::batches::improved_fresh_life(level))return true;
+#endif
+        return false;
+    }
     void account(const storage::batches::Ledger& before,const storage::batches::Ledger& after,std::uint64_t tick){
         unsigned i=0,j=0;
         while(i<after.count||j<before.count){
@@ -26,7 +35,7 @@ struct FoodWatch {
                 const auto expiry=after.expiry[i++];
                 const auto remain=expiry>tick?expiry-tick:0;
                 std::uint8_t kind=0;
-                if(remain==storage::batches::fresh_life){kind=1;++fresh_deposited;}
+                if(fresh_duration(remain)){kind=1;++fresh_deposited;}
                 else if(remain==storage::batches::dried_life){kind=2;++dried_completed;}
                 remember(expiry,kind);
             }else{
