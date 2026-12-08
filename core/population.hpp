@@ -92,7 +92,8 @@ inline bool valid_agent(const Citizen& c) noexcept {
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!military::valid_inclination(c.id,c.combat_inclination))return false;
+    if(!military::valid_inclination(c.id,c.combat_inclination)||
+       !valid_military_service(c,UINT64_MAX))return false;
 #endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     for(auto trait:c.birth_personality)if(trait>100)return false;
@@ -208,6 +209,11 @@ inline bool valid_population(const World& w) noexcept {
         const auto& c=w.descendants[i];
         if(!identity(c,static_cast<std::uint16_t>(i+1))||c.id<=last_id||c.health==0||
            c.birth_outcome==BirthOutcome::fatal) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // No authorization/asset runtime exists yet. Do not admit a forged
+        // military career into the unified profile via a checkpoint.
+        if(c.military_service.status!=military::service::Status::never)return false;
+#endif
         if(life_stage(c,w.tick)<LifeStage::adult && c.purpose!=Purpose::none) return false;
         last_id=c.id;
     }

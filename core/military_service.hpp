@@ -1,0 +1,90 @@
+#pragma once
+#include <cstdint>
+
+namespace genesis::military::service {
+// Stable grades belong to regulated service, not civilian work, skills or
+// technology levels. Command grades require separately authorized appointments.
+inline constexpr unsigned version=1;
+enum class Grade : std::uint8_t { recruit,warrior,veteran,band_leader,war_leader,
+    company_leader,senior_commander,chief_commander };
+enum class Status : std::uint8_t { never,active,demobilized,deserted,deceased };
+struct Book {
+    std::uint64_t organization{},first_enlisted{},enlisted{},ended{};
+    std::uint64_t terms{},training{},duty{},last_action{},last_promotion{};
+    std::uint16_t prior_occupation{};
+    Grade grade{};
+    Status status{};
+};
+inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
+                  std::uint64_t observed) noexcept {
+    if(unsigned(b.grade)>unsigned(Grade::chief_commander)||
+       unsigned(b.status)>unsigned(Status::deceased))return false;
+    if(b.status==Status::never)return !b.organization&&!b.first_enlisted&&!b.enlisted&&
+        !b.ended&&!b.terms&&!b.training&&!b.duty&&!b.last_action&&!b.last_promotion&&
+        !b.prior_occupation&&b.grade==Grade::recruit;
+    if(id<3||!b.organization||!b.terms||!b.first_enlisted||
+       b.first_enlisted<arrival||b.first_enlisted>b.enlisted||
+       b.enlisted>observed||b.terms>b.enlisted-b.first_enlisted+1||
+       (b.status==Status::active?b.ended!=0:(b.ended<b.enlisted||b.ended>observed)))
+        return false;
+    const auto limit=b.status==Status::active?observed:b.ended;
+    if(b.training>UINT64_MAX-b.duty)return false;
+    const auto actions=b.training+b.duty;
+    if(bool(actions)!=bool(b.last_action)||b.last_action>limit||
+       (actions&&(b.last_action<b.first_enlisted||
+                  actions>b.last_action-b.first_enlisted+1)))return false;
+    return (b.grade==Grade::recruit?b.last_promotion==0:
+        b.training&&b.last_promotion>=b.first_enlisted&&b.last_promotion<=limit&&
+        b.last_promotion<=b.last_action);
+}
+// The caller must reserve real organization membership, equipment, labor
+// and rations through their authoritative owners before publishing admission.
+// This does not create those assets or an enlistment opportunity.
+template<class Admit>
+inline bool enlist(Book& b,std::uint64_t id,std::uint64_t arrival,std::uint64_t tick,
+        std::uint64_t organization,std::uint16_t prior_occupation,
+        const Admit& verified_admission) noexcept {
+    static_assert(noexcept(verified_admission()),"admission owner must not throw");
+    if(!valid(b,id,arrival,tick)||id<3||!tick||tick<arrival||!organization||
+       b.status==Status::active||b.status==Status::deceased||
+       (b.ended&&tick<=b.ended)||b.terms==UINT64_MAX)return false;
+    auto next=b;
+    next.organization=organization;next.enlisted=tick;next.ended=0;
+    if(!next.first_enlisted)next.first_enlisted=tick;
+    ++next.terms;next.prior_occupation=prior_occupation;next.status=Status::active;
+    if(!valid(next,id,arrival,tick)||!verified_admission())return false;
+    b=next;return true;
+}
+// Reserve the same action used by the civilian scheduler before calling.
+// No time-based XP or extra ration relief is credited by this transaction.
+template<class Commit>
+inline bool credit(Book& b,std::uint64_t tick,bool training,
+                   const Commit& actual_duty) noexcept {
+    static_assert(noexcept(actual_duty()),"duty owner must not throw");
+    if(b.status!=Status::active||tick<b.enlisted||tick<=b.last_action||
+       b.training>UINT64_MAX-b.duty||b.training+b.duty==UINT64_MAX)return false;
+    if(!actual_duty())return false;
+    ++(training?b.training:b.duty);b.last_action=tick;return true;
+}
+// Only an actual qualified service review may advance a single grade.
+// Command eligibility is not inferred from time served or personal power.
+template<class Admit>
+inline bool promote(Book& b,std::uint64_t tick,Grade next,
+                    const Admit& verified_review) noexcept {
+    static_assert(noexcept(verified_review()),"promotion owner must not throw");
+    if(b.status!=Status::active||!b.training||tick!=b.last_action||
+       tick<=b.last_promotion||unsigned(next)!=unsigned(b.grade)+1||
+       unsigned(next)>unsigned(Grade::chief_commander)||!verified_review())return false;
+    b.grade=next;b.last_promotion=tick;return true;
+}
+inline bool end(Book& b,std::uint64_t tick,Status reason) noexcept {
+    if(b.status!=Status::active||tick<b.enlisted||tick<b.last_action||
+       (reason!=Status::demobilized&&reason!=Status::deserted&&reason!=Status::deceased))
+        return false;
+    b.status=reason;b.ended=tick;return true;
+}
+inline void archive(Book& b,std::uint64_t tick) noexcept {
+    // The common death archive is the owner of the immutable final record.
+    if(b.status==Status::active)(void)end(b,tick,Status::deceased);
+}
+}

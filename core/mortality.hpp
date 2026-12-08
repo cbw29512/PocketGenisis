@@ -33,6 +33,9 @@ inline void update_health(Citizen& c,bool immortal,unsigned healing_ceiling=100)
 // Admission reserves archive capacity. No allocation or overwrite on death.
 inline void archive_death(World& w,const Citizen& c,DeathCause cause) noexcept {
     w.archive[w.archive_count++]={c,w.tick,cause};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    military::service::archive(w.archive[w.archive_count-1].citizen.military_service,w.tick);
+#endif
 }
 // Later same-tick death owners must preserve the same archival ordering.
 inline void sort_current_deaths(World& w) noexcept {

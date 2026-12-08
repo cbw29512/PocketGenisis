@@ -12,6 +12,7 @@
 #include "season_calendar.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "military_inclination.hpp"
+#include "military_service.hpp"
 #endif
 #if defined(PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) && !defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
 #error "Parenthood personality requires the versioned personality state profile"
@@ -98,6 +99,7 @@ struct Citizen {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // Natal willingness predisposition, not consent or a military rank.
     std::uint8_t combat_inclination{};
+    military::service::Book military_service{};
 #endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     // Immutable natal predisposition; personality remains the active behavioral array.
@@ -277,6 +279,14 @@ inline std::uint64_t biological_age_years(const Citizen& c,std::uint64_t tick) n
     return elapsed;
 #endif
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline bool valid_military_service(const Citizen& c,std::uint64_t observed) noexcept {
+    const auto& b=c.military_service;
+    return military::service::valid(b,c.id,c.birth_tick,observed)&&
+        (b.status==military::service::Status::never||
+         biological_age_years(c,b.first_enlisted)>=18);
+}
+#endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
 inline bool valid_career_time(const Citizen& c,std::uint64_t observed) noexcept {
     unsigned initial_age=0;
