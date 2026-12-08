@@ -45,6 +45,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.o | D01 | Atomic preflight of bounded fertilizer death-drop batches, including combined same-tile burden; component regression covers missing second death, valid shared tile and repeat reconciliation | This revision; qualification pending |
  
 | D01.p | D01 | Uncapped local reserve demand separated from physical refill capacity; shared land/Eden admission for reserve work, meals and gathering; regression fixtures cover excess demand and inaccessible endpoints | This revision; qualification pending |
+ 
+| D01.q | D01 | Extract and wire explicit physical store/ledger transaction owners (demand, refill, deposit, withdrawal and portable-food policy); two-site isolation fixture uses existing stock rules | This revision; qualification pending |
 
 ## Fully closed top-level blockers
 

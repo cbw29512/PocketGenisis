@@ -50,27 +50,35 @@ inline bool valid(const State& s) noexcept {
         s.balance+pending(s)<=capacity&&s.assisted<=s.withdrawn&&
         s.deposited==s.withdrawn+s.spoiled+s.balance+pending(s);
 }
-inline bool nearby(const construction::State& sites,const Citizen& c) noexcept {
-    const auto& b=sites.sites[construction::store];
+inline bool nearby_at(const construction::Site& b,const Citizen& c) noexcept {
     return b.stage==construction::Stage::complete&&
         std::abs(int(c.x)-int(b.tile%width))+std::abs(int(c.y)-int(b.tile/width))<=1;
 }
+inline bool nearby(const construction::State& sites,const Citizen& c) noexcept {
+    return nearby_at(sites.sites[construction::store],c);
+}
 // Shared physical admission for reserve work, meals and gathering policy.
 // Retain the geometric helper for existing legacy consumers.
-inline bool reachable(const World& w,const construction::State& sites,const Citizen& c) noexcept {
-    if(!nearby(sites,c))return false;
+inline bool reachable_at(const World& w,const construction::Site& site,const Citizen& c) noexcept {
+    if(site.tile>=w.tiles.size()||c.x>=width||c.y>=height||!nearby_at(site,c))return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     return c.x<width&&c.y<height&&
         farm_distribution::accessible(w,construction::location(c))&&
-        farm_distribution::accessible(w,sites.sites[construction::store].tile);
+        farm_distribution::accessible(w,site.tile);
 #else
     (void)w;return true;
 #endif
 }
+inline bool reachable(const World& w,const construction::State& sites,const Citizen& c) noexcept {
+    return reachable_at(w,sites.sites[construction::store],c);
+}
 #ifdef PG_RESERVE_GOAL_PROBE
-inline void refresh_goal(const World& w,const construction::State& sites,State& s) noexcept {
-    if(w.tick%goal::survey_interval==0)s.target=goal::target(w,sites,capacity);
+inline void refresh_goal_at(const World& w,const construction::Site& site,State& s) noexcept {
+    if(w.tick%goal::survey_interval==0)s.target=std::min(capacity,goal::required_at(w,site));
     s.refilling=goal::refill(s.refilling,s.balance,s.target);
+}
+inline void refresh_goal(const World& w,const construction::State& sites,State& s) noexcept {
+    refresh_goal_at(w,sites.sites[construction::store],s);
 }
 #endif
 #ifdef PG_FOOD_BATCH_PROBE

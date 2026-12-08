@@ -13,8 +13,7 @@ inline constexpr unsigned portions_per_day=3,coverage_days=2;
 inline constexpr std::uint64_t survey_interval=60;
 // Keep uncapped demand distinct from the operational refill target.
 // Expansion planning can observe the actual shortfall without granting stock.
-inline unsigned required(const World& w,const construction::State& sites) noexcept {
-    const auto& store=sites.sites[construction::store];
+inline unsigned required_at(const World& w,const construction::Site& store) noexcept {
     if(store.stage!=construction::Stage::complete||store.tile>=w.tiles.size())return 0;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!farm_distribution::accessible(w,store.tile))return 0;
@@ -31,6 +30,9 @@ inline unsigned required(const World& w,const construction::State& sites) noexce
     for(const auto& c:w.founders)count(c);
     for(std::size_t i=0;i<w.descendant_count;++i)count(w.descendants[i]);
     return people*portions_per_day*coverage_days;
+}
+inline unsigned required(const World& w,const construction::State& sites) noexcept {
+    return required_at(w,sites.sites[construction::store]);
 }
 inline unsigned target(const World& w,const construction::State& sites,
                        unsigned capacity) noexcept {
