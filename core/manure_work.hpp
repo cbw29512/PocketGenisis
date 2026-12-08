@@ -13,10 +13,10 @@ inline bool valid_carrier(const World& w,const Store& s) noexcept {
                       live_citizen(w,s.carrier)->health));
 }
 // Finalize after all mortality phases, while the authoritative death
-// receipt is still resident. Unrecoverable carried waste is a real
-// inventory loss, not production, fertilizer, or measured pollution.
+// receipt is still resident. Dropped cargo becomes local organic burden,
+// not additional production, instant fertilizer, or measured disease risk.
 inline bool reconcile_carrier(const World& w,Store& s) noexcept {
-    if(!valid(s)||bool(s.carrier)!=bool(s.mortal_carried))return false;
+    if(!valid_inventory(s)||bool(s.carrier)!=bool(s.mortal_carried))return false;
     if(valid_carrier(w,s))return true;
     std::size_t death_tile=w.tiles.size();
     for(std::size_t i=w.archive_count;i>0;--i){
@@ -31,7 +31,7 @@ inline bool reconcile_carrier(const World& w,Store& s) noexcept {
        !pollution::can_deposit(s.pollution,death_tile,s.mortal_carried))return false;
     pollution::deposit_reserved(s.pollution,death_tile,s.mortal_carried);
     s.lost+=s.mortal_carried;s.mortal_carried=0;s.carrier=0;
-    return valid(s);
+    return valid_inventory(s);
 }
 #endif
 inline bool qualified(const World& w,const discovery::State& knowledge,const Citizen& c) noexcept {

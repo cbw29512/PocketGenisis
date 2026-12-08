@@ -23,11 +23,11 @@ struct Store {
     bool pollution_fault{}; // transient failure; never checkpointed
 #endif
 };
-inline bool valid(const Store& s) noexcept {
+inline bool valid_inventory(const Store& s) noexcept {
     // Subtraction-based conservation avoids a wrapped sum accepting a
     // forged lifetime counter, even when the CRC is recomputed.
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(s.pollution_fault||!pollution::valid(s.pollution,s.lost))return false;
+    if(s.pollution_fault||s.pollution.recovered>s.lost)return false;
     const auto net_lost=s.lost-s.pollution.recovered;
 #else
     const auto net_lost=s.lost;
@@ -42,6 +42,15 @@ inline bool valid(const Store& s) noexcept {
 #else
            remaining==std::uint64_t(s.balance)+s.carried[0]+s.carried[1];
 #endif
+}
+// The full spatial check is for canonical validation and persistence.
+// Routine cargo reconciliation needs only the scalar conservation law.
+inline bool valid(const Store& s) noexcept {
+    return valid_inventory(s)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        &&pollution::valid(s.pollution,s.lost)
+#endif
+        ;
 }
 inline void record_feed(Store& s,unsigned fed) noexcept {
     s.feed+=fed;
