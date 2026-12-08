@@ -106,14 +106,15 @@ def paid_work_rows(info, folder, prefix):
     if cordage:
         sources.append((tick, actor, 10) for tick, actor, _ in cordage_receipts(folder, prefix, multiple))
     clothing = info.get("clothing_work_version")
-    if clothing not in (None, "1", "2", "3") or (clothing and cordage != "2"):
+    if clothing not in (None, "1", "2", "3", "4") or (clothing and cordage != "2"):
         raise ValueError("Unsupported clothing work policy")
     if clothing:
         sources.append((tick, actor, 10) for tick, actor, *_ in garment_receipts(folder, prefix, clothing, multiple))
-    if clothing == "3":
-        sources.append((tick, actor, 10) for tick, actor, _, kind, *_ in tool_receipts(folder, prefix) if kind == "craft")
+    if clothing in ("3", "4"):
+        sources.append((tick, actor, 10) for tick, actor, _, kind, *_ in tool_receipts(folder, prefix, clothing)
+                       if kind in ("craft", "repair"))
     handoff_version = info.get("material_handoff_version")
-    if handoff_version not in (None, "1", "2") or (handoff_version and (not multiple or clothing not in ("2", "3") or 10 not in roles)):
+    if handoff_version not in (None, "1", "2") or (handoff_version and (not multiple or clothing not in ("2", "3", "4") or 10 not in roles)):
         raise ValueError("Unsupported material handoff policy")
     if handoff_version:
         sources.append((tick, actor, 10) for tick, actor, *_ in handoffs(folder, prefix, handoff_version))
@@ -154,7 +155,7 @@ def audit(root, through):
     active = {i: (0, 0, [0]*len(tracked), 0) for i in (1, 2)}
     next_id = 3
     clothing_version = info.get("clothing_work_version")
-    family_clothing = clothing_version in ("2", "3")
+    family_clothing = clothing_version in ("2", "3", "4")
     garments = {i: (0, 0, 0) for i in (1, 2)} if family_clothing else {}
     paid = Counter()
     retired = Counter()
@@ -217,12 +218,14 @@ def audit(root, through):
                         raise ValueError("Fertilizer cargo capacity exceeded")
                 else:
                     cargo.pop(actor, None)
-            for _, actor, _, made, recipient, received in clothing_actions:
+            for garment in clothing_actions:
+                _, actor, _, made, recipient, received = garment[:6]
+                market = garment[6] if len(garment) == 7 else 0
                 if (tick <= start or actor not in active or recipient not in active or
                         (actor, 10) not in actions):
                     raise ValueError("Garment without live participants and paid work")
                 born, age, _, _ = active[recipient]
-                if recipient != actor and tick-born >= max(0, 18-age)*year:
+                if not market and recipient != actor and tick-born >= max(0, 18-age)*year:
                     raise ValueError("Nondependent garment recipient")
                 issued, old_made, old_received = garments[actor]
                 if made != old_made+1:

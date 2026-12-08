@@ -75,16 +75,19 @@ The source links identify completed coding increments, not a claim that the enti
 | D02.e | D02 | Extend local material handoff to bounded reachable multi-step land transport: one paid actual carrier step and local deposit per action; preserve stock on interruption/death, validate source/destination and complementary goal stock independently, bind changed runtime policy to checkpoint identity | This revision; qualification pending |
  
 | D02.f | D02 | Replace disposable garment tool-material with an actual local finite reusable implement; share existing stone craft/use rules, pay separate craft action, consume durability per garment, persist compact local stock and independently reconcile paid work and physical durability | This revision; qualification pending |
+ 
+| D02.g | D02 | Paid restoration of worn local reusable tools using real stone; reconcile restored durability, exclusive labor and checkpoint stock; staffed physical store market issues to unrelated colocated demand from the existing conserved material ledger, with building and actual storekeeper tenure provenance | This revision; qualification pending |
 
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |
 |---|---|---|
+| D02 | WIRED — bounded primitive material economy | Exact-head qualification of manufacture, paid transport, reusable tool repair/replacement and staffed market issue ownership. Existing site stocks remain the single physical inventory. Broader negotiated trade and later equipment are D04/D05/D09, not verified here. |
 | D01 | WIRED — existing bounded MVP economic infrastructure | Exact-head CI, simultaneous exclusive labor and per-site conservation/restart evidence, integrated multi-year runtime and performance qualification under D11. No claim of unbounded construction capacity or full release closure. Reopen D01 on actual defects. |
 
 ## Fully closed top-level blockers
 
-None yet. Active wiring blockers: 9. Wired awaiting qualification: 1 (D01). Release gate: 1. Do not count a retired slice as a closed top-level blocker. When a blocker is fully verified, move its original ID, closure revision, exit evidence and any remaining release-only dependency here. The final condition is an empty active register and a verified D11 closure.
+None yet. Active wiring blockers: 8. Wired awaiting qualification: 2 (D01, D02). Release gate: 1. Do not count a retired slice as a closed top-level blocker. When a blocker is fully verified, move its original ID, closure revision, exit evidence and any remaining release-only dependency here. The final condition is an empty active register and a verified D11 closure.
 
 ## Explicit deferrals
 

@@ -46,6 +46,22 @@ template<class S> inline auto& herder_position(S& s,unsigned i) noexcept {
     (void)i;return s.herder;
 #endif
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Actual existing storekeeper, working at the completed physical site.
+inline std::uint64_t material_market(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const State& s,const Citizen& worker) noexcept {
+    if(worker.x>=width||worker.y>=height)return 0;
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto slot=construction::store_slot(i);
+        const auto& site=sites.sites[slot];const auto& p=store_position(s,i);
+        if(p.manager==worker.id&&site.stage==construction::Stage::complete&&site.started&&
+           site.tile==construction::location(worker)&&
+           workplace_responsibility::valid(w,knowledge,site,p,career::registry::Role::storekeeper))
+            return site.started;
+    }
+    return 0;
+}
+#endif
 inline bool has_primary(const State& s,std::uint64_t id) noexcept {
     if(!id)return false;
     for(unsigned i=0;i<construction::enclosure_count;++i)if(herder_position(s,i).manager==id)return true;

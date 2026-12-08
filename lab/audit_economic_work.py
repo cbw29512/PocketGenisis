@@ -21,6 +21,7 @@ from audit_food_stocks import FoodStockAudit
 from audit_construction_tools import ConstructionToolAudit
 from audit_material_handoffs import MaterialLocations
 from audit_material_tools import MaterialTools
+from audit_material_market import MaterialMarket
 from audit_enclosure_stocks import EnclosureStocks
 
 LOG = logging.getLogger(__name__)
@@ -179,7 +180,7 @@ def audit(root, through):
         raise ValueError("Unsupported material work policy")
     raw_slots, location_slots = capacities(info)
     handoff_version = info.get("material_handoff_version")
-    if handoff_version not in (None, "1", "2") or (handoff_version and info.get("clothing_work_version") not in ("2", "3")):
+    if handoff_version not in (None, "1", "2") or (handoff_version and info.get("clothing_work_version") not in ("2", "3", "4")):
         raise ValueError("Unsupported material handoff evidence")
     locations = MaterialLocations(handoff_version) if handoff_version else None
     material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
@@ -193,9 +194,10 @@ def audit(root, through):
         raise ValueError("Unsupported cordage work policy")
     cordage_previous = dict.fromkeys(CORDAGE_FIELDS, 0)
     clothing = info.get("clothing_work_version")
-    if clothing not in (None, "1", "2", "3") or bool(clothing) != (cordage_version == "2"):
+    if clothing not in (None, "1", "2", "3", "4") or bool(clothing) != (cordage_version == "2"):
         raise ValueError("Unsupported clothing policy")
-    implements = MaterialTools() if clothing == "3" else None
+    implements = MaterialTools(clothing) if clothing in ("3", "4") else None
+    material_market = MaterialMarket() if clothing == "4" else None
     if clothing:
         material_previous["garments_made"] = 0
         cordage_previous["consumed_total"] = 0
@@ -214,12 +216,16 @@ def audit(root, through):
     tools = ConstructionToolAudit() if tool_version else None
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
+        if material_market:
+            material_market.segment(folder, prefix, start, end)
         if implements:
-            old_crafted = implements.crafted
+            old_crafted, old_repairs = implements.crafted, implements.repairs
             implements.segment(folder, prefix, start, end)
             crafts = implements.crafted-old_crafted
+            repairs = implements.repairs-old_repairs
             activity["material-work/tool-craft"] += crafts
-            role_counts["10"] += crafts
+            activity["material-work/tool-repair"] += repairs
+            role_counts["10"] += crafts+repairs
         if enclosures:
             enclosures.segment(folder, prefix, start, end)
         if locations:

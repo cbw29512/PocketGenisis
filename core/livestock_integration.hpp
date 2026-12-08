@@ -217,7 +217,8 @@ struct Work : multi_field::Work {
         const auto tile=unsigned(c.y)*width+c.x;
         std::uint64_t worker=0,recipient=0;
         if(clothing_workers.room(tile)&&
-           clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_requests,worker,recipient)&&
+           clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_requests,worker,recipient,
+                multi_field::material_market(w,research,sites,farms,c))&&
            clothing_workers.add(tile,worker,recipient))return true;
         if(handoff_workers.room(tile)&&clothing::runtime::eligible(w,research,c,sanctuary)&&
            material_handoff::plan(wild.raw_hides,w,c,sanctuary).kind!=material_handoff::Kind::none&&
@@ -637,7 +638,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         const auto& claim=policy.clothing_workers.entries[i];
         const auto slot=live_slot(w,claim.actor);
         if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
-            (void)clothing::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary,claim.recipient);
+            (void)clothing::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary,claim.recipient,
+                multi_field::material_market(w,research,sites,farms,w.descendants[slot-2]));
     }
     for(unsigned i=0;i<policy.cordage_workers.count&&work_accident::available();++i){
         const auto& claim=policy.cordage_workers.entries[i];

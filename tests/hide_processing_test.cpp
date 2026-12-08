@@ -38,6 +38,15 @@ int main(){
                 check(material_tools::use(tools,65)&&material_tools::valid(tools),"finite durability");
             check(!material_tools::use(tools,65)&&!material_tools::craft(tools,65,stone)&&
                   tools.used==construction::tools::durability,"worn tool requires new stone");
+            stone=2;
+            check(material_tools::craft(tools,66,stone)&&stone==1&&
+                  !material_tools::repair(tools,66,stone),"full implement cannot be repaired");
+            for(unsigned i=1;i<construction::tools::durability;++i)
+                check(material_tools::use(tools,66),"actual wear before repair");
+            check(material_tools::repair(tools,66,stone)&&!stone&&
+                  tools.repairs==1&&tools.restored==construction::tools::durability-1&&
+                  material_tools::valid(tools)&&!material_tools::repair(tools,66,stone),
+                  "repair consumes stone, conserves actual restored durability");
             hides::Store raw{};
             for(unsigned i=0;i<65;++i)hides::record(raw,i,wildlife::rabbit,1);
             check(material_handoff::move_one(stock.prepared,stock.prepared_count,65,66)&&

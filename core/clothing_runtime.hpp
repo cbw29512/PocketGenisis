@@ -2,7 +2,7 @@
 #include "cordage_runtime.hpp"
 #include "thermal_context.hpp"
 namespace genesis::clothing::runtime {
-struct Receipt {std::uint64_t tick{},actor{},community{},made{},personal{},recipient{},received{};unsigned tile{},stone_before{},stone_after{},tool_before{},tool_after{};bool craft{};};
+struct Receipt {std::uint64_t tick{},actor{},community{},made{},personal{},recipient{},received{};unsigned tile{},stone_before{},stone_after{},tool_before{},tool_after{};bool craft{},repair{};std::uint64_t market{};};
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;
 inline void* context=nullptr;
@@ -66,7 +66,7 @@ struct Requests {
 };
 inline bool reserve(const hides::Store& s,const World& w,const discovery::State& k,const Citizen& c,
         const founder_policy::Sanctuary* sanctuary,Requests& requests,
-        std::uint64_t& reserved,std::uint64_t& recipient) noexcept {
+        std::uint64_t& reserved,std::uint64_t& recipient,std::uint64_t market=0) noexcept {
     if(reserved||!eligible(w,k,c,sanctuary))return false;
     const auto tile=unsigned(c.y)*width+c.x;
     if(!plan(s,tile,w.tiles[tile].stone).ready)return false;
@@ -77,7 +77,16 @@ inline bool reserve(const hides::Store& s,const World& w,const discovery::State&
     if(child&&family(w,c,*child)&&child->x==c.x&&child->y==c.y&&needs(w,*child,sanctuary))
         recipient=child->id;
     else if(needs(w,c,sanctuary))recipient=c.id;
-    else return false;
+    else if(market){
+        // Existing staffed store is a cooperative supply point. No free
+        // production or assumption of a currency or political authority.
+        for(std::size_t i=0;i<w.descendant_count;++i){
+            const auto& customer=w.descendants[i];
+            if(customer.x==c.x&&customer.y==c.y&&needs(w,customer,sanctuary)&&
+               (!recipient||customer.id<recipient))recipient=customer.id;
+        }
+        if(!recipient)return false;
+    }else return false;
     reserved=c.id;return true;
 }
 template<class Lots> inline void take(Lots& lots,std::uint16_t& count,unsigned at) noexcept {
@@ -86,13 +95,14 @@ template<class Lots> inline void take(Lots& lots,std::uint16_t& count,unsigned a
     lots[--count]={};
 }
 inline bool commit(hides::Store& s,World& w,const discovery::State& k,Citizen& c,
-        const founder_policy::Sanctuary* sanctuary,std::uint64_t recipient) noexcept {
+        const founder_policy::Sanctuary* sanctuary,std::uint64_t recipient,std::uint64_t market=0) noexcept {
     if(!w.tick||!eligible(w,k,c,sanctuary)||!hides::valid(s,w.tick))return false;
     const auto slot=live_slot(w,recipient);
     if(slot<2||slot>=live_capacity)return false;
     auto& wearer=w.descendants[slot-2];
     if(wearer.x!=c.x||wearer.y!=c.y||!needs(w,wearer,sanctuary)||
-       (wearer.id!=c.id&&!family(w,c,wearer)))return false;
+       (wearer.id!=c.id&&!family(w,c,wearer)&&!market))return false;
+    const auto market_issue=wearer.id!=c.id&&!family(w,c,wearer)?market:0;
     const auto tile=unsigned(c.y)*width+c.x;
     auto& stone=w.tiles[tile].stone;
     const auto p=plan(s,tile,stone);
@@ -109,6 +119,15 @@ inline bool commit(hides::Store& s,World& w,const discovery::State& k,Citizen& c
                 tool_before,s.tools.remaining[tile],true});
             return true;
         }
+        // Repair at the last remaining usable action, when material exists.
+        // Otherwise use the remaining action and replace when worn out.
+        if(tool_before==1&&material_tools::can_repair(s.tools,tile,stone)){
+            if(!material_tools::repair(s.tools,tile,stone))return false;
+            c.action=Action::process_material;
+            sink(context,{w.tick,c.id,known.community,s.garments_made,0,0,0,tile,before,stone,
+                tool_before,s.tools.remaining[tile],false,true,0});
+            return true;
+        }
         if(!material_tools::use(s.tools,tile))return false;
         take(s.prepared,s.prepared_count,p.hide);
         take(s.bindings.lots,s.bindings.count,p.binding);
@@ -116,7 +135,7 @@ inline bool commit(hides::Store& s,World& w,const discovery::State& k,Citizen& c
         ++c.garment.made;wearer.garment.issued=w.tick;++wearer.garment.received;
         c.action=Action::process_material;
         sink(context,{w.tick,c.id,known.community,s.garments_made,c.garment.made,
-            wearer.id,wearer.garment.received,tile,before,stone,tool_before,s.tools.remaining[tile],false});
+            wearer.id,wearer.garment.received,tile,before,stone,tool_before,s.tools.remaining[tile],false,false,market_issue});
         return true;
     });
 }
