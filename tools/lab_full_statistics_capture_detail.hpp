@@ -26,12 +26,13 @@ inline void capture_research(const integrated::State& state,YearRow& row,
     row.research_active_max=active_max;row.research_active_sum=active_sum;
     const auto contributor_year=state.world.tick/discovery::normal_cadence+1;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    const auto& retired=knowledge.retired_communities;
-    row.annual_attempts=retired.attempts;row.annual_failures=retired.failures;
-    row.annual_advances=retired.advances;row.configured_ppm=retired.configured_ppm;
-    row.effective_ppm=retired.effective_ppm;
-    if(retired.contributors_year==contributor_year)row.research_contributors=retired.contributors;
-#endif
+    discovery::community_lifecycle::Totals all{};
+    if(!discovery::community_lifecycle::aggregate(knowledge,contributor_year,all))
+        throw std::runtime_error("unreconciled cumulative community research");
+    row.annual_attempts=all.attempts;row.annual_failures=all.failures;
+    row.annual_advances=all.advances;row.configured_ppm=all.configured_ppm;
+    row.effective_ppm=all.effective_ppm;row.research_contributors=all.contributors;
+#else
     for(std::uint32_t community=0;community<knowledge.community_count;++community) {
         const auto& community_state=knowledge.communities[community];
         if(community_state.contributors_year==contributor_year)
@@ -46,6 +47,7 @@ inline void capture_research(const integrated::State& state,YearRow& row,
             row.effective_ppm+=tech.effective_ppm;
         }
     }
+#endif
 }
 inline void capture_economy(const integrated::State& state,YearRow& row,std::uint64_t year,
                             std::uint64_t fresh_deposited,std::uint64_t dried_completed,

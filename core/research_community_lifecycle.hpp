@@ -22,8 +22,37 @@ inline bool valid(const Totals& t,std::uint64_t year) noexcept {
         annual_research::exposure_valid(t.configured_ppm,t.attempts)&&
         annual_research::exposure_valid(t.effective_ppm,t.attempts)&&
         t.configured_ppm%100==0&&t.effective_ppm%1000==0&&
+        t.advances<=t.effective_ppm/1000&&
+        (t.effective_ppm/999000<t.attempts||
+         (t.effective_ppm/999000==t.attempts&&t.effective_ppm%999000==0))&&
         t.contributors_year<=year&&bool(t.contributors_year)==bool(t.contributors)&&
         (t.communities||!(t.attempts||t.contributors));
+}
+// Shared checked totals for retired and operating communities. Preserve
+// historical exposure without silently wrapping counters after long runs.
+template<class Annual>
+inline bool add_annual(Totals& t,const Annual& a) noexcept {
+    return add(t.attempts,a.attempts)&&add(t.failures,a.failures)&&
+        add(t.advances,a.advances)&&add(t.configured_ppm,a.configured_ppm)&&
+        add(t.effective_ppm,a.effective_ppm);
+}
+template<class State>
+inline bool aggregate(const State& s,std::uint64_t year,Totals& out) noexcept {
+    if(s.community_count>s.communities.size()||!valid(s.retired_communities,year))return false;
+    auto t=s.retired_communities;
+    if(t.contributors_year!=year){t.contributors_year=0;t.contributors=0;}
+    if(!add(t.communities,s.community_count))return false;
+    for(std::uint32_t i=0;i<s.community_count;++i){
+        const auto& c=s.communities[i];
+        if(c.contributors_year==year&&c.contributors){
+            t.contributors_year=year;
+            if(!add(t.contributors,c.contributors))return false;
+        }
+        for(const auto& a:c.annual)if(!add_annual(t,a))return false;
+    }
+    if(!valid(t,year)||t.advances!=s.successes||t.failures>s.failures||
+       t.attempts>s.attempts)return false;
+    out=t;return true;
 }
 // Only the existing holder reconciler can call this, after dropping dead
 // holders and abandoning their experiments. No extra RNG or knowledge loss.
@@ -51,10 +80,7 @@ inline bool compact(State& s,std::uint64_t year,std::uint16_t absent) noexcept {
         const auto& c=s.communities[i];
         if(!add(totals.communities,1))return false;
         for(const auto& a:c.annual){
-            if(a.level||!add(totals.attempts,a.attempts)||
-               !add(totals.failures,a.failures)||!add(totals.advances,a.advances)||
-               !add(totals.configured_ppm,a.configured_ppm)||
-               !add(totals.effective_ppm,a.effective_ppm))return false;
+            if(a.level||!add_annual(totals,a))return false;
         }
         if(c.contributors_year==year&&c.contributors){
             if(totals.contributors_year!=year){

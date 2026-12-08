@@ -87,6 +87,11 @@ inline bool valid(const World& w,const discovery::State& s,std::uint64_t cadence
     }
     for(std::uint32_t i=0;i<s.holder_count;++i)
         if(!discovery::find_mortal(w,s.holders[i].id)) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    discovery::community_lifecycle::Totals all{};
+    if(!discovery::community_lifecycle::aggregate(s,w.tick/discovery::normal_cadence+1,all))
+        return false;
+#endif
     const auto year=w.tick/discovery::normal_cadence;
     for(std::uint32_t i=0;i<s.community_count;++i)
         for(const auto& annual:s.communities[i].annual)
