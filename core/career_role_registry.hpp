@@ -12,6 +12,9 @@ enum class Role : std::uint16_t { shelter_maintainer=1, builder=2, researcher=3,
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     ,wound_caregiver=9
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,material_processor=10
+#endif
 };
 
 inline personality_policy::Intent intent(Role role) noexcept {
@@ -19,6 +22,9 @@ inline personality_policy::Intent intent(Role role) noexcept {
     case Role::shelter_maintainer:return personality_policy::Intent::maintain;
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     case Role::wound_caregiver:return personality_policy::Intent::work;
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    case Role::material_processor:return personality_policy::Intent::work;
 #endif
     case Role::builder:return personality_policy::Intent::work;
     case Role::researcher:return personality_policy::Intent::research;

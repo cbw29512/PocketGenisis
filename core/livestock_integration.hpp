@@ -1,6 +1,9 @@
 #pragma once
 #include "livestock_planning.hpp"
 #include "tick_phase_profile.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "hide_work_runtime.hpp"
+#endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
 #include "injury_runtime.hpp"
 #include "medical_work.hpp"
@@ -36,9 +39,16 @@ namespace genesis::livestock {
 template<class Renewal> inline wildlife::AnyHabitat habitat_for(const Renewal&) noexcept {return {};}
 #endif
 struct Work : multi_field::Work {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    wildlife::Wildlife& wild;
+#else
     const wildlife::Wildlife& wild;
+#endif
     const State& animals;
     mutable std::uint64_t handler{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    mutable bool material_processed{};
+#endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     injury::runtime::Registry* wounds{};
 #endif
@@ -97,6 +107,14 @@ struct Work : multi_field::Work {
 #ifdef PG_SETTLED_FOUNDER_PROBE
         if(conditions&&residences&&settled_founder::prefer_home(w,sites,*conditions,*residences,c,home))
             return true;
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Productive farm and herd work has already had priority. This is
+        // one real idle action, not an additional job or a second work tick.
+        if(!material_processed&&!handler&&!chosen&&
+           hides::runtime::work(wild.raw_hides,w,research,c,sanctuary)){
+            material_processed=true;return true;
+        }
 #endif
         return locality(w,c);
     }

@@ -62,6 +62,9 @@ enum class Action : std::uint8_t { idle, move, eat, drink, care
 #ifdef PG_SKILLS_PROBE
     ,teach_skill,learn_skill
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,process_material
+#endif
 };
 enum class Purpose : std::uint8_t { none, gatherer, builder, inventor };
 enum class LifeStage : std::uint8_t { infant, child, adolescent, adult, elder };

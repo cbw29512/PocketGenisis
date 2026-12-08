@@ -217,6 +217,24 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "hide_processing",
+      "name": "Hide processing",
+      "catalog_id": "hide_processing",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation": "Actual qualified adult local processing of recovered raw hide through the existing material transaction",
+      "metric": "Conserved prepared hide and paid processing actions",
+      "counterweight": "Finite raw hides, water, material stock and exclusive individual labor; equipment manufacturing not enabled",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }
