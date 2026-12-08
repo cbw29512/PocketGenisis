@@ -25,15 +25,31 @@ int main(){
               "ineligible action received a roll");
         check(!te::success_exposure(true,static_cast<te::Die>(10),5000,50).eligible,
               "invalid die accepted");
-        check(te::success_exposure(true,te::Die::d100,9999,INT64_MAX).effective_faces==100,
-              "wide accumulated benefit did not saturate safely");
+        check(te::success_exposure(true,te::Die::d100,9999,INT64_MAX).effective_faces==99,
+              "stacked benefit eliminated the possibility of failure");
         check(te::signed_exposure(true,te::Die::d1000,5000,-5).configured_bp==4995&&
               te::signed_exposure(true,te::Die::d1000,5000,-5).effective_faces==499,
               "signed penalty must quantize only after accumulation");
-        check(te::signed_exposure(true,te::Die::d1000,5000,INT64_MIN).effective_faces==0,
-              "wide negative modifier must saturate");
+        check(te::signed_exposure(true,te::Die::d1000,5000,INT64_MIN).effective_faces==1,
+              "stacked penalty eliminated the possibility of success");
         check(!te::success_exposure(true,te::Die::d1000,5000,-5).eligible,
               "legacy benefit-only behavior must remain unchanged");
+        for(const auto die:{te::Die::d100,te::Die::d1000}){
+            const auto faces=static_cast<unsigned>(die);
+            for(int bp=0;bp<=probability::full;++bp){
+                const auto low=te::signed_exposure(true,die,bp,INT64_MIN);
+                const auto high=te::signed_exposure(true,die,bp,INT64_MAX);
+                const auto neutral=te::signed_exposure(true,die,bp,0);
+                check(neutral.baseline_faces==neutral.effective_faces,"neutral modifier changed odds");
+                if(neutral.baseline_faces==0||neutral.baseline_faces==faces){
+                    check(low.effective_faces==neutral.baseline_faces&&high.effective_faces==neutral.baseline_faces,
+                          "technology changed a deterministic die outcome");
+                }else{
+                    check(low.effective_faces==1&&high.effective_faces==faces-1,
+                          "technology erased a possible outcome");
+                }
+            }
+        }
         auto world=std::make_unique<World>();
         initialize(*world,41);
         auto state=std::make_unique<discovery::State>();
