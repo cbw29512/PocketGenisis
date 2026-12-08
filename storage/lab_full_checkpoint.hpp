@@ -86,6 +86,9 @@ inline constexpr std::uint64_t profile_identity() noexcept {
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     h=mix(h,work_accident::domain);h=mix(h,work_accident::version);
     h=mix(h,work_accident::faces);h=mix(h,work_accident::winning_faces);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    h=mix(h,multi_field::scheduling_version);
+#endif
 #ifdef PG_LAB_COMBINED_HAZARD_EXPERIMENT
     h=mix(h,work_accident::event_namespace);
 #endif

@@ -17,6 +17,9 @@
 #endif
 
 namespace genesis::multi_field {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned scheduling_version=1;
+#endif
 struct State {
     std::array<agriculture::State,construction::field_count> crops{};
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
@@ -69,6 +72,9 @@ struct Work {
     const founder_policy::Sanctuary* sanctuary{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     mutable bool council_selected{};
+    // One exclusive reservation per physical field, not per world.
+    mutable std::array<std::uint64_t,construction::field_count> field_workers{};
+    mutable std::array<bool,construction::field_count> field_council{};
 #endif
     bool productive(const World& w,Citizen& c) const noexcept {
         if(storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)) return true;
@@ -82,7 +88,11 @@ struct Work {
 #ifdef PG_IRRIGATION_PROBE
         if(farm_planning::seek(w,research,sites,c)) return true;
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!discovery::is_researcher(research,c.id)&&agriculture::eligible_worker(w,research,c)) {
+#else
         if(!chosen&&agriculture::eligible_worker(w,research,c)) {
+#endif
 #ifdef PG_LIVESTOCK_PROBE
             // A known completed workplace is a bounded catalog lookup,
             // not a local exploration search. Walk back even from far away.
@@ -94,6 +104,9 @@ struct Work {
             bool preferred=false;
 #endif
             for(unsigned i=0;i<construction::field_count;++i) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                if(field_workers[i])continue;
+#endif
                 const auto slot=construction::field_slot(i);
                 const auto task=agriculture::task(w,sites,farms.crops[i],w.tick+1,slot);
                 if(task==agriculture::Task::none) continue;
@@ -111,9 +124,15 @@ struct Work {
                    ) {best=d;ready=int(i);}
             }
             if(ready>=0) {
-                if(!best) {chosen=c.id;selected=unsigned(ready);
+                if(!best) {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-                    council_selected=preferred;
+                    field_workers[unsigned(ready)]=c.id;
+                    field_council[unsigned(ready)]=preferred;
+                    // Keep the original representative for the existing
+                    // apprentice observer. Only actual work grants lessons.
+                    if(!chosen){chosen=c.id;selected=unsigned(ready);council_selected=preferred;}
+#else
+                    chosen=c.id;selected=unsigned(ready);
 #endif
                     return true;}
                 if(c.hunger<=8&&c.thirst<=8) {

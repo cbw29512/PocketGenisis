@@ -94,7 +94,10 @@ struct Work : multi_field::Work {
 #endif
         // Keep storage, construction and research priority. A depleted
         // field can attract a fertilizer worker before another planting.
-        if(!soil_worker&&!handler&&!chosen&&
+        if(!soil_worker&&
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
+           !handler&&!chosen&&
+#endif
            !storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)&&
            !research_paused(w)&&construction::active(sites)<0) {
             manure::Task task{};
@@ -106,7 +109,11 @@ struct Work : multi_field::Work {
 #endif
         if(productive(w,c)) return true;
         if(research_paused(w)||construction::active(sites)>=0) return false;
-        if(!handler&&!chosen) {
+        if(!handler
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
+           &&!chosen
+#endif
+           ) {
             if(choose(w,research,sites,wild,animals,c,true).task!=Task::none) {
                 handler=c.id;return true;
             }
@@ -119,12 +126,12 @@ struct Work : multi_field::Work {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         // Reserve only; commit after higher-priority economy owners.
         // The reservation cannot consume a paid action or preempt food.
-        if(!clothing_worker&&!handler&&!chosen&&
+        if(!clothing_worker&&
            clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_requests,clothing_worker,clothing_recipient))return true;
-        if(!material_worker&&!handler&&!chosen&&
+        if(!material_worker&&
            hides::runtime::reserve_or_seek(wild.raw_hides,w,research,c,sanctuary,material_worker))
             return true;
-        if(!cordage_worker&&!material_worker&&!handler&&!chosen&&
+        if(!cordage_worker&&
            cordage::runtime::reserve(wild,w,research,c,sanctuary,cordage_worker))return true;
 #endif
         return locality(w,c);
@@ -171,7 +178,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     work_accident::Capture accident_exposures;
 #endif
     const bool busy=research_paused_now()||construction::active(sites)>=0;
-    const auto deposits=reserve.deposited;
+    [[maybe_unused]] const auto deposits=reserve.deposited;
     Work policy{{research,sites,reserve,farms,home,cadence},wild,animals};
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     policy.wounds=wounds;
@@ -271,6 +278,16 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_D1000_RESEARCH_PROBE
         const auto deposit=[&](Citizen& worker) noexcept {
             if(discovery::is_researcher(research,worker.id))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            // Do not steal another worker's already reserved action.
+            if(worker.id==policy.handler||worker.id==policy.material_worker||
+               worker.id==policy.clothing_worker||worker.id==policy.cordage_worker
+#ifdef PG_MANURE_PROBE
+               ||worker.id==policy.soil_worker
+#endif
+               )return false;
+            for(auto id:policy.field_workers)if(id==worker.id)return false;
+#endif
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
             constexpr auto role=career::registry::Role::storekeeper;
             constexpr auto index=unsigned(role)-career::work_time::first_role;
@@ -317,25 +334,37 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_RESERVE_GOAL_PROBE
     storage::refresh_goal(w,sites,reserve);
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!busy&&!research_paused_now()&&construction::active(sites)<0&&
+       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none)
+    for(unsigned field=0;field<construction::field_count;++field){
+        if(!policy.field_workers[field])continue;
+        const auto before=farms.crops[field].food;
+        const auto slot=live_slot(w,policy.field_workers[field]);
+#else
     if(policy.chosen&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
        deposits==reserve.deposited) {
         const auto field=policy.selected;
         const auto before=farms.crops[field].food;
         const auto slot=live_slot(w,policy.chosen);
+#endif
         if(slot<live_capacity) {
             auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(discovery::is_researcher(research,worker.id))continue;
             const auto proposed=agriculture::task(w,sites,farms.crops[field],w.tick,
                 construction::field_slot(field));
-            const bool coordinated=policy.council_selected&&
+            // Council and barter have one existing institutional service
+            // per tick. Additional fields may still execute ordinary work.
+            const bool coordinated=policy.field_council[field]&&farms.council.last_tick<w.tick&&
                 food_council::eligible_chair(w,research,sites,farms,sanctuary)==farms.council.chair&&
                 food_council::priority(w,sites,reserve,farms,worker,field,proposed);
             if(coordinated&&(farms.council.coordinated==UINT64_MAX||
                farms.council.last_tick>=w.tick))return false;
 #endif
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            const auto offer=proposed==agriculture::Task::distribute?
+            const auto offer=proposed==agriculture::Task::distribute&&farms.market.last_tick<w.tick?
                 food_barter::plan(w,research,sites,worker,construction::field_slot(field),
                     farms.roles[field].manager,farms.storekeeper.manager,sanctuary):food_barter::Receipt{};
 #endif
@@ -360,11 +389,19 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     for(unsigned field=0;field<construction::field_count;++field)
         agriculture::recover_soil(w,sites,farms.crops[field],construction::field_slot(field));
     mark_development(w,sites,wild);
-    if(policy.handler&&!policy.chosen&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
-       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)
+    if(policy.handler&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
+       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
+       &&!policy.chosen&&deposits==reserve.deposited
+#endif
+       )
         if(const auto slot=live_slot(w,policy.handler);slot<live_capacity) {
             auto& handler=slot<2?w.founders[slot]:w.descendants[slot-2];
-            const auto completed=work(w,research,sites,wild,animals,handler,true);
+            const auto completed=
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                discovery::is_researcher(research,handler.id)?Task::none:
+#endif
+                work(w,research,sites,wild,animals,handler,true);
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
             if(completed!=Task::none&&!multi_field::has_primary(farms,handler.id))
                 (void)workplace_responsibility::appoint(w,research,sites,farms.herder,
@@ -374,9 +411,13 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
         }
 #ifdef PG_MANURE_PROBE
-    if(policy.soil_worker&&!policy.handler&&!policy.chosen&&!busy&&
+    if(policy.soil_worker&&!busy&&
        !research_paused_now()&&construction::active(sites)<0&&
-       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)
+       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
+       &&!policy.handler&&!policy.chosen&&deposits==reserve.deposited
+#endif
+       )
         if(const auto slot=live_slot(w,policy.soil_worker);slot<live_capacity) {
             auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
