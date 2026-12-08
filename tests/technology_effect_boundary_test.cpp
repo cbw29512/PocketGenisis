@@ -13,6 +13,9 @@ static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);
 static void collect(void* context,const te::ToolReceipt& value) noexcept {
     *static_cast<te::ToolReceipt*>(context)=value;
 }
+static void capture_research(void* context,const discovery::ResearchReceipt& value) noexcept {
+    if(value.admitted)*static_cast<discovery::ResearchReceipt*>(context)=value;
+}
 int main(){
     try{
         // d100 keeps sub-percent modifiers in basis points until the boundary.
@@ -129,6 +132,32 @@ int main(){
         storage::spoil(w.tick+252,bins);
         check(!bins.balance&&bins.spoiled==2&&storage::valid(bins),
               "improved batch became permanent or lost stock");
+        // Complete a real funded Food Storage upgrade on the existing D1000 path.
+        w.tick=22*ticks_per_year;
+        w.descendants[0].action=Action::idle;
+        w.descendants[0].personality[0]=w.descendants[0].personality[3]=50;
+        holder->known=discovery::tech_bit(discovery::food_storage)|discovery::tech_bit(discovery::stone_tools);
+        local_storage.level=local_storage.historical_max=4;
+        auto& capped=knowledge.communities[0].annual[discovery::fire];
+        capped.level=capped.historical_max=5;
+        const auto& rule=discovery::rules[discovery::food_storage];
+        w.tiles[0].wood=rule.wood;w.tiles[0].stone=rule.stone;w.tiles[0].food=rule.food;
+        discovery::ResearchReceipt receipt{};
+        discovery::research_sink=capture_research;discovery::research_context=&receipt;
+        check(discovery::advance(w,knowledge,discovery::probe_cadence).tech==discovery::food_storage&&
+              knowledge.material_wood==rule.wood&&knowledge.material_stone==rule.stone&&
+              knowledge.material_food==rule.food,"storage research did not pay existing materials");
+        for(unsigned n=0;n<discovery::work_required;++n){
+            ++w.tick;discovery::advance(w,knowledge,discovery::probe_cadence);
+        }
+        discovery::research_sink=nullptr;discovery::research_context=nullptr;
+        check(receipt.admitted&&receipt.drawn&&receipt.level_before==4&&receipt.complexity_bp==-200,
+              "paid storage upgrade did not use its retained-level penalty");
+        const auto expected=probability::annual_research_threshold(
+            {receipt.baseline_bp,-200,receipt.contributors,true,true,receipt.eligible_population});
+        check(receipt.winning_faces==expected&&expected>0&&expected<1000&&
+              discovery::retained_research_complexity(discovery::fire,4)==-20,
+              "storage penalty changed other research or erased an outcome");
         te::tool_sink=nullptr;te::tool_context=nullptr;
         std::cout<<"PASS technology level boundary and real stone-tool transaction evidence\n";
         return 0;
