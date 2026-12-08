@@ -16,9 +16,9 @@ template<class F>static void rejects(F f,const char* why){
 static void check_council_jurisdiction(){
     auto state=std::make_unique<integrated::State>();
     auto& w=state->world;auto& sites=state->sites;auto& farms=state->farms;
-    w.tick=20*ticks_per_year;w.descendant_count=3;w.next_citizen_id=6;
+    w.tick=20*ticks_per_year;w.descendant_count=4;w.next_citizen_id=7;
     w.surface_rules=physical_surface_rules_id;
-    for(unsigned i=0;i<3;++i){
+    for(unsigned i=0;i<4;++i){
         auto& worker=w.descendants[i];
         worker.id=3+i;worker.birth_tick=1;worker.x=2+i;worker.y=1;
         worker.health=100;worker.personality.fill(50);
@@ -45,11 +45,27 @@ static void check_council_jurisdiction(){
           "remote field not governed");
     check(food_council::record(farms.council,w.tick,4,0,agriculture::Task::harvest)&&
           farms.council.last_store==1,"actual local authority receipt");
+    ++w.tick;
+    place(construction::store_slot(1),width+41,7);
+    farms.extra_storekeepers[0].manager=6;w.descendants[3].x=41;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.fields==1&&farms.extra_councils[0].chair==6&&
+          farms.extra_councils[0].store==7&&farms.extra_councils[0].fields==2,
+          "two simultaneous independent local councils");
+    check(food_council::record(farms.council,w.tick,4,0,agriculture::Task::harvest)&&
+          food_council::record(farms.extra_councils[0],w.tick,5,1,agriculture::Task::harvest)&&
+          !food_council::record(farms.extra_councils[0],w.tick,5,1,agriculture::Task::harvest),
+          "independent service budgets, one action per local council");
+    auto& second=farms.extra_councils[0];
+    second.fields=3;
+    check(!food_council::valid_all(farms,w.tick),"overlapping field authority rejected");
+    second.fields=2;
     ++w.tick;w.descendants[0].x=60;
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
           !farms.council.chair&&!farms.council.store&&!farms.council.fields&&
-          farms.council.ended==1&&farms.council.last_store==1,
-          "remote chair loses authority without erasing history");
+          farms.council.ended==1&&farms.council.last_store==1&&
+          second.chair==6&&second.coordinated==1&&second.ended==0,
+          "one council dissolves without disturbing another");
 }
 static void check_polluted_drink_exposure(){
     auto w=std::make_unique<World>();

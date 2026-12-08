@@ -282,8 +282,8 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!manure::valid_carrier(s.world,s.animals.organic)||
        !career_support::valid_windows(s.world,s.sites,s.farms,s.reserve)||
-       !food_council::valid(s.farms.council,tick)||!food_barter::valid(s.farms.market,tick)||
-       !food_council::matches(s.farms.council,food_council::jurisdiction(
+       !food_council::valid_all(s.farms,tick)||!food_barter::valid(s.farms.market,tick)||
+       !food_council::matches_all(s.farms,food_council::jurisdictions(
            s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)))return false;
 #endif
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT

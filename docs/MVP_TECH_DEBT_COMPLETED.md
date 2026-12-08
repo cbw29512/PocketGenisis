@@ -108,6 +108,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D04.a-jurisdiction | D04 | Bind the existing cooperative council to its actual staffed store identity and local staffed fields; persist jurisdiction, reject out-of-scope coordination, and replay membership and work authority using the existing council evidence stream | This revision; qualification pending |
 
+| D04.b-independent-councils | D04 | Connect separate cooperative councils to existing physical store slots; exclusive nearest eligible field membership, independent paid-work coordination and leadership histories, atomic jurisdiction changes, versioned persistence and independent parallel replay with overlap refusal | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

@@ -3,6 +3,7 @@
 Only the committed prefix is admitted. This checks chronology and real work,
 not the completeness of unobserved opportunities or political sovereignty.
 """
+from itertools import groupby
 from observatory_evidence import rows, uint
 
 FIELDS = ("chair_id", "since", "formed", "ended", "coordinated",
@@ -14,8 +15,16 @@ MAX_U64 = (1 << 64) - 1
 TASKS = {3: "harvest", 4: "distribute"}
 
 
-def boundary(folder, prefix, start, end, previous, version="1"):
-    scoped = version == "2"
+COUNCIL_COUNT = 4  # Existing unified physical store catalog.
+
+
+def initial(version):
+    state = dict.fromkeys(FIELDS + (JURISDICTION_FIELDS if version in ("2", "3") else ()), 0)
+    return {i: dict(state) for i in range(COUNCIL_COUNT)} if version == "3" else state
+
+
+def _local_boundary(folder, prefix, start, end, previous, version, slot=None):
+    scoped = version in ("2", "3")
     fields = FIELDS + JURISDICTION_FIELDS if scoped else FIELDS
     last_fields = LAST + ("last_work_store_id",) if scoped else LAST
     work = iter(rows(folder / f"{prefix}.farm-work.csv",
@@ -24,7 +33,10 @@ def boundary(folder, prefix, start, end, previous, version="1"):
     first = True
     last_tick = start
     last_kind = None
-    for row in rows(folder / f"{prefix}.food-council.csv", ("tick", "event", *fields)):
+    columns = ("tick", "event", *fields) + (("council_slot",) if slot is not None else ())
+    for row in rows(folder / f"{prefix}.food-council.csv", columns):
+        if slot is not None and uint(row["council_slot"], "council slot", COUNCIL_COUNT-1) != slot:
+            continue
         tick = uint(row["tick"], "council tick", MAX_U64)
         state = {key: uint(row[key], key, MAX_U64) for key in fields}
         chair, old = state["chair_id"], previous["chair_id"]
@@ -90,3 +102,47 @@ def boundary(folder, prefix, start, end, previous, version="1"):
     if first or last_tick != end or last_kind != "boundary":
         raise ValueError("Missing final council boundary")
     return previous
+
+
+
+def boundary(folder, prefix, start, end, previous, version="1"):
+    """Replay every local council and independently reject overlapping claims.
+
+    Four bounded passes over work evidence allow separate councils to
+    coordinate on the same tick without consuming one another's receipts.
+    """
+    if version != "3":
+        return _local_boundary(folder, prefix, start, end, previous, version)
+    if set(previous) != set(range(COUNCIL_COUNT)):
+        raise ValueError("Incomplete council origin slots")
+    result = {i: _local_boundary(folder, prefix, start, end, previous[i], version, i)
+              for i in range(COUNCIL_COUNT)}
+    state = {i: dict(previous[i]) for i in previous}
+    columns = ("tick", "event", *FIELDS, *JURISDICTION_FIELDS, "council_slot")
+    last = start
+    for tick, group in groupby(rows(folder / f"{prefix}.food-council.csv", columns),
+                               key=lambda r: uint(r["tick"], "council tick", MAX_U64)):
+        if not start <= tick <= end or tick < last:
+            raise ValueError("Nonchronological council registry")
+        seen = set()
+        for row in group:
+            slot = uint(row["council_slot"], "council slot", COUNCIL_COUNT-1)
+            key = slot, row["event"]
+            if key in seen:
+                raise ValueError("Duplicate council slot event")
+            seen.add(key)
+            state[slot] = {k: uint(row[k], k, MAX_U64) for k in FIELDS + JURISDICTION_FIELDS}
+        # Membership transfers at the same tick are atomic across slots.
+        mask, chairs, stores = 0, set(), set()
+        for local in state.values():
+            chair, store, fields = (local[k] for k in ("chair_id", "store_id", "field_mask"))
+            if fields & mask or (chair and chair in chairs) or (store and store in stores):
+                raise ValueError("Overlapping council jurisdiction")
+            mask |= fields
+            if chair:
+                chairs.add(chair)
+                stores.add(store)
+        last = tick
+    if last != end or state != result:
+        raise ValueError("Council registry boundary disagreement")
+    return result

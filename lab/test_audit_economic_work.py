@@ -179,3 +179,57 @@ class EconomicWorkAuditTest(unittest.TestCase):
                     forged = dict(row, **{field+"_after": 11})
                     with self.assertRaisesRegex(ValueError, "Invalid resource transaction"):
                         transaction("livestock-work", {k: str(v) for k, v in forged.items()})
+
+
+
+class IndependentCouncilAuditTest(unittest.TestCase):
+    def test_parallel_councils_and_overlap_refusal(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from audit_food_council import boundary, initial, FIELDS, JURISDICTION_FIELDS
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fields = FIELDS + JURISDICTION_FIELDS
+            origin = initial("3")
+            states = {i: dict(row) for i, row in origin.items()}
+            events = []
+
+            def emit(tick, kind, slot, state):
+                events.append([tick, kind, *[state[k] for k in fields], slot])
+
+            for slot, row in origin.items():
+                emit(0, "boundary", slot, row)
+            for i in range(2):
+                states[i].update(chair_id=3+2*i, since=10, formed=1,
+                                 store_id=1+i, field_mask=1 << i)
+                emit(10, "change", i, states[i])
+            for i in range(2):
+                states[i].update(coordinated=1, last_work_tick=20,
+                                 last_worker_id=4+2*i, last_work_chair_id=3+2*i,
+                                 field_index=i, task_id=3, site_slot=10+i,
+                                 last_work_store_id=1+i)
+                emit(20, "change", i, states[i])
+            for i, row in states.items():
+                emit(30, "boundary", i, row)
+
+            def write_events():
+                with (root / "seed-1.food-council.csv").open("w", newline="") as stream:
+                    writer = csv.writer(stream)
+                    writer.writerow(("tick", "event", *fields, "council_slot"))
+                    writer.writerows(events)
+
+            with (root / "seed-1.farm-work.csv").open("w", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(("tick", "actor_id", "site_slot", "task", "role_id"))
+                writer.writerows([(20, 4, 10, "harvest", 4), (20, 6, 11, "harvest", 4)])
+            write_events()
+            self.assertEqual(boundary(root, "seed-1", 0, 30, origin, "3"), states)
+            # Forge an overlapping membership while preserving local receipts
+            # and each council's independent counter consistency.
+            for row in events:
+                if row[-1] == 1 and row[0] > 0:
+                    row[2+fields.index("field_mask")] = 3
+            write_events()
+            with self.assertRaisesRegex(ValueError, "Overlapping council jurisdiction"):
+                boundary(root, "seed-1", 0, 30, origin, "3")

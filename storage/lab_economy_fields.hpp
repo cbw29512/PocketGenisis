@@ -73,11 +73,13 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& role:s.farms.extra_storekeepers)position(role);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     for(auto& role:s.farms.extra_herders)position(role);
-    auto& council=s.farms.council;
-    io.field(council.chair);io.field(council.since);io.field(council.formed);io.field(council.ended);
-    io.field(council.coordinated);io.field(council.last_tick);io.field(council.last_actor);
-    io.field(council.last_chair);io.field(council.last_field);io.field(council.last_task);
-    io.field(council.store);io.field(council.fields);io.field(council.last_store);
+    for(unsigned i=0;i<construction::store_count;++i){
+        auto& council=food_council::at(s.farms,i);
+        io.field(council.chair);io.field(council.since);io.field(council.formed);io.field(council.ended);
+        io.field(council.coordinated);io.field(council.last_tick);io.field(council.last_actor);
+        io.field(council.last_chair);io.field(council.last_field);io.field(council.last_task);
+        io.field(council.store);io.field(council.fields);io.field(council.last_store);
+    }
     io.field(s.farms.market.exchanges);io.field(s.farms.market.units);io.field(s.farms.market.last_tick);
     for(auto& window:s.farms.support_windows){
         io.field(window.site);io.field(window.manager);io.field(window.since);io.field(window.withdrawn_at_start);

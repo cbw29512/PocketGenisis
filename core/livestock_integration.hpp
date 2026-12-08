@@ -531,14 +531,15 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             if(discovery::is_researcher(research,worker.id))continue;
             const auto proposed=agriculture::task(w,sites,farms.crops[field],w.tick,
                 construction::field_slot(field));
-            // Council and barter have one existing institutional service
-            // per tick. Additional fields may still execute ordinary work.
-            const bool coordinated=policy.field_council[field]&&farms.council.last_tick<w.tick&&
-                food_council::matches(farms.council,
-                    food_council::jurisdiction(w,research,sites,farms,sanctuary))&&
+            // Each independent council may coordinate one real paid field
+            // action per tick. The existing barter limit remains unchanged.
+            const auto owner=food_council::owner(farms,field);
+            auto* council=owner<construction::store_count?&food_council::at(farms,owner):nullptr;
+            const bool coordinated=policy.field_council[field]&&council&&council->last_tick<w.tick&&
+                food_council::matches(*council,
+                    food_council::jurisdictions(w,research,sites,farms,sanctuary)[owner])&&
                 food_council::priority(w,sites,reserve,farms,worker,field,proposed);
-            if(coordinated&&(farms.council.coordinated==UINT64_MAX||
-               farms.council.last_tick>=w.tick))return false;
+            if(coordinated&&council->coordinated==UINT64_MAX)return false;
 #endif
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             food_barter::Receipt offer{};
@@ -564,7 +565,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                );
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             if(coordinated&&action!=agriculture::Task::none&&
-               (action!=proposed||!food_council::record(farms.council,w.tick,worker.id,field,action)))return false;
+               (action!=proposed||!food_council::record(*council,w.tick,worker.id,field,action)))return false;
 #endif
             if(action==agriculture::Task::harvest)p.food+=farms.crops[field].food-before;
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT

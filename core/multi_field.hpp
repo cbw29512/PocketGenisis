@@ -33,6 +33,7 @@ struct State {
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     food_council::State council{};
+    std::array<food_council::State,construction::extra_stores> extra_councils{};
     food_barter::State market{};
     std::array<SupportWindow,construction::store_count> support_windows{};
 #endif

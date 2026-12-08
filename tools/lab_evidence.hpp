@@ -97,15 +97,15 @@ class Evidence {
     std::ofstream people_,events_,land_,services_,hall_;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     std::ofstream council_events_,food_stocks_,enclosure_stocks_;
-    food_council::State previous_council_{};
-    void council_event(const integrated::State& s,const char* kind){
-        const auto& c=s.farms.council;
+    std::array<food_council::State,construction::store_count> previous_councils_{};
+    void council_event(const integrated::State& s,const char* kind,unsigned slot){
+        const auto& c=food_council::at(s.farms,slot);
         council_events_<<s.world.tick<<','<<kind<<','<<c.chair<<','<<c.since<<','
             <<c.formed<<','<<c.ended<<','<<c.coordinated<<','<<c.last_tick<<','
             <<c.last_actor<<','<<c.last_chair<<','<<c.last_field<<','<<c.last_task<<','
             <<(c.last_tick?construction::field_slot(c.last_field):0)<<','
-            <<c.store<<','<<c.fields<<','<<c.last_store<<'\n';
-        previous_council_=c;
+            <<c.store<<','<<c.fields<<','<<c.last_store<<','<<slot<<'\n';
+        previous_councils_[slot]=c;
     }
 #endif
     BuildingEvidence building_evidence_;
@@ -311,7 +311,7 @@ public:
         enclosure_stock_header(enclosure_stocks_);
         council_events_.open(prefix+".food-council.csv");
         council_events_.exceptions(std::ios::badbit|std::ios::failbit);
-        council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id,site_slot,store_id,field_mask,last_work_store_id\n";
+        council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id,site_slot,store_id,field_mask,last_work_store_id,council_slot\n";
         // The constructor's existing snapshot writes the initial boundary.
 #endif
         if(bool(lifetime_names)!=bool(lifetime_completed))
@@ -506,10 +506,13 @@ public:
             events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<','<<names_.display(e.founder)<<','<<discovery::rules.at(e.tech).name<<'\n';
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        const auto& council=s.farms.council;
-        if(council.formed!=previous_council_.formed||council.ended!=previous_council_.ended||
-           council.coordinated!=previous_council_.coordinated||
-           council.store!=previous_council_.store||council.fields!=previous_council_.fields)council_event(s,"change");
+        for(unsigned i=0;i<construction::store_count;++i){
+            const auto& council=food_council::at(s.farms,i);
+            const auto& previous=previous_councils_[i];
+            if(council.formed!=previous.formed||council.ended!=previous.ended||
+               council.coordinated!=previous.coordinated||
+               council.store!=previous.store||council.fields!=previous.fields)council_event(s,"change",i);
+        }
 #endif
         building_evidence_.step(sim);
 #ifdef PG_LAB_CAREER_EVIDENCE
@@ -518,7 +521,8 @@ public:
     }
     void snapshot(const integrated::State& s){
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        council_event(s,"boundary");council_events_.flush();
+        for(unsigned i=0;i<construction::store_count;++i)council_event(s,"boundary",i);
+        council_events_.flush();
         food_stock_snapshot(food_stocks_,s);food_stocks_.flush();
         enclosure_stock_snapshot(enclosure_stocks_,s);enclosure_stocks_.flush();
 #endif
