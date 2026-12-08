@@ -4,9 +4,15 @@
 namespace genesis::military::service {
 // Stable grades belong to regulated service, not civilian work, skills or
 // technology levels. Command grades require separately authorized appointments.
-inline constexpr unsigned version=1;
-enum class Grade : std::uint8_t { recruit,warrior,veteran,band_leader,war_leader,
-    company_leader,senior_commander,chief_commander };
+inline constexpr unsigned version=2,grade_count=10;
+// Stable zero-based IDs align with a ten-entry catalog, not a promotion roll.
+enum class Grade : std::uint8_t {
+    recruit=0,warrior=1,veteran=2,band_leader=3,war_leader=4,
+    company_leader=5,field_commander=6,senior_commander=7,
+    high_commander=8,chief_commander=9
+};
+static_assert(unsigned(Grade::chief_commander)+1==grade_count,
+              "military grade catalog must contain ten entries");
 enum class Status : std::uint8_t { never,active,demobilized,deserted,deceased };
 struct Book {
     std::uint64_t organization{},first_enlisted{},enlisted{},ended{};
@@ -17,7 +23,7 @@ struct Book {
 };
 inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
                   std::uint64_t observed) noexcept {
-    if(unsigned(b.grade)>unsigned(Grade::chief_commander)||
+    if(unsigned(b.grade)>=grade_count||
        unsigned(b.status)>unsigned(Status::deceased))return false;
     if(b.status==Status::never)return !b.organization&&!b.first_enlisted&&!b.enlisted&&
         !b.ended&&!b.terms&&!b.training&&!b.duty&&!b.last_action&&!b.last_promotion&&
@@ -80,7 +86,7 @@ inline bool promote(Book& b,std::uint64_t tick,Grade next,
     static_assert(noexcept(verified_review()),"promotion owner must not throw");
     if(b.status!=Status::active||!b.training||tick!=b.last_action||
        tick<=b.last_promotion||unsigned(next)!=unsigned(b.grade)+1||
-       unsigned(next)>unsigned(Grade::chief_commander)||!verified_review())return false;
+       unsigned(next)>=grade_count||!verified_review())return false;
     b.grade=next;b.last_promotion=tick;return true;
 }
 inline bool end(Book& b,std::uint64_t tick,Status reason) noexcept {

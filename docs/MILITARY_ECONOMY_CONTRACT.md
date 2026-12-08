@@ -42,7 +42,7 @@ Every member of a formally organized militia or standing military has an individ
 
 One bounded service record per eligible Pixel ID, associated with one actual community/organization. Record enlistment date, rank, duty status, cumulative credited service and training, last promotion date, prior occupation and service history. Current appointment may be represented by a compact optional role; detailed superior trees are deferred. Distinguish earned military grade, learned combat/leadership skills, actual command appointment, veteran status and civilian occupation. No additional population entity. Membership and any command appointment must reference a real organization; prohibit duplicate assignments. Detailed command graphs are not required for the first implementation. Save and archive service records with the same stable Pixel identity. Retired or demobilized survivors retain historical rank, experience and distinctions, but no active command or duty capacity. Death ends service; preserve rank-at-death and actual service events in the archive. Re-enlistment does not reset earned history or confer an automatic command vacancy. No inherited rank, idle XP or automatic promotion solely for surviving a year.
 
-### Proposed rank ladder (labels may evolve with institutions)
+### Ten-grade rank ladder (owner standardization; labels may evolve with institutions)
 
 | Stable grade | Early society label | Later example label | Scope |
 |---|---|---|---|
@@ -52,10 +52,12 @@ One bounded service record per eligible Pixel ID, associated with one actual com
 | 3 | Band leader | Sergeant | Authorized local supervisory appointment |
 | 4 | War leader | Lieutenant | Authorized subordinate command |
 | 5 | Company leader | Captain | Authorized organized-unit command |
-| 6 | Senior commander | Colonel | Authorized larger formation command |
-| 7 | Chief commander | General | Authorized high-level command |
+| 6 | Field commander | Major | Authorized intermediate formation command |
+| 7 | Senior commander | Colonel | Authorized larger formation command |
+| 8 | High commander | Brigadier general | Authorized senior formation command |
+| 9 | Chief commander | General | Authorized highest-level command |
 
-The labels, number of grades and gates are design proposals, not calibrated history. Do not generate a general for a two-Pixel militia. Higher command requires an actual organized role, qualified leadership, a vacancy and a supported roster; an individual can remain an experienced soldier without promotion. Stable grades must not be interpreted as additional technology levels. Technology levels retain the existing five-level rule; individual skill levels and service rank remain separate. Chief commander is a military appointment, not automatic political sovereignty. A community may appoint a replacement only after the prior appointment is vacant or legitimately revoked.
+The owner requires exactly ten grades, with stable IDs 0–9 (D10 catalog faces 1–10 map to IDs 0–9). The labels and promotion gates are design proposals, not calibrated history. D10 catalog compatibility does not permit random enlistment grade or random promotion; actual service, qualified review, and command vacancies remain mandatory. The D100 individual and D1000 strategic decision contracts remain unchanged. Do not generate a general for a two-Pixel militia. Higher command requires an actual organized role, qualified leadership, a vacancy and a supported roster; an individual can remain an experienced soldier without promotion. Stable grades must not be interpreted as additional technology levels. Technology levels retain the existing five-level rule; individual skill levels and service rank remain separate. Chief commander is a military appointment, not automatic political sovereignty. A community may appoint a replacement only after the prior appointment is vacant or legitimately revoked.
 
 ### Promotion and consequences
 
