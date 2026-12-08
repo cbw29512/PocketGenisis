@@ -42,6 +42,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.m | D01 | Independent per-owner fertilizer receipt continuity across committed segments, duplicate actor rejection, bounded active loads and death retirement | dadc618; current descendant unified syntax and golden horizon passed |
 | D01.n | D01 | Versioned mandatory death-drop evidence, exact archive location/individual load reconciliation, local burden and loss deltas, and aggregate cargo snapshot checks | This revision; exact-head qualification pending |
 
+| D01.o | D01 | Atomic preflight of bounded fertilizer death-drop batches, including combined same-tile burden; component regression covers missing second death, valid shared tile and repeat reconciliation | This revision; qualification pending |
+
 ## Fully closed top-level blockers
 
 None yet. Active wiring blockers: 10. Release gate: 1. Do not count a retired slice as a closed top-level blocker. When a blocker is fully verified, move its original ID, closure revision, exit evidence and any remaining release-only dependency here. The final condition is an empty active register and a verified D11 closure.

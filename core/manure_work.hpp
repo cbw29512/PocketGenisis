@@ -26,10 +26,16 @@ inline bool valid_carrier(const World& w,const Store& s) noexcept {
 // tile. Keep surviving cargo ownership; no new production is credited.
 inline bool reconcile_carrier(const World& w,Store& s) noexcept {
     if(!valid_inventory(s))return false;
-    for(unsigned i=0;i<s.cargoes.count;){
+    // Validate the entire bounded batch before changing stock or emitting
+    // receipts. A later invalid death must not commit earlier drops.
+    struct PlannedDrop {std::uint64_t actor;unsigned tile,units;};
+    std::array<PlannedDrop,cargo::slots> planned{};
+    unsigned count=0;
+    std::uint64_t total_loss=0;
+    for(unsigned i=0;i<s.cargoes.count;++i){
         const auto load=s.cargoes.loads[i];
         const auto* worker=live_citizen(w,load.actor);
-        if(worker&&worker->health){++i;continue;}
+        if(worker&&worker->health)continue;
         std::size_t death_tile=w.tiles.size();
         for(std::size_t j=w.archive_count;j>0;--j){
             const auto& d=w.archive[j-1];
@@ -39,13 +45,24 @@ inline bool reconcile_carrier(const World& w,Store& s) noexcept {
                 death_tile=construction::location(d.citizen);break;
             }
         }
-        if(death_tile>=w.tiles.size()||s.lost>UINT64_MAX-load.units||
-           !pollution::can_deposit(s.pollution,death_tile,load.units))return false;
-        const auto burden_before=s.pollution.burden[death_tile],lost_before=s.lost;
-        pollution::deposit_reserved(s.pollution,death_tile,load.units);
-        s.lost+=load.units;cargo::erase(s.cargoes,i);
-        if(drop_sink)drop_sink(drop_context,{w.tick,load.actor,burden_before,
-            s.pollution.burden[death_tile],lost_before,s.lost,unsigned(death_tile),load.units});
+        if(death_tile>=w.tiles.size())return false;
+        total_loss+=load.units;
+        if(total_loss>UINT64_MAX-s.lost)return false;
+        // Multiple deaths may deposit at the same tile in one tick.
+        // Check the combined planned amount, not just each isolated load.
+        std::uint64_t local_loss=load.units;
+        for(unsigned j=0;j<count;++j)
+            if(planned[j].tile==death_tile)local_loss+=planned[j].units;
+        if(!pollution::can_deposit(s.pollution,death_tile,local_loss))return false;
+        planned[count++]={load.actor,unsigned(death_tile),load.units};
+    }
+    for(unsigned i=0;i<count;++i){
+        const auto& drop=planned[i];
+        const auto burden_before=s.pollution.burden[drop.tile],lost_before=s.lost;
+        pollution::deposit_reserved(s.pollution,drop.tile,drop.units);
+        s.lost+=drop.units;cargo::erase(s.cargoes,cargo::index(s.cargoes,drop.actor));
+        if(drop_sink)drop_sink(drop_context,{w.tick,drop.actor,burden_before,
+            s.pollution.burden[drop.tile],lost_before,s.lost,drop.tile,drop.units});
     }
     return valid_inventory(s);
 }
