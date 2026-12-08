@@ -18,6 +18,7 @@ struct State {
     std::array<agriculture::State,construction::field_count> crops{};
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     farm_responsibility::Positions roles{};
+    workplace_responsibility::Position storekeeper{},herder{};
 #endif
 };
 inline bool valid(const State& s) noexcept {

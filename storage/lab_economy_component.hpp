@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
-inline constexpr std::uint16_t version=3,rules=1;
+inline constexpr std::uint16_t version=4,rules=1;
 #else
 inline constexpr std::uint16_t version=2,rules=1;
 #endif

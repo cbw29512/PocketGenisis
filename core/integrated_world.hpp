@@ -269,7 +269,11 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     }
     if(amended!=s.animals.organic.applied*manure::nutrient_value) return false;
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
-    if(!farm_responsibility::valid(s.world,s.knowledge,s.sites,s.farms.roles))return false;
+    if(!farm_responsibility::valid(s.world,s.knowledge,s.sites,s.farms.roles)||
+       !workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::store],
+           s.farms.storekeeper,career::registry::Role::storekeeper)||
+       !workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::enclosure],
+           s.farms.herder,career::registry::Role::livestock_handler))return false;
 #endif
     std::uint64_t meat=0;
     for(std::size_t i=0;i<s.world.tiles.size();++i) {
@@ -462,7 +466,13 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     }
 #endif
  #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
-    if(!farm_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.roles)){sim.ready_=false;return false;}
+    if(!farm_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.roles)||
+       !workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.storekeeper,
+           construction::store,career::registry::Role::storekeeper)||
+       !workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.herder,
+           construction::enclosure,career::registry::Role::livestock_handler)){
+        sim.ready_=false;return false;
+    }
 #endif
  #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     if(!injury::runtime::finish(s.wounds,s.world)){sim.ready_=false;return false;}

@@ -240,9 +240,32 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     if(!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none) {
 #ifdef PG_D1000_RESEARCH_PROBE
+        const auto deposit=[&](Citizen& worker) noexcept {
+            if(discovery::is_researcher(research,worker.id))return false;
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            constexpr auto role=career::registry::Role::storekeeper;
+            constexpr auto index=unsigned(role)-career::work_time::first_role;
+            const auto before=worker.career_time.ticks[index];
+#endif
+            if(!storage::deposit(w,sites,reserve,worker,&research))return false;
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            // Drying is role 8 and cannot claim a role-7 position.
+            if(worker.career_time.ticks[index]>before)
+                (void)workplace_responsibility::appoint(w,research,sites,farms.storekeeper,
+                    construction::store,role,worker,1);
+#endif
+            return true;
+        };
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+        bool filled=false;
+        if(farms.storekeeper.manager){
+            const auto slot=live_slot(w,farms.storekeeper.manager);
+            if(slot>=2&&slot<live_capacity)filled=deposit(w.descendants[slot-2]);
+        }
+        if(!filled)
+#endif
         for(std::size_t i=0;i<w.descendant_count;++i)
-            if(!discovery::is_researcher(research,w.descendants[i].id)&&
-               storage::deposit(w,sites,reserve,w.descendants[i],&research)) break;
+            if(deposit(w.descendants[i]))break;
 #else
         for(auto& founder:w.founders) if(storage::deposit(w,sites,reserve,founder,&research)) break;
 #endif
@@ -275,7 +298,14 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)
         if(const auto slot=live_slot(w,policy.handler);slot<live_capacity) {
             auto& handler=slot<2?w.founders[slot]:w.descendants[slot-2];
-            work(w,research,sites,wild,animals,handler,true);
+            const auto completed=work(w,research,sites,wild,animals,handler,true);
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            if(completed!=Task::none)
+                (void)workplace_responsibility::appoint(w,research,sites,farms.herder,
+                    construction::enclosure,career::registry::Role::livestock_handler,handler,1);
+#else
+            (void)completed;
+#endif
         }
 #ifdef PG_MANURE_PROBE
     if(policy.soil_worker&&!policy.handler&&!policy.chosen&&!busy&&

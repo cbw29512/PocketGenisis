@@ -51,6 +51,12 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
                 samples<<','<<role.since<<','<<role.last_near<<','<<role.assignments<<','<<role.vacancies;
             }
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            else if((kind==construction::store||kind==construction::enclosure)&&
+                    site.stage==construction::Stage::complete){
+                const auto& role=kind==construction::store?s.farms.storekeeper:s.farms.herder;
+                if(role.manager)samples<<role.manager;
+                samples<<','<<role.since<<','<<role.last_near<<','<<role.assignments<<','<<role.vacancies;
+            }
             else if(kind==construction::field&&site.stage==construction::Stage::complete){
                 for(unsigned field=0;field<construction::field_count;++field){
                     if(construction::field_slot(field)!=i)continue;

@@ -105,7 +105,7 @@ def validate_building_sample(row, history, prior_events, world_id, tick, previou
                 manager_assignments is not None and manager_vacancies is not None and
                 manager_assignments != manager_vacancies):
             raise ValueError("Manager counters lack an assigned manager")
-    elif (kind not in ("Shelter", "Prepared field") or stage != "complete" or not finished or
+    elif (kind not in ("Shelter", "Prepared field", "Food store", "Livestock enclosure") or stage != "complete" or not finished or
           not manager_since or not manager_last_near or not manager_assignments or
           manager_vacancies > manager_assignments or
           manager_assignments - manager_vacancies != 1 or

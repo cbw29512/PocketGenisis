@@ -51,6 +51,10 @@ public:
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
                  ||(construction::kind_at(r.site_slot)==construction::field&&
                     r.role_id==unsigned(career::registry::Role::farmer))
+                 ||(construction::kind_at(r.site_slot)==construction::store&&
+                    r.role_id==unsigned(career::registry::Role::storekeeper))
+                 ||(construction::kind_at(r.site_slot)==construction::enclosure&&
+                    r.role_id==unsigned(career::registry::Role::livestock_handler))
 #endif
                 )||
                r.vacancies>r.assignments||

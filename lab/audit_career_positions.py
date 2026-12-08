@@ -18,9 +18,16 @@ def audit(root, through):
     # building ID -> (manager, since, assignments, vacancies)
     state = {}
     active = {}
-    farm_positions = info.get("farm_position_version") == "1"
-    if "farm_position_version" in info and not farm_positions:
-        raise ValueError("Unsupported farm position policy")
+    version = info.get("farm_position_version")
+    if version not in (None, "1", "2"):
+        raise ValueError("Unsupported workplace position policy")
+    farm_positions = version in ("1", "2")
+    role_kinds = {1: "Shelter"}
+    if farm_positions:
+        role_kinds[4] = "Prepared field"
+    if version == "2":
+        role_kinds.update({6: "Livestock enclosure", 7: "Food store"})
+    building_roles = {}
     counts = Counter()
     tenure_ticks = 0
     for start, end, path in segments:
@@ -35,8 +42,10 @@ def audit(root, through):
             role = uint(row["role_id"], "role")
             key = (role, ident)
             if (not start <= tick <= end or not 0 < building <= since <= tick or
-                    not ident or role not in ((1, 4) if farm_positions else (1,)) or vacant > assigned):
+                    not ident or role not in role_kinds or vacant > assigned):
                 raise ValueError("Invalid position receipt")
+            if building_roles.setdefault(building, role) != role:
+                raise ValueError("Workplace role changed for immutable building identity")
             manager, old_since, old_assigned, old_vacant = state.get(building, (0, 0, 0, 0))
             if kind == "appointed":
                 if manager or key in active or since != tick or (
@@ -66,6 +75,8 @@ def audit(root, through):
             building = uint(row["building_local_id"], "building id")
             if building in found:
                 raise ValueError("Repeated building position snapshot")
+            if farm_positions and building in building_roles and row["building_kind"] != role_kinds[building_roles[building]]:
+                raise ValueError("Workplace role conflicts with building type")
             found[building] = (int(pixel_id(row["manager_id"])) if row["manager_id"] else 0,
                                uint(row["manager_since"], "since"),
                                uint(row["manager_assignments"], "assignments"),
@@ -78,7 +89,9 @@ def audit(root, through):
                 events=dict(counts), active_positions=len(active),
                 completed_responsibility_ticks=tenure_ticks,
                 **({"active_farm_positions": sum(role == 4 for role, _ in active),
-                    "active_shelter_positions": sum(role == 1 for role, _ in active)} if farm_positions else {}))
+                    "active_shelter_positions": sum(role == 1 for role, _ in active),
+                    **({"active_store_positions": sum(role == 7 for role, _ in active),
+                        "active_livestock_positions": sum(role == 6 for role, _ in active)} if version == "2" else {})} if farm_positions else {}))
 
 
 def main():

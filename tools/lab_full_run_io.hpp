@@ -204,6 +204,10 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     #endif
     const auto laws=world_step::persistable_laws(cadence);
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    if(field(m,"farm_position_version")!=farm_responsibility::version)
+        throw std::runtime_error("workplace responsibility policy mismatch");
+    #endif
     if(field(m,"career_work_time_version")!=career::work_time::version)
         throw std::runtime_error("career work time policy mismatch");
 #endif
