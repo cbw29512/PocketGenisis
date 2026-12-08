@@ -250,7 +250,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             if(!storage::deposit(w,sites,reserve,worker,&research))return false;
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
             // Drying is role 8 and cannot claim a role-7 position.
-            if(worker.career_time.ticks[index]>before)
+            if(worker.career_time.ticks[index]>before&&!multi_field::has_primary(farms,worker.id))
                 (void)workplace_responsibility::appoint(w,research,sites,farms.storekeeper,
                     construction::store,role,worker,1);
 #endif
@@ -300,7 +300,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                construction::field_slot(field));
             if(action==agriculture::Task::harvest)p.food+=farms.crops[field].food-before;
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
-            (void)farm_responsibility::appoint(w,research,sites,farms.roles,field,worker,action);
+            if(!multi_field::has_primary(farms,worker.id))
+                (void)farm_responsibility::appoint(w,research,sites,farms.roles,field,worker,action);
 #endif
         }
     }
@@ -314,7 +315,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             auto& handler=slot<2?w.founders[slot]:w.descendants[slot-2];
             const auto completed=work(w,research,sites,wild,animals,handler,true);
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
-            if(completed!=Task::none)
+            if(completed!=Task::none&&!multi_field::has_primary(farms,handler.id))
                 (void)workplace_responsibility::appoint(w,research,sites,farms.herder,
                     construction::enclosure,career::registry::Role::livestock_handler,handler,1);
 #else

@@ -19,13 +19,18 @@ def audit(root, through):
     state = {}
     active = {}
     version = info.get("farm_position_version")
-    if version not in (None, "1", "2"):
+    if version not in (None, "1", "2", "3"):
         raise ValueError("Unsupported workplace position policy")
-    farm_positions = version in ("1", "2")
+    farm_positions = version in ("1", "2", "3")
+    reviewed = version == "3"
+    if reviewed != (info.get("workplace_review_version") == "1"):
+        raise ValueError("Workplace review identity mismatch")
+    stamps = {}
+    primary = {}
     role_kinds = {1: "Shelter"}
     if farm_positions:
         role_kinds[4] = "Prepared field"
-    if version == "2":
+    if version in ("2", "3"):
         role_kinds.update({6: "Livestock enclosure", 7: "Food store"})
     building_roles = {}
     counts = Counter()
@@ -33,6 +38,8 @@ def audit(root, through):
     for start, end, path in segments:
         fields = ("tick", "pixel_id", "building_local_id", "site_slot", "role_id",
                   "event", "since", "assignments", "vacancies")
+        if reviewed:
+            fields += ("review_age", "decision", "rank", "reconsider_factor", "reconsider_bps", "required", "staffed")
         for row in rows(path / f"{prefix}.career-positions.csv", fields):
             tick = uint(row["tick"], "tick")
             ident = int(pixel_id(row["pixel_id"]))
@@ -47,12 +54,29 @@ def audit(root, through):
             if building_roles.setdefault(building, role) != role:
                 raise ValueError("Workplace role changed for immutable building identity")
             manager, old_since, old_assigned, old_vacant = state.get(building, (0, 0, 0, 0))
-            if kind == "appointed":
+            if reviewed:
+                age, decision, rank, factor, bps, required, staffed = (uint(row[k], k) for k in fields[-7:])
+                if kind != "reviewed" and any((age, decision, rank, factor, bps, required, staffed)):
+                    raise ValueError("Non-review receipt contains review context")
+            if kind == "reviewed":
+                if (not reviewed or role == 1 or manager != ident or since != old_since or
+                        (assigned, vacant) != (old_assigned, old_vacant) or primary.get(ident) != building or
+                        age < 18 or age <= stamps.get(building, 0) or decision not in (1, 3) or rank > 3 or
+                        not 50 <= factor <= 150 or bps not in (0, max(1, 10*factor//100)) or
+                        not 1 <= staffed <= required or (decision == 3 and not bps)):
+                    raise ValueError("Invalid essential-workplace review")
+                stamps[building] = age
+            elif kind == "appointed":
                 if manager or key in active or since != tick or (
                         assigned, vacant) != (old_assigned + 1, old_vacant):
                     raise ValueError("Invalid career appointment")
                 state[building] = (ident, since, assigned, vacant)
                 active[key] = building
+                if reviewed and role != 1:
+                    if ident in primary:
+                        raise ValueError("Duplicate primary economic workplace")
+                    primary[ident] = building
+                    stamps[building] = 0
             elif kind in RELEASES:
                 if manager != ident or old_since != since or active.get(key) != building or (
                         assigned, vacant) != (old_assigned, old_vacant + 1):
@@ -62,6 +86,10 @@ def audit(root, through):
                 tenure_ticks += tick - since
                 state[building] = (0, 0, assigned, vacant)
                 del active[key]
+                if reviewed and role != 1:
+                    if primary.pop(ident, None) != building:
+                        raise ValueError("Missing primary workplace on release")
+                    stamps[building] = 0
             else:
                 raise ValueError("Unknown career event")
             counts[kind] += 1
@@ -69,7 +97,11 @@ def audit(root, through):
         fields = ("tick", "building_local_id", "manager_id", "manager_since",
                   "manager_assignments", "manager_vacancies")
         found = {}
-        for row in rows(path / f"{prefix}.building-samples.csv", fields + (("building_kind",) if farm_positions else ())):
+        if farm_positions:
+            fields += ("building_kind",)
+        if reviewed:
+            fields += ("manager_review_age",)
+        for row in rows(path / f"{prefix}.building-samples.csv", fields):
             if uint(row["tick"], "tick") != end or not row["manager_assignments"]:
                 continue
             building = uint(row["building_local_id"], "building id")
@@ -77,6 +109,8 @@ def audit(root, through):
                 raise ValueError("Repeated building position snapshot")
             if farm_positions and building in building_roles and row["building_kind"] != role_kinds[building_roles[building]]:
                 raise ValueError("Workplace role conflicts with building type")
+            if reviewed and building in stamps and uint(row["manager_review_age"], "review age") != stamps[building]:
+                raise ValueError("Workplace review stamp differs from checkpoint snapshot")
             found[building] = (int(pixel_id(row["manager_id"])) if row["manager_id"] else 0,
                                uint(row["manager_since"], "since"),
                                uint(row["manager_assignments"], "assignments"),
@@ -91,7 +125,7 @@ def audit(root, through):
                 **({"active_farm_positions": sum(role == 4 for role, _ in active),
                     "active_shelter_positions": sum(role == 1 for role, _ in active),
                     **({"active_store_positions": sum(role == 7 for role, _ in active),
-                        "active_livestock_positions": sum(role == 6 for role, _ in active)} if version == "2" else {})} if farm_positions else {}))
+                        "active_livestock_positions": sum(role == 6 for role, _ in active)} if version in ("2", "3") else {})} if farm_positions else {}))
 
 
 def main():

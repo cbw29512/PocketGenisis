@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
-inline constexpr std::uint16_t version=4,rules=1;
+inline constexpr std::uint16_t version=5,rules=1;
 #else
 inline constexpr std::uint16_t version=2,rules=1;
 #endif
@@ -48,6 +48,8 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,farm_responsibility::local_radius);
     h=identity_mix(h,farm_responsibility::absence_grace);
     h=identity_mix(h,career::paid_rank_version);
+    h=identity_mix(h,workplace_review::version);
+    h=identity_mix(h,career::voluntary_baseline);
     h=identity_mix(h,ticks_per_year);
     for(auto years:{0u,5u,10u,20u})h=identity_mix(h,unsigned(career::rank(years*1000)));
 #endif

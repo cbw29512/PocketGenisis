@@ -19,6 +19,9 @@
 #include "shelter_condition.hpp"
 #endif
 #include "world_step.hpp"
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+#include "workplace_review.hpp"
+#endif
 #include "founder_policy.hpp"
 #ifdef PG_GARDEN_SANCTUARY_PROBE
 #include "garden_runtime.hpp"
@@ -269,7 +272,8 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     }
     if(amended!=s.animals.organic.applied*manure::nutrient_value) return false;
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
-    if(!farm_responsibility::valid(s.world,s.knowledge,s.sites,s.farms.roles)||
+    if(!multi_field::unique_primary(s.farms)||
+       !farm_responsibility::valid(s.world,s.knowledge,s.sites,s.farms.roles)||
        !workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::store],
            s.farms.storekeeper,career::registry::Role::storekeeper)||
        !workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::enclosure],
@@ -470,7 +474,8 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
        !workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.storekeeper,
            construction::store,career::registry::Role::storekeeper)||
        !workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.herder,
-           construction::enclosure,career::registry::Role::livestock_handler)){
+           construction::enclosure,career::registry::Role::livestock_handler)||
+       !workplace_review::finish(s.world,s.knowledge,s.sites,s.farms)){
         sim.ready_=false;return false;
     }
 #endif

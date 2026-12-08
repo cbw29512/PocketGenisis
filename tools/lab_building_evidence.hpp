@@ -42,7 +42,11 @@ public:
         samples_<<"tick,building_local_id,building_kind,site_slot,tile,x,y,started_tick,"
                    "finished_tick,last_work_tick,builder_id,stage,work,required_work,"
                    "condition_percent,last_repair_tick,last_repairer_id,manager_id,"
-                   "manager_since,manager_last_near,manager_assignments,manager_vacancies,occupied_beds,bed_capacity\n";
+                   "manager_since,manager_last_near,manager_assignments,manager_vacancies,occupied_beds,bed_capacity"
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+                   ",manager_review_age"
+#endif
+                   "\n";
         counts_<<"tick,site_count\n";
         if(!valid_building_identities(initial))
             throw std::runtime_error("invalid initial building identity set");

@@ -21,6 +21,19 @@ struct State {
     workplace_responsibility::Position storekeeper{},herder{};
 #endif
 };
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+inline bool has_primary(const State& s,std::uint64_t id) noexcept {
+    if(!id)return false;
+    if(s.storekeeper.manager==id||s.herder.manager==id)return true;
+    for(const auto& r:s.roles)if(r.manager==id)return true;
+    return false;
+}
+inline bool unique_primary(const State& s) noexcept {
+    if(s.storekeeper.manager&&s.storekeeper.manager==s.herder.manager)return false;
+    for(const auto& r:s.roles)if(r.manager&&(r.manager==s.storekeeper.manager||r.manager==s.herder.manager))return false;
+    return true;
+}
+#endif
 inline bool valid(const State& s) noexcept {
     for(const auto& c:s.crops) if(!agriculture::valid(c)) return false;
     return true;

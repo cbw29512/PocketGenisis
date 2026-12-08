@@ -66,7 +66,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     const auto position=[&](auto& role){
         io.field(role.manager);io.field(role.since);io.field(role.last_near);
-        io.field(role.assignments);io.field(role.vacancies);
+        io.field(role.assignments);io.field(role.vacancies);io.field(role.review.last_age);
     };
     for(auto& role:s.farms.roles)position(role);
     position(s.farms.storekeeper);position(s.farms.herder);

@@ -78,6 +78,15 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
 #else
             samples<<",,";
 #endif
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            samples<<',';
+            if(kind==construction::store)samples<<s.farms.storekeeper.review.last_age;
+            else if(kind==construction::enclosure)samples<<s.farms.herder.review.last_age;
+            else if(kind==construction::field){
+                for(unsigned j=0;j<construction::field_count;++j)
+                    if(construction::field_slot(j)==i)samples<<s.farms.roles[j].review.last_age;
+            }
+#endif
             samples<<'\n';
         }
         counts<<s.world.tick<<','<<site_count<<'\n';

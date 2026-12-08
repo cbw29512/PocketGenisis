@@ -27,6 +27,7 @@ class CareerPositionEvidence {
         case E::qualification_lost:return "qualification_lost";
         case E::absence:return "absence";
         case E::worker_missing:return "worker_missing";
+        case E::reviewed:return "reviewed";
         }
         throw std::runtime_error("unknown career position event");
     }
@@ -34,7 +35,11 @@ public:
     explicit CareerPositionEvidence(const std::string& prefix):out_(prefix+".career-positions.csv"){
         if(career::position::sink)throw std::runtime_error("career position observer already installed");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
-        out_<<"tick,pixel_id,building_local_id,site_slot,role_id,event,since,assignments,vacancies\n";
+        out_<<"tick,pixel_id,building_local_id,site_slot,role_id,event,since,assignments,vacancies"
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            <<",review_age,decision,rank,reconsider_factor,reconsider_bps,required,staffed"
+#endif
+            <<'\n';
         career::position::context=this;career::position::sink=collect;
     }
     CareerPositionEvidence(const CareerPositionEvidence&)=delete;
@@ -44,6 +49,7 @@ public:
         if(overflow_)throw std::runtime_error("career position receipt overflow");
         for(std::size_t i=0;i<size_;++i){
             const auto& r=pending_[i];
+            const bool reviewed=r.event==career::position::Event::reviewed;
             if(!r.pixel_id||!r.building_id||!r.since||r.since<r.building_id||
                r.since>r.tick||r.site_slot>=construction::site_count||
                !((construction::kind_at(r.site_slot)==construction::hut&&
@@ -58,10 +64,19 @@ public:
 #endif
                 )||
                r.vacancies>r.assignments||
-               r.assignments-r.vacancies!=unsigned(r.event==career::position::Event::appointed))
+               r.assignments-r.vacancies!=unsigned(r.event==career::position::Event::appointed||reviewed)||
+               (reviewed?(r.review_age<18||r.rank>3||r.factor<50||r.factor>150||
+                    r.bps>career::scale||!r.staffed||r.staffed>r.required||
+                    (r.decision!=unsigned(career::Decision::retain)&&r.decision!=unsigned(career::Decision::reconsider))):
+                    bool(r.review_age||r.decision||r.rank||r.factor||r.bps||r.required||r.staffed)))
                 throw std::runtime_error("invalid career position receipt");
             out_<<r.tick<<','<<r.pixel_id<<','<<r.building_id<<','<<r.site_slot<<','
-                <<r.role_id<<','<<name(r.event)<<','<<r.since<<','<<r.assignments<<','<<r.vacancies<<'\n';
+                <<r.role_id<<','<<name(r.event)<<','<<r.since<<','<<r.assignments<<','<<r.vacancies;
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            out_<<','<<r.review_age<<','<<r.decision<<','<<r.rank<<','<<r.factor<<','<<r.bps
+                <<','<<r.required<<','<<r.staffed;
+#endif
+            out_<<'\n';
         }
         size_=0;
     }

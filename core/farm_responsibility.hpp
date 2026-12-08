@@ -10,7 +10,7 @@ using namespace workplace_responsibility;
 using Positions=std::array<Position,construction::field_count>;
 // Same opt-in profile now includes the store and enclosure. Version 1
 // evidence remains readable; version 2 is a different checkpoint layout.
-inline constexpr unsigned version=2,role_id=unsigned(Role::farmer);
+inline constexpr unsigned version=3,role_id=unsigned(Role::farmer);
 inline bool valid(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const Positions& roles) noexcept {
     for(unsigned i=0;i<roles.size();++i){

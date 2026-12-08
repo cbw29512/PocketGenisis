@@ -177,7 +177,8 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
     out<<"career_work_time_version="<<career::work_time::version<<"\n";
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     out<<"farm_position_version="<<farm_responsibility::version<<"\n"
-       <<"career_paid_rank_version="<<career::paid_rank_version<<"\n";
+       <<"career_paid_rank_version="<<career::paid_rank_version<<"\n"
+       <<"workplace_review_version="<<workplace_review::version<<"\n";
 #endif
 #endif
     #ifdef PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT
@@ -207,7 +208,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
     #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
     if(field(m,"farm_position_version")!=farm_responsibility::version||
-       field(m,"career_paid_rank_version")!=career::paid_rank_version)
+       field(m,"career_paid_rank_version")!=career::paid_rank_version||
+       field(m,"workplace_review_version")!=workplace_review::version)
         throw std::runtime_error("workplace responsibility policy mismatch");
     #endif
     if(field(m,"career_work_time_version")!=career::work_time::version)

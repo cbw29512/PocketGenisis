@@ -3,7 +3,7 @@
 #include "career_position_evidence.hpp"
 
 namespace genesis::workplace_responsibility {
-using Position=infrastructure::Responsibility;
+struct Position : infrastructure::Responsibility {career::ReviewStamp review{};};
 using Role=career::registry::Role;
 inline constexpr unsigned local_radius=8;
 inline constexpr auto absence_grace=ticks_per_year/12;
@@ -30,11 +30,12 @@ inline bool valid(const World& w,const discovery::State& knowledge,
         const construction::Site& site,const Position& r,Role role) noexcept {
     if(r.vacancies>r.assignments||r.assignments-r.vacancies!=unsigned(bool(r.manager))||
        bool(r.manager)!=bool(r.since)||bool(r.manager)!=bool(r.last_near)||
-       r.since>r.last_near||r.last_near>w.tick||
+       r.since>r.last_near||r.last_near>w.tick||(!r.manager&&r.review.last_age)||
        (r.assignments&&(!site.started||!site.finished)))return false;
     if(!r.manager)return true;
     const auto* c=live_citizen(w,r.manager);
     return site.stage==construction::Stage::complete&&r.since>=site.finished&&c&&
+        (!r.review.last_age||(r.review.last_age>=18&&r.review.last_age<=biological_age_years(*c,w.tick)))&&
         qualified(w,knowledge,*c,role)&&c->career_time.ticks[unsigned(role)-career::work_time::first_role];
 }
 inline void record(const World& w,const construction::State& sites,unsigned slot,
@@ -54,7 +55,7 @@ inline bool appoint(const World& w,const discovery::State& knowledge,
     if(r.manager||r.assignments==UINT64_MAX||site.stage!=construction::Stage::complete||
        !site.finished||site.finished>w.tick||distance(worker,site)>work_radius)return false;
     return career::registry::admit_project(role,worker,w.tick,[&]() noexcept {
-        r.manager=worker.id;r.since=r.last_near=w.tick;++r.assignments;
+        r.manager=worker.id;r.since=r.last_near=w.tick;r.review={};++r.assignments;
         record(w,sites,slot,r,role,career::position::Event::appointed);return true;
     });
 }
@@ -84,6 +85,6 @@ inline bool reconcile(const World& w,const discovery::State& knowledge,
     }
     if(r.vacancies>=r.assignments)return false;
     ++r.vacancies;record(w,sites,slot,r,role,reason);
-    r.manager=r.since=r.last_near=0;return true;
+    r.manager=r.since=r.last_near=0;r.review={};return true;
 }
 }
