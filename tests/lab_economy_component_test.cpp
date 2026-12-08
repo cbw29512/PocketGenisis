@@ -181,6 +181,42 @@ static void check_polluted_drink_exposure(){
     }
     check(!pollution_exposure::present(*w),"transient exposure cannot leak across ticks");
 }
+static void check_off_pulse_exposure(){
+    auto w=std::make_unique<World>();
+    auto waste=std::make_unique<pollution::Ledger>();
+    w->tick=17;w->descendant_count=1;w->next_citizen_id=4;
+    w->surface_rules=physical_surface_rules_id;
+    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;
+    c.thirst=20;
+    const unsigned tile=width+1;
+    auto& source=w->tiles[tile];source.surface=Surface::land;source.water_body_id=0;
+    source.water=4;waste->burden[tile]=5;
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};
+        check(consume_resource(*w,c,1,1,true)&&c.pending_water.tick==18,
+              "nonpulse drink persisted after actual debit");
+        ++w->tick;
+        check(!pollution_exposure::present(*w)&&pollution_exposure::valid_at(c,w->tick),
+              "wait for scheduled pulse");
+    }
+    // Copy actual canonical Citizen state as the checkpoint decoder will.
+    // Wire-byte round trips are covered by the biology component suite.
+    auto restored=std::make_unique<World>(*w);
+    auto& resumed=restored->descendants[0];
+    waste->burden[tile]=0;
+    restored->tick=59;
+    {
+        pollution_exposure::Scope scope{*restored,*waste,nullptr};
+        ++restored->tick;
+        const auto exposure=pollution_exposure::get(*restored,2,resumed);
+        check(exposure.actor==3&&exposure.source_tick==18&&exposure.burden==5&&
+              exposure.before==4&&exposure.after==3,"saved exposure ignores later cleanup");
+        check(!pollution_exposure::valid_at(resumed,60),"stale boundary exposure rejected");
+        pollution_exposure::finish(*restored);
+        check(pollution_exposure::valid_at(resumed,60)&&!resumed.pending_water.tick&&
+              !pollution_exposure::present(*restored),"pulse clears pending state once");
+    }
+}
 static void check_reserve_access(){
     auto w=std::make_unique<World>();
     construction::State sites{};
@@ -337,6 +373,7 @@ int main(){
         check_reserve_access();
         check_council_jurisdiction();
         check_polluted_drink_exposure();
+        check_off_pulse_exposure();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";
         return 0;

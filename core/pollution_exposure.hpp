@@ -46,6 +46,13 @@ inline bool valid_pending(const Citizen& c) noexcept {
         p.tile_plus_one<=std::size_t(width)*height&&p.water_before&&
         p.prevention_faces<=50&&p.prevention_faces%10==0;
 }
+// Boundary validators must reject future or stale unresolved exposure.
+// A completed pulse has consumed or discarded the window for every Pixel.
+inline bool valid_at(const Citizen& c,std::uint64_t observed) noexcept {
+    return valid_pending(c)&&(!c.pending_water.tick||
+        (c.pending_water.tick<=observed&&
+         c.pending_water.tick>observed-observed%interval));
+}
 inline bool admit(World& w,const Citizen& recipient,unsigned tile,
                   std::uint64_t burden,unsigned before) noexcept {
     if(!collecting(w)||recipient.id<3||!recipient.health||!burden||!before||

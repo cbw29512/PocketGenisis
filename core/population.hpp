@@ -201,7 +201,8 @@ inline bool valid_population(const World& w) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         // No authorization/asset runtime exists yet. Do not admit a forged
         // military career into the unified profile via a checkpoint.
-        if(!military::service::runtime_admitted(c.military_service))return false;
+        if(!military::service::runtime_admitted(c.military_service)||
+           !pollution_exposure::valid_at(c,w.tick))return false;
 #endif
         if(life_stage(c,w.tick)<LifeStage::adult && c.purpose!=Purpose::none) return false;
         last_id=c.id;

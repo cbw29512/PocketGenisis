@@ -67,7 +67,9 @@ class PollutionReplay:
         # archived Pixel retains it; compare its actual final fields first.
         if provenance:
             sources.append(stream("pixels", ("event", "pixel_id", "carried_water",
-                "carried_water_source_plus_one", "carried_water_source_burden"), 3))
+                "carried_water_source_plus_one", "carried_water_source_burden") +
+                (("pending_water_tick", "pending_water_burden", "pending_water_tile_plus_one",
+                  "pending_water_before", "pending_water_prevention") if continuous else ()), 3))
         def select(actor, tick, tile, burden, before, after):
             if actor < 3 or not burden or actor in self.pending:
                 raise ValueError("Duplicate or invalid pending contaminated drink")
@@ -89,6 +91,11 @@ class PollutionReplay:
             samples = set()
             snapshot_stock = None
             for _, order, row in group:
+                # Draws precede physical samples/death archive. A pulse
+                # discards every undrawn exposure (immune, contact, etc.).
+                if continuous and tick % 60 == 0 and order >= 2:
+                    self.pending.clear()
+                    self.prevention.clear()
                 if order == 0:
                     i, event, tile, before, after, actor, water_before, water_after = (
                         uint(row[k], k, U64) for k in FIELDS)
@@ -189,6 +196,15 @@ class PollutionReplay:
                     if (bool(source) != bool(water) or (not water and burden) or
                             self.carried.get(actor) != actual):
                         raise ValueError("Pixel water provenance differs from custody replay")
+                    if continuous:
+                        stored = tuple(uint(row[k], k, U64) for k in
+                            ("pending_water_tick", "pending_water_burden", "pending_water_tile_plus_one",
+                             "pending_water_before", "pending_water_prevention"))
+                        pending = self.pending.get(actor)
+                        expected_pending = ((pending[4], pending[1], pending[0]+1, pending[2],
+                                             self.prevention.get(actor, 0)) if pending else (0, 0, 0, 0, 0))
+                        if stored != expected_pending:
+                            raise ValueError("Persisted pending water exposure disagrees with replay")
                     if row["event"] == "death":
                         self.carried.pop(actor, None)
                         self.pending.pop(actor, None)
@@ -199,7 +215,7 @@ class PollutionReplay:
                 self.pending.clear()
                 self.prevention.clear()
             if snapshot_stock is not None and (len(self.carried) != snapshot_stock or
-                    not self.carried.keys() <= samples):
+                    not self.carried.keys() <= samples or not self.pending.keys() <= samples):
                 raise ValueError("Carried water boundary differs from live Pixel inventory")
         if not boundary or boundary[0] != start or boundary[-1] != end:
             raise ValueError("Missing spatial pollution boundaries")

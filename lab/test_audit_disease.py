@@ -57,8 +57,6 @@ class DiseaseAuditTests(unittest.TestCase):
                 audit(path)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 
@@ -124,3 +122,60 @@ class CarriedWaterProvenanceTest(unittest.TestCase):
                     PollutionReplay(6000, "2").segment(root, prefix, 0, 60)
         finally:
             sys.path.pop(0)
+
+
+
+class ContinuousExposureTest(unittest.TestCase):
+    def test_nonpulse_exposure_survives_segment_boundary(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        try:
+            from audit_pollution import PollutionReplay
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                first, second = root / "one", root / "two"
+                first.mkdir()
+                second.mkdir()
+                prefix = "seed-1"
+                headers = {
+                    "pollution": "tick,sequence,event,tile,burden_before,burden_after,actor_id,water_before,water_after,provider_id,exposure_selected",
+                    "water-treatment": "tick,recipient_id,level",
+                    "disease-rolls": "tick,roll_kind,pixel_id,water_tile,organic_burden,water_before,water_after,water_source_tick,prevention_faces",
+                    "services": "tick,manure_lost,pollution_recovered,pollution_burden,polluted_tiles,portable_gathered_water,portable_consumed_water,portable_water",
+                    "pixels": "tick,event,pixel_id,carried_water,carried_water_source_plus_one,carried_water_source_burden,pending_water_tick,pending_water_burden,pending_water_tile_plus_one,pending_water_before,pending_water_prevention",
+                }
+
+                def write(folder, name, body):
+                    (folder / f"{prefix}.{name}.csv").write_text(headers[name]+"\n"+body)
+
+                pending = "30,sample,3,0,0,0,2,5,9,9,20\n"
+                write(first, "pollution", "1,0,1,8,0,5,0,0,0,0,0\n2,0,3,8,5,5,3,9,8,0,1\n")
+                write(first, "water-treatment", "2,3,2\n")
+                write(first, "disease-rolls", "")
+                write(first, "services", "0,0,0,0,0,0,0,0\n30,5,0,5,1,0,0,0\n")
+                write(first, "pixels", "0,sample,3,0,0,0,0,0,0,0,0\n"+pending)
+                write(second, "pollution", "")
+                write(second, "water-treatment", "")
+                write(second, "disease-rolls", "60,pollution_exposure,3,8,5,9,8,2,20\n")
+                write(second, "services", "30,5,0,5,1,0,0,0\n60,5,0,5,1,0,0,0\n")
+                write(second, "pixels", pending+"60,sample,3,0,0,0,0,0,0,0,0\n")
+                replay = PollutionReplay(6000, "3")
+                replay.segment(first, prefix, 0, 30)
+                self.assertEqual(replay.pending[3], (8, 5, 9, 8, 2))
+                replay.segment(second, prefix, 30, 60)
+                self.assertEqual((replay.draws, replay.pending), (1, {}))
+
+                write(second, "disease-rolls", "60,pollution_exposure,3,8,5,9,8,2,30\n")
+                replay = PollutionReplay(6000, "3")
+                replay.segment(first, prefix, 0, 30)
+                with self.assertRaisesRegex(ValueError, "matching actual contaminated drink or treatment"):
+                    replay.segment(second, prefix, 30, 60)
+                write(first, "pixels", "0,sample,3,0,0,0,0,0,0,0,0\n"+pending.replace(",5,9,9,20", ",4,9,9,20"))
+                with self.assertRaisesRegex(ValueError, "Persisted pending water exposure"):
+                    PollutionReplay(6000, "3").segment(first, prefix, 0, 30)
+        finally:
+            sys.path.pop(0)
+
+
+if __name__ == "__main__":
+    unittest.main()
