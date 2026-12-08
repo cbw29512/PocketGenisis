@@ -112,6 +112,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D04.c-membership | D04 | Derive exclusive citizen affiliation from existing persisted staffed workplaces and actual occupied residences, maintain physical settlement identity through vacant leadership, expose bounded local authority and reconcile membership snapshots against actual independent building/bed evidence | This revision; qualification pending |
 
+| D04.d-bilateral-trade | D04 | Reuse existing conserved food/water exchange for independent local councils: actual standing chair authorization on both sides, persisted negotiated totals/last identities, refusal on vacancy and independent authority replay. No synthetic resource production or second trade engine | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

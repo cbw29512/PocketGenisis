@@ -13,7 +13,7 @@ from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 from audit_food_council import initial as council_initial, boundary as council_boundary
 from audit_polity_membership import segment as polity_segment
-from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, exchange as barter_exchange, boundary as barter_boundary
+from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, initial as barter_initial, exchange as barter_exchange, boundary as barter_boundary
 from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary, capacities
 from audit_manure_work import receipts as manure_receipts, death_drops, cargo_slots
 from audit_cordage_work import FIELDS as CORDAGE_FIELDS, boundary as cordage_boundary
@@ -173,9 +173,9 @@ def audit(root, through):
         raise ValueError("Unsupported polity membership policy")
     polity_members = 0
     barter_version = info.get("food_barter_version")
-    if barter_version not in (None, "1"):
+    if barter_version not in (None, "1", "2") or (barter_version == "2" and council_version != "3"):
         raise ValueError("Unsupported food barter policy")
-    barter_previous = dict.fromkeys(BARTER_TOTALS, 0)
+    barter_previous = barter_initial(barter_version)
     batch = info.get("material_batch_version")
     if batch not in (None, "1") or (batch and info.get("work_accident_version") != "3"):
         raise ValueError("Unsupported material batch policy")
@@ -311,7 +311,7 @@ def audit(root, through):
         if polity_version:
             polity_members = polity_segment(folder, prefix, start, end)
         if barter_version:
-            barter_previous = barter_boundary(folder, prefix, start, end, barter_previous)
+            barter_previous = barter_boundary(folder, prefix, start, end, barter_previous, barter_version)
         if material_version:
             material_previous = material_boundary(folder, prefix, start, end, material_previous, clothing, multiple,
                                                   raw_slots, location_slots)

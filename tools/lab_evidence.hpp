@@ -405,7 +405,7 @@ public:
         services_<<",seed_delivered";
 #endif
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost,pollution_recovered,pollution_burden,polluted_tiles,barter_exchanges,barter_units,barter_last_tick";
+        services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost,pollution_recovered,pollution_burden,polluted_tiles,barter_exchanges,barter_units,barter_last_tick,trade_exchanges,trade_units,trade_last_tick,trade_last_source,trade_last_destination,trade_last_source_chair,trade_last_destination_chair";
 #endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
@@ -599,7 +599,10 @@ public:
         services_<<','<<organic.pollution.recovered
                  <<','<<organic.lost-organic.pollution.recovered<<','<<polluted;
         const auto& market=s.farms.market;
-        services_<<','<<market.exchanges<<','<<market.units<<','<<market.last_tick;
+        services_<<','<<market.exchanges<<','<<market.units<<','<<market.last_tick
+            <<','<<market.negotiated<<','<<market.negotiated_units<<','<<market.last_negotiated
+            <<','<<market.last_authority.source<<','<<market.last_authority.destination
+            <<','<<market.last_authority.source_chair<<','<<market.last_authority.destination_chair;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();

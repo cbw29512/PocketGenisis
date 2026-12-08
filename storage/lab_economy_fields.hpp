@@ -80,7 +80,11 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(council.last_chair);io.field(council.last_field);io.field(council.last_task);
         io.field(council.store);io.field(council.fields);io.field(council.last_store);
     }
-    io.field(s.farms.market.exchanges);io.field(s.farms.market.units);io.field(s.farms.market.last_tick);
+    auto& market=s.farms.market;
+    io.field(market.exchanges);io.field(market.units);io.field(market.last_tick);
+    io.field(market.negotiated);io.field(market.negotiated_units);io.field(market.last_negotiated);
+    io.field(market.last_authority.source);io.field(market.last_authority.destination);
+    io.field(market.last_authority.source_chair);io.field(market.last_authority.destination_chair);
     for(auto& window:s.farms.support_windows){
         io.field(window.site);io.field(window.manager);io.field(window.since);io.field(window.withdrawn_at_start);
     }

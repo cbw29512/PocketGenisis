@@ -156,6 +156,24 @@ inline unsigned owner(const Farms& farms,unsigned field) noexcept {
             if(at(farms,i).fields&(1u<<field))return i;
     return construction::store_count;
 }
+// Use the exact existing jurisdiction owner for bilateral local trade.
+// The two real chairs give standing authorization only while both
+// institutions still match their live staffed workplaces. Price and
+// quantity are the existing bounded reciprocal stock terms, not a new roll.
+template<class Farms>
+inline food_barter::Authority trade_authority(const World& w,
+        const discovery::State& knowledge,const construction::State& sites,
+        const Farms& farms,unsigned field,unsigned destination,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    const auto source=owner(farms,field);
+    if(source>=construction::store_count||destination>=construction::store_count||
+       source==destination)return {};
+    const auto& a=at(farms,source);const auto& b=at(farms,destination);
+    if(!a.chair||!b.chair||a.chair==b.chair||a.store==b.store)return {};
+    const auto live=jurisdictions(w,knowledge,sites,farms,sanctuary);
+    if(!matches(a,live[source])||!matches(b,live[destination]))return {};
+    return {a.store,b.store,a.chair,b.chair};
+}
 // Existing work admission still owns availability, actual paid inputs,
 // one action, movement, and final task choice. Council only prioritizes
 // its own field manager's nearby food output while the reserve needs it.

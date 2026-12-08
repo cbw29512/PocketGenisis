@@ -260,3 +260,23 @@ class PolityMembershipAuditTest(unittest.TestCase):
         buildings.append(building(6, "Shelter", 105, beds=(7, 0)))
         with self.assertRaisesRegex(ValueError, "Duplicate polity residence"):
             derive(buildings, councils)
+
+
+
+class BilateralTradeAuditTest(unittest.TestCase):
+    def test_actual_exchange_and_authority(self):
+        from audit_food_barter import exchange
+        receipt = dict(task="distribute", actor_id=4, community_id=7, tile=103,
+                       food_before=50, water_before=4, barter_partner_id=6,
+                       barter_partner_community=7, barter_destination=104,
+                       barter_food_before=20, barter_food_after=24, barter_water_before=50,
+                       barter_water_after=46, barter_units=4, trade_source_polity=1,
+                       trade_destination_polity=2, trade_source_chair=3,
+                       trade_destination_chair=6)
+        encode = lambda r: {k: str(v) for k, v in r.items()}
+        self.assertEqual(exchange(encode(receipt), -4, 4, 0), 4)
+        for forged in (dict(receipt, trade_destination_polity=1),
+                       dict(receipt, trade_destination_chair=5),
+                       dict(receipt, trade_source_chair=4)):
+            with self.assertRaises(ValueError):
+                exchange(encode(forged), -4, 4, 0)

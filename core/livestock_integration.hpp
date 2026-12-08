@@ -550,9 +550,15 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                     const auto slot=construction::store_slot(i);
                     const auto& site=sites.sites[slot];
                     if(site.stage!=construction::Stage::complete||site.tile!=unsigned(dest))continue;
+                    const auto authority=food_council::trade_authority(
+                        w,research,sites,farms,field,i,sanctuary);
+                    // An ordinary individual exchange is not a diplomatic
+                    // treaty. Established opposing councils must both authorize.
+                    if(owner<construction::store_count&&owner!=i&&
+                       food_council::at(farms,i).formed&&!authority.source)break;
                     offer=food_barter::plan(w,research,sites,worker,field_slot,
                         farms.roles[field].manager,multi_field::store_position(farms,i).manager,
-                        sanctuary,slot);
+                        sanctuary,slot,authority);
                     break;
                 }
             }

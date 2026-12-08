@@ -60,6 +60,25 @@ static void check_council_jurisdiction(){
     second.fields=3;
     check(!food_council::valid_all(farms,w.tick),"overlapping field authority rejected");
     second.fields=2;
+    const auto bilateral=food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr);
+    check(bilateral.source==1&&bilateral.destination==7&&bilateral.source_chair==3&&
+          bilateral.destination_chair==6&&
+          !food_council::trade_authority(w,state->knowledge,sites,farms,0,0,nullptr).source,
+          "two independent standing trade authorities");
+    // Test the existing conserved exchange owner in an isolated adjacent
+    // stock fixture. Political authority alone cannot produce resources.
+    const auto source=width+3,destination=width+4;
+    w.tiles[destination].surface=Surface::land;
+    w.tiles[source].food=50;w.tiles[source].water=4;
+    w.tiles[destination].food=20;w.tiles[destination].water=50;
+    food_barter::State market{};
+    const food_barter::Receipt offer{6,7,destination,20,24,50,46,4,bilateral};
+    check(food_barter::exchange(w,market,source,offer)==4&&
+          w.tiles[source].food==46&&w.tiles[source].water==8&&
+          w.tiles[destination].food==24&&w.tiles[destination].water==46&&
+          market.negotiated==1&&market.negotiated_units==4&&food_barter::valid(market,w.tick)&&
+          !food_barter::exchange(w,market,source,offer),
+          "one conserved exchange with actual bilateral receipt");
     // Membership uses existing staffed workplaces and residence claims.
     check(polity::membership(w,sites,farms,state->residences,w.descendants[0]).polity==1&&
           polity::membership(w,sites,farms,state->residences,w.descendants[2]).polity==7&&
@@ -76,6 +95,8 @@ static void check_council_jurisdiction(){
           !polity::authorizes(w,sites,farms,state->residences,w.descendants[0],1)&&
           polity::authorizes(w,sites,farms,state->residences,w.descendants[3],7),
           "vacant leadership preserves settlement identity but not authority");
+    check(!food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr).source,
+          "vacancy cannot authorize bilateral exchange");
 }
 static void check_polluted_drink_exposure(){
     auto w=std::make_unique<World>();

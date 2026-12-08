@@ -8,23 +8,44 @@ namespace genesis::food_barter {
 // One local handoff, no currency or independent political sovereignty.
 // Food and water are actual Tile stocks, not nutritional equivalence.
 // Existing farm batch/reserve and soil moisture threshold are reused.
-inline constexpr unsigned version=1,water_target=12;
-struct State {std::uint64_t exchanges{},units{},last_tick{};};
+inline constexpr unsigned version=2,water_target=12;
+// Standing mutual consent refers to actual local chairs and physical stores.
+// It neither creates stock nor makes an independent military commitment.
+struct Authority {
+    std::uint64_t source{},destination{},source_chair{},destination_chair{};
+};
+inline bool valid(const Authority& a) noexcept {
+    if(!a.source)return !a.destination&&!a.source_chair&&!a.destination_chair;
+    return a.destination&&a.source!=a.destination&&a.source_chair>=3&&
+        a.destination_chair>=3&&a.source_chair!=a.destination_chair;
+}
+struct State {
+    std::uint64_t exchanges{},units{},last_tick{};
+    std::uint64_t negotiated{},negotiated_units{},last_negotiated{};
+    Authority last_authority{};
+};
 struct Receipt {
     std::uint64_t partner{},partner_community{};
     unsigned destination{},food_before{},food_after{},water_before{},water_after{},units{};
+    Authority authority{};
 };
 inline bool valid(const State& s,std::uint64_t tick) noexcept {
     return s.last_tick<=tick&&s.exchanges<=s.last_tick&&bool(s.last_tick)==bool(s.exchanges)&&
-        s.exchanges<=s.units&&(!s.units||((s.units-1)/farm_distribution::batch<s.exchanges));
+        s.exchanges<=s.units&&(!s.units||((s.units-1)/farm_distribution::batch<s.exchanges))&&
+        s.negotiated<=s.exchanges&&s.negotiated_units<=s.units&&
+        s.negotiated<=s.negotiated_units&&
+        (!s.negotiated_units||((s.negotiated_units-1)/farm_distribution::batch<s.negotiated))&&
+        bool(s.negotiated)==bool(s.last_negotiated)&&s.last_negotiated<=s.last_tick&&
+        bool(s.negotiated)==bool(s.last_authority.source)&&valid(s.last_authority);
 }
 // A staffed store's standing reciprocal supply policy authorizes this
 // handoff. Only the selected logistics worker spends a paid action.
 inline Receipt plan(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const Citizen& actor,unsigned slot,
         std::uint64_t farmer,std::uint64_t storekeeper,
-        const founder_policy::Sanctuary* sanctuary,unsigned store_slot=construction::store) noexcept {
-    if(actor.id!=farmer||actor.id==storekeeper||!founder_policy::may_work(actor,w.tick)||
+        const founder_policy::Sanctuary* sanctuary,unsigned store_slot=construction::store,
+        const Authority& authority={}) noexcept {
+    if(!valid(authority)||actor.id!=farmer||actor.id==storekeeper||!founder_policy::may_work(actor,w.tick)||
        !discovery::available(actor)||slot>=sites.sites.size()||
        store_slot>=sites.sites.size()||construction::kind_at(store_slot)!=construction::store)return {};
     const auto* partner=live_citizen(w,storekeeper);
@@ -43,7 +64,9 @@ inline Receipt plan(const World& w,const discovery::State& knowledge,
        farm_distribution::destination(w,sites,field.tile)!=int(store.tile))return {};
     const auto a=technology_effects::retained(knowledge,actor,discovery::farming).community;
     const auto b=technology_effects::retained(knowledge,*partner,discovery::food_storage).community;
-    if(!a||!b||a==b)return {};
+    if(!a||!b||(!authority.source&&a==b))return {};
+    if(authority.source&&(authority.destination!=store.started||
+        authority.destination_chair!=partner->id||authority.source_chair==actor.id))return {};
     const auto& from=w.tiles[field.tile];const auto& to=w.tiles[store.tile];
     if(from.food<=farm_distribution::reserve||from.water>=water_target||
        to.food>=farm_distribution::target||to.water<=farm_distribution::reserve)return {};
@@ -51,12 +74,15 @@ inline Receipt plan(const World& w,const discovery::State& knowledge,
         unsigned(farm_distribution::target-to.food),unsigned(to.water-farm_distribution::reserve),
         unsigned(water_target-from.water)});
     return {partner->id,b,store.tile,to.food,unsigned(to.food+units),to.water,
-            unsigned(to.water-units),units};
+            unsigned(to.water-units),units,authority};
 }
 // Stage both legs using the existing conserved transfer primitive. Publish
 // neither if either leg or the lifetime counters cannot be committed.
 inline unsigned exchange(World& w,State& state,unsigned source,const Receipt& offer) noexcept {
-    if(!offer.units||offer.units>farm_distribution::batch||!w.tick||
+    if(!valid(offer.authority)||(offer.authority.source&&
+       (offer.authority.destination_chair!=offer.partner||state.negotiated==UINT64_MAX||
+        offer.units>UINT64_MAX-state.negotiated_units))||
+       !offer.units||offer.units>farm_distribution::batch||!w.tick||
        !valid(state,w.tick)||state.last_tick>=w.tick||state.exchanges==UINT64_MAX||
        offer.units>UINT64_MAX-state.units||source>=w.tiles.size()||
        offer.destination>=w.tiles.size()||source==offer.destination||
@@ -71,6 +97,11 @@ inline unsigned exchange(World& w,State& state,unsigned source,const Receipt& of
     const auto water=resource_transfer::move(bw,aw,farm_distribution::reserve,water_target,offer.units);
     if(food!=offer.units||water!=offer.units||bf!=offer.food_after||bw!=offer.water_after)return 0;
     a.food=af;a.water=aw;b.food=bf;b.water=bw;
-    ++state.exchanges;state.units+=offer.units;state.last_tick=w.tick;return offer.units;
+    ++state.exchanges;state.units+=offer.units;state.last_tick=w.tick;
+    if(offer.authority.source){
+        ++state.negotiated;state.negotiated_units+=offer.units;
+        state.last_negotiated=w.tick;state.last_authority=offer.authority;
+    }
+    return offer.units;
 }
 }
