@@ -29,14 +29,38 @@ TABLES = {
     "food-work": ("actor_id", "recipient_id"),
     "career-positions": ("pixel_id",),
     "technology-tool-work": ("actor_id",),
+    "material-work": ("actor_id",),
+    "material-handoffs": ("actor_id", "recipient_id"),
+    "material-tools": ("actor_id",),
+    "clothing-work": ("actor_id", "recipient_id"),
+    "cordage-work": ("actor_id",),
+    "manure-work": ("actor_id",),
+    "manure-drops": ("actor_id",),
+    "recovery": ("pixel_id", "provider_id"),
 }
 IDENTITY = ("pixel_id", "birth_tick", "name_v1", "parent1", "parent2")
 ORIGIN = ("genesis_generation_id", "initial_age_years")
 
 
-def life_rows(segments, prefix, target, genesis):
+def profile_death_causes(info):
+    active = dict(DEATH_CAUSES)
+    # These producers are separately opt-in. Reserved hazards have no
+    # authorized writer and must not be silently reinterpreted.
+    for code, label, flag, versions in (
+            (7, "wildlife", "predator_runtime_version", ("1",)),
+            (8, "accident", "work_accident_version", ("1", "2")),
+            (9, "violence", "conflict_runtime_version", ("1",))):
+        if flag in info:
+            if info[flag] not in versions:
+                raise ValueError(f"Unsupported hazard policy version: {flag}")
+            active[code] = label
+    return active
+
+
+def life_rows(segments, prefix, target, genesis, causes):
     identity = None
     death = None
+    death_cause = None
     latest = None
     count = 0
     born_kind = None
@@ -51,7 +75,7 @@ def life_rows(segments, prefix, target, genesis):
             born = uint(row["birth_tick"], "birth_tick")
             kind, cause = row["event"], uint(row["death_cause"], "death_cause")
             if (born > at or death is not None or kind not in ("sample", "birth", "creation", "death")
-                    or (kind == "death" and cause not in DEATH_CAUSES)
+                    or (kind == "death" and cause not in causes)
                     or (kind != "death" and cause != 0)):
                 raise ValueError("Invalid Pixel lifetime record")
             current = {key: row[key] for key in IDENTITY + (ORIGIN if genesis else ())}
@@ -80,6 +104,7 @@ def life_rows(segments, prefix, target, genesis):
                 if int(target) <= 2:
                     raise ValueError("Founder death")
                 death = at
+                death_cause = cause
             latest = at
             count += 1
     if identity is None:
@@ -87,6 +112,7 @@ def life_rows(segments, prefix, target, genesis):
     if death is None and latest != segments[-1][1]:
         raise ValueError("Missing living Pixel final observation")
     return dict(identity=identity, origin_event=born_kind, death_tick=death,
+                death_cause_code=death_cause, death_cause=causes.get(death_cause),
                 last_observed_tick=latest, observation_rows=count)
 
 
@@ -127,9 +153,12 @@ def query(root, through, ident, table="pixels", start_tick=0, end_tick=None,
     end_tick = through if end_tick is None else end_tick
     if not 0 <= start_tick <= end_tick <= through or offset < 0 or not 1 <= limit <= MAX_PAGE:
         raise ValueError("Invalid query range or page")
-    info, segments = committed_prefix(root, through)
+    selected = "pixels" if table == "family" else table
+    evidence = ("pixels",) if selected == "pixels" else ("pixels", selected)
+    info, segments = committed_prefix(root, through, evidence)
     target, prefix = str(ident), f"seed-{info['requested_seed']}"
-    result = life_rows(segments, prefix, target, "genesis_policy_version" in info)
+    result = life_rows(segments, prefix, target, "genesis_policy_version" in info,
+                       profile_death_causes(info))
     result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
     result.update(checkpoint_tick=through, accepted_seed=info["accepted_seed"],
                   source_revision=info["source_revision"], profile_identity=info["profile_identity"],
