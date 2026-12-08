@@ -1,4 +1,4 @@
-#include "../core/injury.hpp"
+#include "../core/injury_episode_ledger.hpp"
 #include <algorithm>
 #include <iostream>
 #include <stdexcept>
@@ -119,6 +119,22 @@ int main(){
               !valid_episode(admit_episode(42,99,100,
               resolve({Source::disease,100,35,false,false}),605,first_aid,1,7)),
               "fatal and nontraumatic injuries use their existing owners");
+        WoundLedger<2> wounds{};unsigned hp=100,ceiling{};
+        check(admit_wound(wounds,hp,42,99,100,hit,605,first_aid,1,7)&&hp==65,"first wound");
+        auto second=resolve({Source::accident,hp,20,false,false});
+        check(admit_wound(wounds,hp,42,100,101,second,205,hospital,2,7)&&hp==45,"second wound");
+        check(healing_ceiling(wounds,hp,ceiling)&&ceiling==45,"both wounds reserved");
+        check(!admit_wound(wounds,hp,42,101,102,resolve({Source::violence,hp,1,false,false}),0,future,3,7)&&hp==45,"full ledger rejects before damage");
+        hp=40; // Five unrelated deprivation points.
+        check(healing_ceiling(wounds,hp,ceiling)&&ceiling==45,"unrelated damage can heal");
+        check(!assess_wound(wounds,hp,42,99,519,0).result.valid&&hp==40,"not due");
+        check(assess_wound(wounds,hp,42,100,520,0).result.success&&hp==60&&wounds.count==1,"heal second wound only");
+        check(healing_ceiling(wounds,hp,ceiling)&&ceiling==65,"remaining wound reserved");
+        check(!assess_wound(wounds,hp,42,100,521,0).result.valid,"no duplicate recovery");
+        check(!admit_wound(wounds,hp,42,100,101,resolve({Source::accident,hp,1,false,false}),0,future,3,7),"retired event rejected");
+        check(assess_wound(wounds,hp,42,99,520,999).result.valid&&hp==60&&wounds.count==1,"failed wound remains reserved");
+        check(!assess_wound(wounds,hp,42,99,521,0).result.valid,"failed wound cannot reroll");
+        check(!healing_ceiling(wounds,66,ceiling),"forged excess healing rejected");
         std::cout<<"PASS shared injury arithmetic, cause receipt, protection and legacy equivalence\n";
         return 0;
     }catch(const std::exception& error){
