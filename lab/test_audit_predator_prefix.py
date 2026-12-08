@@ -20,6 +20,12 @@ class PredatorReplayTest(unittest.TestCase):
                    damage=0, outcome=0, health_after=100)
         row.update({f"animals_{i}":int(i==6) for i in range(7)})
         replay(row, seed)
+        row["injury_severity"]=0
+        replay(row, seed)
+        row["injury_severity"]=1
+        with self.assertRaisesRegex(ValueError, "dice or outcome mismatch"):
+            replay(row, seed)
+        row["injury_severity"]=0
         row["health_after"]=99
         with self.assertRaisesRegex(ValueError, "dice or outcome mismatch"):
             replay(row, seed)

@@ -10,6 +10,48 @@ Arm E, seed 1, revision 19f5536deae9662471b471ced7cedb8ad3e5c3e6, year 60: 1126 
 - WHO diarrhoeal disease (2024): https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease — unsafe water/food, hygiene, malnutrition and dehydration are relevant causal pathways.
 Initial exploratory reference bands (not universal constants or acceptance quotas): infant mortality 20–30%, mortality before five 30–40%, before fifteen 40–55%. Test matched seeds and exposure-specific outcomes; a healthy or devastated outlier is valid. No fixed percentage of children to kill and no extra all-cause death roll on top of specific causes.
 
+### Historical reference measurements and denominator contract (owner direction 2026-12-07)
+
+Use empirical reference populations to constrain candidate probabilities; never use a target death count to adjust or select outcomes in a running world. Distinguish observations, provisional game coefficients, measured simulation outcomes and unmeasured pathways.
+
+| Reference population and source | Measurement | Value | Denominator / interpretation |
+| --- | --- | --- | --- |
+| Traditional hunter-gatherer groups, Gurven & Kaplan (2007), pp. 324–325, 348–349 | Life expectancy at birth | 21–37 years across groups | Life-table expected years at birth, all causes |
+| Same | Survival to 45 | 26–43% | Original birth cohort |
+| Same | Remaining life expectancy at 45 | 14–24 years | Conditional on surviving to 45 |
+| Same, pp. 348–349 | Adult mortality from maturity to roughly 40 | About 1% annually | All-cause annual mortality, not a per-tick roll |
+| Same, p. 349 | Modal adult death age | Average 72; range 68–78 years | Adult death distribution; not mean life expectancy or old-age-only median |
+| Same, p. 349 | Illness / accident and violence / degenerative disease | 70% / 20% / 9% | Shares of observed deaths, rounded; not individual annual probabilities |
+| Sweden 1750–1780, historical child mortality compilation | Death before age 15 | 40% | Children born, cumulative all-cause mortality |
+| Sweden 1750–1980, Högberg & Wall (1986) | Maternal mortality ratio | 900 to 6 per 100,000 live births | Maternal deaths per live births, not per pregnancy or per tick |
+| Human Mortality Database, Sweden series begins 1751 | Age-specific deaths, exposures, mortality and life tables | Use age/year-specific tables | Distinguish central death rates from life-table probabilities; no single global ancient rate |
+
+Source links:
+- Gurven & Kaplan: https://doi.org/10.1111/j.1728-4457.2007.00171.x
+- Historical childhood mortality: https://ourworldindata.org/child-mortality-in-the-past
+- Maternal mortality series: https://pubmed.ncbi.nlm.nih.gov/3524885/
+- HMD denominator and data definitions: https://mortality.org/Data/ExplanatoryNotes
+
+These are cross-population reference measurements, not a reconstructed universal prehistoric population. The ethnographic groups differ in exposure, environment, contact with outsiders and sample size. The Swedish maternal denominator is not automatically equivalent to a genderless Pixel delivery. Record both actual deliveries and parental deaths; do not equate the historical degenerative disease category with the engine's old-age cause.
+
+### Required calibration comparison
+
+| Outcome | Existing owner or evidence path | Calibration requirement |
+| --- | --- | --- |
+| Infant and child survival | Biological birth/death history and cohort statistics | Eligible live-born denominators at ages 1, 5, 15; keep fatal deliveries and created adults separate |
+| Illness and infection | Existing disease owner and injury/deprivation consequences | Introductions, transmissions, cases, recoveries, exposure person-time, actual fatal attribution; no synthetic independent illness death roll |
+| Food and water deprivation | Existing consumption, deprivation and mortality owners | Actual deficit duration, age vulnerability, recovery, attributed deaths |
+| Violence and accidents | Existing shared hazard and injury owners | Actual eligible encounters/work, injury, fatalities and treatment; distinguish wildlife, work, interpersonal and societal conflict where supported |
+| Maternal/parental delivery risks | Existing pregnancy and delivery owners | Pregnancy outcomes and actual parental death; explicit denominator mismatch against historical ratios |
+| Aging | Existing annual birthday mortality owner; proposed threshold law under separate qualification | Actual age-eligible birthday risk; no old-age death below the selected threshold; compare combined adult survival separately |
+| Environmental and technological feedback | Actual local resource, health, work and technology owners | Measure exposure and access before changing weights; record unsupported pathways as unimplemented or unavailable |
+
+Before calibrating weights, finish integrating the approved mortality pathways. Report cause shares alongside age-specific mortality and cumulative survival. The preliminary Arm E run above recorded 96 of 107 deaths as old age and no disease deaths; this is a diagnostic priority, not proof of a calibrated failure across all seeds. Compare fresh matched runs under the same rule identity, with explicit exposure denominators and holdout seeds. Never impose the reference shares as quotas, add an all-cause death lottery, or increase old-age mortality to compensate for missing illness. The initial 45-year old-age onset and candidate curve are separately governed by the annual senescence contract; do not reintroduce the historical 45-year median as its replacement. No numeric runtime coefficient or firmware behavior changes in this documentation increment.
+
+## Cause coverage and age exposure
+The existing demographic prefix audit now reports actual postnatal death shares and biological-age person-time from its reconciled lifetime ledger. Created adults enter exposure at age 18, with no imaginary childhood person-time; fatal deliveries are separate. Supported causes with no observed deaths may report zero, inactive causes are omitted from shares, and zero total deaths yields null shares. Rates per thousand Pixel-years are central exposure rates, not annual dice probabilities. Reconcile exact exposure ticks and postnatal deaths against the existing archive before comparing historical data.
+Coverage must include animal attacks and other wildlife injuries; work, travel and ordinary accidents; unsafe food/water and fictional poisoning; interpersonal violence and organized war; fictional communicable disease including viral-like and bacterial-like illness; deprivation, birth complications, thermal exposure, natural disasters, chronic disease and pollution, plus old age. These are coverage families, not a claim of separate qualified runtime owners. Reuse shared injury, disease, resource and mortality transactions. Only add a new cause code when existing attribution cannot express the mechanism. No universal all-cause extra death roll. Track unimplemented routes explicitly; avoid arbitrary weights or multiplying historical death shares into individual risk.
+
 ## Schema and integration order
 1. Measure actual opportunities, draws, cases, fatal outcomes and age cohorts. Reuse committed-prefix evidence, six existing death cause codes and the existing cohort survival helper; report unsupported causes as unavailable, not zero. Distinguish a fatal delivery from live-born infant mortality, and adult creation from birth. A successful introduction gate is not an infection. No raw dice faces can be recovered from the legacy disease evidence.
 2. Explicit fatal attribution: preserve Citizen.health, shared injury receipt, pregnancy and caregiver consequences, one archive entry per mortal. Extend cause IDs only after all validators, checkpoint codecs, archives, aggregate readers and observer mappings support them. Current mortality assumes zero health at entry means disease, so new lethal sources must NOT feed that path unlabelled.

@@ -48,7 +48,7 @@ inline void draw_pixel_inspection_panel(GenesisPanel& lcd,
             static_cast<unsigned long long>(c->parent1),
             static_cast<unsigned long long>(c->parent2));
 #ifdef PG_ELECROW_GENESIS_TRIAL
-        const auto age=(s.world.tick-c->birth_tick)/ticks_per_year;
+        const auto age=biological_age_years(*c,s.world.tick);
         lcd.setCursor(8,130);lcd.printf("Age: %llu%s Stage %u Act %u Role %u",
             static_cast<unsigned long long>(age),c->id<=2?"y*":"y",
             unsigned(life_stage(*c,s.world.tick)),unsigned(c->action),unsigned(c->purpose));

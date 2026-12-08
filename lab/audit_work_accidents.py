@@ -35,6 +35,8 @@ def replay(seed, row):
              row["damage_roll"], row["damage"], row["health_after"]) !=
             (1, 1000, roll, damage_roll, damage, health-damage)):
         raise ValueError("Work accident dice or damage mismatch")
+    if "injury_severity" in row and row["injury_severity"] != (1 + damage_roll//100 if damage else 0):
+        raise ValueError("Work accident injury severity mismatch")
 
 
 def audit(info, segments, prefix, people):
@@ -51,14 +53,19 @@ def audit(info, segments, prefix, people):
     seen = set()
     totals = Counter()
     roles = Counter()
+    version = info.get("injury_severity_evidence_version")
+    if version not in (None, "1"):
+        raise ValueError("Unsupported injury severity evidence")
+    fields = FIELDS + (("injury_severity",) if version == "1" else ())
+    severities = Counter()
     for start, end, folder in segments:
         work = heapq.merge(*(work_rows(folder, prefix, t) for t in ROLES))
-        receipts = rows(folder/f"{prefix}.work-accidents.csv", FIELDS)
+        receipts = rows(folder/f"{prefix}.work-accidents.csv", fields)
         previous = start
         for task, raw in zip_longest(work, receipts):
             if task is None or raw is None:
                 raise ValueError("Missing or extra work accident exposure")
-            r = {k:uint(raw[k], k, MASK) for k in FIELDS}
+            r = {k:uint(raw[k], k, MASK) for k in fields}
             tick, actor, role = task
             if ((r["tick"],r["actor_id"],r["role_id"]) != task or
                     not previous < tick <= end or not 4 <= role <= 8 or
@@ -66,6 +73,8 @@ def audit(info, segments, prefix, people):
                 raise ValueError("Work accident exposure identity mismatch")
             previous = tick
             replay(seed, r)
+            if r.get("injury_severity"):
+                severities[str(r["injury_severity"])] += 1
             roles[str(role)] += 1
             totals["opportunities"] += 1
             totals["accidents"] += int(r["roll"] == 0)
@@ -79,4 +88,5 @@ def audit(info, segments, prefix, people):
     return dict(**{k:totals[k] for k in ("opportunities","accidents","injuries","fatalities","damage")},
                 expected_accidents=totals["opportunities"]/1000,
                 role_opportunities=dict(roles),
-                scope="actual_completed_paid_task_exposure")
+                scope="actual_completed_paid_task_exposure",
+                **({"injury_severity_counts": {str(i): severities[str(i)] for i in range(1,11)}} if version == "1" else {}))

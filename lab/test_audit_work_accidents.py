@@ -19,6 +19,12 @@ class AccidentReplayTest(unittest.TestCase):
         row=dict(actor_id=actor,tick=tick,winning_faces=1,total_faces=1000,
                  roll=0,damage_roll=d%1000,health_before=50,health_after=0,damage=50)
         replay(seed,row)
+        row["injury_severity"]=1+(d%1000)//100
+        replay(seed,row)
+        row["injury_severity"]=0
+        with self.assertRaisesRegex(ValueError,"injury severity mismatch"):
+            replay(seed,row)
+        row["injury_severity"]=1+(d%1000)//100
         row["damage"]=49
         with self.assertRaisesRegex(ValueError,"dice or damage mismatch"):
             replay(seed,row)

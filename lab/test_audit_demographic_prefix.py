@@ -58,6 +58,17 @@ class DemographicPrefixTest(unittest.TestCase):
         self.assertEqual(result["birth_cohort_survival"]["1"]["eligible_births"], 1)
         self.assertEqual(result["birth_cohort_survival"]["1"]["reached_age"], 0)
         self.assertEqual(result["deaths_by_biological_age"]["15_to_64"], 1)
+        exposure = result["age_mortality_exposure"]
+        self.assertEqual(exposure["total_person_ticks"], 951)
+        self.assertEqual(exposure["total_deaths"], 2)
+        self.assertEqual(exposure["age_bands"]["under1"]["person_ticks"], 51)
+        self.assertEqual(exposure["age_bands"]["15_to_24"]["person_ticks"], 700)
+        self.assertEqual(exposure["age_bands"]["25_to_44"]["person_ticks"], 200)
+        self.assertEqual(exposure["age_bands"]["25_to_44"]["deaths_by_cause"], {"3": 1})
+        self.assertEqual(result["postnatal_death_shares_percent"]["old_age"], 50)
+        self.assertEqual(result["postnatal_death_shares_percent"]["dehydration"], 50)
+        self.assertEqual(result["postnatal_death_shares_percent"]["childbirth"], 0)
+        self.assertNotIn("wildlife_deaths", result["postnatal_death_shares_percent"])
         self.assertEqual(set(result["fixed_birth_cohort_to_15"]), {"1", "2", "5", "15"})
         self.assertTrue(all(row["eligible_births"] == 1 for row in
                             result["fixed_birth_cohort_to_15"].values()))
