@@ -445,14 +445,36 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
     const bool dirty=s.seen_archive!=w.archive_count||missing;
     if(!dirty) return false;
     Mask lost{};Mask surviving{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Validate references before compaction, then accumulate each surviving
+    // community's knowledge exactly once. Scratch is bounded by live capacity.
+    if(s.holder_count>s.holders.size()||s.community_count>s.communities.size()){
+        s.research_storage_fault=true;return false;
+    }
+    for(std::uint32_t i=0;i<s.holder_count;++i){
+        const auto& h=s.holders[i];
+        if(h.community!=no_community&&h.community>=s.community_count){
+            s.research_storage_fault=true;return false;
+        }
+    }
+    std::array<Mask,descendant_capacity> retained{};
+#endif
     std::uint32_t write=0;
     for(std::uint32_t i=0;i<s.holder_count;++i) {
         if(find_mortal(w,s.holders[i].id)) {
             if(write!=i) s.holders[write]=s.holders[i];
             surviving=static_cast<Mask>(surviving|s.holders[write].known);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const auto& h=s.holders[write];
+            if(h.community!=no_community)retained[h.community]|=h.known;
+#endif
             ++write;
         } else lost=static_cast<Mask>(lost|s.holders[i].known);
     }
+    #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Dead holder IDs must not survive in unused resident slots.
+    for(auto i=write;i<s.holder_count;++i)s.holders[i]={};
+#endif
     s.holder_count=write;
     for(unsigned k=0;k<tech_count;++k) {
         const auto bit=tech_bit(static_cast<Tech>(k));
@@ -460,12 +482,16 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
         const bool held=bool(surviving&bit);
         if(!held) ++s.losses;
         for(std::uint32_t c=0;c<s.community_count;++c) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(retained[c]&bit)continue;
+#else
             if(held) {
                 bool still=false;
                 for(std::uint32_t i=0;i<s.holder_count;++i)
                     if(s.holders[i].community==c&&(s.holders[i].known&bit)) { still=true;break; }
                 if(still) continue;
             }
+#endif
             lose_annual_level(s.communities[c],k);
         }
     }
