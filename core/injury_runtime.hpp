@@ -1,0 +1,116 @@
+#pragma once
+#if !defined(PG_LAB_COMBINED_HAZARD_EXPERIMENT) || !defined(PG_LAB_PRIMITIVE_MORTALITY) || defined(ARDUINO) || defined(ESP_PLATFORM)
+#error "Recovery runtime requires the combined disposable host profile"
+#endif
+#include "injury_episode_transaction.hpp"
+#include "population.hpp"
+#include <algorithm>
+#include <vector>
+
+namespace genesis::injury::runtime {
+inline constexpr unsigned version=1,rule=1;
+// Provisional natural recovery row from the design discussion, not a
+// calibrated historical rate. No medical capability is credited yet.
+// Durations are rounded upward to simulation ticks; D1000 winning faces.
+inline constexpr unsigned days[]{3,7,14,30,60,90,180,270,365,730};
+inline constexpr unsigned faces[]{950,850,700,550,400,250,150,100,50,10};
+inline constexpr RecoveryRow natural_row=[]() constexpr {
+    RecoveryRow row{};
+    for(unsigned i=0;i<severity_faces;++i)
+        row[i]={(std::uint64_t(days[i])*ticks_per_year+364)/365,faces[i]};
+    return row;
+}();
+// At most 99 positive nonfatal wound points per living mortal. Allocate
+// ledgers only on actual injury; keep identity watermark until death.
+using Ledger=WoundLedger<99>;
+struct Registry {std::vector<Ledger> patients;};
+enum class Kind : std::uint8_t {admitted=1,assessed=2,death_closed=3};
+struct Evidence {Kind kind{};std::uint64_t tick{};RecoveryEpisode episode{};RecoveryReceipt result{};};
+using Sink=bool(*)(void*,const Evidence&) noexcept;
+inline Sink sink=nullptr;
+inline void* context=nullptr;
+inline bool publish(const Evidence& e) noexcept {return sink&&sink(context,e);}
+template<class R> inline auto find(R& r,std::uint64_t pixel) noexcept {
+    return std::lower_bound(r.patients.begin(),r.patients.end(),pixel,
+        [](const Ledger& l,std::uint64_t id){return l.pixel<id;});
+}
+inline Citizen* patient(World& w,std::uint64_t pixel) noexcept {
+    const auto slot=live_slot(w,pixel);
+    return slot>=2&&slot<live_capacity?&w.descendants[slot-2]:nullptr;
+}
+inline bool valid(const Registry& r,const World& w) noexcept {
+    if(r.patients.size()>w.descendant_count)return false;
+    std::uint64_t previous=0;
+    for(const auto& l:r.patients){
+        const auto* c=live_citizen(w,l.pixel);unsigned total{};
+        if(l.pixel<=previous||l.pixel<3||!c||!c->health||l.last_tick>w.tick||
+           !wound_total(l,c->health,total))return false;
+        for(std::size_t i=0;i<l.count;++i){
+            const auto& e=l.active[i];const auto policy=recovery_policy(natural_row,e.severity);
+            if(e.rule!=rule||e.care_level||e.assessed_tick>w.tick||
+               e.due-e.start!=policy.duration_ticks||e.winning_faces!=policy.winning_faces||
+               (e.status==EpisodeStatus::failed&&e.assessment_roll!=assessment_face(w.seed,e)))return false;
+        }
+        previous=l.pixel;
+    }
+    return true;
+}
+struct Admit {
+    Registry& registry;
+    bool operator()(const World& w,const Citizen& c,std::uint64_t event,
+                    const Receipt& hit,unsigned raw) const noexcept {
+        auto at=find(registry,c.id);
+        const bool existing=at!=registry.patients.end()&&at->pixel==c.id;
+        if(!existing){
+            // Reserve capacity before evidence or state changes. Allocation
+            // refusal invalidates the enclosing tick, never loses a wound.
+            const auto index=std::size_t(at-registry.patients.begin());
+            try{registry.patients.reserve(registry.patients.size()+1);}
+            catch(...){return false;}
+            at=registry.patients.begin()+index;
+        }
+        Ledger staged=existing?*at:Ledger{};unsigned hp=c.health;
+        if(!admit_wound(staged,hp,c.id,event,w.tick,hit,raw,natural_row,0,rule)||
+           hp!=hit.health_after||
+           !publish({Kind::admitted,w.tick,staged.active[staged.count-1],{}}))return false;
+        if(existing)*at=staged;
+        else registry.patients.insert(at,staged);
+        return true;
+    }
+};
+struct Ceiling {
+    const Registry& registry;
+    unsigned operator()(const Citizen& c) const noexcept {
+        const auto at=find(registry,c.id);
+        if(at==registry.patients.end()||at->pixel!=c.id)return 100;
+        unsigned ceiling{};
+        return healing_ceiling(*at,c.health,ceiling)?ceiling:0;
+    }
+};
+// Run once after both hazard phases and lifecycle, before the next tick.
+// Only patients are visited; stable identity survives population compaction.
+inline bool finish(Registry& registry,World& w) noexcept {
+    for(std::size_t i=0;i<registry.patients.size();){
+        auto& l=registry.patients[i];auto* c=patient(w,l.pixel);
+        if(!c){
+            for(std::size_t j=0;j<l.count;++j)
+                if(!publish({Kind::death_closed,w.tick,l.active[j],{}}))return false;
+            registry.patients.erase(registry.patients.begin()+i);continue;
+        }
+        unsigned total{};
+        if(!wound_total(l,c->health,total))return false;
+        for(std::size_t j=0;j<l.count;){
+            const auto e=l.active[j];
+            if(e.status!=EpisodeStatus::pending||e.due>w.tick){++j;continue;}
+            const auto before=l.count;
+            if(!commit_assessment(l,*c,w.seed,e.event,w.tick,
+                [&](const EpisodeAssessment& result) noexcept {
+                    return publish({Kind::assessed,w.tick,result.next,result.result});
+                }))return false;
+            if(l.count==before)++j;
+        }
+        ++i;
+    }
+    return true;
+}
+}

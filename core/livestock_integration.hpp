@@ -1,6 +1,9 @@
 #pragma once
 #include "livestock_planning.hpp"
 #include "tick_phase_profile.hpp"
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+#include "injury_runtime.hpp"
+#endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
 #include "local_conflict_runtime.hpp"
 #endif
@@ -110,7 +113,14 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_GARDEN_SANCTUARY_PROBE
                  ,const founder_policy::Sanctuary* sanctuary=nullptr
 #endif
+                 
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+                 ,injury::runtime::Registry* wounds=nullptr
+#endif
                  ) noexcept {
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    if(!wounds)return false;
+#endif
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     const SanctuaryMovementScope boundary{w,sanctuary};
     const auto research_paused_now=[&]() noexcept {
@@ -168,7 +178,14 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             policy,food,recovery,renewal,old_age,
             founder_policy::MortalParentAdmission{},true,sanctuary
 #ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
-            ,hazards::runtime::Wilderness{wild,sanctuary}
+            ,hazards::runtime::Wilderness{wild,sanctuary
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+                ,wounds
+#endif
+            }
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+            ,injury::runtime::Ceiling{*wounds}
+#endif
 #endif
             )) return false;
 #else
@@ -251,7 +268,11 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     bool fatality=false;
-    if(!work_accident::finish(w,accident_exposures.pending(),sanctuary,fatality))return false;
+    if(!work_accident::finish(w,accident_exposures.pending(),sanctuary,fatality
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        ,injury::runtime::Admit{*wounds}
+#endif
+        ))return false;
     if(fatality){
         discovery::reconcile_holders(w,research);
         discovery::mirror_experiment(research);

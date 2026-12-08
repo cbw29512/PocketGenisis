@@ -84,6 +84,9 @@ inline Rules persistable_laws(std::uint64_t cadence) noexcept {
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     laws.mechanic_bits|=std::uint64_t{1}<<16;
 #endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<17;
+#endif
     return laws;
 }
 // Zero is the explicit legacy decoder sentinel. A populated record must
@@ -100,6 +103,9 @@ namespace genesis::integrated {
 // This is the disposable integration candidate, not a save format.
 struct State {
     World world{};
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    injury::runtime::Registry wounds{};
+#endif
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     garden::State garden{};
 #endif
@@ -149,6 +155,9 @@ template<class PopulationValidator>
 inline bool valid_with_population(const State& s,const PopulationValidator& population) {
     // Semantic validation precedes hydrology and all biome-indexed operations.
     if(!terrain_probe::valid(s.terrain)) return false;
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    if(!injury::runtime::valid(s.wounds,s.world))return false;
+#endif
     if(!s.founding.accepted||!s.founding.report.accepted||!s.founding.report.valid_data||
        !s.founding.attempts||s.founding.attempts>world_admission::max_attempts||
        s.founding.report.spawn_a>=s.world.tiles.size()||
@@ -312,7 +321,7 @@ public:
         if(attempted_) return false;
         attempted_=true;
         if(!world_step::compatible_persistable_laws(s.laws,s.cadence)||!valid(s)) return false;
-#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+#if defined(PG_LAB_SPARSE_RESEARCH_EXPERIMENT) || defined(PG_LAB_RECOVERY_RUNTIME_EXPERIMENT)
         try {state_=s;}catch(const std::exception&){return false;}
         observation_=o;
 #else
@@ -414,6 +423,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #ifdef PG_GARDEN_SANCTUARY_PROBE
              ,ExistingOldAge{},&s.garden.sanctuary
 #endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+             ,&s.wounds
+#endif
              )) {
             sim.ready_=false;
             return false;
@@ -439,6 +451,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     if(!garden::complete_integrated_tick(s.world,s.garden,validate)){
         sim.ready_=false;return false;
     }
+#endif
+ #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    if(!injury::runtime::finish(s.wounds,s.world)){sim.ready_=false;return false;}
 #endif
     return true;
 }

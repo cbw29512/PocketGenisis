@@ -6,6 +6,9 @@
 #include "predator_encounter.hpp"
 #include "wildlife_fatality_owner.hpp"
 #include "personality_policy.hpp"
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+#include "injury_runtime.hpp"
+#endif
 
 namespace genesis::hazards::runtime {
 namespace encounter=wildlife::human_encounter;
@@ -75,6 +78,9 @@ inline Receipt resolve(const Citizen& c,const wildlife::WildlifeTile& tile,
 struct Wilderness {
     const wildlife::Wildlife& wild;
     const founder_policy::Sanctuary* sanctuary{};
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    injury::runtime::Registry* wounds{};
+#endif
     bool due(const World& w) const noexcept {return runtime::due(w.tick);}
     template<class Admit=hazard_death::NoRawWoundAdmission>
     bool operator()(World& w,hazard_death::WildlifeFatalities& fatalities,
@@ -105,6 +111,9 @@ struct Wilderness {
                 r.applied_damage,protect_watchers,sanctuary,
                 [&](const World& world,const Citizen& patient,std::uint64_t id,
                     const injury::Receipt& hit) noexcept {
+                    #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+                    if(wounds)return injury::runtime::Admit{*wounds}(world,patient,id,hit,r.damage);
+                    #endif
                     return admit(world,patient,id,hit,r.damage);
                 }))
                 return false;

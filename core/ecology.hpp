@@ -63,7 +63,8 @@ struct NoHumanWildlife {
 template<class Validate,class Observe,class Work=NoDiscretionaryWork,
          class Food=NoReserveFood,class Recovery=NoRecoveryBonus,
          class Renewal=NaturalFoodRenewal,class OldAge=ExistingOldAge,
-         class ParentAdmission=LegacyParentAdmission
+         class ParentAdmission=LegacyParentAdmission,
+         class HealingCeiling=UnrestrictedHealing
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
          ,class Hazard=NoHumanWildlife
 #endif
@@ -76,6 +77,7 @@ inline bool step_world_observed(World& w,Production& produced,const Validate& va
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
                                 ,const Hazard& hazard={}
 #endif
+                                ,const HealingCeiling& ceiling={}
                                 ) noexcept {
     produced={};
     if(!step_survival_checked(w,validate,work,reserve_food,protect_watchers,sanctuary)) return false;
@@ -87,10 +89,21 @@ inline bool step_world_observed(World& w,Production& produced,const Validate& va
     if(hazard.due(w)){
         hazard_death::WildlifeFatalities fatal{};
         if(!hazard(w,fatal,protect_watchers)||
-           !update_mortality(w,recovery,old_age,protect_watchers,&disease_fatalities,&fatal))return false;
+           !update_mortality(w,recovery,old_age,protect_watchers,&disease_fatalities,&fatal
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+                             ,false
+#endif
+                             ,ceiling))return false;
     }else
 #endif
-    if(!update_mortality(w,recovery,old_age,protect_watchers,&disease_fatalities)) return false;
+    if(!update_mortality(w,recovery,old_age,protect_watchers,&disease_fatalities
+#ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+                         ,nullptr
+#ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
+                         ,false
+#endif
+#endif
+                         ,ceiling)) return false;
     observe(TickPhase::mortality);
     update_lifecycle(w,admit,protect_watchers);
     observe(TickPhase::lifecycle);
