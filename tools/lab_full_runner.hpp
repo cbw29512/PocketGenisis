@@ -9,6 +9,9 @@
 #include "lab_full_archive_pressure.hpp"
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
 #include "lab_material_evidence.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "lab_manure_work_evidence.hpp"
+#endif
 #endif
 #include "../storage/lab_full_history_index.hpp"
 #include "../storage/replay_lineage.hpp"
@@ -41,6 +44,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     materials::header(material_csv);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     materials::ProcessingEvidence material_work(prefix,sim.state().wild.raw_hides,sim.state().world.tick);
+    ManureWorkEvidence manure_work(prefix);
 #endif
 #endif
     std::ostringstream catalog,gaps;write_event_catalog(catalog);write_accounting_gaps(gaps);
@@ -93,6 +97,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         evidence.step(sim);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         material_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
+        manure_work.drain(sim.state().world.tick);
 #endif
         timing.evidence();const auto& state=sim.state();
         food.account(lots_before,state.reserve.lots,state.world.tick);
@@ -122,7 +127,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    material_work.flush();
+    material_work.flush();manure_work.flush();
 #endif
     timing.report(std::cerr,requested_seed,sim.state().world.tick);
     phases.report(std::cerr,requested_seed,sim.state().world.tick);

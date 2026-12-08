@@ -14,6 +14,7 @@ from observatory_segment_prefix import committed_prefix
 from audit_food_council import FIELDS as COUNCIL_FIELDS, boundary as council_boundary
 from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, exchange as barter_exchange, boundary as barter_boundary
 from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary
+from audit_manure_work import receipts as manure_receipts
 
 LOG = logging.getLogger(__name__)
 METRICS = ("crop_harvests", "crop_units", "livestock_meat",
@@ -160,6 +161,9 @@ def audit(root, through):
     if material_version not in (None, "1", "2", "3"):
         raise ValueError("Unsupported material work policy")
     material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
+    manure_paid = info.get("manure_paid_work_version")
+    if manure_paid not in (None, "1") or (manure_paid and manure_version != "2"):
+        raise ValueError("Unsupported manure work policy")
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
         totals = Counter()
@@ -188,7 +192,20 @@ def audit(root, through):
                              f"expected {totals}, observed {dict((k, final[k]-initial[k]) for k in METRICS)}")
         previous = final
         if manure_version:
-            manure_previous = manure_boundary(folder, prefix, start, end, manure_previous, manure_version)
+            old = manure_previous
+            manure_previous = manure_boundary(folder, prefix, start, end, old, manure_version)
+            if manure_paid:
+                applied = recovered = 0
+                for tick, _, role, task, a, rec in manure_receipts(folder, prefix):
+                    if not start < tick <= end:
+                        raise ValueError("Manure work outside committed segment")
+                    activity[f"manure-work/{task}"] += 1
+                    role_counts[str(role)] += 1
+                    applied += a
+                    recovered += rec
+                if (applied != manure_previous["manure_applied"]-old["manure_applied"] or
+                        recovered != manure_previous["pollution_recovered"]-old["pollution_recovered"]):
+                    raise ValueError("Manure work does not reconcile to inventory")
         if council_version:
             council_previous = council_boundary(folder, prefix, start, end, council_previous)
         if barter_version:

@@ -12,6 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from audit_economic_work import ROLES
+from audit_manure_work import receipts as manure_receipts
 from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 
@@ -61,6 +62,11 @@ def paid_work_rows(info, folder, prefix):
     sources = [work_rows(folder, prefix, table) for table in ROLES]
     if 10 in tracked_roles(info):
         sources.append(material_rows(folder, prefix))
+    version = info.get("manure_paid_work_version")
+    if version not in (None, "1"):
+        raise ValueError("Unsupported manure work policy")
+    if version:
+        sources.append((tick, actor, role) for tick, actor, role, *_ in manure_receipts(folder, prefix))
     return heapq.merge(*sources, key=lambda row: row[0])
 
 

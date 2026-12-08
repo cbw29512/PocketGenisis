@@ -2,6 +2,7 @@
 #include "livestock.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "population.hpp"
+#include "farm_distribution.hpp"
 #endif
 namespace genesis::manure {
 inline constexpr unsigned amendment_threshold=40;
@@ -35,6 +36,10 @@ inline bool reconcile_carrier(const World& w,Store& s) noexcept {
 }
 #endif
 inline bool qualified(const World& w,const discovery::State& knowledge,const Citizen& c) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(c.x>=width||c.y>=height||is_ill(c)||discovery::is_researcher(knowledge,c.id)||
+       !farm_distribution::accessible(w,construction::location(c)))return false;
+#endif
 #ifdef PG_D1000_RESEARCH_PROBE
     return founder_policy::may_work(c,w.tick)&&discovery::available(c)&&
            discovery::actor_knows(knowledge,c,discovery::soil_amendment);
@@ -53,6 +58,9 @@ inline int target_field(const World& w,const construction::State& sites,
         if(site.stage!=construction::Stage::complete||site.tile>=w.tiles.size()||
            crop.stage||crop.nutrients.fertility>=amendment_threshold||
            w.tiles[site.tile].water<12) continue;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!farm_distribution::accessible(w,site.tile))continue;
+#endif
         const int d=std::abs(int(c.x)-int(site.tile%width))+std::abs(int(c.y)-int(site.tile/width));
         if(d<best) {best=d;selected=static_cast<int>(i);}
     }
@@ -100,9 +108,16 @@ inline bool seek(const World& w,const discovery::State& knowledge,
         destination=sites.sites[construction::enclosure].tile;intended=Task::collect;
 #endif
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!farm_distribution::accessible(w,destination))return false;
+#endif
     if(construction::location(c)==destination) {task=intended;return true;}
     if(c.hunger>8||c.thirst>8) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    return move_toward(w,c,destination%width,destination/width);
+#else
     move_toward(w,c,destination%width,destination/width);return true;
+#endif
 }
 inline bool work(const World& w,const discovery::State& knowledge,
                  const construction::State& sites,multi_field::State& farms,
@@ -142,6 +157,10 @@ inline bool work(const World& w,const discovery::State& knowledge,
     const auto i=unsigned(field);
     if(construction::location(c)!=sites.sites[construction::field_slot(i)].tile) return false;
     auto& nutrients=farms.crops[i].nutrients;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.applied==UINT64_MAX||nutrients.amended>UINT64_MAX-nutrient_value||
+       nutrients.fertility>soil::capacity-nutrient_value)return false;
+#endif
     // A low-fertility target always has room for a full nutrient unit.
 #ifdef PG_D1000_RESEARCH_PROBE
     if(c.id>=3) {
