@@ -111,6 +111,35 @@ class SegmentedPixelTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             query(self.root, 200, 3)
 
+    def hazard_profile(self, key=None, version="1"):
+        for file in (self.root / "run.meta",
+                     self.first / "segment.meta", self.second / "segment.meta"):
+            data = meta(file)
+            if key:
+                data[key] = version
+            self.metadata(file, data)
+
+    def test_supported_hazard_deaths_keep_their_exact_causes(self):
+        for flag, version, code, cause in (
+                ("predator_runtime_version", "1", 7, "wildlife"),
+                ("work_accident_version", "2", 8, "accident"),
+                ("conflict_runtime_version", "1", 9, "violence")):
+            with self.subTest(flag=flag):
+                self.hazard_profile(flag, version)
+                self.people(self.second, [(100, "sample", 3, 5, 0, 80),
+                                          (170, "death", 3, 5, code, 0)])
+                result = query(self.root, 200, 3)
+                self.assertEqual((result["death_tick"], result["death_cause"],
+                                  result["death_cause_code"]), (170, cause, code))
+
+    def test_inactive_and_unknown_hazard_causes_are_rejected(self):
+        for code in (7, 8, 9, 10, 11, 99):
+            with self.subTest(code=code):
+                self.people(self.second, [(100, "sample", 3, 5, 0, 80),
+                                          (170, "death", 3, 5, code, 0)])
+                with self.assertRaisesRegex(ValueError, "Invalid Pixel lifetime"):
+                    query(self.root, 200, 3)
+
     def test_same_size_receipt_change_is_rejected(self):
         path = self.first / "seed-1.research-rolls.csv"
         path.write_bytes(path.read_bytes().replace(b"594", b"595"))
