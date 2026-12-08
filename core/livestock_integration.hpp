@@ -86,8 +86,8 @@ struct Work : multi_field::Work {
     bool operator()(World& w,Citizen& c) const noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         // Only the actual incumbent is reserved; other workers continue.
-        const auto building=construction::active(sites);
-        if(building>=0&&sites.sites[unsigned(building)].builder==c.id){
+        const auto building=construction::project_for(sites,c.id);
+        if(building>=0){
             (void)construction::return_to_project(w,sites,c);return true;
         }
         if(discovery::ReserveWork{research,cadence,sanctuary}(w,c))return true;
@@ -277,7 +277,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     research.excluded_worker=building?sites.sites[static_cast<unsigned>(construction::active(sites))].builder:sites.pending_builder;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     project_labor::Scope projects;
-    projects.reserve(w,research.excluded_worker);
+    projects.reserve(w,sites.pending_builder);
+    for(const auto& site:sites.sites)
+        if(site.stage==construction::Stage::building)projects.reserve(w,site.builder);
     for(unsigned i=0;i<policy.store_count;++i)projects.reserve(w,policy.store_workers[i]);
     projects.reserve(w,policy.handler);
     projects.reserve(w,policy.material_worker);projects.reserve(w,policy.cordage_worker);

@@ -72,8 +72,16 @@ inline constexpr unsigned field_slot(unsigned i) noexcept {
     return i==0?unsigned(field):kind_count+extra_huts+i-1;
 }
 #endif
+enum class EventKind : std::uint8_t { none,started,completed,abandoned,resumed };
+struct Event {EventKind kind{};std::uint8_t type{};std::uint16_t tile{};std::uint64_t builder{};};
 struct State {
     std::array<Site,site_count> sites{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Transient last-tick event batch. One transition per site; only one
+    // new admission per tick preserves started_tick as the building ID.
+    std::array<Event,site_count> events{};
+    unsigned event_count{};
+#endif
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
     std::array<tools::Tool,2> implements{};
 #endif
@@ -90,11 +98,15 @@ inline unsigned completed_huts(const State& s) noexcept {
 }
 inline unsigned housing_demand(const World& w,const State& s) noexcept {
     const auto living=static_cast<unsigned>(w.descendant_count+2);
-    const auto capacity=completed_huts(s)*housing_capacity;
+    auto capacity=completed_huts(s)*housing_capacity;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // An already funded project also satisfies planning demand.
+    for(unsigned i=0;i<site_count;++i)
+        if(kind_at(i)==hut&&s.sites[i].stage==Stage::building)capacity+=housing_capacity;
+#endif
     return living>capacity?living-capacity:0;
 }
-enum class EventKind : std::uint8_t { none,started,completed,abandoned,resumed };
-struct Event {EventKind kind{};std::uint8_t type{};std::uint16_t tile{};std::uint64_t builder{};};
+
 inline std::uint16_t location(const Citizen& c) noexcept {
     return static_cast<std::uint16_t>(std::size_t(c.y)*width+c.x);
 }
@@ -102,6 +114,28 @@ inline int active(const State& s) noexcept {
     for(unsigned k=0;k<site_count;++k) if(s.sites[k].stage==Stage::building) return int(k);
     return -1;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline int project_for(const State& s,std::uint64_t actor) noexcept {
+    if(actor<3)return -1;
+    for(unsigned i=0;i<site_count;++i)
+        if(s.sites[i].stage==Stage::building&&s.sites[i].builder==actor)return int(i);
+    return -1;
+}
+inline bool distinct_projects(const State& s) noexcept {
+    for(unsigned i=0;i<site_count;++i){
+        const auto& a=s.sites[i];
+        if(a.stage==Stage::empty)continue;
+        if(!a.started||(a.stage==Stage::building&&a.builder<3))return false;
+        for(unsigned j=0;j<i;++j){
+            const auto& b=s.sites[j];
+            if(b.stage==Stage::empty)continue;
+            if(a.tile==b.tile||a.started==b.started||
+               (a.builder&&a.builder==b.builder))return false;
+        }
+    }
+    return true;
+}
+#endif
 inline bool occupied(const State& s,std::uint16_t tile) noexcept {
     for(const auto& b:s.sites) if(b.stage!=Stage::empty&&b.tile==tile) return true;
     return false;
@@ -149,6 +183,11 @@ inline bool site_needed_at(const World& w,const State& s,unsigned k,const Citize
         for(unsigned i=0;i<field_count;++i)
             established+=s.sites[field_slot(i)].stage==Stage::complete;
         // Provisional planning demand, not a population cap or guaranteed yield.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!established)return false;
+        for(unsigned i=0;i<field_count;++i)
+            established+=s.sites[field_slot(i)].stage==Stage::building;
+#endif
         if(!established||w.descendant_count+2<=4*established||stock.food>48) return false;
     }
 #endif
@@ -181,6 +220,10 @@ inline bool can_start_at(const World& w,const discovery::State& research,const S
                          unsigned owner,unsigned k,const Citizen& c) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
     if(!founder_policy::may_work(c,w.tick)||!site_needed_at(w,s,k,c)) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(project_for(s,c.id)>=0||discovery::is_researcher(research,c.id)||
+       discovery::inside_sanctuary(c,w.movement_sanctuary))return false;
+#endif
     (void)owner;
 #else
     if(owner>=w.founders.size()||!site_needed_at(w,s,k,c)) return false;
@@ -203,7 +246,13 @@ inline constexpr std::uint64_t resume_cooldown=600;
 inline bool can_resume_at(const World& w,const discovery::State& research,const State& s,
                           unsigned owner,unsigned k,const Citizen& c) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
-    if(!founder_policy::may_work(c,w.tick)||k>=site_count||active(s)>=0||discovery::economy_paused(research)) return false;
+    if(!founder_policy::may_work(c,w.tick)||k>=site_count||discovery::economy_paused(research)) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(project_for(s,c.id)>=0||discovery::is_researcher(research,c.id)||
+       discovery::inside_sanctuary(c,w.movement_sanctuary))return false;
+#else
+    if(active(s)>=0)return false;
+#endif
     (void)owner;
 #else
     if(owner>=w.founders.size()||k>=site_count||active(s)>=0||discovery::economy_paused(research)) return false;
@@ -232,13 +281,10 @@ inline bool can_start(const World& w,const discovery::State& research,const Stat
 inline unsigned completed(const State& s) noexcept {
     unsigned total=0;for(const auto& site:s.sites) total+=site.stage==Stage::complete;return total;
 }
-inline Event advance(World& w,const discovery::State& research,State& s) noexcept {
-    if(!w.tick) return {};
-    const auto k=active(s);
-    if(k>=0) {
+inline Event progress(World& w,const discovery::State& research,State& s,unsigned k) noexcept {
+    if(!w.tick||k>=site_count||s.sites[k].stage!=Stage::building)return {};
         auto& site=s.sites[k];
 #ifdef PG_D1000_RESEARCH_PROBE
-        s.pending_builder=0;s.pending_slot=0xFFFF;
         const Citizen* actor=site.builder?discovery::find_mortal(w,site.builder):&w.founders[site.owner];
         if(!actor) {
             site.stage=Stage::abandoned;site.finished=w.tick;site.builder=0;
@@ -248,7 +294,12 @@ inline Event advance(World& w,const discovery::State& research,State& s) noexcep
 #else
         const auto& c=w.founders[site.owner];
 #endif
-        if(discovery::available(c)&&location(c)==site.tile) {
+        if(discovery::available(c)&&location(c)==site.tile
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           &&founder_policy::may_work(c,w.tick)&&!discovery::is_researcher(research,c.id)&&
+           !discovery::inside_sanctuary(c,w.movement_sanctuary)
+#endif
+           ) {
             site.last_work=w.tick;
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
             const auto required=blueprints[kind_at(unsigned(k))].work;
@@ -294,7 +345,8 @@ inline Event advance(World& w,const discovery::State& research,State& s) noexcep
             return {EventKind::abandoned,static_cast<std::uint8_t>(kind_at(unsigned(k))),site.tile,c.id};
         }
         return {};
-    }
+}
+inline Event admit_next(World& w,const discovery::State& research,State& s) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE
     const auto pending_id=s.pending_builder;
     const auto pending_slot=s.pending_slot;
@@ -349,6 +401,33 @@ inline Event advance(World& w,const discovery::State& research,State& s) noexcep
     }
 #endif
     return {};
+}
+inline Event advance(World& w,const discovery::State& research,State& s) noexcept {
+    if(!w.tick)return {};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    s.event_count=0;
+    Event representative{};
+    const auto record=[&](Event event) noexcept {
+        if(event.kind==EventKind::none)return;
+        s.events[s.event_count++]=event;
+        if(representative.kind==EventKind::none)representative=event;
+    };
+    // Each pre-existing project advances once, in stable site order.
+    // Admission runs last; a new project never gets free same-tick progress.
+    for(unsigned i=0;i<site_count;++i)
+        if(s.sites[i].stage==Stage::building)record(progress(w,research,s,i));
+    record(admit_next(w,research,s));
+    return representative;
+#else
+    const auto k=active(s);
+    if(k>=0){
+#ifdef PG_D1000_RESEARCH_PROBE
+        s.pending_builder=0;s.pending_slot=0xFFFF;
+#endif
+        return progress(w,research,s,unsigned(k));
+    }
+    return admit_next(w,research,s);
+#endif
 }
 inline void discard_pending(State& s) noexcept {
 #ifdef PG_D1000_RESEARCH_PROBE

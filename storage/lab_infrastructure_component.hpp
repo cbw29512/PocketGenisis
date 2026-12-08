@@ -6,7 +6,11 @@
 
 namespace genesis::storage::lab_infrastructure {
 inline constexpr std::uint32_t magic=0x46494750; // PGIF
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr std::uint16_t version=2,rules=2;
+#else
 inline constexpr std::uint16_t version=1,rules=1;
+#endif
 static_assert(sizeof(unsigned)==4,"fixed width lab stock fields");
 inline constexpr std::size_t size=30+4+
     construction::site_count*(54+60+8+40+24*housing::beds_per_hut)+
@@ -20,7 +24,7 @@ template<class S> inline bool local_valid(const S& s,const World& w,
        f.dried>f.drying_fuel||f.drying_failed>f.drying_fuel-f.dried||
        f.drying_fuel-f.dried-f.drying_failed!=storage::pending(f))return false;
     for(const auto& tool:s.sites.implements)if(!construction::tools::valid(tool))return false;
-    unsigned active=0;
+    [[maybe_unused]] unsigned active=0;
     for(unsigned i=0;i<s.sites.sites.size();++i) {
         const auto& site=s.sites.sites[i];
         const auto work=construction::blueprints[construction::kind_at(i)].work;
@@ -32,7 +36,11 @@ template<class S> inline bool local_valid(const S& s,const World& w,
         if(site.builder&&(!founder_policy::is_mortal(site.builder)||
            site.stage!=construction::Stage::building||!live_citizen(w,site.builder)))return false;
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!construction::distinct_projects(s.sites)||s.sites.pending_builder||s.sites.pending_slot!=0xFFFF)return false;
+#else
     if(active>1)return false;
+#endif
     if(s.sites.pending_builder&&(!live_citizen(w,s.sites.pending_builder)||
        s.sites.pending_slot>=construction::site_count))return false;
     return infrastructure::valid_shelters(s.shelter_conditions,s.sites,w.tick)&&

@@ -79,8 +79,14 @@ public:
             last_repair_[i]=condition.last_repair;
         }
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(s.sites.event_count>s.sites.events.size())throw std::runtime_error("construction event batch overflow");
+        for(unsigned i=0;i<s.sites.event_count;++i){
+            const auto& event=s.sites.events[i];
+#else
         const auto& event=sim.observation().construction_event;
         if(event.kind!=construction::EventKind::none) {
+#endif
             const int slot=building_site_for_event(s,event);
             if(slot<0)throw std::runtime_error("construction event has no unique site identity");
             if(event.kind==construction::EventKind::started&&

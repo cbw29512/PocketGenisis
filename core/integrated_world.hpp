@@ -241,7 +241,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(k.job.owner>=2) return false;
     for(const auto& r:k.first) if(r.founder>2||r.tick>tick||bool(r.tick)!=bool(r.founder)) return false;
 #endif
-    unsigned building=0;
+    [[maybe_unused]] unsigned building=0;
     for(unsigned i=0;i<construction::site_count;++i) {
         const auto& site=s.sites.sites[i];
         if(unsigned(site.stage)>unsigned(construction::Stage::abandoned)||
@@ -263,7 +263,12 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
 #endif
 #endif
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!construction::distinct_projects(s.sites)||s.sites.pending_builder)return false;
+    if(s.water.last_transfer>tick||s.animals.last_pulse>tick||
+#else
     if(building>1||s.water.last_transfer>tick||s.animals.last_pulse>tick||
+#endif
        s.fish.last_pulse>tick) return false;
     std::uint64_t amended=0;
     for(const auto& crop:s.farms.crops) {

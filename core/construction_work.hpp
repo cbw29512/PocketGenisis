@@ -12,7 +12,11 @@ struct ReserveWork {
 #ifdef PG_D1000_RESEARCH_PROBE
         // Research and an admitted build share this citizen's one work action.
         if(founder_policy::is_mortal(c.id)) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const auto k=project_for(sites,c.id);
+#else
             const auto k=active(sites);
+#endif
             if(k>=0) {
                 const auto& job=sites.sites[unsigned(k)];
                 return job.builder==c.id&&discovery::available(c)&&job.tile==location(c);
@@ -54,7 +58,11 @@ inline bool return_to_project(const World& w,const State& sites,Citizen& c) noex
 #else
     if(!is_founder(c)||!discovery::available(c)||c.hunger>8||c.thirst>8) return false;
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto k=project_for(sites,c.id);
+#else
     const auto k=active(sites);
+#endif
     if(k<0) return false;
     const auto& job=sites.sites[unsigned(k)];
 #ifdef PG_D1000_RESEARCH_PROBE
