@@ -6,14 +6,14 @@ namespace genesis::career::work_time {
 // Paid action ticks are not FTE years, XP or permanent employment.
 inline constexpr unsigned first_role=4,last_role=8;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=2;
-inline constexpr std::array<unsigned,6> roles{{4,5,6,7,8,10}};
+inline constexpr unsigned version=3;
+inline constexpr std::array<unsigned,7> roles{{4,5,6,7,8,9,10}};
 #else
 inline constexpr unsigned version=1;
 inline constexpr std::array<unsigned,5> roles{{4,5,6,7,8}};
 #endif
-// Stable external role IDs need not be contiguous. The wound-care project
-// (9) is not yet a paid rank; do not allocate phantom work to it.
+// Stable external role IDs need not be contiguous. Only actually admitted
+// paid tasks enter these counters, including completed wound care in MVP.
 inline constexpr std::size_t index(unsigned role) noexcept {
     for(std::size_t i=0;i<roles.size();++i)if(roles[i]==role)return i;
     return roles.size();

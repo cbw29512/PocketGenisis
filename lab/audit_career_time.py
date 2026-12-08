@@ -47,6 +47,9 @@ def tracked_roles(info):
         return ROLES_TRACKED
     if version == "2" and info.get("material_work_version") in ("1", "2", "3"):
         return (*ROLES_TRACKED, 10)
+    if (version == "3" and info.get("material_work_version") == "3" and
+            info.get("recovery_runtime_version") == "3"):
+        return (*ROLES_TRACKED, 9, 10)
     raise ValueError("Unsupported career work time policy")
 
 
@@ -58,10 +61,32 @@ def material_rows(folder, prefix):
         yield uint(row["tick"], "tick"), actor, 10
 
 
+def care_rows(folder, prefix):
+    # The existing treatment receipt is authoritative. Do not count injury
+    # admission, assessment, recovery or death closure as caregiver labor.
+    fields = ("tick", "kind", "pixel_id", "provider_id", "treatment_tick",
+              "rule", "care_level", "wood_paid")
+    previous = 0
+    for row in rows(folder / f"{prefix}.recovery.csv", fields):
+        if row["kind"] != "4":
+            continue
+        tick, patient, provider, paid_at = (uint(row[k], k, MAX_U64) for k in
+            ("tick", "pixel_id", "provider_id", "treatment_tick"))
+        if (tick <= previous or paid_at != tick or patient < 3 or provider < 3 or
+                provider == patient or row["rule"] != "2" or row["care_level"] != "1" or
+                row["wood_paid"] != "1"):
+            raise ValueError("Invalid paid wound care receipt")
+        previous = tick
+        yield tick, provider, 9
+
+
 def paid_work_rows(info, folder, prefix):
     sources = [work_rows(folder, prefix, table) for table in ROLES]
-    if 10 in tracked_roles(info):
+    roles = tracked_roles(info)
+    if 10 in roles:
         sources.append(material_rows(folder, prefix))
+    if 9 in roles:
+        sources.append(care_rows(folder, prefix))
     version = info.get("manure_paid_work_version")
     if version not in (None, "1"):
         raise ValueError("Unsupported manure work policy")

@@ -13,7 +13,7 @@ def validate_role_exposure(evidence, paid_ticks):
     """
     role_counts = evidence["role_opportunities"]
     tracked = frozenset(paid_ticks) if isinstance(paid_ticks, dict) else frozenset()
-    if (tracked not in (ROLES, ROLES | {"10"}) or
+    if (tracked not in (ROLES, ROLES | {"10"}, ROLES | {"9", "10"}) or
             not isinstance(role_counts, dict) or not set(role_counts) <= tracked):
         raise ValueError("Invalid accident exposure role schema")
     for counts in (paid_ticks, role_counts):

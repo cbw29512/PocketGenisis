@@ -2,6 +2,9 @@
 #include "injury_runtime.hpp"
 #include "technology_effects.hpp"
 #include "care.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "land_movement.hpp"
+#endif
 
 namespace genesis::injury::medical {
 // One actual discretionary service by an adult with personally retained
@@ -15,6 +18,12 @@ inline bool treat(runtime::Registry& registry,World& w,
        discovery::inside_sanctuary(worker,sanctuary)||
        !discovery::actor_knows(knowledge,worker,discovery::wound_care)||
        !technology_effects::retained(knowledge,worker,discovery::wound_care).level)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Do not consume the researcher's reserved labor or offer treatment
+    // on an inaccessible water tile. Higher priority survival stays first.
+    if(discovery::is_researcher(knowledge,worker.id)||
+       !land_walkable(w,worker.x,worker.y)||!work_accident::available())return false;
+#endif
     const auto* holder=discovery::holder_at(knowledge,worker.id);
     if(!holder||!(holder->known&discovery::tech_bit(discovery::wound_care)))return false;
     auto& tile=w.tiles[std::size_t(worker.y)*width+worker.x];
@@ -54,8 +63,15 @@ inline bool treat(runtime::Registry& registry,World& w,
     next.due=service_tick+policy.duration_ticks;next.winning_faces=policy.winning_faces;
     next.status=EpisodeStatus::pending;next.assessed_tick=0;next.assessment_roll=recovery_faces;
     if(!valid_episode(next))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // The same committed recovery receipt is the career and hazard proof.
+    // Use the completed tick, because survival runs before clock advance.
+    return career::registry::admit_paid_task(career::registry::Role::wound_caregiver,
+        worker,service_tick,[&]() noexcept {
+#else
     return career::registry::admit_project(career::registry::Role::wound_caregiver,
         worker,w.tick,[&]() noexcept {
+#endif
             if(!runtime::publish({runtime::Kind::treated,service_tick,next,{}})){
                 registry.service_fault=true;return false;
             }
