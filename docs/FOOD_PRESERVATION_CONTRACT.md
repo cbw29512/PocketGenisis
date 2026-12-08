@@ -13,3 +13,31 @@ Local 20-year revision 0f031de, seeds43/46: apprentice deposited974 spoiled469, 
 
 ## Farm recovery comparison
 Existing completed fields disable natural edible-food renewal; planting requires 14 local units and water and viable soil. If harvested or lost crops leave the plot below 14, the existing outward distribution excludes fields as destinations; no direct seed replenishment path is available. This is a structural failure possibility, not proof of the actual cause of the observed harvest plateau. Isolate a seed-supply experiment atop storeuse. Reuse existing adjacent-tile resource transfer and existing eligible worker/field task selection. When fallow, outside winter, soil plantable, water available, and field food below 14, a worker at the field can transfer up to four existing food units from a cardinal non-field neighbor with food above 24, capped at 14 on destination. No spontaneous generation, no crop stage advancement, no lesson credit, no change to elapsed crop timer. Track transferred units separately from harvest production. This remains a generic edible-stock proxy, not a typed seed bank; future separate seed stock, long-distance logistics and additional field capacity require their own contract. Test empty plot recovery, source reserve, locality, no resources/no winter planting, conservation, actual later plant and harvest. Compare autonomous results before asserting recovered farms.
+
+
+## Historical discovery pathways — owner clarification, 2026-12-08
+
+Food storage is a family of discoveries, not a permanent fixed-capacity primitive or an automatic benefit of building another identical structure. Preserve the existing reserve, expiry, paid-work and physical-building owners; discovery admits an operational method only after actual local prerequisites, construction or equipment, material costs, labor, and qualification. Historical dates are reference points, never calendar gates. The existing executable food_storage and heat_drying nodes are the current starting points. The design catalog already includes drying, smoking, food_storage, pottery and refrigeration; the following reference pathways reconcile their intended scope, not newly executable technologies.
+
+| Historical method | Physical implementation | Benefit to measure | Costs/constraints to measure |
+| --- | --- | --- | --- |
+| Natural drying / heat drying | Racks or hearth | Longer usable life of eligible food | Climate or heat, work, elapsed processing, quality loss |
+| Smoking / salt curing | Smokehouse or curing vessel | Preservation of eligible meat/fish | Fuel or actual salt, labor, time |
+| Storage pits / raised granaries / silos | Paid storage structure | Dry grain capacity, pest/moisture protection | Construction, maintenance, moisture, infestation |
+| Fired pottery / sealed vessels | Manufactured containers | Protected local stocks | Clay, firing fuel, seals, breakage |
+| Fermentation / pickling | Suitable vessels | Preservation of eligible inputs | Time, ingredients, contamination |
+| Natural cold / cellars / icehouses | Insulation, excavation, collected ice | Temperature-dependent spoilage reduction | Local climate, ice replenishment, maintenance |
+| Heat canning / jar sealing / metal canning | Glass jars or metal cans, heating equipment | Shelf-stable eligible batches | Real containers, fuel, process integrity, failure |
+| Mechanical refrigeration / cold chain | Refrigeration equipment and insulated storage/transport | Reduced spoilage under actual cooling | Energy, maintenance, interruption losses |
+| Freezing / vacuum packaging / freeze-drying | Suitable equipment and packaging | Changed shelf life of eligible food | Energy, machinery, packaging, quality and failure |
+
+Granaries in the Jordan Valley are documented around 11,000 years ago, before full crop domestication; grain storage must not be categorically locked behind domesticated agriculture. Ancient storage vessels and preservation methods preceded heat canning by millennia. Modern canning developed around 1800, threaded Mason jar closures in 1858, industrial mechanical refrigeration in the nineteenth century and household electric refrigeration in the twentieth. These paths overlap and may emerge in different orders depending on climate, resources and discoveries.
+
+**Integration boundary:** typed food eligibility and actual packaging/energy owners are prerequisites for later method admission. No invented shelf-life multiplier, research probability, free container, spoilage reset on transfer, or global bonus. Deterministic inventory and expiry remain authoritative; genuine uncertainty uses the approved D10/D100/D1000 owner. Each of five ordinary retained levels is subject to the existing technology contract, with only relevant, qualified operational effects. Retain earlier useful methods alongside later ones; displacement requires real operating capacity. The four-store MVP catalog is unchanged. This historical reference clarifies D09 and does not reopen D01 capacity work or authorize additional MVP implementation scope.
+
+Sources:
+- Kuijt & Finlayson, PNAS, predomestication granaries: https://pmc.ncbi.nlm.nih.gov/articles/PMC2700141/
+- National Center for Home Food Preservation, historical origins: https://nchfp.uga.edu/resources/entry/historical-origins-of-food-preservation
+- USDA National Agricultural Library, canning timeline: https://www.nal.usda.gov/exhibits/ipd/canning/timeline-table
+- Smithsonian, ice harvesting to electric refrigeration: https://americanhistory.si.edu/explore/stories/keeping-your-food-cool-ice-harvesting-electric-refrigeration
+- American Chemical Society, frozen foods and freeze-drying history: https://www.acs.org/education/whatischemistry/landmarks/frozenfoods.html
