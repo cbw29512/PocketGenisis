@@ -85,6 +85,11 @@ inline constexpr unsigned carried_food_capacity=2,carried_water_capacity=1;
 struct PortableSupplies {
     std::uint64_t food_until{};
     std::uint8_t food{},water{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Historical source of the one carried portion, not current tile stock.
+    std::uint16_t water_source_plus_one{};
+    std::uint64_t water_source_burden{};
+#endif
 };
 struct SupplyLedger {
     std::uint64_t gathered_food{},gathered_water{},consumed_food{},consumed_water{};

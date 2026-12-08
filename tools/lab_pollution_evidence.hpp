@@ -24,7 +24,7 @@ public:
         out_(prefix+".pollution.csv"){
         if(pollution::evidence_sink)throw std::runtime_error("pollution evidence already bound");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
-        out_<<"tick,sequence,event,tile,burden_before,burden_after,actor_id,water_before,water_after\n";
+        out_<<"tick,sequence,event,tile,burden_before,burden_after,actor_id,water_before,water_after,provider_id\n";
         pollution::evidence_owner=&ledger;
         pollution::evidence_context=this;pollution::evidence_sink=append;
     }
@@ -39,7 +39,7 @@ public:
         for(std::size_t i=0;i<size_;++i){
             const auto& r=pending_[i];
             out_<<tick<<','<<i<<','<<unsigned(r.event)<<','<<r.tile<<','<<r.before
-                <<','<<r.after<<','<<r.actor<<','<<r.water_before<<','<<r.water_after<<'\n';
+                <<','<<r.after<<','<<r.actor<<','<<r.water_before<<','<<r.water_after<<','<<r.provider<<'\n';
         }
         size_=0;
     }

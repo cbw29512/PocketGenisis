@@ -236,6 +236,9 @@ class Evidence {
 #endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         out<<','<<unsigned(c.carried.food)<<','<<unsigned(c.carried.water)<<','<<c.carried.food_until;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        out<<','<<c.carried.water_source_plus_one<<','<<c.carried.water_source_burden;
+#endif
 #endif
         #ifdef PG_SKILLS_PROBE
         const auto xp=skills::experience(c.skills,skills::Id::gathering);
@@ -374,6 +377,9 @@ public:
 #endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         people_<<",carried_food,carried_water,carried_food_expiry";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        people_<<",carried_water_source_plus_one,carried_water_source_burden";
+#endif
 #endif
 #ifdef PG_SKILLS_PROBE
         people_<<",gathering_xp,gathering_level";

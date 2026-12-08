@@ -124,6 +124,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D07.a-spatial-pollution-replay | D07/D10 | Existing spatial waste ledger emits actual ordered deposit/recovery/drink receipts, one bounded tick buffer; independent streaming replay matches disease draws to local contaminated drinks and checks spatial totals against committed inventory boundaries. No new disease coefficient or duplicate engine stock | This revision; qualification pending |
 
+| D07.b-carried-water-provenance | D07/D10 | One existing carried portion persists source tile and collection-time burden in versioned active/death codec. Existing gather and take transactions emit source/custody receipts, including shared care, and retained contamination feeds the same disease pulse without a second debit. Independent replay and actual Pixel/aggregate custody reconciliation; no current-tile assumption | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

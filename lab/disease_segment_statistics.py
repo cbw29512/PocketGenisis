@@ -15,15 +15,16 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     strict = evidence_version in ("2", "3", "4")
     treated = evidence_version in ("3", "4")
     polluted = evidence_version == "4"
-    if polluted != (info.get("pollution_exposure_version") == "1"):
+    if polluted != (info.get("pollution_exposure_version") in ("1", "2")):
         raise ValueError("Pollution exposure policy identity mismatch")
     ledger_version = info.get("pollution_ledger_evidence_version")
-    if ledger_version not in (None, "1") or (ledger_version and not polluted):
+    if ledger_version not in (None, "1", "2") or (ledger_version and not polluted) or (
+            (ledger_version == "2") != (info.get("pollution_exposure_version") == "2")):
         raise ValueError("Unsupported spatial pollution evidence")
     spatial = None
     if ledger_version:
         from audit_pollution import PollutionReplay
-        spatial = PollutionReplay(int(info["map_width"])*int(info["map_height"]))
+        spatial = PollutionReplay(int(info["map_width"])*int(info["map_height"]), ledger_version)
     kinds = KINDS + (("pollution_exposure",) if polluted else ())
     pollution_fields = ("water_tile", "organic_burden", "water_before", "water_after", "resistance")
     polluted_draws = set()
@@ -196,6 +197,8 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                 verified_draws=verified_draws,
                 **({"pollution": dict(deposited=spatial.deposited, recovered=spatial.recovered,
                     contaminated_drinks=spatial.drinks, matched_draws=spatial.draws,
-                    polluted_tiles=len(spatial.burden))} if spatial else {}),
+                    polluted_tiles=len(spatial.burden),
+                    **(dict(carried_water_gathered=spatial.gathered, carried_water_consumed=spatial.consumed)
+                       if spatial.version == "2" else {}))} if spatial else {}),
                 **({"water_treatment": {k: prevention[k] for k in ("paid_drinks", "fuel_units",
                     "exposures_modified", "winning_faces_removed")}} if treated else {}))

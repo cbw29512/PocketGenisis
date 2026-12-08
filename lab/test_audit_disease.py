@@ -88,3 +88,39 @@ class SpatialPollutionTest(unittest.TestCase):
                     PollutionReplay(6000).segment(root, prefix, 0, 60)
         finally:
             sys.path.pop(0)
+
+
+
+class CarriedWaterProvenanceTest(unittest.TestCase):
+    def test_collection_burden_survives_cleanup_and_segment_restart(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        try:
+            from audit_pollution import PollutionReplay
+            with tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                prefix = "seed-1"
+                (root / f"{prefix}.pollution.csv").write_text(
+                    "tick,sequence,event,tile,burden_before,burden_after,actor_id,water_before,water_after,provider_id\n"
+                    "1,0,1,8,0,5,0,0,0,0\n"
+                    "2,0,4,8,5,5,3,20,19,3\n"
+                    "3,0,2,8,5,0,0,0,0,0\n"
+                    "60,0,5,8,5,5,4,1,0,3\n")
+                rolls = root / f"{prefix}.disease-rolls.csv"
+                rolls.write_text("tick,roll_kind,pixel_id,water_tile,organic_burden,water_before,water_after\n"
+                                 "60,pollution_exposure,4,8,5,1,0\n")
+                (root / f"{prefix}.services.csv").write_text(
+                    "tick,manure_lost,pollution_recovered,pollution_burden,polluted_tiles,"
+                    "portable_gathered_water,portable_consumed_water,portable_water\n"
+                    "0,0,0,0,0,0,0,0\n60,5,5,0,0,1,1,0\n")
+                (root / f"{prefix}.pixels.csv").write_text(
+                    "tick,event,pixel_id,carried_water,carried_water_source_plus_one,carried_water_source_burden\n"
+                    "0,sample,1,0,0,0\n60,sample,3,0,0,0\n60,sample,4,0,0,0\n")
+                replay = PollutionReplay(6000, "2")
+                replay.segment(root, prefix, 0, 60)
+                self.assertEqual((replay.gathered, replay.consumed, replay.draws), (1, 1, 1))
+                rolls.write_text(rolls.read_text().replace(",8,5,1,0", ",8,1,1,0"))
+                with self.assertRaisesRegex(ValueError, "matching actual contaminated drink"):
+                    PollutionReplay(6000, "2").segment(root, prefix, 0, 60)
+        finally:
+            sys.path.pop(0)
