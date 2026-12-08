@@ -36,6 +36,18 @@ int main(){
                   material_handoff::units(stock.prepared,stock.prepared_count,66)==1&&
                   !material_handoff::move_one(stock.prepared,stock.prepared_count,66,68)&&
                   hides::valid(stock,65),"adjacent conserved handoff, remote transfer rejected");
+            check(material_handoff::move_one(stock.prepared,stock.prepared_count,66,67)&&
+                  material_handoff::move_one(stock.prepared,stock.prepared_count,67,68)&&
+                  material_handoff::units(stock.prepared,stock.prepared_count,68)==1&&
+                  !material_handoff::units(stock.prepared,stock.prepared_count,66)&&
+                  hides::valid(stock,65),"multi-step material route remains conserved");
+            check(material_handoff::move_one(stock.prepared,stock.prepared_count,68,67)&&
+                  material_handoff::move_one(stock.prepared,stock.prepared_count,67,66),
+                  "physical return steps");
+            check(material_handoff::move_one(stock.prepared,stock.prepared_count,66,65)&&
+                  material_handoff::move_one(stock.prepared,stock.prepared_count,65,64)&&
+                  material_handoff::units(stock.prepared,stock.prepared_count,64)==2&&
+                  hides::valid(stock,65),"existing local stock can receive a transported unit");
             check(raw.count==65&&!raw.discarded&&hides::valid(raw,1),
                   "raw lot capacity beyond legacy global cap");
         }

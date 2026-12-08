@@ -62,7 +62,7 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     // Scheduling policy affects deterministic continuation even when the
     // saved wire layout is unchanged. Bind it to standalone checkpoints,
     // not only the run-directory metadata.
-    h=mix(h,hides::runtime::version);
+    h=mix(h,hides::runtime::version);h=mix(h,material_handoff::version);
     h=mix(h,cordage::version);
     h=mix(h,clothing::version);h=mix(h,clothing::cold_relief);h=mix(h,ticks_per_year);
     h=mix(h,career::work_time::version);

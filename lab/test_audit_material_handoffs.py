@@ -13,5 +13,16 @@ class MaterialHandoffsTest(unittest.TestCase):
         ledger.change(102, -1, -1)
         self.assertEqual(ledger.stock, {101: (1, 0)})
 
+    def test_route_intermediate_stock_and_forgery(self):
+        ledger = MaterialLocations("2")
+        ledger.change(101, 2, 0)
+        ledger.change(104, 0, 1)
+        ledger.transfer((5, 3, 4, 1, 101, 102, 2, 1, 104, 0))
+        ledger.transfer((6, 3, 4, 1, 102, 103, 1, 0, 104, 0))
+        with self.assertRaises(ValueError):
+            ledger.transfer((7, 3, 4, 1, 103, 104, 1, 0, 104, 1))
+        ledger.transfer((7, 3, 4, 1, 103, 104, 1, 0, 104, 0))
+        self.assertEqual(ledger.stock, {101: (1, 0), 104: (1, 1)})
+
 if __name__ == "__main__":
     unittest.main()

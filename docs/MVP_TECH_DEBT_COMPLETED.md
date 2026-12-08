@@ -71,6 +71,8 @@ The source links identify completed coding increments, not a claim that the enti
 | D01.aa | D01 | Connect existing paid enclosure catalog to independent herds, fodder, staffing, local manure/feeding remainders, actual work selection, aggregate conservation, versioned persistence and physical-site audit; controlled isolation/shortage fixture | This revision; qualification pending |
  
 | D01.ab | D01 | Bind existing housing and field expansion to marginal physical local demand, count funded places for planning, preserve independent paid sites and existing planning coefficients; deterministic bounded matching and controlled regression fixture | This revision; qualification pending |
+ 
+| D02.e | D02 | Extend local material handoff to bounded reachable multi-step land transport: one paid actual carrier step and local deposit per action; preserve stock on interruption/death, validate source/destination and complementary goal stock independently, bind changed runtime policy to checkpoint identity | This revision; qualification pending |
 
 ## Wired systems awaiting integrated qualification
 

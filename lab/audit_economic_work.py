@@ -178,9 +178,9 @@ def audit(root, through):
         raise ValueError("Unsupported material work policy")
     raw_slots, location_slots = capacities(info)
     handoff_version = info.get("material_handoff_version")
-    if handoff_version not in (None, "1") or (handoff_version and info.get("clothing_work_version") != "2"):
+    if handoff_version not in (None, "1", "2") or (handoff_version and info.get("clothing_work_version") != "2"):
         raise ValueError("Unsupported material handoff evidence")
-    locations = MaterialLocations() if handoff_version else None
+    locations = MaterialLocations(handoff_version) if handoff_version else None
     material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
     manure_paid = info.get("manure_paid_work_version")
     if (manure_paid not in (None, "1", "2") or

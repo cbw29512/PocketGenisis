@@ -9,10 +9,13 @@ HANDOFF = ("tick", "actor_id", "community_id", "recipient_id", "kind",
 LOCATION = ("tick", "kind", "tile", "prepared", "cordage")
 
 
-def handoffs(folder, prefix):
+def handoffs(folder, prefix, version="1"):
+    if version not in ("1", "2"):
+        raise ValueError("Unsupported material transport version")
+    fields = HANDOFF + (("goal", "destination_before") if version == "2" else ())
     previous = 0
     actors = set()
-    for row in rows(folder / f"{prefix}.material-handoffs.csv", HANDOFF):
+    for row in rows(folder / f"{prefix}.material-handoffs.csv", fields):
         tick, actor, community, recipient, kind, source, dest, before, after = (
             uint(row[k], k, U64) for k in HANDOFF)
         if tick != previous:
@@ -24,12 +27,22 @@ def handoffs(folder, prefix):
             raise ValueError("Invalid material handoff identity or debit")
         previous = tick
         actors.add(actor)
-        yield tick, actor, recipient, kind, source, dest, before, after
+        record = (tick, actor, recipient, kind, source, dest, before, after)
+        if version == "2":
+            goal = uint(row["goal"], "transport goal", 5999)
+            dest_before = uint(row["destination_before"], "destination stock", 65534)
+            if goal == source or (goal == dest and dest_before):
+                raise ValueError("Invalid transport goal or destination stock")
+            record += (goal, dest_before)
+        yield record
 
 
 class MaterialLocations:
     """Retain only current stock per physical tile across segments."""
-    def __init__(self):
+    def __init__(self, version="1"):
+        if version not in ("1", "2"):
+            raise ValueError("Unsupported material location version")
+        self.version = version
         self.stock = {}
         self.transfers = 0
 
@@ -44,12 +57,23 @@ class MaterialLocations:
             self.stock.pop(tile, None)
 
     def transfer(self, record):
-        _, _, _, kind, source, dest, before, after = record
+        _, _, _, kind, source, dest, before, after = record[:8]
         a = self.stock.get(source, (0, 0))
         b = self.stock.get(dest, (0, 0))
         k = kind-1
-        if a[k] != before or a[1-k] or b[k] or not b[1-k] or after != before-1:
-            raise ValueError("Material handoff does not reconcile to local stock")
+        if a[k] != before or a[1-k] or after != before-1:
+            raise ValueError("Material source debit does not reconcile")
+        if self.version == "1":
+            if len(record) != 8 or b[k] or not b[1-k]:
+                raise ValueError("Material handoff lacks complementary stock")
+        else:
+            if len(record) != 10:
+                raise ValueError("Missing physical route evidence")
+            goal, dest_before = record[8:]
+            target = self.stock.get(goal, (0, 0))
+            if (b[k] != dest_before or not target[1-k] or target[k] or
+                    (goal != dest and b[1-k])):
+                raise ValueError("Material transport destination does not reconcile")
         self.change(source, -int(k == 0), -int(k == 1))
         self.change(dest, int(k == 0), int(k == 1))
         self.transfers += 1
@@ -61,7 +85,7 @@ class MaterialLocations:
 
         sources = (events("material-work", 0), events("clothing-work", 1),
                    events("cordage-work", 2),
-                   ((r[0], 3, r) for r in handoffs(folder, prefix)),
+                   ((r[0], 3, r) for r in handoffs(folder, prefix, self.version)),
                    ((uint(r["tick"], "stock tick"), 4, r)
                     for r in rows(folder / f"{prefix}.material-locations.csv", LOCATION)))
         first = last = None

@@ -19,7 +19,7 @@ public:
         work_(prefix+".material-handoffs.csv"),locations_(prefix+".material-locations.csv"){
         if(material_handoff::sink)throw std::runtime_error("duplicate material handoff observer");
         for(auto* out:{&work_,&locations_})out->exceptions(std::ios::badbit|std::ios::failbit);
-        work_<<"tick,actor_id,community_id,recipient_id,kind,source,destination,source_before,source_after\n";
+        work_<<"tick,actor_id,community_id,recipient_id,kind,source,destination,source_before,source_after,goal,destination_before\n";
         locations_<<"tick,kind,tile,prepared,cordage\n";
         material_handoff::context=this;material_handoff::sink=collect;
     }
@@ -33,9 +33,11 @@ public:
             if(r.tick!=tick||r.actor<3||!r.community||r.recipient<3||r.kind<1||r.kind>2||
                r.source>=unsigned(width)*height||r.destination>=unsigned(width)*height||
                !construction::channel_adjacent(r.source,r.destination)||r.source==r.destination||
-               !r.before||r.after!=r.before-1)throw std::runtime_error("invalid material handoff");
+               !r.before||r.after!=r.before-1||r.goal>=unsigned(width)*height||
+               r.goal==r.source||r.destination_before>=UINT16_MAX||
+               (r.destination==r.goal&&r.destination_before))throw std::runtime_error("invalid material handoff");
             work_<<r.tick<<','<<r.actor<<','<<r.community<<','<<r.recipient<<','<<r.kind<<','
-                 <<r.source<<','<<r.destination<<','<<r.before<<','<<r.after<<'\n';
+                 <<r.source<<','<<r.destination<<','<<r.before<<','<<r.after<<','<<r.goal<<','<<r.destination_before<<'\n';
         }
         count_=0;
     }

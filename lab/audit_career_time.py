@@ -110,10 +110,10 @@ def paid_work_rows(info, folder, prefix):
     if clothing:
         sources.append((tick, actor, 10) for tick, actor, *_ in garment_receipts(folder, prefix, clothing, multiple))
     handoff_version = info.get("material_handoff_version")
-    if handoff_version not in (None, "1") or (handoff_version and (not multiple or clothing != "2" or 10 not in roles)):
+    if handoff_version not in (None, "1", "2") or (handoff_version and (not multiple or clothing != "2" or 10 not in roles)):
         raise ValueError("Unsupported material handoff policy")
     if handoff_version:
-        sources.append((tick, actor, 10) for tick, actor, *_ in handoffs(folder, prefix))
+        sources.append((tick, actor, 10) for tick, actor, *_ in handoffs(folder, prefix, handoff_version))
     merged = heapq.merge(*sources, key=lambda row: row[0])
     if info.get("work_accident_version") != "3":
         return merged
