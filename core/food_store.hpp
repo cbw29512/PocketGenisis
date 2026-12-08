@@ -6,6 +6,12 @@
 #include "technology_effects.hpp"
 #endif
 
+#ifdef PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
+#if !defined(PG_D1000_RESEARCH_PROBE) || !defined(PG_FOOD_BATCH_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
+#error "Storage preservation experiment requires host retained knowledge and timed batches"
+#endif
+#include "technology_effects.hpp"
+#endif
 namespace genesis::storage {
 #if defined(PG_STORE_USE_PROBE) && !defined(PG_FOOD_BATCH_PROBE)
 #error "Store utilization requires age-aware edible stock"
@@ -63,7 +69,13 @@ inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& 
 #endif
         {
 #ifdef PG_FOOD_BATCH_PROBE
-            if(!batches::add(s.lots,w.tick+batches::fresh_life))return false;
+            auto duration=batches::fresh_life;
+#ifdef PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
+            duration=batches::improved_fresh_life(
+                technology_effects::retained(*knowledge,c,discovery::food_storage).level);
+            if(!batches::room_in_time(w.tick,duration))return false;
+#endif
+            if(!batches::add(s.lots,w.tick+duration))return false;
 #endif
             ++s.balance;
         }
