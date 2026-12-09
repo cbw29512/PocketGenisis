@@ -90,22 +90,37 @@ inline Census census(const World& w,const construction::State& sites,
         [](const Member& a,const Member& b) noexcept{return a.id<b.id;});
     return result;
 }
-// This is a local cooperative authority, not yet a military commission,
-// election or criminal justice mandate. Vacant chairs have no authority.
+// A term refers to an actual reconciled office, not a military commission.
+// Carry the chair and term start together: a returning chair cannot renew
+// earlier consent just by recovering the same physical settlement.
+struct AuthorityTerm {
+    std::uint64_t organization{},chair{},since{},formed{};
+};
 template<class Farms>
-inline bool authorizes(const World& w,const construction::State& sites,
-        const Farms& farms,const housing::State& homes,const Citizen& actor,
-        std::uint64_t organization) noexcept {
-    if(!organization||membership(w,sites,farms,homes,actor).polity!=organization)return false;
+inline AuthorityTerm authority_term(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const Farms& farms,const housing::State& homes,
+        const Citizen& actor,std::uint64_t organization,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(!organization||membership(w,sites,farms,homes,actor).polity!=organization||
+       !food_council::valid_all(farms,w.tick))return {};
+    // Use the same physical and qualification owner as bilateral trade.
+    // Never grant authority from a cached chair or stale staffed field.
+    const auto live=food_council::jurisdictions(w,knowledge,sites,farms,sanctuary);
     for(unsigned i=0;i<construction::store_count;++i){
         const auto& council=food_council::at(farms,i);
         if(council.store==organization&&council.chair==actor.id&&
-           food_council::near(actor,sites.sites[construction::store_slot(i)])
-#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-           &&!civilization_collapse::blocked(w,sites.sites[construction::store_slot(i)].tile)
-#endif
-           )return true;
+           food_council::matches(council,live[i]))
+            return {council.store,council.chair,council.since,council.formed};
     }
-    return false;
+    return {};
+}
+// This validates local government only; future military admission must
+// independently establish a mandate, real equipment, supply and labor.
+template<class Farms>
+inline bool authorizes(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const Farms& farms,const housing::State& homes,
+        const Citizen& actor,std::uint64_t organization,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    return authority_term(w,knowledge,sites,farms,homes,actor,organization,sanctuary).organization!=0;
 }
 }
