@@ -32,8 +32,9 @@ struct Batch {
 // this tick only if the immediately preceding sequence is this real disaster
 // survivor receipt. No persistent duplicate state; no additional RNG.
 inline bool prior_disaster(const void* context,const Citizen& c,std::uint64_t tick) noexcept {
+    if(!context)return false;
     const auto& batch=*static_cast<const Batch*>(context);
-    if(batch.tick!=tick)return false;
+    if(batch.tick!=tick||batch.size>batch.rows.size())return false;
     const auto end=batch.rows.begin()+batch.size;
     const auto at=std::lower_bound(batch.rows.begin(),end,c.id,
         [](const Row& row,std::uint64_t id) noexcept{return row.id<id;});
@@ -57,43 +58,38 @@ inline bool apply(World& w,const event_spectrum::Proposal& p,
        w.descendant_count>w.descendants.size()||
        w.archive_count>w.archive.size()||w.descendant_count>w.archive.size()-w.archive_count||
        w.pregnancy_count>w.pregnancies.size()||!p.year||p.year>=personality_tag)return false;
-    // Preflight all actual living identities before any damage.
+    // Stage the complete prefix before any mutation, including one mortality
+    // roll and (only for direct survivors) one personality roll per actor.
+    // A refused preflight leaves the public batch prefix empty.
     for(std::size_t i=0;i<w.descendant_count;++i){
         const auto& c=w.descendants[i];
         if(c.id<3||!c.health||c.health>100||c.birth_tick>w.tick||c.x>=width||c.y>=height||
            (i&&w.descendants[i-1].id>=c.id))return false;
         const bool protected_target=founder_policy::protected_citizen(c,w.tick,true)||
             founder_policy::contains(sanctuary,c.x,c.y);
-        if(!protected_target&&draw(w.seed,p.year,c.id)>=winning_faces&&
-           (!development::p::valid(c.birth_personality)||!development::p::valid(c.personality)||
-            c.personality_sequence==UINT64_MAX||c.personality_tick>=w.tick))return false;
+        const auto roll=protected_target?probability::faces:draw(w.seed,p.year,c.id);
+        auto& row=batch.rows[i];
+        row={c.id,c.x,c.y,static_cast<std::uint16_t>(roll),c.health,c.health,protected_target};
+        if(protected_target)continue;
+        if(probability::succeeds(roll,winning_faces)){row.after=0;continue;}
+        if(c.personality_tick>=w.tick||c.personality_sequence==UINT64_MAX)return false;
+        const development::Exposure exposure{c.id,personality_tag|p.year,w.tick,
+            c.personality_sequence+1,development::Experience::disaster_survival,
+            survivor_significance,true,development::Impact::civilization_shattering};
+        row.experience=development::resolve(development::project(c),exposure,
+            development::event_roll(w.seed,c.id,exposure.event_id));
+        if(!row.experience.valid)return false;
     }
     hazard_death::HazardFatalities proof{};
     bool fatal=false;
-    batch.tick=w.tick;
-    for(std::size_t i=0;i<w.descendant_count;++i){
-        const auto& c=w.descendants[i];
-        const bool protected_target=founder_policy::protected_citizen(c,w.tick,true)||
-            founder_policy::contains(sanctuary,c.x,c.y);
-        const auto roll=protected_target?probability::faces:draw(w.seed,p.year,c.id);
-        auto& row=batch.rows[batch.size++];
-        row={c.id,c.x,c.y,static_cast<std::uint16_t>(roll),c.health,c.health,protected_target};
-        if(!protected_target&&probability::succeeds(roll,winning_faces)){
-            // All lethal transitions use the existing attribution and
-            // archive owner. No second life cycle, heal or conception.
-            if(!proof.apply(w,i,p.year,injury::Source::disaster,c.health,true,&sanctuary))
-                return false;
-            row.after=0;fatal=true;
-        }else if(!protected_target){
-            // Direct survivors alone have actual exposure. Preserve immutable
-            // inherited traits; this uses the shared event-keyed D100 law.
-            const development::Exposure exposure{c.id,personality_tag|p.year,w.tick,
-                c.personality_sequence+1,development::Experience::disaster_survival,
-                survivor_significance,true,development::Impact::civilization_shattering};
-            row.experience=development::resolve(development::project(c),exposure,
-                development::event_roll(w.seed,c.id,exposure.event_id));
-            if(!row.experience.valid)return false;
-        }
+    batch.tick=w.tick;batch.size=w.descendant_count;
+    for(std::size_t i=0;i<batch.size;++i){
+        const auto& row=batch.rows[i];
+        if(row.after)continue;
+        // Commit the staged lethal outcome through the existing archive
+        // owner. No second draw, lifecycle, healing or conception.
+        if(!proof.apply(w,i,p.year,injury::Source::disaster,row.before,true,&sanctuary))return false;
+        fatal=true;
     }
     if(fatal&&!hazard_death::finalize_late(w,proof))return false;
     // Both stable lists are sorted. Walk them once after mortality compacts

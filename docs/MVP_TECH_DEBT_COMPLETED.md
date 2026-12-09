@@ -197,3 +197,5 @@ The actual seeded global asteroid mortality transaction is connected in a contro
 ### D08 direct disaster survivor personality
 
 The unified candidate now connects actual unprotected survivors of the existing world-shattering asteroid transaction to the shared civilization-shattering D100 personality law. Significance is derived from the existing 990-face direct mortality exposure (99), a provisional fictional mapping, not an empirical psychological coefficient. Inherited traits are unchanged. A distinct source namespace and scoped prior-receipt check preserve same-tick parenthood and prevent duplicate admission. Existing personality evidence and independent replay cover the actual survival cohort. IMPLEMENTED / QUALIFICATION PENDING; remaining catastrophic families and global environmental effects remain active.
+
+D08 follow-up: the staged disaster receipt prefix computes each mortality and personality face only once, before any health mutation. Independent same-tick survivor/parenthood fixture includes missing, duplicate and altered significance refusal. Exact-head qualification pending.

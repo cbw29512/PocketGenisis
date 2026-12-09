@@ -314,7 +314,8 @@ static void check_disaster_personality(){
     }
     check(w->seed!=0,"no admitted disaster fixture");
     std::uint64_t survivor=3;
-    while(spectrum_disaster::draw(w->seed,1,survivor)<990)++survivor;
+    while(survivor<10000&&spectrum_disaster::draw(w->seed,1,survivor)<990)++survivor;
+    check(survivor<10000,"no seeded survivor in fixture bound");
     w->tick=proposal.tick;w->descendant_count=1;w->next_citizen_id=survivor+1;
     auto& c=w->descendants[0];c.id=survivor;c.health=100;c.x=1;c.y=1;
     c.personality.fill(50);c.birth_personality=c.personality;
