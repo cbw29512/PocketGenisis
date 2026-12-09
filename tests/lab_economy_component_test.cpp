@@ -519,6 +519,37 @@ static void check_expanded_asteroid_stock(){
               state->events==1&&state->food_lost==lost,"no repeat or stale visible receipt");
     }
 }
+static void check_asteroid_environment(){
+    auto w=std::make_unique<World>();auto wild=std::make_unique<wildlife::Wildlife>();
+    auto event=std::make_unique<exceptional::Event>();
+    auto state=std::make_unique<exceptional::State>();
+    construction::State sites{};infrastructure::Shelters conditions{};
+    spectrum_environment::Batch batch{};
+    event_spectrum::Proposal p{};
+    for(std::uint64_t seed=1;seed<2000000;++seed){
+        p=event_spectrum::schedule(seed,1);
+        if(spectrum_disaster::admitted(p)){w->seed=seed;break;}
+    }
+    check(w->seed!=0,"actual global environmental proposal");
+    w->tick=p.tick;
+    founder_policy::Sanctuary eden{0,0,1,1};
+    auto& hut=sites.sites[construction::hut];
+    hut.stage=construction::Stage::complete;hut.tile=1;hut.started=1;hut.finished=2;
+    check(infrastructure::sync_shelters(conditions,sites,w->tick),"actual hut condition");
+    const auto before=conditions[construction::hut];
+    for(auto& t:wild->tiles)t.forage_stock=9;
+    check(exceptional::advance(*w,*state,*event,&eden),"actual global stock impact");
+    check(spectrum_environment::apply(*w,sites,conditions,*wild,*event,batch)&&
+          batch.size==1&&batch.rows[0].building==hut.started&&
+          conditions[construction::hut].remaining==before.remaining-before.remaining/2&&
+          conditions[construction::hut].wear==before.wear+before.remaining/2&&
+          conditions[construction::hut].last_wear==before.last_wear&&
+          wild->tiles[0].forage_stock==9&&wild->tiles[1].forage_stock==5&&
+          wild->forage_cleared==4*(w->tiles.size()-1),
+          "environmental stock and shelter service conserved");
+    check(!spectrum_environment::apply(*w,sites,conditions,*wild,*event,batch),
+          "same environmental transaction cannot repeat");
+}
 static void check_off_pulse_exposure(){
     auto w=std::make_unique<World>();
     auto waste=std::make_unique<pollution::Ledger>();
@@ -748,6 +779,7 @@ int main(){
         check_off_pulse_exposure();
         check_spectrum_stock_impact();
         check_expanded_asteroid_stock();
+        check_asteroid_environment();
         check_world_shattering_disaster();
         check_disaster_extinction_recovery();
         check_disaster_personality();

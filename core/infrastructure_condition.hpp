@@ -35,6 +35,12 @@ inline unsigned capacity(const Condition& c,unsigned nominal) noexcept {
 }
 // Age-based deterioration; a delayed call applies elapsed periods, capped
 // by remaining fabric. No loss is invented after the structure is ruined.
+// External physical damage uses the same conserved condition ledger as
+// ordinary wear, but never advances the age clock or credits a repair.
+inline bool damage(Condition& c,const construction::Site& site,unsigned points) noexcept {
+    if(!matches(c,site)||points>c.remaining||points>UINT64_MAX-c.wear)return false;
+    c.remaining-=points;c.wear+=points;return true;
+}
 inline bool age(Condition& c,const construction::Site& site,std::uint64_t now) noexcept {
     if(!matches(c,site)||now<c.last_wear)return false;
     const auto periods=(now-c.last_wear)/wear_interval;

@@ -9,11 +9,12 @@ namespace genesis::spectrum_impact {
 // severity determines physical scope, not another arbitrary loss rate.
 // Threat: old diamond; severe: existing climate region; world-shattering:
 // entire map. This is not an empirical impact or climate model.
-inline constexpr unsigned version=5,radius=2,loss_percent=50;
+inline constexpr unsigned version=6,radius=2,loss_percent=50;
 inline constexpr unsigned footprint_capacity=unsigned(width)*height;
 struct TileDebit {
     unsigned tile{},food_before{},food_after{},wood_before{},wood_after{};
     bool protected_tile{};
+    unsigned forage_before{},forage_after{};
 };
 struct Evidence {
     std::array<TileDebit,footprint_capacity> rows{};

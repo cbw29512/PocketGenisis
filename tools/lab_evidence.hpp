@@ -125,7 +125,7 @@ class Evidence {
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     std::ofstream falls_;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    std::ofstream impact_stock_,disaster_;
+    std::ofstream impact_stock_,disaster_,impact_shelters_;
 #endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     std::ofstream world_events_;
@@ -316,7 +316,10 @@ public:
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         impact_stock_.open(prefix+".impact-stock.csv");
         impact_stock_.exceptions(std::ios::badbit|std::ios::failbit);
-        impact_stock_<<"tick,tile,protected,food_before,food_after,wood_before,wood_after\n";
+        impact_stock_<<"tick,tile,protected,food_before,food_after,wood_before,wood_after,forage_before,forage_after\n";
+        impact_shelters_.open(prefix+".impact-shelters.csv");
+        impact_shelters_.exceptions(std::ios::badbit|std::ios::failbit);
+        impact_shelters_<<"tick,building_id,slot,tile,before,after,wear_before,wear_after\n";
         disaster_.open(prefix+".disaster.csv");
         disaster_.exceptions(std::ios::badbit|std::ios::failbit);
         disaster_<<"tick,pixel_id,x,y,protected,roll,health_before,health_after\n";
@@ -561,9 +564,18 @@ public:
                 const auto& row=fall.impact.rows[i];
                 impact_stock_<<fall.tick<<','<<row.tile<<','<<unsigned(row.protected_tile)
                     <<','<<row.food_before<<','<<row.food_after
-                    <<','<<row.wood_before<<','<<row.wood_after<<'\n';
+                    <<','<<row.wood_before<<','<<row.wood_after
+                    <<','<<row.forage_before<<','<<row.forage_after<<'\n';
             }
-            impact_stock_.flush();
+            const auto& environment=sim.observation().environment;
+            if(environment.tick!=fall.tick||environment.size>environment.rows.size())
+                throw std::runtime_error("missing actual environmental impact batch");
+            for(unsigned i=0;i<environment.size;++i){
+                const auto& row=environment.rows[i];
+                impact_shelters_<<environment.tick<<','<<row.building<<','<<row.slot<<','<<row.tile
+                    <<','<<row.before<<','<<row.after<<','<<row.wear_before<<','<<row.wear_after<<'\n';
+            }
+            impact_stock_.flush();impact_shelters_.flush();
 #endif
         }
 #endif

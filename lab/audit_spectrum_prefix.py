@@ -137,13 +137,16 @@ def run(root, through):
     info = meta(root / "run.meta")
     ticks, seed = int(info["ticks_per_year"]), int(info["accepted_seed"])
     impact_version = info.get("spectrum_impact_version")
-    if impact_version not in (None, "1", "2", "3", "4", "5"):
+    if impact_version not in (None, "1", "2", "3", "4", "5", "6"):
         raise ValueError("Unsupported physical impact policy")
-    physical = impact_version in ("1", "2", "3", "4", "5")
-    tile_evidence = impact_version in ("2", "3", "4", "5")
-    disaster = impact_version in ("3", "4", "5")
-    cohort_evidence = impact_version in ("4", "5")
-    expanded = impact_version == "5"
+    physical = impact_version in ("1", "2", "3", "4", "5", "6")
+    tile_evidence = impact_version in ("2", "3", "4", "5", "6")
+    disaster = impact_version in ("3", "4", "5", "6")
+    cohort_evidence = impact_version in ("4", "5", "6")
+    expanded = impact_version in ("5", "6")
+    environment = impact_version == "6"
+    huts = {}
+    shelter_damage = 0
     disaster_rows = disaster_deaths = 0
     width, height = int(info.get("map_width", "100")), int(info.get("map_height", "60"))
     impacts = 0
@@ -200,8 +203,11 @@ def run(root, through):
                 with (path / f"seed-{info['requested_seed']}.impact-stock.csv").open(
                         newline="", encoding="utf-8") as stream:
                     reader = csv.DictReader(stream)
-                    if reader.fieldnames != ["tick", "tile", "protected", "food_before",
-                                             "food_after", "wood_before", "wood_after"]:
+                    fields = ["tick", "tile", "protected", "food_before",
+                              "food_after", "wood_before", "wood_after"]
+                    if environment:
+                        fields += ["forage_before", "forage_after"]
+                    if reader.fieldnames != fields:
                         raise ValueError("Missing impact stock evidence schema")
                     for row in reader:
                         at = int(row["tick"])
@@ -215,6 +221,12 @@ def run(root, through):
                         batch.append(row)
                 eden = (founder_tile(path / f"seed-{info['requested_seed']}.pixels.csv",
                                      start, width, height) if expected_impacts or expected_disasters else None)
+            if environment:
+                from audit_spectrum_environment import segment as audit_environment
+                forage, damage = audit_environment(path, f"seed-{info['requested_seed']}",
+                    start, end, expected_impacts, receipts, eden, width, height, huts)
+                stock_loss["forage_lost"] += forage
+                shelter_damage += damage
             # Exactly one physical transaction per admitted event, including
             # zero-stock footprints. Face 1000 may not produce legacy iron.
             with (path / f"seed-{info['requested_seed']}.falls.csv").open(
@@ -259,6 +271,7 @@ def run(root, through):
                       "seeded_chronology_and_bounded_stock_receipts" if physical
                       else "seeded_chronology_and_catalog_semantics_not_physical_effects"),
             **({"physical_impacts": impacts, "stock_losses": dict(stock_loss)} if physical else {}),
+            **({"shelter_condition_lost": shelter_damage} if environment else {}),
             **({"disaster_receipts": disaster_rows, "disaster_fatalities": disaster_deaths} if disaster else {})}
 
 

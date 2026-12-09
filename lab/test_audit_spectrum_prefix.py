@@ -47,6 +47,21 @@ class SpectrumAuditTest(unittest.TestCase):
                     verify_tiles([dict(rows[0], protected="0"), *rows[1:]],
                                  13*11+12, 13, 12, eden, 0, 0, severity)
 
+    def test_actual_environmental_debits(self):
+        from audit_spectrum_environment import verify_forage, verify_shelters
+        rows = [dict(tile="0", forage_before="9", forage_after="9"),
+                dict(tile="1", forage_before="9", forage_after="5")]
+        self.assertEqual(verify_forage(rows, 0), 4)
+        with self.assertRaisesRegex(ValueError, "forage debit"):
+            verify_forage([dict(rows[0], forage_after="5"), rows[1]], 0)
+        hut = dict(tick="10", slot="2", building_id="3", tile="1", before="81",
+                   after="41", wear_before="20", wear_after="60")
+        self.assertEqual(verify_shelters([hut], [(2, 3, 1)], 10), 40)
+        with self.assertRaisesRegex(ValueError, "foreign impact shelter"):
+            verify_shelters([], [(2, 3, 1)], 10)
+        with self.assertRaisesRegex(ValueError, "condition debit"):
+            verify_shelters([dict(hut, wear_after="59")], [(2, 3, 1)], 10)
+
     def test_disaster_seeded_receipts(self):
         from audit_disaster import draw, verify
         seed = 42
