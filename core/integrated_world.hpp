@@ -25,6 +25,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "polity_membership.hpp"
 #include "military_equipment.hpp"
+#include "military_admission.hpp"
 #include "spectrum_disaster.hpp"
 #include "spectrum_environment.hpp"
 #endif
@@ -210,7 +211,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
 #endif
     const auto tick=s.world.tick;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!military::equipment::valid(s.world,s.military_equipment)||
+    if(!military::admission::valid_custody(s.world,s.military_equipment)||
        s.military_equipment.manufactured!=s.wild.raw_hides.equipment_made)return false;
 #endif
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT

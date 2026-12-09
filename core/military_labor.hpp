@@ -72,8 +72,8 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
        !valid_military_service(staged,w.tick))return {};
     return {term,staged.military_service,permission,applicant.id,w.tick};
 }
-// Actual local issue consumes the shared late action. It does not yet
-// admit service: consent and the durable producer receipt remain required.
+// Standalone candidate issue is retained for controlled legacy custody tests.
+// Canonical enlistment uses the atomic consent/admission owner instead.
 inline bool issue_candidate_equipment(World& w,const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
         const housing::State& homes,const infrastructure::Responsibilities& shelters,
