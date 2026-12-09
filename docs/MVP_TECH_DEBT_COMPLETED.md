@@ -132,6 +132,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D08.a-local-impact | D08 | Existing local stock impact bound to actual seeded asteroid threat, Eden filtered in shared transaction, once-only evaluation and conserved food/wood debits, no legacy iron delivery. Chronicle and offline identity/receipt audit distinguish mapped stock from reserved proposals; exact-head qualification pending | This revision; qualification pending |
 
+| D05.a-shared-labor | D05/D03 | Existing civilian labor gates exclude active service, late service adapter consumes the same exclusive project claim, combined adult elapsed labor validator and same-tick demobilization exclusion. Controlled fixture only; no actual enlistment or equipment producer yet | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

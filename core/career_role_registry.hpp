@@ -43,7 +43,7 @@ inline bool admit_project(Role role,const Citizen& worker,std::uint64_t tick,
                           Commit&& commit,Opportunity opportunity=Opportunity::operational) noexcept {
     static_assert(noexcept(commit()),"role owner commit must be noexcept");
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(worker.career_time.retired_since)return false;
+    if(worker.career_time.retired_since||!civilian_work_available(worker,tick))return false;
 #endif
     const auto id=static_cast<std::uint16_t>(role);
     const auto preference=intent(role);
