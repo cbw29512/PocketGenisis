@@ -126,11 +126,17 @@ static void check_council_jurisdiction(){
           "exclusive membership and local authority");
     // Recruitment preflight uses a real housing admission, current
     // staffed council and explicit test-only thresholds. No enlistment.
-    place(construction::hut,width+6,11);
+    // A shelter completed at tick 12 would already be ruined by year
+    // twenty. The fixture needs a recently completed, serviceable hut.
+    place(construction::hut,width+6,w.tick-100);
     auto& recruit=w.descendants[4];
     recruit.combat_inclination=90;recruit.strength=90;
-    check(infrastructure::sync_shelters(state->shelter_conditions,sites,w.tick)&&
-          housing::admit(w,sites,state->shelter_conditions,state->residences,
+    check(infrastructure::sync_shelters(state->shelter_conditions,sites,w.tick),
+          "recruit shelter condition initialized");
+    check(state->shelter_conditions[construction::hut].remaining==
+              infrastructure::maximum_condition,
+          "recent shelter has actual usable fabric");
+    check(housing::admit(w,sites,state->shelter_conditions,state->residences,
                          construction::hut,recruit),"actual recruit residence");
     const founder_policy::Sanctuary eden{0,0,1,1};
     const military::recruitment::Policy policy{1,1,1};
@@ -147,6 +153,12 @@ static void check_council_jurisdiction(){
     recruit.combat_inclination=0;
     check(!assess().actor,"strength does not substitute for inclination");
     recruit.combat_inclination=90;
+    check(!military::recruitment::strongest(w,state->knowledge,sites,farms,
+              state->residences,1,{1,0,1},&eden).actor,
+          "no implicit default recruitment threshold");
+    check(!military::recruitment::assess(w,state->knowledge,sites,farms,
+              state->residences,recruit,0,policy,&eden).actor,
+          "unrelated authority cannot recruit resident");
     const auto birth=recruit.birth_tick;recruit.birth_tick=w.tick;
     check(!assess().actor,"minor cannot enter the candidate pool");recruit.birth_tick=birth;
     {
