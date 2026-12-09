@@ -63,6 +63,17 @@ class SegmentedPixelTest(unittest.TestCase):
                     "name_v1", "parent1", "parent2", "new_stat"),
                    [(*r, f"Pixel #{r[2]}", 1, 2, 7) for r in records])
 
+    def test_history_page_retains_deceased_and_escapes_evidence(self):
+        from observatory_live_history_html import render_history
+        result = query(self.root, 200, 3, limit=2)
+        result["records"][0]["row"]["new_stat"] = "<script>alert(1)</script>"
+        page = render_history(result)
+        self.assertIn("Pixel #3", page)
+        self.assertIn("dehydration", page)
+        self.assertIn("Next evidence offset: 2", page)
+        self.assertIn("&lt;script&gt;", page)
+        self.assertNotIn("<script>", page)
+
     def test_life_and_paging(self):
         result = query(self.root, 200, 3, limit=2)
         self.assertEqual(result["death_tick"], 170)
