@@ -779,6 +779,37 @@ static void check_council_jurisdiction(){
                           military::equipment::valid_custody(equipment,lw),
                           "dispatcher uses real duty and retires exhausted equipment");
                 }
+                // A distinct finished item arrives in this controlled
+                // fixture; primitive manufacturing remains unqualified.
+                ++lw.tick;recruit.action=Action::idle;
+                const auto terms=recruit.military_service.terms;
+                const auto training=recruit.military_service.training;
+                const auto duty=recruit.military_service.duty;
+                equipment.assets[0]={2,7,3,lw.tick,
+                    static_cast<std::uint16_t>(unsigned(recruit.y)*width+recruit.x),
+                    3,3,eq::Kind::primitive};
+                ++equipment.produced;++equipment.count;
+                {
+                    project_labor::Scope claims;
+                    claims.reserve(lw,recruit.id);
+                    check(!run(&config).reissued&&!equipment.assets[0].holder,
+                          "reserved member cannot receive replacement");
+                }
+                {
+                    project_labor::Scope claims;
+                    const auto report=run(&config);
+                    check(report.reissued==1&&!report.enlisted&&!report.training&&!report.duty&&
+                          equipment.assets[0].id==2&&equipment.assets[0].holder==recruit.id&&
+                          equipment.retired==1&&equipment.produced==2&&
+                          recruit.military_service.terms==terms&&
+                          recruit.military_service.training==training&&
+                          recruit.military_service.duty==duty&&
+                          !run(&config).reissued&&eq::valid_custody(equipment,lw),
+                          "existing service resumes with real replacement, never free new term");
+                    military::service::Book staged{};
+                    check(!military::labor::prepare(lw,recruit,false,&eden,staged),
+                          "replacement spends existing action");
+                }
             }
             for(unsigned i=0;i<2;++i){
                 ++pw.tick;person.action=Action::idle;project_labor::Scope scope;

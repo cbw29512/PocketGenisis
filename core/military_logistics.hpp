@@ -85,8 +85,8 @@ inline bool approach(World& w,const discovery::State& knowledge,
     return true;
 }
 // Use the existing project scope after ordinary economic work and before
-// late mortality. No search or allocation in worlds without actual stock.
-// Only actual service members holding an issued asset can request aid.
+// late mortality. Never scan a world that has never produced stock.
+// A living active member can still need supplies after an item retires.
 // Optional approach spends a real movement action, never a delivery.
 template<class Farms>
 inline unsigned schedule(const equipment::Stock& stock,World& w,
@@ -94,30 +94,28 @@ inline unsigned schedule(const equipment::Stock& stock,World& w,
         const Farms& farms,const housing::State& homes,
         const founder_policy::Sanctuary* eden,bool allow_travel=false,
         unsigned* traveled=nullptr) noexcept {
-    if(!stock.count||stock.count>equipment::capacity||!project_labor::active||
+    if(!stock.produced||stock.count>equipment::capacity||!project_labor::active||
        !eden||!founder_policy::valid(*eden))return 0;
     // Census is derived from housing and staffed workplaces, not a full
     // map search per citizen. Recheck live IDs and claims after each action.
     const auto residents=polity::census(w,sites,farms,homes);
     unsigned delivered=0;
-    for(unsigned i=0;i<stock.count;++i){
-        const auto& asset=stock.assets[i];
-        if(!asset.holder||asset.kind!=equipment::Kind::primitive)continue;
-        const auto slot=live_slot(w,asset.holder);
-        if(slot<2||slot>=live_capacity||project_labor::active->used[slot]||
-           project_labor::active->reserved[slot])continue;
-        auto& recipient=w.descendants[slot-2];
+    for(std::size_t i=0;i<w.descendant_count;++i){
+        const auto slot=i+2;
+        if(project_labor::active->used[slot]||project_labor::active->reserved[slot])continue;
+        auto& recipient=w.descendants[i];
         if(!recipient.health||recipient.action!=Action::idle||
            recipient.military_service.status!=service::Status::active||
-           recipient.military_service.organization!=asset.organization||
+           !valid_military_service(recipient,w.tick)||
            !portable::valid(recipient)||portable::ration_ready(recipient,w.tick))continue;
+        const auto organization=recipient.military_service.organization;
         // Ordinary survival takes precedence; a missing portion does not
         // justify bypassing the need-relief owner or accepting spoiled food.
         const bool water=!recipient.carried.water;
         if(!water&&(recipient.carried.food||recipient.carried.food_until))continue;
         unsigned office=construction::store_count;
         for(unsigned j=0;j<construction::store_count;++j)
-            if(food_council::at(farms,j).store==asset.organization){office=j;break;}
+            if(food_council::at(farms,j).store==organization){office=j;break;}
         if(office==construction::store_count)continue;
         const auto& council=food_council::at(farms,office);
         // The existing sorted census supplies stable donor order. Preserve
@@ -128,7 +126,7 @@ inline unsigned schedule(const equipment::Stock& stock,World& w,
         for(unsigned pass=0;pass<(allow_travel?2u:1u)&&!assigned;++pass)
         for(const auto& member:residents){
             if(!member.id||member.id==recipient.id||member.id==council.chair||
-               member.affiliation.polity!=asset.organization||
+               member.affiliation.polity!=organization||
                member.affiliation.source!=polity::Source::residence)continue;
             const auto from=live_slot(w,member.id);
             if(from<2||from>=live_capacity)continue;

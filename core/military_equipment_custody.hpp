@@ -32,6 +32,22 @@ inline bool issue(Stock& stock,const World& w,const discovery::State& knowledge,
     a->holder=holder.id;a->assigned=w.tick;
     return true;
 }
+// Shared paid opportunity for automatic local issuance. The same
+// custody owner handles all finished asset classes, and no new duty,
+// training, service term or inventory is created.
+template<class Farms>
+inline bool issue_action(Stock& stock,World& w,const discovery::State& knowledge,
+        const construction::State& sites,const Farms& farms,const housing::State& homes,
+        Citizen& holder,unsigned office,std::uint64_t asset_id,
+        const founder_policy::Sanctuary* eden) noexcept {
+    if(!project_labor::active||!labor::eligible(w,holder,eden))return false;
+    const auto slot=live_slot(w,holder.id);
+    if(slot<2||slot>=live_capacity||project_labor::active->reserved[slot]||
+       project_labor::active->used[slot])return false;
+    if(!issue(stock,w,knowledge,sites,farms,homes,holder,office,asset_id,eden))return false;
+    project_labor::used(w,holder.id);
+    return true;
+}
 // Physical release uses the actual holder's position. An absent or dead
 // person is not silently replaced by an arbitrary custodian. Death salvage
 // requires a separate archive-aware transaction.

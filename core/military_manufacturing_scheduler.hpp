@@ -90,8 +90,8 @@ inline unsigned issue(equipment::Stock& stock,World& w,const discovery::State& k
             auto& person=w.descendants[slot-2];
             if(!labor::eligible(w,person,eden)||person.x>=width||person.y>=height||
                unsigned(person.y)*width+person.x!=a.tile)continue;
-            if(equipment::issue(stock,w,knowledge,sites,farms,homes,person,office,a.id,eden)){
-                project_labor::used(w,person.id);++issued;break;
+            if(equipment::issue_action(stock,w,knowledge,sites,farms,homes,person,office,a.id,eden)){
+                ++issued;break;
             }
         }
     }

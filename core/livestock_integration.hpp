@@ -717,7 +717,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             sites,farms,*residences,manufacturing_policy,sanctuary);
     if(military_stock&&military_policy&&residences&&sanctuary)
         (void)military::manufacturing::issue(*military_stock,w,research,sites,farms,*residences,sanctuary);
-    if(military_stock&&military_stock->count&&residences&&sanctuary)
+    if(military_stock&&military_stock->produced&&residences&&sanctuary)
         (void)military::logistics::schedule(*military_stock,w,research,sites,farms,*residences,sanctuary,true);
     if(campaign_policy&&!military::campaign::reserve_opportunity(campaign_phase,
          *military_stock,w,sites,reserve,farms,campaign_policy,sanctuary,projects))return false;

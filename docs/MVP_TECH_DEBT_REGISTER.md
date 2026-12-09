@@ -503,3 +503,15 @@ and protective_armor remain unimplemented/unqualified with null
 research baselines. Canonical policy and primitive producer remain
 blocked; controlled lab dispatch is not activation. Prior unified
 qualification passed, latest exact-head qualification pending.
+
+D05 equipment lifecycle closure: after actual condition retirement an active
+member can obtain a different existing local unassigned item before new
+recruitment. Both protective and replacement issuance reuse one exclusive
+custody action; no free service credit, new term, or stock creation.
+Logistics now includes actual active members who lack equipment, including
+when all produced stock has retired. Ordinary no-production worlds remain
+a no-op. Controlled regression checks reissue after retirement and shared
+labor exclusivity. D09's separate PR #186 currently handles retained Food
+Storage; missing military discovery rules and production qualification
+remain outstanding. No changes to that branch or invented coefficients.
+Prior unified compile and golden horizon passed; latest CI pending.

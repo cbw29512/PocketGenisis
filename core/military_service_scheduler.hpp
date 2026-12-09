@@ -39,7 +39,7 @@ inline bool valid(const Policy& p) noexcept {
         p.merit.minimum_training&&p.merit.minimum_training<=p.training_target&&
         p.merit.review_interval&&p.merit.baseline>=100&&p.merit.baseline<probability::full;
 }
-struct Report {unsigned exit_reviews{},departures{},training{},duty{},reviews{},offers{},enlisted{},command_reviews{};};
+struct Report {unsigned exit_reviews{},departures{},training{},duty{},reviews{},offers{},enlisted{},command_reviews{},reissued{};};
 // A qualified review may need further paid training beyond the initial
 // target. Ordinary duty is interleaved so review attempts cannot starve
 // experience or continuously consume all available work.
@@ -124,6 +124,28 @@ inline Report advance(equipment::Stock& stock,World& w,const discovery::State& k
     for(unsigned i=0;i<stock.count;++i)
         if(stock.assets[i].kind==equipment::Kind::primitive&&!stock.assets[i].holder){spare=true;break;}
     if(!spare)return result;
+    // Restore an existing member's missing inventory before creating
+    // another permanent service obligation. A retired item is never
+    // revived; this is a different real, unassigned local asset.
+    // Walk actual live members in the existing stable roster order.
+    for(unsigned i=0;i<stock.count;++i){
+        const auto asset=stock.assets[i];
+        if(asset.kind!=equipment::Kind::primitive||asset.holder)continue;
+        unsigned office=0;
+        for(;office<construction::store_count;++office)
+            if(food_council::at(farms,office).store==asset.organization)break;
+        if(office==construction::store_count)continue;
+        for(std::size_t j=0;j<w.descendant_count;++j){
+            auto& person=w.descendants[j];
+            if(person.military_service.status!=service::Status::active||
+               person.military_service.organization!=asset.organization||
+               person.x>=width||person.y>=height||unsigned(person.y)*width+person.x!=asset.tile||
+               equipment::has_kind(stock,person.id,equipment::Kind::primitive))continue;
+            if(equipment::issue_action(stock,w,knowledge,sites,farms,homes,person,office,asset.id,eden)){
+                ++result.reissued;break;
+            }
+        }
+    }
     const auto members=polity::census(w,sites,farms,homes);
     for(unsigned i=0;i<stock.count;++i){
         const auto asset=stock.assets[i];
