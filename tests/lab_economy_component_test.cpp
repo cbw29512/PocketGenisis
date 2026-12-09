@@ -1321,6 +1321,32 @@ static void check_council_jurisdiction(){
             check(next[4].hash==prefix[4].hash&&
                   unchanged.str().find(",record,")==std::string::npos,
                   "resumed archive exports only new records");
+            // Reconstruct the actual segment framing with an empty
+            // prior checkpoint, then replay against the resident owner.
+            check(ew.tick>0,"archive fixture has a completed tick");
+            std::ostringstream framed;
+            framed<<"tick,kind,event,index,hash,payload\n";
+            const history::Prefix empty{};
+            for(unsigned i=0;i<history::kinds;++i)
+                framed<<0<<','<<history::names[i]<<",boundary,0,"<<empty[i].hash<<",\n";
+            framed<<journal.str();
+            std::istringstream input(framed.str());
+            check(history::equal(history::read_segment(input,0,ew.tick,empty),prefix),
+                  "committed military history matches actual checkpoint prefix");
+            auto altered=framed.str();
+            const auto record=altered.find(",member,record,1,");
+            check(record!=std::string::npos,"actual archive member row");
+            const auto digest_end=altered.find(',',record+std::string(",member,record,1,").size());
+            check(digest_end!=std::string::npos&&digest_end+1<altered.size(),
+                  "actual archive member payload");
+            altered[digest_end+1]=altered[digest_end+1]=='0'?'1':'0';
+            rejects([&]{std::istringstream bad(altered);
+                (void)history::read_segment(bad,0,ew.tick,empty);},
+                "changed military archive payload cannot resume");
+            auto wrong_start=empty;wrong_start[4].count=1;
+            rejects([&]{std::istringstream bad(framed.str());
+                (void)history::read_segment(bad,0,ew.tick,wrong_start);},
+                "foreign military archive prefix cannot resume");
             auto forged=prefix;forged[4].hash^=1;
             rejects([&]{(void)history::write(nullptr,f,forged);},
                     "changed archived prefix cannot be silently replaced");

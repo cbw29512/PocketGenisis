@@ -527,3 +527,16 @@ prefix verification against checkpoint, compact cache reconstruction,
 mandate/individual service history and canonical admission are pending.
 Prior replacement batch unified compile/golden horizon passed. Latest
 exact-head CI pending.
+
+D05 military archive resume integration: the host reads the ordered
+committed receipt segments with bounded field parsing and length-framed
+prefix hashes, requires all seven boundary pairs and resolved transaction
+counts, then compares the final prefix with the actual restored checkpoint
+ledgers before orphaning unpublished attempts or modifying a checkpoint.
+New segments are replayed against their starting and ending resident
+prefixes before publication. No deletion or retirement admitted yet:
+the prefix hash is a deterministic integrity check, not cryptographic
+authentication. Safe compaction must preserve live asset provenance,
+latest authority decisions and still-active agreements; it cannot discard
+those owners' dependencies. Previous archive export unified compile and
+golden horizon passed. Latest exact-head CI pending.
