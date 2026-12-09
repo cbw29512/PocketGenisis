@@ -130,3 +130,7 @@ Use historical measurements as provisional calibration inputs, preserving source
 - [Maddison Project Database 2023](https://research.rug.nl/en/datasets/maddison-project-database-2023/): historical population and economic output estimates, 1–2022 CE. Use for broad economic plausibility, not precise ancient military production estimates.
 
 Earlier prehistoric/ancient observations require separate archaeological evidence and explicit uncertainty. Do not project modern industrial statistics backward. The reference list is not an imported dataset or a calibrated coefficient table. D11 owns matched-seed calibration; D05/D09 still own actual asset production and admission wiring. No runtime policy is enabled by this change.
+
+### Shared duty supply and authority connection
+
+The bounded away-from-supply duty adapter checks one existing edible, unexpired carried food portion and one actual sourced carried water portion before admitting a paid duty action. These are readiness holdings, not a new ration inventory or extra need relief. Ordinary survival/care remains the sole consumption owner. The current adapter applies this conservative bound to all duty until a physical local supply and delivery path is qualified; no additional capacity or depletion coefficient is assumed. Existing council succession is atomic and validates the complete exclusive set before publication, but cooperative office alone still does not grant military mandate. Canonical service admission remains fail-closed until actual mandate and operational equipment are wired.

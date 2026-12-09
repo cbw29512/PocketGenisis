@@ -43,6 +43,16 @@ inline bool valid(const Citizen& c) noexcept {
 #endif
            ;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// A duty away from ordinary supply requires actual portable portions.
+// This is readiness, not consumption: shared survival/care still owns
+// all debits and need relief. Do not infer a ration from local knowledge,
+// a promised delivery, a spoiled portion or a second inventory.
+inline bool ration_ready(const Citizen& c,std::uint64_t tick) noexcept {
+    return valid(c)&&c.carried.food&&c.carried.food_until>tick&&c.carried.water&&
+        c.carried.water_source_plus_one;
+}
+#endif
 inline void expire(World& w,Citizen& c) noexcept {
     if(c.carried.food&&w.tick>=c.carried.food_until){
         w.supplies.spoiled_food+=c.carried.food;
