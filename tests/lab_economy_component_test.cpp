@@ -13,6 +13,7 @@
 #include "../core/military_exit_review.hpp"
 #include "../core/military_command.hpp"
 #include "../core/military_logistics.hpp"
+#include "../core/military_service_scheduler.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -657,6 +658,49 @@ static void check_council_jurisdiction(){
                     check(deliver(false)&&!donor.carried.food&&soldier.carried.food==1&&
                           soldier.carried.food_until==expiry&&portable::valid_ledger(sw),
                           "food handoff preserves original expiry");
+                }
+            }
+            {
+                auto scheduled=std::make_unique<integrated::State>(*prototype);
+                auto& lw=scheduled->world;
+                auto& recruit=lw.descendants[4];
+                auto& equipment=scheduled->military_stock;
+                const military::scheduler::Policy config{2,1,1,policy,
+                    {100,100,0},{1,0,1,5000,0}};
+                check(military::scheduler::valid(config),"explicit service schedule");
+                const auto run=[&](const military::scheduler::Policy* p) noexcept {
+                    return military::scheduler::advance(equipment,lw,scheduled->knowledge,
+                        scheduled->sites,scheduled->farms,scheduled->residences,p,&eden);
+                };
+                ++lw.tick;recruit.action=Action::idle;
+                {
+                    project_labor::Scope claims;
+                    check(!run(nullptr).training&&!run(&config).training&&
+                          equipment.assets[0].condition==2&&!recruit.military_service.training,
+                          "absent policy and early cadence cannot spend actual service");
+                }
+                ++lw.tick;
+                {
+                    project_labor::Scope claims;
+                    claims.reserve(lw,recruit.id);
+                    check(!run(&config).training&&equipment.assets[0].condition==2,
+                          "service dispatcher respects existing civilian claims");
+                }
+                {
+                    project_labor::Scope claims;
+                    const auto report=run(&config);
+                    check(report.training==1&&!report.duty&&
+                          recruit.military_service.training==1&&equipment.assets[0].condition==1&&
+                          !run(&config).training,"dispatcher trains exactly once");
+                }
+                lw.tick+=2;recruit.action=Action::idle;
+                {
+                    project_labor::Scope claims;
+                    const auto report=run(&config);
+                    check(report.duty==1&&!report.training&&
+                          recruit.military_service.duty==1&&equipment.count==0&&equipment.retired==1&&
+                          military::equipment::valid_custody(equipment,lw),
+                          "dispatcher uses real duty and retires exhausted equipment");
                 }
             }
             for(unsigned i=0;i<2;++i){

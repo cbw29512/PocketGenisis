@@ -401,3 +401,15 @@ remaining provenance gates are closed. Food transfer history and remote
 travel remain outstanding. Prior exact-head unified compile and golden
 horizon passed; checkpoint and Elecrow qualification are draft-gated.
 Latest exact-head qualification pending.
+
+D05 service dispatcher: existing late economic phase accepts an explicit
+qualification policy for service review intervals, voluntary recruitment,
+training/duty cadence, wear, and merit reviews. Actual active members
+may review departure even without equipment; paid duty reuses the
+service owner and handles physical retirement without skipping the
+next asset. Offers require actual spare local inventory and current
+residence, consent and shared claims. No default probabilities or
+cadence selected. Ordinary survival needs now explicitly gate duty.
+Canonical integrated step does not supply an admitted policy yet;
+nonempty service/stock remains gated. Policy persistence, D09 producer
+qualification and historical receipts still required. Exact-head CI pending.

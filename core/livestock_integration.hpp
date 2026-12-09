@@ -8,6 +8,7 @@
 #include "material_handoff.hpp"
 #include "material_work_claims.hpp"
 #include "military_logistics.hpp"
+#include "military_service_scheduler.hpp"
 #include "spectrum_disaster.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -265,7 +266,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                  ,const event_spectrum::Proposal* disaster_proposal=nullptr
                  ,spectrum_disaster::Batch* disaster_batch=nullptr
-                 ,const military::equipment::Stock* military_stock=nullptr
+                 ,military::equipment::Stock* military_stock=nullptr
+                 ,const military::scheduler::Policy* military_policy=nullptr
 #endif
                  ) noexcept {
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -693,6 +695,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     // owns source provenance. Late hazards have not compacted the roster.
     if(military_stock&&military_stock->count&&residences&&sanctuary)
         (void)military::logistics::schedule(*military_stock,w,research,sites,farms,*residences,sanctuary);
+    if(military_stock&&military_policy&&residences&&sanctuary)
+        (void)military::scheduler::advance(*military_stock,w,research,sites,farms,*residences,
+                                          military_policy,sanctuary);
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     bool fatality=false;

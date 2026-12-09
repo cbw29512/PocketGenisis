@@ -17,6 +17,7 @@ inline bool eligible(const World& w,const Citizen& c,
     return c.id>=3&&c.health&&live_citizen(w,c.id)==&c&&
         valid_diseases(c)&&!is_ill(c)&&
         c.birth_tick<=w.tick&&biological_age_years(c,w.tick)>=18&&c.action==Action::idle&&
+        c.hunger<12&&c.thirst<12&&
         valid_military_service(c,w.tick)&&valid_career_time(c,w.tick)&&
         c.military_service.status==service::Status::active&&
         !c.career_time.retired_since&&portable::ration_ready(c,w.tick)&&
