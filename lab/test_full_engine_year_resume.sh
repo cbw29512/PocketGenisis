@@ -59,6 +59,8 @@ from observatory_pixel_segments import query
 from observatory_live_checkpoint import committed_checkpoint
 from observatory_live_world import live_world
 from observatory_live_map import live_map
+from observatory_live_publication import build_live_snapshot
+from observatory_live_html import render
 from audit_personality_prefix import meta
 
 root = pathlib.Path(sys.argv[1])
@@ -79,6 +81,13 @@ assert len(current["pixels"]) == checkpoint["living_mortals"] + 2
 if meta(root / "run.meta").get("observer_map_evidence_version") == "1":
     assert len(current["terrain"]) == checkpoint["map_width"] * checkpoint["map_height"]
     assert all("rgb565" in pixel and "condition_flags" in pixel for pixel in current["pixels"])
+    snapshot = build_live_snapshot(root, "11111111-1111-4111-8111-111111111111")
+    assert snapshot["manifest"]["tick"] == 86400
+    assert len(snapshot["map"]["pixels"]) == checkpoint["living_mortals"] + 2
+    page = render(snapshot)
+    assert 'viewBox="0 0 800 480"' in page
+    assert "experimental observer" in page
+    assert str(root) not in page
 assert path.read_bytes() == before
 PY
 for file in run.meta event_catalog.csv accounting_gaps.csv final-86400.meta; do

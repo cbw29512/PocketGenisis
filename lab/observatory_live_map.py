@@ -146,8 +146,8 @@ def current_sites(path, counts, checkpoint, people):
     return [sites[key] for key in sorted(sites)]
 
 
-def live_map(root):
-    checkpoint = committed_checkpoint(root)
+def live_map(root, *, checkpoint=None):
+    checkpoint = committed_checkpoint(root) if checkpoint is None else checkpoint
     tick = checkpoint["tick"]
     from audit_personality_prefix import meta
     marker = meta(root / "run.meta").get("observer_map_evidence_version")

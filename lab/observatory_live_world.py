@@ -16,12 +16,12 @@ FIELDS = ("requested_seed", "accepted_seed", "cadence", "year", "living", "peak"
 MAX_U64 = (1 << 64) - 1
 
 
-def live_world(root):
-    checkpoint = committed_checkpoint(root)
+def live_world(root, *, checkpoint=None):
+    checkpoint = committed_checkpoint(root) if checkpoint is None else checkpoint
     through = checkpoint["tick"]
     if not through:
         raise ValueError("No committed positive-tick world statistics yet")
-    info, segments = committed_prefix(root, through, ("years",))
+    info, segments = committed_prefix(root, through, ("years",), terminal_only=True)
     for key in ("accepted_seed", "requested_seed", "profile_identity", "source_revision"):
         if info[key] != checkpoint[key]:
             raise ValueError("Run identity changed during observation")

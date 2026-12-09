@@ -21,10 +21,14 @@ class LivePublicationTest(unittest.TestCase):
                         ticks_per_year="43200")
             (root / "run.meta").write_text(
                 "".join(f"{k}={v}\n" for k, v in info.items()))
-            checkpoint = {**info, "tick": 100}
-            result = dict(checkpoint=checkpoint, metrics={"living": "22", "food": "9007199254740993"},
+            checkpoint = {**info, "tick": 100, "map_width": 100, "map_height": 60}
+            result = dict(checkpoint=checkpoint, metrics={"living": "2", "food": "9007199254740993"},
                           unsupported_death_causes=["warfare_deaths"])
-            with patch("observatory_live_publication.live_world", return_value=result):
+            current = dict(checkpoint=checkpoint, pixels=[{"pixel_id": "1"}, {"pixel_id": "2"}],
+                           buildings=[], terrain=None, terrain_scope=None, status_colors=None)
+            with (patch("observatory_live_publication.committed_checkpoint", return_value=checkpoint),
+                  patch("observatory_live_publication.live_world", return_value=result),
+                  patch("observatory_live_publication.live_map", return_value=current)):
                 self.assertEqual(publish_live(root, WORLD, output), 100)
                 first = output.read_bytes()
                 self.assertEqual(json.loads(first)["summary"]["food"], "9007199254740993")
@@ -33,7 +37,8 @@ class LivePublicationTest(unittest.TestCase):
                 self.assertEqual(first, output.read_bytes())
                 with self.assertRaises(ValueError):
                     publish_live(root, WORLD, root / "world.json")
-                result["metrics"]["living"] = "23"
+                self.assertEqual(len(json.loads(first)["map"]["pixels"]), 2)
+                result["metrics"]["food"] = "9007199254740994"
                 with self.assertRaisesRegex(ValueError, "Conflicting publication"):
                     publish_live(root, WORLD, output)
                 checkpoint["tick"] = 99
@@ -41,6 +46,10 @@ class LivePublicationTest(unittest.TestCase):
                     publish_live(root, WORLD, output)
                 self.assertEqual(first, output.read_bytes())
                 checkpoint["tick"] = 101
+                current["checkpoint"] = {**checkpoint, "tick": 102}
+                with self.assertRaisesRegex(ValueError, "Mixed checkpoint"):
+                    publish_live(root, WORLD, output)
+                current["checkpoint"] = checkpoint
                 self.assertEqual(publish_live(root, WORLD, output), 101)
                 self.assertEqual(json.loads(output.read_bytes())["manifest"]["tick"], 101)
 

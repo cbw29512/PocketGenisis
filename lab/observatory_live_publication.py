@@ -11,6 +11,8 @@ from pathlib import Path
 from uuid import UUID
 
 from observatory_live_world import live_world
+from observatory_live_map import live_map
+from observatory_live_checkpoint import committed_checkpoint
 from observatory_snapshot import publish
 from audit_personality_prefix import meta
 from observatory_evidence import uint
@@ -21,8 +23,14 @@ MAX_U64 = (1 << 64) - 1
 
 def build_live_snapshot(root, world_id):
     world_id = str(UUID(world_id))
-    result = live_world(root)
-    checkpoint = result["checkpoint"]
+    # One pinned checkpoint for every component. Never combine a map
+    # from a later tick with a summary from an earlier tick.
+    checkpoint = committed_checkpoint(root)
+    result = live_world(root, checkpoint=checkpoint)
+    current = live_map(root, checkpoint=checkpoint)
+    if (result["checkpoint"] != checkpoint or current["checkpoint"] != checkpoint
+            or len(current["pixels"]) != int(result["metrics"]["living"])):
+        raise ValueError("Mixed checkpoint publication")
     info = meta(root / "run.meta")
     revision = checkpoint["source_revision"]
     if (not re.fullmatch(r"[0-9a-f]{40}", revision)
@@ -41,19 +49,22 @@ def build_live_snapshot(root, world_id):
                             "mechanic_bits", "cadence")}
     return {
         "manifest": {
-            "schema_version": 2, "world_id": world_id,
+            "schema_version": 3, "world_id": world_id,
             "rules_revision": revision, "tick": tick,
             "ticks_per_year": ticks_per_year,
             "snapshot_id": f"{world_id}:{tick}",
             "published_at_utc": datetime.now(timezone.utc).isoformat(),
             "status": "committed_snapshot", "world_kind": "experimental",
-            "qualified_history_scope": "committed_local_world_summary",
+            "qualified_history_scope": "committed_local_world_and_map",
             "accepted_seed": checkpoint["accepted_seed"],
             "requested_seed": checkpoint["requested_seed"],
             "profile_identity": checkpoint["profile_identity"],
         },
         "summary": summary,
         "unsupported_death_causes": result["unsupported_death_causes"],
+        "map": {k: current[k] for k in ("pixels", "buildings", "terrain", "terrain_scope",
+                                       "status_colors")},
+        "map_dimensions": {"width": checkpoint["map_width"], "height": checkpoint["map_height"]},
     }
 
 
