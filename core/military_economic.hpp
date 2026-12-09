@@ -11,7 +11,7 @@ namespace genesis::military::economy {
 struct Costs {
     std::uint64_t polity{},duty{},condition{},retired{},food_held{},water_held{};
     std::uint64_t deaths{},departures{},wounded{},impaired{},fit{};
-    std::uint64_t inaccessible_food{},inaccessible_water{};
+    std::uint64_t inaccessible_food{},inaccessible_water{},burdened_water_held{};
 };
 struct Report {bool accepted{};Costs a{},b{};};
 inline Report summarize(const strategic::Book& proposals,const deployment::Book& paid,
@@ -29,6 +29,7 @@ inline Report summarize(const strategic::Book& proposals,const deployment::Book&
         cost.duty+=m.duty_after-m.duty_before;
         cost.condition+=m.before-m.after;cost.retired+=!m.after;
         cost.food_held+=m.food;cost.water_held+=m.water;
+        if(m.water_burden)cost.burdened_water_held+=m.water;
         switch(row.effect){
         case consequences::Effect::fit:++cost.fit;break;
         case consequences::Effect::wounded:++cost.wounded;break;
@@ -69,7 +70,14 @@ inline bool reconciles_current(const World& w,const deployment::Book& paid,
                person->military_service.duty!=m.duty_after||
                person->military_service.last_action!=w.tick||
                person->military_service.organization!=m.organization||
-               person->carried.food!=m.food||person->carried.water!=m.water)return false;
+               person->carried.food!=m.food||person->carried.water!=m.water||
+               person->carried.food_until!=m.food_until||
+               person->carried.water_source_plus_one!=m.water_source_plus_one||
+               person->carried.water_source_burden!=m.water_burden||
+               unsigned(person->y)*width+person->x!=m.tile||!valid_diseases(*person)||is_ill(*person))return false;
+            for(unsigned k=0;k<disease_count;++k)
+                if(person->diseases[k].immunity!=m.immunity[k]||
+                   person->diseases[k].resistance!=m.resistance[k])return false;
             if(applied){
                 const auto& row=effects.rows[d.offset+j];
                 if(row.actor!=m.actor)return false;

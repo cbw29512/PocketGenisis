@@ -184,6 +184,10 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(m.actor);io.field(m.organization);io.field(m.asset);io.field(m.before);
         io.field(m.after);io.field(m.grade);io.field(m.food);io.field(m.water);
         io.field(m.duty_before);io.field(m.duty_after);
+        io.field(m.food_until);io.field(m.water_burden);
+        io.field(m.water_source_plus_one);io.field(m.tile);
+        for(auto& n:m.immunity)io.field(n);
+        for(auto& n:m.resistance)io.field(n);
     }
     auto& effects=s.war_effects;
     std::size_t effect_records=effects.records.size(),effect_rows=effects.rows.size();

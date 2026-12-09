@@ -6,14 +6,16 @@
 #include "project_labor.hpp"
 #include "founder_policy.hpp"
 #include "portable_supplies.hpp"
+#include "disease.hpp"
 
 namespace genesis::military::labor {
 // Reuse the actual late project claim; never create another paid clock.
 // This adapter does not enlist, manufacture, supply, or promote anyone.
-inline constexpr unsigned version=3;
+inline constexpr unsigned version=4;
 inline bool eligible(const World& w,const Citizen& c,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     return c.id>=3&&c.health&&live_citizen(w,c.id)==&c&&
+        valid_diseases(c)&&!is_ill(c)&&
         c.birth_tick<=w.tick&&biological_age_years(c,w.tick)>=18&&c.action==Action::idle&&
         valid_military_service(c,w.tick)&&valid_career_time(c,w.tick)&&
         c.military_service.status==service::Status::active&&

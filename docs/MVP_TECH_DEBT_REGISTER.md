@@ -315,3 +315,17 @@ The economy codec and controlled fixtures cover this provenance.
 Fixed the missing Citizen codec include reported by impairment CI.
 Longitudinal archive-aware validation, measured logistics, production
 activation and scheduling remain open. Exact-head qualification pending.
+
+D05 disease connection: shared military labor eligibility now refuses
+actual illness or invalid disease state; command and deployment retain
+the same gate. Deployment receipts persist actual food expiry, source
+tile and burden of the carried water portion, physical location, and
+existing immunity/resistance. Economic reconciliation verifies those
+fields against living or archived participants at the event boundary,
+and counts burdened holdings separately from consumption. A controlled
+service fixture drinks a real collected portion through ordinary care
+and the existing environmental disease pulse, with no new infection
+roll or military-only disease. No artificial contact or exposure from
+an abstract strategic contest. Actual geographic deployment, field
+supply delivery, and automatic scheduling remain open. Exact-head
+qualification pending.

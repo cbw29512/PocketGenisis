@@ -471,9 +471,13 @@ static void check_council_jurisdiction(){
                   "no consent draw without actual ration readiness");
         }
         auto pollution=std::make_unique<genesis::pollution::Ledger>();
+        // Controlled existing waste deposit; collecting the actual portion
+        // preserves its provenance but does not cause an infection yet.
+        genesis::pollution::deposit_reserved(*pollution,tile,1);
         {
             pollution_exposure::Scope scope{pw,*pollution,nullptr};
-            check(portable::gather(pw,person),"real recruitment water ration");
+            check(portable::gather(pw,person)&&person.carried.water_source_burden==1&&
+                  !person.pending_water.tick&&!is_ill(person),"real recruitment water ration");
         }
         ++pw.tick;person.action=Action::idle;
         {
@@ -739,6 +743,70 @@ static void check_council_jurisdiction(){
         const auto& d=f.deployments.records.front();
         const auto& m=f.deployments.members.front();
         const auto dice=effects::draw(ew.seed,d.decision,m.actor);
+        {
+            auto exposed=std::make_unique<integrated::State>(f);
+            auto& dw=exposed->world;
+            const auto slot=live_slot(dw,m.actor);
+            check(slot>=2&&slot<live_capacity&&m.water_burden==1&&
+                  m.water_source_plus_one==dw.descendants[slot-2].carried.water_source_plus_one,
+                  "deployment retains actual water source");
+            auto& soldier=dw.descendants[slot-2];
+            auto forged_supply=exposed->deployments;
+            ++forged_supply.members.front().water_burden;
+            check(!military::economy::reconciles_current(dw,forged_supply,exposed->war_effects),
+                  "invented carried pollution burden rejected");
+            // Ordinary disease pulses occur every sixty ticks. Move only
+            // the controlled fixture clock to just before its next pulse.
+            dw.tick+=59-dw.tick%60;
+            soldier.action=Action::idle;soldier.thirst=12;
+            auto waste=std::make_unique<genesis::pollution::Ledger>();
+            const auto used=dw.supplies.consumed_water;
+#ifdef PG_LAB_DISEASE_EVIDENCE
+            struct ExposureCapture {
+                DiseaseRollSink prior{disease_roll_sink};
+                void* context{disease_roll_sink_context};
+                unsigned count{};DiseaseRollEvidence row{};
+                static void record(void* self,const DiseaseRollEvidence& e) noexcept {
+                    if(e.kind==DiseaseRollKind::pollution_exposure){
+                        auto& x=*static_cast<ExposureCapture*>(self);++x.count;x.row=e;
+                    }
+                }
+                ExposureCapture(){disease_roll_sink=record;disease_roll_sink_context=this;}
+                ~ExposureCapture(){disease_roll_sink=prior;disease_roll_sink_context=context;}
+            } captured;
+#endif
+            {
+                pollution_exposure::Scope scope{dw,*waste,&eden};
+                check(consume_with_reserve(dw,soldier,soldier,true,NoReserveFood{})&&
+                      soldier.action==Action::drink&&!soldier.carried.water&&
+                      dw.supplies.consumed_water==used+1&&
+                      soldier.pending_water.tick==dw.tick+1&&
+                      soldier.pending_water.burden==m.water_burden,
+                      "ordinary care consumes real ration and admits its existing source");
+                ++dw.tick;DiseaseFatalities fatalities{};
+                check(advance_diseases(dw,true,&fatalities,&eden)&&
+                      !soldier.pending_water.tick&&!fatalities.any()&&portable::valid_ledger(dw),
+                      "ordinary disease owner consumes the single exposure window");
+            }
+#ifdef PG_LAB_DISEASE_EVIDENCE
+            check(captured.count==1&&captured.row.id==soldier.id&&
+                  captured.row.drink.burden==m.water_burden&&
+                  captured.row.drink.tile+1==m.water_source_plus_one&&
+                  captured.row.resistance==m.resistance[0]&&
+                  (!captured.row.success||soldier.diseases[0].illness==disease_rules[0].duration),
+                  "actual ration follows one existing environmental disease draw");
+#endif
+            // Direct labor adapter cannot bypass the disease gate even
+            // when an otherwise qualified actor has a real full ration.
+            auto illness=std::make_unique<integrated::State>(f);
+            auto& iw=illness->world;auto& patient=iw.descendants[slot-2];
+            ++iw.tick;patient.action=Action::idle;
+            check(military::labor::eligible(iw,patient,&eden),"healthy supplied service is eligible");
+            patient.diseases[0].illness=1;
+            check(!military::labor::eligible(iw,patient,&eden)&&
+                  !military::command::ready(iw,patient,eden),
+                  "actual illness blocks military labor and readiness");
+        }
         effects::Policy policy{static_cast<std::uint16_t>(std::min(999u,dice.first+1)),
                                500,0,{}};
         if(dice.first<999){
@@ -810,6 +878,7 @@ static void check_council_jurisdiction(){
             f.war_effects,ew.seed,ew.tick,ew.next_citizen_id,0);
         check(costs.accepted&&costs.a.duty==1&&costs.a.condition==1&&
               costs.a.food_held==m.food&&costs.a.water_held==m.water&&
+              costs.a.burdened_water_held==1&&
               costs.a.deaths==(dice.first<999?1u:0u)&&
               costs.a.inaccessible_food==(dice.first<999?m.food:0u)&&
               costs.a.inaccessible_water==(dice.first<999?m.water:0u)&&

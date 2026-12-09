@@ -12,7 +12,7 @@ using Counts=std::array<unsigned,service::grade_count>;
 inline bool ready(const World& w,const Citizen& c,
         const founder_policy::Sanctuary& eden) noexcept {
     return c.health&&c.x<width&&c.y<height&&land_walkable(w,c.x,c.y)&&
-        !founder_policy::contains(eden,c.x,c.y)&&!is_ill(c)&&
+        !founder_policy::contains(eden,c.x,c.y)&&valid_diseases(c)&&!is_ill(c)&&
         valid_military_service(c,w.tick)&&
         c.military_service.status==service::Status::active&&
         c.military_service.training&&c.military_service.last_training>=c.military_service.enlisted&&
