@@ -30,11 +30,17 @@ inline void write_spectrum_catalog(std::ostream& out,bool active_policy=false) {
          "summer_evaporation_percent,livestock_births_percent,effect_policy_version\n";
     for(unsigned face=1;face<=1000;++face) {
         const auto m=event_spectrum::modifier(face);
+        bool mapped=m.effect!=E::reserved;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // These actual owners do not expose continuous rates. Their
+        // catalog admission is distinct from a confirmed event outcome.
+        mapped=mapped||face==1||face==4||face==5||face==8;
+#endif
         out<<event_spectrum::title_catalog_version<<','<<face<<',';
         spectrum_csv_text(out,event_spectrum::title(face));
         out<<','<<spectrum_band_name(event_spectrum::band(face))<<",1000,"
-           <<(m.effect==E::reserved?"reserved":m.effect==E::neutral?"neutral":"mapped_candidate")
-           <<','<<(active_policy&&m.effect!=E::reserved?1:0)<<','<<m.duration_years<<','<<m.rates.food<<','<<m.rates.water<<','
+           <<(!mapped?"reserved":m.effect==E::neutral?"neutral":"mapped_candidate")
+           <<','<<(active_policy&&mapped?1:0)<<','<<m.duration_years<<','<<m.rates.food<<','<<m.rates.water<<','
            <<m.rates.wood<<','<<m.rates.fish_births<<','<<m.rates.wild_births<<','
            <<m.rates.disease_exposure<<','<<m.rates.winter_forage<<','
            <<m.rates.summer_evaporation<<','<<m.rates.livestock_births<<','<<event_spectrum::rules_version<<'\n';

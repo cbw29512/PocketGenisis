@@ -30,6 +30,14 @@ def validate_frame(windows, tick, stores, councils, width):
             raise ValueError("Active council inside civilization collapse footprint")
 
 
+def validate_trade(windows, tick, stores, source, destination, width):
+    for store in (source, destination):
+        if store not in stores:
+            raise ValueError("Collapse trade lacks completed store")
+        if blocked(windows, tick, stores[store], width):
+            raise ValueError("Trade during civilization collapse")
+
+
 def segment(folder, prefix, start, end, seed, width, height, ticks, stores, councils):
     try:
         from audit_spectrum_prefix import proposal, bounded
@@ -48,15 +56,25 @@ def segment(folder, prefix, start, end, seed, width, height, ticks, stores, coun
 
         def council_events():
             for row in rows(folder / f"{prefix}.food-council.csv",
-                            ("tick", "event", "council_slot", "chair_id", "store_id")):
+                            ("tick", "event", "council_slot", "chair_id", "store_id",
+                             "last_work_tick", "last_work_store_id")):
                 yield uint(row["tick"], "council tick"), 1, row
+
+        def trade_events():
+            # No extra pass on ordinary years. Existing farm work receipts
+            # are authoritative; no hypothetical trade is counted.
+            if windows:
+                for row in rows(folder / f"{prefix}.farm-work.csv",
+                                ("tick", "barter_units", "trade_source_polity", "trade_destination_polity")):
+                    if uint(row["barter_units"], "barter units") and uint(row["trade_source_polity"], "source"):
+                        yield uint(row["tick"], "trade tick"), 2, row
 
         checkpoints = {start, end}
         for first, last, _, _ in windows:
             checkpoints.update(t for t in (first, last) if start <= t <= end)
-        markers = ((t, 2, None) for t in sorted(checkpoints))
+        markers = ((t, 3, None) for t in sorted(checkpoints))
         checks = 0
-        for tick, group in groupby(merge(building_events(), council_events(), markers,
+        for tick, group in groupby(merge(building_events(), council_events(), trade_events(), markers,
                               key=lambda item: (item[0], item[1])), key=lambda item: item[0]):
             if not start <= tick <= end:
                 raise ValueError("Collapse audit outside segment")
@@ -71,6 +89,13 @@ def segment(folder, prefix, start, end, seed, width, height, ticks, stores, coun
                     slot = uint(row["council_slot"], "council slot", 3)
                     councils[slot] = (uint(row["chair_id"], "chair"),
                                       uint(row["store_id"], "store"))
+                    if windows and uint(row["last_work_tick"], "coordinated tick") == tick and tick:
+                        store = uint(row["last_work_store_id"], "coordinated store")
+                        if store not in stores or blocked(windows, tick, stores[store], width):
+                            raise ValueError("Coordinated work during civilization collapse")
+                elif kind == 2:
+                    validate_trade(windows, tick, stores, uint(row["trade_source_polity"], "source"),
+                                   uint(row["trade_destination_polity"], "destination"), width)
             if set(councils) != set(range(4)):
                 raise ValueError("Incomplete council registry in collapse audit")
             validate_frame(windows, tick, stores, councils, width)

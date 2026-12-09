@@ -207,7 +207,10 @@ inline bool active_compact(const World& w,const discovery::State& knowledge,
     const auto actual=jurisdictions(w,knowledge,sites,farms,sanctuary);
     return first.chair&&second.chair&&matches(first,actual[a])&&matches(second,actual[b])&&
         first.store==pair.first&&second.store==pair.second&&
-        first.chair==pair.first_chair&&second.chair==pair.second_chair;
+        first.chair==pair.first_chair&&second.chair==pair.second_chair&&
+        // A returning chair starts a new term. Old receipts remain
+        // historical, but only an actual new exchange can renew consent.
+        pair.last_tick>=first.since&&pair.last_tick>=second.since;
 }
 // Existing work admission still owns availability, actual paid inputs,
 // one action, movement, and final task choice. Council only prioritizes

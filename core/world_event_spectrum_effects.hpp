@@ -13,7 +13,7 @@ enum class Effect : std::uint8_t {
     rain_recharge_down, fish_recruitment_down
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     ,volcanic_production_down, disrupted_seasons, famine_supply_down, ecological_recruitment_down,
-    catastrophic_show, drought_growth_down, civilization_disruption
+    catastrophic_show, drought_growth_down, civilization_disruption, forest_recovery_down
 #endif
 };
 struct Modifier {
@@ -42,6 +42,8 @@ constexpr Effect effect_for_face(unsigned face) noexcept {
         // Dust-cloud years reuse the legacy drought rate pair, not an
         // invented direct crop loss or an atmospheric dust simulation.
         if((face-11)%15==8)return Effect::drought_growth_down;
+        // Partial forest-fire consequence through actual wood renewal.
+        if((face-11)%15==7)return Effect::forest_recovery_down;
 #endif
         // Explicit catalog slot mapping, not a parser of English titles.
         constexpr Effect slots[]{
@@ -102,6 +104,7 @@ constexpr Modifier modifier(unsigned face) noexcept {
     // one-year window. Do not invent stock or mortality changes.
     case Effect::civilization_disruption:break;
     case Effect::drought_growth_down:m.rates.food=95;m.rates.water=95;break;
+    case Effect::forest_recovery_down:m.rates.wood=95;break;
     case Effect::volcanic_production_down:
         m.rates.food=95;m.rates.wood=95;m.rates.winter_forage=95;break;
     case Effect::disrupted_seasons:

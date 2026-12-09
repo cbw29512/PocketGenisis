@@ -186,6 +186,15 @@ static void check_council_jurisdiction(){
           farms.council.chair==7&&second.chair==6&&farms.council.formed==formed+1&&
           farms.market.relations[food_barter::pair_index(0,1)].exchanges==trade_count,
           "ordinary staffed-workplace authority reforms after expiry, history conserved");
+    check(!food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
+          "expired trade consent cannot reactivate under new terms");
+    // Restore actual two-chair trade conditions with a prior accepted
+    // receipt from the very same people, but an earlier term.
+    auto& prior=farms.market.relations[food_barter::pair_index(0,1)];
+    prior.first_chair=7;
+    farms.market.last_authority.source_chair=7;
+    check(!food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
+          "identical chair IDs cannot revive a pre-collapse compact");
     for(unsigned level=1;level<=10;++level){
         auto local=event_spectrum::classify(10,10,level);local.year=21;local.tick=p.tick;
         const auto center=spectrum_impact::center(w.seed,21);
@@ -757,7 +766,7 @@ static void check_conditional_accident_magnitude(){
 }
 static void check_catastrophic_rate_owners(){
     namespace s=event_spectrum;
-    static_assert(s::rules_version==8&&s::conditional_faces==10);
+    static_assert(s::rules_version==9&&s::conditional_faces==10);
     unsigned count=0;
     for(unsigned face=1;face<=1000;++face){
         const bool special=face<=100||face>=901;
@@ -799,7 +808,7 @@ static void check_catastrophic_rate_owners(){
               s::classify(face,10,11).band==s::Band::invalid,
               "ineligible or invalid severity die refused");
     }
-    for(const unsigned face:{2u,6u,7u,9u,12u,19u,34u,49u,64u,79u,94u,901u,990u,993u,997u}){
+    for(const unsigned face:{2u,6u,7u,9u,12u,18u,19u,33u,34u,48u,49u,63u,64u,78u,79u,93u,94u,901u,990u,993u,997u}){
         std::uint64_t seed=1;
         for(;seed<2000000;++seed){
             const auto p=s::schedule(seed,1);
