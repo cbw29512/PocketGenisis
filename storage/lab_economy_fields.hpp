@@ -151,13 +151,20 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     }
     auto& decisions=s.strategic_decisions;
     io.field(decisions.decisions);
-    for(auto& d:decisions.latest){
+    auto decision_fields=[&](auto& d){
         io.field(d.tick);io.field(d.id);io.field(d.initiator);io.field(d.defender);
         io.field(d.chair);io.field(d.term);io.field(d.serial);io.field(d.faces);io.field(d.roll);
         auto force=[&](auto& f){
             io.field(f.ready);io.field(f.condition);io.field(f.protection);io.field(f.food);io.field(f.water);
         };
         force(d.attacking);force(d.defending);
+    };
+    for(auto& d:decisions.latest)decision_fields(d);
+    std::size_t history_size=decisions.history.size();
+    io.count(history_size,military::strategic::history_limit);
+    if constexpr(std::is_same_v<IO,Reader>)decisions.history.resize(history_size);
+    for(auto& entry:decisions.history){
+        io.field(entry.pair);decision_fields(entry.decision);
     }
 #endif
     selection_fields(io,s);

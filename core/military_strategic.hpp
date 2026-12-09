@@ -4,9 +4,10 @@
 #endif
 #include "military_command.hpp"
 #include "military_contest.hpp"
+#include <vector>
 
 namespace genesis::military::strategic {
-inline constexpr unsigned version=1;
+inline constexpr unsigned version=2;
 inline constexpr std::uint64_t domain=UINT64_C(0x5354524154444543);
 inline constexpr unsigned offices=construction::store_count;
 struct Force {
@@ -25,14 +26,19 @@ struct Decision {
     std::uint16_t faces{},roll{};
     Force attacking{},defending{};
 };
-// Directional office-pair slots prevent repeated decisions in the same
-// government term. This is a bounded current decision ledger, not the
-// required append-only history of actual wars.
+// Directional office-pair slots are a derived cache of append-only
+// proposal history. Allocate only when an actual decision occurs.
+// A full ledger refuses another proposal, never overwrites evidence.
+inline constexpr std::size_t history_limit=history_capacity;
+struct Entry {std::uint32_t pair{};Decision decision{};};
 struct Book {
     std::uint64_t decisions{};
     std::array<Decision,offices*offices> latest{};
+    std::vector<Entry> history{};
 };
-inline constexpr std::size_t wire_limit=8+offices*offices*(7*8+2*2+2*(4+4*8));
+inline constexpr std::size_t decision_bytes=7*8+2*2+2*(4+4*8);
+inline constexpr std::size_t wire_limit=8+offices*offices*decision_bytes+
+    2+history_limit*(4+decision_bytes);
 inline unsigned draw(std::uint64_t seed,const Decision& d) noexcept {
     Rng root{seed^domain};Rng a{root.next()^d.initiator};
     Rng b{a.next()^d.defender};Rng c{b.next()^d.chair};
@@ -45,27 +51,39 @@ inline bool approved(const Decision& d) noexcept {
 inline bool empty(const Force& f) noexcept {
     return !f.ready&&!f.condition&&!f.protection&&!f.food&&!f.water;
 }
+inline bool same(const Force& a,const Force& b) noexcept {
+    return a.ready==b.ready&&a.condition==b.condition&&a.protection==b.protection&&
+        a.food==b.food&&a.water==b.water;
+}
+inline bool same(const Decision& a,const Decision& b) noexcept {
+    return a.tick==b.tick&&a.id==b.id&&a.initiator==b.initiator&&a.defender==b.defender&&
+        a.chair==b.chair&&a.term==b.term&&a.serial==b.serial&&a.faces==b.faces&&
+        a.roll==b.roll&&same(a.attacking,b.attacking)&&same(a.defending,b.defending);
+}
+inline bool repeat(const Decision& prior,const Decision& d) noexcept {
+    return prior.id&&(prior.tick>=d.tick||
+        (prior.initiator==d.initiator&&prior.defender==d.defender&&prior.serial==d.serial));
+}
 inline bool valid(const Book& book,std::uint64_t seed,std::uint64_t tick,
         std::uint64_t next_id) noexcept {
-    unsigned used=0;
-    std::uint64_t newest=0;
-    for(unsigned i=0;i<book.latest.size();++i){
-        const auto& d=book.latest[i];
-        if(!d.id){
-            if(d.tick||d.initiator||d.defender||d.chair||d.term||d.serial||
-               d.faces||d.roll||!empty(d.attacking)||!empty(d.defending))return false;
-            continue;
-        }
-        if(i/offices==i%offices||!d.tick||d.tick>tick||d.id>book.decisions||
+    if(book.history.size()>history_limit||book.history.size()!=book.decisions)return false;
+    std::array<Decision,offices*offices> reconstructed{};
+    std::uint64_t previous_tick=0;
+    for(std::size_t n=0;n<book.history.size();++n){
+        const auto& e=book.history[n];const auto& d=e.decision;
+        if(e.pair>=reconstructed.size()||e.pair/offices==e.pair%offices||
+           d.id!=n+1||!d.tick||d.tick<previous_tick||d.tick>tick||
            !d.initiator||!d.defender||d.initiator==d.defender||
            d.initiator>d.term||d.defender>d.tick||d.term>d.tick||
            d.chair<3||d.chair>=next_id||!d.serial||
            !d.faces||d.faces>=probability::faces||d.roll!=draw(seed,d)||
-           !d.attacking.ready||!valid(d.attacking)||!valid(d.defending))return false;
-        for(unsigned j=0;j<i;++j)if(book.latest[j].id==d.id)return false;
-        ++used;newest=std::max(newest,d.id);
+           !d.attacking.ready||!valid(d.attacking)||!valid(d.defending)||
+           repeat(reconstructed[e.pair],d))return false;
+        reconstructed[e.pair]=d;previous_tick=d.tick;
     }
-    return used<=book.decisions&&newest==book.decisions;
+    for(unsigned i=0;i<reconstructed.size();++i)
+        if(!same(reconstructed[i],book.latest[i]))return false;
+    return true;
 }
 // Aggregate from the one real asset owner. Only the same actual eligible
 // participant contributes readiness or protection; no civilian headcount.
@@ -102,7 +120,7 @@ inline bool decide(Book& book,const equipment::Stock& stock,const World& w,
         const founder_policy::Sanctuary* eden) noexcept {
     if(!eden||!founder_policy::valid(*eden)||source>=offices||target>=offices||
        source==target||baseline<10||baseline>=probability::full||
-       !valid(book,w.seed,w.tick,w.next_citizen_id)||book.decisions==UINT64_MAX||
+       !valid(book,w.seed,w.tick,w.next_citizen_id)||book.history.size()>=history_limit||
        !equipment::valid_custody(stock,w))return false;
     const auto& a=food_council::at(farms,source);
     const auto& b=food_council::at(farms,target);
@@ -123,6 +141,9 @@ inline bool decide(Book& book,const equipment::Stock& stock,const World& w,
         snapshot(stock,w,a.store,*eden),snapshot(stock,w,b.store,*eden)};
     if(!d.attacking.ready||!valid(d.attacking)||!valid(d.defending))return false;
     d.roll=static_cast<std::uint16_t>(draw(w.seed,d));
+    // Allocation failure is a refused transaction, not missing history.
+    try{book.history.push_back({source*offices+target,d});}
+    catch(...){return false;}
     prior=d;++book.decisions;return true;
 }
 // Candidate contest only: count-based strength is an explicit controlled

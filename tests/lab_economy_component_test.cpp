@@ -596,9 +596,24 @@ static void check_council_jurisdiction(){
                         check(!st::decide(ledger,cs,cw,command->knowledge,command->sites,
                               command->farms,command->residences,1,1,5000,0,&eden),
                               "same polity cannot admit strategic decision");
+                        check(!st::decide(ledger,cs,cw,command->knowledge,command->sites,
+                              command->farms,command->residences,1,0,5000,0,&eden)&&
+                              !ledger.decisions,"actual trade compact prevents strategic proposal");
+                        // End the target's old term using its actual staffed
+                        // jurisdiction, not a fabricated deletion of trade.
+                        const auto target_manager=command->farms.roles[0].manager;
+                        ++cw.tick;command->farms.roles[0].manager=0;
+                        check(food_council::reconcile(cw,command->knowledge,command->sites,
+                              command->farms,&eden),"actual target vacancy");
+                        ++cw.tick;command->farms.roles[0].manager=target_manager;
+                        check(food_council::reconcile(cw,command->knowledge,command->sites,
+                              command->farms,&eden)&&
+                              !food_council::active_compact(cw,command->knowledge,command->sites,
+                                command->farms,1,0,&eden),"old compact does not survive a new chair term");
                         check(st::decide(ledger,cs,cw,command->knowledge,command->sites,
                               command->farms,command->residences,1,0,5000,0,&eden)&&
-                              ledger.decisions==1&&st::valid(ledger,cw.seed,cw.tick,cw.next_citizen_id),
+                              ledger.decisions==1&&ledger.history.size()==1&&
+                              st::valid(ledger,cw.seed,cw.tick,cw.next_citizen_id),
                               "authorized decision snapshots both real polities");
                         const auto& decision=ledger.latest[st::offices];
                         check(decision.attacking.ready==2&&!decision.defending.ready&&
@@ -621,6 +636,10 @@ static void check_council_jurisdiction(){
                         forged.roll=(forged.roll+1)%1000;
                         check(!st::valid(decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id),
                               "forged strategic decision roll rejected");
+                        forged=decision;
+                        decision_saved->strategic_decisions.history.clear();
+                        check(!st::valid(decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id),
+                              "missing append-only proposal history rejected");
                         ++cw.tick;command->farms.roles[1].manager=0;
                         check(food_council::reconcile(cw,command->knowledge,command->sites,
                               command->farms,&eden)&&cmd::reconcile(cs,cw,command->knowledge,command->sites,

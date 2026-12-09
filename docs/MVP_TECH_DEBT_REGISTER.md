@@ -253,3 +253,14 @@ The count-only contest preview is controlled, not calibrated strength or
 applied war; escalation evidence, actual strength policy, casualties,
 economic effects and append-only historical participation remain open.
 Canonical strategic admission stays closed. Exact-head qualification pending.
+
+D05 strategic evidence repair: CI correctly refused the controlled war
+proposal while a real reciprocal compact was active. The fixture now
+asserts that refusal, then uses a real target council vacancy and new
+term before proposing. Strategic decisions persist in an append-only
+bounded history with validated sequential IDs, pair and term replay,
+and a reconstructed latest-decision cache. Allocation/capacity failure
+refuses the transaction rather than dropping evidence. The economy codec
+round-trips history and rejects missing or conflicting entries. This is
+proposal history, not applied war or casualty history; long-run archive
+rotation and consequence integration remain open. Exact-head qualification pending.
