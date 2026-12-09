@@ -280,7 +280,7 @@ static void check_council_jurisdiction(){
     w.tiles[tile].stone=2;
     check(material_tools::craft(stock.tools,tile,w.tiles[tile].stone)&&
           hides::valid(stock,w.tick),"valid existing material and implement fixture");
-    auto* maker=discovery::holder_at(state->knowledge,applicant.id);
+    auto* maker=discovery::insert_holder(state->knowledge,applicant.id);
     check(maker!=nullptr,"actual worker holder");
     military::production::Receipt receipt{};
     {
