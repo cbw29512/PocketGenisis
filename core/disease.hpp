@@ -9,6 +9,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "pollution_exposure.hpp"
 #include "disease_magnitude.hpp"
+#include "annual_disease.hpp"
 #endif
 #ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
 #include "water_treatment.hpp"
@@ -22,7 +23,11 @@
 
 namespace genesis {
 // Stable diagnostic categories; no additional simulation draws.
-enum class DiseaseRollKind { introduction_gate, introduction_exposure, contact_exposure, recovery_immunity, pollution_exposure };
+enum class DiseaseRollKind { introduction_gate, introduction_exposure, contact_exposure, recovery_immunity, pollution_exposure
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,annual_exposure
+#endif
+};
 #ifdef PG_LAB_DISEASE_EVIDENCE
 // Lab-only observer: no saved state, new RNG, or decisions. The consumer
 // must not throw, allocate or modify the world inside the disease phase.
@@ -162,7 +167,11 @@ inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
 // Only the authoritative disease damage transaction may mark a fatality.
 using DiseaseFatalities = std::bitset<descendant_capacity>;
 inline bool advance_diseases(World& w,bool protect_watchers=false,
-                             DiseaseFatalities* fatalities=nullptr) noexcept {
+                             DiseaseFatalities* fatalities=nullptr
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                             ,const founder_policy::Sanctuary* sanctuary=nullptr
+#endif
+                             ) noexcept {
     if(fatalities) fatalities->reset();
     if(w.tick%60) return true;
     const auto n=w.descendant_count+2;
@@ -310,6 +319,40 @@ inline bool advance_diseases(World& w,bool protect_watchers=false,
         }
     }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // After ordinary contact/recovery: no second onset for an already
+    // infected Pixel. A show-only proposal never enters this owner.
+    const auto outbreak=annual_disease::due(w.seed,w.tick);
+    if(annual_disease::admitted(outbreak)){
+        const auto k=annual_disease::strain(outbreak);
+        const auto eligible=[&](const Citizen& c) noexcept {
+            return c.id>=3&&c.health&&!c.diseases[k].illness&&!c.diseases[k].immunity&&
+                !founder_policy::protected_citizen(c,w.tick,protect_watchers)&&
+                !(sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y));
+        };
+        std::uint64_t selected=0,best=0;
+        if(unsigned(outbreak.severity)==1){
+            // One seeded susceptible candidate at minimum magnitude,
+            // not an automatic infection or artificial immunity grant.
+            for(std::size_t i=0;i<w.descendant_count;++i){
+                const auto& c=w.descendants[i];if(!eligible(c))continue;
+                const auto rank=annual_disease::rank(w.seed,outbreak.year,c.id);
+                if(!selected||rank<best){selected=c.id;best=rank;}
+            }
+        }
+        for(std::size_t i=0;i<w.descendant_count;++i){
+            auto& c=w.descendants[i];if(!eligible(c))continue;
+            if(unsigned(outbreak.severity)==1&&c.id!=selected)continue;
+            auto& state=c.diseases[k];
+            if(observed_disease_roll(w,exposure_risk(1,state.resistance),
+                  DiseaseRollKind::annual_exposure,k,c.id,annual_disease::modifier(outbreak),
+                  0,{},state.resistance)){
+                state.illness=static_cast<std::uint16_t>(disease_rules[k].duration);
+#ifdef PG_LAB_DISEASE_EVIDENCE
+                observe_disease(w,c,k,DiseaseEventKind::introduction);
+#endif
+            }
+        }
+    }
     pollution_exposure::finish(w);
 #endif
     return true;

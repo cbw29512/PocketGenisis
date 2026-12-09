@@ -523,6 +523,55 @@ static void check_expanded_asteroid_stock(){
               state->events==1&&state->food_lost==lost,"no repeat or stale visible receipt");
     }
 }
+static void check_annual_disease_owner(){
+    namespace s=event_spectrum;
+    for(unsigned face:{4u,5u}){
+        for(unsigned gate=1;gate<10;++gate)
+            check(!annual_disease::admitted(s::classify(face,gate)),
+                  "show-only disease is never admitted");
+        for(unsigned level=1;level<=10;++level){
+            const auto p=s::classify(face,10,level);
+            check(annual_disease::admitted(p)&&annual_disease::strain(p)==face-4&&
+                  annual_disease::modifier(p)==level*10,
+                  "each activated severity reaches existing strain owner");
+        }
+        auto w=std::make_unique<World>();initialize(*w,42);
+        s::Proposal p{};
+        for(std::uint64_t seed=1;seed<2000000;++seed){
+            p=s::schedule(seed,1);
+            if(p.face==face&&unsigned(p.severity)>=2){w->seed=seed;break;}
+        }
+        check(p.face==face&&unsigned(p.severity)>=2,"actual annual disease seed");
+        w->tick=(p.tick+59)/60*60;w->descendant_count=4;w->next_citizen_id=7;
+        const founder_policy::Sanctuary eden{0,0,1,1};
+        for(unsigned i=0;i<4;++i){
+            auto& c=w->descendants[i];c.id=3+i;c.birth_tick=1;c.health=100;
+            c.parent1=3;c.parent2=4;c.x=i==0?0:10+i;c.y=i==0?0:10;
+            c.diseases[face-4].resistance=0;
+        }
+        w->descendants[1].diseases[face-4].immunity=2;
+        // Choose a deterministic disease stream with an actual first
+        // successful exposure; retain normal gate behavior on this pulse.
+        if(w->tick%3600){
+            for(std::uint64_t seed=1;seed<10000;++seed){
+                Rng rng{seed};std::uint32_t raw{};rng.bounded(10000,raw);
+                if(raw<2000*unsigned(p.severity)/10){
+                    w->streams[disease_events].state=seed;break;
+                }
+            }
+        }
+        check(annual_disease::due(w->seed,w->tick).tick==p.tick&&
+              !annual_disease::admitted(annual_disease::due(w->seed,w->tick+60)),
+              "one scheduled introduction pulse only");
+        check(advance_diseases(*w,true,nullptr,&eden)&&
+              !w->descendants[0].diseases[face-4].illness&&
+              !w->descendants[1].diseases[face-4].illness,
+              "Eden and existing immunity excluded from annual exposure");
+        if(w->tick%3600)
+            check(w->descendants[2].diseases[face-4].illness==disease_rules[face-4].duration,
+                  "actual annual exposure creates ordinary illness episode");
+    }
+}
 static void check_disease_magnitude(){
     using namespace disease_magnitude;
     for(const auto& rule:disease_rules){
@@ -661,7 +710,7 @@ static void check_conditional_accident_magnitude(){
 }
 static void check_catastrophic_rate_owners(){
     namespace s=event_spectrum;
-    static_assert(s::rules_version==5&&s::conditional_faces==10);
+    static_assert(s::rules_version==6&&s::conditional_faces==10);
     unsigned count=0;
     for(unsigned face=1;face<=1000;++face){
         const bool special=face<=100||face>=901;
@@ -1008,6 +1057,7 @@ int main(){
         check_spectrum_stock_impact();
         check_expanded_asteroid_stock();
         check_asteroid_environment();
+        check_annual_disease_owner();
         check_disease_magnitude();
         check_conditional_conflict_magnitude();
         check_conditional_predator_magnitude();

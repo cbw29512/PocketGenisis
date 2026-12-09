@@ -19,7 +19,11 @@ class DiseaseEvidence {
     bool overflow_{};
     std::ofstream out_;
     // At most one citizen roll per strain and two environmental rolls per pulse.
-    static constexpr std::size_t roll_capacity=disease_count*(descendant_capacity+4);
+    static constexpr std::size_t roll_capacity=disease_count*(descendant_capacity+4)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        +descendant_capacity // Annual exposure can follow an ordinary draw.
+#endif
+        ;
     std::array<DiseaseRollEvidence,roll_capacity> rolls_{};
     std::size_t roll_count_{};
     std::ofstream roll_out_;
@@ -45,6 +49,9 @@ class DiseaseEvidence {
         case DiseaseRollKind::contact_exposure:return "contact_exposure";
         case DiseaseRollKind::recovery_immunity:return "recovery_immunity";
         case DiseaseRollKind::pollution_exposure:return "pollution_exposure";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        case DiseaseRollKind::annual_exposure:return "annual_exposure";
+#endif
         }
         throw std::runtime_error("unknown disease roll");
     }
@@ -151,6 +158,11 @@ public:
                    r.prevention_faces!=r.drink.prevention)
                     throw std::runtime_error("invalid polluted drink evidence");
                 roll_out_<<','<<r.drink.tile<<','<<r.drink.burden<<','<<r.drink.before<<','<<r.drink.after<<','<<r.resistance<<','<<r.drink.source_tick;
+            }else if(r.kind==DiseaseRollKind::annual_exposure){
+                if(r.skip!=DiseaseSkipReason::none||r.id<3||r.resistance>100||r.prevention_faces)
+                    throw std::runtime_error("invalid annual disease exposure");
+                // Only resistance belongs to this non-water exposure.
+                roll_out_<<",,,,,"<<r.resistance<<',';
             }else roll_out_<<",,,,,,";
 #endif
             roll_out_<<'\n';

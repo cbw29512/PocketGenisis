@@ -3,6 +3,7 @@
 #include "../core/exceptional_fall.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/spectrum_disaster.hpp"
+#include "../core/annual_disease.hpp"
 #endif
 #include <stdexcept>
 #include <limits>
@@ -31,6 +32,7 @@ inline const char* spectrum_event_status(event_spectrum::Effect effect) noexcept
 inline const char* spectrum_proposal_status(const event_spectrum::Proposal& p,
         bool evaluated=true) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(annual_disease::admitted(p))return evaluated?"mapped_disease":"scheduled_disease";
     if(spectrum_disaster::admitted(p))return evaluated?"mapped_disaster":"scheduled_disaster";
     if(spectrum_impact::admitted(p))return evaluated?"mapped_stock":"scheduled_stock";
 #endif

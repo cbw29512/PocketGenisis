@@ -100,7 +100,7 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
         row.world_event_enabled=m.effect!=E::reserved;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         if(m.effect==E::catastrophic_show)row.world_event_enabled=false;
-        if(spectrum_disaster::admitted(proposal)||spectrum_impact::admitted(proposal))
+        if(annual_disease::admitted(proposal)||spectrum_disaster::admitted(proposal)||spectrum_impact::admitted(proposal))
             row.world_event_enabled=true;
 #endif
 #else
