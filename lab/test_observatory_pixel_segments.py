@@ -3,10 +3,12 @@ import csv
 import tempfile
 import unittest
 import zlib
+import struct
 from pathlib import Path
 
 from observatory_pixel_segments import query
 from audit_personality_prefix import meta
+from observatory_live_checkpoint import BASE, HISTORY, MAGIC, live_pixel
 
 
 class SegmentedPixelTest(unittest.TestCase):
@@ -161,6 +163,46 @@ class SegmentedPixelTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
                     query(self.root, 200, 3, table)
 
+    def test_individual_identity_rejects_invalid_names_and_parents(self):
+        header = ("tick", "event", "pixel_id", "birth_tick", "death_cause",
+                  "name_v1", "parent1", "parent2")
+        for name, parents, message in (
+                ("Wrong name #4", (1, 2), "Invalid Pixel identity"),
+                ("Pixel #3", (0, 2), "Invalid mortal parent identity"),
+                ("Pixel #3", (3, 2), "Invalid mortal parent identity"),
+                ("Pixel #3", (4, 2), "Invalid mortal parent identity"),
+                ("Pixel #3", ("-1", 2), "Invalid integer")):
+            with self.subTest(name=name, parents=parents):
+                self.write(self.first / "seed-1.pixels.csv", header,
+                           [(5, "birth", 3, 5, 0, name, *parents)])
+                with self.assertRaisesRegex(ValueError, message):
+                    query(self.root, 200, 3)
+
+    def test_genesis_identity_matches_actual_creation_contract(self):
+        self.hazard_profile("genesis_policy_version", "1")
+        header = ("tick", "event", "pixel_id", "birth_tick", "death_cause",
+                  "name_v1", "parent1", "parent2", "genesis_generation_id",
+                  "initial_age_years")
+        for generation, age, parents, event in (
+                (4, 18, (1, 2), "creation"),
+                (1, 18, (1, 2), "creation"),
+                ("-1", 18, (1, 2), "creation"),
+                (3, 0, (1, 2), "creation"),
+                (3, 18, (1, 1), "creation"),
+                (0, 0, (1, 2), "birth")):
+            with self.subTest(generation=generation, age=age, parents=parents, event=event):
+                self.write(self.first / "seed-1.pixels.csv", header,
+                           [(0, event, 3, 0, 0, "Pixel #3", *parents, generation, age)])
+                with self.assertRaises(ValueError):
+                    query(self.root, 200, 3)
+        self.write(self.first / "seed-1.pixels.csv", header,
+                   [(0, "creation", 3, 0, 0, "Pixel #3", 1, 2, 3, 18)])
+        self.write(self.second / "seed-1.pixels.csv", header,
+                   [(200, "sample", 3, 0, 0, "Pixel #3", 1, 2, 3, 18)])
+        result = query(self.root, 200, 3)
+        self.assertEqual(result["origin_event"], "creation")
+        self.assertEqual(result["identity"]["genesis_generation_id"], "3")
+
     def test_invalid_history(self):
         with self.assertRaises(LookupError):
             query(self.root, 200, 99)
@@ -243,6 +285,67 @@ class SegmentedPixelTest(unittest.TestCase):
                                  if not k.startswith("file_")})
         with self.assertRaisesRegex(ValueError, "manifest"):
             query(self.root, 200, 3)
+
+    def test_live_checkpoint_pins_committed_prefix_and_rejects_corruption(self):
+        # Wire fixture only. The real writer is exercised by the resume script.
+        data = meta(self.root / "run.meta")
+        data.update(schema="1", map_width="100", map_height="60",
+                    active_capacity="4096", history_capacity="8192")
+        self.metadata(self.root / "run.meta", data)
+        folder = self.root / "checkpoint"
+        folder.mkdir()
+        path = folder / "full-world.pglf"
+        base = BASE.pack(MAGIC, 5, 2, 100, 60, 4096, 8192, 8,
+                         42, 200, 43200, 123)
+        history = HISTORY.pack(1, 0, 0, 4, 0, 1)
+        wire = base + history + bytes(88) + struct.pack("<8I", *([1] * 8)) + bytes(8)
+        path.write_bytes(wire + struct.pack("<I", zlib.crc32(wire)))
+        self.segment(200, 300)
+        result = live_pixel(self.root, 3)
+        self.assertEqual(result["checkpoint_tick"], 200)
+        self.assertEqual(result["death_tick"], 170)
+        self.assertEqual(result["checkpoint_envelope"]["scope"],
+                         "published_archive_envelope_crc_not_semantic_restore")
+        damaged = bytearray(path.read_bytes())
+        damaged[-5] ^= 1
+        path.write_bytes(damaged)
+        with self.assertRaisesRegex(ValueError, "CRC"):
+            live_pixel(self.root, 3)
+        foreign = BASE.pack(MAGIC, 5, 2, 100, 60, 4096, 8192, 8,
+                            43, 200, 43200, 123) + wire[BASE.size:]
+        path.write_bytes(foreign + struct.pack("<I", zlib.crc32(foreign)))
+        with self.assertRaisesRegex(ValueError, "identity"):
+            live_pixel(self.root, 3)
+
+    def test_full_receipt_gate_rejects_missing_or_modified_producers(self):
+        from observatory_segment_prefix import committed_prefix, UNIFIED_FULL_REQUIRED
+
+        self.hazard_profile("food_stock_evidence_version", "2")
+        self.hazard_profile("parenthood_policy_version", "1")
+        tables = UNIFIED_FULL_REQUIRED | {"personality-events"}
+        for folder in (self.first, self.second):
+            for table in sorted(tables):
+                path = folder / f"seed-1.{table}.csv"
+                if not path.exists():
+                    self.write(path, ("tick", "actor_id"), [])
+        _, segments = committed_prefix(self.root, 200, verify_all=True)
+        self.assertEqual(len(segments), 2)
+        # A same-length edit in an aggregate not requested by Pixel lookup
+        # is nevertheless rejected by the complete qualification gate.
+        path = self.first / "seed-1.food-stocks.csv"
+        path.write_bytes(path.read_bytes().replace(b"actor_id", b"other_id"))
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            committed_prefix(self.root, 200, verify_all=True)
+        self.write(path, ("tick", "actor_id"), [])
+        # Even a rewritten manifest cannot hide a required producer.
+        path.unlink()
+        self.write(self.first / "seed-1.research.csv", ("tick",), [])
+        with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+            committed_prefix(self.root, 200, verify_all=True)
+        self.write(path, ("tick", "actor_id"), [])
+        (self.first / "unlisted.csv").write_text("tick\n")
+        with self.assertRaisesRegex(ValueError, "unlisted"):
+            committed_prefix(self.root, 200, verify_all=True)
 
     def test_uncommitted_future_excluded(self):
         self.segment(200, 300)

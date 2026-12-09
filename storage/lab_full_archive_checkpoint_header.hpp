@@ -108,7 +108,7 @@ template<class Index> inline bool valid(const Snapshot& snapshot,const Index& in
     })&&genesis_receipt_matches(*snapshot.state,chronology);
 }
 inline Header inspect(const Bytes& bytes) {
-    if(bytes.size()<169+8*(death_cause_count-6)||bytes.size()>lab_full_checkpoint::limit)
+    if(bytes.size()<lab_full_checkpoint::archive_envelope_bytes||bytes.size()>lab_full_checkpoint::limit)
         throw std::runtime_error("invalid full archive checkpoint size");
     const auto end=bytes.size()-4;
     Reader tail{bytes,end,bytes.size()};std::uint32_t checksum{};tail.field(checksum);
@@ -130,11 +130,10 @@ inline Header inspect(const Bytes& bytes) {
        !header.context.cadence||!valid_history(h))
         throw std::runtime_error("unsupported full archive checkpoint profile");
     std::size_t total=0;
-    for(auto& length:header.lengths) {
-        in.field(length);
-        if(length>lab_full_checkpoint::limit-total)
-            throw std::runtime_error("full archive component length overflow");
-        total+=length;
+    for(std::size_t i=0;i<header.lengths.size();++i) {
+        in.field(header.lengths[i]);
+        lab_full_checkpoint::require_component_length(i,header.lengths[i]);
+        total=lab_full_checkpoint::add_payload(total,header.lengths[i]);
     }
     if(total!=end-in.pos)throw std::runtime_error("full archive component lengths mismatch");
     header.payload_offset=in.pos;

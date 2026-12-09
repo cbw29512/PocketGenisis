@@ -24,17 +24,29 @@ UNIFIED_REQUIRED = frozenset((
     "polity-membership", "animal-harvests", "material-work", "material-handoffs",
     "material-tools", "manure-work", "manure-drops", "cordage-work", "clothing-work",
 ))
+# Full qualification covers the other mandatory runner tables as well.
+# Keep individual queries selective; full audits must not omit aggregates.
+UNIFIED_FULL_REQUIRED = UNIFIED_REQUIRED | frozenset((
+    "world-events", "falls", "impact-stock", "impact-shelters", "forage",
+    "disaster", "enclosure-stocks", "food-stocks", "building-counts",
+    "services", "materials", "material-locations", "material-tool-stocks",
+    "cordage", "years", "research",
+))
 # These producers are separately opt-in outside the unified host profile.
 PROFILE_REQUIRED = {
     "polity-membership": "polity_membership_version",
     "food-council": "food_council_version",
     "water-treatment": "water_treatment_version",
     "recovery": "recovery_runtime_version",
+    "conflicts": "conflict_runtime_version",
+    "conflict-pulses": "conflict_runtime_version",
+    "personality-events": "parenthood_policy_version",
+    "genesis-events": "genesis_policy_version",
 }
 
 
 def verify_selected_files(folder, data, names, required=()):
-    """Check the runner's manifest only for files consumed by the query."""
+    """Check selected files, or the complete declared directory if names is None."""
     try:
         count = int(data["file_count"])
         if not 1 <= count <= 64:
@@ -51,6 +63,18 @@ def verify_selected_files(folder, data, names, required=()):
             declared[name] = (size, crc)
     except (KeyError, ValueError) as exc:
         raise ValueError("Missing or invalid segment file manifest") from exc
+    if names is None:
+        # Match the writer's complete directory contract, including non-CSV
+        # evidence. A self-consistent reduced manifest cannot hide a producer.
+        actual = set()
+        for item in folder.iterdir():
+            if item.is_symlink() or not item.is_file():
+                raise ValueError("Non-regular committed evidence file")
+            if item.name != "segment.meta":
+                actual.add(item.name)
+        if actual != set(declared):
+            raise ValueError("Missing or unlisted committed evidence file")
+        names = sorted(set(declared) | set(required))
     for name in names:
         path = folder / name
         if path.is_symlink():
@@ -75,14 +99,14 @@ def verify_selected_files(folder, data, names, required=()):
             raise ValueError("Selected evidence file checksum or length mismatch")
 
 
-def committed_prefix(root, through, evidence=()):
+def committed_prefix(root, through, evidence=(), *, verify_all=False):
     if through <= 0:
         raise ValueError("A positive verified checkpoint tick is required")
     info = meta(root / "run.meta")
     segments = []
     for path in (root / "segments").glob("*.segment"):
         manifest = path / "segment.meta"
-        if evidence and (path.is_symlink() or manifest.is_symlink()):
+        if (evidence or verify_all) and (path.is_symlink() or manifest.is_symlink()):
             raise ValueError("Non-regular segment evidence metadata")
         data = meta(manifest)
         start, end = int(data["start_tick"]), int(data["end_tick"])
@@ -92,18 +116,24 @@ def committed_prefix(root, through, evidence=()):
                 or data["status"] not in ("year", "complete", "capacity_stop", "archive_boundary")
                 or any(data[key] != info[key] for key in PROVENANCE)):
             raise ValueError("Foreign or invalid committed segment")
-        if evidence:
+        if evidence or verify_all:
             prefix = f"seed-{info['requested_seed']}"
             if not re.fullmatch(r"seed-[0-9]+", prefix):
                 raise ValueError("Invalid requested seed in evidence metadata")
             # The writer adds this policy marker only to the unified MVP profile.
             active = active_hazard_causes(info)
-            required = {f"{prefix}.{table}.csv" for table in evidence
-                        if (table in UNIFIED_REQUIRED and "food_stock_evidence_version" in info)
+            selected = ((UNIFIED_FULL_REQUIRED | set(PROFILE_REQUIRED) | set(HAZARD_TABLES))
+                        if verify_all else evidence)
+            required = {f"{prefix}.{table}.csv" for table in selected
+                        if (table in (UNIFIED_FULL_REQUIRED if verify_all else UNIFIED_REQUIRED)
+                            and "food_stock_evidence_version" in info)
                         or PROFILE_REQUIRED.get(table) in info
                         or HAZARD_TABLES.get(table) in active}
-            verify_selected_files(path, data, (f"{prefix}.{table}.csv" for table in evidence),
-                                  required)
+            if verify_all:
+                verify_selected_files(path, data, None, required)
+            else:
+                verify_selected_files(path, data, (f"{prefix}.{table}.csv" for table in evidence),
+                                      required)
         segments.append((start, end, path))
     previous = 0
     for start, end, _ in sorted(segments):

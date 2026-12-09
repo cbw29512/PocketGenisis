@@ -49,6 +49,23 @@ resumed="$scratch/resumed/seed-47"
 direct="$scratch/direct/seed-47"
 cmp "$resumed/checkpoint/full-world.pglf" "$direct/checkpoint/full-world.pglf"
 cmp "$resumed/checkpoint/full-world.previous.pglf" "$direct/checkpoint/full-world.previous.pglf"
+# Read the actual published checkpoint, not a tick supplied by the test.
+# Compare live and explicitly pinned reads, and ensure observation is read-only.
+PYTHONPATH="$(dirname "$0")" python3 - "$resumed" <<'PY'
+import pathlib
+import sys
+from observatory_live_checkpoint import live_pixel
+from observatory_pixel_segments import query
+
+root = pathlib.Path(sys.argv[1])
+path = root / "checkpoint" / "full-world.pglf"
+before = path.read_bytes()
+observed = live_pixel(root, 1)
+assert observed["checkpoint_tick"] == 86400
+observed.pop("checkpoint_envelope")
+assert observed == query(root, 86400, 1)
+assert path.read_bytes() == before
+PY
 for file in run.meta event_catalog.csv accounting_gaps.csv final-86400.meta; do
     cmp "$resumed/$file" "$direct/$file"
 done
