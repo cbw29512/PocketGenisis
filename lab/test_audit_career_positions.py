@@ -2,9 +2,11 @@
 import csv
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from audit_career_positions import audit
+from audit_personality_prefix import meta
 
 
 class CareerPositionAuditTest(unittest.TestCase):
@@ -37,6 +39,17 @@ class CareerPositionAuditTest(unittest.TestCase):
             writer = csv.writer(stream)
             writer.writerow(fields)
             writer.writerows(records)
+        folder = self.folders[index]
+        manifest = folder / "segment.meta"
+        data = {key: value for key, value in meta(manifest).items()
+                if not key.startswith("file_")}
+        files = sorted(folder.glob("*.csv"))
+        data["file_count"] = len(files)
+        for i, file in enumerate(files):
+            payload = file.read_bytes()
+            data.update({f"file_{i}_name": file.name, f"file_{i}_bytes": len(payload),
+                         f"file_{i}_crc32": zlib.crc32(payload)})
+        self.meta(manifest, data)
 
     def events(self, index, records):
         self.write(index, "career-positions",
@@ -46,7 +59,8 @@ class CareerPositionAuditTest(unittest.TestCase):
     def snapshot(self, index, records):
         self.write(index, "building-samples",
                    ("tick", "building_local_id", "manager_id", "manager_since",
-                    "manager_assignments", "manager_vacancies"), records)
+                    "manager_assignments", "manager_vacancies", "site_slot"),
+                   [(*row, 0) for row in records])
 
     def test_replay_and_boundary(self):
         result = audit(self.root, 200)
@@ -69,7 +83,18 @@ class CareerPositionAuditTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "authoritative worker history"):
             audit(self.root, 200)
 
+    def test_changed_receipt_is_rejected_before_semantic_replay(self):
+        path = self.folders[0] / "seed-1.career-positions.csv"
+        path.write_bytes(path.read_bytes().replace(b",10,0,1,", b",10,9,1,"))
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            audit(self.root, 200)
+
+    def test_position_site_matches_persisted_building(self):
+        self.events(0, [(40, 3, 10, 9, 1, "appointed", 40, 1, 0)])
+        with self.assertRaisesRegex(ValueError, "site slot"):
+            audit(self.root, 200)
+
     def test_missing_file(self):
         (self.folders[1] / "seed-1.career-positions.csv").unlink()
-        with self.assertRaises(OSError):
+        with self.assertRaisesRegex(ValueError, "missing"):
             audit(self.root, 200)
