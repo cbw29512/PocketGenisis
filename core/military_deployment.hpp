@@ -46,7 +46,7 @@ inline bool valid(const Book& book,const strategic::Book& decisions,
             const auto& m=book.members[offset+i];
             if(m.actor<=previous||m.actor<3||m.actor>=next_id||!m.asset||!m.before||
                m.after!=(m.before>r.policy.wear?m.before-r.policy.wear:0)||
-               m.grade>=service::grade_count||!m.food||m.food>carried_food_capacity||
+               m.grade>=service::grade_count||!m.food||m.food>3||
                m.water!=1||(m.organization!=d.initiator&&m.organization!=d.defender)||
                !add_strength(m.organization==d.initiator?a:b,m,r.policy))return false;
             for(unsigned j=0;j<i;++j)if(book.members[offset+j].asset==m.asset)return false;

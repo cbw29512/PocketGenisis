@@ -279,3 +279,15 @@ war casualties, maiming, political changes or additional ration relief.
 Coefficients, additional capability inputs, archival rotation and actual
 war consequences remain open; canonical activation is closed.
 Exact-head qualification pending.
+
+D05 consequence batch: controlled paid deployments now admit actual
+participant effects with explicit noncertain side policies and existing
+D1000/D10 recovery severity convention. Shared injury, archive,
+demobilization/desertion and equipment owners apply effects to the same
+Pixel IDs. Staged event-local copies avoid mutating live state on
+preflight failure; existing injury evidence is buffered and a failed
+publication faults the runtime. Outcome rows persist and replay; duplicate
+application is refused. No historical loss or damage calibration selected.
+Automatic scheduling, permanent impairment semantics, economic/political
+effects and long-run archive rotation remain open. Canonical admission
+remains closed. Exact-head qualification pending.

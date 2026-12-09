@@ -82,6 +82,7 @@ static void check_equipment_stock(){
     // below, rather than rely on this deliberately partial fixture.
 }
 static void check_council_jurisdiction(){
+    std::unique_ptr<integrated::State> effect_fixture;
     auto state=std::make_unique<integrated::State>();
     auto& w=state->world;auto& sites=state->sites;auto& farms=state->farms;
     w.tick=20*ticks_per_year;w.descendant_count=5;w.next_citizen_id=8;
@@ -647,6 +648,7 @@ static void check_council_jurisdiction(){
                                   !dep::commit(deployed,ledger,cs,cw,command->knowledge,command->sites,
                                   command->farms,command->residences,1,0,policy,&eden),
                                   "real deployment pays service and condition once; excludes reserved member");
+                            effect_fixture=std::make_unique<integrated::State>(*command);
                         }
                         storage::Writer decision_out;c::fields(decision_out,*command);
                         auto decision_saved=std::make_unique<c::Snapshot>();
@@ -729,6 +731,38 @@ static void check_council_jurisdiction(){
                   prototype->farms,prototype->residences,person,1,1,true,1,&eden),
                   "missing equipment stops further duty");
         }
+    }
+    if(effect_fixture){
+        namespace effects=military::consequences;
+        auto& f=*effect_fixture;auto& ew=f.world;
+        const auto& d=f.deployments.records.front();
+        const auto& m=f.deployments.members.front();
+        const auto dice=effects::draw(ew.seed,d.decision,m.actor);
+        effects::Policy policy{static_cast<std::uint16_t>(std::min(999u,dice.first+1)),
+                               500,0,{}};
+        policy.damage.fill(100); // controlled archive test, not game balance
+        const auto living=ew.descendant_count,dead=ew.archive_count;
+        check(effects::apply(f.war_effects,f.deployments,f.strategic_decisions,ew,
+                  f.military_stock,f.wounds,policy,&eden)&&
+              effects::valid(f.war_effects,f.deployments,ew.seed)&&
+              !effects::apply(f.war_effects,f.deployments,f.strategic_decisions,ew,
+                  f.military_stock,f.wounds,policy,&eden),
+              "one actual consequence application for paid deployment");
+        if(dice.first<999){
+            check(ew.descendant_count==living-1&&ew.archive_count==dead+1&&
+                  ew.archive[dead].cause==DeathCause::warfare&&
+                  ew.archive[dead].citizen.id==m.actor&&
+                  ew.archive[dead].citizen.military_service.status==military::service::Status::deceased&&
+                  military::equipment::valid_custody(f.military_stock,ew),
+                  "actual warfare archive and equipment ownership reconciled");
+        }else check(ew.descendant_count==living,"fit outcome preserves population");
+        storage::Writer out;c::fields(out,f);
+        auto saved=std::make_unique<c::Snapshot>();
+        storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);
+        check(in.pos==out.bytes.size()&&effects::valid(saved->war_effects,saved->deployments,ew.seed),
+              "actual consequence records round-trip");
+        saved->war_effects.rows.front().roll=(saved->war_effects.rows.front().roll+1)%1000;
+        check(!effects::valid(saved->war_effects,saved->deployments,ew.seed),"forged consequence rejected");
     }
     const auto retained_first=farms.council;
     auto& first_leader=w.descendants[0];

@@ -33,6 +33,7 @@ struct Snapshot {
     military::equipment::Stock military_stock{};
     military::strategic::Book strategic_decisions{};
     military::deployment::Book deployments{};
+    military::consequences::Book war_effects{};
 #endif
     irrigation::State water{};
     livestock::State animals{};
@@ -182,6 +183,21 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& m:deployment.members){
         io.field(m.actor);io.field(m.organization);io.field(m.asset);io.field(m.before);
         io.field(m.after);io.field(m.grade);io.field(m.food);io.field(m.water);
+    }
+    auto& effects=s.war_effects;
+    std::size_t effect_records=effects.records.size(),effect_rows=effects.rows.size();
+    io.count(effect_records,military::deployment::limit);
+    io.count(effect_rows,military::deployment::limit);
+    if constexpr(std::is_same_v<IO,Reader>){
+        effects.records.resize(effect_records);effects.rows.resize(effect_rows);
+    }
+    for(auto& e:effects.records){
+        io.field(e.decision);io.field(e.policy.winning_harm);io.field(e.policy.losing_harm);
+        io.field(e.policy.departure);for(auto& n:e.policy.damage)io.field(n);
+    }
+    for(auto& row:effects.rows){
+        io.field(row.actor);io.field(row.roll);io.field(row.raw);
+        io.field(row.before);io.field(row.after);io.field(row.effect);
     }
 #endif
     selection_fields(io,s);
