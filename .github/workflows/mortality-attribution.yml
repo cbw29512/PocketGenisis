@@ -2,6 +2,9 @@ name: Mortality attribution
 on:
   pull_request:
     paths:
+      # Integrated MVP debt repairs require the complete merge gate.
+      - 'docs/MVP_TECH_DEBT_REGISTER.md'
+      - 'docs/MVP_TECH_DEBT_COMPLETED.md'
       - 'core/**'
       - 'tests/mortality_attribution_test.cpp'
       - 'tests/wildlife_fatality_owner_test.cpp'

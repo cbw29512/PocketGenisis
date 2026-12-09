@@ -1,5 +1,6 @@
 #pragma once
 #include "population.hpp"
+#include "potable_water_access.hpp"
 #include "land_movement.hpp"
 #include "founder_policy.hpp"
 #include "survival_priority.hpp"
@@ -58,19 +59,6 @@ inline void satisfy_need(Citizen& recipient,bool water) noexcept {
     recipient.action=water?Action::drink:Action::eat;
 }
 // Authoritative consumption, shared by independent survival and dependent care.
-inline bool drinkable_water_location([[maybe_unused]] const World& w,int x,int y) noexcept {
-    if(x<0||x>=width||y<0||y>=height)return false;
-#ifdef PG_PHYSICAL_SURFACE_PROBE
-    if(w.surface_rules) {
-        if(w.surface_rules!=physical_surface_rules_id)return false;
-        const auto& tile=w.tiles[static_cast<std::size_t>(y)*width+static_cast<std::size_t>(x)];
-        // A Pixel must stand on land. Raw river/lake and ocean tiles are
-        // not drinking locations; surface water needs a qualified potable path.
-        return tile.surface==Surface::land&&tile.water_body_id==0;
-    }
-#endif
-    return true;
-}
 inline bool consume_resource(World& w,Citizen& recipient,int x,int y,bool water) noexcept {
     if(x<0||x>=width||y<0||y>=height||(water&&!drinkable_water_location(w,x,y)))return false;
     auto& stock=resource_stock(w,x,y,water);

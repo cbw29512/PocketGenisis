@@ -4,6 +4,9 @@ on:
   pull_request:
     branches: [lab/full-engine]
     paths:
+      # Integrated MVP debt repairs require the complete merge gate.
+      - 'docs/MVP_TECH_DEBT_REGISTER.md'
+      - 'docs/MVP_TECH_DEBT_COMPLETED.md'
       - 'benchmarks/elecrow/**'
       - 'core/**'
       - 'tools/**'

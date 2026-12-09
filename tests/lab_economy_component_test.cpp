@@ -1,5 +1,8 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_economy_component.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "../core/military_labor.hpp"
+#endif
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -41,6 +44,15 @@ static void check_council_jurisdiction(){
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
           farms.council.chair==3&&farms.council.store==1&&farms.council.fields==1,
           "authority limited to actual nearby staffed field");
+    const auto retained=farms.council;
+    check(!food_council::transition(farms.council,{retained.chair,retained.store,0},w.tick)&&
+          farms.council.fields==retained.fields&&farms.council.chair==retained.chair&&
+          farms.council.formed==retained.formed&&farms.council.ended==retained.ended,
+          "invalid same-chair transition is atomic");
+    check(!food_council::transition(farms.council,{2,retained.store,retained.fields},w.tick)&&
+          farms.council.chair==retained.chair&&farms.council.since==retained.since&&
+          farms.council.formed==retained.formed&&farms.council.ended==retained.ended,
+          "invalid successor leaves original authority unchanged");
     check(!food_council::record(farms.council,w.tick,5,1,agriculture::Task::harvest),
           "remote field not governed");
     check(food_council::record(farms.council,w.tick,4,0,agriculture::Task::harvest)&&
@@ -60,6 +72,11 @@ static void check_council_jurisdiction(){
     second.fields=3;
     check(!food_council::valid_all(farms,w.tick),"overlapping field authority rejected");
     second.fields=2;
+    std::array<food_council::State,construction::store_count> invalid{};
+    for(unsigned i=0;i<invalid.size();++i)invalid[i]=food_council::at(farms,i);
+    invalid[1].chair=invalid[0].chair;
+    check(!food_council::valid_authorities(w.tick,[&](unsigned i) noexcept -> const food_council::State& {
+        return invalid[i];}),"staged duplicate offices rejected");
     const auto bilateral=food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr);
     check(bilateral.source==1&&bilateral.destination==7&&bilateral.source_chair==3&&
           bilateral.destination_chair==6&&
@@ -180,6 +197,79 @@ static void check_polluted_drink_exposure(){
               "shared fictional water strain exposure without stock mutation");
     }
     check(!pollution_exposure::present(*w),"transient exposure cannot leak across ticks");
+}
+static void check_military_labor(){
+    auto w=std::make_unique<World>();
+    w->tick=20*ticks_per_year;w->descendant_count=1;w->next_citizen_id=4;
+    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;
+    // Controlled service candidate only. Canonical admission stays closed.
+    check(military::service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
+        []() noexcept{return true;}),"service candidate fixture");
+    check(!military::service::runtime_admitted(c.military_service),"unqualified enlistment rejected");
+    unsigned debits=0;
+    const auto actual=[&]() noexcept{++debits;return true;};
+    {
+        project_labor::Scope scope;
+        check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits,
+              "duty without actual rations rejected");
+    }
+    // Collect both portions through the actual existing supply owner.
+    auto waste=std::make_unique<pollution::Ledger>();
+    auto& source=w->tiles[width+1];source.surface=Surface::land;
+    w->surface_rules=physical_surface_rules_id;
+    source.food=40;source.water=40;c.hunger=6;c.thirst=0;
+    check(!founder_policy::may_work(c,w->tick),"active service cannot staff a civilian workplace");
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};
+        source.surface=Surface::ocean;source.water_body_id=1;
+        check(!portable::gather(*w,c,false)&&source.water==40&&!c.carried.water,
+              "ocean stock cannot become a potable ration");
+        source.surface=Surface::river;
+        check(!portable::gather(*w,c,false)&&source.water==40&&!c.carried.water,
+              "unqualified raw surface water cannot become a potable ration");
+        source.surface=Surface::land;source.water_body_id=0;
+    }
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};
+        check(portable::gather(*w,c)&&c.carried.water==1&&source.water==39,
+              "actual water ration debit");
+    }
+    ++w->tick;c.action=Action::idle;
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};
+        check(portable::gather(*w,c)&&c.carried.food==1&&source.food==39,
+              "actual food ration debit");
+    }
+    ++w->tick;c.action=Action::idle;
+    check(portable::valid_ledger(*w)&&portable::ration_ready(c,w->tick)&&
+          !portable::ration_ready(c,c.carried.food_until),
+          "conserved ration readiness and expiry");
+    check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits,
+          "service outside action ownership rejected");
+    {
+        project_labor::Scope scope;
+        check(project_labor::blocked(*w,c.id),"active service excludes civilian projects");
+        scope.reserve(*w,c.id);
+        check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits,
+              "reserved action cannot be spent on duty");
+    }
+    {
+        project_labor::Scope scope;
+        check(!career::registry::admit_paid_task(career::registry::Role::farmer,c,w->tick,actual),
+              "active service excludes paid civilian work");
+        check(!military::labor::credit(*w,c,true,nullptr,[]() noexcept{return false;}),
+              "failed duty does not credit time");
+        check(military::labor::credit(*w,c,true,nullptr,actual)&&debits==1&&
+              c.military_service.training==1&&valid_military_service(c,w->tick),
+              "actual service spends one shared action");
+        check(c.carried.food==1&&c.carried.water==1&&portable::valid_ledger(*w),
+              "duty never duplicates ordinary consumption");
+        check(!military::labor::credit(*w,c,false,nullptr,actual)&&debits==1,
+              "no second duty this tick");
+        check(military::service::end(c.military_service,w->tick,military::service::Status::demobilized)&&
+              !civilian_work_available(c,w->tick)&&civilian_work_available(c,w->tick+1),
+              "demobilization does not refund spent time");
+    }
 }
 static void check_spectrum_stock_impact(){
     auto w=std::make_unique<World>();
@@ -402,6 +492,7 @@ int main(){
         check_polluted_drink_exposure();
         check_off_pulse_exposure();
         check_spectrum_stock_impact();
+        check_military_labor();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";
         return 0;

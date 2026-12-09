@@ -23,9 +23,12 @@ public:
     }
 };
 inline bool blocked(const World& w,std::uint64_t id) noexcept {
-    if(!active)return false;
     const auto slot=live_slot(w,id);
-    return slot<live_capacity&&(active->reserved[slot]||active->used[slot]);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(slot>=2&&slot<live_capacity&&!civilian_work_available(w.descendants[slot-2],w.tick))
+        return true;
+#endif
+    return active&&slot<live_capacity&&(active->reserved[slot]||active->used[slot]);
 }
 inline void used(const World& w,std::uint64_t id) noexcept {
     if(!active)return;

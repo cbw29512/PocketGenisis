@@ -103,17 +103,23 @@ inline bool valid(const State& s,std::uint64_t tick) noexcept {
         (s.last_task==unsigned(agriculture::Task::harvest)||
          s.last_task==unsigned(agriculture::Task::distribute));
 }
-template<class Farms>
-inline bool valid_all(const Farms& farms,std::uint64_t tick) noexcept {
+// Validate the same exclusive physical authorities for live and staged
+// state. A rejected batch cannot publish partial political changes.
+template<class At>
+inline bool valid_authorities(std::uint64_t tick,const At& get) noexcept {
     unsigned assigned=0;
     for(unsigned i=0;i<construction::store_count;++i){
-        const auto& s=at(farms,i);
+        const auto& s=get(i);
         if(!valid(s,tick)||(s.fields&assigned))return false;
         assigned|=s.fields;
         if(s.chair)for(unsigned j=0;j<i;++j)
-            if(at(farms,j).chair==s.chair||at(farms,j).store==s.store)return false;
+            if(get(j).chair==s.chair||get(j).store==s.store)return false;
     }
     return true;
+}
+template<class Farms>
+inline bool valid_all(const Farms& farms,std::uint64_t tick) noexcept {
+    return valid_authorities(tick,[&](unsigned i) noexcept -> const State& {return at(farms,i);});
 }
 template<class Farms>
 inline bool matches_all(const Farms& farms,const Jurisdictions& expected) noexcept {
@@ -124,15 +130,18 @@ inline bool matches_all(const Farms& farms,const Jurisdictions& expected) noexce
 inline bool transition(State& s,const Jurisdiction& next,std::uint64_t tick) noexcept {
     if(!valid(s,tick))return false;
     if(matches(s,next))return true;
+    auto candidate=s;
     if(next.chair==s.chair&&next.store==s.store){
-        s.fields=next.fields;return valid(s,tick);
+        candidate.fields=next.fields;
+    }else{
+        if((s.chair&&s.ended==UINT64_MAX)||(next.chair&&(!tick||s.formed==UINT64_MAX)))return false;
+        if(s.chair)++candidate.ended;
+        candidate.chair=next.chair;candidate.store=next.store;candidate.fields=next.fields;
+        candidate.since=next.chair?tick:0;
+        if(next.chair)++candidate.formed;
     }
-    if((s.chair&&s.ended==UINT64_MAX)||(next.chair&&(!tick||s.formed==UINT64_MAX)))return false;
-    if(s.chair)++s.ended;
-    s.chair=next.chair;s.store=next.store;s.fields=next.fields;
-    s.since=next.chair?tick:0;
-    if(next.chair)++s.formed;
-    return valid(s,tick);
+    if(!valid(candidate,tick))return false;
+    s=candidate;return true;
 }
 template<class Farms>
 inline bool reconcile(const World& w,const discovery::State& knowledge,
@@ -145,7 +154,9 @@ inline bool reconcile(const World& w,const discovery::State& knowledge,
         staged[i]=at(farms,i);
         if(!transition(staged[i],next[i],w.tick))return false;
     }
-    // Commit every local transition together: no transient duplicate claim.
+    // Reject overlaps and duplicate offices in the complete staged set.
+    if(!valid_authorities(w.tick,[&](unsigned i) noexcept -> const State& {return staged[i];}))
+        return false;
     for(unsigned i=0;i<staged.size();++i)at(farms,i)=staged[i];
     return true;
 }

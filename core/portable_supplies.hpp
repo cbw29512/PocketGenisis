@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include "potable_water_access.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "pollution_exposure.hpp"
 #endif
@@ -43,6 +44,16 @@ inline bool valid(const Citizen& c) noexcept {
 #endif
            ;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// A duty away from ordinary supply requires actual portable portions.
+// This is readiness, not consumption: shared survival/care still owns
+// all debits and need relief. Do not infer a ration from local knowledge,
+// a promised delivery, a spoiled portion or a second inventory.
+inline bool ration_ready(const Citizen& c,std::uint64_t tick) noexcept {
+    return valid(c)&&c.carried.food&&c.carried.food_until>tick&&c.carried.water&&
+        c.carried.water_source_plus_one;
+}
+#endif
 inline void expire(World& w,Citizen& c) noexcept {
     if(c.carried.food&&w.tick>=c.carried.food_until){
         w.supplies.spoiled_food+=c.carried.food;
@@ -56,6 +67,7 @@ inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
     auto& t=w.tiles[std::size_t(c.y)*width+c.x];
     // One debit and one action. Leave a small local reserve for others.
     if(c.carried.water<carried_water_capacity&&t.water>local_surplus&&
+       drinkable_water_location(w,c.x,c.y)&&
        w.supplies.gathered_water<std::numeric_limits<std::uint64_t>::max()){
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         // The integrated step owns source context even outside disease pulses.

@@ -14,7 +14,8 @@ inline constexpr bool is_mortal(std::uint64_t id) noexcept {
 inline bool may_work(const Citizen& c,std::uint64_t tick) noexcept {
     if(!is_mortal(c.id)||!c.health||c.birth_tick>tick) return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(c.career_time.retired_since)return false;
+    if(c.career_time.retired_since||
+       c.military_service.status==military::service::Status::active)return false;
 #endif
     const auto stage=life_stage(c,tick);
     return stage==LifeStage::adult||stage==LifeStage::elder;

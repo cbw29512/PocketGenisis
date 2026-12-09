@@ -306,11 +306,32 @@ inline bool valid_clothing(const Citizen& c,std::uint64_t observed) noexcept {
     return b.issued&&b.issued<=observed&&b.issued>=c.birth_tick&&
         b.received-1<=(b.issued-c.birth_tick)/ticks_per_year;
 }
+// Civilian and service credits share the adult lifetime action budget.
 inline bool valid_military_service(const Citizen& c,std::uint64_t observed) noexcept {
     const auto& b=c.military_service;
-    return military::service::valid(b,c.id,c.birth_tick,observed)&&
-        (b.status==military::service::Status::never||
-         biological_age_years(c,b.first_enlisted)>=18);
+    if(!military::service::valid(b,c.id,c.birth_tick,observed))return false;
+    if(b.status==military::service::Status::never)return true;
+    if(biological_age_years(c,b.first_enlisted)<18||
+       (b.prior_occupation&&!career::work_time::tracked(b.prior_occupation))||
+       (b.last_action&&b.last_action==c.career_time.last_tick)||
+       (b.status==military::service::Status::active&&c.career_time.retired_since))return false;
+    auto total=b.training+b.duty;
+    for(auto n:c.career_time.ticks){if(n>UINT64_MAX-total)return false;total+=n;}
+    if(!total)return true;
+    unsigned initial_age=0;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    initial_age=c.initial_age_years;
+#endif
+    const auto years=initial_age<18?18-initial_age:0;
+    if(years&&ticks_per_year>(UINT64_MAX-c.birth_tick)/years)return false;
+    const auto adult=c.birth_tick+std::uint64_t(years)*ticks_per_year;
+    const auto first=adult?adult:1;
+    const auto last=std::max(b.last_action,c.career_time.last_tick);
+    return last>=first&&last<=observed&&total<=last-first+1;
+}
+inline bool civilian_work_available(const Citizen& c,std::uint64_t tick) noexcept {
+    return c.military_service.status!=military::service::Status::active&&
+        (!c.military_service.last_action||c.military_service.last_action<tick);
 }
 #endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT

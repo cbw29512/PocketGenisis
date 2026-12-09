@@ -3,6 +3,9 @@ on:
   pull_request:
     branches: [lab/full-engine]
     paths:
+      # Integrated MVP debt repairs require the complete merge gate.
+      - 'docs/MVP_TECH_DEBT_REGISTER.md'
+      - 'docs/MVP_TECH_DEBT_COMPLETED.md'
       - '.github/workflows/consolidated-qualification.yml'
       - 'lab/run_consolidated_qualification.sh'
       - 'core/agriculture.hpp'
