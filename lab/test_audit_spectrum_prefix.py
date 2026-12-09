@@ -189,6 +189,40 @@ class SpectrumAuditTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_event(dict(row, food_percent="95"), expected, definition, 43200, policy="4")
 
+    def test_v9_actual_catalog_owners_and_forest_recovery(self):
+        from audit_spectrum_prefix import verify_catastrophic_catalog
+        for face in (1, 4, 5, 8):
+            definition = dict(proposal_status="mapped_candidate",
+                              candidate_duration_years="0", **dict.fromkeys(RATE_FIELDS, "100"))
+            verify_catastrophic_catalog(definition, face, "9")
+            with self.assertRaisesRegex(ValueError, "rate contract"):
+                verify_catastrophic_catalog(dict(definition, proposal_status="reserved"), face, "9")
+        for face in range(18, 94, 15):
+            definition = dict(band="adverse", title="fixture", proposal_status="mapped_candidate",
+                              candidate_duration_years="1", **dict.fromkeys(RATE_FIELDS, "100"))
+            definition["wood_percent"] = "95"
+            for magnitude in range(1, 11):
+                expected = dict(year=1, tick=100, face=face, conditional_face=magnitude,
+                                severity=magnitude, family=11, band="adverse", severity_face=0)
+                row = dict({k: str(v) for k, v in expected.items()}, title="fixture",
+                           status="mapped_rate", effect_policy_version="9", duration_years="1",
+                           expires_tick="43300", **dict.fromkeys(RATE_FIELDS, "100"))
+                row["wood_percent"] = str(100-magnitude)
+                self.assertEqual(verify_event(row, expected, definition, 43200, policy="9"), "mapped_rate")
+                with self.assertRaises(ValueError):
+                    verify_event(dict(row, wood_percent="100"), expected, definition, 43200, policy="9")
+
+    def test_collapse_trade_rejects_affected_either_side(self):
+        from audit_civilization_collapse import validate_trade
+        windows = [(100, 43300, 0, 1)]
+        stores = {1: 0, 2: 5999, 3: 5998}
+        for source, destination in ((1, 2), (2, 1)):
+            validate_trade(windows, 99, stores, source, destination, 100)
+            validate_trade(windows, 43300, stores, source, destination, 100)
+            with self.assertRaisesRegex(ValueError, "Trade during civilization collapse"):
+                validate_trade(windows, 100, stores, source, destination, 100)
+        validate_trade(windows, 100, stores, 2, 3, 100)
+
     def test_v8_civilization_collapse(self):
         from audit_civilization_collapse import blocked, validate_frame
         for gate in range(1, 11):

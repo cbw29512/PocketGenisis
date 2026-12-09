@@ -35,7 +35,7 @@ def bounded(seed, domain, year, limit):
 def proposal(seed, year, ticks, policy="2"):
     face = bounded(seed, 0x574f524c44443130, year, 1000) + 1
     tick = (year - 1) * ticks + bounded(seed, 0x574f524c44444154, year, ticks) + 1
-    d10 = policy in ("4", "5", "6", "7", "8")
+    d10 = policy in ("4", "5", "6", "7", "8", "9")
     special = (face <= 100 or face >= 901) if d10 else (face <= 10 or face == 1000)
     conditional = (bounded(seed, 0x535045435452554d, year, 10 if d10 else 1000) + 1
                    if special else 0)
@@ -71,16 +71,19 @@ CATASTROPHIC_RATES = {
 
 def verify_catastrophic_catalog(definition, face, policy):
     if face <= 10:
-        changes = CATASTROPHIC_RATES.get(face, {}) if policy in ("3", "4", "5", "6", "7", "8") else {}
+        changes = CATASTROPHIC_RATES.get(face, {}) if policy in ("3", "4", "5", "6", "7", "8", "9") else {}
     elif face in range(19, 95, 15) or face == 990:
         # Independently enforce the added policy-v5 producer bindings.
         changes = ({"food_percent": 105} if face == 990 else
-                   {"food_percent": 95, "water_percent": 95}) if policy in ("5", "6", "7", "8") else {}
+                   {"food_percent": 95, "water_percent": 95}) if policy in ("5", "6", "7", "8", "9") else {}
+    elif face in range(18, 94, 15):
+        changes = {"wood_percent": 95} if policy == "9" else {}
     else:
         return
-    mapped = bool(changes) or (face == 10 and policy == "8")
+    timed = bool(changes) or (face == 10 and policy in ("8", "9"))
+    mapped = timed or (policy == "9" and face in (1, 4, 5, 8))
     if (definition["proposal_status"] != ("mapped_candidate" if mapped else "reserved")
-            or definition["candidate_duration_years"] != ("1" if mapped else "0")
+            or definition["candidate_duration_years"] != ("1" if timed else "0")
             or any(definition[k] != str(changes.get(k, 100)) for k in RATE_FIELDS)):
         raise ValueError("Catastrophic rate contract mismatch")
 
@@ -92,7 +95,7 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
             raise ValueError(f"spectrum draw mismatch: {key}")
     verify_catastrophic_catalog(definition, expected["face"], policy)
     status = STATUSES[definition["proposal_status"]]
-    d10 = policy in ("4", "5", "6", "7", "8")
+    d10 = policy in ("4", "5", "6", "7", "8", "9")
     show = d10 and expected["face"] <= 10 and not expected["severity"]
     if show:
         status = "catastrophic_show"
@@ -101,11 +104,11 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
         status = "mapped_stock"
     if disaster and expected["family"] == 1 and expected["severity"] == (10 if d10 else 3):
         status = "mapped_disaster"
-    if policy in ("7", "8") and physical and expected["family"] == 8 and not show:
+    if policy in ("7", "8", "9") and physical and expected["family"] == 8 and not show:
         status = "mapped_stock"
-    if policy in ("6", "7", "8") and expected["family"] in (4, 5) and not show:
+    if policy in ("6", "7", "8", "9") and expected["family"] in (4, 5) and not show:
         status = "mapped_disease"
-    if policy == "8" and expected["family"] == 10 and not show:
+    if policy in ("8", "9") and expected["family"] == 10 and not show:
         status = "mapped_collapse"
     duration = 0 if show else int(definition["candidate_duration_years"])
     def rate(k):
@@ -218,11 +221,11 @@ def run(root, through):
     # selected catalog revision to every chronological row below.
     policy = None
     declared_policy = info.get("spectrum_rate_policy_version", "2")
-    if (declared_policy not in ("2", "3", "4", "5", "6", "7", "8") or declared_policy == "3" and not environment
+    if (declared_policy not in ("2", "3", "4", "5", "6", "7", "8", "9") or declared_policy == "3" and not environment
             or (declared_policy in ("4", "5", "6")) != (impact_version == "7")
-            or (declared_policy in ("7", "8")) != (impact_version == "8")):
+            or (declared_policy in ("7", "8", "9")) != (impact_version == "8")):
         raise ValueError("Unsupported declared spectrum rate policy")
-    d10 = declared_policy in ("4", "5", "6", "7", "8")
+    d10 = declared_policy in ("4", "5", "6", "7", "8", "9")
     huts = {}
     collapse_stores, collapse_councils = {}, {}
     collapse_checks = 0
@@ -282,7 +285,7 @@ def run(root, through):
                         seed, 0x53504543494d5043, year, width*height), expected["severity"])
                 bands[expected["band"]] += 1
                 year += 1
-        if policy == "8":
+        if policy in ("8", "9"):
             from audit_civilization_collapse import segment as collapse_segment
             collapse_checks += collapse_segment(path, f"seed-{info['requested_seed']}", start, end,
                 seed, width, height, ticks, collapse_stores, collapse_councils)
@@ -359,7 +362,7 @@ def run(root, through):
                       "seeded_chronology_and_exact_tile_debits" if tile_evidence else
                       "seeded_chronology_and_bounded_stock_receipts" if physical
                       else "seeded_chronology_and_catalog_semantics_not_physical_effects"),
-            **({"collapse_authority_checks": collapse_checks} if policy == "8" else {}),
+            **({"collapse_authority_checks": collapse_checks} if policy in ("8", "9") else {}),
             **({"physical_impacts": impacts, "stock_losses": dict(stock_loss)} if physical else {}),
             **({"shelter_condition_lost": shelter_damage} if environment else {}),
             **({"disaster_receipts": disaster_rows, "disaster_fatalities": disaster_deaths} if disaster else {})}

@@ -188,12 +188,16 @@ static void check_council_jurisdiction(){
           "ordinary staffed-workplace authority reforms after expiry, history conserved");
     check(!food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
           "expired trade consent cannot reactivate under new terms");
-    // Restore actual two-chair trade conditions with a prior accepted
-    // receipt from the very same people, but an earlier term.
-    auto& prior=farms.market.relations[food_barter::pair_index(0,1)];
-    prior.first_chair=7;
-    farms.market.last_authority.source_chair=7;
-    check(!food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
+    // The original chair returns. Reuse the real earlier trade receipt,
+    // rather than writing a synthetic consent record.
+    ++w.tick;w.descendants[0].x=2;farms.storekeeper.manager=3;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.chair==3&&second.chair==6,
+          "original two chair identities restored");
+    const auto& prior=farms.market.relations[food_barter::pair_index(0,1)];
+    check(prior.first_chair==farms.council.chair&&prior.second_chair==second.chair&&
+          prior.last_tick<farms.council.since&&
+          !food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
           "identical chair IDs cannot revive a pre-collapse compact");
     for(unsigned level=1;level<=10;++level){
         auto local=event_spectrum::classify(10,10,level);local.year=21;local.tick=p.tick;
