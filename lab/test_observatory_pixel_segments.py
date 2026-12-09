@@ -8,7 +8,8 @@ from pathlib import Path
 
 from observatory_pixel_segments import query
 from audit_personality_prefix import meta
-from observatory_live_checkpoint import BASE, HISTORY, MAGIC, live_pixel
+from observatory_live_checkpoint import BASE, HISTORY, MAGIC, live_pixel, committed_checkpoint, fnv1a
+from observatory_live_world import live_world, FIELDS
 
 
 class SegmentedPixelTest(unittest.TestCase):
@@ -306,6 +307,23 @@ class SegmentedPixelTest(unittest.TestCase):
         self.assertEqual(result["death_tick"], 170)
         self.assertEqual(result["checkpoint_envelope"]["scope"],
                          "published_archive_envelope_crc_not_semantic_restore")
+        # Bind the final runner digest, not just the envelope checksum.
+        self.assertEqual(fnv1a(b"hello"), 11831194018420276491)
+        self.assertEqual(committed_checkpoint(self.root, final_digest=True)["digest"],
+                         str(fnv1a(path.read_bytes())))
+        from observatory_evidence import DEATH_CAUSES
+        fields = FIELDS + tuple(DEATH_CAUSES.values())
+        stats = dict.fromkeys(fields, 0)
+        stats.update(requested_seed=1, accepted_seed=42, cadence=43200,
+                     rules_id=2, living=2, peak=3, births=1, deaths=1, dehydration=1)
+        self.write(self.second / "seed-1.years.csv", ("tick", *fields),
+                   [(200, *(stats[k] for k in fields))])
+        self.assertEqual(live_world(self.root)["metrics"]["deaths"], "1")
+        stats["living"] = 3
+        self.write(self.second / "seed-1.years.csv", ("tick", *fields),
+                   [(200, *(stats[k] for k in fields))])
+        with self.assertRaisesRegex(ValueError, "census"):
+            live_world(self.root)
         damaged = bytearray(path.read_bytes())
         damaged[-5] ^= 1
         path.write_bytes(damaged)

@@ -27,7 +27,14 @@ def exact(stream, count):
     return data
 
 
-def committed_checkpoint(root):
+def fnv1a(data, digest=14695981039346656037):
+    # Same uint64 digest as tools/lab_full_engine_cli.hpp; not a signature.
+    for byte in data:
+        digest = ((digest ^ byte) * 1099511628211) & MAX_U64
+    return digest
+
+
+def committed_checkpoint(root, *, final_digest=False):
     info = meta(root / "run.meta")
     if info["schema"] != "1":
         raise ValueError("Unsupported run metadata schema")
@@ -56,26 +63,38 @@ def committed_checkpoint(root):
                 or living > active or living + archived > resident):
             raise ValueError("Checkpoint history identity mismatch")
         cause_bytes = exact(stream, causes * 8)
-        if sum(struct.unpack("<" + "Q" * causes, cause_bytes)) != retired:
+        external_causes = struct.unpack("<" + "Q" * causes, cause_bytes)
+        if sum(external_causes) != retired:
             raise ValueError("Checkpoint external death counts disagree")
         lengths = exact(stream, count * 4)
         parts = struct.unpack("<" + "I" * count, lengths)
         if not all(parts) or stream.tell() + sum(parts) + 4 != before.st_size:
             raise ValueError("Checkpoint component lengths disagree")
-        crc = zlib.crc32(base + history + cause_bytes + lengths)
+        header = base + history + cause_bytes + lengths
+        crc = zlib.crc32(header)
+        digest = fnv1a(header) if final_digest else None
         remaining = sum(parts)
         while remaining:
             block = exact(stream, min(BLOCK, remaining))
             crc = zlib.crc32(block, crc)
+            if final_digest:
+                digest = fnv1a(block, digest)
             remaining -= len(block)
-        if struct.unpack("<I", exact(stream, 4))[0] != crc or stream.read(1):
+        trailer = exact(stream, 4)
+        if struct.unpack("<I", trailer)[0] != crc or stream.read(1):
             raise ValueError("Checkpoint CRC mismatch")
+        if final_digest:
+            digest = fnv1a(trailer, digest)
         after = os.fstat(stream.fileno())
         if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
             raise ValueError("Checkpoint changed during read")
     return {"tick": tick, "accepted_seed": str(seed), "requested_seed": str(requested),
             "profile_identity": str(profile), "source_revision": info["source_revision"],
             "external_deaths": str(retired), "external_history_fingerprint": str(fingerprint),
+            "resident_deaths": str(archived), "living_mortals": living,
+            "next_pixel_id": str(next_id),
+            "external_death_causes": [str(value) for value in external_causes],
+            "digest": str(digest) if final_digest else None,
             "scope": "published_archive_envelope_crc_not_semantic_restore"}
 
 

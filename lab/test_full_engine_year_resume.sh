@@ -56,6 +56,9 @@ import pathlib
 import sys
 from observatory_live_checkpoint import live_pixel
 from observatory_pixel_segments import query
+from observatory_live_checkpoint import committed_checkpoint
+from observatory_live_world import live_world
+from audit_personality_prefix import meta
 
 root = pathlib.Path(sys.argv[1])
 path = root / "checkpoint" / "full-world.pglf"
@@ -64,6 +67,11 @@ observed = live_pixel(root, 1)
 assert observed["checkpoint_tick"] == 86400
 observed.pop("checkpoint_envelope")
 assert observed == query(root, 86400, 1)
+checkpoint = committed_checkpoint(root, final_digest=True)
+final = meta(root / "final-86400.meta")
+assert checkpoint["digest"] == final["digest"]
+assert checkpoint["resident_deaths"] == final["resident_deaths"]
+assert live_world(root)["checkpoint"]["tick"] == 86400
 assert path.read_bytes() == before
 PY
 for file in run.meta event_catalog.csv accounting_gaps.csv final-86400.meta; do

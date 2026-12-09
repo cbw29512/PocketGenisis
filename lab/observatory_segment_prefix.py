@@ -23,6 +23,7 @@ UNIFIED_REQUIRED = frozenset((
     "building-samples", "disease", "disease-rolls", "pollution", "food-council",
     "polity-membership", "animal-harvests", "material-work", "material-handoffs",
     "material-tools", "manure-work", "manure-drops", "cordage-work", "clothing-work",
+    "years",
 ))
 # Full qualification covers the other mandatory runner tables as well.
 # Keep individual queries selective; full audits must not omit aggregates.

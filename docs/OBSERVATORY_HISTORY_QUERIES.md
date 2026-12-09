@@ -16,3 +16,5 @@ Tests cover lifetime retrieval, children, exact cohort boundaries, absent identi
 ## Local live query
 
 `python3 lab/observatory_pixel_query.py RUN_DIRECTORY PIXEL_ID --live` pins the current published archive checkpoint, checks its envelope CRC and run identity, and uses the existing bounded selected-evidence reader at that exact tick. It excludes later uncommitted segments and does not lock or mutate the simulator. The result identifies the pinned checkpoint and explicitly distinguishes envelope validation from semantic restore and full genealogy auditing. This is a local read-only adapter, not public hosting or proof of long-run recovery.
+
+`python3 lab/observatory_live_world.py RUN_DIRECTORY` reads the latest committed experimental world summary from existing segment statistics and reconciles its population and death totals with the published checkpoint. Metrics are exact decimal strings. Final unified qualification independently checks the existing runner's FNV-1a digest and archive cause totals. Neither query implies public deployment or full long-run certification.
