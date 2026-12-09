@@ -13,7 +13,7 @@ namespace genesis::work_accident {
 // action per tick. Refuse additional actions until multi-worker scheduling
 // is explicitly qualified. No new persistent citizen field is necessary.
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=3;
+inline constexpr unsigned version=4;
 #else
 inline constexpr unsigned version=2;
 #endif

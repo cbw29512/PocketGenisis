@@ -1,6 +1,7 @@
 #pragma once
 #include "work_accident_exposure.hpp"
 #include "late_hazard_mortality.hpp"
+#include "event_magnitude.hpp"
 
 namespace genesis::work_accident {
 inline constexpr std::uint64_t domain=UINT64_C(0x574f524b41434331);
@@ -33,12 +34,16 @@ inline constexpr std::uint64_t event_id(std::uint64_t tick,std::size_t ordinal=1
     return event_namespace | (tick*descendant_capacity+ordinal);
 }
 // This is a screening coefficient per completed task, not a calibrated
-// annual accident rate. Damage is a separate actual D1000 roll on success.
+// annual accident rate. Unified damage uses D10 severity plus D100 detail
+// only on success, preserving the prior 1,000 equally likely coordinates.
 struct Receipt {
     Exposure work{};
     std::uint64_t event{};
     unsigned roll{},damage_roll{faces},before{},after{},damage{};
     unsigned canceled_cause{}; // nonzero only for a verified earlier death
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    unsigned severity_roll{},detail_roll{};
+#endif
     unsigned severity() const noexcept {return injury::severity_from_damage(damage_roll,damage);}
 };
 using Sink=bool(*)(void*,const Receipt&) noexcept;
@@ -53,9 +58,15 @@ inline Receipt propose(const World& w,const Citizen& worker,Exposure exposure,st
     auto rng=event_rng(w.seed,worker.id,w.tick);
     std::uint32_t roll{};rng.bounded(faces,roll);result.roll=roll;
     if(roll<winning_faces){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto magnitude=event_magnitude::damage(rng,true);
+        result.severity_roll=magnitude.severity;result.detail_roll=magnitude.detail;
+        result.damage_roll=magnitude.coordinate();
+#else
         rng.bounded(faces,roll);result.damage_roll=roll;
+#endif
         const auto injury=injury::resolve({injury::Source::accident,worker.health,
-            1+roll/10,false,false});
+            1+result.damage_roll/10,false,false});
         result.after=injury.health_after;result.damage=injury.damage;
     }
     return result;

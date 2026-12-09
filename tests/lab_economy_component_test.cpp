@@ -523,6 +523,47 @@ static void check_expanded_asteroid_stock(){
               state->events==1&&state->food_lost==lost,"no repeat or stale visible receipt");
     }
 }
+static void check_conditional_accident_magnitude(){
+    // Enumerate all 1,000 prior damage coordinates. Every level has
+    // exactly 100 fine faces, so the existing conditional damage law
+    // and recovery rows keep their distribution.
+    std::array<unsigned,100> counts{};
+    for(unsigned level=1;level<=10;++level)
+        for(unsigned detail=1;detail<=100;++detail){
+            const event_magnitude::Damage m{level,detail};
+            check(m.valid()&&injury::severity_from_damage(m.coordinate(),1)==level,
+                  "explicit D10 must match common recovery severity");
+            ++counts[m.coordinate()/10];
+        }
+    for(auto n:counts)check(n==10,"old damage distribution preserved");
+    Rng skipped{42};const auto state=skipped.state;
+    const auto absent=event_magnitude::damage(skipped,false);
+    check(!absent.valid()&&absent.coordinate()==1000&&skipped.state==state,
+          "failed occurrence consumes no additional dice");
+    auto w=std::make_unique<World>();Citizen actor{};
+    actor.id=3;actor.health=100;w->tick=600;
+    unsigned successes=0;std::array<bool,10> seen{};
+    for(std::uint64_t seed=1;seed<=100000;++seed){
+        w->seed=seed;
+        const auto r=work_accident::propose(*w,actor,{w->tick,actor.id,7,0,0});
+        auto rng=work_accident::event_rng(seed,actor.id,w->tick);
+        std::uint32_t gate{};rng.bounded(1000,gate);
+        check(r.roll==gate,"existing occurrence draw unchanged");
+        if(gate){
+            check(!r.damage&&!r.severity_roll&&!r.detail_roll&&r.damage_roll==1000,
+                  "failed occurrence has no severity or detail");
+        }else{
+            const auto m=event_magnitude::damage(rng,true);
+            check(r.severity_roll==m.severity&&r.detail_roll==m.detail&&
+                  r.damage_roll==m.coordinate()&&r.severity()==m.severity&&
+                  r.damage==1+m.coordinate()/10&&r.after==100-r.damage,
+                  "actual seeded occupational dice reach existing injury owner");
+            seen[m.severity-1]=true;++successes;
+        }
+    }
+    check(successes>0&&std::all_of(seen.begin(),seen.end(),[](bool v){return v;}),
+          "all ten actual seeded injury severity faces observed");
+}
 static void check_catastrophic_rate_owners(){
     namespace s=event_spectrum;
     static_assert(s::rules_version==5&&s::conditional_faces==10);
@@ -872,6 +913,7 @@ int main(){
         check_spectrum_stock_impact();
         check_expanded_asteroid_stock();
         check_asteroid_environment();
+        check_conditional_accident_magnitude();
         check_catastrophic_rate_owners();
         check_world_shattering_disaster();
         check_disaster_extinction_recovery();

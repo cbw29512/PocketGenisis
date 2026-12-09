@@ -2,6 +2,7 @@
 #include "annual_world_event.hpp"
 #include "world_event_names.hpp"
 #include "probability.hpp"
+#include "event_magnitude.hpp"
 
 namespace genesis::event_spectrum {
 // Lab candidate only. This policy selects proposals; it never mutates a
@@ -15,7 +16,7 @@ enum class Severity : std::uint8_t {
 #endif
 };
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned conditional_faces=10;
+inline constexpr unsigned conditional_faces=event_magnitude::faces;
 constexpr bool conditional_required(unsigned face) noexcept {
     return (face>=1&&face<=100)||(face>=901&&face<=1000);
 }
@@ -118,9 +119,14 @@ inline Proposal schedule(std::uint64_t seed,std::uint64_t year) noexcept {
     if(conditional_required(face)){
         Rng root{seed^UINT64_C(0x535045435452554d)};
         Rng draw{root.next()^year};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        conditional=event_magnitude::roll(draw,true);
+        if(!conditional)return {};
+#else
         std::uint32_t raw{};
         if(!draw.bounded(conditional_faces,raw))return {};
         conditional=raw+1;
+#endif
     }
     unsigned severity_roll=0;
     if(severity_required(face,conditional)){
@@ -128,9 +134,8 @@ inline Proposal schedule(std::uint64_t seed,std::uint64_t year) noexcept {
         // Preserve the domain assigned in the unpublished staging policy.
         Rng root{seed^UINT64_C(0x455854494e435431)};
         Rng draw{root.next()^year};
-        std::uint32_t raw{};
-        if(!draw.bounded(10,raw))return {};
-        severity_roll=raw+1;
+        severity_roll=event_magnitude::roll(draw,true);
+        if(!severity_roll)return {};
     }
     auto p=classify(face,conditional,severity_roll);p.year=legacy.year;p.tick=legacy.tick;
     return p;
