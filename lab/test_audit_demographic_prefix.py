@@ -76,7 +76,7 @@ class DemographicPrefixTest(unittest.TestCase):
         self.assertEqual(result["disease_evidence"]["opportunities"]["introduction_exposure"]["skipped"], 1)
 
     def test_unknown_hazard_policy_is_not_an_inactive_control(self):
-        for key in ('predator_runtime_version', 'work_accident_version', 'conflict_runtime_version'):
+        for key in ('predator_runtime_version', 'work_accident_version', 'conflict_runtime_version', 'spectrum_impact_version'):
             with self.subTest(key=key):
                 self.meta(self.root / 'run.meta', dict(self.info, **{key: 999}))
                 with self.assertRaisesRegex(ValueError, 'Unsupported hazard policy version'):

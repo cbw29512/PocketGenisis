@@ -4,7 +4,7 @@ import json
 import logging
 from pathlib import Path
 
-from observatory_evidence import rows, uint, pixel_id, DEATH_CAUSES
+from observatory_evidence import rows, uint, pixel_id, DEATH_CAUSES, active_hazard_causes
 from observatory_segment_prefix import committed_prefix
 
 LOG = logging.getLogger(__name__)
@@ -37,24 +37,21 @@ TABLES = {
     "manure-work": ("actor_id",),
     "manure-drops": ("actor_id",),
     "recovery": ("pixel_id", "provider_id"),
+    "wildlife-encounters": ("pixel_id",),
+    "work-accidents": ("actor_id",),
+    "conflicts": ("actor_id", "other_id"),
+    "disaster": ("pixel_id",),
 }
 IDENTITY = ("pixel_id", "birth_tick", "name_v1", "parent1", "parent2")
 ORIGIN = ("genesis_generation_id", "initial_age_years")
 
 
 def profile_death_causes(info):
-    active = dict(DEATH_CAUSES)
-    # These producers are separately opt-in. Reserved hazards have no
-    # authorized writer and must not be silently reinterpreted.
-    for code, label, flag, versions in (
-            (7, "wildlife", "predator_runtime_version", ("1",)),
-            (8, "accident", "work_accident_version", ("1", "2")),
-            (9, "violence", "conflict_runtime_version", ("1",))):
-        if flag in info:
-            if info[flag] not in versions:
-                raise ValueError(f"Unsupported hazard policy version: {flag}")
-            active[code] = label
-    return active
+    return {**DEATH_CAUSES, **active_hazard_causes(info)}
+
+
+# Current producers must have a declared header even for zero events.
+HAZARD_TABLES = {"wildlife-encounters": 7, "work-accidents": 8, "conflicts": 9, "disaster": 11}
 
 
 def life_rows(segments, prefix, target, genesis, causes):
@@ -116,13 +113,16 @@ def life_rows(segments, prefix, target, genesis, causes):
                 last_observed_tick=latest, observation_rows=count)
 
 
-def page(segments, prefix, target, table, start_tick, end_tick, offset, limit):
+def page(segments, prefix, target, table, start_tick, end_tick, offset, limit,
+         required=False):
     suffix = "pixels" if table == "family" else table
     links = TABLES[table]
     found, total, records = 0, 0, []
     for start, end, folder in segments:
         path = folder / f"{prefix}.{suffix}.csv"
         if not path.exists():
+            if required:
+                raise ValueError(f"Missing active hazard evidence: {suffix}")
             continue
         found += 1
         for row in rows(path, ("tick", *links)):
@@ -159,7 +159,8 @@ def query(root, through, ident, table="pixels", start_tick=0, end_tick=None,
     target, prefix = str(ident), f"seed-{info['requested_seed']}"
     result = life_rows(segments, prefix, target, "genesis_policy_version" in info,
                        profile_death_causes(info))
-    result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
+    result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit,
+                       required=HAZARD_TABLES.get(table) in active_hazard_causes(info)))
     result.update(checkpoint_tick=through, accepted_seed=info["accepted_seed"],
                   source_revision=info["source_revision"], profile_identity=info["profile_identity"],
                   ticks_per_year=int(info["ticks_per_year"]),

@@ -7,7 +7,8 @@ from pathlib import Path
 
 from disease_segment_statistics import summarize
 from age_exposure import summarize_age_exposure
-from observatory_evidence import DEATH_CAUSES, final_row, rows, uint, pixel_id
+from observatory_evidence import (DEATH_CAUSES, HAZARD_CAUSES, CONFLICT_OBSERVATION,
+                                  active_hazard_causes, final_row, rows, uint, pixel_id)
 from observatory_segment_prefix import committed_prefix
 from report_demographics import survival
 
@@ -63,16 +64,9 @@ def run(root, through):
     if not year:
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
-    versions = {'predator_runtime_version': ('1', '2'), 'work_accident_version': ('1', '2', '3', '4'),
-                'conflict_runtime_version': ('1', '2', '3', '4', '5')}
-    for key, allowed in versions.items():
-        if key in info and info[key] not in allowed:
-            raise ValueError(f'Unsupported hazard policy version: {key}')
-    disaster = info.get("spectrum_impact_version") in ("3", "4", "5", "6", "7", "8")
-    predator = info.get('predator_runtime_version') in ('1', '2')
+    active = active_hazard_causes(info)
+    predator, accident, conflict, disaster = (code in active for code in (7, 8, 9, 11))
     cause_names = dict(DEATH_CAUSES)
-    accident = info.get('work_accident_version') in ('1', '2', '3', '4')
-    conflict = info.get('conflict_runtime_version') in ('1', '2', '3', '4', '5')
     combined = info.get('combined_hazard_version') == '1'
     triple = info.get('combined_conflict_version') == '1'
     if (('combined_hazard_version' in info and not combined) or
@@ -87,7 +81,10 @@ def run(root, through):
         cause_names.update({8:'accident_deaths',9:'violence_deaths',10:'warfare_deaths',11:'disaster_deaths'})
     if disaster:
         cause_names[11] = "disaster_deaths"
-    people = individual_records(segments, prefix, cause_names)
+    # The wider CSV schema retains inactive columns for compatibility.
+    # The lifetime reader must never accept a death without an active owner.
+    people = individual_records(segments, prefix,
+        {**DEATH_CAUSES, **{code: HAZARD_CAUSES[code] for code in active}})
     last = final_row(segments[-1][2] / f"{prefix}.years.csv",
                      ("living", "births", "created", "deaths", *cause_names.values()), through)
     live = [p for p in people if not p["dead"]]
@@ -143,7 +140,7 @@ def run(root, through):
         from audit_work_accidents import audit
         wildlife["work_accident_evidence"] = audit(info, segments, prefix, people)
     if conflict:
-        if info.get('conflict_observation_version') != ('2' if info.get('conflict_runtime_version') in ('3', '4', '5') else '1'):
+        if info.get('conflict_observation_version') != CONFLICT_OBSERVATION[info['conflict_runtime_version']]:
             raise ValueError('Missing or unsupported conflict observation policy')
         inactive = ("warfare_deaths",) + (() if disaster else ("disaster_deaths",))
         if not predator:
