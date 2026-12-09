@@ -606,6 +606,43 @@ static void check_council_jurisdiction(){
                     };
                     pollution_exposure::Scope exposure{lw,*local_waste,&eden};
                     {
+                        // A real donor one tile away must walk first.
+                        // The water stays in the original vessel until a
+                        // later co-located action, with no new exposure.
+                        const auto original_x=resident.x,original_y=resident.y;
+                        resident.x=static_cast<std::uint16_t>(original_x+1);
+                        const auto adjacent=unsigned(resident.y)*width+resident.x;
+                        lw.tiles[adjacent].surface=Surface::land;
+                        lw.tiles[adjacent].water_body_id=0;
+                        const auto consumed_before=lw.supplies.consumed_water;
+                        unsigned traveled=0;
+                        auto travel=[&]() noexcept {
+                            return military::logistics::schedule(scheduled->military_stock,lw,
+                                scheduled->knowledge,scheduled->sites,scheduled->farms,
+                                scheduled->residences,&eden,true,&traveled);
+                        };
+                        {
+                            project_labor::Scope claims;
+                            claims.reserve(lw,resident.id);
+                            check(!travel()&&!traveled&&resident.x==original_x+1,
+                                  "reserved donor cannot travel");
+                        }
+                        {
+                            project_labor::Scope claims;
+                            check(!travel()&&traveled==1&&resident.x==original_x&&
+                                  resident.y==original_y&&resident.action==Action::move&&
+                                  resident.carried.water==1&&!recipient.carried.water&&
+                                  recipient.action==Action::idle&&
+                                  lw.supplies.consumed_water==consumed_before&&
+                                  lw.supplies.gathered_water==before&&portable::valid_ledger(lw)&&
+                                  !travel()&&traveled==1,
+                                  "ordinary approach preserves custody and uses only one donor action");
+                        }
+                        // Restore the action to exercise the existing
+                        // local handoff fixture at a distinct tick.
+                        ++lw.tick;resident.action=Action::idle;
+                    }
+                    {
                         project_labor::Scope claims;
                         claims.reserve(lw,resident.id);
                         check(!run()&&chair.carried.water==1&&resident.carried.water==1,

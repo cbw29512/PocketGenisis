@@ -694,7 +694,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     // Shared claims still cover civilian work; the pollution scope still
     // owns source provenance. Late hazards have not compacted the roster.
     if(military_stock&&military_stock->count&&residences&&sanctuary)
-        (void)military::logistics::schedule(*military_stock,w,research,sites,farms,*residences,sanctuary);
+        (void)military::logistics::schedule(*military_stock,w,research,sites,farms,*residences,sanctuary,true);
     if(military_stock&&military_policy&&residences&&sanctuary)
         (void)military::scheduler::advance(*military_stock,w,research,sites,farms,*residences,
                                           military_policy,sanctuary);

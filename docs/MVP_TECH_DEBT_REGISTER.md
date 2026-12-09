@@ -413,3 +413,17 @@ cadence selected. Ordinary survival needs now explicitly gate duty.
 Canonical integrated step does not supply an admitted policy yet;
 nonempty service/stock remains gated. Policy persistence, D09 producer
 qualification and historical receipts still required. Exact-head CI pending.
+
+D05 local geographic supply: automatic resupply can use ordinary
+bounded land movement before the co-location handoff. Shared admission
+requires actual carried portions, valid living participants, current
+polity authorization, available labor and donor survival; the existing
+awareness radius and sanctuary path rules are reused. A movement step
+spends only the donor's ordinary action; it neither consumes nor transfers
+supplies, and the next tick revalidates the opportunity. Local transfers
+are preferred; standing appointments remain excluded from travel.
+No persistent route, new movement probabilities or combat movement
+rules introduced. Empty stock remains a no-op. Canonical military
+activation still gated; food handoff history and D09 dependency remain.
+Prior exact-head unified compile and golden horizon passed. Latest
+exact-head CI pending.
