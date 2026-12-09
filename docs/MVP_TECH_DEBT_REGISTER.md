@@ -64,3 +64,8 @@ Universal conditional magnitude contract (owner approved): when a qualifying D10
 ### Conditional wildlife attack magnitude
 
 Unified predator policy v2 uses the same D10/D100 magnitude helper as work accidents, only after an actual landed attack. Existing wilderness encounter, attack, escape, damage ranges, wound and mortality owners retained; escaped/avoided attacks consume no damage dice. Existing isolated comparison remains v1. Explicit dice and independent replay, qualified version identity and real seeded fixtures added. Exact-head qualification pending.
+
+
+### Conditional personal conflict magnitude
+
+Unified local conflict v4 reuses the conditional D10/D100 injury magnitude only after mutual confrontation and a successful existing D1000 escalation gate. Retreat, negotiation, failed disputes and failed escalation consume no injury dice; physical damage ranges, wound recovery, shared archive and food/retreat ownership are unchanged. Explicit dice fields and independent seeded replay, versioned runtime identity and all-ten-level fixture added. Wildlife fixture now samples small and large groups so avoidance is actually reachable under existing probabilities. No new combat rates or damage ranges. Exact-head qualification pending.

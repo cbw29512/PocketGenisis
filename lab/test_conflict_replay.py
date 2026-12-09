@@ -17,6 +17,61 @@ class ConflictReplayTest(unittest.TestCase):
         self.assertGreater(allocation([30]*3, [1]*3, [50]*5+[0])[0],
                            allocation([30]*3, [1]*3, [50]*5+[100])[0])
 
+    def test_v4_conditional_combat_magnitude(self):
+        from conflict_replay import DOMAIN, RESPONSE_DOMAIN, bounded, next_word
+        seen = set()
+        missed = escalation_missed = False
+        row = dict(tick=864000, event_id=1, actor_id=3, other_id=4, x=10, y=10,
+                   resource=1, claimants=2, stock=1, actor_need=25, other_need=25,
+                   actor_health=100, health_before=100, gate_faces=500,
+                   escalation_faces=500, max_damage=100, peace_kind=0,
+                   peace_mover=0, peace_destination_plus_one=0, peace_food_recipient=0,
+                   peace_food_before=0, peace_food_after=0, peace_hunger_before=0,
+                   peace_hunger_after=0)
+        for name, values in (("base", [30]*3), ("actor_available", [0,0,1]),
+                             ("other_available", [0,0,1]), ("actor_faces", [0,0,100]),
+                             ("other_faces", [0,0,100]), ("actor_trait", [50]*6),
+                             ("other_trait", [50]*6)):
+            row.update({f"{name}_{i}": v for i, v in enumerate(values)})
+        for seed in range(1, 10001):
+            _, a = next_word(seed ^ DOMAIN)
+            _, b = next_word(a ^ 3)
+            _, c = next_word(b ^ 4)
+            _, d = next_word(c ^ row["tick"])
+            initial = d ^ 1
+            _, gate = bounded(initial, 1000)
+            receipt = dict(row, actor_admitted=1, other_admitted=1, gate_roll=gate,
+                           actor_roll=100, other_roll=100, actor_choice=3, other_choice=3,
+                           escalation_roll=1000, damage_roll=1000, damage=0,
+                           health_after=100, disposition=1, severity_roll=0, detail_roll=0)
+            if gate < 500:
+                _, word = next_word(initial)
+                state, escalation = bounded(word ^ RESPONSE_DOMAIN, 1000)
+                receipt.update(actor_choice=2, other_choice=2, escalation_roll=escalation,
+                               disposition=3)
+                if escalation < 500:
+                    state, tier = bounded(state, 10)
+                    _, detail = bounded(state, 100)
+                    raw = tier*100+detail
+                    damage = 1+raw//10
+                    receipt.update(severity_roll=tier+1, detail_roll=detail+1,
+                                   damage_roll=raw, damage=damage, health_after=100-damage,
+                                   disposition=5 if damage==100 else 4)
+                    seen.add(tier+1)
+                else:
+                    escalation_missed = True
+            else:
+                missed = True
+            replay(receipt, seed, "4")
+            with self.assertRaisesRegex(ValueError, "Conflict replay mismatch"):
+                replay(dict(receipt, severity_roll=(receipt["severity_roll"]+1)%11), seed, "4")
+            with self.assertRaisesRegex(ValueError, "Conflict replay mismatch"):
+                replay(dict(receipt, detail_roll=(receipt["detail_roll"]+1)%101), seed, "4")
+            if missed and escalation_missed and seen == set(range(1, 11)):
+                break
+        self.assertTrue(missed and escalation_missed)
+        self.assertEqual(seen, set(range(1, 11)))
+
     def test_pulse_accounting(self):
         info = dict(conflict_observation_version="1", conflict_interval="600",
                     active_capacity="4096", map_width="100", map_height="60")
