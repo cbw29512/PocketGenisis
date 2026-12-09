@@ -17,6 +17,116 @@ class ConflictReplayTest(unittest.TestCase):
         self.assertGreater(allocation([30]*3, [1]*3, [50]*5+[0])[0],
                            allocation([30]*3, [1]*3, [50]*5+[100])[0])
 
+    def test_v4_conditional_combat_magnitude(self):
+        from conflict_replay import DOMAIN, RESPONSE_DOMAIN, bounded, next_word
+        seen = set()
+        missed = escalation_missed = False
+        row = dict(tick=864000, event_id=1, actor_id=3, other_id=4, x=10, y=10,
+                   resource=1, claimants=2, stock=1, actor_need=25, other_need=25,
+                   actor_health=100, health_before=100, gate_faces=500,
+                   escalation_faces=500, max_damage=100, peace_kind=0,
+                   peace_mover=0, peace_destination_plus_one=0, peace_food_recipient=0,
+                   peace_food_before=0, peace_food_after=0, peace_hunger_before=0,
+                   peace_hunger_after=0)
+        for name, values in (("base", [30]*3), ("actor_available", [0,0,1]),
+                             ("other_available", [0,0,1]), ("actor_faces", [0,0,100]),
+                             ("other_faces", [0,0,100]), ("actor_trait", [50]*6),
+                             ("other_trait", [50]*6)):
+            row.update({f"{name}_{i}": v for i, v in enumerate(values)})
+        for seed in range(1, 10001):
+            _, a = next_word(seed ^ DOMAIN)
+            _, b = next_word(a ^ 3)
+            _, c = next_word(b ^ 4)
+            _, d = next_word(c ^ row["tick"])
+            initial = d ^ 1
+            _, gate = bounded(initial, 1000)
+            receipt = dict(row, actor_admitted=1, other_admitted=1, gate_roll=gate,
+                           actor_roll=100, other_roll=100, actor_choice=3, other_choice=3,
+                           escalation_roll=1000, damage_roll=1000, damage=0,
+                           health_after=100, disposition=1, severity_roll=0, detail_roll=0)
+            if gate < 500:
+                _, word = next_word(initial)
+                state, escalation = bounded(word ^ RESPONSE_DOMAIN, 1000)
+                receipt.update(actor_choice=2, other_choice=2, escalation_roll=escalation,
+                               disposition=3)
+                if escalation < 500:
+                    state, tier = bounded(state, 10)
+                    _, detail = bounded(state, 100)
+                    raw = tier*100+detail
+                    damage = 1+raw//10
+                    receipt.update(severity_roll=tier+1, detail_roll=detail+1,
+                                   damage_roll=raw, damage=damage, health_after=100-damage,
+                                   disposition=5 if damage==100 else 4)
+                    seen.add(tier+1)
+                else:
+                    escalation_missed = True
+            else:
+                missed = True
+            replay(receipt, seed, "4")
+            with self.assertRaisesRegex(ValueError, "Conflict replay mismatch"):
+                replay(dict(receipt, severity_roll=(receipt["severity_roll"]+1)%11), seed, "4")
+            with self.assertRaisesRegex(ValueError, "Conflict replay mismatch"):
+                replay(dict(receipt, detail_roll=(receipt["detail_roll"]+1)%101), seed, "4")
+            if missed and escalation_missed and seen == set(range(1, 11)):
+                break
+        self.assertTrue(missed and escalation_missed)
+        self.assertEqual(seen, set(range(1, 11)))
+
+    def test_v5_negotiated_water_receipt_and_actual_collection(self):
+        from conflict_replay import (DOMAIN, bounded, next_word, PEACE_FIELDS,
+                                     MEAL_FIELDS, MAGNITUDE_FIELDS, WATER_FIELDS)
+        tick = 864000
+        r = dict(tick=tick, actor_id=3, other_id=4, x=10, y=10,
+                 event_id=tick*12000+2022, resource=1, claimants=2, stock=1,
+                 actor_need=25, other_need=26, actor_health=100, health_before=100,
+                 health_after=100, damage=0, gate_faces=500, escalation_faces=500, max_damage=100,
+                 actor_admitted=1, other_admitted=1, actor_roll=100, other_roll=100,
+                 actor_choice=1, other_choice=1, escalation_roll=1000, damage_roll=1000,
+                 disposition=2, peace_kind=2, peace_mover=3, peace_destination_plus_one=1010,
+                 peace_water_recipient=4, peace_water_before=1, peace_water_after=0,
+                 peace_carried_before=0, peace_carried_after=1)
+        r.update(dict.fromkeys(MEAL_FIELDS+MAGNITUDE_FIELDS,0))
+        # Availability [0,1,0] is only a controlled forced-choice input;
+        # the initial real D1000 gate must still succeed.
+        for name, values in (("base",[30]*3),("actor_available",[0,1,0]),
+                             ("other_available",[0,1,0]),("actor_faces",[0,100,0]),
+                             ("other_faces",[0,100,0]),("actor_trait",[50]*6),
+                             ("other_trait",[50]*6)):
+            r.update({f"{name}_{i}":v for i,v in enumerate(values)})
+        for seed in range(1,100):
+            _, a = next_word(seed ^ DOMAIN)
+            _, b = next_word(a ^ 3)
+            _, c = next_word(b ^ 4)
+            _, d = next_word(c ^ tick)
+            _, gate = bounded(d ^ 1,1000)
+            if gate < 500:
+                r["gate_roll"] = gate
+                break
+        replay(r, seed, "5")
+        for key in WATER_FIELDS:
+            with self.assertRaisesRegex(ValueError,"water custody"):
+                replay(dict(r, **{key:r[key]+1}),seed,"5")
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            fields=FIELDS+PEACE_FIELDS+MEAL_FIELDS+MAGNITUDE_FIELDS+WATER_FIELDS
+            (root/"seed.conflicts.csv").write_text(",".join(fields)+"\n"+
+                                                   ",".join(str(r[k]) for k in fields)+"\n")
+            ledger=root/"seed.pollution.csv"
+            header="tick,event,actor_id,provider_id,tile,water_before,water_after,exposure_selected\n"
+            info=dict(conflict_runtime_version="5", accepted_seed=str(seed),
+                      active_capacity="4096", map_width="100", map_height="60",
+                      ticks_per_year="43200", conflict_interval="600",
+                      conflict_gate_faces="500", conflict_escalation_faces="500",
+                      conflict_max_damage="100")
+            people=[dict(id=i,birth=1,initial=0,last=tick,dead=False,cause=0) for i in (3,4)]
+            valid=f"{tick},4,4,4,1010,1,0,0\n"
+            ledger.write_text(header+valid)
+            self.assertEqual(audit(info,[(0,tick,root)],"seed",people)["negotiated_water_portions"],1)
+            for bad in ("",valid.replace(",4,4,4,",",4,3,3,"),valid+valid):
+                ledger.write_text(header+bad)
+                with self.assertRaises(ValueError):
+                    audit(info,[(0,tick,root)],"seed",people)
+
     def test_pulse_accounting(self):
         info = dict(conflict_observation_version="1", conflict_interval="600",
                     active_capacity="4096", map_width="100", map_height="60")

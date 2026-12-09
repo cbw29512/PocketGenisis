@@ -130,15 +130,28 @@ static void check_paid_expansion(){
     check(sites.sites[slot].stage==construction::Stage::complete,"paid expansion completes");
     w.tick+=storage::goal::survey_interval-w.tick%storage::goal::survey_interval;
     storage::refresh_goal(w,sites,state->reserve);
+    // The second store uses the unified 10 bp/level rule, not the
+    // isolated 100 bp experiment. Level one rounds to 240 whole ticks;
+    // level five earns one additional tick.
+    learned->level=learned->historical_max=5;
+    check(storage::batches::unified_fresh_life(1)==240&&
+          storage::batches::unified_fresh_life(5)==241&&
+          discovery::retained_research_complexity(discovery::food_storage,5)==-25&&
+          discovery::retained_research_complexity(discovery::stone_tools,5)==-25,
+          "unified storage and research counterweight remain consistent");
     work_accident::Capture exposure;
     check(storage::deposit(w,sites,state->reserve,builder,&knowledge)&&tile.food==99&&
           !state->reserve.balance&&storage::local_state(state->reserve,1).balance==1&&
           exposure.pending().work.size()==1,"paid food reaches only the second store");
+    const auto deadline=w.tick+241;
+    check(storage::local_state(state->reserve,1).lots.expiry[0]==deadline,
+          "actual second store uses retained level-five preservation");
     const auto bytes=c::encode_external(*state);
     auto restored=c::decode(bytes,w,knowledge);
     check(storage::local_state(restored->reserve,1).balance==1&&
-          storage::local_state(restored->reserve,1).lots.count==1,
-          "second store survives actual infrastructure codec");
+          storage::local_state(restored->reserve,1).lots.count==1&&
+          storage::local_state(restored->reserve,1).lots.expiry[0]==deadline,
+          "second store and its actual deadline survive infrastructure codec");
     c::install(*state,*restored);
     check(c::encode_external(*state)==bytes,"second store exact checkpoint roundtrip");
     // Actual repair, not a lesson or a journey, earns the new career credit.

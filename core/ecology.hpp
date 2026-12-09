@@ -58,6 +58,11 @@ struct NoHumanWildlife {
     bool operator()(World&,hazard_death::WildlifeFatalities&,bool) const noexcept {return true;}
 };
 #endif
+// The optional post-mortality owner runs before deliveries/conception.
+// Default preserves existing profiles and all legacy caller signatures.
+struct NoAfterMortality {
+    bool operator()(World&) const noexcept {return true;}
+};
 // An explicit old-age policy follows the same ordered tick as the legacy rule.
 // Existing callers retain their original behavior; disposable tests may opt in.
 template<class Validate,class Observe,class Work=NoDiscretionaryWork,
@@ -68,6 +73,7 @@ template<class Validate,class Observe,class Work=NoDiscretionaryWork,
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
          ,class Hazard=NoHumanWildlife
 #endif
+         ,class AfterMortality=NoAfterMortality
          >
 inline bool step_world_observed(World& w,Production& produced,const Validate& validate,
                                 const Observe& observe,const Work& work={},const Food& reserve_food={},
@@ -78,12 +84,17 @@ inline bool step_world_observed(World& w,Production& produced,const Validate& va
                                 ,const Hazard& hazard={}
 #endif
                                 ,const HealingCeiling& ceiling={}
+                                ,const AfterMortality& after_mortality={}
                                 ) noexcept {
     produced={};
     if(!step_survival_checked(w,validate,work,reserve_food,protect_watchers,sanctuary)) return false;
     observe(TickPhase::survival);
     DiseaseFatalities disease_fatalities;
-    advance_diseases(w,protect_watchers,&disease_fatalities);
+    if(!advance_diseases(w,protect_watchers,&disease_fatalities
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                         ,sanctuary
+#endif
+                         ))return false;
     observe(TickPhase::disease);
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
     if(hazard.due(w)){
@@ -104,6 +115,7 @@ inline bool step_world_observed(World& w,Production& produced,const Validate& va
 #endif
 #endif
                          ,ceiling)) return false;
+    if(!after_mortality(w))return false;
     observe(TickPhase::mortality);
     update_lifecycle(w,admit,protect_watchers);
     observe(TickPhase::lifecycle);

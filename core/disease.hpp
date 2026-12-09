@@ -8,6 +8,8 @@
 #include "spatial_lookup.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "pollution_exposure.hpp"
+#include "disease_magnitude.hpp"
+#include "annual_disease.hpp"
 #endif
 #ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
 #include "water_treatment.hpp"
@@ -21,17 +23,31 @@
 
 namespace genesis {
 // Stable diagnostic categories; no additional simulation draws.
-enum class DiseaseRollKind { introduction_gate, introduction_exposure, contact_exposure, recovery_immunity, pollution_exposure };
+enum class DiseaseRollKind { introduction_gate, introduction_exposure, contact_exposure, recovery_immunity, pollution_exposure
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,annual_exposure
+#endif
+};
 #ifdef PG_LAB_DISEASE_EVIDENCE
 // Lab-only observer: no saved state, new RNG, or decisions. The consumer
 // must not throw, allocate or modify the world inside the disease phase.
-enum class DiseaseEventKind { introduction, transmission, recovery, fatal, immunity_expired };
+enum class DiseaseEventKind { introduction, transmission, recovery, fatal, immunity_expired
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,damage,annual_candidate
+#endif
+};
 struct DiseaseEvent {
     std::uint64_t tick,id;
     std::size_t strain;
     DiseaseEventKind kind;
     std::uint16_t x,y,immunity;
     unsigned contacts,health;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::uint64_t onset{};
+    unsigned severity{},before{},hunger{},thirst{};
+    // Candidate-only snapshot of actual post-ordinary disease state.
+    unsigned candidate_illness{},candidate_resistance{};
+#endif
 };
 using DiseaseSink=void(*)(void*,const DiseaseEvent&) noexcept;
 inline DiseaseSink disease_sink=nullptr;
@@ -62,8 +78,21 @@ inline void* disease_roll_sink_context=nullptr;
 inline void observe_disease(const World& w,const Citizen& c,std::size_t strain,
                             DiseaseEventKind kind,unsigned contacts=0) noexcept {
     if(disease_sink)disease_sink(disease_sink_context,{w.tick,c.id,strain,kind,
-        c.x,c.y,c.diseases[strain].immunity,contacts,c.health});
+        c.x,c.y,c.diseases[strain].immunity,contacts,c.health
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ,(kind==DiseaseEventKind::introduction||kind==DiseaseEventKind::transmission)?w.tick:0,
+        (kind==DiseaseEventKind::introduction||kind==DiseaseEventKind::transmission)?
+            disease_magnitude::severity(w.seed,c.id,unsigned(strain),w.tick):0
+#endif
+        });
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline void observe_disease_damage(const World& w,const Citizen& c,std::size_t strain,
+        std::uint64_t onset,unsigned severity,unsigned before) noexcept {
+    if(disease_sink)disease_sink(disease_sink_context,{w.tick,c.id,strain,DiseaseEventKind::damage,
+        c.x,c.y,c.diseases[strain].immunity,0,c.health,onset,severity,before,c.hunger,c.thirst});
+}
+#endif
 #endif
 // Fictional, simulation-only catalog. Durations are 60-tick pulses.
 struct DiseaseRule { unsigned duration, immunity, damage; };
@@ -72,7 +101,7 @@ inline constexpr std::array<DiseaseRule,disease_count> disease_rules{{{6,720,8},
 // Stable, fictional MVP strain registry. Contact applies to both; the
 // environmental water route belongs only to the existing strain zero.
 // New families require their own qualified route and calibration.
-inline constexpr unsigned disease_episode_version=1;
+inline constexpr unsigned disease_episode_version=3;
 inline constexpr std::array<const char*,disease_count> disease_names{{"Water-associated strain","Contact-associated strain"}};
 static_assert(disease_count==2&&pollution_exposure::strain==0);
 #endif
@@ -139,10 +168,14 @@ inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
 // Transient per-tick proof indexed by stable live slot; never persisted.
 // Only the authoritative disease damage transaction may mark a fatality.
 using DiseaseFatalities = std::bitset<descendant_capacity>;
-inline void advance_diseases(World& w,bool protect_watchers=false,
-                             DiseaseFatalities* fatalities=nullptr) noexcept {
+inline bool advance_diseases(World& w,bool protect_watchers=false,
+                             DiseaseFatalities* fatalities=nullptr
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                             ,const founder_policy::Sanctuary* sanctuary=nullptr
+#endif
+                             ) noexcept {
     if(fatalities) fatalities->reset();
-    if(w.tick%60) return;
+    if(w.tick%60) return true;
     const auto n=w.descendant_count+2;
     // Snapshot every strain and the alive population before any damage or
     // recovery. Counts preserve contacts with citizens who die during this pulse.
@@ -190,9 +223,20 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
             auto& c=disease_citizen(w,i);auto& d=c.diseases[k];
             if(!c.health||founder_policy::protected_citizen(c,w.tick,protect_watchers)) continue;
             if(d.illness) {
+                unsigned base=rule.damage;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                std::uint64_t onset{};
+                if(!disease_magnitude::onset_at(w.tick,rule.duration,d.illness,onset))return false;
+                const auto severity=disease_magnitude::severity(w.seed,c.id,unsigned(k),onset);
+                base=disease_magnitude::pulse_damage(base,severity);
+                if(!base)return false;
+#endif
                 const auto hit=injury::resolve({injury::Source::disease,c.health,
-                    stressed_disease_damage(rule.damage,c.hunger,c.thirst),i<2,false});
+                    stressed_disease_damage(base,c.hunger,c.thirst),i<2,false});
                 c.health=static_cast<std::uint8_t>(hit.health_after);
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT) && defined(PG_LAB_DISEASE_EVIDENCE)
+                observe_disease_damage(w,c,k,onset,severity,hit.health_before);
+#endif
                 // Preserve infection provenance at a fatal pulse.
                 if(!c.health) {
                     if(fatalities&&i>=2) fatalities->set(i-2);
@@ -277,7 +321,52 @@ inline void advance_diseases(World& w,bool protect_watchers=false,
         }
     }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // After ordinary contact/recovery: no second onset for an already
+    // infected Pixel. A show-only proposal never enters this owner.
+    const auto outbreak=annual_disease::due(w.seed,w.tick);
+    if(annual_disease::admitted(outbreak)){
+        const auto k=annual_disease::strain(outbreak);
+        const auto eligible=[&](const Citizen& c) noexcept {
+            return c.id>=3&&c.health&&!c.diseases[k].illness&&!c.diseases[k].immunity&&
+                !founder_policy::protected_citizen(c,w.tick,protect_watchers)&&
+                !(sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y));
+        };
+#ifdef PG_LAB_DISEASE_EVIDENCE
+        // Record the complete mortal roster before any new annual cases.
+        // Include dead/ineligible slots; replay derives eligibility from
+        // lifecycle, position, immunity, and existing illness history.
+        if(disease_sink)for(std::size_t i=0;i<w.descendant_count;++i){
+            const auto& c=w.descendants[i];const auto& state=c.diseases[k];
+            disease_sink(disease_sink_context,{w.tick,c.id,k,DiseaseEventKind::annual_candidate,
+                c.x,c.y,state.immunity,0,c.health,0,0,0,0,0,state.illness,state.resistance});
+        }
+#endif
+        std::uint64_t selected=0,best=0;
+        if(unsigned(outbreak.severity)==1){
+            // One seeded susceptible candidate at minimum magnitude,
+            // not an automatic infection or artificial immunity grant.
+            for(std::size_t i=0;i<w.descendant_count;++i){
+                const auto& c=w.descendants[i];if(!eligible(c))continue;
+                const auto rank=annual_disease::rank(w.seed,outbreak.year,c.id);
+                if(!selected||rank<best){selected=c.id;best=rank;}
+            }
+        }
+        for(std::size_t i=0;i<w.descendant_count;++i){
+            auto& c=w.descendants[i];if(!eligible(c))continue;
+            if(unsigned(outbreak.severity)==1&&c.id!=selected)continue;
+            auto& state=c.diseases[k];
+            if(observed_disease_roll(w,exposure_risk(1,state.resistance),
+                  DiseaseRollKind::annual_exposure,k,c.id,annual_disease::modifier(outbreak),
+                  0,{},state.resistance)){
+                state.illness=static_cast<std::uint16_t>(disease_rules[k].duration);
+#ifdef PG_LAB_DISEASE_EVIDENCE
+                observe_disease(w,c,k,DiseaseEventKind::introduction);
+#endif
+            }
+        }
+    }
     pollution_exposure::finish(w);
 #endif
+    return true;
 }
 } // namespace genesis

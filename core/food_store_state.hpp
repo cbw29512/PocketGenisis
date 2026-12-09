@@ -58,6 +58,13 @@ inline unsigned pending(const LocalState& s) noexcept {
 #endif
 }
 inline bool valid_local(const LocalState& s) noexcept {
+    // Validate using remaining budgets instead of overflow-prone sums.
+    if(s.balance>capacity||pending(s)>capacity-s.balance||
+       s.withdrawn>s.deposited||s.spoiled>s.deposited-s.withdrawn)return false;
+#ifdef PG_FOOD_DRYING_PROBE
+    if(s.dried>s.drying_fuel||s.drying_failed>s.drying_fuel-s.dried||
+       s.drying_fuel-s.dried-s.drying_failed!=pending(s))return false;
+#endif
     return
 #ifdef PG_RESERVE_GOAL_PROBE
         s.target<=capacity&&(!s.refilling||s.balance<s.target)&&
@@ -66,10 +73,10 @@ inline bool valid_local(const LocalState& s) noexcept {
         batches::valid(s.lots)&&s.lots.count==s.balance&&
 #endif
 #ifdef PG_FOOD_DRYING_PROBE
-        s.drying_fuel==s.dried+s.drying_failed+pending(s)&&
+        true&&
 #endif
         s.balance+pending(s)<=capacity&&s.assisted<=s.withdrawn&&
-        s.deposited==s.withdrawn+s.spoiled+s.balance+pending(s);
+        s.deposited-s.withdrawn-s.spoiled==s.balance+pending(s);
 }
 inline bool valid(const State& s) noexcept {
     for(unsigned i=0;i<construction::store_count;++i)

@@ -24,6 +24,8 @@
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "polity_membership.hpp"
+#include "spectrum_disaster.hpp"
+#include "spectrum_environment.hpp"
 #endif
 #include "founder_policy.hpp"
 #ifdef PG_GARDEN_SANCTUARY_PROBE
@@ -157,6 +159,10 @@ struct Observation {
     Production production{};
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     exceptional::Event fall{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    spectrum_disaster::Batch disaster{};
+    spectrum_environment::Batch environment{};
+#endif
 #endif
     discovery::Event discovery_event{};
     construction::Event construction_event{};
@@ -413,6 +419,11 @@ template<class Validate>
 inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validate& validate) noexcept {
     if(!sim.ready_||!cadence) return false;
     auto& s=sim.state_;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Reset the receipt prefix only. No population-sized clear per tick.
+    sim.observation_.disaster.size=0;sim.observation_.disaster.tick=0;
+    sim.observation_.environment.size=0;sim.observation_.environment.tick=0;
+#endif
     if(!compatible_persistable_laws(s.laws,s.cadence)) return false;
     if(s.cadence&&s.cadence!=cadence) return false;
 #ifdef PG_GARDEN_SANCTUARY_PROBE
@@ -451,6 +462,18 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #endif
         const thermal::Scope thermal_scope{s.world,thermal_context};
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Resolve the annual proposal only on a due tick or year change.
+        // The same seeded calendar remains authoritative in exceptional::advance.
+        event_spectrum::Proposal disaster_proposal{};
+        if(s.world.tick==UINT64_MAX){sim.ready_=false;return false;}
+        const auto due=s.world.tick+1;
+        const auto year=annual_world::year_at(due);
+        if(s.falls.scheduled.year!=year||s.falls.scheduled.tick==due){
+            const auto p=event_spectrum::schedule(s.world.seed,year);
+            if(p.tick==due&&spectrum_disaster::admitted(p))disaster_proposal=p;
+        }
+#endif
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
              sim.observation_.production,sim.observation_.discovery_event,sim.observation_.construction_event,
@@ -466,6 +489,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
              ,&s.wounds
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+             ,disaster_proposal.year?&disaster_proposal:nullptr,&sim.observation_.disaster
 #endif
              )) {
             sim.ready_=false;
@@ -485,6 +511,13 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
         if(!infrastructure::sync_shelters(s.shelter_conditions,s.sites,s.world.tick)){
             sim.ready_=false;return false;
         }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(sim.observation_.fall.kind==exceptional::Kind::spectrum_stock_impact&&
+           !spectrum_environment::apply(s.world,s.sites,s.shelter_conditions,s.wild,
+               sim.observation_.fall,sim.observation_.environment)){
+            sim.ready_=false;return false;
+        }
+#endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
         infrastructure::reconcile_roles(s.world,s.knowledge,s.sites,s.shelter_conditions,s.upkeep.roles);
 #ifdef PG_HOUSING_OCCUPANCY_PROBE

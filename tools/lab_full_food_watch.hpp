@@ -20,7 +20,10 @@ struct FoodWatch {
     }
     static constexpr bool fresh_duration(std::uint64_t duration) noexcept {
         if(duration==storage::batches::fresh_life)return true;
-#ifdef PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        for(unsigned level=1;level<=5;++level)
+            if(duration==storage::batches::unified_fresh_life(level))return true;
+#elif defined(PG_LAB_STORAGE_PRESERVATION_EXPERIMENT)
         // Admit only lifetimes produced by the engine, not every tick in the range.
         for(unsigned level=1;level<=5;++level)
             if(duration==storage::batches::improved_fresh_life(level))return true;

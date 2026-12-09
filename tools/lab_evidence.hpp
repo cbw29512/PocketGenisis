@@ -124,6 +124,9 @@ class Evidence {
     hall::Record* lifetime_completed_{};
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     std::ofstream falls_;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::ofstream impact_stock_,disaster_,impact_shelters_;
+#endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     std::ofstream world_events_;
 #endif
@@ -310,6 +313,17 @@ public:
         falls_.open(prefix+".falls.csv");
         falls_.exceptions(std::ios::badbit|std::ios::failbit);
         falls_<<"tick,kind,x,y,meteoritic_iron_delivered,food_lost,wood_lost\n";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        impact_stock_.open(prefix+".impact-stock.csv");
+        impact_stock_.exceptions(std::ios::badbit|std::ios::failbit);
+        impact_stock_<<"tick,tile,protected,food_before,food_after,wood_before,wood_after,forage_before,forage_after\n";
+        impact_shelters_.open(prefix+".impact-shelters.csv");
+        impact_shelters_.exceptions(std::ios::badbit|std::ios::failbit);
+        impact_shelters_<<"tick,building_id,slot,tile,before,after,wear_before,wear_after\n";
+        disaster_.open(prefix+".disaster.csv");
+        disaster_.exceptions(std::ios::badbit|std::ios::failbit);
+        disaster_<<"tick,pixel_id,x,y,protected,roll,health_before,health_after\n";
+#endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
         world_events_.open(prefix+".world-events.csv");
         world_events_.exceptions(std::ios::badbit|std::ios::failbit);
@@ -449,7 +463,11 @@ public:
     }
     void step(const integrated::Simulation& sim){
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
-        personality_events_.reconcile(sim.state().world,next_id_);
+        personality_events_.reconcile(sim.state().world,next_id_
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ,&sim.observation().disaster
+#endif
+            );
 #endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.drain();
@@ -520,11 +538,45 @@ public:
         }
 #endif
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto& disaster=sim.observation().disaster;
+        if(disaster.tick){
+            if(disaster.tick!=w.tick||disaster.size>disaster.rows.size())
+                throw std::runtime_error("invalid disaster evidence batch");
+            for(std::size_t i=0;i<disaster.size;++i){
+                const auto& row=disaster.rows[i];
+                disaster_<<disaster.tick<<','<<row.id<<','<<row.x<<','<<row.y<<','
+                    <<unsigned(row.protected_target)<<','<<row.roll<<','
+                    <<unsigned(row.before)<<','<<unsigned(row.after)<<'\n';
+            }
+            disaster_.flush();
+        }
+#endif
         const auto& fall=sim.observation().fall;
         if(fall.kind!=exceptional::Kind::none){
             falls_<<fall.tick<<','<<unsigned(fall.kind)<<','<<fall.tile%width<<','<<fall.tile/width
                   <<','<<fall.delivered<<','<<fall.food_lost<<','<<fall.wood_lost<<'\n';
             falls_.flush();
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(fall.impact.size>fall.impact.rows.size())
+                throw std::runtime_error("invalid impact evidence prefix");
+            for(unsigned i=0;i<fall.impact.size;++i){
+                const auto& row=fall.impact.rows[i];
+                impact_stock_<<fall.tick<<','<<row.tile<<','<<unsigned(row.protected_tile)
+                    <<','<<row.food_before<<','<<row.food_after
+                    <<','<<row.wood_before<<','<<row.wood_after
+                    <<','<<row.forage_before<<','<<row.forage_after<<'\n';
+            }
+            const auto& environment=sim.observation().environment;
+            if(environment.tick!=fall.tick||environment.size>environment.rows.size())
+                throw std::runtime_error("missing actual environmental impact batch");
+            for(unsigned i=0;i<environment.size;++i){
+                const auto& row=environment.rows[i];
+                impact_shelters_<<environment.tick<<','<<row.building<<','<<row.slot<<','<<row.tile
+                    <<','<<row.before<<','<<row.after<<','<<row.wear_before<<','<<row.wear_after<<'\n';
+            }
+            impact_stock_.flush();impact_shelters_.flush();
+#endif
         }
 #endif
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE

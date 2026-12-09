@@ -4,7 +4,7 @@ import json
 import logging
 from pathlib import Path
 
-from observatory_evidence import rows, uint, pixel_id, DEATH_CAUSES
+from observatory_evidence import rows, uint, pixel_id, DEATH_CAUSES, active_hazard_causes
 from observatory_segment_prefix import committed_prefix
 
 LOG = logging.getLogger(__name__)
@@ -40,24 +40,17 @@ TABLES = {
     "manure-work": ("actor_id",),
     "manure-drops": ("actor_id",),
     "recovery": ("pixel_id", "provider_id"),
+    "wildlife-encounters": ("pixel_id",),
+    "work-accidents": ("actor_id",),
+    "conflicts": ("actor_id", "other_id"),
+    "disaster": ("pixel_id",),
 }
 IDENTITY = ("pixel_id", "birth_tick", "name_v1", "parent1", "parent2")
 ORIGIN = ("genesis_generation_id", "initial_age_years")
 
 
 def profile_death_causes(info):
-    active = dict(DEATH_CAUSES)
-    # These producers are separately opt-in. Reserved hazards have no
-    # authorized writer and must not be silently reinterpreted.
-    for code, label, flag, versions in (
-            (7, "wildlife", "predator_runtime_version", ("1",)),
-            (8, "accident", "work_accident_version", ("1", "2")),
-            (9, "violence", "conflict_runtime_version", ("1",))):
-        if flag in info:
-            if info[flag] not in versions:
-                raise ValueError(f"Unsupported hazard policy version: {flag}")
-            active[code] = label
-    return active
+    return {**DEATH_CAUSES, **active_hazard_causes(info)}
 
 
 def life_rows(segments, prefix, target, genesis, causes):

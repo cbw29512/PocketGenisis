@@ -1,7 +1,9 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_economy_component.hpp"
+#include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
+#include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
 #include <memory>
@@ -150,6 +152,64 @@ static void check_council_jurisdiction(){
           polity::authorizes(w,sites,farms,state->residences,w.descendants[4],1)&&
           !food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
           "successor inherits stable settlement not expired personal agreement");
+    // Test a real scheduled global collapse with the two staffed councils.
+    event_spectrum::Proposal p{};
+    for(std::uint64_t seed=1;seed<2000000;++seed){
+        p=event_spectrum::schedule(seed,21);
+        if(civilization_collapse::admitted(p)&&unsigned(p.severity)==10&&
+           !civilization_collapse::admitted(event_spectrum::schedule(seed,20))&&
+           !civilization_collapse::admitted(event_spectrum::schedule(seed,22))){
+            w.seed=seed;break;
+        }
+    }
+    check(civilization_collapse::admitted(p)&&unsigned(p.severity)==10&&
+          event_spectrum::same(p,event_spectrum::schedule(w.seed,21)),
+          "actual global collapse seed");
+    w.tick=p.tick-1;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.chair==7&&second.chair==6,"councils active before event");
+    const auto formed=farms.council.formed,ended=farms.council.ended;
+    const auto trade_count=farms.market.relations[food_barter::pair_index(0,1)].exchanges;
+    w.tick=p.tick;
+    check(!polity::authorizes(w,sites,farms,state->residences,w.descendants[4],1)&&
+          !food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr).source,
+          "stale authority cannot act on the activation tick");
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          !farms.council.chair&&!second.chair&&farms.council.ended==ended+1&&
+          farms.council.formed==formed&&polity::identity(sites,farms,0)==1,
+          "actual council owners vacate but physical settlement identity survives");
+    w.tick=p.tick+ticks_per_year-1;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          !farms.council.chair&&!second.chair,"collapse survives annual rollover");
+    ++w.tick;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.chair==7&&second.chair==6&&farms.council.formed==formed+1&&
+          farms.market.relations[food_barter::pair_index(0,1)].exchanges==trade_count,
+          "ordinary staffed-workplace authority reforms after expiry, history conserved");
+    check(!food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
+          "expired trade consent cannot reactivate under new terms");
+    // The original chair returns. Reuse the real earlier trade receipt,
+    // rather than writing a synthetic consent record.
+    ++w.tick;w.descendants[0].x=2;farms.storekeeper.manager=3;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.chair==3&&second.chair==6,
+          "original two chair identities restored");
+    const auto& prior=farms.market.relations[food_barter::pair_index(0,1)];
+    check(prior.first_chair==farms.council.chair&&prior.second_chair==second.chair&&
+          prior.last_tick<farms.council.since&&
+          !food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
+          "identical chair IDs cannot revive a pre-collapse compact");
+    for(unsigned level=1;level<=10;++level){
+        auto local=event_spectrum::classify(10,10,level);local.year=21;local.tick=p.tick;
+        const auto center=spectrum_impact::center(w.seed,21);
+        unsigned covered=0;
+        for(unsigned tile=0;tile<unsigned(width)*height;++tile)
+            covered+=civilization_collapse::affects(local,w.seed,p.tick,tile);
+        check(covered&&(level!=10||covered==unsigned(width)*height)&&
+              civilization_collapse::affects(local,w.seed,p.tick,center)&&
+              !civilization_collapse::affects(local,w.seed,p.tick+ticks_per_year,center),
+              "every D10 magnitude has a bounded, expiring footprint");
+    }
 }
 static void check_polluted_drink_exposure(){
     auto w=std::make_unique<World>();
@@ -197,6 +257,44 @@ static void check_polluted_drink_exposure(){
               "shared fictional water strain exposure without stock mutation");
     }
     check(!pollution_exposure::present(*w),"transient exposure cannot leak across ticks");
+}
+static void check_unified_food_preservation(){
+    auto w=std::make_unique<World>();auto k=std::make_unique<discovery::State>();
+    w->tick=20*ticks_per_year;w->descendant_count=1;w->next_citizen_id=4;
+    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;
+    c.personality.fill(50);c.birth_personality=c.personality;
+    w->surface_rules=physical_surface_rules_id;
+    auto& tile=w->tiles[width+1];tile.surface=Surface::land;tile.food=100;
+    auto* holder=discovery::insert_holder(*k,3);
+    check(holder!=nullptr,"actual food worker");
+    k->community_count=2;k->communities[0].id=1;k->communities[1].id=2;
+    holder->community=0;holder->known=discovery::tech_bit(discovery::food_storage);
+    auto* remote=discovery::reserve_annual(*k,1,discovery::food_storage);
+    auto* local=discovery::reserve_annual(*k,0,discovery::food_storage);
+    check(remote&&local,"food preservation retained records");
+    remote->level=remote->historical_max=5;
+    construction::State sites{};
+    auto& site=sites.sites[construction::store];
+    site.stage=construction::Stage::complete;site.tile=width+1;site.started=1;site.finished=2;
+    storage::State reserve{};reserve.target=10;reserve.refilling=true;
+    work_accident::Capture capture;
+    const auto original=w->tick;
+    check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[0]==original+240,
+          "remote knowledge cannot grant preservation");
+    ++w->tick;local->level=local->historical_max=5;
+    check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[1]==w->tick+241&&
+          reserve.lots.expiry[0]==original+240&&tile.food==98&&reserve.deposited==2,
+          "actual local knowledge extends only new paid batch");
+    local->level=0;
+    ++w->tick;
+    check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[2]==w->tick+240&&
+          tile.food==97&&storage::valid(reserve),
+          "lost capability returns new deposits to baseline without resetting old food");
+    storage::spoil(original+242,reserve);
+    check(!reserve.balance&&reserve.spoiled==3&&storage::valid(reserve),
+          "one compaction expires all actual due portions");
+    auto corrupt=reserve;corrupt.deposited=0;corrupt.withdrawn=UINT64_MAX;corrupt.spoiled=1;
+    check(!storage::valid(corrupt),"overflowing forged food ledger refused");
 }
 static void check_military_labor(){
     auto w=std::make_unique<World>();
@@ -257,6 +355,16 @@ static void check_military_labor(){
         project_labor::Scope scope;
         check(!career::registry::admit_paid_task(career::registry::Role::farmer,c,w->tick,actual),
               "active service excludes paid civilian work");
+        const auto prior=c.military_service.prior_occupation;
+        c.military_service.prior_occupation=UINT16_MAX;
+        check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits&&
+              !c.military_service.training,"invalid prior occupation cannot spend physical duty");
+        c.military_service.prior_occupation=prior;
+        const auto first=c.military_service.first_enlisted;
+        c.military_service.first_enlisted=w->tick+1;
+        check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits,
+              "future service origin refused before callback");
+        c.military_service.first_enlisted=first;
         check(!military::labor::credit(*w,c,true,nullptr,[]() noexcept{return false;}),
               "failed duty does not credit time");
         check(military::labor::credit(*w,c,true,nullptr,actual)&&debits==1&&
@@ -271,13 +379,147 @@ static void check_military_labor(){
               "demobilization does not refund spent time");
     }
 }
+static void check_world_shattering_disaster(){
+    auto w=std::make_unique<World>();
+    auto batch=std::make_unique<spectrum_disaster::Batch>();
+    event_spectrum::Proposal p{};
+    for(std::uint64_t seed=1;seed<2000000;++seed){
+        p=event_spectrum::schedule(seed,1);
+        if(spectrum_disaster::admitted(p)){w->seed=seed;break;}
+    }
+    check(w->seed&&spectrum_disaster::admitted(p),"seeded global asteroid fixture");
+    w->tick=p.tick;w->descendant_count=3;w->next_citizen_id=6;
+    founder_policy::Sanctuary eden{0,0,1,1};
+    for(unsigned i=0;i<3;++i){
+        auto& c=w->descendants[i];c.id=i+3;c.health=80;c.x=1;c.y=1;
+    }
+    w->descendants[0].x=0;w->descendants[0].y=0;
+    auto invalid_eden=eden;invalid_eden.columns=2;
+    check(!spectrum_disaster::apply(*w,p,invalid_eden,*batch)&&
+          !batch->tick&&!batch->size&&!w->archive_count&&w->descendant_count==3,
+          "invalid expanded sanctuary must not suppress disaster exposure");
+    const unsigned expected=unsigned(spectrum_disaster::draw(w->seed,1,4)<990)+
+                            unsigned(spectrum_disaster::draw(w->seed,1,5)<990);
+    check(spectrum_disaster::apply(*w,p,eden,*batch)&&batch->size==3&&
+          batch->rows[0].protected_target&&batch->rows[0].roll==1000&&
+          w->archive_count==expected&&w->descendant_count==3-expected&&
+          w->descendants[0].id==3&&w->descendants[0].health==80&&
+          !batch->rows[0].experience.valid&&!w->descendants[0].personality_sequence,
+          "actual disaster mortality and sanctuary protection");
+    for(std::size_t i=0;i<w->archive_count;++i)
+        check(w->archive[i].cause==DeathCause::disaster&&
+              w->archive[i].death_tick==w->tick&&!w->archive[i].citizen.health,
+              "shared attributed archive");
+    check(!spectrum_disaster::apply(*w,p,eden,*batch),"duplicate batch rejected");
+}
+static void check_late_parenthood_archive(){
+    namespace d=personality_development;
+    auto w=std::make_unique<World>();
+    w->tick=20*ticks_per_year;w->seed=42;w->descendant_count=3;w->next_citizen_id=6;
+    for(unsigned i=0;i<3;++i){
+        auto& c=w->descendants[i];c.id=3+i;c.health=100;
+        c.personality.fill(50);c.birth_personality=c.personality;
+    }
+    auto& child=w->descendants[2];child.birth_tick=w->tick;child.parent1=3;child.parent2=4;
+    d::parenthood::Batch receipts{};
+    for(unsigned i=0;i<2;++i){
+        auto& parent=w->descendants[i];
+        const d::Exposure source{parent.id,d::parenthood::source_tag|child.id,w->tick,1,
+            d::Experience::parenthood,d::parenthood::significance,true,d::Impact::personal};
+        receipts[i]=d::resolve(d::project(parent),source,d::event_roll(w->seed,parent.id,source.event_id));
+        check(receipts[i].valid,"actual shared personality resolver");
+        parent.personality=receipts[i].after;parent.personality_tick=w->tick;parent.personality_sequence=1;
+    }
+    auto& dead=w->descendants[0];
+    dead.health=0;archive_death(*w,dead,DeathCause::accident);
+    w->descendants[0]=w->descendants[1];w->descendants[1]=child;
+    w->descendants[2]={};--w->descendant_count;
+    check(lab::parenthood_audit::complete(*w,5,receipts.data(),2),
+          "late archived parent retains committed experience");
+    check(!lab::parenthood_audit::complete(*w,5,receipts.data()+1,1),
+          "missing late parent receipt refused");
+    w->archive[0].cause=DeathCause::parental_childbirth;
+    check(!lab::parenthood_audit::complete(*w,5,receipts.data(),2)&&
+          lab::parenthood_audit::complete(*w,5,receipts.data()+1,1),
+          "pre-parenthood mortality is not a late experience");
+}
+static void check_disaster_personality(){
+    auto w=std::make_unique<World>();
+    auto batch=std::make_unique<spectrum_disaster::Batch>();
+    event_spectrum::Proposal proposal{};
+    for(std::uint64_t seed=1;seed<2000000;++seed){
+        auto p=event_spectrum::schedule(seed,1);
+        if(spectrum_disaster::admitted(p)){w->seed=seed;proposal=p;break;}
+    }
+    check(w->seed!=0,"no admitted disaster fixture");
+    std::uint64_t survivor=3;
+    while(survivor<10000&&spectrum_disaster::draw(w->seed,1,survivor)<990)++survivor;
+    check(survivor<10000,"no seeded survivor in fixture bound");
+    w->tick=proposal.tick;w->descendant_count=1;w->next_citizen_id=survivor+1;
+    auto& c=w->descendants[0];c.id=survivor;c.health=100;c.x=1;c.y=1;
+    c.personality.fill(50);c.birth_personality=c.personality;
+    const auto natal=c.birth_personality;
+    founder_policy::Sanctuary eden{0,0,1,1};
+    check(spectrum_disaster::apply(*w,proposal,eden,*batch)&&batch->size==1&&
+          batch->rows[0].experience.valid&&c.personality_sequence==1&&
+          c.personality_tick==w->tick&&c.birth_personality==natal&&
+          c.personality==batch->rows[0].experience.after&&
+          spectrum_disaster::prior_disaster(batch.get(),c,w->tick),
+          "actual direct survivor must receive one shared personality experience");
+    ++c.personality_sequence;
+    check(!spectrum_disaster::prior_disaster(batch.get(),c,w->tick),
+          "same disaster cannot authorize a duplicate later experience");
+}
+static void check_disaster_extinction_recovery(){
+    // Use the real founding transaction and seeded asteroid schedule.
+    // Find a legal all-fatal outcome, not a fabricated mortality receipt.
+    std::unique_ptr<integrated::Simulation> sim;
+    event_spectrum::Proposal proposal{};
+    for(std::uint64_t seed=1;seed<2000000;++seed){
+        const auto p=event_spectrum::schedule(seed,1);
+        if(!spectrum_disaster::admitted(p))continue;
+        bool all=true;
+        for(unsigned i=0;i<genesis_cohort_size;++i)
+            all&=spectrum_disaster::draw(seed,1,3+i)<spectrum_disaster::winning_faces;
+        if(!all)continue;
+        auto candidate=std::make_unique<integrated::Simulation>();
+        if(!candidate->create(seed)||candidate->state().world.seed!=seed)continue;
+        proposal=p;sim=std::move(candidate);break;
+    }
+    check(bool(sim),"no admitted seeded extinction fixture");
+    auto world=std::make_unique<World>(sim->state().world);
+    auto garden_state=sim->state().garden;
+    auto batch=std::make_unique<spectrum_disaster::Batch>();
+    world->tick=proposal.tick;
+    const auto next=world->next_citizen_id;
+    check(world->descendant_count==genesis_cohort_size&&valid_population(*world),
+          "invalid actual founder cohort");
+    check(spectrum_disaster::apply(*world,proposal,garden_state.sanctuary,*batch)&&
+          !world->descendant_count&&world->archive_count==genesis_cohort_size&&
+          batch->size==genesis_cohort_size,"disaster did not archive entire mortal cohort");
+    for(std::size_t i=0;i<batch->size;++i)
+        check(!batch->rows[i].after&&world->archive[i].cause==DeathCause::disaster&&
+              world->archive[i].citizen.id==batch->rows[i].id,
+              "extinction receipts and actual death archive disagree");
+    check(garden::complete_integrated_tick(*world,garden_state)&&
+          garden_state.genesis_count==2&&garden_state.last_genesis_id==next&&
+          garden_state.last_genesis_tick==world->tick&&
+          world->next_citizen_id==next+genesis_cohort_size&&
+          world->descendant_count==genesis_cohort_size&&
+          world->archive_count==genesis_cohort_size&&
+          valid_population(*world)&&garden::valid_for_world(*world,garden_state),
+          "actual disaster extinction did not commit new generation");
+    check(garden::complete_integrated_tick(*world,garden_state)&&
+          garden_state.genesis_count==2&&world->next_citizen_id==next+genesis_cohort_size,
+          "living replacement generation must prevent another creation");
+}
 static void check_spectrum_stock_impact(){
     auto w=std::make_unique<World>();
     auto state=std::make_unique<exceptional::State>();
     event_spectrum::Proposal p{};
-    for(std::uint64_t seed=1;seed<100000;++seed){
+    for(std::uint64_t seed=1;seed<2000000;++seed){
         p=event_spectrum::schedule(seed,1);
-        if(spectrum_impact::admitted(p)){w->seed=seed;break;}
+        if(p.face==1&&spectrum_impact::admitted(p)&&p.severity==event_spectrum::Severity::threat){w->seed=seed;break;}
     }
     check(w->seed&&spectrum_impact::admitted(p),"seeded asteroid threat fixture");
     w->tick=p.tick;
@@ -290,13 +532,436 @@ static void check_spectrum_stock_impact(){
     exceptional::Event e{};
     check(exceptional::advance(*w,*state,e,&sanctuary)&&
           e.kind==exceptional::Kind::spectrum_stock_impact&&state->events==1&&
-          e.food_lost==50*eligible&&e.wood_lost==40*eligible&&!e.delivered&&
+          e.food_lost==5*eligible&&e.wood_lost==4*eligible&&!e.delivered&&
           w->tiles[tile].food==100&&w->tiles[tile].wood==80&&
           exceptional::valid_for_seed(*state,w->seed,w->tick),
           "actual impact conserves stock and excludes Eden");
+    std::uint64_t receipt_food=0,receipt_wood=0;unsigned protected_rows=0;
+    for(unsigned i=0;i<e.impact.size;++i){
+        const auto& row=e.impact.rows[i];
+        check(row.food_after==w->tiles[row.tile].food&&row.wood_after==w->tiles[row.tile].wood&&
+              row.protected_tile==(row.tile==tile),"actual footprint receipt");
+        receipt_food+=row.food_before-row.food_after;receipt_wood+=row.wood_before-row.wood_after;
+        protected_rows+=row.protected_tile;
+    }
+    check(e.impact.size==eligible+1&&protected_rows==1&&receipt_food==e.food_lost&&
+          receipt_wood==e.wood_lost,"tile receipts reconcile actual aggregate");
     const auto food=state->food_lost;
     check(exceptional::advance(*w,*state,e,&sanctuary)&&e.kind==exceptional::Kind::none&&
           state->events==1&&state->food_lost==food,"impact executes once");
+}
+static void check_expanded_asteroid_stock(){
+    using S=event_spectrum::Severity;
+    // Both families execute the same conserved physical transaction;
+    // all ten magnitudes and all three footprint scopes are exercised.
+    for(unsigned face:{1u,8u})for(unsigned level=1;level<=10;++level){
+        const auto severity=static_cast<S>(level);
+        auto w=std::make_unique<World>();
+        auto state=std::make_unique<exceptional::State>();
+        auto event=std::make_unique<exceptional::Event>();
+        event_spectrum::Proposal p{};
+        for(std::uint64_t seed=1;seed<2000000;++seed){
+            p=event_spectrum::schedule(seed,1);
+            if(p.face==face&&spectrum_impact::admitted(p)&&p.severity==severity){w->seed=seed;break;}
+        }
+        check(w->seed!=0,"seeded expanded asteroid fixture");
+        w->tick=p.tick;const auto center=spectrum_impact::center(w->seed,1);
+        founder_policy::Sanctuary eden{static_cast<std::uint16_t>(center%width),
+            static_cast<std::uint16_t>(center/width),1,1};
+        for(auto& t:w->tiles){t.food=100;t.wood=80;}
+        const auto area=spectrum_impact::footprint(center,severity);
+        std::array<bool,std::size_t(width)*height> affected_tiles{};
+        unsigned affected=0;
+        impact_stock::each(area,[&](std::size_t i) noexcept {
+            if(i!=center){affected_tiles[i]=true;++affected;}
+        });
+        auto invalid=eden;invalid.columns=2;
+        impact_stock::Loss loss{};
+        check(!spectrum_impact::apply(*w,p,&invalid,state->food_lost,state->wood_lost,loss,event->impact)&&
+              !event->impact.size&&!state->food_lost,"expanded Eden refused before stock mutation");
+        check(exceptional::advance(*w,*state,*event,&eden)&&event->impact.size==affected+1&&
+              event->food_lost==5*level*affected&&event->wood_lost==4*level*affected&&
+              !event->delivered&&exceptional::valid_for_seed(*state,w->seed,w->tick),
+              "actual expanded scope conserved");
+        for(unsigned i=0;i<w->tiles.size();++i){
+            const bool debit=affected_tiles[i];
+            check(w->tiles[i].food==(debit?100-5*level:100)&&w->tiles[i].wood==(debit?80-4*level:80),
+                  "actual map differs from selected footprint");
+        }
+        const auto lost=state->food_lost;
+        check(exceptional::advance(*w,*state,*event,&eden)&&!event->impact.size&&
+              state->events==1&&state->food_lost==lost,"no repeat or stale visible receipt");
+    }
+}
+static void check_annual_disease_owner(){
+    namespace s=event_spectrum;
+    for(unsigned face:{4u,5u}){
+        for(unsigned gate=1;gate<10;++gate)
+            check(!annual_disease::admitted(s::classify(face,gate)),
+                  "show-only disease is never admitted");
+        for(unsigned level=1;level<=10;++level){
+            const auto p=s::classify(face,10,level);
+            check(annual_disease::admitted(p)&&annual_disease::strain(p)==face-4&&
+                  annual_disease::modifier(p)==level*10,
+                  "each activated severity reaches existing strain owner");
+        }
+        auto w=std::make_unique<World>();initialize(*w,42);
+        s::Proposal p{};
+        for(std::uint64_t seed=1;seed<2000000;++seed){
+            p=s::schedule(seed,1);
+            if(p.face==face&&unsigned(p.severity)>=2){w->seed=seed;break;}
+        }
+        check(p.face==face&&unsigned(p.severity)>=2,"actual annual disease seed");
+        w->tick=(p.tick+59)/60*60;w->descendant_count=4;w->next_citizen_id=7;
+        const founder_policy::Sanctuary eden{0,0,1,1};
+        for(unsigned i=0;i<4;++i){
+            auto& c=w->descendants[i];c.id=3+i;c.birth_tick=1;c.health=100;
+            c.parent1=3;c.parent2=4;c.x=i==0?0:10+i;c.y=i==0?0:10;
+            c.diseases[face-4].resistance=0;
+        }
+        w->descendants[1].diseases[face-4].immunity=2;
+        // Choose a deterministic disease stream with an actual first
+        // successful exposure; retain normal gate behavior on this pulse.
+        if(w->tick%3600){
+            for(std::uint64_t seed=1;seed<10000;++seed){
+                Rng rng{seed};std::uint32_t raw{};rng.bounded(10000,raw);
+                if(raw<2000*unsigned(p.severity)/10){
+                    w->streams[disease_events].state=seed;break;
+                }
+            }
+        }
+        check(annual_disease::due(w->seed,w->tick).tick==p.tick&&
+              !annual_disease::admitted(annual_disease::due(w->seed,w->tick+60)),
+              "one scheduled introduction pulse only");
+        check(advance_diseases(*w,true,nullptr,&eden)&&
+              !w->descendants[0].diseases[face-4].illness&&
+              !w->descendants[1].diseases[face-4].illness,
+              "Eden and existing immunity excluded from annual exposure");
+        if(w->tick%3600)
+            check(w->descendants[2].diseases[face-4].illness==disease_rules[face-4].duration,
+                  "actual annual exposure creates ordinary illness episode");
+    }
+}
+static void check_disease_magnitude(){
+    using namespace disease_magnitude;
+    for(const auto& rule:disease_rules){
+        unsigned sum=0,previous=0;
+        for(unsigned level=1;level<=10;++level){
+            const auto damage=pulse_damage(rule.damage,level);
+            check(damage>previous,"distinct ten disease pulse damage levels");
+            sum+=damage;previous=damage;
+        }
+        check(sum==10*rule.damage,"mean fictional base damage preserved");
+        for(unsigned remaining=rule.duration;remaining;--remaining){
+            std::uint64_t onset{};
+            const auto pulse=600+std::uint64_t(rule.duration-remaining+1)*interval;
+            check(onset_at(pulse,rule.duration,remaining,onset)&&onset==600,
+                  "recover the same episode identity from persisted countdown");
+        }
+    }
+    auto w=std::make_unique<World>();initialize(*w,42);
+    w->descendant_count=1;w->next_citizen_id=4;
+    auto& c=w->descendants[0];c.id=3;c.birth_tick=1;c.health=100;
+    c.x=10;c.y=10;c.hunger=0;c.thirst=0;
+    w->tick=600;c.diseases[0].illness=disease_rules[0].duration;
+    const auto level=severity(w->seed,c.id,0,600);
+    const auto damage=pulse_damage(disease_rules[0].damage,level);
+    const auto stream=w->streams[disease_events].state;
+    w->tick+=60;
+    check(advance_diseases(*w,true)&&c.health==100-damage&&
+          c.diseases[0].illness==disease_rules[0].duration-1&&
+          w->streams[disease_events].state==stream,
+          "actual disease pulse uses episode magnitude without shifting infection RNG");
+    w->tick+=60;
+    check(advance_diseases(*w,true)&&c.health==100-2*damage&&
+          c.diseases[0].illness==disease_rules[0].duration-2,
+          "second pulse retains exact same severity");
+}
+static void check_negotiated_water_custody(){
+    namespace lc=local_conflict;
+    auto w=std::make_unique<World>();initialize(*w,42);
+    auto waste=std::make_unique<pollution::Ledger>();
+    constexpr auto tick=20*ticks_per_year;
+    w->tick=tick-1;w->descendant_count=2;w->next_citizen_id=5;
+    for(unsigned i=0;i<2;++i){
+        auto& c=w->descendants[i];c.id=3+i;c.birth_tick=1;c.health=100;
+        c.x=10;c.y=10;c.thirst=25+i;c.personality.fill(50);
+    }
+    constexpr auto tile=10*width+10;
+    // Deliberately use a known physical land patch, not whichever terrain
+    // the founding seed happened to generate at these coordinates.
+    w->surface_rules=physical_surface_rules_id;
+    for(unsigned t:{unsigned(tile),unsigned(tile-1),unsigned(tile+1),
+                    unsigned(tile-width),unsigned(tile+width)}){
+        w->tiles[t].surface=Surface::land;w->tiles[t].water_body_id=0;
+    }
+    w->tiles[tile].water=1;waste->burden[tile]=7;
+    const lc::PhysicalPolicy rules{{500,{30,30,30}},500,100};
+    const std::array<bool,lc::count> negotiate{{false,true,false}};
+    auto phase=std::make_unique<lc::Phase>();
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};++w->tick;
+        bool found=false;
+        for(unsigned seed=1;seed<10000&&!found;++seed){
+            w->seed=seed;
+            check(lc::discover_pairs(*w,phase->pairs,nullptr,[&](auto p) noexcept {
+                lc::EncounterReceipt row{};
+                if(!lc::plan_encounter(*w,p,rules,negotiate,negotiate,nullptr,row))return false;
+                found=row.peace.water_recipient==4;
+                return true;
+            }),"seeded water negotiation");
+        }
+        check(found,"actual mutual water agreement");
+        bool fatalities=false;
+        check(lc::execute_phase(*w,*phase,rules,nullptr,
+              [&](const World&,lc::Pair,std::uint64_t) noexcept{return negotiate;},
+              [](const auto*,std::size_t) noexcept{return true;},fatalities)&&!fatalities,
+              "late water transfer uses existing custody");
+        auto& recipient=w->descendants[1];
+        check(w->tiles[tile].water==0&&recipient.carried.water==1&&
+              recipient.carried.water_source_plus_one==tile+1&&recipient.carried.water_source_burden==7&&
+              recipient.thirst==26&&!recipient.pending_water.tick&&
+              w->supplies.gathered_water==1&&!w->supplies.consumed_water&&portable::valid_ledger(*w),
+              "one actual debit, provenance preserved, no late drink");
+    }
+    auto& recipient=w->descendants[1];recipient.action=Action::idle;
+    {
+        pollution_exposure::Scope next{*w,*waste,nullptr};
+        check(portable::take(*w,recipient,recipient,true),"normal survival consumes negotiated portion");
+        satisfy_need(recipient,true);++w->tick;
+        check(!recipient.carried.water&&recipient.pending_water.tick==w->tick&&
+              recipient.pending_water.burden==7&&recipient.thirst==14&&
+              w->supplies.consumed_water==1&&portable::valid_ledger(*w),
+              "next ordinary tick owns contaminated drink and need relief");
+    }
+}
+static void check_conditional_conflict_magnitude(){
+    namespace lc=local_conflict;
+    auto w=std::make_unique<World>();initialize(*w,42);
+    w->tick=20*ticks_per_year;w->descendant_count=2;w->next_citizen_id=5;
+    for(unsigned i=0;i<2;++i){
+        auto& c=w->descendants[i];c.id=3+i;c.birth_tick=1;
+        c.x=10;c.y=10;c.health=100;c.thirst=25;c.personality.fill(50);
+    }
+    w->surface_rules=physical_surface_rules_id;
+    w->tiles[10*width+10].surface=Surface::land;
+    w->tiles[10*width+10].water_body_id=0;
+    w->tiles[10*width+10].water=1;
+    const lc::Pair pair{3,4,lc::Resource::water,10,10,2};
+    const lc::PhysicalPolicy policy{{500,{30,30,30}},500,100};
+    const std::array<bool,lc::count> confront{{false,false,true}},retreat{{true,false,false}};
+    std::array<bool,10> seen{};bool missed=false,escalation_missed=false;
+    for(unsigned seed=1;seed<=10000;++seed){
+        w->seed=seed;lc::EncounterReceipt r{};
+        check(lc::plan_encounter(*w,pair,policy,confront,confront,nullptr,r),"actual pair proposal");
+        if(r.damage){
+            const event_magnitude::Damage m{r.severity_roll,r.detail_roll};
+            check(m.valid()&&m.coordinate()==r.damage_roll&&r.damage==1+m.coordinate()/10&&
+                  r.after==100-r.damage,"real combat damage uses common severity");
+            seen[m.severity-1]=true;
+        }else{
+            check(!r.severity_roll&&!r.detail_roll&&r.damage_roll==lc::no_gate,
+                  "failed conflict gates never draw severity");
+            missed|=r.disposition==lc::Disposition::missed;
+            escalation_missed|=r.disposition==lc::Disposition::escalation_missed;
+        }
+        lc::EncounterReceipt peace{};
+        check(lc::plan_encounter(*w,pair,policy,confront,retreat,nullptr,peace)&&
+              !peace.damage&&!peace.severity_roll&&!peace.detail_roll,
+              "retreat does not draw injury dice");
+        if(missed&&escalation_missed&&std::all_of(seen.begin(),seen.end(),[](bool v){return v;}))break;
+    }
+    check(missed&&escalation_missed&&std::all_of(seen.begin(),seen.end(),[](bool v){return v;}),
+          "all ten combat severity levels and both failed gates observed");
+}
+static void check_conditional_predator_magnitude(){
+    Citizen c{};c.id=3;c.health=100;c.personality.fill(50);
+    wildlife::WildlifeTile tile{};tile.count[wildlife::bear]=64;
+    std::array<bool,10> seen{};bool avoided=false,escaped=false;
+    for(std::uint64_t seed=1;seed<=100000;++seed){
+        // Alternate group sizes: a large group always attacks under the old law.
+        tile.count[wildlife::bear]=seed%2?64:2;
+        auto rng=hazards::runtime::event_rng(seed,c.id,600);
+        const auto r=hazards::runtime::resolve(c,tile,600,1,rng);
+        if(r.applied_damage){
+            const event_magnitude::Damage m{r.severity_roll,r.detail_roll};
+            check(m.valid()&&m.coordinate()==r.damage&&r.severity()==m.severity&&
+                  r.health_after==100-r.applied_damage,"wildlife wound receives actual D10");
+            seen[m.severity-1]=true;
+        }else{
+            check(!r.severity_roll&&!r.detail_roll&&r.damage==1000,
+                  "failed encounter or successful escape has no damage dice");
+            avoided|=r.outcome==unsigned(hazards::Outcome::avoided);
+            escaped|=r.outcome==unsigned(hazards::Outcome::escaped);
+        }
+    }
+    check(escaped&&avoided&&std::all_of(seen.begin(),seen.end(),[](bool v){return v;}),
+          "actual seeded encounters cover escape and all ten severity levels");
+}
+static void check_conditional_accident_magnitude(){
+    // Enumerate all 1,000 prior damage coordinates. Every level has
+    // exactly 100 fine faces, so the existing conditional damage law
+    // and recovery rows keep their distribution.
+    std::array<unsigned,100> counts{};
+    for(unsigned level=1;level<=10;++level)
+        for(unsigned detail=1;detail<=100;++detail){
+            const event_magnitude::Damage m{level,detail};
+            check(m.valid()&&injury::severity_from_damage(m.coordinate(),1)==level,
+                  "explicit D10 must match common recovery severity");
+            ++counts[m.coordinate()/10];
+        }
+    for(auto n:counts)check(n==10,"old damage distribution preserved");
+    Rng skipped{42};const auto state=skipped.state;
+    const auto absent=event_magnitude::damage(skipped,false);
+    check(!absent.valid()&&absent.coordinate()==1000&&skipped.state==state,
+          "failed occurrence consumes no additional dice");
+    auto w=std::make_unique<World>();Citizen actor{};
+    actor.id=3;actor.health=100;w->tick=600;
+    unsigned successes=0;std::array<bool,10> seen{};
+    for(std::uint64_t seed=1;seed<=100000;++seed){
+        w->seed=seed;
+        const auto r=work_accident::propose(*w,actor,{w->tick,actor.id,7,0,0});
+        auto rng=work_accident::event_rng(seed,actor.id,w->tick);
+        std::uint32_t gate{};rng.bounded(1000,gate);
+        check(r.roll==gate,"existing occurrence draw unchanged");
+        if(gate){
+            check(!r.damage&&!r.severity_roll&&!r.detail_roll&&r.damage_roll==1000,
+                  "failed occurrence has no severity or detail");
+        }else{
+            const auto m=event_magnitude::damage(rng,true);
+            check(r.severity_roll==m.severity&&r.detail_roll==m.detail&&
+                  r.damage_roll==m.coordinate()&&r.severity()==m.severity&&
+                  r.damage==1+m.coordinate()/10&&r.after==100-r.damage,
+                  "actual seeded occupational dice reach existing injury owner");
+            seen[m.severity-1]=true;++successes;
+        }
+    }
+    check(successes>0&&std::all_of(seen.begin(),seen.end(),[](bool v){return v;}),
+          "all ten actual seeded injury severity faces observed");
+}
+static void check_catastrophic_rate_owners(){
+    namespace s=event_spectrum;
+    static_assert(s::rules_version==9&&s::conditional_faces==10);
+    unsigned count=0;
+    for(unsigned face=1;face<=1000;++face){
+        const bool special=face<=100||face>=901;
+        check((s::classify(face).band!=s::Band::invalid)==!special,"zero magnitude only for neutral faces");
+        count+=!special;
+        for(unsigned level=1;level<=10;++level){
+            const auto p=s::classify(face,level,s::severity_required(face,level)?1:0);
+            const auto expected=face<=10?(level==10?1u:0u):level;
+            check(special?(p.face==face&&unsigned(p.severity)==expected&&p.conditional_face==level):
+                  p.band==s::Band::invalid,"all non-neutral D10 combinations are legal");
+            count+=special;
+        }
+        check(s::classify(face,11).band==s::Band::invalid,"reject out of range D10");
+    }
+    check(count==2800,"exact primary face and first D10 space");
+    // Ten activation-ten paths each split into ten actual severities.
+    check(count+10*9==2890,"complete conditional dice path space");
+    for(unsigned face=1;face<=10;++face){
+        check(s::classify(face,10).band==s::Band::invalid,
+              "activation ten requires actual severity");
+        for(unsigned gate=1;gate<10;++gate){
+            const auto p=s::classify(face,gate);
+            check(p.face==face&&!unsigned(p.severity)&&!p.severity_face&&
+                  !spectrum_impact::admitted(p)&&!spectrum_disaster::admitted(p)&&
+                  s::modifier(p).effect==s::Effect::catastrophic_show&&
+                  !s::modifier(p).duration_years,
+                  "activation 1–9 is show only, with no physical effects");
+        }
+        for(unsigned level=1;level<=10;++level){
+            const auto p=s::classify(face,10,level);
+            check(p.face==face&&p.severity_face==level&&unsigned(p.severity)==level,
+                  "activated catastrophe gets ten real severity levels");
+            check(spectrum_impact::admitted(p)==(face==1||face==8),
+                  "only the two physical catastrophe families admit stock damage");
+            check(spectrum_disaster::admitted(p)==(face==1&&level==10),
+                  "only activation ten and severity ten admit global mortality");
+        }
+        check(s::classify(face,9,10).band==s::Band::invalid&&
+              s::classify(face,10,11).band==s::Band::invalid,
+              "ineligible or invalid severity die refused");
+    }
+    for(const unsigned face:{2u,6u,7u,9u,12u,18u,19u,33u,34u,48u,49u,63u,64u,78u,79u,93u,94u,901u,990u,993u,997u}){
+        std::uint64_t seed=1;
+        for(;seed<2000000;++seed){
+            const auto p=s::schedule(seed,1);
+            if(p.face==face&&unsigned(p.severity))break;
+        }
+        check(seed<2000000,"actual seeded active rate fixture");
+        const auto p=s::schedule(seed,1);
+        const auto expected=s::modifier(p);
+        s::RateCache cache{};
+        check(expected.duration_years==1&&
+              s::same_rates(cache.at(seed,p.tick-1),annual_world::Rates{})&&
+              s::same_rates(cache.at(seed,p.tick),expected.rates)&&
+              s::same_rates(annual_policy::rates_at(seed,p.tick),expected.rates),
+              "actual annual owner admits partial catastrophic rates");
+        regional_weather::Cache weather{seed};
+        check(s::same_rates(weather.annual_rates(p.tick),expected.rates),
+              "physical renewal and event owner share the same rate");
+        const auto end=p.tick+ticks_per_year;
+        check(s::same_rates(cache.at(seed,end),s::active_rates(s::schedule(seed,2),end)),
+              "expired catastrophe removed without discarding overlapping event");
+    }
+    // Shared summary and Chronicle cannot report a show as real damage
+    // or hide global mortality behind the stock-effect classification.
+    using genesis::lab::full_engine::spectrum_proposal_status;
+    check(std::string_view(spectrum_proposal_status(s::classify(1,9)))=="catastrophic_show"&&
+          std::string_view(spectrum_proposal_status(s::classify(1,9),false))=="scheduled_show"&&
+          std::string_view(spectrum_proposal_status(s::classify(1,10,10)))=="mapped_disaster"&&
+          std::string_view(spectrum_proposal_status(s::classify(1,10,10),false))=="scheduled_disaster"&&
+          std::string_view(spectrum_proposal_status(s::classify(1,10,5)))=="mapped_stock",
+          "actual and scheduled event presentation agrees with owners");
+    for(unsigned magnitude=1;magnitude<=10;++magnitude){
+        const auto dry=s::modifier(s::classify(19,magnitude));
+        const auto harvest=s::modifier(s::classify(990,magnitude));
+        check(dry.rates.food==100-magnitude&&dry.rates.water==100-magnitude&&
+              harvest.rates.food==100+magnitude&&harvest.rates.water==100,
+              "reuse physical drought and natural food renewal at all magnitudes");
+    }
+    check(s::modifier(6).rates.food==95&&s::modifier(6).rates.water==95&&
+          s::modifier(6).rates.summer_evaporation==105&&
+          s::modifier(9).rates.wild_births==95&&s::modifier(9).rates.fish_births==95,
+          "existing bounded rates affect actual producer inputs");
+    for(const unsigned face:{1u,3u,4u,5u,8u,1000u})
+        check(s::modifier(face).effect==s::Effect::reserved,
+              "do not silently invent other catastrophic mechanisms");
+}
+static void check_asteroid_environment(){
+    for(unsigned face:{1u,8u}){
+    auto w=std::make_unique<World>();auto wild=std::make_unique<wildlife::Wildlife>();
+    auto event=std::make_unique<exceptional::Event>();
+    auto state=std::make_unique<exceptional::State>();
+    construction::State sites{};infrastructure::Shelters conditions{};
+    spectrum_environment::Batch batch{};
+    event_spectrum::Proposal p{};
+    for(std::uint64_t seed=1;seed<2000000;++seed){
+        p=event_spectrum::schedule(seed,1);
+        if(p.face==face&&spectrum_impact::admitted(p)&&p.severity==event_spectrum::Severity::world_shattering){w->seed=seed;break;}
+    }
+    check(w->seed!=0,"actual global environmental proposal");
+    check(spectrum_disaster::admitted(p)==(face==1),"geological event does not borrow asteroid mortality");
+    w->tick=p.tick;
+    founder_policy::Sanctuary eden{0,0,1,1};
+    auto& hut=sites.sites[construction::hut];
+    hut.stage=construction::Stage::complete;hut.tile=1;hut.started=1;hut.finished=2;
+    check(infrastructure::sync_shelters(conditions,sites,w->tick),"actual hut condition");
+    const auto before=conditions[construction::hut];
+    for(auto& t:wild->tiles)t.forage_stock=9;
+    check(exceptional::advance(*w,*state,*event,&eden),"actual global stock impact");
+    check(spectrum_environment::apply(*w,sites,conditions,*wild,*event,batch)&&
+          batch.size==1&&batch.rows[0].building==hut.started&&
+          conditions[construction::hut].remaining==before.remaining-before.remaining/2&&
+          conditions[construction::hut].wear==before.wear+before.remaining/2&&
+          conditions[construction::hut].last_wear==before.last_wear&&
+          wild->tiles[0].forage_stock==9&&wild->tiles[1].forage_stock==5&&
+          wild->forage_cleared==4*(w->tiles.size()-1),
+          "environmental stock and shelter service conserved");
+    check(!spectrum_environment::apply(*w,sites,conditions,*wild,*event,batch),
+          "same environmental transaction cannot repeat");
+    }
 }
 static void check_off_pulse_exposure(){
     auto w=std::make_unique<World>();
@@ -333,6 +998,39 @@ static void check_off_pulse_exposure(){
         check(pollution_exposure::valid_at(resumed,60)&&!resumed.pending_water.tick&&
               !pollution_exposure::present(*restored),"pulse clears pending state once");
     }
+}
+static void check_conflict_reserve_alternative(){
+    auto w=std::make_unique<World>();
+    w->tick=20*ticks_per_year;w->surface_rules=physical_surface_rules_id;
+    w->descendant_count=2;w->next_citizen_id=5;
+    for(unsigned i=0;i<2;++i){
+        auto& c=w->descendants[i];c.id=3+i;c.x=1;c.y=1;c.health=100;c.hunger=25;
+        c.personality.fill(50);
+    }
+    const auto tile=width+1;
+    for(auto& t:w->tiles){t.surface=Surface::land;t.food=0;t.water_body_id=0;}
+    w->tiles[tile].food=1;
+    construction::State sites{};
+    storage::State reserve{};
+    auto& site=sites.sites[construction::store];
+    site.stage=construction::Stage::complete;site.tile=tile+1;site.started=1;site.finished=2;
+    reserve.balance=1;reserve.deposited=1;
+    check(storage::batches::add(reserve.lots,w->tick+1),"actual unexpired reserve");
+    const local_conflict::Pair pair{3,4,local_conflict::Resource::food,1,1,2};
+    const local_conflict::runtime::SupplyView supplies{&sites,&reserve};
+    check(!local_conflict::runtime::available(*w,pair,3,supplies)[local_conflict::confront]&&
+          !local_conflict::runtime::available(*w,pair,4,supplies)[local_conflict::confront]&&
+          reserve.balance==1&&w->tiles[tile].food==1,
+          "actual nearby edible reserve suppresses conflict without invented consumption");
+    {
+        const founder_policy::Sanctuary eden{2,1,1,1};
+        const SanctuaryMovementScope scope{*w,&eden};
+        check(local_conflict::runtime::available(*w,pair,3,supplies)[local_conflict::confront],
+              "Eden reserve is not an alternative");
+    }
+    ++w->tick;
+    check(local_conflict::runtime::available(*w,pair,3,supplies)[local_conflict::confront],
+          "expired reserve cannot suppress real scarcity");
 }
 static void check_reserve_access(){
     auto w=std::make_unique<World>();
@@ -488,11 +1186,26 @@ int main(){
         check_full_cargo_capacity();
         check_cargo_drop_batch();
         check_reserve_access();
+        check_conflict_reserve_alternative();
         check_council_jurisdiction();
         check_polluted_drink_exposure();
         check_off_pulse_exposure();
         check_spectrum_stock_impact();
+        check_expanded_asteroid_stock();
+        check_asteroid_environment();
+        check_annual_disease_owner();
+        check_disease_magnitude();
+        check_negotiated_water_custody();
+        check_conditional_conflict_magnitude();
+        check_conditional_predator_magnitude();
+        check_conditional_accident_magnitude();
+        check_catastrophic_rate_owners();
+        check_world_shattering_disaster();
+        check_disaster_extinction_recovery();
+        check_disaster_personality();
+        check_late_parenthood_archive();
         check_military_labor();
+        check_unified_food_preservation();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";
         return 0;

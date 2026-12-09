@@ -43,6 +43,11 @@ class ConflictEvidence {
                  r.actor.gate_roll>=r.policy.decisions.winning_faces||
                  r.escalation_roll>=r.policy.escalation_faces||r.damage_roll>=c::faces))return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const event_magnitude::Damage magnitude{r.severity_roll,r.detail_roll};
+        if(!event_magnitude::valid(r.severity_roll,hit)||
+           (hit?(!magnitude.valid()||magnitude.coordinate()!=r.damage_roll||
+                  injury::severity_from_damage(r.damage_roll,r.damage)!=r.severity_roll):
+                r.detail_roll||r.damage_roll!=c::no_gate))return false;
         const auto& peace=r.peace;
         if(peace.kind==c::Peace::none){
             if(peace.mover||peace.destination_plus_one)return false;
@@ -67,6 +72,12 @@ class ConflictEvidence {
                peace.hunger_before!=hunger||peace.hunger_after!=hunger-12)return false;
         }else if(peace.food_recipient||peace.food_before||peace.food_after||
                   peace.hunger_before||peace.hunger_after)return false;
+        if(peace.water_recipient){
+            if(peace.kind!=c::Peace::negotiated_yield||p.resource!=c::Resource::water||
+               peace.water_recipient!=(peace.mover==p.actor?p.other:p.actor)||
+               peace.water_before!=1||peace.water_after||peace.carried_before||
+               peace.carried_after!=1)return false;
+        }else if(peace.water_before||peace.water_after||peace.carried_before||peace.carried_after)return false;
 #endif
         return true;
     }
@@ -80,7 +91,7 @@ public:
             for(unsigned i=0;i<personality_policy::trait_count;++i)out_<<','<<prefix_name<<'_'<<i;
         out_<<",actor_admitted,other_admitted,gate_roll,actor_roll,actor_choice,other_roll,other_choice,escalation_roll,damage_roll";
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        out_<<",peace_kind,peace_mover,peace_destination_plus_one,peace_food_recipient,peace_food_before,peace_food_after,peace_hunger_before,peace_hunger_after";
+        out_<<",peace_kind,peace_mover,peace_destination_plus_one,peace_food_recipient,peace_food_before,peace_food_after,peace_hunger_before,peace_hunger_after,severity_roll,detail_roll,peace_water_recipient,peace_water_before,peace_water_after,peace_carried_before,peace_carried_after";
 #endif
         out_<<",disposition\n";
     }
@@ -111,7 +122,10 @@ public:
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             out_<<','<<unsigned(r.peace.kind)<<','<<r.peace.mover<<','<<r.peace.destination_plus_one
                 <<','<<r.peace.food_recipient<<','<<r.peace.food_before<<','<<r.peace.food_after
-                <<','<<r.peace.hunger_before<<','<<r.peace.hunger_after;
+                <<','<<r.peace.hunger_before<<','<<r.peace.hunger_after
+                <<','<<r.severity_roll<<','<<r.detail_roll
+                <<','<<r.peace.water_recipient<<','<<r.peace.water_before<<','<<r.peace.water_after
+                <<','<<r.peace.carried_before<<','<<r.peace.carried_after;
 #endif
             out_<<','<<unsigned(r.disposition)<<'\n';
         }

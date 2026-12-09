@@ -12,6 +12,22 @@ using Sink=bool(*)(void*,const Batch&,unsigned) noexcept;
 inline Sink sink=nullptr;
 inline void* context=nullptr;
 inline bool failed=false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+using Prior=bool(*)(const void*,const Citizen&,std::uint64_t) noexcept;
+inline Prior prior=nullptr;
+inline const void* prior_context=nullptr;
+// Bind only for the actual lifecycle call; never retain a stale batch
+// between ticks, worlds or restored checkpoints.
+class PriorScope {
+    Prior saved_{prior};
+    const void* saved_context_{prior_context};
+public:
+    PriorScope(Prior fn,const void* data) noexcept {prior=fn;prior_context=data;}
+    PriorScope(const PriorScope&)=delete;
+    PriorScope& operator=(const PriorScope&)=delete;
+    ~PriorScope(){prior=saved_;prior_context=saved_context_;}
+};
+#endif
 // Called exactly once by the authoritative successful delivery path,
 // before parental mortality compaction. No I/O or allocation in the tick.
 inline void delivery(World& w,const Citizen& child,Citizen& a,Citizen& b) noexcept {
@@ -26,7 +42,12 @@ inline void delivery(World& w,const Citizen& child,Citizen& a,Citizen& b) noexce
         if(parent->id<3||!parent->health)continue;
         // In the parenthood-only profile a parent has at most one due
         // gestation per tick. Refuse duplicate callbacks, not a new draw.
-        if(live_citizen(w,parent->id)!=parent||parent->personality_tick==w.tick){failed=true;return;}
+        if(live_citizen(w,parent->id)!=parent||
+           (parent->personality_tick==w.tick
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            &&(!prior||!prior_context||!prior(prior_context,*parent,w.tick))
+#endif
+           )){failed=true;return;}
         const Exposure e{parent->id,event,w.tick,parent->personality_sequence+1,
             Experience::parenthood,significance,true,Impact::personal};
         const auto receipt=propose(w,e,event_roll(w.seed,e.pixel_id,event));

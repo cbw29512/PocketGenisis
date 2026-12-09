@@ -7,7 +7,11 @@ import csv
 import itertools
 from dataclasses import dataclass
 
-from personality_replay import TAG, TRAITS, event_roll, resolve, traits
+from personality_replay import TAG, TRAITS, event_roll, resolve, resolve_disaster, traits
+from audit_disaster import FIELDS as DISASTER_FIELDS, draw as disaster_draw
+
+DISASTER_TAG = 1 << 62
+DISASTER_SIGNIFICANCE = 990 // 10
 
 PERSON_FIELDS = {"tick", "pixel_id", "event", "health", "death_cause", "birth_tick",
                  "parent1", "parent2", "personality_sequence", "personality_tick"} | set(TRAITS) | {"birth_" + t for t in TRAITS}
@@ -63,7 +67,7 @@ def merge_ticks(people, events):
 
 
 class Audit:
-    def __init__(self, seed, genesis=False):
+    def __init__(self, seed, genesis=False, disaster=False, spectrum_policy="2"):
         self.seed = seed
         self.live = {}
         self.next_id = 3
@@ -71,6 +75,8 @@ class Audit:
         self.changed = 0
         self.end = 0
         self.genesis = genesis
+        self.disaster = disaster
+        self.spectrum_policy = spectrum_policy
         self.generations = 0
 
     def check_person(self, row, person):
@@ -84,7 +90,7 @@ class Audit:
             require(int(row["genesis_generation_id"]) == person.generation
                     and int(row["initial_age_years"]) == person.initial_age, "origin changed")
 
-    def tick(self, tick, rows, receipts, creation_events=()):
+    def tick(self, tick, rows, receipts, creation_events=(), disaster_rows=()):
         births, deaths, samples, creations = {}, {}, {}, {}
         previously_live = set(self.live)
         for row in rows:
@@ -97,6 +103,49 @@ class Audit:
             table = tables[kind]
             require(ident not in table, "duplicate Pixel row")
             table[ident] = row
+        # Disaster survival occurs before delivery and later hazards. A
+        # directly exposed survivor can later die or become a parent on
+        # this tick; replay that experience before either boundary.
+        survivor_ids = set()
+        if disaster_rows:
+            from audit_spectrum_prefix import proposal
+            year = (tick - 1) // 43200 + 1
+            p = proposal(self.seed, year, 43200, self.spectrum_policy)
+            require(p["tick"] == tick and p["family"] == 1 and p["severity"] == (10 if self.spectrum_policy in ("4", "5", "6", "7", "8", "9") else 3),
+                    "unscheduled disaster personality exposure")
+            previous = 2
+            for row in disaster_rows:
+                actor = int(row["pixel_id"])
+                protected = int(row["protected"])
+                roll, before, after = (int(row[k]) for k in ("roll", "health_before", "health_after"))
+                require(actor > previous and actor in previously_live and protected in (0, 1)
+                        and 1 <= before <= 100
+                        and roll == (1000 if protected else disaster_draw(self.seed, year, actor))
+                        and after == (0 if not protected and roll < 990 else before),
+                        "invalid disaster personality source")
+                previous = actor
+                if protected or not after:
+                    continue
+                survivor_ids.add(actor)
+            expected = sorted(survivor_ids)
+            require(len(receipts) >= len(expected), "missing disaster survivor personality receipt")
+            for row, actor in zip(receipts, expected):
+                person = self.live[actor]
+                event = DISASTER_TAG | year
+                die = event_roll(self.seed, actor, event)
+                after, trait, delta, applied = resolve_disaster(person.current, die, DISASTER_SIGNIFICANCE)
+                fields = {"pixel_id": actor, "child_id": 0, "event_id": event,
+                          "sequence": person.sequence + 1, "law_version": 2, "experience": 9,
+                          "impact": 2, "significance": DISASTER_SIGNIFICANCE, "roll_zero_based": die,
+                          "trait": trait, "requested_delta": delta, "applied_delta": applied}
+                require(all(int(row[k]) == v for k, v in fields.items())
+                        and person.last < tick and traits(row, "before_") == person.current
+                        and traits(row, "after_") == after, "disaster personality replay mismatch")
+                person.current, person.last = after, tick
+                person.sequence += 1
+                self.receipts += 1
+                self.changed += applied != 0
+            receipts = receipts[len(expected):]
         # Fatal deliveries appear only in the death stream.
         fatal = {i: r for i, r in deaths.items() if int(r["birth_tick"]) == tick
                  and i not in previously_live}
@@ -119,11 +168,43 @@ class Audit:
                 self.live[ident] = person
             else:
                 require(int(row["death_cause"]) == 4 and int(row["health"]) == 0, "invalid fatal delivery")
+        # In the unified profile, actual occupational and conflict
+        # deaths follow delivery. Keep those parents through parenthood
+        # replay; parental childbirth and earlier hazards remain excluded.
+        late = {}
         for ident, row in deaths.items():
             if ident in fatal:
                 continue
             require(ident in self.live, "death without living identity")
+            if self.disaster and int(row["death_cause"]) in (8, 9):
+                late[ident] = row
+            else:
+                self.check_person(row, self.live.pop(ident))
+        expected = [(parent, child) for child in sorted(births)
+                    for parent in self.live[child].parents if parent in self.live and parent >= 3]
+        require(len(receipts) == len(expected), "missing or extra parenthood receipt")
+        for row, (parent, child) in zip(receipts, expected):
+            person = self.live[parent]
+            event = TAG | child
+            die = event_roll(self.seed, parent, event)
+            after, trait, delta, applied = resolve(person.current, die)
+            fields = {"pixel_id": parent, "child_id": child, "event_id": event,
+                      "sequence": person.sequence + 1, "law_version": 2, "experience": 6,
+                      "impact": 0, "significance": 50, "roll_zero_based": die,
+                      "trait": trait, "requested_delta": delta, "applied_delta": applied}
+            require(all(int(row[k]) == v for k, v in fields.items())
+                    and (person.last < tick or parent in survivor_ids)
+                    and traits(row, "before_") == person.current
+                    and traits(row, "after_") == after, "parenthood replay mismatch")
+            survivor_ids.discard(parent)
+            person.current, person.last = after, tick
+            person.sequence += 1
+            self.receipts += 1
+            self.changed += applied != 0
+        for ident, row in late.items():
             self.check_person(row, self.live.pop(ident))
+        # Genesis creation is after all hazards, so validate its empty
+        # roster only after the deferred late-death archive checks below.
         if self.genesis:
             require(len(creation_events) == bool(creations), "missing or extra Genesis receipt")
             if creations:
@@ -144,25 +225,6 @@ class Audit:
                     self.live[ident] = person
                 self.next_id += 20
                 self.generations += 1
-        expected = [(parent, child) for child in sorted(births)
-                    for parent in self.live[child].parents if parent in self.live and parent >= 3]
-        require(len(receipts) == len(expected), "missing or extra parenthood receipt")
-        for row, (parent, child) in zip(receipts, expected):
-            person = self.live[parent]
-            event = TAG | child
-            die = event_roll(self.seed, parent, event)
-            after, trait, delta, applied = resolve(person.current, die)
-            fields = {"pixel_id": parent, "child_id": child, "event_id": event,
-                      "sequence": person.sequence + 1, "law_version": 2, "experience": 6,
-                      "impact": 0, "significance": 50, "roll_zero_based": die,
-                      "trait": trait, "requested_delta": delta, "applied_delta": applied}
-            require(all(int(row[k]) == v for k, v in fields.items())
-                    and person.last < tick and traits(row, "before_") == person.current
-                    and traits(row, "after_") == after, "parenthood replay mismatch")
-            person.current, person.last = after, tick
-            person.sequence += 1
-            self.receipts += 1
-            self.changed += applied != 0
         if samples:
             require({i for i in samples if i >= 3} == set(self.live)
                     and {1, 2} <= samples.keys(), "incomplete living sample")
@@ -179,8 +241,22 @@ class Audit:
         origins = PERSON_FIELDS | ORIGIN_FIELDS if self.genesis else PERSON_FIELDS
         event_groups = iter(groups(prefix.with_suffix(".genesis-events.csv"), GENESIS_FIELDS)) if self.genesis else iter(())
         pending = next(event_groups, None)
-        for tick, rows, receipts in merge_ticks(groups(prefix.with_suffix(".pixels.csv"), origins),
-                                               groups(prefix.with_suffix(".personality-events.csv"), RECEIPT_FIELDS)):
+        people = merge_ticks(groups(prefix.with_suffix(".pixels.csv"), origins),
+                             groups(prefix.with_suffix(".personality-events.csv"), RECEIPT_FIELDS))
+        disasters = groups(prefix.with_suffix(".disaster.csv"), set(DISASTER_FIELDS)) if self.disaster else ()
+        # Merge a sparse third stream without retaining lifetime history.
+        stream = iter(people)
+        damage = iter(disasters)
+        a, b = next(stream, None), next(damage, None)
+        while a is not None or b is not None:
+            tick = min(x[0] for x in (a, b) if x is not None)
+            rows, receipts, disaster_rows = [], [], []
+            if a is not None and a[0] == tick:
+                _, rows, receipts = a
+                a = next(stream, None)
+            if b is not None and b[0] == tick:
+                _, disaster_rows = b
+                b = next(damage, None)
             require(start <= tick <= end, "row outside segment")
             if first is None:
                 first = tick
@@ -195,7 +271,7 @@ class Audit:
                 if pending[0] == tick:
                     creation_events = pending[1]
                     pending = next(event_groups, None)
-            self.tick(tick, rows, receipts, creation_events)
+            self.tick(tick, rows, receipts, creation_events, disaster_rows)
             if self.genesis and tick == 0:
                 require(self.generations == 1 and len(self.live) == 20, "missing initial cohort")
             last = tick

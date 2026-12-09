@@ -56,24 +56,69 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
                        "band": None, "conditional_face": None}
         else:
             conditional = uint(row["conditional_face"], "conditional face", 1000)
-            severity = uint(row["severity"], "severity", 3)
+            severity = uint(row["severity"], "severity", 10)
             family = uint(row["family"], "family", 16)
             version = uint(row["effect_policy_version"], "effect policy version")
             status = row["status"]
-            if (row["band"] != band(face) or bool(conditional) != (face <= 10 or face == 1000)
-                    or status not in ("reserved_no_effect", "neutral", "mapped_rate", "mapped_stock")
-                    or not version or not family
-                    or (face <= 10 and (severity != (3 if conditional <= 10 else
-                                                      2 if conditional <= 100 else 1)
-                                        or status not in (("reserved_no_effect", "mapped_stock")
-                                                          if face == 1 and severity == 1 and family == 1
-                                                          else ("reserved_no_effect",))))
-                    or (face > 10 and (severity != 0 or status == "mapped_stock"))):
-                raise ValueError("Invalid spectrum event")
+            if version in (4, 5, 6, 7, 8, 9):
+                special = face <= 100 or face >= 901
+                severity_face = uint(row.get("severity_face"), "catastrophic severity die", 10)
+                catastrophe = face <= 10
+                if (not 1 <= severity_face <= 10 if catastrophe and conditional == 10 else severity_face != 0):
+                    raise ValueError("Invalid catastrophic activation/severity gate")
+                expected_severity = severity_face if catastrophe else conditional
+                expected_family = (face if face <= 10 else 11 if face <= 100 else
+                                   12 if face <= 900 else 13 if face <= 989 else
+                                   14 if face < 1000 else 16 if conditional == 10 else 15)
+                allowed = ("reserved_no_effect",)
+                if catastrophe and conditional != 10:
+                    allowed = ("catastrophic_show",)
+                elif face == 1:
+                    allowed = ("mapped_disaster",) if severity == 10 else ("mapped_stock",)
+                elif version in (7, 8, 9) and face == 8:
+                    allowed = ("mapped_stock",)
+                elif version in (8, 9) and face == 10:
+                    allowed = ("mapped_collapse",)
+                elif version in (6, 7, 8, 9) and face in (4, 5):
+                    allowed = ("mapped_disease",)
+                elif face in (2, 6, 7, 9, 993, 997):
+                    allowed = ("mapped_rate",)
+                elif version in (5, 6, 7, 8, 9) and (face in range(19, 95, 15) or face == 990):
+                    allowed = ("mapped_rate",)
+                elif version == 9 and face in range(18, 94, 15):
+                    allowed = ("mapped_rate",)
+                elif 11 <= face <= 100 or 901 <= face <= 989:
+                    allowed = ("reserved_no_effect", "mapped_rate")
+                elif not special:
+                    allowed = ("neutral",)
+                if (row["band"] != band(face) or family != expected_family or
+                        (not 1 <= conditional <= 10 if special else conditional != 0) or
+                        severity != expected_severity or status not in allowed or
+                        duration != (1 if status in ("mapped_rate", "mapped_collapse") else 0)):
+                    raise ValueError("Invalid D10 spectrum event")
+            else:
+                if (row["band"] != band(face) or bool(conditional) != (face <= 10 or face == 1000)
+                        or status not in ("reserved_no_effect", "neutral", "mapped_rate", "mapped_stock", "mapped_disaster")
+                        or not version or not family
+                        or (face <= 10 and (severity != (3 if conditional <= 10 else
+                                                          2 if conditional <= 100 else 1)
+                                            or status not in (("reserved_no_effect", "mapped_stock")
+                                                              if face == 1 and severity in (1, 2) and family == 1
+                                                              else ("reserved_no_effect", "mapped_disaster")
+                                                              if face == 1 and severity == 3 and family == 1
+                                                              else ("reserved_no_effect", "mapped_rate")
+                                                              if version == 3 and face in (2, 6, 7, 9) and family == face
+                                                              else ("reserved_no_effect",))))
+                        or (face > 10 and (severity != 0 or status in ("mapped_stock", "mapped_disaster")))
+                        or (face <= 10 and status == "mapped_rate" and duration != 1)):
+                    raise ValueError("Invalid spectrum event")
             details = {"title": row["title"], "selected_candidate": None,
                        "effective_event": None, "enabled": None, "status": status,
                        "band": row["band"], "conditional_face": conditional or None,
                        "severity": severity, "family": family, "effect_policy_version": version}
+            if version in (4, 5, 6, 7, 8, 9):
+                details["severity_face"] = severity_face or None
+                details["activation_face"] = conditional if catastrophe else None
         if not details["title"] or (legacy and not all(
                 details[key] for key in ("selected_candidate", "effective_event"))):
             raise ValueError("Missing event identity")

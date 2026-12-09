@@ -5,9 +5,24 @@
 namespace genesis::lab::parenthood_audit {
 namespace d=personality_development;
 namespace p=d::parenthood;
-// Current profile: delivery follows mortality; surviving parents and
-// nonfatal newborns remain resident through the tick's evidence boundary.
-// A future post-delivery lethal mechanic must explicitly revise this contract.
+// Delivery follows ordinary/disaster mortality and parental injury,
+// but precedes the unified late occupational and local conflict phases.
+// Reconcile a parent killed by those actual later hazards against the
+// immutable current-tick archive, not against an invented living record.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline const Citizen* late_parent(const World& w,std::uint64_t id) noexcept {
+    if(w.archive_count>w.archive.size())return nullptr;
+    for(auto i=w.archive_count;i;--i){
+        const auto& dead=w.archive[i-1];
+        if(dead.death_tick!=w.tick)break;
+        if(dead.citizen.id!=id)continue;
+        return !dead.citizen.health&&
+            (dead.cause==DeathCause::accident||dead.cause==DeathCause::violence)?
+            &dead.citizen:nullptr;
+    }
+    return nullptr;
+}
+#endif
 inline bool complete(const World& w,std::uint64_t first,
                      const d::Receipt* records,std::size_t count) noexcept {
     if(first<3||first>w.next_citizen_id||(!records&&count)||
@@ -32,7 +47,12 @@ inline bool complete(const World& w,std::uint64_t first,
         for(auto parent_id:{child->parent1,child->parent2}){
             if(parent_id<3)continue;
             const auto* parent=live_citizen(w,parent_id);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(!parent)parent=late_parent(w,parent_id);
+            if(!parent)continue;
+#else
             if(!parent||!parent->health)continue;
+#endif
             if(cursor==count)return false;
             const auto& receipt=records[cursor++];
             const auto& e=receipt.source;

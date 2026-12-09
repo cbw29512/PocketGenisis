@@ -54,6 +54,26 @@ inline bool ration_ready(const Citizen& c,std::uint64_t tick) noexcept {
         c.carried.water_source_plus_one;
 }
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// A negotiated final portion is exceptional collection, not ordinary
+// surplus gathering. Use the same portable custody and pollution owner.
+inline bool negotiated_water_ready(const World& w,const Citizen& c) noexcept {
+    return pollution_exposure::late_collection(w)&&c.id>=3&&c.health&&
+        c.action==Action::idle&&c.thirst>=12&&c.x<width&&c.y<height&&valid(c)&&
+        !c.carried.water&&!c.carried.water_source_plus_one&&!c.carried.water_source_burden&&
+        drinkable_water_location(w,c.x,c.y)&&
+        w.tiles[std::size_t(c.y)*width+c.x].water==1&&w.supplies.gathered_water<UINT64_MAX;
+}
+inline bool collect_negotiated_water(World& w,Citizen& c) noexcept {
+    if(!negotiated_water_ready(w,c))return false;
+    const auto tile=unsigned(c.y)*width+c.x;
+    auto& stock=w.tiles[tile].water;
+    if(!pollution_exposure::gather_water(w,c,tile,stock,true))return false;
+    --stock;++c.carried.water;++w.supplies.gathered_water;
+    c.action=Action::gather;
+    return true;
+}
+#endif
 inline void expire(World& w,Citizen& c) noexcept {
     if(c.carried.food&&w.tick>=c.carried.food_until){
         w.supplies.spoiled_food+=c.carried.food;

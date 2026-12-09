@@ -1,8 +1,10 @@
 #pragma once
 #include "local_conflict_pairs.hpp"
 #include "injury.hpp"
+#include "event_magnitude.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "land_movement.hpp"
+#include "portable_supplies.hpp"
 #endif
 
 namespace genesis::local_conflict {
@@ -36,8 +38,8 @@ inline constexpr std::uint64_t event_namespace=0,event_payload_max=UINT64_MAX;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 // A peaceful decision spends one existing movement action. Mutually
 // negotiated food yielding may also admit one real ordinary meal for the
-// other participant. Late water remains untouched: disease exposure has
-// already been resolved in this phase.
+// other participant. Late water instead enters existing portable
+// custody; the ordinary survival phase owns the eventual drink.
 enum class Peace : unsigned { none,retreat,negotiated_yield };
 struct PeacefulMove {
     Peace kind{};
@@ -45,6 +47,8 @@ struct PeacefulMove {
     unsigned destination_plus_one{};
     std::uint64_t food_recipient{};
     unsigned food_before{},food_after{},hunger_before{},hunger_after{};
+    std::uint64_t water_recipient{};
+    unsigned water_before{},water_after{},carried_before{},carried_after{};
 };
 inline unsigned retreat_destination(const World& w,const Citizen& c,
         bool water,const founder_policy::Sanctuary* sanctuary) noexcept {
@@ -77,6 +81,7 @@ struct EncounterReceipt {
     Disposition disposition{Disposition::blocked};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     PeacefulMove peace{};
+    unsigned severity_roll{},detail_roll{};
 #endif
 };
 inline bool plan_encounter(const World& w,const Pair& pair,
@@ -164,6 +169,12 @@ inline bool plan_encounter(const World& w,const Pair& pair,
                     r.peace.food_before=1;r.peace.food_after=0;
                     r.peace.hunger_before=recipient->hunger;
                     r.peace.hunger_after=recipient->hunger-12;
+                }else if(pollution_exposure::late_collection(w)){
+                    const auto* recipient=yielding==a?b:a;
+                    if(!portable::negotiated_water_ready(w,*recipient))return false;
+                    r.peace.water_recipient=recipient->id;
+                    r.peace.water_before=1;r.peace.water_after=0;
+                    r.peace.carried_before=0;r.peace.carried_after=1;
                 }
             }
         }
@@ -173,9 +184,18 @@ inline bool plan_encounter(const World& w,const Pair& pair,
     if(r.other_choice!=confront){r.disposition=Disposition::non_escalating;return true;}
     rng.bounded(faces,die);r.escalation_roll=die;
     if(die>=rules.escalation_faces){r.disposition=Disposition::escalation_missed;return true;}
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Only mutual confrontation and a successful escalation admit damage.
+    // Reuse the same severity/detail law as work and wildlife injury.
+    const auto magnitude=event_magnitude::damage(rng,true);
+    if(!magnitude.valid())return false;
+    r.severity_roll=magnitude.severity;r.detail_roll=magnitude.detail;
+    r.damage_roll=magnitude.coordinate();
+#else
     rng.bounded(faces,die);r.damage_roll=die;
+#endif
     const auto hit=injury::resolve({injury::Source::violence,b->health,
-                                 1+die*rules.maximum_damage/faces,false,false});
+                                 1+r.damage_roll*rules.maximum_damage/faces,false,false});
     r.after=hit.health_after;r.damage=hit.damage;
     r.disposition=r.after?Disposition::injured:Disposition::fatal;
     return true;

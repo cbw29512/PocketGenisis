@@ -35,12 +35,23 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     if treated != (info.get("water_treatment_version") == "1"):
         raise ValueError("Water treatment policy identity mismatch")
     episode_version = info.get("disease_episode_version")
-    if episode_version not in (None, "1") or (episode_version and not continuous):
+    if episode_version not in (None, "1", "2", "3") or (episode_version and not continuous):
         raise ValueError("Unsupported disease episode policy")
     episodes = None
     if episode_version:
         from disease_episode_replay import EpisodeReplay
-        episodes = EpisodeReplay()
+        episodes = EpisodeReplay(episode_version, uint(info["accepted_seed"], "seed", (1 << 64)-1) if episode_version in ("2", "3") else None)
+    event_kinds = EVENTS + (("damage",) if episode_version in ("2", "3") else ()) + (
+        ("annual_candidate",) if episode_version == "3" else ())
+    annual = info.get("spectrum_rate_policy_version") in ("6", "7", "8", "9")
+    if annual:
+        if episode_version not in ("2", "3") or not polluted:
+            raise ValueError("Annual disease owner requires unified episode evidence")
+        kinds += ("annual_exposure",)
+        from audit_spectrum_prefix import proposal
+        seed = uint(info["accepted_seed"], "seed", (1 << 64)-1)
+    annual_draws = set()
+    annual_tick = 0
     prevention = Counter()
     gate_faces = uint(info.get("disease_introduction_winning_faces", "5"),
                       "configured gate faces", 10000)
@@ -69,7 +80,7 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
         # Missing files are not zero disease. This profile requires both ledgers.
         for row in rows(events, ("tick", "event", "strain", "pixel_id")):
             tick = uint(row["tick"], "tick")
-            if not start < tick <= end or row["event"] not in EVENTS:
+            if not start < tick <= end or row["event"] not in event_kinds:
                 raise ValueError("Invalid disease event")
             counts[row["event"]] += 1
             kind = row["event"]
@@ -141,6 +152,22 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                     if continuous and not 0 <= tick-uint(row["water_source_tick"], "source tick") < 60:
                         raise ValueError("Pollution draw outside actual exposure window")
                     polluted_draws.add(actor)
+                elif kind == "annual_exposure" and annual:
+                    p = proposal(seed, (tick-1)//43200+1, 43200, info["spectrum_rate_policy_version"])
+                    actor = uint(row["pixel_id"], "annual exposure actor")
+                    resistance = uint(row["resistance"], "annual resistance", 100)
+                    if tick != annual_tick:
+                        annual_draws.clear()
+                        annual_tick = tick
+                    if (not tick or tick % 60 or not 0 <= tick-p["tick"] < 60 or
+                            p["family"] not in (4, 5) or p["conditional_face"] != 10 or
+                            row["strain"] != str(p["family"]-4) or actor < 3 or actor in annual_draws or
+                            (p["severity"] == 1 and annual_draws) or row["drawn"] != "1" or
+                            uint(row["base_winning_faces"], "annual base risk", 10000) != 2000*(200-resistance)//200 or
+                            uint(row["exposure_modifier_percent"], "annual magnitude") != 10*p["severity"] or
+                            any(row[k] for k in pollution_fields if k != "resistance")):
+                        raise ValueError("Annual disease exposure does not match seeded activation")
+                    annual_draws.add(actor)
                 elif any(row[k] for k in pollution_fields):
                     raise ValueError("Unexpected polluted drink provenance")
             record = draws[kind]
@@ -193,6 +220,7 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                 gates[group] += 1
             outcome = {"introduction_exposure": "introduction",
                        "pollution_exposure": "introduction",
+                       "annual_exposure": "introduction",
                        "contact_exposure": "transmission",
                        "recovery_immunity": "recovery"}.get(kind)
             if outcome and (kind == "recovery_immunity" or row["success"] == "1"):
@@ -209,7 +237,7 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
         raise ValueError("Disease fatality ledger mismatch")
     for kind in kinds:
         draws[kind]["expected_successes"] = expected_faces[kind] / 10000
-    return dict(events={kind: counts[kind] for kind in EVENTS},
+    return dict(events={kind: counts[kind] for kind in event_kinds},
                 opportunities=dict(draws), raw_dice_faces_recorded=strict,
                 verified_draws=verified_draws,
                 **({"episode_replay": dict(infections=episodes.infections,
@@ -217,6 +245,12 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                     active_illness=sum(v[0] == "ill" for v in episodes.active.values()),
                     active_immunity=sum(v[0] == "immune" for v in episodes.active.values()))}
                    if episodes else {}),
+                **({"disease_magnitude": dict(severity_counts={str(i): episodes.severity_counts[i] for i in range(1, 11)},
+                    damage_pulses=episodes.damage_pulses, health_lost=episodes.health_lost)}
+                   if episode_version in ("2", "3") else {}),
+                **({"annual_disease_cohort": dict(events=episodes.annual_frames,
+                    candidates=episodes.annual_candidates, selected=episodes.annual_selected)}
+                   if episode_version == "3" else {}),
                 **({"pollution": dict(deposited=spatial.deposited, recovered=spatial.recovered,
                     contaminated_drinks=spatial.drinks, matched_draws=spatial.draws,
                     polluted_tiles=len(spatial.burden),

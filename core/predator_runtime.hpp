@@ -6,13 +6,19 @@
 #include "predator_encounter.hpp"
 #include "wildlife_fatality_owner.hpp"
 #include "personality_policy.hpp"
+#include "event_magnitude.hpp"
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
 #include "injury_runtime.hpp"
 #endif
 
 namespace genesis::hazards::runtime {
 namespace encounter=wildlife::human_encounter;
-inline constexpr unsigned version=1,interval=600,slots=ticks_per_year/interval;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned version=2;
+#else
+inline constexpr unsigned version=1;
+#endif
+inline constexpr unsigned interval=600,slots=ticks_per_year/interval;
 static_assert(slots&&ticks_per_year%interval==0);
 inline constexpr unsigned no_roll=1000, no_ticket=65535, no_category=100;
 inline constexpr unsigned attack_bp=5000,escape_base_bp=2500,escape_per_affinity_bp=50;
@@ -25,6 +31,9 @@ struct Receipt {
     unsigned species{wildlife::species_count},encounter_kind{};
     unsigned attack{no_roll},escape{no_roll},damage{no_roll};
     unsigned attack_threshold_bp{},escape_threshold_bp{},applied_damage{},outcome{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    unsigned severity_roll{},detail_roll{};
+#endif
     unsigned severity() const noexcept {return injury::severity_from_damage(damage,applied_damage);}
 };
 using Sink=bool(*)(void*,const Receipt&) noexcept;
@@ -66,11 +75,24 @@ inline Receipt resolve(const Citizen& c,const wildlife::WildlifeTile& tile,
        (seen.species!=wildlife::wolf&&seen.species!=wildlife::bear))return r;
     // The old shared predator resolver accepts a 10,000-face coordinate.
     // Map actual D1000 faces onto it without adding any finer randomness.
-    r.attack=draw(rng,1000);r.escape=draw(rng,1000);r.damage=draw(rng,1000);
+    r.attack=draw(rng,1000);r.escape=draw(rng,1000);
     const auto rules=policy(seen.species,r.risk);
-    const auto result=hazards::resolve({seen.species==wildlife::bear?Predator::bear:Predator::wolf,
-        tile.count[seen.species],true,false,false,c.health,100,100},rules,
-        {r.attack*10,r.escape*10,r.damage*10});
+    const Exposure target{seen.species==wildlife::bear?Predator::bear:Predator::wolf,
+        tile.count[seen.species],true,false,false,c.health,100,100};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Pure preflight: resolve the same attack/escape without committing
+    // damage or consuming a magnitude die. Only a landed hit gets D10+D100.
+    const auto preflight=hazards::resolve(target,rules,{r.attack*10,r.escape*10,0});
+    const auto magnitude=event_magnitude::damage(rng,
+        preflight.outcome==Outcome::injured||preflight.outcome==Outcome::fatal);
+    r.severity_roll=magnitude.severity;r.detail_roll=magnitude.detail;
+    r.damage=magnitude.coordinate();
+    const auto result=magnitude.valid()?hazards::resolve(target,rules,
+        {r.attack*10,r.escape*10,r.damage*10}):preflight;
+#else
+    r.damage=draw(rng,1000);
+    const auto result=hazards::resolve(target,rules,{r.attack*10,r.escape*10,r.damage*10});
+#endif
     r.attack_threshold_bp=result.attack_bp;r.escape_threshold_bp=rules.escape_bp;
     r.applied_damage=result.damage;r.health_after=result.health_after;r.outcome=unsigned(result.outcome);
     return r;

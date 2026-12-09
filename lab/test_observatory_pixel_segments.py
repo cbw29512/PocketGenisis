@@ -148,8 +148,12 @@ class SegmentedPixelTest(unittest.TestCase):
     def test_supported_hazard_deaths_keep_their_exact_causes(self):
         for flag, version, code, cause in (
                 ("predator_runtime_version", "1", 7, "wildlife"),
+                ("predator_runtime_version", "2", 7, "wildlife"),
                 ("work_accident_version", "2", 8, "accident"),
-                ("conflict_runtime_version", "1", 9, "violence")):
+                ("work_accident_version", "4", 8, "accident"),
+                ("conflict_runtime_version", "1", 9, "violence"),
+                ("conflict_runtime_version", "5", 9, "violence"),
+                ("spectrum_impact_version", "8", 11, "disaster")):
             with self.subTest(flag=flag):
                 self.hazard_profile(flag, version)
                 self.people(self.second, [(100, "sample", 3, 5, 0, 80),
@@ -157,6 +161,23 @@ class SegmentedPixelTest(unittest.TestCase):
                 result = query(self.root, 200, 3)
                 self.assertEqual((result["death_tick"], result["death_cause"],
                                   result["death_cause_code"]), (170, cause, code))
+
+    def test_active_hazard_tables_require_complete_segments_and_explicit_links(self):
+        self.hazard_profile("conflict_runtime_version", "5")
+        with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+            query(self.root, 200, 3, "conflicts")
+        fields = ("tick", "actor_id", "other_id")
+        self.write(self.first / "seed-1.conflicts.csv", fields, [(80, 3, 4), (90, 4, 3)])
+        self.write(self.second / "seed-1.conflicts.csv", fields, [])
+        result = query(self.root, 200, 3, "conflicts")
+        self.assertEqual(result["coverage"], "recorded")
+        self.assertEqual([row["matched_as"] for row in result["records"]], [["actor_id"], ["other_id"]])
+
+    def test_physical_only_impact_cannot_claim_mortality(self):
+        self.hazard_profile("spectrum_impact_version", "2")
+        self.people(self.second, [(100, "sample", 3, 5, 0, 80), (170, "death", 3, 5, 11, 0)])
+        with self.assertRaisesRegex(ValueError, "Invalid Pixel lifetime"):
+            query(self.root, 200, 3)
 
     def test_inactive_and_unknown_hazard_causes_are_rejected(self):
         for code in (7, 8, 9, 10, 11, 99):

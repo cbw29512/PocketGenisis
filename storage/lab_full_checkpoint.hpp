@@ -60,6 +60,7 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,manure::cargo_lifecycle_version);
     h=mix(h,manure::paid::version);
     h=mix(h,pollution_exposure::version);
+    h=mix(h,disease_episode_version);h=mix(h,disease_magnitude::domain);
     // Scheduling policy affects deterministic continuation even when the
     // saved wire layout is unchanged. Bind it to standalone checkpoints,
     // not only the run-directory metadata.
@@ -70,6 +71,9 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     for(auto role:career::work_time::roles)h=mix(h,role);
     h=mix(h,military::inclination_version);
     h=mix(h,military::service::version);
+    h=mix(h,batches::unified_preservation_version);
+    h=mix(h,spectrum_disaster::personality_version);
+    h=mix(h,spectrum_disaster::survivor_significance);
     h=mix(h,military::service::grade_count);
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT

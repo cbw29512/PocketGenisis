@@ -10,11 +10,12 @@
 namespace genesis::military::labor {
 // Reuse the actual late project claim; never create another paid clock.
 // This adapter does not enlist, manufacture, supply, or promote anyone.
-inline constexpr unsigned version=2;
+inline constexpr unsigned version=3;
 inline bool eligible(const World& w,const Citizen& c,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     return c.id>=3&&c.health&&live_citizen(w,c.id)==&c&&
-        biological_age_years(c,w.tick)>=18&&c.action==Action::idle&&
+        c.birth_tick<=w.tick&&biological_age_years(c,w.tick)>=18&&c.action==Action::idle&&
+        valid_military_service(c,w.tick)&&valid_career_time(c,w.tick)&&
         c.military_service.status==service::Status::active&&
         !c.career_time.retired_since&&portable::ration_ready(c,w.tick)&&
         c.career_time.last_tick<w.tick&&
@@ -33,7 +34,13 @@ inline bool credit(World& w,Citizen& c,bool training,
     const auto slot=live_slot(w,c.id);
     if(slot<2||slot>=live_capacity||project_labor::active->reserved[slot]||
        project_labor::active->used[slot])return false;
-    if(!service::credit(c.military_service,w.tick,training,actual_duty))return false;
+    // Stage the next service record and shared adult labor budget before
+    // invoking a physical duty owner. An invalid or overflowing record
+    // must never spend rations, supplies, or a paid action.
+    auto next=c;
+    if(!service::credit(next.military_service,w.tick,training,[]() noexcept{return true;})||
+       !valid_military_service(next,w.tick)||!actual_duty())return false;
+    c.military_service=next.military_service;
     project_labor::used(w,c.id);
     return true;
 }

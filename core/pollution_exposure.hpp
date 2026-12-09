@@ -69,8 +69,14 @@ inline bool admit(World& w,const Citizen& recipient,unsigned tile,
                      static_cast<std::uint16_t>(before),0};
     active->exposed=true;return true;
 }
-inline bool gather_water(const World& w,Citizen& c,unsigned tile,unsigned stock) noexcept {
-    if(!collecting(w)||!stock||tile>=w.tiles.size()||c.carried.water||
+// Late arbitration may collect a portion, never drink it. Its eventual
+// consumption belongs to the next ordinary survival/exposure window.
+inline bool late_collection(const World& w) noexcept {
+    return active&&active->world==&w&&active->tick==w.tick&&w.tick&&w.tick%interval==0;
+}
+inline bool gather_water(const World& w,Citizen& c,unsigned tile,unsigned stock,
+                         bool late=false) noexcept {
+    if(!(late?late_collection(w):collecting(w))||!stock||tile>=w.tiles.size()||c.carried.water||
        c.carried.water_source_plus_one||c.carried.water_source_burden)return false;
     const auto& waste=*active->waste;
     const auto burden=waste.burden[tile];

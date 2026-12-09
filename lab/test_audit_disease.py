@@ -178,6 +178,47 @@ class ContinuousExposureTest(unittest.TestCase):
 
 
 class DiseaseEpisodeReplayTest(unittest.TestCase):
+    def test_episode_d10_damage_and_resume(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        try:
+            from disease_episode_replay import EpisodeReplay, FIELDS, MAGNITUDE_FIELDS, severity_face, pulse_damage
+            with tempfile.TemporaryDirectory() as tmp:
+                first, second = Path(tmp)/"first", Path(tmp)/"second"
+                first.mkdir()
+                second.mkdir()
+                prefix = "seed-1"
+                seed = 42
+                level = severity_face(seed, 3, 0, 60)
+                damage = pulse_damage(0, level, 0, 0)
+                def write(folder, name, header, body):
+                    (folder/f"{prefix}.{name}.csv").write_text(header+"\n"+body)
+                events = "tick,event,strain,pixel_id,immunity_pulses,infectious_contacts,health,"+",".join(MAGNITUDE_FIELDS)
+                rolls = "tick,roll_kind,strain,pixel_id,success,drawn"
+                people = "tick,event,pixel_id,death_cause,"+",".join(FIELDS)
+                start = f"60,introduction,0,3,0,0,100,60,{level},0,0,0\n"
+                def pulse(i):
+                    return f"{60+60*i},damage,0,3,0,0,{100-i*damage},60,{level},{100-(i-1)*damage},0,0\n"
+                write(first, "disease", events, start+pulse(1)+pulse(2))
+                write(first, "disease-rolls", rolls, "")
+                boundary = "180,sample,3,0,4,0,50,0,0,50\n"
+                write(first, "pixels", people, "0,sample,3,0,0,0,50,0,0,50\n"+boundary)
+                write(second, "disease", events, pulse(3))
+                write(second, "disease-rolls", rolls, "")
+                write(second, "pixels", people, boundary+"240,sample,3,0,3,0,50,0,0,50\n")
+                replay = EpisodeReplay("2", seed)
+                replay.segment(first, prefix, 0, 180)
+                replay.segment(second, prefix, 180, 240)
+                self.assertEqual((replay.damage_pulses, replay.health_lost), (3, 3*damage))
+                for bad in ("", pulse(3).replace(f",60,{level},", f",60,{level%10+1},")):
+                    write(second, "disease", events, bad)
+                    replay = EpisodeReplay("2", seed)
+                    replay.segment(first, prefix, 0, 180)
+                    with self.assertRaisesRegex(ValueError, "damage pulse"):
+                        replay.segment(second, prefix, 180, 240)
+        finally:
+            sys.path.pop(0)
+
     def test_infection_recovery_and_immunity_across_segments(self):
         import sys
         sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -216,3 +257,55 @@ class DiseaseEpisodeReplayTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AnnualDiseaseCohortTest(unittest.TestCase):
+    def test_seeded_complete_roster_and_minimum_selection(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        try:
+            from annual_disease_cohort import schedule, rank, CANDIDATE_FIELDS, ORIGIN_FIELDS
+            from disease_episode_replay import EpisodeReplay, FIELDS, MAGNITUDE_FIELDS
+            seed = 2345
+            due = schedule(seed, 0, 43200)
+            self.assertEqual(list(due), [4560])
+            tick = next(iter(due))
+            self.assertEqual((due[tick]["family"], due[tick]["severity"]), (5, 1))
+            selected = min((3, 4), key=lambda actor: (rank(seed, 1, actor), actor))
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                prefix = "seed-1"
+                names = ("tick", "event", "strain", "pixel_id", "immunity_pulses",
+                         "infectious_contacts", "health", *MAGNITUDE_FIELDS, *CANDIDATE_FIELDS, "x", "y")
+                event_header = ",".join(names)+"\n"
+                positions = {1:(0,0),2:(0,0),3:(5,5),4:(6,6),5:(0,0),6:(7,7)}
+                def people(at):
+                    return "".join(",".join(map(str,(at,"sample",actor,0,0,0,50,0,0,50,
+                        0, 1 if actor==6 else 20, 1 if actor==6 else 0, 2 if actor==6 else 0,
+                        *positions[actor])))+"\n" for actor in positions)
+                (root/f"{prefix}.pixels.csv").write_text(
+                    ",".join(("tick","event","pixel_id","death_cause",*FIELDS,*ORIGIN_FIELDS,"x","y"))+
+                    "\n"+people(0)+people(43200))
+                rows_by_actor = {actor: ",".join(map(str,(tick,"annual_candidate",1,actor,0,0,100,
+                    0,0,0,0,0,0,50,*positions[actor])))+"\n" for actor in (3,4,5,6)}
+                def verify(candidates, chosen, error=None):
+                    (root/f"{prefix}.disease.csv").write_text(event_header+"".join(candidates))
+                    (root/f"{prefix}.disease-rolls.csv").write_text(
+                        "tick,roll_kind,strain,pixel_id,success,drawn,resistance\n"+
+                        "".join(f"{tick},annual_exposure,1,{actor},0,1,50\n" for actor in chosen))
+                    audit = EpisodeReplay("3",seed)
+                    if error:
+                        with self.assertRaisesRegex(ValueError,error):
+                            audit.segment(root,prefix,0,43200)
+                    else:
+                        audit.segment(root,prefix,0,43200)
+                        self.assertEqual((audit.annual_frames,audit.annual_candidates,audit.annual_selected),(1,4,1))
+                verify(rows_by_actor.values(),[selected])
+                verify([],[],"roster incomplete")
+                verify([v for a,v in rows_by_actor.items() if a!=5],[selected],"roster incomplete")
+                verify(rows_by_actor.values(),[],"eligible selection")
+                verify(rows_by_actor.values(),[7-selected],"eligible selection")
+                verify(rows_by_actor.values(),[5],"eligible selection")
+                verify(rows_by_actor.values(),[6],"eligible selection")
+        finally:
+            sys.path.pop(0)

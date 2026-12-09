@@ -103,6 +103,85 @@ class LifetimeAuditTest(unittest.TestCase):
         self.assertEqual(event_roll(42, 3, TAG | 5), 87)
         self.assertEqual(event_roll(42, 4, TAG | 5), 78)
 
+    def test_actual_disaster_survivor_and_same_tick_parenthood(self):
+        from audit_disaster import draw
+        from audit_spectrum_prefix import proposal
+        from personality_lifetime_audit import DISASTER_TAG, DISASTER_SIGNIFICANCE
+        from personality_replay import resolve_disaster
+
+        seed = next(s for s in range(1, 2000000)
+                    if (p := proposal(s, 1, 43200))["family"] == 1 and p["severity"] == 3)
+        tick = proposal(seed, 1, 43200)["tick"]
+        survivor = next(i for i in range(3, 10000) if draw(seed, 1, i) >= 990)
+        other = survivor + 1
+        child = other + 1
+        natal = (50,) * 6
+        person = Person(natal, natal, 0, (1, 2))
+        event = DISASTER_TAG | 1
+        die = event_roll(seed, survivor, event)
+        after, trait, delta, applied = resolve_disaster(natal, die, DISASTER_SIGNIFICANCE)
+        disaster = dict(tick=tick, pixel_id=survivor, child_id=0, event_id=event,
+                        sequence=1, law_version=2, experience=9, impact=2,
+                        significance=DISASTER_SIGNIFICANCE, roll_zero_based=die,
+                        trait=trait, requested_delta=delta, applied_delta=applied)
+        disaster.update(zip(("before_" + t for t in TRAITS), natal))
+        disaster.update(zip(("after_" + t for t in TRAITS), after))
+        exposure = dict(tick=tick, pixel_id=survivor, x=1, y=1, protected=0,
+                        roll=draw(seed, 1, survivor), health_before=100, health_after=100)
+        protected = dict(exposure, pixel_id=other, x=0, y=0, protected=1, roll=1000)
+        first = Person(natal, after, 0, (1, 2), 1, tick)
+        birth = person_row(child, tick, "birth", Person(natal, natal, tick, (survivor, other)))
+        ra, final_a = receipt(seed, survivor, child, tick, first)
+        rb, final_b = receipt(seed, other, child, tick, person)
+
+        def fresh():
+            audit = Audit(seed, disaster=True)
+            audit.live = {survivor: Person(natal, natal, 0, (1, 2)),
+                          other: Person(natal, natal, 0, (1, 2))}
+            audit.next_id = child
+            return audit
+
+        audit = fresh()
+        audit.tick(tick, [birth], [disaster, ra, rb], disaster_rows=[exposure, protected])
+        self.assertEqual(audit.live[survivor], final_a)
+        self.assertEqual(audit.live[other], final_b)
+        self.assertEqual(audit.receipts, 3)
+        for events in ([ra, rb], [disaster, disaster, ra, rb],
+                       [dict(disaster, significance=100), ra, rb]):
+            with self.assertRaises(ValueError):
+                fresh().tick(tick, [birth], events, disaster_rows=[exposure, protected])
+
+    def test_late_hazard_preserves_parenthood_receipt(self):
+        # A real parenthood event is replayed before the actual late
+        # archive boundary. A death before delivery has no such receipt.
+        for cause in (8, 9):
+            with self.subTest(cause=cause):
+                audit = Audit(self.seed, disaster=True)
+                audit.live = {3: Person(self.a.natal, self.a.current, 1, (1, 2)),
+                              4: Person(self.b.natal, self.b.current, 2, (1, 2))}
+                audit.next_id = 5
+                dead = person_row(3, 100, "death", self.after_a, 0, cause)
+                birth = person_row(5, 100, "birth", self.child)
+                audit.tick(100, [birth, dead], self.receipts)
+                self.assertEqual(audit.receipts, 2)
+                self.assertNotIn(3, audit.live)
+                self.assertEqual(audit.live[4], self.after_b)
+                for events in ([self.receipts[1]], self.receipts + self.receipts[:1]):
+                    broken = Audit(self.seed, disaster=True)
+                    broken.live = {3: Person(self.a.natal, self.a.current, 1, (1, 2)),
+                                   4: Person(self.b.natal, self.b.current, 2, (1, 2))}
+                    broken.next_id = 5
+                    with self.assertRaises(ValueError):
+                        broken.tick(100, [birth, dead], events)
+        early = Audit(self.seed, disaster=True)
+        early.live = {3: Person(self.a.natal, self.a.current, 1, (1, 2)),
+                      4: Person(self.b.natal, self.b.current, 2, (1, 2))}
+        early.next_id = 5
+        early.tick(100, [person_row(5, 100, "birth", self.child),
+                         person_row(3, 100, "death", self.a, 0, 6)],
+                   [self.receipts[1]])
+        self.assertEqual(early.receipts, 1)
+
     def test_all_d100_faces(self):
         baseline = (50,) * 6
         changes = [resolve(baseline, die) for die in range(100)]

@@ -3,6 +3,7 @@
 #include "career_role_registry.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "land_movement.hpp"
+#include "technology_effects.hpp"
 #endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "food_work_evidence.hpp"
@@ -68,6 +69,13 @@ inline bool deposit_at(World& w,const construction::Site& site,
 #else
     constexpr bool dry=false;
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Actual deadline for this new paid deposit; no extension of old lots.
+    const auto duration=batches::unified_fresh_life(
+        technology_effects::retained(*knowledge,c,discovery::food_storage).level);
+    if(!dry&&!batches::room_in_time(w.tick,duration))return false;
+    const auto deadline=dry?0:w.tick+duration;
+#endif
     const auto apply=[&]() noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         if(dry&&s.drying_fuel==UINT64_MAX)return false;
@@ -88,6 +96,9 @@ inline bool deposit_at(World& w,const construction::Site& site,
 #endif
         {
 #ifdef PG_FOOD_BATCH_PROBE
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(!batches::add(s.lots,deadline))return false;
+#else
             auto duration=batches::fresh_life;
 #ifdef PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
             duration=batches::improved_fresh_life(
@@ -95,6 +106,7 @@ inline bool deposit_at(World& w,const construction::Site& site,
             if(!batches::room_in_time(w.tick,duration))return false;
 #endif
             if(!batches::add(s.lots,w.tick+duration))return false;
+#endif
 #endif
             ++s.balance;
         }
@@ -117,7 +129,11 @@ inline bool deposit_at(World& w,const construction::Site& site,
         food_work::record({w.tick,c.id,0,community,level,source,workplace,
             c.id>=3?unsigned(dry?career::registry::Role::food_preserver:career::registry::Role::storekeeper):0u,
             dry?food_work::Task::start_drying:food_work::Task::deposit,before,stocks(),
-            dry?fire.started:site.started,site.started,site.tile});
+            dry?fire.started:site.started,site.started,site.tile
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ,deadline
+#endif
+            });
 #endif
         return true;
     };

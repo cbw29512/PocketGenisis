@@ -67,6 +67,20 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
                !move_toward(w,mover,int(destination%width),int(destination/width))||
                mover.x!=destination%width||mover.y!=destination/width||
                mover.action!=Action::move)return false;
+            if(row.peace.water_recipient){
+                const auto target=live_slot(w,row.peace.water_recipient);
+                if(row.pair.resource!=Resource::water||
+                   row.peace.kind!=Peace::negotiated_yield||target<2||target>=live_capacity||
+                   row.peace.water_recipient==mover.id)return false;
+                auto& recipient=w.descendants[target-2];
+                auto& stock=w.tiles[std::size_t(row.pair.y)*width+row.pair.x].water;
+                const auto thirst=recipient.thirst;
+                if(recipient.x!=row.pair.x||recipient.y!=row.pair.y||
+                   stock!=row.peace.water_before||recipient.carried.water!=row.peace.carried_before||
+                   !portable::collect_negotiated_water(w,recipient)||
+                   stock!=row.peace.water_after||recipient.carried.water!=row.peace.carried_after||
+                   recipient.thirst!=thirst||recipient.action!=Action::gather)return false;
+            }
             if(row.peace.food_recipient){
                 const auto target=live_slot(w,row.peace.food_recipient);
                 if(row.pair.resource!=Resource::food||

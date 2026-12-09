@@ -1,5 +1,8 @@
 #pragma once
 #include "lab_personality_parenthood_audit.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "../core/spectrum_disaster.hpp"
+#endif
 #include <fstream>
 #include <filesystem>
 #include <memory>
@@ -32,6 +35,19 @@ class ParenthoodPersonalityEvidence {
         for(unsigned i=0;i<n;++i)self.pending_[self.count_++]=batch[i];
         return true;
     }
+    void write(const Receipt& r){
+        namespace p=personality_development::parenthood;
+        const auto& e=r.source;
+        const auto child=e.experience==personality_development::Experience::parenthood?
+            (e.event_id&~p::source_tag):0;
+        out_<<e.tick<<','<<e.pixel_id<<','<<e.event_id<<','<<child
+            <<','<<e.sequence<<','<<personality_development::version<<','<<unsigned(e.experience)
+            <<','<<unsigned(e.impact)<<','<<e.significance<<','<<r.roll<<','<<unsigned(r.trait)
+            <<','<<r.requested_delta<<','<<r.applied_delta;
+        for(auto t:r.before)out_<<','<<unsigned(t);
+        for(auto t:r.after)out_<<','<<unsigned(t);
+        out_<<'\n';
+    }
 public:
     explicit ParenthoodPersonalityEvidence(const std::string& prefix):
         out_(new_path(prefix)){
@@ -50,28 +66,46 @@ public:
         namespace p=personality_development::parenthood;
         p::sink=nullptr;p::context=nullptr;
     }
-    void reconcile(const World& world,std::uint64_t first_birth){
+    void reconcile(const World& world,std::uint64_t first_birth
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                   ,const spectrum_disaster::Batch* disaster=nullptr
+#endif
+                   ){
         namespace p=personality_development::parenthood;
         if(p::failed||!parenthood_audit::complete(world,first_birth,pending_.get(),count_)){
             p::failed=true;
             throw std::runtime_error("incomplete or inconsistent parenthood tick evidence");
         }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(disaster&&disaster->tick){
+            try{
+                if(disaster->tick!=world.tick||disaster->size>disaster->rows.size())
+                    throw std::runtime_error("invalid disaster personality batch boundary");
+                const auto event=spectrum_disaster::personality_tag|annual_world::year_at(world.tick);
+                for(std::size_t i=0;i<disaster->size;++i){
+                    const auto& row=disaster->rows[i];const auto& r=row.experience;
+                    const bool expected=!row.protected_target&&row.after;
+                    if(r.valid!=expected)throw std::runtime_error("missing or foreign disaster experience");
+                    if(!expected)continue;
+                    const auto& e=r.source;
+                    if(e.pixel_id!=row.id||e.event_id!=event||e.tick!=world.tick||
+                       e.experience!=personality_development::Experience::disaster_survival||
+                       e.impact!=personality_development::Impact::civilization_shattering||
+                       e.significance!=spectrum_disaster::survivor_significance||
+                       !storage::personality_evidence::valid(r,world.seed))
+                        throw std::runtime_error("invalid disaster experience receipt");
+                    write(r);
+                }
+            }catch(...){p::failed=true;throw;}
+        }
+#endif
         drain();
     }
     void drain(){
         namespace p=personality_development::parenthood;
         if(p::failed)throw std::runtime_error("personality delivery evidence admission failed");
         try{
-        for(std::size_t i=0;i<count_;++i){
-            const auto& r=pending_[i];const auto& e=r.source;
-            out_<<e.tick<<','<<e.pixel_id<<','<<e.event_id<<','<<(e.event_id&~p::source_tag)
-                <<','<<e.sequence<<','<<personality_development::version<<','<<unsigned(e.experience)
-                <<','<<unsigned(e.impact)<<','<<e.significance<<','<<r.roll<<','<<unsigned(r.trait)
-                <<','<<r.requested_delta<<','<<r.applied_delta;
-            for(auto t:r.before)out_<<','<<unsigned(t);
-            for(auto t:r.after)out_<<','<<unsigned(t);
-            out_<<'\n';
-        }
+        for(std::size_t i=0;i<count_;++i)write(pending_[i]);
         count_=0;
         }catch(...){p::failed=true;throw;}
     }

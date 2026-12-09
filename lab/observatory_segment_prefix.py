@@ -7,6 +7,7 @@ import re
 import zlib
 
 from audit_personality_prefix import meta
+from observatory_evidence import HAZARD_TABLES, active_hazard_causes
 
 PROVENANCE = ("requested_seed", "accepted_seed", "cadence", "source_revision",
               "profile_identity", "rules_id", "mechanic_bits")
@@ -81,9 +82,10 @@ def committed_prefix(root, through, evidence=()):
             if not re.fullmatch(r"seed-[0-9]+", prefix):
                 raise ValueError("Invalid requested seed in evidence metadata")
             # The writer adds this policy marker only to the unified MVP profile.
-            required = ({f"{prefix}.{table}.csv" for table in evidence
-                         if table in UNIFIED_REQUIRED}
-                        if "food_stock_evidence_version" in info else ())
+            active = active_hazard_causes(info)
+            required = {f"{prefix}.{table}.csv" for table in evidence
+                        if (table in UNIFIED_REQUIRED and "food_stock_evidence_version" in info)
+                        or HAZARD_TABLES.get(table) in active}
             verify_selected_files(path, data, (f"{prefix}.{table}.csv" for table in evidence),
                                   required)
         segments.append((start, end, path))

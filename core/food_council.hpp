@@ -1,5 +1,8 @@
 #pragma once
 #include "farm_responsibility.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "civilization_collapse.hpp"
+#endif
 
 namespace genesis::food_council {
 // Local cooperative institution, not sovereignty or a second population.
@@ -46,6 +49,9 @@ inline Jurisdictions jurisdictions(const World& w,const discovery::State& knowle
         if(store.stage!=construction::Stage::complete||!store.started||
            !store.finished||store.finished>w.tick||
            !farm_distribution::accessible(w,store.tile)||
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           civilization_collapse::blocked(w,store.tile)||
+#endif
            (sanctuary&&founder_policy::contains(*sanctuary,store.tile%width,store.tile/width))||
            !eligible(chair,workplace_responsibility::Role::storekeeper))continue;
         const auto* leader=live_citizen(w,chair);
@@ -201,7 +207,10 @@ inline bool active_compact(const World& w,const discovery::State& knowledge,
     const auto actual=jurisdictions(w,knowledge,sites,farms,sanctuary);
     return first.chair&&second.chair&&matches(first,actual[a])&&matches(second,actual[b])&&
         first.store==pair.first&&second.store==pair.second&&
-        first.chair==pair.first_chair&&second.chair==pair.second_chair;
+        first.chair==pair.first_chair&&second.chair==pair.second_chair&&
+        // A returning chair starts a new term. Old receipts remain
+        // historical, but only an actual new exchange can renew consent.
+        pair.last_tick>=first.since&&pair.last_tick>=second.since;
 }
 // Existing work admission still owns availability, actual paid inputs,
 // one action, movement, and final task choice. Council only prioritizes
@@ -220,6 +229,10 @@ inline bool priority(const World& w,const construction::State& sites,
     const auto manager=i?farms.extra_storekeepers[i-1].manager:farms.storekeeper.manager;
     const auto& store=sites.sites[construction::store_slot(i)];
     if(manager!=council.chair||store.started!=council.store)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Refuse stale authority even before end-of-tick reconciliation.
+    if(civilization_collapse::blocked(w,store.tile))return false;
+#endif
     const auto distance=std::abs(int(plot.tile%width)-int(store.tile%width))+
                         std::abs(int(plot.tile/width)-int(store.tile/width));
     const auto& stock=storage::local_state(reserve,i);

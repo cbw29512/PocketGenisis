@@ -2,16 +2,36 @@
 from collections import Counter
 from contextlib import closing
 from itertools import groupby
-from conflict_replay import FIELDS, PEACE_FIELDS, MEAL_FIELDS, replay, BLOCKED, FATAL, INJURED, MASK
+from conflict_replay import FIELDS, PEACE_FIELDS, MEAL_FIELDS, MAGNITUDE_FIELDS, WATER_FIELDS, replay, BLOCKED, FATAL, INJURED, MASK
 from observatory_evidence import rows, uint
 from audit_conflict_pulses import audit_pulse_stream
 
 
+def last_portion_collections(folder, prefix):
+    # Normal portable gathering requires >12 local units. A physical
+    # collection of the final unit must be the negotiated handoff owner.
+    fields = ("tick", "event", "actor_id", "provider_id", "tile",
+              "water_before", "water_after", "exposure_selected")
+    for row in rows(folder/f"{prefix}.pollution.csv", fields):
+        if row["event"] == "4" and row["water_before"] == "1":
+            tick, actor, provider, tile, after, selected = (
+                uint(row[k], k, MASK) for k in
+                ("tick", "actor_id", "provider_id", "tile", "water_after", "exposure_selected"))
+            if actor < 3 or provider != actor or after or selected:
+                raise ValueError("Invalid negotiated collection provenance")
+            yield tick, tile, actor
+
+
 def audit(info, segments, prefix, people):
     version = info.get("conflict_runtime_version")
-    if version not in ("1", "2", "3"):
+    if version not in ("1", "2", "3", "4", "5"):
         raise ValueError("Missing conflict policy identity")
-    fields = FIELDS + (PEACE_FIELDS if version in ("2", "3") else ()) + (MEAL_FIELDS if version == "3" else ())
+    fields = FIELDS + (PEACE_FIELDS if version in ("2", "3", "4", "5") else ()) + (MEAL_FIELDS if version in ("3", "4", "5") else ())
+    if version in ("4", "5"):
+        fields += MAGNITUDE_FIELDS
+    if version == "5":
+        fields += WATER_FIELDS
+    severities = Counter()
     seed = uint(info["accepted_seed"], "seed", MASK)
     year = uint(info["ticks_per_year"], "ticks per year")
     if year != 43200:
@@ -37,6 +57,8 @@ def audit(info, segments, prefix, people):
     def validated_records():
         previous_tick, previous_event, participants = 0, 0, set()
         for start, end, folder in segments:
+            collections = iter(last_portion_collections(folder, prefix)) if version == "5" else iter(())
+            collection = next(collections, None)
             for raw in rows(folder/f"{prefix}.conflicts.csv", fields):
                 r = {k: uint(raw[k], k, MASK) for k in fields}
                 tick, event = r["tick"], r["event_id"]
@@ -46,7 +68,7 @@ def audit(info, segments, prefix, people):
                         or r["x"] >= width or r["y"] >= height or r["claimants"] > cap
                         or event != (namespace | (tick*2*width*height+2*(r["y"]*width+r["x"])+r["resource"]+1))):
                     raise ValueError("Invalid conflict exposure identity")
-                if (tick % interval or r["resource"] not in ((0, 1) if version == "3" else (1,)) or
+                if (tick % interval or r["resource"] not in ((0, 1) if version in ("3", "4", "5") else (1,)) or
                         (r["gate_faces"], r["escalation_faces"], r["max_damage"]) != (gate, escalation, damage) or
                         any(r[f"base_{i}"] != 30 for i in range(3))):
                     raise ValueError("Conflict receipt differs from compiled runtime policy")
@@ -66,11 +88,19 @@ def audit(info, segments, prefix, people):
                     participants.add(ident)
                 previous_tick, previous_event = tick, event
                 replay(r, seed, version, width, height)
-                if version == "3":
+                if version == "5" and r["peace_water_recipient"]:
+                    wanted = (tick, r["y"]*width+r["x"], r["peace_water_recipient"])
+                    if collection != wanted:
+                        raise ValueError("Negotiated water lacks matching physical collection")
+                    collection = next(collections, None)
+                    totals["negotiated_water_portions"] += 1
+                if version in ("4", "5") and r["severity_roll"]:
+                    severities[str(r["severity_roll"])] += 1
+                if version in ("3", "4", "5"):
                     totals["food_disputes"] += int(r["resource"] == 0)
                     totals["water_disputes"] += int(r["resource"] == 1)
                     totals["negotiated_meals"] += int(bool(r["peace_food_recipient"]))
-                if version in ("2", "3"):
+                if version in ("2", "3", "4", "5"):
                     totals["retreats"] += int(r["peace_kind"] == 1)
                     totals["negotiated_yields"] += int(r["peace_kind"] == 2)
                 totals["opportunities"] += 1
@@ -87,6 +117,8 @@ def audit(info, segments, prefix, people):
                         raise ValueError("Conflict receipts disagree with death archive")
                     fatalities.remove(death)
                 yield tick, r["claimants"]
+            if collection is not None:
+                raise ValueError("Unmatched negotiated water collection")
 
     def aggregate(records):
         # Each group is exhausted before requesting the next tick. No list
@@ -108,9 +140,11 @@ def audit(info, segments, prefix, people):
             coverage = None
     if fatalities:
         raise ValueError("Conflict receipts disagree with death archive")
-    return dict(**({"pulse_coverage": coverage} if coverage is not None else {}),
-                **({k: totals[k] for k in ("retreats", "negotiated_yields")} if version in ("2", "3") else {}),
-                **({k: totals[k] for k in ("food_disputes", "water_disputes", "negotiated_meals")} if version == "3" else {}), **{k: totals[k] for k in ("opportunities", "blocked", "drawn",
+    return dict(**({"negotiated_water_portions": totals["negotiated_water_portions"]} if version == "5" else {}),
+                **({"injury_severity_counts": {str(i): severities[str(i)] for i in range(1,11)}} if version in ("4", "5") else {}),
+                **({"pulse_coverage": coverage} if coverage is not None else {}),
+                **({k: totals[k] for k in ("retreats", "negotiated_yields")} if version in ("2", "3", "4", "5") else {}),
+                **({k: totals[k] for k in ("food_disputes", "water_disputes", "negotiated_meals")} if version in ("3", "4", "5") else {}), **{k: totals[k] for k in ("opportunities", "blocked", "drawn",
                  "gate_winning_faces", "gate_successes", "injuries", "fatalities", "damage")},
                 expected_gate_successes=totals["gate_winning_faces"]/1000,
                 scope="recorded_local_conflict_proposals_only")

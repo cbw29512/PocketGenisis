@@ -9,6 +9,30 @@ HAZARD_CAUSES = {7: "wildlife_deaths", 8: "accident_deaths", 9: "violence_deaths
                  10: "warfare_deaths", 11: "disaster_deaths"}
 
 
+# One registry of actually admitted hazard producers. A policy's
+# presence is not enough: older physical-only impacts cannot kill.
+HAZARD_POLICIES = (
+    (7, "wildlife", "predator_runtime_version", ("1", "2"), ("1", "2")),
+    (8, "accident", "work_accident_version", ("1", "2", "3", "4"), ("1", "2", "3", "4")),
+    (9, "violence", "conflict_runtime_version", ("1", "2", "3", "4", "5"), ("1", "2", "3", "4", "5")),
+    (11, "disaster", "spectrum_impact_version", ("1", "2", "3", "4", "5", "6", "7", "8"),
+     ("3", "4", "5", "6", "7", "8")),
+)
+CONFLICT_OBSERVATION = {"1": "1", "2": "1", "3": "2", "4": "2", "5": "2"}
+HAZARD_TABLES = {"wildlife-encounters": 7, "work-accidents": 8, "conflicts": 9, "disaster": 11}
+
+
+def active_hazard_causes(info):
+    active = {}
+    for code, name, key, supported, lethal in HAZARD_POLICIES:
+        if key in info:
+            if info[key] not in supported:
+                raise ValueError(f"Unsupported hazard policy version: {key}")
+            if info[key] in lethal:
+                active[code] = name
+    return active
+
+
 def uint(value, field, maximum=MAX_SAFE):
     if not isinstance(value, str) or not value.isascii() or not value.isdecimal():
         raise ValueError(f"Invalid integer: {field}")
