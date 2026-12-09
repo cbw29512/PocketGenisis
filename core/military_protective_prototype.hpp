@@ -12,16 +12,18 @@ namespace genesis::military::equipment {
 // This controlled transaction is not yet a qualified discovery or scheduler.
 struct ProtectivePolicy {
     std::uint16_t prepared{},binding{},condition{};
+    probability::BasisPoints baseline{};
+    std::int64_t signed_modifier{};
 };
 inline bool valid(const ProtectivePolicy& p) noexcept {
-    return p.prepared&&p.binding&&p.condition;
+    return p.prepared&&p.binding&&p.condition&&p.baseline>=10&&p.baseline<probability::full;
 }
 struct ProtectiveInputs {unsigned hide{},binding{};bool ready{};};
 inline ProtectiveInputs plan(const hides::Store& s,unsigned tile,
         const ProtectivePolicy& p,std::uint64_t tick) noexcept {
     if(!valid(p)||!hides::valid(s,tick)||tile>=material_tools::slots||
        !s.tools.remaining[tile]||s.tools.used==UINT64_MAX||
-       s.protective_assemblies==UINT64_MAX||
+       s.protective_attempts==UINT64_MAX||s.protective_assemblies==UINT64_MAX||
        p.prepared>UINT64_MAX-s.protective_hide||
        p.binding>UINT64_MAX-s.protective_binding||
        p.binding>UINT64_MAX-s.bindings.consumed)return {};
@@ -61,15 +63,30 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
     const unsigned tile=unsigned(worker.y)*width+worker.x;
     const auto p=plan(inputs,tile,policy,w.tick);
     if(!p.ready)return false;
-    return complete(stock,w,council.store,worker,Kind::protective,policy.condition,eden,
+    const auto exposure=technology_effects::signed_exposure(true,
+        technology_effects::Die::d1000,policy.baseline,policy.signed_modifier);
+    if(!exposure.effective_faces||exposure.effective_faces>=probability::faces||
+       !production_trial::replay(stock.last_protective,w.seed))return false;
+    const production_trial::Record decision{w.tick,worker.id,council.store,
+        static_cast<std::uint16_t>(exposure.effective_faces),
+        static_cast<std::uint16_t>(production_trial::draw(w.seed,w.tick,worker.id,council.store))};
+    const bool success=production_trial::succeeded(decision);
+    // True means a paid attempt committed, not necessarily a finished item.
+    // Provisional controlled failure retains inputs but consumes paid time
+    // and tool use. No default scrap or historical yield is assumed.
+    return attempt(stock,w,council.store,worker,Kind::protective,policy.condition,eden,success,
         [&]() noexcept {
             if(!material_tools::use(inputs.tools,tile))return false;
-            debit(inputs.prepared,inputs.prepared_count,p.hide,policy.prepared);
-            debit(inputs.bindings.lots,inputs.bindings.count,p.binding,policy.binding);
-            ++inputs.protective_assemblies;
-            inputs.protective_hide+=policy.prepared;
-            inputs.protective_binding+=policy.binding;
-            inputs.bindings.consumed+=policy.binding;
+            ++inputs.protective_attempts;
+            if(success){
+                debit(inputs.prepared,inputs.prepared_count,p.hide,policy.prepared);
+                debit(inputs.bindings.lots,inputs.bindings.count,p.binding,policy.binding);
+                ++inputs.protective_assemblies;
+                inputs.protective_hide+=policy.prepared;
+                inputs.protective_binding+=policy.binding;
+                inputs.bindings.consumed+=policy.binding;
+            }
+            stock.last_protective=decision;
             return true;
         });
 }

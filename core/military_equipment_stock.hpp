@@ -8,6 +8,7 @@
 #include "land_movement.hpp"
 #include "project_labor.hpp"
 #include "career_role_registry.hpp"
+#include "production_trial.hpp"
 #include <array>
 #include <cstdint>
 
@@ -15,7 +16,7 @@ namespace genesis::military::equipment {
 // Finished stock, not knowledge, recruits or a second population.
 // Only the primitive and protective stock classes are admitted here;
 // mounts, vehicles and other assets require their actual specialist owners.
-inline constexpr unsigned version=2,capacity=unsigned(descendant_capacity);
+inline constexpr unsigned version=3,capacity=unsigned(descendant_capacity);
 static_assert(capacity<=UINT16_MAX);
 enum class Kind : std::uint8_t { primitive=1,protective=2 };
 struct Asset {
@@ -27,13 +28,15 @@ struct Stock {
     std::array<Asset,capacity> assets{};
     std::uint16_t count{};
     std::uint64_t produced{},retired{};
+    production_trial::Record last_protective{};
 };
-inline constexpr std::size_t wire_limit=18+capacity*(4*8+3*2+1);
+inline constexpr std::size_t wire_limit=18+28+capacity*(4*8+3*2+1);
 inline bool valid_kind(Kind k) noexcept {
     return k==Kind::primitive||k==Kind::protective;
 }
 inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexcept {
-    if(s.count>capacity||s.retired>s.produced||
+    if(!production_trial::valid(s.last_protective,tick,next_id)||
+       s.count>capacity||s.retired>s.produced||
        s.produced-s.retired!=s.count)return false;
     std::uint64_t prior=0,previous_tick=0;
     for(unsigned i=0;i<s.count;++i){
@@ -54,9 +57,9 @@ inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexc
 // any input. Actual authority, local knowledge and facility are still
 // required by the future production adapter; canonical admission is closed.
 template<class Commit>
-inline bool complete(Stock& s,World& w,std::uint64_t organization,
+inline bool attempt(Stock& s,World& w,std::uint64_t organization,
         Citizen& worker,Kind kind,unsigned initial_condition,
-        const founder_policy::Sanctuary* sanctuary,
+        const founder_policy::Sanctuary* sanctuary,bool finished,
         const Commit& consume_inputs) noexcept {
     static_assert(noexcept(consume_inputs()),"equipment producer must not throw");
     if(!valid(s,w.tick,w.next_citizen_id)||s.count==capacity||
@@ -84,12 +87,19 @@ inline bool complete(Stock& s,World& w,std::uint64_t organization,
     if(!career::registry::admit_paid_task(role,worker,w.tick,
         [&]() noexcept {
             if(!consume_inputs())return false;
-            s.assets[s.count++]=next;++s.produced;
+            if(finished){s.assets[s.count++]=next;++s.produced;}
             worker.action=Action::process_material;
             return true;
         }))return false;
     project_labor::used(w,worker.id);
     return true;
+}
+// Existing controlled completion uses the same paid-work owner.
+template<class Commit>
+inline bool complete(Stock& s,World& w,std::uint64_t organization,
+        Citizen& worker,Kind kind,unsigned initial_condition,
+        const founder_policy::Sanctuary* sanctuary,const Commit& inputs) noexcept {
+    return attempt(s,w,organization,worker,kind,initial_condition,sanctuary,true,inputs);
 }
 // Structural custody lookup does not imply military readiness or assignment.
 inline const Asset* find(const Stock& s,std::uint64_t id) noexcept {

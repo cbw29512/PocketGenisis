@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=21,rules=2;
+inline constexpr std::uint16_t version=22,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -46,6 +46,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,food_council::version);h=identity_mix(h,polity::version);
     h=identity_mix(h,military::mandate::version);h=identity_mix(h,military::mandate::domain);
     h=identity_mix(h,military::equipment::version);h=identity_mix(h,military::equipment::capacity);
+    h=identity_mix(h,production_trial::version);h=identity_mix(h,production_trial::domain);
     h=identity_mix(h,career_support::version);h=identity_mix(h,storage::goal::survey_interval);
     h=identity_mix(h,food_barter::version);
     h=identity_mix(h,food_barter::water_target);
@@ -98,7 +99,8 @@ template<class S> inline bool valid_fields(const World& w,const S& s,
     const auto& f=s.founding;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!military::equipment::valid(s.military_stock,w.tick,w.next_citizen_id)||
-       s.military_stock.produced)return false; // producer remains fail-closed
+       !production_trial::replay(s.military_stock.last_protective,w.seed)||
+       s.military_stock.produced||s.military_stock.last_protective.tick)return false; // producer remains fail-closed
     for(unsigned i=0;i<construction::store_count;++i)
         if(!military::mandate::replay(food_council::at(s.farms,i).military,w.seed))return false;
 #endif

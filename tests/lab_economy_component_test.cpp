@@ -258,38 +258,75 @@ static void check_council_jurisdiction(){
         auto& stock=prototype->military_stock;
         const unsigned tile=unsigned(worker.y)*width+worker.x;
         // Controlled abstract inventory, not historical cost or durability.
-        const eq::ProtectivePolicy fixture{2,2,10};
+        eq::ProtectivePolicy fixture{2,2,10,5000,0};
+        // Choose controlled test thresholds from an interior seeded face;
+        // these are not defaults or proposed balance coefficients.
+        auto roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);
+        while(!roll||roll==999){
+            ++pw.tick;roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);
+        }
+        fixture.baseline=static_cast<probability::BasisPoints>(10*(roll+1));
         inputs.produced=inputs.converted=inputs.water_used=inputs.stone_used=inputs.work_used=2;
         inputs.prepared[0]={static_cast<std::uint16_t>(tile),2};inputs.prepared_count=1;
         inputs.bindings.produced=2;inputs.bindings.count=1;
         inputs.bindings.lots[0]={static_cast<std::uint16_t>(tile),2};
         inputs.tools.crafted=1;
         inputs.tools.remaining[tile]=construction::tools::durability;
-        project_labor::Scope scope;
-        work_accident::Capture exposure;
         auto produce=[&](unsigned office,const eq::ProtectivePolicy& policy) noexcept {
             return eq::protective_prototype(stock,inputs,pw,prototype->knowledge,
                 prototype->sites,prototype->farms,prototype->residences,worker,office,&eden,policy);
         };
-        check(hides::valid(inputs,pw.tick)&&!produce(1,fixture)&&!stock.produced,
-              "absent retained knowledge refuses production");
+        {
+            project_labor::Scope scope;
+            work_accident::Capture exposure;
+            check(hides::valid(inputs,pw.tick)&&!produce(1,fixture)&&!stock.produced,
+                  "absent retained knowledge refuses production");
+        }
         for(auto tech:{discovery::stone_tools,discovery::hide_processing,
                        discovery::cordage,discovery::sewing}){
             auto* record=discovery::reserve_annual(prototype->knowledge,0,tech);
             check(record!=nullptr,"controlled prerequisite record");
             record->level=record->historical_max=1;
         }
-        check(!produce(0,fixture)&&!produce(1,{3,2,10})&&
-              !stock.produced&&!worker.career_time.last_tick&&inputs.prepared[0].units==2,
-              "wrong jurisdiction or insufficient material cannot spend labor or stock");
-        check(produce(1,fixture)&&stock.count==1&&stock.produced==1&&
-              stock.assets[0].organization==7&&inputs.protective_assemblies==1&&
-              inputs.protective_hide==2&&inputs.protective_binding==2&&
-              !inputs.prepared_count&&!inputs.bindings.count&&!inputs.garments_made&&
-              hides::valid(inputs,pw.tick)&&worker.career_time.last_tick==pw.tick&&
-              exposure.pending().work.size()==1,
-              "one authorized controlled assembly conserves actual material and paid labor");
-        check(!produce(1,fixture)&&stock.count==1,"no duplicated equipment");
+        {
+            project_labor::Scope scope;
+            work_accident::Capture exposure;
+            check(!produce(0,fixture)&&!produce(1,{3,2,10,5000,0})&&
+                  !stock.produced&&!worker.career_time.last_tick&&inputs.prepared[0].units==2,
+                  "wrong jurisdiction or insufficient material cannot spend labor or stock");
+            auto failure=fixture;
+            failure.baseline=static_cast<probability::BasisPoints>(10*roll);
+            check(produce(1,failure)&&!stock.count&&!stock.produced&&
+                  inputs.protective_attempts==1&&!inputs.protective_assemblies&&
+                  inputs.prepared[0].units==2&&inputs.bindings.lots[0].units==2&&
+                  inputs.tools.used==1&&hides::valid(inputs,pw.tick)&&
+                  !production_trial::succeeded(stock.last_protective)&&
+                  production_trial::replay(stock.last_protective,pw.seed)&&
+                  worker.career_time.last_tick==pw.tick&&exposure.pending().work.size()==1,
+                  "failed statistical attempt charges time and tool wear without minting inventory");
+            worker.action=Action::idle;
+            check(!produce(1,fixture)&&inputs.protective_attempts==1,
+                  "failed attempt cannot be rerolled in same tick");
+        }
+        do{++pw.tick;roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);}while(roll==999);
+        fixture.baseline=static_cast<probability::BasisPoints>(10*(roll+1));
+        {
+            project_labor::Scope scope;
+            work_accident::Capture exposure;
+            check(produce(1,fixture)&&stock.count==1&&stock.produced==1&&
+                  stock.assets[0].organization==7&&inputs.protective_assemblies==1&&
+                  inputs.protective_attempts==2&&inputs.tools.used==2&&
+                  inputs.protective_hide==2&&inputs.protective_binding==2&&
+                  !inputs.prepared_count&&!inputs.bindings.count&&!inputs.garments_made&&
+                  hides::valid(inputs,pw.tick)&&worker.career_time.last_tick==pw.tick&&
+                  production_trial::succeeded(stock.last_protective)&&
+                  production_trial::replay(stock.last_protective,pw.seed)&&
+                  exposure.pending().work.size()==1,
+                  "one authorized controlled assembly conserves actual material and paid labor");
+            check(!produce(1,fixture)&&stock.count==1,"no duplicated equipment");
+            auto forged=stock.last_protective;forged.roll=(forged.roll+1)%1000;
+            check(!production_trial::replay(forged,pw.seed),"forged manufacturing roll rejected");
+        }
     }
     const auto retained_first=farms.council;
     auto& first_leader=w.descendants[0];

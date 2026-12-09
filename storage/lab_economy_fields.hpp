@@ -133,6 +133,9 @@ template<class IO,class S> inline void fields(IO& io,S& s){
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     auto& stock=s.military_stock;
     io.field(stock.count);io.field(stock.produced);io.field(stock.retired);
+    auto& trial=stock.last_protective;
+    io.field(trial.tick);io.field(trial.actor);io.field(trial.organization);
+    io.field(trial.winning_faces);io.field(trial.roll);
     if(stock.count>military::equipment::capacity)
         throw std::runtime_error("invalid military equipment stock count");
     for(unsigned i=0;i<stock.count;++i){

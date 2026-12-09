@@ -151,3 +151,14 @@ Civilian and protective material consumption are separately conserved and
 serialized; no default cost or condition was selected. The actual protective
 discovery capability, canonical production admission, independent material
 evidence and runtime scheduling remain open. Exact-head qualification pending.
+
+D05 Batch A statistical extension: controlled protective assembly uses the
+existing signed D1000 exposure calculation and a deterministic actor/tick/
+organization manufacturing stream. Failed paid attempts wear the shared
+implement and do not produce assets; the controlled failure retains materials
+pending an explicit scrap policy. Successful and failed attempts are separately
+counted, the last decision is serialized and replayable, and same-tick
+rerolls are refused by the shared labor owner. No production baseline,
+modifier coefficients, scrap rate or runtime activation was selected.
+Actual discovery admission, scheduler and independent longitudinal evidence
+remain open. Exact-head qualification pending.
