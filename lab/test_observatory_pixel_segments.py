@@ -101,6 +101,32 @@ class SegmentedPixelTest(unittest.TestCase):
                 self.assertEqual([r["matched_as"] for r in result["records"]],
                                  [[role] for role in roles])
 
+    def test_unified_transaction_roles(self):
+        fixtures = {
+            "food-withdrawals": ("recipient_id", "provider_id"),
+            "career-support": ("pixel_id", "storekeeper_id"),
+            "pollution": ("actor_id", "provider_id"),
+        }
+        for table, roles in fixtures.items():
+            with self.subTest(table=table):
+                self.write(self.first / f"seed-1.{table}.csv", ("tick", *roles),
+                           [(80, 3, 4), (81, 4, 3), (82, 4, 0)])
+                self.write(self.second / f"seed-1.{table}.csv", ("tick", *roles), [])
+                result = query(self.root, 200, 3, table)
+                self.assertEqual(result["coverage"], "recorded")
+                self.assertEqual([r["matched_as"] for r in result["records"]],
+                                 [[role] for role in roles])
+
+    def test_unified_missing_required_receipt_is_rejected(self):
+        for table, roles in (("food-withdrawals", ("recipient_id", "provider_id")),
+                             ("career-support", ("pixel_id", "storekeeper_id")),
+                             ("pollution", ("actor_id", "provider_id"))):
+            with self.subTest(table=table):
+                self.hazard_profile("food_stock_evidence_version", "2")
+                self.write(self.first / f"seed-1.{table}.csv", ("tick", *roles), [])
+                with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+                    query(self.root, 200, 3, table)
+
     def test_invalid_history(self):
         with self.assertRaises(LookupError):
             query(self.root, 200, 99)
