@@ -667,6 +667,57 @@ static void check_disease_magnitude(){
           c.diseases[0].illness==disease_rules[0].duration-2,
           "second pulse retains exact same severity");
 }
+static void check_negotiated_water_custody(){
+    namespace lc=local_conflict;
+    auto w=std::make_unique<World>();initialize(*w,42);
+    auto waste=std::make_unique<pollution::Ledger>();
+    constexpr auto tick=20*ticks_per_year;
+    w->tick=tick-1;w->descendant_count=2;w->next_citizen_id=5;
+    for(unsigned i=0;i<2;++i){
+        auto& c=w->descendants[i];c.id=3+i;c.birth_tick=1;c.health=100;
+        c.x=10;c.y=10;c.thirst=25+i;c.personality.fill(50);
+    }
+    constexpr auto tile=10*width+10;
+    w->tiles[tile].water=1;waste->burden[tile]=7;
+    const lc::PhysicalPolicy rules{{500,{30,30,30}},500,100};
+    const std::array<bool,lc::count> negotiate{{false,true,false}};
+    auto phase=std::make_unique<lc::Phase>();
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};++w->tick;
+        bool found=false;
+        for(unsigned seed=1;seed<10000&&!found;++seed){
+            w->seed=seed;
+            check(lc::discover_pairs(*w,phase->pairs,nullptr,[&](auto p) noexcept {
+                lc::EncounterReceipt row{};
+                if(!lc::plan_encounter(*w,p,rules,negotiate,negotiate,nullptr,row))return false;
+                found=row.peace.water_recipient==4;
+                return true;
+            }),"seeded water negotiation");
+        }
+        check(found,"actual mutual water agreement");
+        bool fatalities=false;
+        check(lc::execute_phase(*w,*phase,rules,nullptr,
+              [&](const World&,lc::Pair,std::uint64_t) noexcept{return negotiate;},
+              [](const auto*,std::size_t) noexcept{return true;},fatalities)&&!fatalities,
+              "late water transfer uses existing custody");
+        auto& recipient=w->descendants[1];
+        check(w->tiles[tile].water==0&&recipient.carried.water==1&&
+              recipient.carried.water_source_plus_one==tile+1&&recipient.carried.water_source_burden==7&&
+              recipient.thirst==26&&!recipient.pending_water.tick&&
+              w->supplies.gathered_water==1&&!w->supplies.consumed_water&&portable::valid_ledger(*w),
+              "one actual debit, provenance preserved, no late drink");
+    }
+    auto& recipient=w->descendants[1];recipient.action=Action::idle;
+    {
+        pollution_exposure::Scope next{*w,*waste,nullptr};
+        check(portable::take(*w,recipient,recipient,true),"normal survival consumes negotiated portion");
+        satisfy_need(recipient,true);++w->tick;
+        check(!recipient.carried.water&&recipient.pending_water.tick==w->tick&&
+              recipient.pending_water.burden==7&&recipient.thirst==14&&
+              w->supplies.consumed_water==1&&portable::valid_ledger(*w),
+              "next ordinary tick owns contaminated drink and need relief");
+    }
+}
 static void check_conditional_conflict_magnitude(){
     namespace lc=local_conflict;
     auto w=std::make_unique<World>();initialize(*w,42);
@@ -1124,6 +1175,7 @@ int main(){
         check_asteroid_environment();
         check_annual_disease_owner();
         check_disease_magnitude();
+        check_negotiated_water_custody();
         check_conditional_conflict_magnitude();
         check_conditional_predator_magnitude();
         check_conditional_accident_magnitude();
