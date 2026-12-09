@@ -219,3 +219,15 @@ actual location and inaccessible stock retires. Controlled death and
 review fixtures and versioned biology fields added. No baseline odds
 or review cadence selected; canonical military activation remains closed.
 Exact-head qualification pending.
+
+D05 lifecycle batch: a bounded, explicitly configured D100 individual
+departure review records both remaining and desertion. It works without
+a supply or mandate prerequisite (shortage or authority loss may influence
+the configured chance); it uses the shared action claim, preserves service
+history and releases actual equipment at the departure location under a
+controlled abandonment policy. No guaranteed or automatic desertion.
+Current mandate revocation continues to stop duty and new issue through
+their existing authority gates. Biology codec and fixtures updated;
+corrected the death-fixture archive namespace reported by CI.
+Automatic departure cadence, equipment salvage policy and real command
+appointment/war scheduling remain open. Exact-head qualification pending.

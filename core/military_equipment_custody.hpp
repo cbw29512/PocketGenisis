@@ -109,12 +109,19 @@ inline bool reconcile_deaths(Stock& stock,const World& w,
 // Demobilization stages the service mutation before returning every
 // physical asset. No time or rations are refunded; normal civilian
 // eligibility remains governed by the existing shared labor clock.
+inline bool finish_service(Stock& stock,World& w,Citizen& holder,
+        const service::Book& next,const founder_policy::Sanctuary* eden) noexcept {
+    auto staged=holder;staged.military_service=next;
+    if((next.status!=service::Status::demobilized&&next.status!=service::Status::deserted)||
+       next.ended!=w.tick||!valid_military_service(staged,w.tick)||
+       !return_all(stock,w,holder,eden))return false;
+    holder.military_service=next;
+    return true;
+}
 inline bool demobilize(Stock& stock,World& w,Citizen& holder,
         const founder_policy::Sanctuary* eden) noexcept {
-    auto staged=holder;
-    if(!service::end(staged.military_service,w.tick,service::Status::demobilized)||
-       !valid_military_service(staged,w.tick)||!return_all(stock,w,holder,eden))return false;
-    holder.military_service=staged.military_service;
-    return true;
+    auto next=holder.military_service;
+    return service::end(next,w.tick,service::Status::demobilized)&&
+        finish_service(stock,w,holder,next,eden);
 }
 }

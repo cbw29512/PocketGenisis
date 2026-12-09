@@ -6,7 +6,8 @@
 namespace genesis::military::service {
 // Stable grades belong to regulated service, not civilian work, skills or
 // technology levels. Command grades require separately authorized appointments.
-inline constexpr unsigned version=4,grade_count=10;
+inline constexpr unsigned version=5,grade_count=10;
+inline constexpr std::uint64_t exit_domain=UINT64_C(0x4d494c4558495431);
 inline constexpr std::uint64_t review_domain=UINT64_C(0x4d494c5245565731);
 inline constexpr std::uint64_t consent_domain=UINT64_C(0x4d494c434f4e5331);
 // Stable zero-based IDs align with a ten-entry catalog, not a promotion roll.
@@ -28,6 +29,8 @@ struct Book {
     std::uint16_t offer_faces{},offer_roll{};
     std::uint64_t last_training{},review_tick{},review_term{},review_organization{};
     std::uint8_t review_grade{},review_faces{},review_roll{};
+    std::uint64_t exit_checked{},exit_organization{},exit_enlisted{};
+    std::uint8_t exit_faces{},exit_roll{};
 };
 inline unsigned consent_draw(std::uint64_t seed,std::uint64_t id,
         std::uint64_t organization,std::uint64_t term) noexcept {
@@ -48,6 +51,16 @@ inline bool review_replay(const Book& b,std::uint64_t seed,std::uint64_t id) noe
     return !b.review_tick||b.review_roll==review_draw(seed,id,b.review_organization,
                                                        b.review_term,b.review_tick);
 }
+inline unsigned exit_draw(std::uint64_t seed,std::uint64_t id,
+        std::uint64_t organization,std::uint64_t enlisted,std::uint64_t tick) noexcept {
+    Rng root{seed^exit_domain};Rng actor{root.next()^id};
+    Rng local{actor.next()^organization};Rng term{local.next()^enlisted};
+    Rng rng{term.next()^tick};std::uint32_t roll{};rng.bounded(100,roll);return roll;
+}
+inline bool exit_replay(const Book& b,std::uint64_t seed,std::uint64_t id) noexcept {
+    return !b.exit_checked||b.exit_roll==exit_draw(seed,id,b.exit_organization,
+                                                  b.exit_enlisted,b.exit_checked);
+}
 inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
                   std::uint64_t observed) noexcept {
     if(!b.offered){
@@ -63,6 +76,17 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
        !b.review_grade||b.review_grade>2||!b.review_faces||b.review_faces>=100||b.review_roll>=100||
        (probability::succeeds_on<100>(b.review_roll,b.review_faces)?
         unsigned(b.grade)<b.review_grade:unsigned(b.grade)+1<b.review_grade))return false;
+    if(!b.exit_checked){
+        if(b.exit_organization||b.exit_enlisted||b.exit_faces||b.exit_roll)return false;
+    }else if(id<3||!b.first_enlisted||!b.exit_organization||
+        b.exit_enlisted<b.first_enlisted||b.exit_enlisted>b.enlisted||
+        b.exit_organization>b.exit_enlisted||b.exit_checked<b.exit_enlisted||
+        b.exit_checked>observed||!b.exit_faces||b.exit_faces>=100||b.exit_roll>=100||
+        (b.exit_enlisted==b.enlisted&&
+         (b.exit_organization!=b.organization||
+          (b.ended&&b.exit_checked>b.ended)||
+          (probability::succeeds_on<100>(b.exit_roll,b.exit_faces)&&
+           (b.status!=Status::deserted||b.ended!=b.exit_checked)))))return false;
     if(bool(b.training)!=bool(b.last_training)||b.last_training>b.last_action||
        (b.last_training&&b.last_training<b.first_enlisted))return false;
     if(unsigned(b.grade)>=grade_count||
@@ -89,7 +113,7 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
 // authority, equipment and labor owners can verify nonempty service.
 // Shared live, genealogy and archive validators all use this gate.
 inline bool runtime_admitted(const Book& b) noexcept {
-    return b.status==Status::never&&!b.offered&&!b.review_tick;
+    return b.status==Status::never&&!b.offered&&!b.review_tick&&!b.exit_checked;
 }
 // The caller must reserve real organization membership, equipment, labor
 // and rations through their authoritative owners before publishing admission.

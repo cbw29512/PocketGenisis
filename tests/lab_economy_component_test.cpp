@@ -9,6 +9,7 @@
 #include "../core/military_equipment_custody.hpp"
 #include "../core/military_service_runtime.hpp"
 #include "../core/military_merit_review.hpp"
+#include "../core/military_exit_review.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -531,13 +532,48 @@ static void check_council_jurisdiction(){
                     // while retaining the original wear-out fixture.
                     auto dead=std::make_unique<integrated::State>(*prototype);
                     auto& dw=dead->world;auto& casualty=dw.descendants[4];
-                    mortality::archive_death(dw,casualty,DeathCause::accident);
+                    archive_death(dw,casualty,DeathCause::accident);
                     --dw.descendant_count;
                     check(eq::reconcile_deaths(dead->military_stock,dw,&eden)&&
                           dead->military_stock.count==1&&!dead->military_stock.assets[0].holder&&
                           dead->military_stock.assets[0].tile==tile&&
                           eq::valid_custody(dead->military_stock,dw),
                           "shared archive death releases conserved equipment at actual position");
+                    // Exercise a bounded voluntary departure without
+                    // altering the original service and wear fixture.
+                    auto leaving=std::make_unique<integrated::State>(*prototype);
+                    auto& lw=leaving->world;auto& lp=lw.descendants[4];
+                    auto& ls=leaving->military_stock;
+                    unsigned exit_roll{};
+                    do{++lw.tick;exit_roll=military::service::exit_draw(
+                        lw.seed,lp.id,lp.military_service.organization,
+                        lp.military_service.enlisted,lw.tick);}while(!exit_roll||exit_roll==99);
+                    lp.action=Action::idle;
+                    rt::ExitPolicy stay{1,static_cast<probability::BasisPoints>(100*exit_roll),0};
+                    {
+                        project_labor::Scope departure;
+                        check(rt::consider_exit(ls,lw,lp,stay,&eden)==rt::Departure::remained&&
+                              lp.military_service.status==military::service::Status::active&&
+                              ls.assets[0].holder==lp.id&&
+                              rt::consider_exit(ls,lw,lp,stay,&eden)==rt::Departure::ineligible,
+                              "failed departure review persists without free retry or loss");
+                    }
+                    do{++lw.tick;exit_roll=military::service::exit_draw(
+                        lw.seed,lp.id,lp.military_service.organization,
+                        lp.military_service.enlisted,lw.tick);}while(exit_roll==99);
+                    rt::ExitPolicy leave{1,static_cast<probability::BasisPoints>(100*(exit_roll+1)),0};
+                    {
+                        project_labor::Scope departure;
+                        check(rt::consider_exit(ls,lw,lp,leave,&eden)==rt::Departure::deserted&&
+                              lp.military_service.status==military::service::Status::deserted&&
+                              lp.military_service.training==1&&
+                              !ls.assets[0].holder&&ls.assets[0].tile==tile&&
+                              eq::valid_custody(ls,lw)&&
+                              !civilian_work_available(lp,lw.tick)&&
+                              civilian_work_available(lp,lw.tick+1)&&
+                              military::service::exit_replay(lp.military_service,lw.seed,lp.id),
+                              "actual desertion retains rank and releases local asset and future labor");
+                    }
                 }
             }
             check(!stock.count&&stock.retired==1&&stock.produced==1,

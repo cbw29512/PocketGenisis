@@ -331,7 +331,9 @@ inline bool valid_military_service(const Citizen& c,std::uint64_t observed) noex
 }
 inline bool civilian_work_available(const Citizen& c,std::uint64_t tick) noexcept {
     return c.military_service.status!=military::service::Status::active&&
-        (!c.military_service.last_action||c.military_service.last_action<tick);
+        (!c.military_service.last_action||c.military_service.last_action<tick)&&
+        (!c.military_service.offered||c.military_service.offered<tick)&&
+        (!c.military_service.exit_checked||c.military_service.exit_checked<tick);
 }
 #endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
