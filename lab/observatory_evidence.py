@@ -9,6 +9,25 @@ HAZARD_CAUSES = {7: "wildlife_deaths", 8: "accident_deaths", 9: "violence_deaths
                  10: "warfare_deaths", 11: "disaster_deaths"}
 
 
+# Saved-policy versions emitted by the host runner, not tuning choices.
+# Keep the retirement of old reader layouts separate from death cause IDs.
+HAZARD_POLICIES = (
+    (7, "wildlife", "predator_runtime_version", ("1",)),
+    (8, "accident", "work_accident_version", ("1", "2", "3")),
+    (9, "violence", "conflict_runtime_version", ("1", "3")),
+)
+CONFLICT_OBSERVATION = {"1": "1", "3": "2"}
+
+
+def active_hazard_causes(info):
+    active = {}
+    for code, label, flag, versions in HAZARD_POLICIES:
+        if flag in info:
+            if info[flag] not in versions:
+                raise ValueError(f"Unsupported hazard policy version: {flag}")
+            active[code] = label
+    return active
+
 def uint(value, field, maximum=MAX_SAFE):
     if not isinstance(value, str) or not value.isascii() or not value.isdecimal():
         raise ValueError(f"Invalid integer: {field}")

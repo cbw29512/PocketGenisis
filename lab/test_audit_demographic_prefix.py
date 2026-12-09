@@ -3,6 +3,7 @@ import csv
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from audit_demographic_prefix import run
 from disease_segment_statistics import summarize
@@ -81,6 +82,29 @@ class DemographicPrefixTest(unittest.TestCase):
                 self.meta(self.root / 'run.meta', dict(self.info, **{key: 999}))
                 with self.assertRaisesRegex(ValueError, 'Unsupported hazard policy version'):
                     run(self.root, 2000)
+
+    def test_current_combined_hazard_metadata_routes_to_independent_audits(self):
+        self.meta(self.root / "run.meta", dict(
+            self.info, predator_runtime_version=1, work_accident_version=3,
+            conflict_runtime_version=3, conflict_observation_version=2,
+            combined_hazard_version=1, combined_conflict_version=1))
+        for i, cause in ((3, 9), (4, 8)):
+            row = self.people[i]
+            self.people[i] = (*row[:4], cause, *row[5:])
+        self.write_people()
+        self.write("years", ("tick", "living", "births", "created", "deaths",
+                             *DEATH_CAUSES.values(), "wildlife_deaths", "accident_deaths",
+                             "violence_deaths", "warfare_deaths", "disaster_deaths"),
+                   [(2000, 3, 3, 1, 3, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0)])
+        # This fixture exercises reader routing; dedicated audits validate the raw receipts.
+        with (patch("audit_predator_prefix.audit", return_value={}) as wildlife,
+              patch("audit_work_accidents.audit", return_value={}) as accident,
+              patch("audit_conflict_prefix.audit", return_value={}) as conflict):
+            out = run(self.root, 2000)
+            for delegate in (wildlife, accident, conflict):
+                delegate.assert_called_once()
+        self.assertEqual((out["accident_deaths"], out["violence_deaths"]), (1, 1))
+        self.assertNotIn("disaster_deaths", out["postnatal_death_shares_percent"])
 
     def test_missing_and_duplicate(self):
         self.people.append((2000, "death", 4, 10, 2, 0, 0))

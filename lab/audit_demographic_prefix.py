@@ -7,7 +7,8 @@ from pathlib import Path
 
 from disease_segment_statistics import summarize
 from age_exposure import summarize_age_exposure
-from observatory_evidence import DEATH_CAUSES, final_row, rows, uint, pixel_id
+from observatory_evidence import (CONFLICT_OBSERVATION, DEATH_CAUSES, active_hazard_causes,
+                                  final_row, rows, uint, pixel_id)
 from observatory_segment_prefix import committed_prefix
 from report_demographics import survival
 
@@ -63,13 +64,9 @@ def run(root, through):
     if not year:
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
-    for key in ('predator_runtime_version', 'work_accident_version', 'conflict_runtime_version'):
-        if key in info and info[key] not in (('1', '2') if key == 'work_accident_version' else ('1',)):
-            raise ValueError(f'Unsupported hazard policy version: {key}')
-    predator = info.get('predator_runtime_version') == '1'
+    active = active_hazard_causes(info)
+    predator, accident, conflict = (code in active for code in (7, 8, 9))
     cause_names = dict(DEATH_CAUSES)
-    accident = info.get('work_accident_version') in ('1', '2')
-    conflict = info.get('conflict_runtime_version') == '1'
     combined = info.get('combined_hazard_version') == '1'
     triple = info.get('combined_conflict_version') == '1'
     if (('combined_hazard_version' in info and not combined) or
@@ -136,7 +133,7 @@ def run(root, through):
         from audit_work_accidents import audit
         wildlife["work_accident_evidence"] = audit(info, segments, prefix, people)
     if conflict:
-        if info.get('conflict_observation_version') != '1':
+        if info.get('conflict_observation_version') != CONFLICT_OBSERVATION[info['conflict_runtime_version']]:
             raise ValueError('Missing or unsupported conflict observation policy')
         inactive = ("warfare_deaths", "disaster_deaths")
         if not predator:
