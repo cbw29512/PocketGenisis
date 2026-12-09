@@ -194,3 +194,16 @@ and cross-owner validation updated. Death salvage, statistical enlistment,
 primitive production qualification, wear and scheduling remain open.
 No nonempty canonical service/stock is enabled. Exact-head qualification
 pending.
+
+D05 Batch B/C: controlled statistical enlistment now uses the existing
+resident assessment, government mandate, real local finished primitive
+asset and actual unexpired ration holdings. Consent/refusal is a seeded
+D1000 decision stored in the Pixel service book; successful admission
+atomically assigns the existing asset and excludes civilian labor. The
+shared duty action now consumes real assigned equipment condition and
+retires exhausted assets while preserving ordinary ration custody.
+Biological and economy codecs versioned; controlled admission/refusal,
+same-term retry, duty and exhausted-equipment fixtures added.
+No default odds or wear rates; primitive manufacturing, independent
+longitudinal consent evidence, death salvage and canonical scheduling
+remain open. Exact-head qualification pending.

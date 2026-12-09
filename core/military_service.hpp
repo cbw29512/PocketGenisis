@@ -1,10 +1,13 @@
 #pragma once
 #include <cstdint>
+#include "rng.hpp"
+#include "probability.hpp"
 
 namespace genesis::military::service {
 // Stable grades belong to regulated service, not civilian work, skills or
 // technology levels. Command grades require separately authorized appointments.
-inline constexpr unsigned version=2,grade_count=10;
+inline constexpr unsigned version=3,grade_count=10;
+inline constexpr std::uint64_t consent_domain=UINT64_C(0x4d494c434f4e5331);
 // Stable zero-based IDs align with a ten-entry catalog, not a promotion roll.
 enum class Grade : std::uint8_t {
     recruit=0,warrior=1,veteran=2,band_leader=3,war_leader=4,
@@ -20,9 +23,26 @@ struct Book {
     std::uint16_t prior_occupation{};
     Grade grade{};
     Status status{};
+    std::uint64_t offered{},offer_organization{},offer_term{};
+    std::uint16_t offer_faces{},offer_roll{};
 };
+inline unsigned consent_draw(std::uint64_t seed,std::uint64_t id,
+        std::uint64_t organization,std::uint64_t term) noexcept {
+    Rng root{seed^consent_domain};Rng actor{root.next()^id};
+    Rng local{actor.next()^organization};Rng rng{local.next()^term};
+    std::uint32_t roll{};rng.bounded(probability::faces,roll);return roll;
+}
+inline bool consent_replay(const Book& b,std::uint64_t seed,std::uint64_t id) noexcept {
+    return !b.offered||b.offer_roll==consent_draw(seed,id,b.offer_organization,b.offer_term);
+}
 inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
                   std::uint64_t observed) noexcept {
+    if(!b.offered){
+        if(b.offer_organization||b.offer_term||b.offer_faces||b.offer_roll)return false;
+    }else if(id<3||b.offered<arrival||b.offered>observed||
+        !b.offer_organization||b.offer_term<b.offer_organization||b.offer_term>b.offered||
+        !b.offer_faces||b.offer_faces>=probability::faces||b.offer_roll>=probability::faces)
+        return false;
     if(unsigned(b.grade)>=grade_count||
        unsigned(b.status)>unsigned(Status::deceased))return false;
     if(b.status==Status::never)return !b.organization&&!b.first_enlisted&&!b.enlisted&&
@@ -47,7 +67,7 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
 // authority, equipment and labor owners can verify nonempty service.
 // Shared live, genealogy and archive validators all use this gate.
 inline bool runtime_admitted(const Book& b) noexcept {
-    return b.status==Status::never;
+    return b.status==Status::never&&!b.offered;
 }
 // The caller must reserve real organization membership, equipment, labor
 // and rations through their authoritative owners before publishing admission.

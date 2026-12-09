@@ -16,7 +16,7 @@ namespace genesis::military::equipment {
 // Finished stock, not knowledge, recruits or a second population.
 // Only the primitive and protective stock classes are admitted here;
 // mounts, vehicles and other assets require their actual specialist owners.
-inline constexpr unsigned version=6,capacity=unsigned(descendant_capacity);
+inline constexpr unsigned version=7,capacity=unsigned(descendant_capacity);
 static_assert(capacity<=UINT16_MAX);
 enum class Kind : std::uint8_t { primitive=1,protective=2 };
 struct Asset {
@@ -28,11 +28,11 @@ struct Asset {
 struct Stock {
     std::array<Asset,capacity> assets{};
     std::uint16_t count{};
-    std::uint64_t produced{},retired{};
+    std::uint64_t produced{},retired{},retired_protective{};
     production_trial::Record last_protective{};
     production_trial::Totals protective_trials{};
 };
-inline constexpr std::size_t wire_limit=18+29+104+capacity*(6*8+3*2+1);
+inline constexpr std::size_t wire_limit=26+29+104+capacity*(6*8+3*2+1);
 inline bool valid_kind(Kind k) noexcept {
     return k==Kind::primitive||k==Kind::protective;
 }
@@ -46,7 +46,7 @@ inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexc
        (production_trial::succeeded(s.last_protective)&&!s.protective_trials.successes)||
        (s.last_protective.tick&&!production_trial::succeeded(s.last_protective)&&
         s.protective_trials.successes==s.protective_trials.attempts)||
-       s.count>capacity||s.retired>s.produced||
+       s.count>capacity||s.retired>s.produced||s.retired_protective>s.retired||
        s.produced-s.retired!=s.count)return false;
     std::uint64_t prior=0,previous_tick=0;
     for(unsigned i=0;i<s.count;++i){
@@ -72,7 +72,7 @@ inline bool reconciles_protective(const Stock& s,const Materials& m) noexcept {
         s.protective_trials.attempts==m.protective_attempts&&
         s.protective_trials.successes==m.protective_assemblies&&
         s.protective_trials.successes==s.produced&&
-        s.retired==0; // retirement/other production owners not admitted yet
+        s.retired_protective==s.retired; // other production owners not admitted yet
 }
 // Stage the finished record and the shared paid-work credit before
 // invoking the material owner. The callback owns only the atomic input

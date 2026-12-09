@@ -133,6 +133,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     auto& stock=s.military_stock;
     io.field(stock.count);io.field(stock.produced);io.field(stock.retired);
+    io.field(stock.retired_protective);
     auto& trial=stock.last_protective;
     io.field(trial.tick);io.field(trial.actor);io.field(trial.organization);
     io.field(trial.winning_faces);io.field(trial.roll);io.field(trial.loss_roll);

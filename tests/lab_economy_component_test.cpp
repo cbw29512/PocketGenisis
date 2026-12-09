@@ -7,6 +7,7 @@
 #include "../core/military_authority.hpp"
 #include "../core/military_protective_prototype.hpp"
 #include "../core/military_equipment_custody.hpp"
+#include "../core/military_service_runtime.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -438,6 +439,88 @@ static void check_council_jurisdiction(){
               "all ten failure faces conserve recovered and discarded inputs");
         auto forged=stock.last_protective;forged.loss_roll=face==10?1:face+1;
         check(!production_trial::replay(forged,pw.seed),"wrong D10 face refused");
+    }
+    // Admission uses the existing actual ration owner and a controlled
+    // finished primitive asset. Primitive production is still closed.
+    {
+        namespace eq=military::equipment;
+        namespace rt=military::runtime;
+        auto prototype=std::make_unique<integrated::State>(*state);
+        auto& pw=prototype->world;auto& person=pw.descendants[4];
+        auto& stock=prototype->military_stock;
+        const auto tile=unsigned(person.y)*width+person.x;
+        pw.tiles[tile].surface=Surface::land;pw.tiles[tile].water_body_id=0;
+        pw.tiles[tile].food=40;pw.tiles[tile].water=40;
+        person.hunger=6;person.thirst=0;
+        stock.count=1;stock.produced=1;
+        stock.assets[0]={1,7,3,pw.tick,static_cast<std::uint16_t>(tile),2,2,eq::Kind::primitive};
+        auto policy=rt::ConsentPolicy{{1,1,1},5000,0};
+        const auto roll=military::service::consent_draw(pw.seed,person.id,7,second.since);
+        auto offer=[&]() noexcept {
+            return rt::offer(stock,pw,prototype->knowledge,prototype->sites,
+                prototype->farms,prototype->residences,person,1,1,policy,&eden);
+        };
+        {
+            project_labor::Scope scope;
+            check(offer()==rt::Admission::ineligible&&!person.military_service.offered,
+                  "no consent draw without actual ration readiness");
+        }
+        auto pollution=std::make_unique<genesis::pollution::Ledger>();
+        {
+            pollution_exposure::Scope scope{pw,*pollution,nullptr};
+            check(portable::gather(pw,person),"real recruitment water ration");
+        }
+        ++pw.tick;person.action=Action::idle;
+        {
+            pollution_exposure::Scope scope{pw,*pollution,nullptr};
+            check(portable::gather(pw,person),"real recruitment food ration");
+        }
+        ++pw.tick;person.action=Action::idle;
+        if(roll>0){
+            auto refused=std::make_unique<integrated::State>(*prototype);
+            auto& candidate=refused->world.descendants[4];
+            auto reject=policy;reject.baseline=static_cast<probability::BasisPoints>(roll*10);
+            project_labor::Scope scope;
+            check(rt::offer(refused->military_stock,refused->world,refused->knowledge,
+                  refused->sites,refused->farms,refused->residences,candidate,1,1,reject,&eden)
+                  ==rt::Admission::refused&&!refused->military_stock.assets[0].holder&&
+                  candidate.military_service.status==military::service::Status::never&&
+                  candidate.military_service.offered==refused->world.tick,
+                  "refusal persists without creating soldier or equipment assignment");
+            ++refused->world.tick;
+            project_labor::Scope later;
+            check(rt::offer(refused->military_stock,refused->world,refused->knowledge,
+                  refused->sites,refused->farms,refused->residences,candidate,1,1,policy,&eden)
+                  ==rt::Admission::ineligible,"same-term refusal cannot reroll");
+        }
+        if(roll<999){
+            policy.baseline=static_cast<probability::BasisPoints>((roll+1)*10);
+            {
+                project_labor::Scope scope;
+                check(offer()==rt::Admission::enlisted&&stock.assets[0].holder==person.id&&
+                      eq::valid_custody(stock,pw)&&!civilian_work_available(person,pw.tick)&&
+                      military::service::consent_replay(person.military_service,pw.seed,person.id),
+                      "actual consent atomically assigns existing equipment and service");
+                check(!rt::duty(stock,pw,prototype->knowledge,prototype->sites,
+                      prototype->farms,prototype->residences,person,1,1,true,1,&eden),
+                      "enlistment cannot also consume duty in same action");
+            }
+            for(unsigned i=0;i<2;++i){
+                ++pw.tick;person.action=Action::idle;project_labor::Scope scope;
+                check(rt::duty(stock,pw,prototype->knowledge,prototype->sites,
+                      prototype->farms,prototype->residences,person,1,1,true,1,&eden),
+                      "actual trained service wears existing equipment");
+                check(person.military_service.training==i+1&&portable::valid_ledger(pw)&&
+                      person.carried.food==1&&person.carried.water==1&&eq::valid_custody(stock,pw),
+                      "shared labor and actual ration custody preserved");
+            }
+            check(!stock.count&&stock.retired==1&&stock.produced==1,
+                  "exhausted equipment retires with conserved count");
+            ++pw.tick;person.action=Action::idle;project_labor::Scope scope;
+            check(!rt::duty(stock,pw,prototype->knowledge,prototype->sites,
+                  prototype->farms,prototype->residences,person,1,1,true,1,&eden),
+                  "missing equipment stops further duty");
+        }
     }
     const auto retained_first=farms.council;
     auto& first_leader=w.descendants[0];
