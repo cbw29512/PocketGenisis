@@ -168,6 +168,18 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(snapshot["buildings"], [])
         self.assertEqual(snapshot["building_events"], [])
         self.assertEqual(snapshot["summary"]["construction_sites"]["total"], 0)
+    def test_same_tick_conflict_and_idempotence(self):
+        snapshot = self.build()
+        publish(snapshot, self.out)
+        original = self.out.read_bytes()
+        snapshot["manifest"]["published_at_utc"] = "later"
+        publish(snapshot, self.out)
+        self.assertEqual(original, self.out.read_bytes())
+        snapshot["summary"]["food"] += 1
+        with self.assertRaisesRegex(ValueError, "Conflicting publication"):
+            publish(snapshot, self.out)
+        self.assertEqual(original, self.out.read_bytes())
+
     def test_reject_different_world(self):
         snapshot = self.build()
         publish(snapshot, self.out)
