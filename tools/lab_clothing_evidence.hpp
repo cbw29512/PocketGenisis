@@ -33,7 +33,7 @@ public:
         out_<<"tick,actor_id,community_id,tile,stone_before,stone_after,made_total,personal_made,recipient_id,recipient_received,market_building_id\n";
         tools_<<"tick,actor_id,community_id,tile,kind,stone_before,stone_after,tool_before,tool_after\n";
         stocks_<<"tick,kind,tile,remaining,crafted,used,repairs,restored\n";
-        equipment_<<"tick,actor_id,community_id,organization_id,asset_id,manufactured_total,tile,prepared_before,binding_before,tool_before,tool_after\n";
+        equipment_<<"tick,actor_id,community_id,organization_id,asset_id,manufactured_total,tile,prepared_before,binding_before,tool_before,tool_after,equipment_kind\n";
         clothing::runtime::context=this;clothing::runtime::sink=collect;
         military::production::context=this;military::production::sink=collect_production;
     }
@@ -78,11 +78,13 @@ public:
                !r.prepared_before||!r.binding_before||!r.tool_before||r.tool_before-1!=r.tool_after||
                !gear||gear->manufactured!=r.manufactured||gear->count>gear->assets.size()||
                !gear->count||gear->assets[gear->count-1].id!=r.asset||
-               gear->assets[gear->count-1].producer!=r.actor||gear->assets[gear->count-1].production_community!=r.community)
+               gear->assets[gear->count-1].producer!=r.actor||gear->assets[gear->count-1].production_community!=r.community||
+               gear->assets[gear->count-1].kind!=r.kind||
+               (r.kind!=military::equipment::Kind::basic&&r.kind!=military::equipment::Kind::protective))
                 throw std::runtime_error("invalid protective production evidence");
             equipment_<<r.tick<<','<<r.actor<<','<<r.community<<','<<r.organization<<','<<r.asset<<','
                       <<r.manufactured<<','<<r.tile<<','<<r.prepared_before<<','<<r.binding_before<<','
-                      <<r.tool_before<<','<<r.tool_after<<'\n';
+                      <<r.tool_before<<','<<r.tool_after<<','<<unsigned(r.kind)<<'\n';
             ++equipment_made_;production_={};
         }
         if(s.equipment_made!=equipment_made_||(gear&&gear->manufactured!=equipment_made_)||

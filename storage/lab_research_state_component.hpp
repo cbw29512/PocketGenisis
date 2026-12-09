@@ -7,7 +7,7 @@
 namespace genesis::storage::lab_research_state {
 inline constexpr std::uint32_t magic=0x53524750; // PGRS
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=10,rules=10;
+inline constexpr std::uint16_t version=11,rules=11;
 #elif defined(PG_LAB_SPARSE_RESEARCH_EXPERIMENT)
 inline constexpr std::uint16_t version=6,rules=6;
 #elif defined(PG_LAB_WORD_KNOWLEDGE_EXPERIMENT)

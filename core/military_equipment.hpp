@@ -8,7 +8,7 @@ namespace genesis::military::equipment {
 // Fictional finished assets only. No manufacture recipe, weapon stats,
 // discovery unlock, or automatic supply. Delivery owner must consume a
 // real, verified finished asset before the receiver publishes custody.
-inline constexpr unsigned version=3,capacity=descendant_capacity;
+inline constexpr unsigned version=4,capacity=descendant_capacity;
 inline constexpr std::uint16_t carried_tile=width*height;
 static_assert(capacity<65536&&width*height<65536);
 enum class Kind:std::uint8_t {basic=1,protective,industrial,mounted,specialist,mechanized};
@@ -53,7 +53,7 @@ inline bool valid(const World& w,const Book& b) noexcept {
             if((dx<0?-dx:dx)+(dy<0?-dy:dy)!=1)return false;
         }else if(a.carrier||a.transport_from||a.transport_to)return false;
         if(a.producer){
-            if(a.kind!=Kind::protective||a.producer<3||a.producer>=w.next_citizen_id||
+            if((a.kind!=Kind::protective&&a.kind!=Kind::basic)||a.producer<3||a.producer>=w.next_citizen_id||
                !a.production_community||++manufactured_live>b.manufactured)return false;
         }else if(a.production_community)return false;
         previous=a.id;

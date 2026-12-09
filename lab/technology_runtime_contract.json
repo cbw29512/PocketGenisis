@@ -309,6 +309,43 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "hafting",
+      "name": "Hafting",
+      "catalog_id": "hafting",
+      "requires": [
+        "stone_tools",
+        "cordage"
+      ],
+      "activation": "Retained knowledge prerequisite for abstract basic equipment production",
+      "metric": "Actual qualified production output",
+      "counterweight": "Shared research expenditure and paid operating action; distinct civilian tool effect not implemented",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "military_equipment",
+      "name": "Military equipment production",
+      "catalog_id": "military_equipment",
+      "requires": [
+        "hafting"
+      ],
+      "activation": "Actual conserved basic service load produced by authorized paid labor",
+      "metric": "Unique output and producer receipt",
+      "counterweight": "Provisional existing abstract assembly expenditure and implement wear; no real fabrication recipe or combat effect",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

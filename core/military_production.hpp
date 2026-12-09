@@ -8,19 +8,37 @@ namespace genesis::military::production {
 // New-item condition uses the existing normalized inventory scale.
 // Scheduling belongs to the separate late procurement adapter.
 // No benefit multiplier or military admission.
-inline constexpr unsigned version=1;
+inline constexpr unsigned version=2;
 struct Receipt {
     std::uint64_t tick{},actor{},community{},organization{},asset{},manufactured{};
     unsigned tile{},prepared_before{},binding_before{},tool_before{},tool_after{};
+    equipment::Kind kind{};
 };
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;
 inline void* context=nullptr;
+// Only the registered abstract equipment classes are admitted.
+inline technology_effects::Retained capability(const discovery::State& k,const Citizen& c,
+        equipment::Kind kind) noexcept {
+    if(kind!=equipment::Kind::basic&&kind!=equipment::Kind::protective)return {};
+    const auto target=kind==equipment::Kind::basic?discovery::military_equipment:discovery::protective_armor;
+    const auto retained=technology_effects::retained(k,c,target);
+    if(!retained.community||!retained.level)return {};
+    const auto known=[&](discovery::Tech tech) noexcept {
+        const auto level=technology_effects::retained(k,c,tech);
+        return discovery::actor_knows(k,c,tech)&&level.level&&level.community==retained.community;
+    };
+    if(!known(target)||!known(discovery::stone_tools)||!known(discovery::cordage))return {};
+    if(kind==equipment::Kind::basic){if(!known(discovery::hafting))return {};}
+    else if(!known(discovery::hide_processing)||!known(discovery::sewing))return {};
+    return retained;
+}
 inline bool commit(World& w,const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
         const housing::State& homes,hides::Store& materials,equipment::Book& gear,
         const Citizen& chair,Citizen& worker,std::uint64_t organization,
-        const founder_policy::Sanctuary* sanctuary,Receipt& result) noexcept {
+        const founder_policy::Sanctuary* sanctuary,Receipt& result,
+        equipment::Kind kind=equipment::Kind::protective) noexcept {
     result={};
     if(!w.tick||!project_labor::active||!founder_policy::may_work(worker,w.tick)||
        live_citizen(w,worker.id)!=&worker||worker.x>=width||worker.y>=height||
@@ -37,16 +55,10 @@ inline bool commit(World& w,const discovery::State& knowledge,
         chair,organization,sanctuary);
     if(!term.organization||!mandate::for_term(farms,term)||
        polity::membership(w,sites,farms,homes,worker).polity!=organization)return false;
-    const auto retained=technology_effects::retained(knowledge,worker,discovery::protective_armor);
+    const auto retained=capability(knowledge,worker,kind);
     if(!retained.community||!retained.level)return false;
-    // Enforce the real transitive catalog prerequisites, not only the
-    // latest discovery flag. Foreign or lost capability cannot produce.
-    for(const auto tech:{discovery::stone_tools,discovery::cordage,discovery::hide_processing,
-                         discovery::sewing,discovery::protective_armor}){
-        const auto local=technology_effects::retained(knowledge,worker,tech);
-        if(!discovery::actor_knows(knowledge,worker,tech)||!local.level||
-           local.community!=retained.community)return false;
-    }
+    // Both output classes use one provisional abstract assembly unit.
+    // This is not a literal recipe or measured historical cost.
     const auto tile=unsigned(worker.y)*width+worker.x;
     const auto inputs=clothing::runtime::plan(materials,tile,w.tiles[tile].stone);
     if(!inputs.ready||!materials.tools.remaining[tile])return false;
@@ -59,7 +71,7 @@ inline bool commit(World& w,const discovery::State& knowledge,
     // capacity and identity constraints before consuming actual materials.
     if(!career::registry::admit_paid_task(career::registry::Role::material_processor,
         worker,w.tick,[&]() noexcept {
-            if(!equipment::receive(gear,w,asset,organization,tile,equipment::Kind::protective,
+            if(!equipment::receive(gear,w,asset,organization,tile,kind,
                     100,[&]() noexcept {
                         return clothing::runtime::consume_assembly(materials,tile,inputs);
                     }))return false;
@@ -71,7 +83,7 @@ inline bool commit(World& w,const discovery::State& knowledge,
         }))return false;
     project_labor::used(w,worker.id);
     result={w.tick,worker.id,retained.community,organization,asset,gear.manufactured,
-            tile,prepared,binding,tool,materials.tools.remaining[tile]};
+            tile,prepared,binding,tool,materials.tools.remaining[tile],kind};
     if(sink)sink(context,result);
     return true;
 }

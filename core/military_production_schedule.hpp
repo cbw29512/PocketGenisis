@@ -3,7 +3,7 @@
 
 namespace genesis::military::production {
 // Conservative laboratory procurement policy: at most one paid output
-// across the world per tick and one unissued protective item per polity.
+// across the world per tick and one unissued service load per polity.
 // An explicit current mandate and a real candidate are necessary, but
 // neither is consent or service admission. Civilian work goes first.
 inline bool advance(World& w,const discovery::State& knowledge,
@@ -26,7 +26,7 @@ inline bool advance(World& w,const discovery::State& knowledge,
         std::bitset<live_capacity> equipped;
         for(unsigned n=0;n<gear.count;++n){
             const auto& a=gear.assets[n];
-            if(a.organization!=term.organization||a.kind!=equipment::Kind::protective)continue;
+            if(a.organization!=term.organization)continue;
             if(!a.holder){supplied=true;break;}
             const auto slot=live_slot(w,a.holder);
             if(slot<live_capacity)equipped.set(slot);
@@ -50,15 +50,19 @@ inline bool advance(World& w,const discovery::State& knowledge,
                !labor::civilian_release_ready(knowledge,sites,farms,shelters,worker.id)||
                (worker.career_time.occupation&&worker.career_time.occupation!=
                 unsigned(career::registry::Role::material_processor))||
-               !technology_effects::retained(knowledge,worker,discovery::protective_armor).level||
+               (!capability(knowledge,worker,equipment::Kind::basic).level&&
+                !capability(knowledge,worker,equipment::Kind::protective).level)||
                worker.x>=width||worker.y>=height)continue;
             const auto tile=unsigned(worker.y)*width+worker.x;
             if(!stock.tools.remaining[tile]||
                !clothing::runtime::plan(stock,tile,w.tiles[tile].stone).ready)continue;
             // All physical, authority, material and labor gates are checked
             // again by the transaction; no speculative inventory reservation.
+            // Stable initial procurement preference, not a combat bonus.
+            const auto kind=capability(knowledge,worker,equipment::Kind::basic).level?
+                equipment::Kind::basic:equipment::Kind::protective;
             if(commit(w,knowledge,sites,farms,homes,stock,gear,*chair,worker,
-                      term.organization,sanctuary,receipt))return true;
+                      term.organization,sanctuary,receipt,kind))return true;
         }
     }
     return false;
