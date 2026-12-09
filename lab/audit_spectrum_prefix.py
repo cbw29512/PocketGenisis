@@ -35,7 +35,7 @@ def bounded(seed, domain, year, limit):
 def proposal(seed, year, ticks, policy="2"):
     face = bounded(seed, 0x574f524c44443130, year, 1000) + 1
     tick = (year - 1) * ticks + bounded(seed, 0x574f524c44444154, year, ticks) + 1
-    d10 = policy in ("4", "5")
+    d10 = policy in ("4", "5", "6")
     special = (face <= 100 or face >= 901) if d10 else (face <= 10 or face == 1000)
     conditional = (bounded(seed, 0x535045435452554d, year, 10 if d10 else 1000) + 1
                    if special else 0)
@@ -71,11 +71,11 @@ CATASTROPHIC_RATES = {
 
 def verify_catastrophic_catalog(definition, face, policy):
     if face <= 10:
-        changes = CATASTROPHIC_RATES.get(face, {}) if policy in ("3", "4", "5") else {}
+        changes = CATASTROPHIC_RATES.get(face, {}) if policy in ("3", "4", "5", "6") else {}
     elif face in range(19, 95, 15) or face == 990:
         # Independently enforce the added policy-v5 producer bindings.
         changes = ({"food_percent": 105} if face == 990 else
-                   {"food_percent": 95, "water_percent": 95}) if policy == "5" else {}
+                   {"food_percent": 95, "water_percent": 95}) if policy in ("5", "6") else {}
     else:
         return
     if (definition["proposal_status"] != ("mapped_candidate" if changes else "reserved")
@@ -91,7 +91,7 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
             raise ValueError(f"spectrum draw mismatch: {key}")
     verify_catastrophic_catalog(definition, expected["face"], policy)
     status = STATUSES[definition["proposal_status"]]
-    d10 = policy in ("4", "5")
+    d10 = policy in ("4", "5", "6")
     show = d10 and expected["face"] <= 10 and not expected["severity"]
     if show:
         status = "catastrophic_show"
@@ -100,6 +100,8 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
         status = "mapped_stock"
     if disaster and expected["family"] == 1 and expected["severity"] == (10 if d10 else 3):
         status = "mapped_disaster"
+    if policy == "6" and expected["family"] in (4, 5) and not show:
+        status = "mapped_disease"
     duration = 0 if show else int(definition["candidate_duration_years"])
     def rate(k):
         if show:
@@ -113,7 +115,7 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
             or int(row["expires_tick"]) != (expected["tick"] + ticks * duration if duration else 0)
             or any(row[k] != rate(k) for k in RATE_FIELDS)):
         raise ValueError("event does not match versioned catalog")
-    if status in ("neutral", "reserved_no_effect", "mapped_stock", "mapped_disaster", "catastrophic_show"):
+    if status in ("neutral", "reserved_no_effect", "mapped_stock", "mapped_disaster", "catastrophic_show", "mapped_disease"):
         if duration or any(int(row[k]) != 100 for k in RATE_FIELDS):
             raise ValueError("neutral or reserved event has physical modifier")
     elif duration != 1 or not any(int(row[k]) != 100 for k in RATE_FIELDS):
@@ -208,10 +210,10 @@ def run(root, through):
     # selected catalog revision to every chronological row below.
     policy = None
     declared_policy = info.get("spectrum_rate_policy_version", "2")
-    if (declared_policy not in ("2", "3", "4", "5") or declared_policy == "3" and not environment
-            or (declared_policy in ("4", "5")) != (impact_version == "7")):
+    if (declared_policy not in ("2", "3", "4", "5", "6") or declared_policy == "3" and not environment
+            or (declared_policy in ("4", "5", "6")) != (impact_version == "7")):
         raise ValueError("Unsupported declared spectrum rate policy")
-    d10 = declared_policy in ("4", "5")
+    d10 = declared_policy in ("4", "5", "6")
     huts = {}
     shelter_damage = 0
     disaster_rows = disaster_deaths = 0

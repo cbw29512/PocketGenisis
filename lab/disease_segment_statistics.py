@@ -42,6 +42,15 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
         from disease_episode_replay import EpisodeReplay
         episodes = EpisodeReplay(episode_version, uint(info["accepted_seed"], "seed", (1 << 64)-1) if episode_version == "2" else None)
     event_kinds = EVENTS + (("damage",) if episode_version == "2" else ())
+    annual = info.get("spectrum_rate_policy_version") == "6"
+    if annual:
+        if episode_version != "2" or not polluted:
+            raise ValueError("Annual disease owner requires unified episode evidence")
+        kinds += ("annual_exposure",)
+        from audit_spectrum_prefix import proposal
+        seed = uint(info["accepted_seed"], "seed", (1 << 64)-1)
+    annual_draws = set()
+    annual_tick = 0
     prevention = Counter()
     gate_faces = uint(info.get("disease_introduction_winning_faces", "5"),
                       "configured gate faces", 10000)
@@ -142,6 +151,22 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                     if continuous and not 0 <= tick-uint(row["water_source_tick"], "source tick") < 60:
                         raise ValueError("Pollution draw outside actual exposure window")
                     polluted_draws.add(actor)
+                elif kind == "annual_exposure" and annual:
+                    p = proposal(seed, (tick-1)//43200+1, 43200, "6")
+                    actor = uint(row["pixel_id"], "annual exposure actor")
+                    resistance = uint(row["resistance"], "annual resistance", 100)
+                    if tick != annual_tick:
+                        annual_draws.clear()
+                        annual_tick = tick
+                    if (not tick or tick % 60 or not 0 <= tick-p["tick"] < 60 or
+                            p["family"] not in (4, 5) or p["conditional_face"] != 10 or
+                            row["strain"] != str(p["family"]-4) or actor < 3 or actor in annual_draws or
+                            (p["severity"] == 1 and annual_draws) or row["drawn"] != "1" or
+                            uint(row["base_winning_faces"], "annual base risk", 10000) != 2000*(200-resistance)//200 or
+                            uint(row["exposure_modifier_percent"], "annual magnitude") != 10*p["severity"] or
+                            any(row[k] for k in pollution_fields if k != "resistance")):
+                        raise ValueError("Annual disease exposure does not match seeded activation")
+                    annual_draws.add(actor)
                 elif any(row[k] for k in pollution_fields):
                     raise ValueError("Unexpected polluted drink provenance")
             record = draws[kind]
@@ -194,6 +219,7 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                 gates[group] += 1
             outcome = {"introduction_exposure": "introduction",
                        "pollution_exposure": "introduction",
+                       "annual_exposure": "introduction",
                        "contact_exposure": "transmission",
                        "recovery_immunity": "recovery"}.get(kind)
             if outcome and (kind == "recovery_immunity" or row["success"] == "1"):
