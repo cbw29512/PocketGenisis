@@ -164,7 +164,7 @@ class SegmentedPixelTest(unittest.TestCase):
 
     def test_active_hazard_tables_require_complete_segments_and_explicit_links(self):
         self.hazard_profile("conflict_runtime_version", "5")
-        with self.assertRaisesRegex(ValueError, "Missing active hazard evidence"):
+        with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
             query(self.root, 200, 3, "conflicts")
         fields = ("tick", "actor_id", "other_id")
         self.write(self.first / "seed-1.conflicts.csv", fields, [(80, 3, 4), (90, 4, 3)])

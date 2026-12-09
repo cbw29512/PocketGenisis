@@ -355,6 +355,16 @@ static void check_military_labor(){
         project_labor::Scope scope;
         check(!career::registry::admit_paid_task(career::registry::Role::farmer,c,w->tick,actual),
               "active service excludes paid civilian work");
+        const auto prior=c.military_service.prior_occupation;
+        c.military_service.prior_occupation=UINT16_MAX;
+        check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits&&
+              !c.military_service.training,"invalid prior occupation cannot spend physical duty");
+        c.military_service.prior_occupation=prior;
+        const auto first=c.military_service.first_enlisted;
+        c.military_service.first_enlisted=w->tick+1;
+        check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits,
+              "future service origin refused before callback");
+        c.military_service.first_enlisted=first;
         check(!military::labor::credit(*w,c,true,nullptr,[]() noexcept{return false;}),
               "failed duty does not credit time");
         check(military::labor::credit(*w,c,true,nullptr,actual)&&debits==1&&
@@ -678,6 +688,13 @@ static void check_negotiated_water_custody(){
         c.x=10;c.y=10;c.thirst=25+i;c.personality.fill(50);
     }
     constexpr auto tile=10*width+10;
+    // Deliberately use a known physical land patch, not whichever terrain
+    // the founding seed happened to generate at these coordinates.
+    w->surface_rules=physical_surface_rules_id;
+    for(unsigned t:{unsigned(tile),unsigned(tile-1),unsigned(tile+1),
+                    unsigned(tile-width),unsigned(tile+width)}){
+        w->tiles[t].surface=Surface::land;w->tiles[t].water_body_id=0;
+    }
     w->tiles[tile].water=1;waste->burden[tile]=7;
     const lc::PhysicalPolicy rules{{500,{30,30,30}},500,100};
     const std::array<bool,lc::count> negotiate{{false,true,false}};
@@ -726,6 +743,9 @@ static void check_conditional_conflict_magnitude(){
         auto& c=w->descendants[i];c.id=3+i;c.birth_tick=1;
         c.x=10;c.y=10;c.health=100;c.thirst=25;c.personality.fill(50);
     }
+    w->surface_rules=physical_surface_rules_id;
+    w->tiles[10*width+10].surface=Surface::land;
+    w->tiles[10*width+10].water_body_id=0;
     w->tiles[10*width+10].water=1;
     const lc::Pair pair{3,4,lc::Resource::water,10,10,2};
     const lc::PhysicalPolicy policy{{500,{30,30,30}},500,100};

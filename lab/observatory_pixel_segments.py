@@ -53,10 +53,6 @@ def profile_death_causes(info):
     return {**DEATH_CAUSES, **active_hazard_causes(info)}
 
 
-# Current producers must have a declared header even for zero events.
-HAZARD_TABLES = {"wildlife-encounters": 7, "work-accidents": 8, "conflicts": 9, "disaster": 11}
-
-
 def life_rows(segments, prefix, target, genesis, causes):
     identity = None
     death = None
@@ -116,16 +112,13 @@ def life_rows(segments, prefix, target, genesis, causes):
                 last_observed_tick=latest, observation_rows=count)
 
 
-def page(segments, prefix, target, table, start_tick, end_tick, offset, limit,
-         required=False):
+def page(segments, prefix, target, table, start_tick, end_tick, offset, limit):
     suffix = "pixels" if table == "family" else table
     links = TABLES[table]
     found, total, records = 0, 0, []
     for start, end, folder in segments:
         path = folder / f"{prefix}.{suffix}.csv"
         if not path.exists():
-            if required:
-                raise ValueError(f"Missing active hazard evidence: {suffix}")
             continue
         found += 1
         for row in rows(path, ("tick", *links)):
@@ -162,8 +155,7 @@ def query(root, through, ident, table="pixels", start_tick=0, end_tick=None,
     target, prefix = str(ident), f"seed-{info['requested_seed']}"
     result = life_rows(segments, prefix, target, "genesis_policy_version" in info,
                        profile_death_causes(info))
-    result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit,
-                       required=HAZARD_TABLES.get(table) in active_hazard_causes(info)))
+    result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
     result.update(checkpoint_tick=through, accepted_seed=info["accepted_seed"],
                   source_revision=info["source_revision"], profile_identity=info["profile_identity"],
                   ticks_per_year=int(info["ticks_per_year"]),

@@ -19,6 +19,7 @@ HAZARD_POLICIES = (
      ("3", "4", "5", "6", "7", "8")),
 )
 CONFLICT_OBSERVATION = {"1": "1", "2": "1", "3": "2", "4": "2", "5": "2"}
+HAZARD_TABLES = {"wildlife-encounters": 7, "work-accidents": 8, "conflicts": 9, "disaster": 11}
 
 
 def active_hazard_causes(info):
