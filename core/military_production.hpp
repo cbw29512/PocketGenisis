@@ -12,6 +12,9 @@ struct Receipt {
     std::uint64_t tick{},actor{},community{},organization{},asset{},manufactured{};
     unsigned tile{},prepared_before{},binding_before{},tool_before{},tool_after{};
 };
+using Sink=void(*)(void*,const Receipt&) noexcept;
+inline Sink sink=nullptr;
+inline void* context=nullptr;
 inline bool commit(World& w,const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
         const housing::State& homes,hides::Store& materials,equipment::Book& gear,
@@ -68,6 +71,7 @@ inline bool commit(World& w,const discovery::State& knowledge,
     project_labor::used(w,worker.id);
     result={w.tick,worker.id,retained.community,organization,asset,gear.manufactured,
             tile,prepared,binding,tool,materials.tools.remaining[tile]};
+    if(sink)sink(context,result);
     return true;
 }
 }

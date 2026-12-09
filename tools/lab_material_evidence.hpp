@@ -60,7 +60,7 @@ inline void header(std::ostream& out) {
          "produced_total,spoiled_total,discarded_total,converted_total,"
          "water_used_total,stone_used_total,work_used_total"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-         ",garments_made"
+         ",garments_made,equipment_made"
 #endif
          "\n";
 }
@@ -74,7 +74,7 @@ inline void snapshot(std::ostream& out,const hides::Store& s,std::uint64_t tick)
        <<','<<s.converted<<','<<s.water_used<<','<<s.stone_used<<','
        <<s.work_used;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    out<<','<<s.garments_made;
+    out<<','<<s.garments_made<<','<<s.equipment_made;
 #endif
     out<<'\n';
     if(!out)throw std::runtime_error("material evidence output failed");
