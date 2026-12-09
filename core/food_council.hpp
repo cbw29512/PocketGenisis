@@ -108,6 +108,11 @@ inline bool valid(const State& s,std::uint64_t tick) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     const auto& b=s.military;
     if(!military::mandate::valid(b,tick,s.formed,field_mask))return false;
+    // A current-term decision belongs to this actual office even when
+    // refused or revoked. Field changes may revoke approval without
+    // ending the chair term, so only active approval binds the field mask.
+    if(b.decided&&s.chair&&b.serial==s.formed&&
+       (b.organization!=s.store||b.chair!=s.chair||b.term!=s.since))return false;
     if(military::mandate::approved(b)&&
        (b.serial!=s.formed||b.organization!=s.store||b.chair!=s.chair||
         b.term!=s.since||b.fields!=s.fields))return false;

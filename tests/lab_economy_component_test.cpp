@@ -202,6 +202,22 @@ static void check_council_jurisdiction(){
           !mandate::decide(w,state->knowledge,sites,farms,state->residences,
                            first_leader,0,999,&eden),
           "recorded refusal cannot reroll the same term");
+    // A structurally valid and seed-consistent refusal cannot claim a
+    // different chair in the current term, even though it grants no power.
+    auto forged_refusal=farms.council;
+    auto& forged_vote=forged_refusal.military;
+    for(std::uint64_t id=4;id<100;++id){
+        const auto roll=mandate::draw(w.seed,forged_vote.organization,id,
+                                      forged_vote.term,forged_vote.serial);
+        if(id!=farms.council.chair&&roll>=forged_vote.winning_faces){
+            forged_vote.chair=id;forged_vote.roll=roll;break;
+        }
+    }
+    check(forged_vote.chair!=farms.council.chair&&
+          mandate::replay(forged_vote,w.seed)&&
+          !mandate::approved(forged_vote)&&
+          !food_council::valid(forged_refusal,w.tick),
+          "seed-consistent refusal with forged current chair rejected");
     farms.council=retained_first;
     const auto issued=second.military;
     // Round-trip the actual shared economy field codec without needing
