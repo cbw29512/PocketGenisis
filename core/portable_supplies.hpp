@@ -1,5 +1,6 @@
 #pragma once
 #include "world.hpp"
+#include "potable_water_access.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "pollution_exposure.hpp"
 #endif
@@ -66,6 +67,7 @@ inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
     auto& t=w.tiles[std::size_t(c.y)*width+c.x];
     // One debit and one action. Leave a small local reserve for others.
     if(c.carried.water<carried_water_capacity&&t.water>local_surplus&&
+       drinkable_water_location(w,c.x,c.y)&&
        w.supplies.gathered_water<std::numeric_limits<std::uint64_t>::max()){
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         // The integrated step owns source context even outside disease pulses.

@@ -2,6 +2,9 @@ name: Farm career binding
 on:
   pull_request:
     paths:
+      # Integrated MVP debt repairs require the complete merge gate.
+      - 'docs/MVP_TECH_DEBT_REGISTER.md'
+      - 'docs/MVP_TECH_DEBT_COMPLETED.md'
       - 'core/agriculture.hpp'
       - 'core/livestock.hpp'
       - 'core/food_store.hpp'

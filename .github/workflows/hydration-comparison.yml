@@ -2,6 +2,9 @@ name: Hydration full-engine comparison
 on:
   pull_request:
     paths:
+      # Integrated MVP debt repairs require the complete merge gate.
+      - 'docs/MVP_TECH_DEBT_REGISTER.md'
+      - 'docs/MVP_TECH_DEBT_COMPLETED.md'
       - 'core/**'
       - 'storage/**'
       - 'tools/lab_full_profile.hpp'

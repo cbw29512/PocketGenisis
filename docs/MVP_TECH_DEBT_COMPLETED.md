@@ -136,6 +136,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D05.b-ration-and-authority-guards | D05/D04 | Actual sourced portable portions and expiry gate duty readiness; existing supply owner retains all consumption and conservation. Atomic council transition and staged exclusive authority validation prevent corrupted future service authority. Controlled debit/expiry and rejection fixtures; no canonical enlistment enabled | This revision; qualification pending |
 
+| D05.c-potable-and-workplace | D05/D03/D07 | Shared potable source access for ordinary drinking and carried collection; rejects raw surface-water rations, and excludes active service from civilian workplace qualification. Controlled negative fixture. No equipment or enlistment activation | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

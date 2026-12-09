@@ -216,7 +216,19 @@ static void check_military_labor(){
     // Collect both portions through the actual existing supply owner.
     auto waste=std::make_unique<pollution::Ledger>();
     auto& source=w->tiles[width+1];source.surface=Surface::land;
+    w->surface_rules=physical_surface_rules_id;
     source.food=40;source.water=40;c.hunger=6;c.thirst=0;
+    check(!founder_policy::may_work(c,w->tick),"active service cannot staff a civilian workplace");
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};
+        source.surface=Surface::ocean;source.water_body_id=1;
+        check(!portable::gather(*w,c,false)&&source.water==40&&!c.carried.water,
+              "ocean stock cannot become a potable ration");
+        source.surface=Surface::river;
+        check(!portable::gather(*w,c,false)&&source.water==40&&!c.carried.water,
+              "unqualified raw surface water cannot become a potable ration");
+        source.surface=Surface::land;source.water_body_id=0;
+    }
     {
         pollution_exposure::Scope scope{*w,*waste,nullptr};
         check(portable::gather(*w,c)&&c.carried.water==1&&source.water==39,
