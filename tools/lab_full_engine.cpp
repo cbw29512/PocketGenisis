@@ -93,11 +93,16 @@ int main(int argc,char** argv) {
             genesis::lab::military_history::ProductionProof production_proof{
                 retired_production.totals.trials.attempts,sim->state().world.seed,
                 sim->state().world.next_citizen_id,{}};
+            genesis::lab::military_history::ProposalProof proposal_proof{};
+            proposal_proof.target=sim->state().strategic_decisions.retired;
+            proposal_proof.seed=sim->state().world.seed;
+            proposal_proof.next_id=sim->state().world.next_citizen_id;
 #endif
             const auto ledger=run::reconcile_segments(segments_dir,sim->state().world.tick,
                 request.seed,sim->state().world.seed,request.cadence
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-                ,&military_prefix,&production_proof,&retired_production
+                ,&military_prefix,&production_proof,&retired_production,
+                &proposal_proof,&sim->state().strategic_decisions
 #endif
                 );
             peak=ledger.peak;segment_count=ledger.committed.size();

@@ -56,6 +56,8 @@ inline Prefix write(std::ostream* out,const S& s,const Prefix& before={}){
     const auto& retired=s.military_stock.protective_archived;
     const Cursor archived{retired.totals.trials.attempts,retired.hash};
     if(!out&&!start[0].count)start[0]=archived;
+    const Cursor retired_proposals{s.strategic_decisions.retired,s.strategic_decisions.retired_hash};
+    if(!out&&!start[1].count)start[1]=retired_proposals;
     const auto& w=s.world;
     if(!military::strategic::valid(s.strategic_decisions,w.seed,w.tick,w.next_citizen_id)||
        !military::deployment::valid(s.deployments,s.strategic_decisions,w.seed,w.tick,w.next_citizen_id)||
@@ -70,7 +72,7 @@ inline Prefix write(std::ostream* out,const S& s,const Prefix& before={}){
     next[0]=write_series(out,w.tick,0,s.military_stock.protective_history,
         [](auto& io,const auto& v){production(io,v);},start[0],archived);
     next[1]=write_series(out,w.tick,1,s.strategic_decisions.history,
-        [](auto& io,const auto& v){proposal(io,v);},before[1]);
+        [](auto& io,const auto& v){proposal(io,v);},start[1],retired_proposals);
     next[2]=write_series(out,w.tick,2,s.strategic_decisions.peace,
         [](auto& io,const auto& v){peace(io,v);},before[2]);
     next[3]=write_series(out,w.tick,3,s.deployments.records,
@@ -121,8 +123,36 @@ struct ProductionProof {
         prefix.hash=cursor.hash;
     }
 };
+// Replay both retired and resident proposal payloads to independently
+// reconstruct the live duplicate-prevention cache.
+struct ProposalProof {
+    std::uint64_t target{},seed{},next_id{},last_tick{},retired_tick{};
+    Cursor retired{};
+    std::array<military::strategic::Decision,military::strategic::offices*military::strategic::offices> latest{};
+    void accept(const storage::Writer& bytes,const Cursor& cursor,std::uint64_t end){
+        namespace st=military::strategic;
+        st::Entry e{};
+        storage::Reader io{bytes.bytes,0,bytes.bytes.size()};
+        storage::military_wire::proposal(io,e);
+        const auto& d=e.decision;
+        if(io.pos!=bytes.bytes.size()||!st::valid_entry(e,seed,end,next_id)||
+           d.id!=cursor.count||d.tick<last_tick||st::repeat(latest[e.pair],d))
+            throw std::runtime_error("invalid archived strategic proposal");
+        if(cursor.count==target){retired=cursor;retired_tick=d.tick;}
+        if(target&&cursor.count>target&&cursor.count-target==1&&d.tick==retired_tick)
+            throw std::runtime_error("strategic retirement split a tick group");
+        latest[e.pair]=d;last_tick=d.tick;
+    }
+    bool matches(const military::strategic::Book& book) const noexcept {
+        if(retired.count!=book.retired||retired.hash!=book.retired_hash||
+           retired_tick!=book.retired_tick)return false;
+        for(unsigned i=0;i<latest.size();++i)
+            if(!military::strategic::same(latest[i],book.latest[i]))return false;
+        return true;
+    }
+};
 inline Prefix read_segment(std::istream& in,std::uint64_t start,std::uint64_t end,
-        const Prefix& before,ProductionProof* proof=nullptr){
+        const Prefix& before,ProductionProof* proof=nullptr,ProposalProof* proposals=nullptr){
     if(start>=end)throw std::runtime_error("invalid military history range");
     std::string line;
     if(!std::getline(in,line)||line!="tick,kind,event,index,hash,payload")
@@ -164,6 +194,7 @@ inline Prefix read_segment(std::istream& in,std::uint64_t start,std::uint64_t en
             extend(cursor,data);
             if(cursor.hash!=digest)throw std::runtime_error("military receipt hash mismatch");
             if(k==0&&proof)proof->accept(data,cursor,end);
+            if(k==1&&proposals)proposals->accept(data,cursor,end);
         }else if(fields[2]=="boundary"&&tick==end&&tail.empty()&&
                  index==cursor.count&&digest==cursor.hash)closed[k]=true;
         else throw std::runtime_error("invalid military history end prefix");
@@ -218,6 +249,51 @@ inline std::size_t compact_production(S& state,const Prefix& committed){
     stock=std::move(staged);
     if(!equal(write(nullptr,state),committed))
         throw std::runtime_error("production retirement changed history digest");
+    return count;
+}
+// Only closed undeployed tick groups can retire. Paid or diplomatic
+// references pin their proposal until coordinated event retirement.
+template<class S> inline std::size_t retireable_proposals(const S& state) noexcept {
+    const auto& book=state.strategic_decisions;
+    const auto paid=state.deployments.records.empty()?UINT64_MAX:state.deployments.records.front().decision;
+    const auto peace=book.peace.empty()?UINT64_MAX:book.peace.front().decision;
+    const auto dependency=std::min(paid,peace);
+    std::size_t count=0;
+    while(count<book.history.size()){
+        const auto tick=book.history[count].decision.tick;
+        if(tick>=state.world.tick)break;
+        auto end=count;
+        bool pinned=false;
+        while(end<book.history.size()&&book.history[end].decision.tick==tick){
+            if(book.history[end].decision.id>=dependency)pinned=true;
+            ++end;
+        }
+        if(pinned)break;
+        count=end;
+    }
+    return count;
+}
+template<class S> inline std::size_t compact_proposals(S& state,const Prefix& committed){
+    if(!equal(write(nullptr,state),committed))
+        throw std::runtime_error("strategic retirement lacks committed prefix");
+    const auto count=retireable_proposals(state);
+    if(!count)return 0;
+    auto& book=state.strategic_decisions;
+    auto staged=book;
+    Cursor cursor{staged.retired,staged.retired_hash};
+    for(std::size_t i=0;i<count;++i){
+        const auto& e=staged.history[i];
+        storage::Writer bytes;storage::military_wire::proposal(bytes,e);
+        extend(cursor,bytes);staged.retired_tick=e.decision.tick;
+    }
+    staged.retired=cursor.count;staged.retired_hash=cursor.hash;
+    staged.history.erase(staged.history.begin(),staged.history.begin()+static_cast<std::ptrdiff_t>(count));
+    if(!military::strategic::valid(staged,state.world.seed,state.world.tick,state.world.next_citizen_id)||
+       !military::deployment::valid(state.deployments,staged,state.world.seed,state.world.tick,state.world.next_citizen_id))
+        throw std::runtime_error("compacted strategic state invalid");
+    book=std::move(staged);
+    if(!equal(write(nullptr,state),committed))
+        throw std::runtime_error("strategic retirement changed history digest");
     return count;
 }
 class Evidence {

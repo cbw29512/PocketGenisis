@@ -40,9 +40,10 @@ inline bool review(strategic::Book& proposals,const deployment::Book& paid,
     const auto& event=paid.records[index];
     if(event.tick!=w.tick||(!proposals.peace.empty()&&
        proposals.peace.back().decision>=event.decision))return false;
-    const auto& entry=proposals.history[event.decision-1];
-    const auto& d=entry.decision;
-    const auto source=entry.pair/strategic::offices,target=entry.pair%strategic::offices;
+    const auto* entry=strategic::entry(proposals,event.decision);
+    if(!entry)return false;
+    const auto& d=entry->decision;
+    const auto source=entry->pair/strategic::offices,target=entry->pair%strategic::offices;
     const auto& a=food_council::at(farms,source);const auto& b=food_council::at(farms,target);
     const auto* first=live_citizen(w,a.chair);const auto* second=live_citizen(w,b.chair);
     if(!first||!second||a.store!=d.initiator||b.store!=d.defender||

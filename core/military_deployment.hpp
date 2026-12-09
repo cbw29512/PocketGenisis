@@ -54,10 +54,11 @@ inline bool valid(const Book& book,const strategic::Book& decisions,
     if(book.records.size()>limit||book.members.size()>limit)return false;
     std::size_t offset=0;std::uint64_t last_tick=0,last_decision=0;
     for(const auto& r:book.records){
-        if(!r.decision||r.decision>decisions.history.size()||r.decision<=last_decision||
+        const auto* source=strategic::entry(decisions,r.decision);
+        if(!source||r.decision<=last_decision||
            !r.tick||r.tick<last_tick||r.tick>tick||r.offset!=offset||
            !r.count||r.count>book.members.size()-offset||!valid(r.policy))return false;
-        const auto& d=decisions.history[r.decision-1].decision;
+        const auto& d=source->decision;
         if(!strategic::approved(d)||r.tick!=d.tick)return false;
         std::uint64_t a=0,b=0,previous=0;
         for(unsigned i=0;i<r.count;++i){

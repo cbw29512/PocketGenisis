@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace genesis::military::strategic {
-inline constexpr unsigned version=3;
+inline constexpr unsigned version=4;
 inline constexpr std::uint64_t domain=UINT64_C(0x5354524154444543);
 inline constexpr unsigned offices=construction::store_count;
 struct Force {
@@ -52,12 +52,14 @@ inline bool agrees(const Consent& c) noexcept {
 }
 struct Book {
     std::uint64_t decisions{};
+    // Durable absolute proposal prefix; latest cache survives retirement.
+    std::uint64_t retired{},retired_tick{},retired_hash{UINT64_C(14695981039346656037)};
     std::array<Decision,offices*offices> latest{};
     std::vector<Entry> history{};
     std::vector<Peace> peace{};
 };
 inline constexpr std::size_t decision_bytes=7*8+2*2+2*(4+4*8);
-inline constexpr std::size_t wire_limit=8+offices*offices*decision_bytes+
+inline constexpr std::size_t wire_limit=32+offices*offices*decision_bytes+
     4+history_limit*(4+decision_bytes+4*8+2*(3*8+2*2));
 inline unsigned draw(std::uint64_t seed,const Decision& d) noexcept {
     Rng root{seed^domain};Rng a{root.next()^d.initiator};
@@ -84,21 +86,43 @@ inline bool repeat(const Decision& prior,const Decision& d) noexcept {
     return prior.id&&(prior.tick>=d.tick||
         (prior.initiator==d.initiator&&prior.defender==d.defender&&prior.serial==d.serial));
 }
+// Stable lifetime IDs are not resident vector indices.
+inline const Entry* entry(const Book& book,std::uint64_t id) noexcept {
+    if(id<=book.retired||id-book.retired>book.history.size())return nullptr;
+    return &book.history[static_cast<std::size_t>(id-book.retired-1)];
+}
+inline bool valid_entry(const Entry& e,std::uint64_t seed,std::uint64_t tick,
+        std::uint64_t next_id) noexcept {
+    const auto& d=e.decision;
+    return e.pair<offices*offices&&e.pair/offices!=e.pair%offices&&
+        d.id&&d.tick&&d.tick<=tick&&d.initiator&&d.defender&&d.initiator!=d.defender&&
+        d.initiator<=d.term&&d.defender<=d.tick&&d.term<=d.tick&&
+        d.chair>=3&&d.chair<next_id&&d.serial&&d.faces&&
+        d.faces<probability::faces&&d.roll==draw(seed,d)&&
+        d.attacking.ready&&valid(d.attacking)&&valid(d.defending);
+}
 inline bool valid(const Book& book,std::uint64_t seed,std::uint64_t tick,
         std::uint64_t next_id) noexcept {
-    if(book.history.size()>history_limit||book.history.size()!=book.decisions||
-       book.peace.size()>book.history.size())return false;
+    if(book.history.size()>history_limit||book.retired>book.decisions||
+       book.history.size()!=book.decisions-book.retired||
+       book.peace.size()>book.history.size()||book.retired_tick>tick||
+       bool(book.retired)!=bool(book.retired_tick)||
+       (!book.retired&&book.retired_hash!=UINT64_C(14695981039346656037)))return false;
     std::array<Decision,offices*offices> reconstructed{};
-    std::uint64_t previous_tick=0;
+    // Latest archived proposals still prevent repeat actions. The host
+    // independently rebuilds the entire cache from durable receipts.
+    for(unsigned i=0;i<reconstructed.size();++i){
+        const auto& d=book.latest[i];
+        if(d.id&&d.id<=book.retired){
+            if(!valid_entry({i,d},seed,book.retired_tick,next_id))return false;
+            reconstructed[i]=d;
+        }
+    }
+    std::uint64_t previous_tick=book.retired_tick;
     for(std::size_t n=0;n<book.history.size();++n){
         const auto& e=book.history[n];const auto& d=e.decision;
-        if(e.pair>=reconstructed.size()||e.pair/offices==e.pair%offices||
-           d.id!=n+1||!d.tick||d.tick<previous_tick||d.tick>tick||
-           !d.initiator||!d.defender||d.initiator==d.defender||
-           d.initiator>d.term||d.defender>d.tick||d.term>d.tick||
-           d.chair<3||d.chair>=next_id||!d.serial||
-           !d.faces||d.faces>=probability::faces||d.roll!=draw(seed,d)||
-           !d.attacking.ready||!valid(d.attacking)||!valid(d.defending)||
+        if(!valid_entry(e,seed,tick,next_id)||d.id!=book.retired+n+1||
+           d.tick<previous_tick||(book.retired&&d.tick==book.retired_tick)||
            repeat(reconstructed[e.pair],d))return false;
         reconstructed[e.pair]=d;previous_tick=d.tick;
     }
@@ -106,9 +130,10 @@ inline bool valid(const Book& book,std::uint64_t seed,std::uint64_t tick,
         if(!same(reconstructed[i],book.latest[i]))return false;
     std::uint64_t last=0,peace_tick=0;
     for(const auto& p:book.peace){
-        if(p.decision<=last||p.decision>book.history.size()||p.tick<peace_tick||
+        const auto* source=entry(book,p.decision);
+        if(p.decision<=last||!source||p.tick<peace_tick||
            p.tick>tick||!p.duration||p.duration>UINT64_MAX-p.tick)return false;
-        const auto& d=book.history[p.decision-1].decision;
+        const auto& d=source->decision;
         if(!approved(d)||p.tick!=d.tick)return false;
         const auto valid_consent=[&](const Consent& c,std::uint64_t polity) noexcept {
             return c.chair>=3&&c.chair<next_id&&c.term>=polity&&c.term<=p.tick&&
@@ -127,9 +152,9 @@ inline bool valid(const Book& book,std::uint64_t seed,std::uint64_t tick,
 inline bool ceasefire(const Book& book,std::uint64_t a,std::uint64_t b,
         std::uint64_t tick) noexcept {
     for(auto i=book.peace.rbegin();i!=book.peace.rend();++i){
-        if(!i->until||i->tick>tick||tick>=i->until||!i->decision||
-           i->decision>book.history.size())continue;
-        const auto& d=book.history[i->decision-1].decision;
+        const auto* source=entry(book,i->decision);
+        if(!i->until||i->tick>tick||tick>=i->until||!source)continue;
+        const auto& d=source->decision;
         if((d.initiator==a&&d.defender==b)||(d.initiator==b&&d.defender==a))return true;
     }
     return false;
@@ -171,6 +196,7 @@ inline bool decide(Book& book,const equipment::Stock& stock,const World& w,
     if(!eden||!founder_policy::valid(*eden)||source>=offices||target>=offices||
        source==target||baseline<10||baseline>=probability::full||
        !valid(book,w.seed,w.tick,w.next_citizen_id)||book.history.size()>=history_limit||
+       book.decisions==UINT64_MAX||
        !equipment::valid_custody(stock,w))return false;
     const auto& a=food_council::at(farms,source);
     const auto& b=food_council::at(farms,target);

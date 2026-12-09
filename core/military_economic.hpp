@@ -22,7 +22,9 @@ inline Report summarize(const strategic::Book& proposals,const deployment::Book&
        !deployment::valid(paid,proposals,seed,tick,next_id)||
        !consequences::valid(effects,paid,seed)||index>=effects.records.size())return {};
     const auto& d=paid.records[index];
-    const auto& proposal=proposals.history[d.decision-1].decision;
+    const auto* source=strategic::entry(proposals,d.decision);
+    if(!source)return {};
+    const auto& proposal=source->decision;
     Report report{};report.a.polity=proposal.initiator;report.b.polity=proposal.defender;
     for(unsigned i=0;i<d.count;++i){
         const auto& m=paid.members[d.offset+i];const auto& row=effects.rows[d.offset+i];

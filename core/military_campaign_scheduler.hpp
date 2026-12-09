@@ -156,12 +156,13 @@ inline bool finish(const Phase& phase,const Policy* policy,strategic::Book& deci
     discovery::reconcile_holders(w,knowledge);
     discovery::mirror_experiment(knowledge);
     if(!food_council::reconcile(w,knowledge,sites,farms,eden))return false;
-    const auto& entry=decisions.history[paid.records[index].decision-1];
-    const auto& a=food_council::at(farms,entry.pair/strategic::offices);
-    const auto& b=food_council::at(farms,entry.pair%strategic::offices);
+    const auto* entry=strategic::entry(decisions,paid.records[index].decision);
+    if(!entry)return false;
+    const auto& a=food_council::at(farms,entry->pair/strategic::offices);
+    const auto& b=food_council::at(farms,entry->pair%strategic::offices);
     // Loss of an institution is not fabricated consent.
-    if(!a.chair||!b.chair||a.store!=entry.decision.initiator||
-       b.store!=entry.decision.defender)return true;
+    if(!a.chair||!b.chair||a.store!=entry->decision.initiator||
+       b.store!=entry->decision.defender)return true;
     return political::review(decisions,paid,effects,w,knowledge,sites,farms,homes,index,policy->peace,eden);
 }
 }

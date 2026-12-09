@@ -16,7 +16,8 @@ inline void commit_military_boundary(std::unique_ptr<integrated::Simulation>& si
         const military_history::Prefix& committed) {
     const auto& rows=sim->state().military_stock.protective_history;
     // A single tick group cannot retire. Avoid allocating a full world copy.
-    if(rows.size()<2||rows.front().trial.tick==rows.back().trial.tick){
+    const bool production_candidate=rows.size()>=2&&rows.front().trial.tick!=rows.back().trial.tick;
+    if(!production_candidate&&!military_history::retireable_proposals(sim->state())){
         disk.save(sim->state(),history);
         return;
     }
@@ -24,19 +25,20 @@ inline void commit_military_boundary(std::unique_ptr<integrated::Simulation>& si
     // until validation and the durable checkpoint have both succeeded.
     auto candidate=std::make_unique<integrated::State>(sim->state());
     const auto count=military_history::compact_production(*candidate,committed);
-    if(!count){
+    const auto proposals=military_history::compact_proposals(*candidate,committed);
+    if(!count&&!proposals){
         disk.save(sim->state(),history);
         return;
     }
     auto next=std::make_unique<integrated::Simulation>();
     if(!next->restore_with_population(*candidate,sim->observation(),[&](const World& world){
         return lineage.valid(world);
-    }))throw std::runtime_error("compacted manufacturing candidate restore rejected");
+    }))throw std::runtime_error("compacted military candidate restore rejected");
     if(!military_history::equal(military_history::write(nullptr,next->state()),committed))
-        throw std::runtime_error("restored manufacturing history differs from committed evidence");
+        throw std::runtime_error("restored military history differs from committed evidence");
     disk.save(next->state(),history);
     sim=std::move(next);
-    std::cerr<<"manufacturing_retirement tick="<<sim->state().world.tick
-             <<" records="<<count<<'\n';
+    std::cerr<<"military_retirement tick="<<sim->state().world.tick
+             <<" production="<<count<<" proposals="<<proposals<<'\n';
 }
 }

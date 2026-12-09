@@ -166,6 +166,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     }
     auto& decisions=s.strategic_decisions;
     io.field(decisions.decisions);
+    io.field(decisions.retired);io.field(decisions.retired_tick);io.field(decisions.retired_hash);
 
     for(auto& d:decisions.latest)military_wire::decision(io,d);
     std::size_t history_size=decisions.history.size();

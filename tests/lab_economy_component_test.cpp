@@ -445,6 +445,40 @@ static void check_council_jurisdiction(){
                       eq::reconciles_protective(compact_saved->military_stock,compacted->wild.raw_hides),
                       "compacted manufacturing prefix survives checkpoint codec");
             }
+            {
+                // Controlled proposal archive fixture. No deployment or
+                // ceasefire is fabricated. Absolute IDs and latest survive.
+                namespace mh=genesis::lab::military_history;
+                namespace st=military::strategic;
+                auto state=std::make_unique<integrated::State>(*prototype);
+                auto& book=state->strategic_decisions;
+                st::Decision proposal{pw.tick-1,1,1,2,worker.id,1,1,1,0,{1,1,0,1,1},{}};
+                proposal.roll=static_cast<std::uint16_t>(st::draw(pw.seed,proposal));
+                book.history.push_back({1,proposal});book.latest[1]=proposal;book.decisions=1;
+                const auto prefix=mh::write(nullptr,*state);
+                std::ostringstream journal;
+                journal<<"tick,kind,event,index,hash,payload\n";
+                const mh::Prefix empty{};
+                for(unsigned i=0;i<mh::kinds;++i)
+                    journal<<0<<','<<mh::names[i]<<",boundary,0,"<<empty[i].hash<<",\n";
+                (void)mh::write(&journal,*state);
+                check(mh::compact_proposals(*state,prefix)==1&&book.history.empty()&&
+                      book.decisions==1&&book.retired==1&&st::same(book.latest[1],proposal)&&
+                      !st::entry(book,1)&&mh::equal(mh::write(nullptr,*state),prefix),
+                      "closed strategic proposal retires without losing latest decision or lifetime ID");
+                mh::ProposalProof proof{};proof.target=1;proof.seed=pw.seed;
+                proof.next_id=pw.next_citizen_id;
+                std::istringstream input(journal.str());
+                check(mh::equal(mh::read_segment(input,0,pw.tick,empty,nullptr,&proof),prefix)&&
+                      proof.matches(book),"durable proposals reconstruct latest decision cache");
+                storage::Writer encoded;c::fields(encoded,*state);
+                auto decoded=std::make_unique<c::Snapshot>();
+                storage::Reader reader{encoded.bytes,0,encoded.bytes.size()};c::fields(reader,*decoded);
+                check(reader.pos==encoded.bytes.size()&&proof.matches(decoded->strategic_decisions),
+                      "retired strategic cursor survives checkpoint codec");
+                ++decoded->strategic_decisions.retired_hash;
+                check(!proof.matches(decoded->strategic_decisions),"forged archived proposal cursor rejected");
+            }
             auto missing=saved->military_stock;missing.protective_history.erase(missing.protective_history.begin());
             check(!eq::reconciles_protective(missing,inputs),
                   "missing failed manufacturing evidence rejected");

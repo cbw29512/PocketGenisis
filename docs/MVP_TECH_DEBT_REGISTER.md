@@ -563,3 +563,13 @@ history digest checked before save/install; no eligible prefix uses the
 ordinary checkpoint path. Exact-head qualification and nonempty host
 retirement/restart evidence are pending. Strategic and individual compaction,
 technology-qualified production and ordinary activation remain open.
+
+D05 closed proposal compaction: absolute decision IDs now resolve through
+resident-prefix offsets, while latest office-pair decisions survive in the
+existing cache. Closed undeployed tick groups retire at the durable host
+boundary; paid deployments and peace references pin the prefix until their
+coordinated retirement exists. Resume independently replays proposal bytes
+and compares the archived cursor and complete latest cache. Controlled codec
+and archive regressions added. Exact-head qualification pending; completed
+paid event/member/effect compaction, individual mandate/service receipts,
+qualified production, and canonical activation remain open.
