@@ -2,16 +2,19 @@
 from collections import Counter
 from contextlib import closing
 from itertools import groupby
-from conflict_replay import FIELDS, PEACE_FIELDS, MEAL_FIELDS, replay, BLOCKED, FATAL, INJURED, MASK
+from conflict_replay import FIELDS, PEACE_FIELDS, MEAL_FIELDS, MAGNITUDE_FIELDS, replay, BLOCKED, FATAL, INJURED, MASK
 from observatory_evidence import rows, uint
 from audit_conflict_pulses import audit_pulse_stream
 
 
 def audit(info, segments, prefix, people):
     version = info.get("conflict_runtime_version")
-    if version not in ("1", "2", "3"):
+    if version not in ("1", "2", "3", "4"):
         raise ValueError("Missing conflict policy identity")
-    fields = FIELDS + (PEACE_FIELDS if version in ("2", "3") else ()) + (MEAL_FIELDS if version == "3" else ())
+    fields = FIELDS + (PEACE_FIELDS if version in ("2", "3", "4") else ()) + (MEAL_FIELDS if version in ("3", "4") else ())
+    if version == "4":
+        fields += MAGNITUDE_FIELDS
+    severities = Counter()
     seed = uint(info["accepted_seed"], "seed", MASK)
     year = uint(info["ticks_per_year"], "ticks per year")
     if year != 43200:
@@ -46,7 +49,7 @@ def audit(info, segments, prefix, people):
                         or r["x"] >= width or r["y"] >= height or r["claimants"] > cap
                         or event != (namespace | (tick*2*width*height+2*(r["y"]*width+r["x"])+r["resource"]+1))):
                     raise ValueError("Invalid conflict exposure identity")
-                if (tick % interval or r["resource"] not in ((0, 1) if version == "3" else (1,)) or
+                if (tick % interval or r["resource"] not in ((0, 1) if version in ("3", "4") else (1,)) or
                         (r["gate_faces"], r["escalation_faces"], r["max_damage"]) != (gate, escalation, damage) or
                         any(r[f"base_{i}"] != 30 for i in range(3))):
                     raise ValueError("Conflict receipt differs from compiled runtime policy")
@@ -66,11 +69,13 @@ def audit(info, segments, prefix, people):
                     participants.add(ident)
                 previous_tick, previous_event = tick, event
                 replay(r, seed, version, width, height)
-                if version == "3":
+                if version == "4" and r["severity_roll"]:
+                    severities[str(r["severity_roll"])] += 1
+                if version in ("3", "4"):
                     totals["food_disputes"] += int(r["resource"] == 0)
                     totals["water_disputes"] += int(r["resource"] == 1)
                     totals["negotiated_meals"] += int(bool(r["peace_food_recipient"]))
-                if version in ("2", "3"):
+                if version in ("2", "3", "4"):
                     totals["retreats"] += int(r["peace_kind"] == 1)
                     totals["negotiated_yields"] += int(r["peace_kind"] == 2)
                 totals["opportunities"] += 1
@@ -108,9 +113,10 @@ def audit(info, segments, prefix, people):
             coverage = None
     if fatalities:
         raise ValueError("Conflict receipts disagree with death archive")
-    return dict(**({"pulse_coverage": coverage} if coverage is not None else {}),
-                **({k: totals[k] for k in ("retreats", "negotiated_yields")} if version in ("2", "3") else {}),
-                **({k: totals[k] for k in ("food_disputes", "water_disputes", "negotiated_meals")} if version == "3" else {}), **{k: totals[k] for k in ("opportunities", "blocked", "drawn",
+    return dict(**({"injury_severity_counts": {str(i): severities[str(i)] for i in range(1,11)}} if version == "4" else {}),
+                **({"pulse_coverage": coverage} if coverage is not None else {}),
+                **({k: totals[k] for k in ("retreats", "negotiated_yields")} if version in ("2", "3", "4") else {}),
+                **({k: totals[k] for k in ("food_disputes", "water_disputes", "negotiated_meals")} if version in ("3", "4") else {}), **{k: totals[k] for k in ("opportunities", "blocked", "drawn",
                  "gate_winning_faces", "gate_successes", "injuries", "fatalities", "damage")},
                 expected_gate_successes=totals["gate_winning_faces"]/1000,
                 scope="recorded_local_conflict_proposals_only")

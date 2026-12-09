@@ -523,11 +523,49 @@ static void check_expanded_asteroid_stock(){
               state->events==1&&state->food_lost==lost,"no repeat or stale visible receipt");
     }
 }
+static void check_conditional_conflict_magnitude(){
+    namespace lc=local_conflict;
+    auto w=std::make_unique<World>();initialize(*w,42);
+    w->tick=20*ticks_per_year;w->descendant_count=2;w->next_citizen_id=5;
+    for(unsigned i=0;i<2;++i){
+        auto& c=w->descendants[i];c.id=3+i;c.birth_tick=1;
+        c.x=10;c.y=10;c.health=100;c.thirst=25;c.personality.fill(50);
+    }
+    w->tiles[10*width+10].water=1;
+    const lc::Pair pair{3,4,lc::Resource::water,10,10,2};
+    const lc::PhysicalPolicy policy{{500,{30,30,30}},500,100};
+    const std::array<bool,lc::count> confront{{false,false,true}},retreat{{true,false,false}};
+    std::array<bool,10> seen{};bool missed=false,escalation_missed=false;
+    for(unsigned seed=1;seed<=10000;++seed){
+        w->seed=seed;lc::EncounterReceipt r{};
+        check(lc::plan_encounter(*w,pair,policy,confront,confront,nullptr,r),"actual pair proposal");
+        if(r.damage){
+            const event_magnitude::Damage m{r.severity_roll,r.detail_roll};
+            check(m.valid()&&m.coordinate()==r.damage_roll&&r.damage==1+m.coordinate()/10&&
+                  r.after==100-r.damage,"real combat damage uses common severity");
+            seen[m.severity-1]=true;
+        }else{
+            check(!r.severity_roll&&!r.detail_roll&&r.damage_roll==lc::no_gate,
+                  "failed conflict gates never draw severity");
+            missed|=r.disposition==lc::Disposition::missed;
+            escalation_missed|=r.disposition==lc::Disposition::escalation_missed;
+        }
+        lc::EncounterReceipt peace{};
+        check(lc::plan_encounter(*w,pair,policy,confront,retreat,nullptr,peace)&&
+              !peace.damage&&!peace.severity_roll&&!peace.detail_roll,
+              "retreat does not draw injury dice");
+        if(missed&&escalation_missed&&std::all_of(seen.begin(),seen.end(),[](bool v){return v;}))break;
+    }
+    check(missed&&escalation_missed&&std::all_of(seen.begin(),seen.end(),[](bool v){return v;}),
+          "all ten combat severity levels and both failed gates observed");
+}
 static void check_conditional_predator_magnitude(){
     Citizen c{};c.id=3;c.health=100;c.personality.fill(50);
     wildlife::WildlifeTile tile{};tile.count[wildlife::bear]=64;
     std::array<bool,10> seen{};bool avoided=false,escaped=false;
     for(std::uint64_t seed=1;seed<=100000;++seed){
+        // Alternate group sizes: a large group always attacks under the old law.
+        tile.count[wildlife::bear]=seed%2?64:2;
         auto rng=hazards::runtime::event_rng(seed,c.id,600);
         const auto r=hazards::runtime::resolve(c,tile,600,1,rng);
         if(r.applied_damage){
@@ -935,6 +973,7 @@ int main(){
         check_spectrum_stock_impact();
         check_expanded_asteroid_stock();
         check_asteroid_environment();
+        check_conditional_conflict_magnitude();
         check_conditional_predator_magnitude();
         check_conditional_accident_magnitude();
         check_catastrophic_rate_owners();

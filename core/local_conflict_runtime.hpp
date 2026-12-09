@@ -23,7 +23,7 @@
 
 namespace genesis::local_conflict::runtime {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=3,scarcity_sources_version=1;
+inline constexpr unsigned version=4,scarcity_sources_version=1;
 #else
 inline constexpr unsigned version=1;
 #endif

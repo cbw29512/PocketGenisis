@@ -8,6 +8,7 @@ RETREAT, NEGOTIATE, CONFRONT, NO_CHOICE = range(4)
 PEACE_FIELDS = ("peace_kind", "peace_mover", "peace_destination_plus_one")
 MEAL_FIELDS = ("peace_food_recipient", "peace_food_before", "peace_food_after",
                "peace_hunger_before", "peace_hunger_after")
+MAGNITUDE_FIELDS = ("severity_roll", "detail_roll")
 NO_D100, NO_D1000 = 100, 1000
 FIELDS = ("tick", "event_id", "actor_id", "other_id", "x", "y", "resource",
           "claimants", "stock", "actor_need", "other_need", "actor_health",
@@ -78,6 +79,8 @@ def replay(r, seed, version="1", width=100, height=60):
                     other_roll=NO_D100, other_choice=NO_CHOICE,
                     escalation_roll=NO_D1000, damage_roll=NO_D1000,
                     damage=0, health_after=r["health_before"], disposition=BLOCKED)
+    if version == "4":
+        expected.update(severity_roll=0, detail_roll=0)
     distributions = []
     for party in ("actor", "other"):
         avail = vector(r, party+"_available", 3)
@@ -99,7 +102,7 @@ def replay(r, seed, version="1", width=100, height=60):
         if gate < r["gate_faces"]:
             _, roll, choice = decision(state, distributions[0])
             expected.update(actor_roll=roll, actor_choice=choice, disposition=NON_ESCALATING)
-            if choice == CONFRONT or (version in ("2", "3") and choice == NEGOTIATE):
+            if choice == CONFRONT or (version in ("2", "3", "4") and choice == NEGOTIATE):
                 first_choice = choice
                 _, word = next_word(initial)
                 state, roll, choice = decision(word ^ RESPONSE_DOMAIN, distributions[1])
@@ -108,14 +111,20 @@ def replay(r, seed, version="1", width=100, height=60):
                     state, escalation = bounded(state, 1000)
                     expected.update(escalation_roll=escalation, disposition=ESCALATION_MISSED)
                     if escalation < r["escalation_faces"]:
-                        _, draw = bounded(state, 1000)
+                        if version == "4":
+                            state, tier = bounded(state, 10)
+                            _, detail = bounded(state, 100)
+                            draw = tier*100+detail
+                            expected.update(severity_roll=tier+1, detail_roll=detail+1)
+                        else:
+                            _, draw = bounded(state, 1000)
                         damage = min(r["health_before"], 1+draw*r["max_damage"]//1000)
                         remaining = r["health_before"]-damage
                         expected.update(damage_roll=draw, damage=damage, health_after=remaining,
                                         disposition=INJURED if remaining else FATAL)
     if any(r[k] != v for k, v in expected.items()):
         raise ValueError("Conflict replay mismatch")
-    if version in ("2", "3"):
+    if version in ("2", "3", "4"):
         kind, mover, to = (r[k] for k in PEACE_FIELDS)
         if kind not in (0, 1, 2) or any(type(r[k]) is not int or not 0 <= r[k] <= MASK for k in PEACE_FIELDS):
             raise ValueError("Invalid peaceful consequence")
@@ -131,7 +140,7 @@ def replay(r, seed, version="1", width=100, height=60):
                 raise ValueError("Nonlocal peaceful movement")
         elif to:
             raise ValueError("Unearned peaceful movement")
-    if version == "3":
+    if version in ("3", "4"):
         meal = tuple(r[k] for k in MEAL_FIELDS)
         if r["peace_kind"] == 2 and r["resource"] == 0:
             actor_yields = r["peace_mover"] == r["actor_id"]

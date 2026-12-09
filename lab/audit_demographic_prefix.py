@@ -64,7 +64,7 @@ def run(root, through):
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
     versions = {'predator_runtime_version': ('1', '2'), 'work_accident_version': ('1', '2', '3', '4'),
-                'conflict_runtime_version': ('1', '2', '3')}
+                'conflict_runtime_version': ('1', '2', '3', '4')}
     for key, allowed in versions.items():
         if key in info and info[key] not in allowed:
             raise ValueError(f'Unsupported hazard policy version: {key}')
@@ -72,7 +72,7 @@ def run(root, through):
     predator = info.get('predator_runtime_version') in ('1', '2')
     cause_names = dict(DEATH_CAUSES)
     accident = info.get('work_accident_version') in ('1', '2', '3', '4')
-    conflict = info.get('conflict_runtime_version') in ('1', '2', '3')
+    conflict = info.get('conflict_runtime_version') in ('1', '2', '3', '4')
     combined = info.get('combined_hazard_version') == '1'
     triple = info.get('combined_conflict_version') == '1'
     if (('combined_hazard_version' in info and not combined) or
@@ -143,7 +143,7 @@ def run(root, through):
         from audit_work_accidents import audit
         wildlife["work_accident_evidence"] = audit(info, segments, prefix, people)
     if conflict:
-        if info.get('conflict_observation_version') != ('2' if info.get('conflict_runtime_version') == '3' else '1'):
+        if info.get('conflict_observation_version') != ('2' if info.get('conflict_runtime_version') in ('3', '4') else '1'):
             raise ValueError('Missing or unsupported conflict observation policy')
         inactive = ("warfare_deaths",) + (() if disaster else ("disaster_deaths",))
         if not predator:

@@ -1,6 +1,7 @@
 #pragma once
 #include "local_conflict_pairs.hpp"
 #include "injury.hpp"
+#include "event_magnitude.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "land_movement.hpp"
 #endif
@@ -77,6 +78,7 @@ struct EncounterReceipt {
     Disposition disposition{Disposition::blocked};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     PeacefulMove peace{};
+    unsigned severity_roll{},detail_roll{};
 #endif
 };
 inline bool plan_encounter(const World& w,const Pair& pair,
@@ -173,9 +175,18 @@ inline bool plan_encounter(const World& w,const Pair& pair,
     if(r.other_choice!=confront){r.disposition=Disposition::non_escalating;return true;}
     rng.bounded(faces,die);r.escalation_roll=die;
     if(die>=rules.escalation_faces){r.disposition=Disposition::escalation_missed;return true;}
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Only mutual confrontation and a successful escalation admit damage.
+    // Reuse the same severity/detail law as work and wildlife injury.
+    const auto magnitude=event_magnitude::damage(rng,true);
+    if(!magnitude.valid())return false;
+    r.severity_roll=magnitude.severity;r.detail_roll=magnitude.detail;
+    r.damage_roll=magnitude.coordinate();
+#else
     rng.bounded(faces,die);r.damage_roll=die;
+#endif
     const auto hit=injury::resolve({injury::Source::violence,b->health,
-                                 1+die*rules.maximum_damage/faces,false,false});
+                                 1+r.damage_roll*rules.maximum_damage/faces,false,false});
     r.after=hit.health_after;r.damage=hit.damage;
     r.disposition=r.after?Disposition::injured:Disposition::fatal;
     return true;
