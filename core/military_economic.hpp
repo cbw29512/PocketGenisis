@@ -12,6 +12,7 @@ struct Costs {
     std::uint64_t polity{},duty{},condition{},retired{},food_held{},water_held{};
     std::uint64_t deaths{},departures{},wounded{},impaired{},fit{};
     std::uint64_t inaccessible_food{},inaccessible_water{},burdened_water_held{};
+    std::uint64_t protective_condition{},protective_retired{};
 };
 struct Report {bool accepted{};Costs a{},b{};};
 inline Report summarize(const strategic::Book& proposals,const deployment::Book& paid,
@@ -28,6 +29,8 @@ inline Report summarize(const strategic::Book& proposals,const deployment::Book&
         auto& cost=m.organization==proposal.initiator?report.a:report.b;
         cost.duty+=m.duty_after-m.duty_before;
         cost.condition+=m.before-m.after;cost.retired+=!m.after;
+        cost.protective_condition+=m.protection_before-m.protection_after;
+        cost.protective_retired+=m.protection_asset&&!m.protection_after;
         cost.food_held+=m.food;cost.water_held+=m.water;
         if(m.water_burden)cost.burdened_water_held+=m.water;
         switch(row.effect){
@@ -68,6 +71,7 @@ inline bool reconciles_current(const World& w,const deployment::Book& paid,
             }
             if(!person||!valid_military_service(*person,w.tick)||
                person->military_service.duty!=m.duty_after||
+               person->military_service.training!=m.training||
                person->military_service.last_action!=w.tick||
                person->military_service.organization!=m.organization||
                person->carried.food!=m.food||person->carried.water!=m.water||

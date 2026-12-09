@@ -10,12 +10,13 @@
 namespace genesis::military::consequences {
 // Fictional simulation effects only. No historical casualty rates,
 // physical weapon effects or defaults are inferred by the runtime.
-inline constexpr unsigned version=2;
+inline constexpr unsigned version=3;
 inline constexpr std::uint64_t domain=UINT64_C(0x5741524546464543);
 inline constexpr std::uint64_t event_tag=UINT64_C(1)<<61;
 struct Policy {
     std::uint16_t winning_harm{},losing_harm{},departure{};
     std::array<std::uint8_t,10> damage{},impairment{};
+    std::uint32_t protection_bp{}; // explicit abstract game modifier
 };
 inline bool valid(const Policy& p) noexcept {
     if(!p.winning_harm||!p.losing_harm||
@@ -33,10 +34,11 @@ struct Row {
     std::uint8_t before{},after{};
     Effect effect{};
     std::uint8_t impairment_before{},impairment_after{};
+    std::uint16_t harm_faces{};
 };
 struct Record {std::uint64_t decision{};Policy policy{};};
 struct Book {std::vector<Record> records;std::vector<Row> rows;};
-inline constexpr std::size_t wire_limit=4+deployment::limit*(8+6+20+8+4+5);
+inline constexpr std::size_t wire_limit=4+deployment::limit*(8+6+20+4+8+4+5+2);
 inline std::pair<unsigned,unsigned> draw(std::uint64_t seed,std::uint64_t decision,
         std::uint64_t actor) noexcept {
     Rng root{seed^domain};Rng event{root.next()^decision};Rng rng{event.next()^actor};
@@ -49,7 +51,14 @@ inline Row outcome(std::uint64_t seed,const deployment::Record& d,
     Row row{m.actor,static_cast<std::uint16_t>(dice.first),0,
         static_cast<std::uint8_t>(health),static_cast<std::uint8_t>(health),Effect::fit};
     row.impairment_before=row.impairment_after=static_cast<std::uint8_t>(prior_impairment);
-    const auto harm=m.organization==d.winner?p.winning_harm:p.losing_harm;
+    const auto base=m.organization==d.winner?p.winning_harm:p.losing_harm;
+    // Existing uncertain-probability law retains at least one possible
+    // harm face; protection never grants categorical immunity.
+    const auto reduction=std::int64_t(p.protection_bp)*m.protection_before;
+    const auto exposure=technology_effects::signed_exposure(true,technology_effects::Die::d1000,
+        static_cast<probability::BasisPoints>(base*10),-reduction);
+    const auto harm=exposure.effective_faces;
+    row.harm_faces=static_cast<std::uint16_t>(harm);
     if(dice.first<harm){
         row.raw=static_cast<std::uint16_t>(dice.second);
         const auto hit=injury::resolve({injury::Source::warfare,health,
@@ -78,7 +87,7 @@ inline bool valid(const Book& b,const deployment::Book& deployed,std::uint64_t s
             const auto e=outcome(seed,d,m,row.before,r.policy,row.impairment_before);
             if(row.actor!=e.actor||row.roll!=e.roll||row.raw!=e.raw||
                row.after!=e.after||row.effect!=e.effect||
-               row.impairment_after!=e.impairment_after)return false;
+               row.impairment_after!=e.impairment_after||row.harm_faces!=e.harm_faces)return false;
         }
         offset+=d.count;
     }
@@ -128,7 +137,16 @@ inline bool apply(Book& b,const deployment::Book& deployed,const strategic::Book
             if(slot<2||slot>=live_capacity)return false;
             auto& c=next->descendants[slot-2];
             if(c.military_service.organization!=m.organization||
-               c.military_service.last_action!=w.tick||!command::ready(*next,c,*eden))return false;
+               c.military_service.last_action!=w.tick||!command::ready(*next,c,*eden)||
+               c.military_service.training!=m.training||
+               effective_score(c,c.strength,w.tick,Capability::strength)!=m.strength||
+               effective_score(c,c.endurance,w.tick,Capability::endurance)!=m.endurance)return false;
+            if(m.protection_asset){
+                const auto* armor=equipment::find(*inventory,m.protection_asset);
+                if(m.protection_after?(!armor||armor->holder!=c.id||
+                    armor->kind!=equipment::Kind::protective||armor->condition!=m.protection_after):
+                    bool(armor))return false;
+            }
             if(!injury::valid_impairment(c.impairment,c.id,c.birth_tick,w.tick))return false;
             const auto row=outcome(w.seed,d,m,c.health,p,c.impairment.percent);
             if(row.effect==Effect::departed){

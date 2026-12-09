@@ -473,3 +473,18 @@ namespace in prior audit regression. No new historical probabilities or
 canonical policy supplied. Mandate history beyond the latest term, actual
 qualified production and canonical admission remain open. Exact-head CI
 pending.
+
+D05 abstract equipment/capability effects: strategic receipts now retain
+actual effective strength/endurance (including lasting impairment), paid
+training, and any actually issued protective stock with before/after
+condition. Explicit physical and capped training weights contribute to
+the existing contest; protection reduces uncertain harm through the
+shared bounded probability law and spends real condition. No protection
+without a paid asset, no automatic immunity or free repair. Consequence
+admission verifies current participant capability and protective custody;
+economic reports include protective wear and retirement separately.
+Updated codecs, replay and controlled regression. Corrected the nested
+campaign test's outer claim scope assumption. Coefficients are optional
+explicit abstract game settings, not selected production values. D09,
+production admission and long-term evidence still gate activation.
+Exact-head qualification pending.

@@ -877,6 +877,13 @@ static void check_council_jurisdiction(){
                             10*std::min(999u,proposal_roll+1));
                         {
                             namespace campaign=military::campaign;
+                            // This is an independent copied world. The
+                            // surrounding fixture has its own active scope.
+                            struct IsolatedClaims {
+                                project_labor::Claims* prior{project_labor::active};
+                                IsolatedClaims(){project_labor::active=nullptr;}
+                                ~IsolatedClaims(){project_labor::active=prior;}
+                            } isolated;
                             auto scheduled=std::make_unique<integrated::State>(*command);
                             auto& sw=scheduled->world;auto& stock=scheduled->military_stock;
                             const auto from=scheduled->sites.sites[construction::store_slot(1)].tile;
@@ -937,6 +944,43 @@ static void check_council_jurisdiction(){
                             check(preview.outcome==military::contest::Outcome::uncontested&&
                                   preview.winner==7,"controlled count-only uncontested preview");
                             namespace dep=military::deployment;
+                            {
+                                auto protected_fixture=std::make_unique<integrated::State>(*command);
+                                auto& aw=protected_fixture->world;auto& as=protected_fixture->military_stock;
+                                auto& actor=aw.descendants[4];
+                                const auto item_tile=static_cast<std::uint16_t>(unsigned(actor.y)*width+actor.x);
+                                as.assets[as.count++]={as.produced+1,7,3,aw.tick,item_tile,2,2,eq::Kind::protective};
+                                ++as.produced;
+                                check(eq::issue(as,aw,protected_fixture->knowledge,protected_fixture->sites,
+                                    protected_fixture->farms,protected_fixture->residences,actor,1,as.produced,&eden),
+                                    "actual protective item issued to existing service member");
+                                project_labor::Scope actions;
+                                actions.reserve(aw,subordinate.id);
+                                const dep::Policy coefficients{1,1,1,1,1,10,1};
+                                auto& paid=protected_fixture->deployments;
+                                check(dep::commit(paid,protected_fixture->strategic_decisions,as,aw,
+                                    protected_fixture->knowledge,protected_fixture->sites,
+                                    protected_fixture->farms,protected_fixture->residences,1,0,coefficients,&eden),
+                                    "actual paid protective deployment");
+                                const auto& m=paid.members.front();
+                                const auto& event=paid.records.front();
+                                check(m.training==actor.military_service.training&&
+                                      m.strength==effective_score(actor,actor.strength,aw.tick,Capability::strength)&&
+                                      m.endurance==effective_score(actor,actor.endurance,aw.tick,Capability::endurance)&&
+                                      m.protection_before==2&&m.protection_after==1&&
+                                      eq::find(as,m.protection_asset)&&eq::find(as,m.protection_asset)->condition==1&&
+                                      event.strength_a==1u+m.before+m.strength+m.endurance+
+                                        std::min(m.training,std::uint64_t(10))&&
+                                      dep::valid(paid,protected_fixture->strategic_decisions,aw.seed,aw.tick,aw.next_citizen_id),
+                                      "actual capability, training and protection condition contribute");
+                                military::consequences::Policy harm{};
+                                harm.winning_harm=harm.losing_harm=500;harm.damage.fill(1);
+                                const auto unmodified=military::consequences::outcome(aw.seed,event,m,actor.health,harm);
+                                harm.protection_bp=10000; // boundary fixture, not game balance
+                                const auto bounded=military::consequences::outcome(aw.seed,event,m,actor.health,harm);
+                                check(unmodified.harm_faces==500&&bounded.harm_faces==1,
+                                      "protection benefit cannot eliminate uncertain injury");
+                            }
                             auto& deployed=command->deployments;
                             const dep::Policy policy{1,1,1}; // fixture, not calibrated strength
                             project_labor::Scope actions;

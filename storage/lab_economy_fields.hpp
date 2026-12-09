@@ -202,6 +202,8 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(d.strength_a);io.field(d.strength_b);io.field(d.offset);io.field(d.count);
         io.field(d.roll_a);io.field(d.roll_b);io.field(d.tie);
         io.field(d.policy.person);io.field(d.policy.condition);io.field(d.policy.wear);
+        io.field(d.policy.physical);io.field(d.policy.training);io.field(d.policy.training_cap);
+        io.field(d.policy.protective_wear);
     }
     for(auto& m:deployment.members){
         io.field(m.actor);io.field(m.organization);io.field(m.asset);io.field(m.before);
@@ -211,6 +213,8 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(m.water_source_plus_one);io.field(m.tile);
         for(auto& n:m.immunity)io.field(n);
         for(auto& n:m.resistance)io.field(n);
+        io.field(m.training);io.field(m.protection_asset);io.field(m.protection_before);
+        io.field(m.protection_after);io.field(m.strength);io.field(m.endurance);
     }
     auto& effects=s.war_effects;
     std::size_t effect_records=effects.records.size(),effect_rows=effects.rows.size();
@@ -223,11 +227,12 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(e.decision);io.field(e.policy.winning_harm);io.field(e.policy.losing_harm);
         io.field(e.policy.departure);for(auto& n:e.policy.damage)io.field(n);
         for(auto& n:e.policy.impairment)io.field(n);
+        io.field(e.policy.protection_bp);
     }
     for(auto& row:effects.rows){
         io.field(row.actor);io.field(row.roll);io.field(row.raw);
         io.field(row.before);io.field(row.after);io.field(row.effect);
-        io.field(row.impairment_before);io.field(row.impairment_after);
+        io.field(row.impairment_before);io.field(row.impairment_after);io.field(row.harm_faces);
     }
 #endif
     selection_fields(io,s);

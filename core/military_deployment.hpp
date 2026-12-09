@@ -7,7 +7,7 @@
 namespace genesis::military::deployment {
 // Paid strategic commitment, not an applied war. The result identifies
 // the contest; injury, peace and other consequences are separate owners.
-inline constexpr unsigned version=3;
+inline constexpr unsigned version=4;
 inline constexpr std::size_t limit=history_capacity;
 struct Member {
     std::uint64_t actor{},organization{},asset{};
@@ -20,10 +20,17 @@ struct Member {
     std::uint16_t water_source_plus_one{},tile{};
     std::array<std::uint16_t,disease_count> immunity{};
     std::array<std::uint8_t,disease_count> resistance{};
+    std::uint64_t training{},protection_asset{};
+    std::uint16_t protection_before{},protection_after{};
+    std::uint8_t strength{},endurance{};
 };
-struct Policy {std::uint32_t person{},condition{},wear{};};
+struct Policy {
+    std::uint32_t person{},condition{},wear{};
+    std::uint32_t physical{},training{},training_cap{},protective_wear{};
+};
 inline bool valid(const Policy& p) noexcept {
-    return p.person&&p.condition&&p.wear&&p.wear<=UINT16_MAX;
+    return p.person&&p.condition&&p.wear&&p.wear<=UINT16_MAX&&
+        bool(p.training)==bool(p.training_cap)&&p.protective_wear<=UINT16_MAX;
 }
 struct Record {
     std::uint64_t decision{},tick{},winner{},strength_a{},strength_b{};
@@ -32,11 +39,15 @@ struct Record {
     Policy policy{};
 };
 struct Book {std::vector<Record> records;std::vector<Member> members;};
-inline constexpr std::size_t wire_limit=4+limit*(5*8+2*4+3*2+3*4+5*8+2*2+3+2*8+2*2+3*disease_count);
+inline constexpr std::size_t wire_limit=4+limit*(5*8+2*4+3*2+3*4+5*8+2*2+3+2*8+2*2+3*disease_count+4*4+2*8+2*2+2);
 inline bool add_strength(std::uint64_t& total,const Member& m,const Policy& p) noexcept {
-    const auto n=std::uint64_t(p.person)+std::uint64_t(p.condition)*m.before;
-    if(n>contest::max_strength-total)return false;
-    total+=n;return true;
+    const auto add=[&](std::uint64_t n) noexcept {
+        if(total>contest::max_strength||n>contest::max_strength-total)return false;
+        total+=n;return true;
+    };
+    return add(p.person)&&add(std::uint64_t(p.condition)*m.before)&&
+        add(std::uint64_t(p.physical)*(unsigned(m.strength)+m.endurance))&&
+        add(std::uint64_t(p.training)*std::min(m.training,std::uint64_t(p.training_cap)));
 }
 inline bool valid(const Book& book,const strategic::Book& decisions,
         std::uint64_t seed,std::uint64_t tick,std::uint64_t next_id) noexcept {
@@ -53,7 +64,12 @@ inline bool valid(const Book& book,const strategic::Book& decisions,
             const auto& m=book.members[offset+i];
             if(m.actor<=previous||m.actor<3||m.actor>=next_id||!m.asset||!m.before||
                m.after!=(m.before>r.policy.wear?m.before-r.policy.wear:0)||
-               m.grade>=service::grade_count||!m.food||m.food>3||
+               m.grade>=service::grade_count||!m.training||m.strength>100||m.endurance>100||
+               bool(m.protection_asset)!=bool(m.protection_before)||
+               (m.protection_asset&&(!r.policy.protective_wear||m.protection_asset==m.asset))||
+               m.protection_after!=(m.protection_before>r.policy.protective_wear?
+                   m.protection_before-r.policy.protective_wear:0)||
+               !m.food||m.food>3||
                m.water!=1||m.food_until<=r.tick||!m.water_source_plus_one||
                m.water_source_plus_one>std::size_t(width)*height||m.tile>=std::size_t(width)*height||
                m.duty_before==UINT64_MAX||m.duty_after!=m.duty_before+1||
@@ -61,7 +77,12 @@ inline bool valid(const Book& book,const strategic::Book& decisions,
                !add_strength(m.organization==d.initiator?a:b,m,r.policy))return false;
             for(unsigned k=0;k<disease_count;++k)
                 if(m.immunity[k]>disease_rules[k].immunity||m.resistance[k]>100)return false;
-            for(unsigned j=0;j<i;++j)if(book.members[offset+j].asset==m.asset)return false;
+            for(unsigned j=0;j<i;++j){
+                const auto& other=book.members[offset+j];
+                if(other.asset==m.asset||other.protection_asset==m.asset||
+                   (m.protection_asset&&(other.asset==m.protection_asset||
+                    other.protection_asset==m.protection_asset)))return false;
+            }
             previous=m.actor;
         }
         if(!a||a!=r.strength_a||b!=r.strength_b)return false;
@@ -122,6 +143,23 @@ inline bool commit(Book& book,const strategic::Book& decisions,equipment::Stock&
                 row.receipt.immunity[k]=person.diseases[k].immunity;
                 row.receipt.resistance[k]=person.diseases[k].resistance;
             }
+            row.receipt.training=person.military_service.training;
+            row.receipt.strength=static_cast<std::uint8_t>(
+                effective_score(person,person.strength,w.tick,Capability::strength));
+            row.receipt.endurance=static_cast<std::uint8_t>(
+                effective_score(person,person.endurance,w.tick,Capability::endurance));
+            if(policy.protective_wear){
+                for(unsigned k=0;k<stock.count;++k){
+                    const auto& protection=stock.assets[k];
+                    if(protection.holder!=person.id||protection.kind!=equipment::Kind::protective)continue;
+                    row.receipt.protection_asset=protection.id;
+                    row.receipt.protection_before=protection.condition;
+                    row.receipt.protection_after=static_cast<std::uint16_t>(
+                        protection.condition>policy.protective_wear?
+                        protection.condition-policy.protective_wear:0);
+                    break;
+                }
+            }
             if(!add_strength(asset.organization==a.store?result.strength_a:result.strength_b,
                               row.receipt,policy))return false;
             staged.push_back(row);
@@ -146,6 +184,8 @@ inline bool commit(Book& book,const strategic::Book& decisions,equipment::Stock&
         auto& person=w.descendants[row.slot-2];
         person.military_service=row.service;project_labor::used(w,person.id);
         equipment::spend_condition(stock,*equipment::find(stock,row.receipt.asset),policy.wear);
+        if(row.receipt.protection_asset)
+            equipment::spend_condition(stock,*equipment::find(stock,row.receipt.protection_asset),policy.protective_wear);
         book.members.push_back(row.receipt);
     }
     book.records.push_back(result);
