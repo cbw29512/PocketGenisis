@@ -3,6 +3,7 @@
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
+#include "../core/military_production.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -265,6 +266,49 @@ static void check_council_jurisdiction(){
         check(prepare().authority.organization==7,"unoccupied candidate remains eligible");
         scope.reserve(w,applicant.id);
         check(!prepare().authority.organization,"reserved action denies candidate");
+    }
+    // Controlled existing abstract material stocks; never grant equipment
+    // merely from knowledge. Exercise the actual paid producer transaction.
+    ++w.tick;applicant.action=Action::idle;
+    auto& stock=state->wild.raw_hides;
+    auto& gear=state->military_equipment;
+    const auto tile=unsigned(applicant.y)*width+applicant.x;
+    stock.produced=stock.converted=stock.water_used=stock.stone_used=stock.work_used=2;
+    stock.prepared_count=1;stock.prepared[0]={static_cast<std::uint16_t>(tile),2};
+    stock.bindings.count=1;stock.bindings.produced=2;
+    stock.bindings.lots[0]={static_cast<std::uint16_t>(tile),2};
+    w.tiles[tile].stone=2;
+    check(material_tools::craft(stock.tools,tile,w.tiles[tile].stone)&&
+          hides::valid(stock,w.tick),"valid existing material and implement fixture");
+    auto* maker=discovery::holder_at(state->knowledge,applicant.id);
+    check(maker!=nullptr,"actual worker holder");
+    military::production::Receipt receipt{};
+    {
+        project_labor::Scope projects;
+        work_accident::Capture capture;
+        check(!military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  stock,gear,chair,applicant,7,nullptr,receipt)&&!gear.count&&!receipt.asset,
+              "missing technology cannot manufacture");
+        for(const auto tech:{discovery::stone_tools,discovery::cordage,discovery::hide_processing,
+                             discovery::sewing,discovery::protective_armor}){
+            maker->known=maker->known|discovery::tech_bit(tech);
+            auto* level=discovery::reserve_annual(state->knowledge,0,tech);
+            check(level!=nullptr,"retain required production capability");
+            level->level=level->historical_max=1;
+        }
+        const auto role=career::work_time::index(unsigned(career::registry::Role::material_processor));
+        const auto prior_paid=applicant.career_time.ticks[role];
+        check(military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  stock,gear,chair,applicant,7,nullptr,receipt)&&receipt.asset==1&&
+              receipt.actor==applicant.id&&gear.assets[0].producer==applicant.id&&
+              gear.assets[0].kind==military::equipment::Kind::protective&&
+              stock.prepared[0].units==1&&stock.bindings.lots[0].units==1&&
+              stock.tools.used==1&&stock.equipment_made==1&&gear.manufactured==1&&
+              applicant.career_time.ticks[role]==prior_paid+1&&hides::valid(stock,w.tick)&&
+              military::equipment::valid(w,gear),"real conserved paid protective output");
+        check(!military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  stock,gear,chair,applicant,7,nullptr,receipt)&&gear.count==1&&
+              stock.equipment_made==1,"duplicate paid production refused");
     }
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);

@@ -8,7 +8,7 @@ namespace genesis::military::equipment {
 // Fictional finished assets only. No manufacture recipe, weapon stats,
 // discovery unlock, or automatic supply. Delivery owner must consume a
 // real, verified finished asset before the receiver publishes custody.
-inline constexpr unsigned version=2,capacity=descendant_capacity;
+inline constexpr unsigned version=3,capacity=descendant_capacity;
 inline constexpr std::uint16_t carried_tile=width*height;
 static_assert(capacity<65536&&width*height<65536);
 enum class Kind:std::uint8_t {basic=1,protective,industrial,mounted,specialist,mechanized};
@@ -20,16 +20,17 @@ struct Asset {
     // The most recent actual transport, not fabricated production evidence.
     std::uint64_t transport_tick{},carrier{};
     std::uint16_t transport_from{},transport_to{};
+    std::uint64_t producer{},production_community{};
 };
 struct Book {
-    std::uint64_t received{},retired{},transported{};
+    std::uint64_t received{},retired{},transported{},manufactured{};
     std::uint16_t count{};
     std::array<Asset,capacity> assets{};
 };
-inline constexpr std::size_t wire_max=26+capacity*64;
+inline constexpr std::size_t wire_max=34+capacity*80;
 inline bool valid(const World& w,const Book& b) noexcept {
-    if(b.count>b.assets.size()||b.retired>b.received||b.received-b.retired!=b.count)return false;
-    std::uint64_t previous=0;
+    if(b.count>b.assets.size()||b.retired>b.received||b.manufactured>b.received||b.received-b.retired!=b.count)return false;
+    std::uint64_t previous=0,manufactured_live=0;
     std::bitset<live_capacity> occupied;
     for(unsigned i=0;i<b.count;++i){
         const auto& a=b.assets[i];
@@ -51,9 +52,13 @@ inline bool valid(const World& w,const Book& b) noexcept {
             const auto dy=int(a.transport_from/width)-int(a.transport_to/width);
             if((dx<0?-dx:dx)+(dy<0?-dy:dy)!=1)return false;
         }else if(a.carrier||a.transport_from||a.transport_to)return false;
+        if(a.producer){
+            if(a.kind!=Kind::protective||a.producer<3||a.producer>=w.next_citizen_id||
+               !a.production_community||++manufactured_live>b.manufactured)return false;
+        }else if(a.production_community)return false;
         previous=a.id;
     }
-    return true;
+    return b.manufactured-manufactured_live<=b.retired;
 }
 inline Asset* find(Book& b,std::uint64_t id) noexcept {
     if(b.count>b.assets.size())return nullptr;
@@ -71,7 +76,7 @@ inline bool receive(Book& b,const World& w,std::uint64_t delivery,
        unsigned(kind)<unsigned(Kind::basic)||unsigned(kind)>unsigned(Kind::mechanized))return false;
     if(!consume_finished_asset())return false;
     b.assets[b.count++]={delivery,organization,0,w.tick,w.tick,
-        static_cast<std::uint16_t>(tile),kind,static_cast<std::uint8_t>(condition),0,0,0,0};
+        static_cast<std::uint16_t>(tile),kind,static_cast<std::uint8_t>(condition),0,0,0,0,0,0};
     ++b.received;return true;
 }
 // Physical issue from real local stock. Authority and exclusive action

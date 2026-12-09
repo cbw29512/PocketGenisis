@@ -290,6 +290,25 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "protective_armor",
+      "name": "Protective armor",
+      "catalog_id": "protective_armor",
+      "requires": [
+        "hide_processing",
+        "sewing"
+      ],
+      "activation": "Current local mandate and actual personally known retained prerequisites; shared abstract paid material assembly creates an independently identified protective asset",
+      "metric": "Conserved finished asset and paid production action",
+      "counterweight": "Shared abstract prepared material and binding stock, finite implement wear and exclusive labor; condition effects and automatic scheduling not activated",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

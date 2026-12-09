@@ -54,7 +54,7 @@ enum Tech : TechId { fire,stone_tools,shelter,cooking,food_storage,
     water_boiling,
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    hide_processing,cordage,sewing,clothing,
+    hide_processing,cordage,sewing,clothing,protective_armor,
 #endif
     tech_count };
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
@@ -113,6 +113,9 @@ inline constexpr std::array<Rule,tech_count> rules{{
     ,{"Cordage",tech_bit(stone_tools),1,0,1,35}
     ,{"Sewing",tech_bit(hide_processing)|tech_bit(cordage),1,0,1,35}
     ,{"Clothing",tech_bit(sewing),1,0,1,35}
+    // Existing catalog capability; same provisional simple-service research
+    // envelope. Discovery alone produces no finished protective asset.
+    ,{"Protective armor",tech_bit(hide_processing)|tech_bit(sewing),1,0,1,35}
 #endif
 }};
 inline constexpr unsigned work_required=30;
