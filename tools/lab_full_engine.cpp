@@ -2,6 +2,9 @@
 #include "lab_spectrum_catalog.hpp"
 #include "lab_full_runner.hpp"
 #include "lab_full_archive_retirement.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "lab_full_military_retirement.hpp"
+#endif
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -134,14 +137,15 @@ int main(int argc,char** argv) {
             const auto result=lab::run_segment(*sim,*archive,*lineage,request.seed,
                 request.cadence,end,request.target,peak,paths.first,lifetime);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            {
+            const auto military_committed=[&](){
                 namespace military_history=genesis::lab::military_history;
                 std::ifstream in(paths.first/("seed-"+std::to_string(request.seed)+".military-history.csv"));
-                if(!in||!military_history::equal(
-                    military_history::read_segment(in,start,result.end_tick,military_before),
-                    military_history::write(nullptr,sim->state())))
+                if(!in)throw std::runtime_error("cannot open new military evidence");
+                const auto verified=military_history::read_segment(in,start,result.end_tick,military_before);
+                if(!military_history::equal(verified,military_history::write(nullptr,sim->state())))
                     throw std::runtime_error("new military evidence does not match resident checkpoint");
-            }
+                return verified;
+            }();
 #endif
             const auto segment_meta=run::segment_meta(request.seed,sim->state().world.seed,
                 request.cadence,start,result.end_tick,result.peak,result.status,paths.first);
@@ -155,7 +159,11 @@ int main(int argc,char** argv) {
             // Commit the complete new-year state before publishing any history
             // retirement segment. A pending segment must always match the
             // resident archive in the last committed checkpoint.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            lab::commit_military_boundary(sim,*archive,*lineage,disk,military_committed);
+#else
             disk.save(sim->state(),*archive);
+#endif
             lab::retire_completed_year(sim,*archive,*lineage,disk);
             peak=result.peak;++segment_count;
             const auto room=genesis::admission_headroom(sim->state().world);

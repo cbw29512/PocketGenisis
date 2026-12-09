@@ -553,3 +553,13 @@ helper not yet invoked by the canonical host; durable commit/install
 and strategic/individual history compaction remain pending. No ordinary
 activation or statistical changes. Prior unified compilation and golden
 horizon passed; latest exact-head CI pending.
+
+D05 automatic manufacturing retirement host connection: the unified runner
+now passes the verified military evidence cursor through the durable segment
+publication boundary and stages eligible production compaction before the
+first checkpoint save at the new tick. The existing strict same-tick death
+retirement protocol is unchanged. The staged simulation is restored and its
+history digest checked before save/install; no eligible prefix uses the
+ordinary checkpoint path. Exact-head qualification and nonempty host
+retirement/restart evidence are pending. Strategic and individual compaction,
+technology-qualified production and ordinary activation remain open.
