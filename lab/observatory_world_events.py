@@ -66,7 +66,7 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
                     or (face <= 10 and (severity != (3 if conditional <= 10 else
                                                       2 if conditional <= 100 else 1)
                                         or status not in (("reserved_no_effect", "mapped_stock")
-                                                          if face == 1 and severity == 1 and family == 1
+                                                          if face == 1 and severity in (1, 2) and family == 1
                                                           else ("reserved_no_effect", "mapped_disaster")
                                                           if face == 1 and severity == 3 and family == 1
                                                           else ("reserved_no_effect",))))

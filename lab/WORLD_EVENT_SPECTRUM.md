@@ -120,3 +120,7 @@ in catches. All actual stock, habitat, forage and capacity requirements
 remain in force. The candidate now has 68 mapped faces, 800 neutral faces
 and 132 reserved faces. Existing catastrophic severity targets and other
 unfinished effects remain unqualified. No default policy switch is made.
+
+## Unified severity-dependent asteroid stock effects (candidate v5)
+
+The existing shared 50% food/wood debit is reused for an explicitly provisional fictional footprint progression: threat = original radius-two diamond, severe = selected existing 10x10 weather region (clipped at map edge), world-shattering = full map. This is not a claimed historical loss estimate or a new calibrated coefficient. Eden remains a single excluded tile. One deterministic proposal, one actual stock transaction, no material reward. The world-shattering mortality/experience owner remains separate and unchanged. The same annual chronology and bounded row-major tile evidence now require both stock and mortality receipts for world-shattering asteroids. Buildings, animals, climate and severe human injury remain distinct unimplemented effects; other catastrophe families remain reserved. Exact-head qualification required.

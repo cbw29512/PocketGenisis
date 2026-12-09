@@ -555,6 +555,8 @@ public:
                   <<','<<fall.delivered<<','<<fall.food_lost<<','<<fall.wood_lost<<'\n';
             falls_.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(fall.impact.size>fall.impact.rows.size())
+                throw std::runtime_error("invalid impact evidence prefix");
             for(unsigned i=0;i<fall.impact.size;++i){
                 const auto& row=fall.impact.rows[i];
                 impact_stock_<<fall.tick<<','<<row.tile<<','<<unsigned(row.protected_tile)

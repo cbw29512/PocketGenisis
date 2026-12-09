@@ -68,7 +68,7 @@ def run(root, through):
     for key, allowed in versions.items():
         if key in info and info[key] not in allowed:
             raise ValueError(f'Unsupported hazard policy version: {key}')
-    disaster = info.get("spectrum_impact_version") in ("3", "4")
+    disaster = info.get("spectrum_impact_version") in ("3", "4", "5")
     predator = info.get('predator_runtime_version') == '1'
     cause_names = dict(DEATH_CAUSES)
     accident = info.get('work_accident_version') in ('1', '2', '3')

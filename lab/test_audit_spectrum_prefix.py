@@ -28,6 +28,25 @@ class SpectrumAuditTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sanctuary"):
             verify_tiles(corrupted, 0, 5, 5, 0, 20, 15)
 
+    def test_regional_and_global_impact_geometry(self):
+        from audit_spectrum_prefix import footprint_tiles
+        for severity, tiles in ((2, [y*13+x for y in range(10, 12) for x in range(10, 13)]),
+                                (3, list(range(13*12)))):
+            with self.subTest(severity=severity):
+                self.assertEqual(list(footprint_tiles(13*11+12, 13, 12, severity)), tiles)
+                eden = tiles[0]
+                rows = [dict(tile=str(t), protected=str(int(t == eden)),
+                             food_before="9", food_after="9" if t == eden else "5",
+                             wood_before="7", wood_after="7" if t == eden else "4")
+                        for t in tiles]
+                verify_tiles(rows, 13*11+12, 13, 12, eden,
+                             4*(len(tiles)-1), 3*(len(tiles)-1), severity)
+                with self.assertRaisesRegex(ValueError, "footprint"):
+                    verify_tiles(rows[:-1], 13*11+12, 13, 12, eden, 0, 0, severity)
+                with self.assertRaisesRegex(ValueError, "sanctuary"):
+                    verify_tiles([dict(rows[0], protected="0"), *rows[1:]],
+                                 13*11+12, 13, 12, eden, 0, 0, severity)
+
     def test_disaster_seeded_receipts(self):
         from audit_disaster import draw, verify
         seed = 42

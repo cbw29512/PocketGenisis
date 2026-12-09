@@ -51,12 +51,13 @@ def proposal(seed, year, ticks):
                 severity=severity, family=family, band=band)
 
 
-def verify_event(row, expected, definition, ticks, physical=False, disaster=False):
+def verify_event(row, expected, definition, ticks, physical=False, disaster=False, expanded=False):
     for key, value in expected.items():
         if row[key] != str(value):
             raise ValueError(f"spectrum draw mismatch: {key}")
     status = STATUSES[definition["proposal_status"]]
-    if physical and expected["family"] == 1 and expected["severity"] == 1:
+    if physical and expected["family"] == 1 and (expected["severity"] == 1 or
+                                                   expanded and expected["severity"] == 2):
         status = "mapped_stock"
     if disaster and expected["family"] == 1 and expected["severity"] == 3:
         status = "mapped_disaster"
@@ -75,15 +76,28 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
     return status
 
 
-def verify_tiles(rows, center, width, height, eden, food, wood):
-    """Exact clipped footprint, protected Eden, and actual half-stock debits."""
+def footprint_tiles(center, width, height, severity):
+    """Independent canonical footprint, using the existing 10-tile regions."""
     if width <= 0 or height <= 0 or not 0 <= center < width*height:
         raise ValueError("Invalid impact geometry")
     cx, cy = center % width, center // width
-    expected = [y*width+x for y in range(max(0, cy-2), min(height, cy+3))
-                for x in range(max(0, cx-2), min(width, cx+3))
-                if abs(x-cx)+abs(y-cy) <= 2]
-    if [int(r["tile"]) for r in rows] != expected:
+    if severity == 3:
+        return range(width*height)
+    if severity == 2:
+        x0, y0 = cx//10*10, cy//10*10
+        return [y*width+x for y in range(y0, min(height, y0+10))
+                for x in range(x0, min(width, x0+10))]
+    if severity != 1:
+        raise ValueError("Invalid impact severity")
+    return [y*width+x for y in range(max(0, cy-2), min(height, cy+3))
+            for x in range(max(0, cx-2), min(width, cx+3))
+            if abs(x-cx)+abs(y-cy) <= 2]
+
+
+def verify_tiles(rows, center, width, height, eden, food, wood, severity=1):
+    """Exact footprint, protected Eden, and actual half-stock debits."""
+    expected = footprint_tiles(center, width, height, severity)
+    if len(rows) != len(expected) or any(int(r["tile"]) != tile for r, tile in zip(rows, expected)):
         raise ValueError("Incomplete or duplicate impact footprint")
     totals = [0, 0]
     for row, tile in zip(rows, expected):
@@ -123,12 +137,13 @@ def run(root, through):
     info = meta(root / "run.meta")
     ticks, seed = int(info["ticks_per_year"]), int(info["accepted_seed"])
     impact_version = info.get("spectrum_impact_version")
-    if impact_version not in (None, "1", "2", "3", "4"):
+    if impact_version not in (None, "1", "2", "3", "4", "5"):
         raise ValueError("Unsupported physical impact policy")
-    physical = impact_version in ("1", "2", "3", "4")
-    tile_evidence = impact_version in ("2", "3", "4")
-    disaster = impact_version in ("3", "4")
-    cohort_evidence = impact_version == "4"
+    physical = impact_version in ("1", "2", "3", "4", "5")
+    tile_evidence = impact_version in ("2", "3", "4", "5")
+    disaster = impact_version in ("3", "4", "5")
+    cohort_evidence = impact_version in ("4", "5")
+    expanded = impact_version == "5"
     disaster_rows = disaster_deaths = 0
     width, height = int(info.get("map_width", "100")), int(info.get("map_height", "60"))
     impacts = 0
@@ -170,13 +185,13 @@ def run(root, through):
                 expected = proposal(seed, year, ticks)
                 if not start < expected["tick"] <= end:
                     raise ValueError("spectrum event outside committed segment")
-                status = verify_event(row, expected, catalog[expected["face"]], ticks, physical, disaster)
+                status = verify_event(row, expected, catalog[expected["face"]], ticks, physical, disaster, expanded)
                 if status == "mapped_disaster":
                     expected_disasters[expected["tick"]] = year
                 statuses[status] += 1
-                if status == "mapped_stock":
-                    expected_impacts[expected["tick"]] = bounded(
-                        seed, 0x53504543494d5043, year, width*height)
+                if status == "mapped_stock" or expanded and status == "mapped_disaster":
+                    expected_impacts[expected["tick"]] = (bounded(
+                        seed, 0x53504543494d5043, year, width*height), expected["severity"])
                 bands[expected["band"]] += 1
                 year += 1
         if physical:
@@ -193,7 +208,9 @@ def run(root, through):
                         if at not in expected_impacts:
                             raise ValueError("Unexpected impact tile debit")
                         batch = receipts.setdefault(at, [])
-                        if len(batch) >= 13:
+                        tile, severity = expected_impacts[at]
+                        limit = (width*height if severity == 3 else 100 if severity == 2 else 13)
+                        if len(batch) >= limit:
                             raise ValueError("Oversized impact footprint")
                         batch.append(row)
                 eden = (founder_tile(path / f"seed-{info['requested_seed']}.pixels.csv",
@@ -204,19 +221,22 @@ def run(root, through):
                     newline="", encoding="utf-8") as stream:
                 for row in csv.DictReader(stream):
                     at = int(row["tick"])
-                    tile = expected_impacts.pop(at, None)
-                    if (tile is None or row["kind"] != "3" or
+                    impact = expected_impacts.pop(at, None)
+                    if impact is None:
+                        raise ValueError("Unscheduled physical impact")
+                    tile, severity = impact
+                    if (row["kind"] != "3" or
                             (int(row["x"]), int(row["y"])) != (tile % width, tile // width) or
                             int(row["meteoritic_iron_delivered"])):
                         raise ValueError("Unscheduled physical impact or legacy reward")
                     for field in ("food_lost", "wood_lost"):
                         n = int(row[field])
-                        if not 0 <= n <= 13*32767:
+                        if not 0 <= n <= len(footprint_tiles(tile, width, height, severity))*32767:
                             raise ValueError("Impact loss outside bounded footprint")
                         stock_loss[field] += n
                     if tile_evidence:
                         verify_tiles(receipts.pop(at, []), tile, width, height, eden,
-                                     int(row["food_lost"]), int(row["wood_lost"]))
+                                     int(row["food_lost"]), int(row["wood_lost"]), severity)
                     impacts += 1
             if receipts:
                 raise ValueError("Unmatched impact tile receipts")

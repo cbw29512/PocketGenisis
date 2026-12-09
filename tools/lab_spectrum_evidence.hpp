@@ -37,8 +37,8 @@ inline bool write_spectrum_event(std::ostream& out,const World& world,
     out<<','<<spectrum_band_name(p.band)<<','<<p.conditional_face<<','
        <<unsigned(p.severity)<<','<<unsigned(p.family)<<','
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-       <<(spectrum_impact::admitted(p)?"mapped_stock":
-          spectrum_disaster::admitted(p)?"mapped_disaster":spectrum_event_status(m.effect))
+       <<(spectrum_disaster::admitted(p)?"mapped_disaster":
+          spectrum_impact::admitted(p)?"mapped_stock":spectrum_event_status(m.effect))
 #else
        <<spectrum_event_status(m.effect)
 #endif

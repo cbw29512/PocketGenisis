@@ -7,19 +7,43 @@
 namespace genesis::impact_stock {
 // Shared physical stock-loss transaction; no mortality, crater, or
 // new resource generation. Geometry and loss fraction are explicit inputs.
+enum class Shape : unsigned { diamond, region, world };
 struct Footprint {
     std::size_t center{};
     unsigned radius{},loss_percent{};
+    Shape shape{Shape::diamond};
 };
 struct Loss {
     std::uint64_t food{},wood{};
     unsigned tiles{};
 };
 inline bool valid(const World& w,const Footprint& f) noexcept {
-    return f.center<w.tiles.size()&&f.radius<=unsigned(width)+height&&f.loss_percent<=100;
+    if(f.center>=w.tiles.size()||f.loss_percent>100)return false;
+    switch(f.shape){
+    case Shape::diamond:return f.radius<=unsigned(width)+height;
+    case Shape::region:return f.radius&&f.radius<=unsigned(width)+height;
+    case Shape::world:return !f.radius;
+    }
+    return false;
 }
 template<class Visit>
 inline void each(const Footprint& f,const Visit& visit) noexcept {
+    // All shapes visit in canonical row-major order. A broader footprint
+    // shares exactly the same debit, capacity and cumulative counter owner.
+    if(f.shape==Shape::world){
+        for(std::size_t i=0;i<std::size_t(width)*height;++i)visit(i);
+        return;
+    }
+    if(f.shape==Shape::region){
+        if(!f.radius)return;
+        const auto x0=unsigned(f.center%width)/f.radius*f.radius;
+        const auto y0=unsigned(f.center/width)/f.radius*f.radius;
+        for(unsigned y=y0;y<std::min(unsigned(height),y0+f.radius);++y)
+            for(unsigned x=x0;x<std::min(unsigned(width),x0+f.radius);++x)
+                visit(std::size_t(y)*width+x);
+        return;
+    }
+    if(f.shape!=Shape::diamond)return;
     const int cx=int(f.center%width),cy=int(f.center/width),r=int(f.radius);
     for(int y=std::max(0,cy-r);y<=std::min(int(height)-1,cy+r);++y)
         for(int x=std::max(0,cx-r);x<=std::min(int(width)-1,cx+r);++x)

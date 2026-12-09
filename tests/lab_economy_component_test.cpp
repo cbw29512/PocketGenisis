@@ -450,7 +450,7 @@ static void check_spectrum_stock_impact(){
     event_spectrum::Proposal p{};
     for(std::uint64_t seed=1;seed<100000;++seed){
         p=event_spectrum::schedule(seed,1);
-        if(spectrum_impact::admitted(p)){w->seed=seed;break;}
+        if(spectrum_impact::admitted(p)&&p.severity==event_spectrum::Severity::threat){w->seed=seed;break;}
     }
     check(w->seed&&spectrum_impact::admitted(p),"seeded asteroid threat fixture");
     w->tick=p.tick;
@@ -480,6 +480,44 @@ static void check_spectrum_stock_impact(){
     const auto food=state->food_lost;
     check(exceptional::advance(*w,*state,e,&sanctuary)&&e.kind==exceptional::Kind::none&&
           state->events==1&&state->food_lost==food,"impact executes once");
+}
+static void check_expanded_asteroid_stock(){
+    using S=event_spectrum::Severity;
+    for(const auto severity:{S::severe,S::world_shattering}){
+        auto w=std::make_unique<World>();
+        auto state=std::make_unique<exceptional::State>();
+        auto event=std::make_unique<exceptional::Event>();
+        event_spectrum::Proposal p{};
+        for(std::uint64_t seed=1;seed<2000000;++seed){
+            p=event_spectrum::schedule(seed,1);
+            if(spectrum_impact::admitted(p)&&p.severity==severity){w->seed=seed;break;}
+        }
+        check(w->seed!=0,"seeded expanded asteroid fixture");
+        w->tick=p.tick;const auto center=spectrum_impact::center(w->seed,1);
+        founder_policy::Sanctuary eden{static_cast<std::uint16_t>(center%width),
+            static_cast<std::uint16_t>(center/width),1,1};
+        for(auto& t:w->tiles){t.food=9;t.wood=7;}
+        const auto region=regional_weather::region(center);
+        unsigned affected=0;
+        for(unsigned i=0;i<w->tiles.size();++i)
+            affected+=(severity==S::world_shattering||regional_weather::region(i)==region)&&i!=center;
+        auto invalid=eden;invalid.columns=2;
+        impact_stock::Loss loss{};
+        check(!spectrum_impact::apply(*w,p,&invalid,state->food_lost,state->wood_lost,loss,event->impact)&&
+              !event->impact.size&&!state->food_lost,"expanded Eden refused before stock mutation");
+        check(exceptional::advance(*w,*state,*event,&eden)&&event->impact.size==affected+1&&
+              event->food_lost==4*affected&&event->wood_lost==3*affected&&
+              !event->delivered&&exceptional::valid_for_seed(*state,w->seed,w->tick),
+              "actual expanded scope conserved");
+        for(unsigned i=0;i<w->tiles.size();++i){
+            const bool debit=i!=center&&(severity==S::world_shattering||regional_weather::region(i)==region);
+            check(w->tiles[i].food==(debit?5:9)&&w->tiles[i].wood==(debit?4:7),
+                  "actual map differs from selected footprint");
+        }
+        const auto lost=state->food_lost;
+        check(exceptional::advance(*w,*state,*event,&eden)&&!event->impact.size&&
+              state->events==1&&state->food_lost==lost,"no repeat or stale visible receipt");
+    }
 }
 static void check_off_pulse_exposure(){
     auto w=std::make_unique<World>();
@@ -709,6 +747,7 @@ int main(){
         check_polluted_drink_exposure();
         check_off_pulse_exposure();
         check_spectrum_stock_impact();
+        check_expanded_asteroid_stock();
         check_world_shattering_disaster();
         check_disaster_extinction_recovery();
         check_disaster_personality();

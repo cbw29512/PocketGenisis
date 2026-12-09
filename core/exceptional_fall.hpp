@@ -89,7 +89,14 @@ inline bool advance(World& world,State& state,Event& event
         ,const founder_policy::Sanctuary* sanctuary=nullptr
 #endif
         ) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Observation is scratch, not saved state. Clear its visible prefix,
+    // not thousands of unused map receipts, on each ordinary tick.
+    event.kind=Kind::none;event.tick=0;event.tile=0;event.delivered=0;
+    event.food_lost=event.wood_lost=0;event.impact.size=0;
+#else
     event={};
+#endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     const auto year=annual_world::year_at(world.tick);
     if(year==state.evaluated_year)return true;
@@ -106,12 +113,13 @@ inline bool advance(World& world,State& state,Event& event
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     const auto proposal=event_spectrum::schedule(world.seed,year);
     if(spectrum_impact::admitted(proposal)){
-        impact_stock::Loss loss{};spectrum_impact::Evidence evidence{};
+        impact_stock::Loss loss{};
         if(state.events==UINT64_MAX||!spectrum_impact::apply(world,proposal,sanctuary,
-                state.food_lost,state.wood_lost,loss,evidence))return false;
+                state.food_lost,state.wood_lost,loss,event.impact))return false;
         ++state.events;state.evaluated_year=year;
-        event={Kind::spectrum_stock_impact,world.tick,
-               static_cast<std::uint16_t>(spectrum_impact::center(world.seed,year)),0,loss.food,loss.wood,evidence};
+        event.kind=Kind::spectrum_stock_impact;event.tick=world.tick;
+        event.tile=static_cast<std::uint16_t>(spectrum_impact::center(world.seed,year));
+        event.food_lost=loss.food;event.wood_lost=loss.wood;
         return true;
     }
 #endif
