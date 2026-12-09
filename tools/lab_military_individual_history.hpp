@@ -30,16 +30,9 @@ public:
         const auto& w=state.world;
         if(w.tick<=tick_||w.archive_count<deaths_)
             throw std::runtime_error("individual military evidence chronology changed");
-        // No living service can be admitted without lifetime equipment
-        // production. Avoid an extra full-population scan on empty worlds.
-        auto next=(!state.military_stock.produced&&previous_.living.empty())?
-            Snapshot{}:capture(state);
-        if(!state.military_stock.produced&&previous_.living.empty()){
-            for(unsigned i=0;i<next.mandates.size();++i){
-                const auto& c=food_council::at(state.farms,i);
-                if(c.military.decided)next.mandates[i]={c.formed,c.military};
-            }
-        }
+        // Observe authoritative service state, irrespective of the origin
+        // of equipment. Future delivered assets need not imply local output.
+        auto next=capture(state);
         for(const auto& item:next.living){
             const auto old=previous_.living.find(item.first);
             if(old==previous_.living.end()||!same(old->second,item.second))

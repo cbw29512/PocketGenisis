@@ -285,9 +285,9 @@ static void check_council_jurisdiction(){
         auto& actor=next->world.descendants[4];
         check(military::service::enlist(actor.military_service,actor.id,actor.birth_tick,
             next->world.tick,7,0,[]() noexcept{return true;}),"controlled individual service fixture");
-        // Controlled stock flag solely exercises the observer's nonempty
-        // path; no manufacturing or canonical admission is asserted here.
-        next->military_stock.produced=1;
+        // Evidence must not assume that service equipment was produced locally.
+        // This controlled book exercises observation, not canonical admission.
+        check(!next->military_stock.produced,"individual evidence without local production");
         evidence.step(*next);evidence.finish(*next);
         individual::Proof proof{individual::capture(*state),0};
         std::istringstream in(journal.str());
