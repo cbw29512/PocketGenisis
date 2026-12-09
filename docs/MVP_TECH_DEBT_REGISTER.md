@@ -459,3 +459,17 @@ review, no geographic campaign assembly, protection not yet applied to
 injury and strength, bounded history rotation and policy calibration
 still pending. Do not mark D05 complete based on controlled fixtures or
 golden horizon. Latest exact-head qualification pending.
+
+D05 government/service dispatch: the existing late economic phase now
+accepts an explicit bounded mandate cadence and D1000 faces; actual
+current councils may make one recorded decision per term without a
+preexisting equipment stock (removes circular authorization dependency).
+Service dispatcher accepts optional increasing per-grade command policies,
+uses actual supported roster and existing command review, and interleaves
+ordinary duty with additional training for later reviews rather than
+permanently stopping training at the initial target. Zero command policy
+means not admitted, not guaranteed promotion. Corrected missing service
+namespace in prior audit regression. No new historical probabilities or
+canonical policy supplied. Mandate history beyond the latest term, actual
+qualified production and canonical admission remain open. Exact-head CI
+pending.

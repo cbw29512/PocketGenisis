@@ -255,6 +255,19 @@ static void check_council_jurisdiction(){
             w.seed=seed;break;
         }
     }
+    {
+        auto scheduled=std::make_unique<integrated::State>(*state);
+        const mandate::Policy config{1,winning};
+        const auto run=[&](const mandate::Policy* p) noexcept {
+            return mandate::schedule(scheduled->world,scheduled->knowledge,scheduled->sites,
+                scheduled->farms,scheduled->residences,p,&eden);
+        };
+        check(!run(nullptr)&&!scheduled->military_stock.produced&&run(&config)==2&&
+              !run(&config)&&mandate::authorized(scheduled->world,scheduled->knowledge,
+                  scheduled->sites,scheduled->farms,scheduled->residences,
+                  scheduled->world.descendants[3],1,&eden),
+              "actual councils decide once without preexisting equipment");
+    }
     check(mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,winning,&eden)&&
           mandate::authorized(w,state->knowledge,sites,farms,state->residences,leader,1,&eden)&&
           !mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,winning,&eden),
@@ -706,6 +719,17 @@ static void check_council_jurisdiction(){
                 const military::scheduler::Policy config{2,1,1,policy,
                     {100,100,0},{1,0,1,5000,0}};
                 check(military::scheduler::valid(config),"explicit service schedule");
+                auto commands=config;
+                commands.command_reviews[3]={{1,1,1,5000,0},2};
+                commands.command_reviews[4]={{1,2,1,5000,0},3};
+                check(military::scheduler::valid(commands),"increasing command roster policy");
+                commands.command_reviews[4].minimum_roster=2;
+                check(!military::scheduler::valid(commands),"undersized higher command rejected");
+                military::service::Book later{};
+                later.last_training=1;later.last_action=2;later.duty=1;
+                check(military::scheduler::review_training(later,3,{1,1,1,5000,0})&&
+                      !military::scheduler::review_training(later,3,{1,2,1,5000,0}),
+                      "continued training requires actual intervening duty");
                 const auto run=[&](const military::scheduler::Policy* p) noexcept {
                     return military::scheduler::advance(equipment,lw,scheduled->knowledge,
                         scheduled->sites,scheduled->farms,scheduled->residences,p,&eden);
@@ -876,7 +900,7 @@ static void check_council_jurisdiction(){
                                           scheduled->reserve,scheduled->farms,&config,&eden,claims)&&
                                       phase.eligible.size()==1&&phase.eligible.front()==officer.id,
                                       "capture real unclaimed stable service IDs");
-                                service::Book staged{};
+                                military::service::Book staged{};
                                 const auto officer_slot=live_slot(sw,officer.id);
                                 check(officer_slot>=2&&officer_slot<live_capacity&&
                                       !military::labor::prepare(sw,sw.descendants[officer_slot-2],

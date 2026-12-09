@@ -269,6 +269,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                  ,spectrum_disaster::Batch* disaster_batch=nullptr
                  ,military::equipment::Stock* military_stock=nullptr
                  ,const military::scheduler::Policy* military_policy=nullptr
+                 ,const military::mandate::Policy* mandate_policy=nullptr
                  ,const military::campaign::Policy* campaign_policy=nullptr
                  ,military::strategic::Book* strategic_book=nullptr
                  ,military::deployment::Book* deployment_book=nullptr
@@ -279,6 +280,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     if(!wounds)return false;
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(mandate_policy&&(!military::mandate::valid(*mandate_policy)||!residences||!sanctuary))return false;
+    if(military_policy&&(!military::scheduler::valid(*military_policy)||!military_stock||!residences||!sanctuary))return false;
     if(campaign_policy&&(!military::campaign::valid(*campaign_policy)||!military_stock||
        !strategic_book||!deployment_book||!consequence_book||!residences||!sanctuary))return false;
     military::campaign::Phase campaign_phase{};
@@ -701,6 +704,10 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     }
     // Shared claims still cover civilian work; the pollution scope still
     // owns source provenance. Late hazards have not compacted the roster.
+    if(mandate_policy&&w.tick%mandate_policy->interval==0){
+        if(!food_council::reconcile(w,research,sites,farms,sanctuary))return false;
+        (void)military::mandate::schedule(w,research,sites,farms,*residences,mandate_policy,sanctuary);
+    }
     if(military_stock&&military_stock->count&&residences&&sanctuary)
         (void)military::logistics::schedule(*military_stock,w,research,sites,farms,*residences,sanctuary,true);
     if(campaign_policy&&!military::campaign::reserve_opportunity(campaign_phase,

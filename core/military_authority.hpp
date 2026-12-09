@@ -27,6 +27,32 @@ inline bool decide(const World& w,const discovery::State& knowledge,
     council=next;
     return true; // Decision committed, not necessarily approved.
 }
+// The current council owns the decision; the scheduler supplies only an
+// explicit bounded probability and an opportunity interval. No stock
+// prerequisite: authorization must be possible before local production.
+struct Policy {
+    std::uint64_t interval{};
+    unsigned winning_faces{};
+};
+inline bool valid(const Policy& p) noexcept {
+    return p.interval&&p.winning_faces&&p.winning_faces<faces;
+}
+template<class Farms>
+inline unsigned schedule(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,Farms& farms,const housing::State& homes,
+        const Policy* policy,const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(!policy||!valid(*policy)||!w.tick||w.tick%policy->interval||
+       !sanctuary||!founder_policy::valid(*sanctuary))return 0;
+    unsigned decisions=0;
+    for(unsigned office=0;office<construction::store_count;++office){
+        const auto& council=food_council::at(farms,office);
+        const auto* chair=live_citizen(w,council.chair);
+        if(!chair||council.military.serial==council.formed)continue;
+        if(decide(w,knowledge,sites,farms,homes,*chair,office,
+                  policy->winning_faces,sanctuary))++decisions;
+    }
+    return decisions;
+}
 template<class Farms>
 inline bool authorized(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const Farms& farms,const housing::State& homes,

@@ -14,8 +14,24 @@ struct Policy {
     runtime::ConsentPolicy consent{};
     runtime::ExitPolicy exit{};
     runtime::MeritPolicy merit{};
+    // Optional per-grade command review inputs. Zero means not admitted.
+    std::array<command::Policy,service::grade_count> command_reviews{};
 };
 inline bool valid(const Policy& p) noexcept {
+    unsigned previous=0;
+    for(unsigned grade=0;grade<p.command_reviews.size();++grade){
+        const auto& c=p.command_reviews[grade];const auto& m=c.merit;
+        if(!c.minimum_roster){
+            if(m.minimum_training||m.minimum_duty||m.review_interval||m.baseline||m.modifier)return false;
+            continue;
+        }
+        if(grade<unsigned(service::Grade::band_leader)||
+           c.minimum_roster<command::minimum_supported_roster(grade)||
+           c.minimum_roster<=previous||c.minimum_roster>descendant_capacity||
+           !m.minimum_training||!m.review_interval||m.baseline<100||
+           m.baseline>=probability::full)return false;
+        previous=c.minimum_roster;
+    }
     return p.interval&&p.training_target&&p.wear&&p.wear<=UINT16_MAX&&
         recruitment::valid(p.consent.fitness)&&p.consent.baseline>=10&&
         p.consent.baseline<probability::full&&p.exit.interval&&
@@ -23,7 +39,21 @@ inline bool valid(const Policy& p) noexcept {
         p.merit.minimum_training&&p.merit.minimum_training<=p.training_target&&
         p.merit.review_interval&&p.merit.baseline>=100&&p.merit.baseline<probability::full;
 }
-struct Report {unsigned exit_reviews{},departures{},training{},duty{},reviews{},offers{},enlisted{};};
+struct Report {unsigned exit_reviews{},departures{},training{},duty{},reviews{},offers{},enlisted{},command_reviews{};};
+// A qualified review may need further paid training beyond the initial
+// target. Ordinary duty is interleaved so review attempts cannot starve
+// experience or continuously consume all available work.
+inline bool review_training(const service::Book& b,std::uint64_t tick,
+        const runtime::MeritPolicy& p) noexcept {
+    return b.last_action>b.last_training&&b.duty>=p.minimum_duty&&
+        (!b.review_tick||(tick>b.review_tick&&tick-b.review_tick>=p.review_interval));
+}
+inline unsigned command_target(const service::Book& b) noexcept {
+    const unsigned grade=unsigned(b.grade);
+    if(grade<unsigned(service::Grade::veteran))return 0;
+    const auto target=grade>=unsigned(service::Grade::band_leader)&&!b.command_since?grade:grade+1;
+    return target<service::grade_count?target:0;
+}
 template<class Farms>
 inline Report advance(equipment::Stock& stock,World& w,const discovery::State& knowledge,
         const construction::State& sites,const Farms& farms,const housing::State& homes,
@@ -56,13 +86,28 @@ inline Report advance(equipment::Stock& stock,World& w,const discovery::State& k
                 if(w.tick>last&&w.tick-last>=p.interval){
                     for(unsigned office=0;office<construction::store_count;++office){
                         if(food_council::at(farms,office).store!=asset.organization)continue;
-                        const bool training=b.training<p.training_target;
+                        const unsigned grade=unsigned(b.grade);
+                        const auto target=command_target(b);
+                        const auto& appointment=p.command_reviews[target];
+                        bool extra=grade<unsigned(service::Grade::veteran)&&review_training(b,w.tick,p.merit);
+                        if(target&&appointment.minimum_roster&&review_training(b,w.tick,appointment.merit)){
+                            const auto counts=command::roster(stock,w,b.organization,*eden);
+                            const auto below=command::lower(counts,target);
+                            const unsigned self=grade<target?1u:0u;
+                            extra=below>=self&&below-self>=appointment.minimum_roster-1;
+                        }
+                        const bool training=b.training<p.training_target||extra;
                         if(runtime::duty(stock,w,knowledge,sites,farms,homes,c,office,asset.id,
                                          training,p.wear,eden)){
                             if(training){
                                 ++result.training;
-                                if(runtime::review(stock,w,knowledge,sites,farms,homes,c,
-                                   office,p.merit,eden)!=runtime::Review::ineligible)++result.reviews;
+                                if(grade<unsigned(service::Grade::veteran)){
+                                    if(runtime::review(stock,w,knowledge,sites,farms,homes,c,
+                                       office,p.merit,eden)!=runtime::Review::ineligible)++result.reviews;
+                                }else if(target&&appointment.minimum_roster&&
+                                    command::review(stock,w,knowledge,sites,farms,homes,c,office,
+                                        static_cast<service::Grade>(target),appointment,eden)!=runtime::Review::ineligible)
+                                    ++result.command_reviews;
                             }else ++result.duty;
                         }
                         break;
