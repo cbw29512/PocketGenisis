@@ -35,16 +35,17 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     if treated != (info.get("water_treatment_version") == "1"):
         raise ValueError("Water treatment policy identity mismatch")
     episode_version = info.get("disease_episode_version")
-    if episode_version not in (None, "1", "2") or (episode_version and not continuous):
+    if episode_version not in (None, "1", "2", "3") or (episode_version and not continuous):
         raise ValueError("Unsupported disease episode policy")
     episodes = None
     if episode_version:
         from disease_episode_replay import EpisodeReplay
-        episodes = EpisodeReplay(episode_version, uint(info["accepted_seed"], "seed", (1 << 64)-1) if episode_version == "2" else None)
-    event_kinds = EVENTS + (("damage",) if episode_version == "2" else ())
+        episodes = EpisodeReplay(episode_version, uint(info["accepted_seed"], "seed", (1 << 64)-1) if episode_version in ("2", "3") else None)
+    event_kinds = EVENTS + (("damage",) if episode_version in ("2", "3") else ()) + (
+        ("annual_candidate",) if episode_version == "3" else ())
     annual = info.get("spectrum_rate_policy_version") in ("6", "7", "8", "9")
     if annual:
-        if episode_version != "2" or not polluted:
+        if episode_version not in ("2", "3") or not polluted:
             raise ValueError("Annual disease owner requires unified episode evidence")
         kinds += ("annual_exposure",)
         from audit_spectrum_prefix import proposal
@@ -246,7 +247,10 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                    if episodes else {}),
                 **({"disease_magnitude": dict(severity_counts={str(i): episodes.severity_counts[i] for i in range(1, 11)},
                     damage_pulses=episodes.damage_pulses, health_lost=episodes.health_lost)}
-                   if episode_version == "2" else {}),
+                   if episode_version in ("2", "3") else {}),
+                **({"annual_disease_cohort": dict(events=episodes.annual_frames,
+                    candidates=episodes.annual_candidates, selected=episodes.annual_selected)}
+                   if episode_version == "3" else {}),
                 **({"pollution": dict(deposited=spatial.deposited, recovered=spatial.recovered,
                     contaminated_drinks=spatial.drinks, matched_draws=spatial.draws,
                     polluted_tiles=len(spatial.burden),
