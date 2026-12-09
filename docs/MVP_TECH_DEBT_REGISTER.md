@@ -143,3 +143,11 @@ exclusive project claim, with preflight of the combined adult-time
 ledger and occupational exposure. Controlled rejection and same-tick
 reuse fixtures added; canonical admission remains closed pending real
 inputs, authority and capability owners. Exact-head qualification pending.
+
+D05 Batch A: controlled protective inventory assembly now connects real local
+prepared stock, existing tool wear, retained prerequisite knowledge, live
+government authorization, exclusive paid labor and finished custody.
+Civilian and protective material consumption are separately conserved and
+serialized; no default cost or condition was selected. The actual protective
+discovery capability, canonical production admission, independent material
+evidence and runtime scheduling remain open. Exact-head qualification pending.

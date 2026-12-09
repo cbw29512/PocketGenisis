@@ -39,13 +39,14 @@ struct Store {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     cordage::Store bindings{};
     std::uint64_t garments_made{};
+    std::uint64_t protective_assemblies{},protective_hide{},protective_binding{};
     material_tools::Book tools{};
 #endif
 };
 inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1+
     prepared_slots*(2+2)+2+4*8
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +cordage::wire_size+8+material_tools::wire_size
+    +cordage::wire_size+4*8+material_tools::wire_size
 #endif
     ;
 inline std::uint64_t balance(const Store& s) noexcept {
@@ -55,9 +56,14 @@ inline std::uint64_t balance(const Store& s) noexcept {
 }
 inline bool valid(const Store& s,std::uint64_t tick) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!material_tools::valid(s.tools)||s.tools.used!=s.garments_made||
-       !cordage::valid(s.bindings)||s.bindings.consumed!=s.garments_made||
-       s.garments_made>s.converted)return false;
+    if(!material_tools::valid(s.tools)||s.tools.used<s.garments_made||
+       s.tools.used-s.garments_made!=s.protective_assemblies||
+       !cordage::valid(s.bindings)||s.bindings.consumed<s.garments_made||
+       s.bindings.consumed-s.garments_made!=s.protective_binding||
+       s.garments_made>s.converted||s.protective_hide>s.converted-s.garments_made||
+       s.protective_assemblies>s.protective_hide||
+       s.protective_assemblies>s.protective_binding||
+       (!s.protective_assemblies&&(s.protective_hide||s.protective_binding)))return false;
 #endif
     if(s.fault||s.count>slots||s.spoiled>s.produced||
        s.discarded>s.produced-s.spoiled)return false;
@@ -83,7 +89,7 @@ inline bool valid(const Store& s,std::uint64_t tick) noexcept {
     }
     return prepared_total==s.converted
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-           -s.garments_made
+           -s.garments_made-s.protective_hide
 #endif
            &&
            balance(s)==s.produced-s.spoiled-s.discarded-s.converted;

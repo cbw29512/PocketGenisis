@@ -5,6 +5,7 @@
 #include "../core/military_labor.hpp"
 #include "../core/military_recruitment.hpp"
 #include "../core/military_authority.hpp"
+#include "../core/military_protective_prototype.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -248,6 +249,48 @@ static void check_council_jurisdiction(){
           mandate::authorized(w,state->knowledge,sites,farms,state->residences,leader,1,&eden)&&
           !mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,winning,&eden),
           "recorded voluntary institutional decision only once per term");
+    {
+        namespace eq=military::equipment;
+        auto prototype=std::make_unique<integrated::State>(*state);
+        auto& pw=prototype->world;
+        auto& worker=pw.descendants[4];
+        auto& inputs=prototype->wild.raw_hides;
+        auto& stock=prototype->military_stock;
+        const unsigned tile=unsigned(worker.y)*width+worker.x;
+        // Controlled abstract inventory, not historical cost or durability.
+        const eq::ProtectivePolicy fixture{2,2,10};
+        inputs.produced=inputs.converted=inputs.water_used=inputs.stone_used=inputs.work_used=2;
+        inputs.prepared[0]={static_cast<std::uint16_t>(tile),2};inputs.prepared_count=1;
+        inputs.bindings.produced=2;inputs.bindings.count=1;
+        inputs.bindings.lots[0]={static_cast<std::uint16_t>(tile),2};
+        inputs.tools.crafted=1;
+        inputs.tools.remaining[tile]=construction::tools::durability;
+        project_labor::Scope scope;
+        work_accident::Capture exposure;
+        auto produce=[&](unsigned office,const eq::ProtectivePolicy& policy) noexcept {
+            return eq::protective_prototype(stock,inputs,pw,prototype->knowledge,
+                prototype->sites,prototype->farms,prototype->residences,worker,office,&eden,policy);
+        };
+        check(hides::valid(inputs,pw.tick)&&!produce(1,fixture)&&!stock.produced,
+              "absent retained knowledge refuses production");
+        for(auto tech:{discovery::stone_tools,discovery::hide_processing,
+                       discovery::cordage,discovery::sewing}){
+            auto* record=discovery::reserve_annual(prototype->knowledge,0,tech);
+            check(record!=nullptr,"controlled prerequisite record");
+            record->level=record->historical_max=1;
+        }
+        check(!produce(0,fixture)&&!produce(1,{3,2,10})&&
+              !stock.produced&&!worker.career_time.last_tick&&inputs.prepared[0].units==2,
+              "wrong jurisdiction or insufficient material cannot spend labor or stock");
+        check(produce(1,fixture)&&stock.count==1&&stock.produced==1&&
+              stock.assets[0].organization==7&&inputs.protective_assemblies==1&&
+              inputs.protective_hide==2&&inputs.protective_binding==2&&
+              !inputs.prepared_count&&!inputs.bindings.count&&!inputs.garments_made&&
+              hides::valid(inputs,pw.tick)&&worker.career_time.last_tick==pw.tick&&
+              exposure.pending().work.size()==1,
+              "one authorized controlled assembly conserves actual material and paid labor");
+        check(!produce(1,fixture)&&stock.count==1,"no duplicated equipment");
+    }
     const auto retained_first=farms.council;
     auto& first_leader=w.descendants[0];
     check(mandate::decide(w,state->knowledge,sites,farms,state->residences,

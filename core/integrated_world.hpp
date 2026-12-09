@@ -297,7 +297,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        !career_support::valid_windows(s.world,s.sites,s.farms,s.reserve)||
        !food_council::valid_all(s.farms,tick)||!food_barter::valid(s.farms.market,tick)||
        !military::equipment::valid(s.military_stock,tick,s.world.next_citizen_id)||
-       s.military_stock.produced|| // no canonical producer/asset admission yet
+       (s.military_stock.produced||s.wild.raw_hides.protective_assemblies)|| // prototype only; canonical admission closed
        !food_council::matches_all(s.farms,food_council::jurisdictions(
            s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)))return false;
 #endif
