@@ -4,7 +4,7 @@
 namespace genesis::military::service {
 // Stable grades belong to regulated service, not civilian work, skills or
 // technology levels. Command grades require separately authorized appointments.
-inline constexpr unsigned version=2,grade_count=10;
+inline constexpr unsigned version=3,grade_count=10;
 // Stable zero-based IDs align with a ten-entry catalog, not a promotion roll.
 enum class Grade : std::uint8_t {
     recruit=0,warrior=1,veteran=2,band_leader=3,war_leader=4,
@@ -14,12 +14,27 @@ enum class Grade : std::uint8_t {
 static_assert(unsigned(Grade::chief_commander)+1==grade_count,
               "military grade catalog must contain ten entries");
 enum class Status : std::uint8_t { never,active,demobilized,deserted,deceased };
+// Latest admitted term provenance. A staged book has zero provenance and
+// cannot enter canonical world state. Historical terms remain in receipts.
+struct Admission {
+    std::uint64_t asset{},chair{},mandate{};
+    std::uint8_t strength{},inclination{},faces{},roll{};
+};
+inline bool empty(const Admission& a) noexcept {
+    return !a.asset&&!a.chair&&!a.mandate&&!a.strength&&!a.inclination&&!a.faces&&!a.roll;
+}
+inline bool admitted(const Admission& a,std::uint64_t enlisted) noexcept {
+    return a.asset&&a.chair>=3&&a.mandate&&a.mandate<=enlisted&&
+           a.strength&&a.strength<=100&&a.inclination&&a.inclination<=100&&
+           a.faces>=1&&a.faces<=99&&a.roll>=1&&a.roll<=a.faces;
+}
 struct Book {
     std::uint64_t organization{},first_enlisted{},enlisted{},ended{};
     std::uint64_t terms{},training{},duty{},last_action{},last_promotion{};
     std::uint16_t prior_occupation{};
     Grade grade{};
     Status status{};
+    Admission admission{};
 };
 inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
                   std::uint64_t observed) noexcept {
@@ -27,12 +42,13 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
        unsigned(b.status)>unsigned(Status::deceased))return false;
     if(b.status==Status::never)return !b.organization&&!b.first_enlisted&&!b.enlisted&&
         !b.ended&&!b.terms&&!b.training&&!b.duty&&!b.last_action&&!b.last_promotion&&
-        !b.prior_occupation&&b.grade==Grade::recruit;
+        !b.prior_occupation&&b.grade==Grade::recruit&&empty(b.admission);
     if(id<3||!b.organization||!b.terms||!b.first_enlisted||
        b.first_enlisted<arrival||b.first_enlisted>b.enlisted||
        b.enlisted>observed||b.terms>b.enlisted-b.first_enlisted+1||
        (b.status==Status::active?b.ended!=0:(b.ended<b.enlisted||b.ended>observed)))
         return false;
+    if(!empty(b.admission)&&!admitted(b.admission,b.enlisted))return false;
     const auto limit=b.status==Status::active?observed:b.ended;
     if(b.training>UINT64_MAX-b.duty)return false;
     const auto actions=b.training+b.duty;
@@ -43,11 +59,10 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
         b.training&&b.last_promotion>=b.first_enlisted&&b.last_promotion<=limit&&
         b.last_promotion<=b.last_action);
 }
-// Canonical world admission is deliberately closed until the actual
-// authority, equipment and labor owners can verify nonempty service.
-// Shared live, genealogy and archive validators all use this gate.
+// Staging alone does not establish admission. The composite world owner
+// additionally verifies actual active custody; archived terms keep proof.
 inline bool runtime_admitted(const Book& b) noexcept {
-    return b.status==Status::never;
+    return b.status==Status::never?empty(b.admission):admitted(b.admission,b.enlisted);
 }
 // The caller must reserve real organization membership, equipment, labor
 // and rations through their authoritative owners before publishing admission.
@@ -64,6 +79,7 @@ inline bool enlist(Book& b,std::uint64_t id,std::uint64_t arrival,std::uint64_t 
     next.organization=organization;next.enlisted=tick;next.ended=0;
     if(!next.first_enlisted)next.first_enlisted=tick;
     ++next.terms;next.prior_occupation=prior_occupation;next.status=Status::active;
+    next.admission={}; // A new term cannot inherit an old admission proof.
     if(!valid(next,id,arrival,tick)||!verified_admission())return false;
     b=next;return true;
 }

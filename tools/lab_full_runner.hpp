@@ -121,7 +121,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         manure_work.drain(sim.state().world.tick);
         pollution_evidence.drain(sim.state().world.tick);
         cordage_work.drain(sim.state().wild.raw_hides.bindings,sim.state().world.tick);
-        clothing_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
+        clothing_work.drain(sim.state().wild.raw_hides,sim.state().world.tick,&sim.state().military_equipment);
         material_handoffs.drain(sim.state().world.tick);
         career_supports.drain(sim.state().world.tick);
 #endif
