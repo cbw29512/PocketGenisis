@@ -21,7 +21,11 @@ public:
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,pixel_id,event_id,x,y,health_before,health_after,risk";
         for(unsigned k=0;k<wildlife::species_count;++k)out_<<",animals_"<<k;
-        out_<<",gate,winning_faces,species_ticket,category_roll,species,encounter_kind,attack_roll,escape_roll,damage_roll,attack_threshold_bp,escape_threshold_bp,damage,outcome,injury_severity\n";
+        out_<<",gate,winning_faces,species_ticket,category_roll,species,encounter_kind,attack_roll,escape_roll,damage_roll,attack_threshold_bp,escape_threshold_bp,damage,outcome,injury_severity"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ",severity_roll,detail_roll"
+#endif
+            "\n";
         hazards::runtime::context=this;hazards::runtime::sink=collect;
     }
     PredatorEvidence(const PredatorEvidence&)=delete;
@@ -34,11 +38,23 @@ public:
                r.health_after>r.health_before||r.health_before-r.health_after!=r.applied_damage||
                !r.winning||r.gate>=1000)
                 throw std::runtime_error("invalid wildlife encounter receipt");
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const bool hit=r.applied_damage!=0;
+            const event_magnitude::Damage magnitude{r.severity_roll,r.detail_roll};
+            if(!event_magnitude::valid(r.severity_roll,hit)||
+               (hit?(!magnitude.valid()||magnitude.coordinate()!=r.damage||
+                     r.severity()!=r.severity_roll):r.detail_roll||r.damage!=1000))
+                throw std::runtime_error("invalid predator magnitude receipt");
+#endif
             out_<<r.tick<<','<<r.pixel<<','<<r.event<<','<<r.x<<','<<r.y<<','<<r.health_before<<','<<r.health_after<<','<<r.risk;
             for(auto n:r.animals)out_<<','<<n;
             out_<<','<<r.gate<<','<<r.winning<<','<<r.ticket<<','<<r.category<<','<<r.species
                 <<','<<r.encounter_kind<<','<<r.attack<<','<<r.escape<<','<<r.damage
-                <<','<<r.attack_threshold_bp<<','<<r.escape_threshold_bp<<','<<r.applied_damage<<','<<r.outcome<<','<<r.severity()<<'\n';
+                <<','<<r.attack_threshold_bp<<','<<r.escape_threshold_bp<<','<<r.applied_damage<<','<<r.outcome<<','<<r.severity()
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                <<','<<r.severity_roll<<','<<r.detail_roll
+#endif
+                <<'\n';
         }
         count_=0;
     }

@@ -36,7 +36,7 @@ def draws(seed, ident, tick):
         yield value % faces
 
 
-def replay(r, seed):
+def replay(r, seed, policy="1"):
     rng = draws(seed, r["pixel_id"], r["tick"])
     def die(faces):
         next(rng)
@@ -51,6 +51,8 @@ def replay(r, seed):
                     attack_roll=1000, escape_roll=1000, damage_roll=1000,
                     attack_threshold_bp=0, escape_threshold_bp=0,
                     damage=0, outcome=0, health_after=health)
+    if policy == "2":
+        expected.update(severity_roll=0, detail_roll=0)
     if gate < sum(animals):
         ticket, category = die(sum(animals)), die(100)
         k, remaining = 0, ticket
@@ -80,7 +82,8 @@ def replay(r, seed):
         expected.update(species_ticket=ticket, category_roll=category, species=k,
                         encounter_kind=kind)
         if kind == 7 and k in (5,6):
-            attack, escape, damage = die(1000), die(1000), die(1000)
+            attack, escape = die(1000), die(1000)
+            damage = die(1000) if policy == "1" else 1000
             attack_bp = min(10000, 5000*(100+25*(min(animals[k],5)-1))//100)
             escape_bp = 2500+50*(100-r["risk"])
             expected.update(attack_roll=attack, escape_roll=escape, damage_roll=damage,
@@ -90,6 +93,10 @@ def replay(r, seed):
             elif escape*10 < escape_bp:
                 expected["outcome"] = 3
             else:
+                if policy == "2":
+                    severity, detail = die(10)+1, die(100)+1
+                    damage = (severity-1)*100+detail-1
+                    expected.update(severity_roll=severity, detail_roll=detail, damage_roll=damage)
                 low, high = (20,100) if k == 6 else (10,60)
                 hit = min(health, low+(high-low+1)*damage//1000)
                 expected.update(damage=hit, health_after=health-hit,
@@ -102,7 +109,8 @@ def replay(r, seed):
 
 
 def audit(info, segments, prefix, people):
-    if info.get("predator_runtime_version") != "1" or info["ticks_per_year"] != "43200":
+    policy = info.get("predator_runtime_version")
+    if policy not in ("1", "2") or info["ticks_per_year"] != "43200":
         raise ValueError("Missing predator policy identity")
     seed = uint(info["accepted_seed"], "accepted seed", MASK)
     cap = uint(info["active_capacity"], "active capacity")
@@ -116,6 +124,8 @@ def audit(info, segments, prefix, people):
     if version not in (None, "1"):
         raise ValueError("Unsupported injury severity evidence")
     fields = FIELDS + (("injury_severity",) if version == "1" else ())
+    if policy == "2":
+        fields += ("severity_roll", "detail_roll")
     severities = Counter()
     for start,end,folder in segments:
         previous_event = 0
@@ -132,7 +142,7 @@ def audit(info, segments, prefix, people):
                 raise ValueError("Invalid or duplicate wildlife opportunity")
             last_year[ident] = year
             previous_event = event
-            replay(r, seed)
+            replay(r, seed, policy)
             if r.get("injury_severity"):
                 severities[str(r["injury_severity"])] += 1
             totals["opportunities"] += 1

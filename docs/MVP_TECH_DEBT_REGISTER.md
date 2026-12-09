@@ -59,3 +59,8 @@ The existing A–L matched-seed workflow does not run the unified MVP flag. Pres
 ### Cross-system D10 magnitude contract
 
 Universal conditional magnitude contract (owner approved): when a qualifying D1000/D100 event occurrence is established, draw a D10 only where intensity is meaningful; a blocked or failed occurrence consumes no magnitude dice. Existing annual event selection reuses this shared helper without changing its rolls. Unified occupational accident v4 preserves the original D1000 occurrence threshold and conditional damage distribution by rolling D10 severity and D100 within-tier detail, composing the original 0–999 damage coordinate. Existing injury, recovery, archive, paid work and fatality owners remain authoritative. Explicit severity/detail receipt fields, independent seeded replay, cancellation guards and versioned checkpoint identity added; exact-head qualification pending. Other sources retain their existing qualified dice until each owner is reconciled; no invented injuries or probability changes.
+
+
+### Conditional wildlife attack magnitude
+
+Unified predator policy v2 uses the same D10/D100 magnitude helper as work accidents, only after an actual landed attack. Existing wilderness encounter, attack, escape, damage ranges, wound and mortality owners retained; escaped/avoided attacks consume no damage dice. Existing isolated comparison remains v1. Explicit dice and independent replay, qualified version identity and real seeded fixtures added. Exact-head qualification pending.

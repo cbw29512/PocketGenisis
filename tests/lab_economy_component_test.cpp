@@ -523,6 +523,28 @@ static void check_expanded_asteroid_stock(){
               state->events==1&&state->food_lost==lost,"no repeat or stale visible receipt");
     }
 }
+static void check_conditional_predator_magnitude(){
+    Citizen c{};c.id=3;c.health=100;c.personality.fill(50);
+    wildlife::WildlifeTile tile{};tile.count[wildlife::bear]=64;
+    std::array<bool,10> seen{};bool avoided=false,escaped=false;
+    for(std::uint64_t seed=1;seed<=100000;++seed){
+        auto rng=hazards::runtime::event_rng(seed,c.id,600);
+        const auto r=hazards::runtime::resolve(c,tile,600,1,rng);
+        if(r.applied_damage){
+            const event_magnitude::Damage m{r.severity_roll,r.detail_roll};
+            check(m.valid()&&m.coordinate()==r.damage&&r.severity()==m.severity&&
+                  r.health_after==100-r.applied_damage,"wildlife wound receives actual D10");
+            seen[m.severity-1]=true;
+        }else{
+            check(!r.severity_roll&&!r.detail_roll&&r.damage==1000,
+                  "failed encounter or successful escape has no damage dice");
+            avoided|=r.outcome==unsigned(hazards::Outcome::avoided);
+            escaped|=r.outcome==unsigned(hazards::Outcome::escaped);
+        }
+    }
+    check(escaped&&avoided&&std::all_of(seen.begin(),seen.end(),[](bool v){return v;}),
+          "actual seeded encounters cover escape and all ten severity levels");
+}
 static void check_conditional_accident_magnitude(){
     // Enumerate all 1,000 prior damage coordinates. Every level has
     // exactly 100 fine faces, so the existing conditional damage law
@@ -913,6 +935,7 @@ int main(){
         check_spectrum_stock_impact();
         check_expanded_asteroid_stock();
         check_asteroid_environment();
+        check_conditional_predator_magnitude();
         check_conditional_accident_magnitude();
         check_catastrophic_rate_owners();
         check_world_shattering_disaster();
