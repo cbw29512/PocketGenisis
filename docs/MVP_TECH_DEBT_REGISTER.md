@@ -515,3 +515,15 @@ labor exclusivity. D09's separate PR #186 currently handles retained Food
 Storage; missing military discovery rules and production qualification
 remain outstanding. No changes to that branch or invented coefficients.
 Prior unified compile and golden horizon passed; latest CI pending.
+
+D05 archival connection: existing manifest-bound segment writer exports
+append-only deltas for seven military record series, using shared exact
+checkpoint byte visitors (not independent reconstructed data). Start/end
+cursor counts and length-framed rolling hashes preserve ordered prefixes;
+changed/truncated resident history fails export. Required segment file and
+run-policy marker enforced. This is the export prerequisite for safe
+retirement, NOT retirement itself: resident limits remain, and actual
+prefix verification against checkpoint, compact cache reconstruction,
+mandate/individual service history and canonical admission are pending.
+Prior replacement batch unified compile/golden horizon passed. Latest
+exact-head CI pending.

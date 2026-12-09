@@ -17,6 +17,8 @@
 #include "../core/military_service_scheduler.hpp"
 #include "../core/military_campaign_scheduler.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
+#include "../tools/lab_military_history.hpp"
+#include <sstream>
 #endif
 #include <iostream>
 #include <memory>
@@ -1303,6 +1305,29 @@ static void check_council_jurisdiction(){
               costs.a.inaccessible_water==(dice.first<999?m.water:0u)&&
               !costs.b.duty&&economic::reconciles_current(ew,f.deployments,f.war_effects),
               "economic receipt matches actual paid service and archived supplies");
+        // Archive exact checkpoint receipt bytes, with no inferred
+        // history or rewrite of the already retained prefix.
+        {
+            namespace history=genesis::lab::military_history;
+            std::ostringstream journal;
+            const auto prefix=history::write(&journal,f);
+            check(prefix[1].count==f.strategic_decisions.history.size()&&
+                  prefix[3].count==1&&prefix[4].count==1&&
+                  prefix[5].count==1&&prefix[6].count==1&&
+                  journal.str().find(",member,record,1,")!=std::string::npos,
+                  "military archive contains the actual resolved event");
+            std::ostringstream unchanged;
+            const auto next=history::write(&unchanged,f,prefix);
+            check(next[4].hash==prefix[4].hash&&
+                  unchanged.str().find(",record,")==std::string::npos,
+                  "resumed archive exports only new records");
+            auto forged=prefix;forged[4].hash^=1;
+            rejects([&]{(void)history::write(nullptr,f,forged);},
+                    "changed archived prefix cannot be silently replaced");
+            forged=prefix;++forged[4].count;
+            rejects([&]{(void)history::write(nullptr,f,forged);},
+                    "truncated military history cannot be silently replaced");
+        }
         auto forged_paid=f.deployments;
         ++forged_paid.members.front().duty_before;
         ++forged_paid.members.front().duty_after;

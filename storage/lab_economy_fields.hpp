@@ -8,6 +8,9 @@
 #error "Laboratory economy persistence requires the complete full-engine economy profile"
 #endif
 #include "lab_ecology_fields.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "military_record_fields.hpp"
+#endif
 
 namespace genesis::storage::lab_economy {
 inline void flag(Writer& io,bool value){io.field(static_cast<std::uint8_t>(value));}
@@ -146,16 +149,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     std::size_t attempts=stock.protective_history.size();
     io.count(attempts,military::production::limit);
     if constexpr(std::is_same_v<IO,Reader>)stock.protective_history.resize(attempts);
-    for(auto& r:stock.protective_history){
-        auto& t=r.trial;
-        io.field(t.tick);io.field(t.actor);io.field(t.organization);
-        io.field(t.winning_faces);io.field(t.roll);io.field(t.loss_roll);
-        io.field(r.community);io.field(r.asset);io.field(r.paid_before);io.field(r.paid_after);
-        io.field(r.tile);io.field(r.condition);io.field(r.planned_a);io.field(r.planned_b);
-        io.field(r.before_a);io.field(r.before_b);io.field(r.after_a);io.field(r.after_b);
-        io.field(r.tool_before);io.field(r.tool_after);
-        for(auto& n:r.loss)io.field(n);
-    }
+    for(auto& r:stock.protective_history)military_wire::production(io,r);
     if(stock.count>military::equipment::capacity)
         throw std::runtime_error("invalid military equipment stock count");
     for(unsigned i=0;i<stock.count;++i){
@@ -166,56 +160,24 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     }
     auto& decisions=s.strategic_decisions;
     io.field(decisions.decisions);
-    auto decision_fields=[&](auto& d){
-        io.field(d.tick);io.field(d.id);io.field(d.initiator);io.field(d.defender);
-        io.field(d.chair);io.field(d.term);io.field(d.serial);io.field(d.faces);io.field(d.roll);
-        auto force=[&](auto& f){
-            io.field(f.ready);io.field(f.condition);io.field(f.protection);io.field(f.food);io.field(f.water);
-        };
-        force(d.attacking);force(d.defending);
-    };
-    for(auto& d:decisions.latest)decision_fields(d);
+
+    for(auto& d:decisions.latest)military_wire::decision(io,d);
     std::size_t history_size=decisions.history.size();
     io.count(history_size,military::strategic::history_limit);
     if constexpr(std::is_same_v<IO,Reader>)decisions.history.resize(history_size);
-    for(auto& entry:decisions.history){
-        io.field(entry.pair);decision_fields(entry.decision);
-    }
+    for(auto& entry:decisions.history)military_wire::proposal(io,entry);
     std::size_t peace_size=decisions.peace.size();
     io.count(peace_size,military::strategic::history_limit);
     if constexpr(std::is_same_v<IO,Reader>)decisions.peace.resize(peace_size);
-    for(auto& p:decisions.peace){
-        io.field(p.decision);io.field(p.tick);io.field(p.duration);io.field(p.until);
-        auto consent=[&](auto& c){
-            io.field(c.chair);io.field(c.term);io.field(c.serial);io.field(c.faces);io.field(c.roll);
-        };
-        consent(p.a);consent(p.b);
-    }
+    for(auto& p:decisions.peace)military_wire::peace(io,p);
     auto& deployment=s.deployments;
     std::size_t records=deployment.records.size(),members=deployment.members.size();
     io.count(records,military::deployment::limit);io.count(members,military::deployment::limit);
     if constexpr(std::is_same_v<IO,Reader>){
         deployment.records.resize(records);deployment.members.resize(members);
     }
-    for(auto& d:deployment.records){
-        io.field(d.decision);io.field(d.tick);io.field(d.winner);
-        io.field(d.strength_a);io.field(d.strength_b);io.field(d.offset);io.field(d.count);
-        io.field(d.roll_a);io.field(d.roll_b);io.field(d.tie);
-        io.field(d.policy.person);io.field(d.policy.condition);io.field(d.policy.wear);
-        io.field(d.policy.physical);io.field(d.policy.training);io.field(d.policy.training_cap);
-        io.field(d.policy.protective_wear);
-    }
-    for(auto& m:deployment.members){
-        io.field(m.actor);io.field(m.organization);io.field(m.asset);io.field(m.before);
-        io.field(m.after);io.field(m.grade);io.field(m.food);io.field(m.water);
-        io.field(m.duty_before);io.field(m.duty_after);
-        io.field(m.food_until);io.field(m.water_burden);
-        io.field(m.water_source_plus_one);io.field(m.tile);
-        for(auto& n:m.immunity)io.field(n);
-        for(auto& n:m.resistance)io.field(n);
-        io.field(m.training);io.field(m.protection_asset);io.field(m.protection_before);
-        io.field(m.protection_after);io.field(m.strength);io.field(m.endurance);
-    }
+    for(auto& d:deployment.records)military_wire::deployment(io,d);
+    for(auto& m:deployment.members)military_wire::member(io,m);
     auto& effects=s.war_effects;
     std::size_t effect_records=effects.records.size(),effect_rows=effects.rows.size();
     io.count(effect_records,military::deployment::limit);
@@ -223,17 +185,8 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     if constexpr(std::is_same_v<IO,Reader>){
         effects.records.resize(effect_records);effects.rows.resize(effect_rows);
     }
-    for(auto& e:effects.records){
-        io.field(e.decision);io.field(e.policy.winning_harm);io.field(e.policy.losing_harm);
-        io.field(e.policy.departure);for(auto& n:e.policy.damage)io.field(n);
-        for(auto& n:e.policy.impairment)io.field(n);
-        io.field(e.policy.protection_bp);
-    }
-    for(auto& row:effects.rows){
-        io.field(row.actor);io.field(row.roll);io.field(row.raw);
-        io.field(row.before);io.field(row.after);io.field(row.effect);
-        io.field(row.impairment_before);io.field(row.impairment_after);io.field(row.harm_faces);
-    }
+    for(auto& e:effects.records)military_wire::effect(io,e);
+    for(auto& row:effects.rows)military_wire::row(io,row);
 #endif
     selection_fields(io,s);
     io.field(s.cadence);
