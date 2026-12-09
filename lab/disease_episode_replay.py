@@ -86,7 +86,8 @@ class EpisodeReplay:
         else:
             due = {}
         streams = (
-            stream("disease-rolls", ("roll_kind", "strain", "pixel_id", "success", "drawn"), 0),
+            stream("disease-rolls", ("roll_kind", "strain", "pixel_id", "success", "drawn") +
+                   (("resistance",) if cohort_enabled else ()), 0),
             stream("disease", ("event", "strain", "pixel_id", "immunity_pulses",
                                "infectious_contacts", "health") +
                    (MAGNITUDE_FIELDS if self.version in ("2", "3") else ()) +

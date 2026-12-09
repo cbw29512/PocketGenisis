@@ -257,3 +257,55 @@ class DiseaseEpisodeReplayTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AnnualDiseaseCohortTest(unittest.TestCase):
+    def test_seeded_complete_roster_and_minimum_selection(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        try:
+            from annual_disease_cohort import schedule, rank, CANDIDATE_FIELDS, ORIGIN_FIELDS
+            from disease_episode_replay import EpisodeReplay, FIELDS, MAGNITUDE_FIELDS
+            seed = 2345
+            due = schedule(seed, 0, 43200)
+            self.assertEqual(list(due), [4560])
+            tick = next(iter(due))
+            self.assertEqual((due[tick]["family"], due[tick]["severity"]), (5, 1))
+            selected = min((3, 4), key=lambda actor: (rank(seed, 1, actor), actor))
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                prefix = "seed-1"
+                names = ("tick", "event", "strain", "pixel_id", "immunity_pulses",
+                         "infectious_contacts", "health", *MAGNITUDE_FIELDS, *CANDIDATE_FIELDS, "x", "y")
+                event_header = ",".join(names)+"\n"
+                positions = {1:(0,0),2:(0,0),3:(5,5),4:(6,6),5:(0,0),6:(7,7)}
+                def people(at):
+                    return "".join(",".join(map(str,(at,"sample",actor,0,0,0,50,0,0,50,
+                        0, 1 if actor==6 else 20, 1 if actor==6 else 0, 2 if actor==6 else 0,
+                        *positions[actor])))+"\n" for actor in positions)
+                (root/f"{prefix}.pixels.csv").write_text(
+                    ",".join(("tick","event","pixel_id","death_cause",*FIELDS,*ORIGIN_FIELDS,"x","y"))+
+                    "\n"+people(0)+people(43200))
+                rows_by_actor = {actor: ",".join(map(str,(tick,"annual_candidate",1,actor,0,0,100,
+                    0,0,0,0,0,0,50,*positions[actor])))+"\n" for actor in (3,4,5,6)}
+                def verify(candidates, chosen, error=None):
+                    (root/f"{prefix}.disease.csv").write_text(event_header+"".join(candidates))
+                    (root/f"{prefix}.disease-rolls.csv").write_text(
+                        "tick,roll_kind,strain,pixel_id,success,drawn,resistance\n"+
+                        "".join(f"{tick},annual_exposure,1,{actor},0,1,50\n" for actor in chosen))
+                    audit = EpisodeReplay("3",seed)
+                    if error:
+                        with self.assertRaisesRegex(ValueError,error):
+                            audit.segment(root,prefix,0,43200)
+                    else:
+                        audit.segment(root,prefix,0,43200)
+                        self.assertEqual((audit.annual_frames,audit.annual_candidates,audit.annual_selected),(1,4,1))
+                verify(rows_by_actor.values(),[selected])
+                verify([],[],"roster incomplete")
+                verify([v for a,v in rows_by_actor.items() if a!=5],[selected],"roster incomplete")
+                verify(rows_by_actor.values(),[],"eligible selection")
+                verify(rows_by_actor.values(),[7-selected],"eligible selection")
+                verify(rows_by_actor.values(),[5],"eligible selection")
+                verify(rows_by_actor.values(),[6],"eligible selection")
+        finally:
+            sys.path.pop(0)
