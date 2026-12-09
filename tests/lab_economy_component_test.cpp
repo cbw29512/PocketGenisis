@@ -2,6 +2,7 @@
 #include "../storage/lab_economy_component.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
+#include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
 #include <memory>
@@ -209,7 +210,10 @@ static void check_unified_food_preservation(){
     check(holder!=nullptr,"actual food worker");
     k->community_count=2;k->communities[0].id=1;k->communities[1].id=2;
     holder->community=0;holder->known=discovery::tech_bit(discovery::food_storage);
-    k->communities[1].annual[discovery::food_storage].level=5;
+    auto* remote=discovery::reserve_annual(*k,1,discovery::food_storage);
+    auto* local=discovery::reserve_annual(*k,0,discovery::food_storage);
+    check(remote&&local,"food preservation retained records");
+    remote->level=remote->historical_max=5;
     construction::State sites{};
     auto& site=sites.sites[construction::store];
     site.stage=construction::Stage::complete;site.tile=width+1;site.started=1;site.finished=2;
@@ -218,11 +222,11 @@ static void check_unified_food_preservation(){
     const auto original=w->tick;
     check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[0]==original+240,
           "remote knowledge cannot grant preservation");
-    ++w->tick;k->communities[0].annual[discovery::food_storage].level=5;
+    ++w->tick;local->level=local->historical_max=5;
     check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[1]==w->tick+241&&
           reserve.lots.expiry[0]==original+240&&tile.food==98&&reserve.deposited==2,
           "actual local knowledge extends only new paid batch");
-    k->communities[0].annual[discovery::food_storage].level=0;
+    local->level=0;
     ++w->tick;
     check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[2]==w->tick+240&&
           tile.food==97&&storage::valid(reserve),
@@ -338,6 +342,37 @@ static void check_world_shattering_disaster(){
               w->archive[i].death_tick==w->tick&&!w->archive[i].citizen.health,
               "shared attributed archive");
     check(!spectrum_disaster::apply(*w,p,eden,*batch),"duplicate batch rejected");
+}
+static void check_late_parenthood_archive(){
+    namespace d=personality_development;
+    auto w=std::make_unique<World>();
+    w->tick=20*ticks_per_year;w->seed=42;w->descendant_count=3;w->next_citizen_id=6;
+    for(unsigned i=0;i<3;++i){
+        auto& c=w->descendants[i];c.id=3+i;c.health=100;
+        c.personality.fill(50);c.birth_personality=c.personality;
+    }
+    auto& child=w->descendants[2];child.birth_tick=w->tick;child.parent1=3;child.parent2=4;
+    d::parenthood::Batch receipts{};
+    for(unsigned i=0;i<2;++i){
+        auto& parent=w->descendants[i];
+        const d::Exposure source{parent.id,d::parenthood::source_tag|child.id,w->tick,1,
+            d::Experience::parenthood,d::parenthood::significance,true,d::Impact::personal};
+        receipts[i]=d::resolve(d::project(parent),source,d::event_roll(w->seed,parent.id,source.event_id));
+        check(receipts[i].valid,"actual shared personality resolver");
+        parent.personality=receipts[i].after;parent.personality_tick=w->tick;parent.personality_sequence=1;
+    }
+    auto& dead=w->descendants[0];
+    dead.health=0;archive_death(*w,dead,DeathCause::accident);
+    w->descendants[0]=w->descendants[1];w->descendants[1]=child;
+    w->descendants[2]={};--w->descendant_count;
+    check(lab::parenthood_audit::complete(*w,5,receipts.data(),2),
+          "late archived parent retains committed experience");
+    check(!lab::parenthood_audit::complete(*w,5,receipts.data()+1,1),
+          "missing late parent receipt refused");
+    w->archive[0].cause=DeathCause::parental_childbirth;
+    check(!lab::parenthood_audit::complete(*w,5,receipts.data(),2)&&
+          lab::parenthood_audit::complete(*w,5,receipts.data()+1,1),
+          "pre-parenthood mortality is not a late experience");
 }
 static void check_disaster_personality(){
     auto w=std::make_unique<World>();
@@ -677,6 +712,7 @@ int main(){
         check_world_shattering_disaster();
         check_disaster_extinction_recovery();
         check_disaster_personality();
+        check_late_parenthood_archive();
         check_military_labor();
         check_unified_food_preservation();
 #ifdef PG_CARGO_FIXTURE_ONLY

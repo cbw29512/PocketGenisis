@@ -151,6 +151,37 @@ class LifetimeAuditTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fresh().tick(tick, [birth], events, disaster_rows=[exposure, protected])
 
+    def test_late_hazard_preserves_parenthood_receipt(self):
+        # A real parenthood event is replayed before the actual late
+        # archive boundary. A death before delivery has no such receipt.
+        for cause in (8, 9):
+            with self.subTest(cause=cause):
+                audit = Audit(self.seed, disaster=True)
+                audit.live = {3: Person(self.a.natal, self.a.current, 1, (1, 2)),
+                              4: Person(self.b.natal, self.b.current, 2, (1, 2))}
+                audit.next_id = 5
+                dead = person_row(3, 100, "death", self.after_a, 0, cause)
+                birth = person_row(5, 100, "birth", self.child)
+                audit.tick(100, [birth, dead], self.receipts)
+                self.assertEqual(audit.receipts, 2)
+                self.assertNotIn(3, audit.live)
+                self.assertEqual(audit.live[4], self.after_b)
+                for events in ([self.receipts[1]], self.receipts + self.receipts[:1]):
+                    broken = Audit(self.seed, disaster=True)
+                    broken.live = {3: Person(self.a.natal, self.a.current, 1, (1, 2)),
+                                   4: Person(self.b.natal, self.b.current, 2, (1, 2))}
+                    broken.next_id = 5
+                    with self.assertRaises(ValueError):
+                        broken.tick(100, [birth, dead], events)
+        early = Audit(self.seed, disaster=True)
+        early.live = {3: Person(self.a.natal, self.a.current, 1, (1, 2)),
+                      4: Person(self.b.natal, self.b.current, 2, (1, 2))}
+        early.next_id = 5
+        early.tick(100, [person_row(5, 100, "birth", self.child),
+                         person_row(3, 100, "death", self.a, 0, 6)],
+                   [self.receipts[1]])
+        self.assertEqual(early.receipts, 1)
+
     def test_all_d100_faces(self):
         baseline = (50,) * 6
         changes = [resolve(baseline, die) for die in range(100)]

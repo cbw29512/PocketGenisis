@@ -167,31 +167,18 @@ class Audit:
                 self.live[ident] = person
             else:
                 require(int(row["death_cause"]) == 4 and int(row["health"]) == 0, "invalid fatal delivery")
+        # In the unified profile, actual occupational and conflict
+        # deaths follow delivery. Keep those parents through parenthood
+        # replay; parental childbirth and earlier hazards remain excluded.
+        late = {}
         for ident, row in deaths.items():
             if ident in fatal:
                 continue
             require(ident in self.live, "death without living identity")
-            self.check_person(row, self.live.pop(ident))
-        if self.genesis:
-            require(len(creation_events) == bool(creations), "missing or extra Genesis receipt")
-            if creations:
-                require(not self.live and len(creations) == 20 and not creations.keys() & deaths.keys(),
-                        "Genesis without extinction or incomplete cohort")
-                event = creation_events[0]
-                first = self.next_id
-                require(int(event["generation_id"]) == first and int(event["generation_number"]) == self.generations + 1
-                        and int(event["created"]) == 20 and (self.generations == 0) == (tick == 0)
-                        and event["reason"] == ("initial_genesis" if tick == 0 else "extinction_recovery"),
-                        "invalid Genesis receipt")
-                require(set(creations) == set(range(first, first+20)), "noncontiguous creation cohort")
-                for ident, row in sorted(creations.items()):
-                    natal = traits(row, "birth_")
-                    person = Person(natal, natal, tick, (1, 2), generation=first, initial_age=18)
-                    self.check_person(row, person)
-                    require(int(row["health"]) == 100, "invalid created health")
-                    self.live[ident] = person
-                self.next_id += 20
-                self.generations += 1
+            if self.disaster and int(row["death_cause"]) in (8, 9):
+                late[ident] = row
+            else:
+                self.check_person(row, self.live.pop(ident))
         expected = [(parent, child) for child in sorted(births)
                     for parent in self.live[child].parents if parent in self.live and parent >= 3]
         require(len(receipts) == len(expected), "missing or extra parenthood receipt")
@@ -213,6 +200,30 @@ class Audit:
             person.sequence += 1
             self.receipts += 1
             self.changed += applied != 0
+        for ident, row in late.items():
+            self.check_person(row, self.live.pop(ident))
+        # Genesis creation is after all hazards, so validate its empty
+        # roster only after the deferred late-death archive checks below.
+        if self.genesis:
+            require(len(creation_events) == bool(creations), "missing or extra Genesis receipt")
+            if creations:
+                require(not self.live and len(creations) == 20 and not creations.keys() & deaths.keys(),
+                        "Genesis without extinction or incomplete cohort")
+                event = creation_events[0]
+                first = self.next_id
+                require(int(event["generation_id"]) == first and int(event["generation_number"]) == self.generations + 1
+                        and int(event["created"]) == 20 and (self.generations == 0) == (tick == 0)
+                        and event["reason"] == ("initial_genesis" if tick == 0 else "extinction_recovery"),
+                        "invalid Genesis receipt")
+                require(set(creations) == set(range(first, first+20)), "noncontiguous creation cohort")
+                for ident, row in sorted(creations.items()):
+                    natal = traits(row, "birth_")
+                    person = Person(natal, natal, tick, (1, 2), generation=first, initial_age=18)
+                    self.check_person(row, person)
+                    require(int(row["health"]) == 100, "invalid created health")
+                    self.live[ident] = person
+                self.next_id += 20
+                self.generations += 1
         if samples:
             require({i for i in samples if i >= 3} == set(self.live)
                     and {1, 2} <= samples.keys(), "incomplete living sample")

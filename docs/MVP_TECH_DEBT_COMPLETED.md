@@ -207,3 +207,7 @@ Actual paid fresh storage deposits use the existing retained community level and
 ### D06/D09 shared scarcity and stored food
 
 The actual integrated local conflict scheduler now receives the existing construction and reserve owners. A nearby accessible completed store with actual unexpired edible stock suppresses confrontation eligibility for food encounters, without spending any food or granting need relief. Expired, inaccessible and Eden stocks are excluded. Natural alternate resource search remains the fallback. The live profile identity incorporates the new source policy. Controlled unified fixture added. IMPLEMENTED / QUALIFICATION PENDING; contextual gate and broader relationships/war remain open; independent evidence of all alternate stock availability remains a D10 obligation.
+
+### D08/D10 late-hazard and parenthood evidence ordering
+
+The live evidence boundary and independent personality replay now retain an actual parent killed by a post-delivery occupational or conflict hazard through receipt validation, then reconcile the immutable death archive. Earlier parental childbirth and disaster fatalities remain excluded. Genesis creation is checked only after the deferred late deaths. Controlled C++ and independent Python fixtures added. Also corrected the previous food-preservation fixture to use the sparse annual record reservation API instead of a read-only lookup. IMPLEMENTED / QUALIFICATION PENDING. No new coefficients or disaster family activation.
