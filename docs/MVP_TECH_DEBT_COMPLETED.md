@@ -145,6 +145,7 @@ The source links identify completed coding increments, not a claim that the enti
 | D08.d-phase-and-cohort | D08/D10 | Shared post-mortality/pre-delivery disaster phase, independent exposed roster completeness and protection replay, demographic attribution to seeded physical disaster records, current conflict versions admitted. Negative omission/protection fixture. No new probability inputs | This revision; qualification pending |
 
 | D10.a-unified-audit-entry | D08/D09/D10 | Pre-delivery disaster death cancels the later occupational hazard assessment with actual archive attribution; writer and offline version gates aligned. Explicit unified qualification runner and independent audit entrypoint separate from legacy A-L matrix; actual stone-tool debit and action savings reported without qualification promotion. Requires approved conflict inputs; not executed on this head | This revision; qualification pending |
+| D10.b-observer-institutional-links | D10 | Connect recorded polity membership frames, council role links and paid water-treatment participants to the existing bounded individual-history reader; enforce writer-required selected tables for unified work, health and institutions and opt-in recovery/treatment profiles. No inferred affiliation, action credit or new simulation rules. | This revision; exact-head qualification pending |
 
 ## Wired systems awaiting integrated qualification
 
