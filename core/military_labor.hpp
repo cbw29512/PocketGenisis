@@ -6,11 +6,49 @@
 #include "project_labor.hpp"
 #include "founder_policy.hpp"
 #include "portable_supplies.hpp"
+#include "polity_membership.hpp"
 
 namespace genesis::military::labor {
 // Reuse the actual late project claim; never create another paid clock.
 // This adapter does not enlist, manufacture, supply, or promote anyone.
 inline constexpr unsigned version=3;
+// This preflight stages only a candidate. It is not a military commission,
+// and does not publish service, reserve equipment or debit a second ration.
+struct EnlistmentCandidate {
+    polity::AuthorityTerm authority{};
+    service::Book service_book{};
+};
+template<class Farms>
+inline EnlistmentCandidate prepare_enlistment(const World& w,
+        const discovery::State& knowledge,const construction::State& sites,
+        const Farms& farms,const housing::State& homes,const Citizen& chair,
+        const Citizen& applicant,std::uint64_t organization,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(!project_labor::active||chair.id==applicant.id||
+       applicant.id<3||live_citizen(w,applicant.id)!=&applicant||
+       applicant.x>=width||applicant.y>=height||
+       !founder_policy::may_work(applicant,w.tick)||
+       applicant.action!=Action::idle||
+       !valid_military_service(applicant,w.tick)||!valid_career_time(applicant,w.tick)||
+       !civilian_work_available(applicant,w.tick)||
+       applicant.career_time.last_tick>=w.tick||
+       project_labor::blocked(w,applicant.id)||
+       !portable::ration_ready(applicant,w.tick)||
+       (sanctuary&&(!founder_policy::valid(*sanctuary)||
+        founder_policy::contains(*sanctuary,applicant.x,applicant.y))))return {};
+    const auto term=polity::authority_term(w,knowledge,sites,farms,homes,
+        chair,organization,sanctuary);
+    if(!term.organization||
+       polity::membership(w,sites,farms,homes,applicant).polity!=term.organization)return {};
+    auto staged=applicant;
+    // The callback below only stages a local copy. The future transaction
+    // must check a real mandate and equipment owner before committing it.
+    if(!service::enlist(staged.military_service,applicant.id,applicant.birth_tick,
+            w.tick,organization,applicant.career_time.occupation,
+            []() noexcept{return true;})||
+       !valid_military_service(staged,w.tick))return {};
+    return {term,staged.military_service};
+}
 inline bool eligible(const World& w,const Citizen& c,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     return c.id>=3&&c.health&&live_citizen(w,c.id)==&c&&
