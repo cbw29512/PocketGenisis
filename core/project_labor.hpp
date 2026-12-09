@@ -11,11 +11,18 @@ inline Claims* active=nullptr;
 class Scope {
     Claims claims_{};
     Claims* prior_{active};
+    bool open_{true};
 public:
     Scope() noexcept {active=&claims_;}
     Scope(const Scope&)=delete;
     Scope& operator=(const Scope&)=delete;
-    ~Scope(){active=prior_;}
+    ~Scope(){if(open_)active=prior_;}
+    // The economic phase can end before late hazards compact the roster.
+    // Closing an outer scope while a nested owner is active is invalid.
+    bool close() noexcept {
+        if(!open_||active!=&claims_)return false;
+        active=prior_;open_=false;return true;
+    }
     void reserve(const World& w,std::uint64_t id) noexcept {
         if(!id)return;
         const auto slot=live_slot(w,id);

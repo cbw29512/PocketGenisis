@@ -427,3 +427,15 @@ rules introduced. Empty stock remains a no-op. Canonical military
 activation still gated; food handoff history and D09 dependency remain.
 Prior exact-head unified compile and golden horizon passed. Latest
 exact-head CI pending.
+
+D05 controlled strategic phase: explicit policy and cadence, actual nearby
+reserve imbalance, existing trade/ceasefire/mandate gates, at most one
+recorded proposal per due tick. Capture available stable service IDs
+before late hazards, close the old slot claim scope, then revalidate
+survivors and actual government before paid deployment. Resolve actual
+consequences after the new claims expire, reconcile shared mortality,
+knowledge and government, then offer bilateral settlement if authorities
+remain. No default coefficients or historical claims selected; pressure
+predicate is provisional and its independent historical evidence is
+still required. Integrated step supplies no campaign policy yet; canonical
+activation and D09 remain gated. Exact-head CI pending.

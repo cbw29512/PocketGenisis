@@ -14,6 +14,7 @@
 #include "../core/military_command.hpp"
 #include "../core/military_logistics.hpp"
 #include "../core/military_service_scheduler.hpp"
+#include "../core/military_campaign_scheduler.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -847,6 +848,46 @@ static void check_council_jurisdiction(){
                         const auto proposal_roll=st::draw(cw.seed,draw_fixture);
                         const auto proposal_bp=static_cast<probability::BasisPoints>(
                             10*std::min(999u,proposal_roll+1));
+                        {
+                            namespace campaign=military::campaign;
+                            auto scheduled=std::make_unique<integrated::State>(*command);
+                            auto& sw=scheduled->world;auto& stock=scheduled->military_stock;
+                            const auto from=scheduled->sites.sites[construction::store_slot(1)].tile;
+                            const auto to=scheduled->sites.sites[construction::store_slot(0)].tile;
+                            sw.tiles[from].food=0;sw.tiles[to].food=farm_distribution::target;
+                            campaign::Policy config{};
+                            config.interval=1;config.baseline=proposal_bp;
+                            config.deployment={1,1,1};
+                            config.consequences.winning_harm=1;config.consequences.losing_harm=1;
+                            config.consequences.damage.fill(100); // controlled fixture only
+                            config.peace={5000,5000,0,0,60};
+                            campaign::Phase phase{};
+                            check(campaign::valid(config)&&campaign::pressure(sw,scheduled->sites,
+                                  scheduled->reserve,scheduled->farms,1,0),
+                                  "actual local reserve imbalance required");
+                            {
+                                project_labor::Scope claims;
+                                claims.reserve(sw,subordinate.id);
+                                check(campaign::capture(phase,stock,sw,nullptr,&eden)&&!phase.tick&&
+                                      campaign::capture(phase,stock,sw,&config,&eden)&&
+                                      phase.eligible.size()==1&&phase.eligible.front()==officer.id,
+                                      "capture real unclaimed stable service IDs");
+                                check(claims.close()&&!project_labor::active,
+                                      "close economic claims before late mortality");
+                            }
+                            check(campaign::finish(phase,&config,scheduled->strategic_decisions,
+                                  scheduled->deployments,scheduled->war_effects,stock,sw,
+                                  scheduled->knowledge,scheduled->sites,scheduled->reserve,
+                                  scheduled->farms,scheduled->residences,scheduled->wounds,&eden)&&
+                                  scheduled->strategic_decisions.history.size()==1&&
+                                  scheduled->deployments.records.size()==scheduled->war_effects.records.size(),
+                                  "controlled strategic dispatcher resolves every paid deployment");
+                            if(proposal_roll<999)
+                                check(scheduled->deployments.members.size()==1&&
+                                      scheduled->deployments.members.front().actor==officer.id&&
+                                      scheduled->war_effects.rows.size()==1,
+                                      "reserved stable ID excluded from strategic consequences");
+                        }
                         check(st::decide(ledger,cs,cw,command->knowledge,command->sites,
                               command->farms,command->residences,1,0,proposal_bp,0,&eden)&&
                               ledger.decisions==1&&ledger.history.size()==1&&

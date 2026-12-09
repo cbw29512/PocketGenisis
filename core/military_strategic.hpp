@@ -139,6 +139,7 @@ inline bool ceasefire(const Book& book,std::uint64_t a,std::uint64_t b,
 inline Force snapshot(const equipment::Stock& stock,const World& w,
         std::uint64_t organization,const founder_policy::Sanctuary& eden) noexcept {
     Force f{};
+    if(stock.count>equipment::capacity)return f;
     std::bitset<live_capacity> participants{};
     for(unsigned i=0;i<stock.count;++i){
         const auto& a=stock.assets[i];
