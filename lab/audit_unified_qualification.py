@@ -19,7 +19,7 @@ def run(root, through, revision):
                 "conflict_runtime_version": "4", "conflict_observation_version": "2",
                 "construction_tool_audit_version": "1", "spectrum_impact_version": "7", "spectrum_rate_policy_version": "5",
                 "disaster_personality_version": "1", "unified_preservation_version": "1",
-                "pollution_ledger_evidence_version": "3", "disease_episode_version": "1"}
+                "pollution_ledger_evidence_version": "3", "disease_episode_version": "2"}
     if any(info.get(key) != value for key, value in required.items()):
         raise ValueError("Unified profile or exact source identity mismatch")
     final = meta(root / f"final-{through}.meta")

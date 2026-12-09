@@ -178,6 +178,47 @@ class ContinuousExposureTest(unittest.TestCase):
 
 
 class DiseaseEpisodeReplayTest(unittest.TestCase):
+    def test_episode_d10_damage_and_resume(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        try:
+            from disease_episode_replay import EpisodeReplay, FIELDS, MAGNITUDE_FIELDS, severity_face, pulse_damage
+            with tempfile.TemporaryDirectory() as tmp:
+                first, second = Path(tmp)/"first", Path(tmp)/"second"
+                first.mkdir()
+                second.mkdir()
+                prefix = "seed-1"
+                seed = 42
+                level = severity_face(seed, 3, 0, 60)
+                damage = pulse_damage(0, level, 0, 0)
+                def write(folder, name, header, body):
+                    (folder/f"{prefix}.{name}.csv").write_text(header+"\n"+body)
+                events = "tick,event,strain,pixel_id,immunity_pulses,infectious_contacts,health,"+",".join(MAGNITUDE_FIELDS)
+                rolls = "tick,roll_kind,strain,pixel_id,success,drawn"
+                people = "tick,event,pixel_id,death_cause,"+",".join(FIELDS)
+                start = f"60,introduction,0,3,0,0,100,60,{level},0,0,0\n"
+                def pulse(i):
+                    return f"{60+60*i},damage,0,3,0,0,{100-i*damage},60,{level},{100-(i-1)*damage},0,0\n"
+                write(first, "disease", events, start+pulse(1)+pulse(2))
+                write(first, "disease-rolls", rolls, "")
+                boundary = "180,sample,3,0,4,0,50,0,0,50\n"
+                write(first, "pixels", people, "0,sample,3,0,0,0,50,0,0,50\n"+boundary)
+                write(second, "disease", events, pulse(3))
+                write(second, "disease-rolls", rolls, "")
+                write(second, "pixels", people, boundary+"240,sample,3,0,3,0,50,0,0,50\n")
+                replay = EpisodeReplay("2", seed)
+                replay.segment(first, prefix, 0, 180)
+                replay.segment(second, prefix, 180, 240)
+                self.assertEqual((replay.damage_pulses, replay.health_lost), (3, 3*damage))
+                for bad in ("", pulse(3).replace(f",60,{level},", f",60,{level%10+1},")):
+                    write(second, "disease", events, bad)
+                    replay = EpisodeReplay("2", seed)
+                    replay.segment(first, prefix, 0, 180)
+                    with self.assertRaisesRegex(ValueError, "damage pulse"):
+                        replay.segment(second, prefix, 180, 240)
+        finally:
+            sys.path.pop(0)
+
     def test_infection_recovery_and_immunity_across_segments(self):
         import sys
         sys.path.insert(0, str(Path(__file__).resolve().parent))

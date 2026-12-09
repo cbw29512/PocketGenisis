@@ -35,12 +35,13 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     if treated != (info.get("water_treatment_version") == "1"):
         raise ValueError("Water treatment policy identity mismatch")
     episode_version = info.get("disease_episode_version")
-    if episode_version not in (None, "1") or (episode_version and not continuous):
+    if episode_version not in (None, "1", "2") or (episode_version and not continuous):
         raise ValueError("Unsupported disease episode policy")
     episodes = None
     if episode_version:
         from disease_episode_replay import EpisodeReplay
-        episodes = EpisodeReplay()
+        episodes = EpisodeReplay(episode_version, uint(info["accepted_seed"], "seed", (1 << 64)-1) if episode_version == "2" else None)
+    event_kinds = EVENTS + (("damage",) if episode_version == "2" else ())
     prevention = Counter()
     gate_faces = uint(info.get("disease_introduction_winning_faces", "5"),
                       "configured gate faces", 10000)
@@ -69,7 +70,7 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
         # Missing files are not zero disease. This profile requires both ledgers.
         for row in rows(events, ("tick", "event", "strain", "pixel_id")):
             tick = uint(row["tick"], "tick")
-            if not start < tick <= end or row["event"] not in EVENTS:
+            if not start < tick <= end or row["event"] not in event_kinds:
                 raise ValueError("Invalid disease event")
             counts[row["event"]] += 1
             kind = row["event"]
@@ -209,7 +210,7 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
         raise ValueError("Disease fatality ledger mismatch")
     for kind in kinds:
         draws[kind]["expected_successes"] = expected_faces[kind] / 10000
-    return dict(events={kind: counts[kind] for kind in EVENTS},
+    return dict(events={kind: counts[kind] for kind in event_kinds},
                 opportunities=dict(draws), raw_dice_faces_recorded=strict,
                 verified_draws=verified_draws,
                 **({"episode_replay": dict(infections=episodes.infections,
@@ -217,6 +218,9 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                     active_illness=sum(v[0] == "ill" for v in episodes.active.values()),
                     active_immunity=sum(v[0] == "immune" for v in episodes.active.values()))}
                    if episodes else {}),
+                **({"disease_magnitude": dict(severity_counts={str(i): episodes.severity_counts[i] for i in range(1, 11)},
+                    damage_pulses=episodes.damage_pulses, health_lost=episodes.health_lost)}
+                   if episode_version == "2" else {}),
                 **({"pollution": dict(deposited=spatial.deposited, recovered=spatial.recovered,
                     contaminated_drinks=spatial.drinks, matched_draws=spatial.draws,
                     polluted_tiles=len(spatial.burden),
