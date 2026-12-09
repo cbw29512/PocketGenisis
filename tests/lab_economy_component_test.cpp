@@ -1,6 +1,6 @@
 #include "../tools/lab_full_profile.hpp"
-#include "../tools/lab_spectrum_evidence.hpp"
 #include "../storage/lab_economy_component.hpp"
+#include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"

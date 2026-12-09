@@ -189,6 +189,31 @@ class SpectrumAuditTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_event(dict(row, food_percent="95"), expected, definition, 43200, policy="4")
 
+    def test_v5_drought_and_natural_harvest_magnitudes(self):
+        for face in (*range(19, 95, 15), 990):
+            for magnitude in range(1, 11):
+                adverse = face != 990
+                rates = dict.fromkeys(RATE_FIELDS, "100")
+                rates["food_percent"] = "95" if adverse else "105"
+                if adverse:
+                    rates["water_percent"] = "95"
+                band = "adverse" if adverse else "extraordinary"
+                definition = dict(band=band, title="fixture",
+                                  proposal_status="mapped_candidate",
+                                  candidate_duration_years="1", **rates)
+                expected = dict(year=1, tick=100, face=face,
+                                conditional_face=magnitude, severity=magnitude,
+                                family=11 if adverse else 14, band=band, severity_face=0)
+                actual = {k: str(100+(int(v)-100)*magnitude//5) for k,v in rates.items()}
+                row = dict({k: str(v) for k, v in expected.items()}, title="fixture",
+                           status="mapped_rate", effect_policy_version="5", duration_years="1",
+                           expires_tick=str(100+43200), **actual)
+                self.assertEqual(verify_event(row, expected, definition, 43200, policy="5"), "mapped_rate")
+                with self.assertRaisesRegex(ValueError, "rate contract"):
+                    verify_event(row, expected, definition, 43200, policy="4")
+                with self.assertRaises(ValueError):
+                    verify_event(dict(row, food_percent="100"), expected, definition, 43200, policy="5")
+
     def test_partial_catastrophic_rate_contract(self):
         from audit_spectrum_prefix import CATASTROPHIC_RATES
         for face, changes in CATASTROPHIC_RATES.items():
