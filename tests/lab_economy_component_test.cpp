@@ -170,7 +170,33 @@ static void check_council_jurisdiction(){
     check(!food_council::valid(invalid_mandate,w.tick),"future mandate refused");
     // Actual affiliation, current chair, exclusive action and conserved
     // portions are all necessary to stage a service candidate.
-    auto& applicant=w.descendants[2];
+    // The existing field manager is not spare labor, even with a mandate.
+    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,5)&&
+          !military::labor::civilian_release_ready(state->knowledge,sites,farms,6),
+          "staffed agricultural or storage responsibility cannot be abandoned");
+    // A different adult is actually housed in this polity and has no
+    // primary workplace. Use the existing residence admission transaction.
+    auto& applicant=w.descendants[4];
+    place(construction::hut,width+6,9);
+    check(infrastructure::initialize(state->shelter_conditions[construction::hut],
+                                     sites.sites[construction::hut])&&
+          housing::admit(w,sites,state->shelter_conditions,state->residences,
+                         construction::hut,applicant)&&
+          polity::membership(w,sites,farms,state->residences,applicant).polity==7&&
+          military::labor::civilian_release_ready(state->knowledge,sites,farms,applicant.id),
+          "actual housed applicant with uncommitted civilian responsibility");
+    // The same authoritative construction owner blocks an active project.
+    auto& pending=sites.sites[construction::field_slot(2)];
+    const auto original=pending;
+    pending.stage=construction::Stage::building;pending.builder=applicant.id;
+    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,applicant.id),
+          "funded construction responsibility cannot be abandoned");
+    pending=original;
+    const auto prior_job=state->knowledge.job;
+    state->knowledge.job.active=true;state->knowledge.job.researcher=applicant.id;
+    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,applicant.id),
+          "active research responsibility cannot be abandoned");
+    state->knowledge.job=prior_job;
     const auto prepare=[&]() noexcept {
         return military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
             state->residences,chair,applicant,7,nullptr);
@@ -180,7 +206,7 @@ static void check_council_jurisdiction(){
         check(!prepare().authority.organization,"no enlistment candidate without rations");
     }
     auto waste=std::make_unique<pollution::Ledger>();
-    auto& ration_tile=w.tiles[width+5];
+    auto& ration_tile=w.tiles[width+6];
     ration_tile.food=40;ration_tile.water=40;
     applicant.hunger=6;applicant.thirst=0;applicant.action=Action::idle;
     {
@@ -205,7 +231,7 @@ static void check_council_jurisdiction(){
         check(mandate(true),"new explicit mandate grant");
         const auto proposal=prepare();
         check(proposal.authority.organization==7&&proposal.authority.chair==6&&
-              proposal.mandate_since==w.tick&&
+              proposal.mandate_since==w.tick&&proposal.pixel==applicant.id&&proposal.tick==w.tick&&
               proposal.service_book.status==military::service::Status::active&&
               applicant.military_service.status==military::service::Status::never&&
               !military::service::runtime_admitted(proposal.service_book),
