@@ -303,3 +303,15 @@ validation, Citizen codec and consequence replay added. Loss rows
 and additive capped percentage law are provisional, not historical
 calibration. Canonical admission remains closed until history provenance
 and scheduling are completed. Exact-head qualification pending.
+
+D05 economic reconciliation: paid deployment receipts now bind actual
+before/after service duty counters; per-side reporting derives exclusive
+paid actions, physical condition debits, exhausted assets, mutually
+exclusive outcomes, and carried portions made inaccessible by actual
+death. Carried supplies are not falsely counted as consumed, nor are
+unobserved civilian yields inferred. Current-tick receipts reconcile
+against the real living/archived Citizen, service and portable ledger.
+The economy codec and controlled fixtures cover this provenance.
+Fixed the missing Citizen codec include reported by impairment CI.
+Longitudinal archive-aware validation, measured logistics, production
+activation and scheduling remain open. Exact-head qualification pending.

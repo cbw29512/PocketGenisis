@@ -7,12 +7,13 @@
 namespace genesis::military::deployment {
 // Paid strategic commitment, not an applied war. The result identifies
 // the contest; injury, peace and other consequences are separate owners.
-inline constexpr unsigned version=1;
+inline constexpr unsigned version=2;
 inline constexpr std::size_t limit=history_capacity;
 struct Member {
     std::uint64_t actor{},organization{},asset{};
     std::uint16_t before{},after{};
     std::uint8_t grade{},food{},water{};
+    std::uint64_t duty_before{},duty_after{};
 };
 struct Policy {std::uint32_t person{},condition{},wear{};};
 inline bool valid(const Policy& p) noexcept {
@@ -25,7 +26,7 @@ struct Record {
     Policy policy{};
 };
 struct Book {std::vector<Record> records;std::vector<Member> members;};
-inline constexpr std::size_t wire_limit=4+limit*(5*8+2*4+3*2+3*4+3*8+2*2+3);
+inline constexpr std::size_t wire_limit=4+limit*(5*8+2*4+3*2+3*4+5*8+2*2+3);
 inline bool add_strength(std::uint64_t& total,const Member& m,const Policy& p) noexcept {
     const auto n=std::uint64_t(p.person)+std::uint64_t(p.condition)*m.before;
     if(n>contest::max_strength-total)return false;
@@ -47,7 +48,8 @@ inline bool valid(const Book& book,const strategic::Book& decisions,
             if(m.actor<=previous||m.actor<3||m.actor>=next_id||!m.asset||!m.before||
                m.after!=(m.before>r.policy.wear?m.before-r.policy.wear:0)||
                m.grade>=service::grade_count||!m.food||m.food>3||
-               m.water!=1||(m.organization!=d.initiator&&m.organization!=d.defender)||
+               m.water!=1||m.duty_before==UINT64_MAX||m.duty_after!=m.duty_before+1||
+               (m.organization!=d.initiator&&m.organization!=d.defender)||
                !add_strength(m.organization==d.initiator?a:b,m,r.policy))return false;
             for(unsigned j=0;j<i;++j)if(book.members[offset+j].asset==m.asset)return false;
             previous=m.actor;
@@ -101,7 +103,8 @@ inline bool commit(Book& book,const strategic::Book& decisions,equipment::Stock&
             row.slot=slot;
             row.receipt={person.id,asset.organization,asset.id,asset.condition,
                 static_cast<std::uint16_t>(asset.condition>policy.wear?asset.condition-policy.wear:0),
-                static_cast<std::uint8_t>(person.military_service.grade),person.carried.food,person.carried.water};
+                static_cast<std::uint8_t>(person.military_service.grade),person.carried.food,person.carried.water,
+                person.military_service.duty,row.service.duty};
             if(!add_strength(asset.organization==a.store?result.strength_a:result.strength_b,
                               row.receipt,policy))return false;
             staged.push_back(row);

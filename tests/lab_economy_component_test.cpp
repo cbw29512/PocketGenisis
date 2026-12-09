@@ -1,5 +1,6 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_economy_component.hpp"
+#include "../storage/lab_citizen_fields.hpp"
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
@@ -804,6 +805,21 @@ static void check_council_jurisdiction(){
                   military::equipment::valid_custody(f.military_stock,ew),
                   "actual warfare archive and equipment ownership reconciled");
         }else check(ew.descendant_count==living,"fit outcome preserves population");
+        namespace economic=military::economy;
+        const auto costs=economic::summarize(f.strategic_decisions,f.deployments,
+            f.war_effects,ew.seed,ew.tick,ew.next_citizen_id,0);
+        check(costs.accepted&&costs.a.duty==1&&costs.a.condition==1&&
+              costs.a.food_held==m.food&&costs.a.water_held==m.water&&
+              costs.a.deaths==(dice.first<999?1u:0u)&&
+              costs.a.inaccessible_food==(dice.first<999?m.food:0u)&&
+              costs.a.inaccessible_water==(dice.first<999?m.water:0u)&&
+              !costs.b.duty&&economic::reconciles_current(ew,f.deployments,f.war_effects),
+              "economic receipt matches actual paid service and archived supplies");
+        auto forged_paid=f.deployments;
+        ++forged_paid.members.front().duty_before;
+        ++forged_paid.members.front().duty_after;
+        check(!economic::reconciles_current(ew,forged_paid,f.war_effects),
+              "internally consistent but invented paid labor rejected");
         storage::Writer out;c::fields(out,f);
         auto saved=std::make_unique<c::Snapshot>();
         storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);
