@@ -317,6 +317,36 @@ class SegmentedPixelTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity"):
             live_pixel(self.root, 3)
 
+    def test_full_receipt_gate_rejects_missing_or_modified_producers(self):
+        from observatory_segment_prefix import committed_prefix, UNIFIED_FULL_REQUIRED
+
+        self.hazard_profile("food_stock_evidence_version", "2")
+        self.hazard_profile("parenthood_policy_version", "1")
+        tables = UNIFIED_FULL_REQUIRED | {"personality-events"}
+        for folder in (self.first, self.second):
+            for table in sorted(tables):
+                path = folder / f"seed-1.{table}.csv"
+                if not path.exists():
+                    self.write(path, ("tick", "actor_id"), [])
+        _, segments = committed_prefix(self.root, 200, verify_all=True)
+        self.assertEqual(len(segments), 2)
+        # A same-length edit in an aggregate not requested by Pixel lookup
+        # is nevertheless rejected by the complete qualification gate.
+        path = self.first / "seed-1.food-stocks.csv"
+        path.write_bytes(path.read_bytes().replace(b"actor_id", b"other_id"))
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            committed_prefix(self.root, 200, verify_all=True)
+        self.write(path, ("tick", "actor_id"), [])
+        # Even a rewritten manifest cannot hide a required producer.
+        path.unlink()
+        self.write(self.first / "seed-1.research.csv", ("tick",), [])
+        with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+            committed_prefix(self.root, 200, verify_all=True)
+        self.write(path, ("tick", "actor_id"), [])
+        (self.first / "unlisted.csv").write_text("tick\n")
+        with self.assertRaisesRegex(ValueError, "unlisted"):
+            committed_prefix(self.root, 200, verify_all=True)
+
     def test_uncommitted_future_excluded(self):
         self.segment(200, 300)
         self.assertEqual(query(self.root, 200, 3)["matched_rows"], 4)

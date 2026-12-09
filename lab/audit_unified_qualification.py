@@ -9,6 +9,8 @@ from audit_personality_prefix import run as personality, meta
 from audit_career_positions import audit as positions
 from audit_career_time import audit as careers
 from audit_economic_work import audit as economy
+from observatory_segment_prefix import committed_prefix
+from observatory_live_checkpoint import committed_checkpoint
 
 LOG = logging.getLogger(__name__)
 # Independent readers already own these actual transactions. Never infer
@@ -28,6 +30,17 @@ def run(root, through, revision):
     for key in ("source_revision", "profile_identity", "requested_seed", "accepted_seed", "cadence"):
         if final[key] != info[key]:
             raise ValueError(f"Foreign final checkpoint: {key}")
+    # Validate every declared receipt before independent semantic replay.
+    # The terminal evidence must belong to the actual published checkpoint.
+    checkpoint = committed_checkpoint(root)
+    if checkpoint["tick"] != through:
+        raise ValueError("Unified final tick differs from published checkpoint")
+    for key in ("external_deaths", "external_history_fingerprint"):
+        if final[key] != checkpoint[key]:
+            raise ValueError(f"Unified checkpoint history mismatch: {key}")
+    _, segments = committed_prefix(root, through, verify_all=True)
+    if len(segments) != int(final["segments"]):
+        raise ValueError("Unified segment count mismatch")
     reports = {"demographic": demographic(root, through),
                "personality": personality(root, through),
                "positions": positions(root, through),
@@ -51,6 +64,8 @@ def run(root, through, revision):
         raise ValueError("Net labor or physical tool input discrepancy")
     return {"source_revision": revision, "checkpoint_tick": through,
             "profile_identity": info["profile_identity"], "reports": reports,
+            "receipt_manifest_scope": "all_committed_declared_files_and_required_producers",
+            "verified_segments": len(segments),
             "technology_observation": {"stone_tools": {
                 "scope": "actual_construction_transaction_only",
                 "coverage": "nonempty" if assisted and setup else "insufficient",
