@@ -65,12 +65,40 @@ inline bool pressure(const World& w,const construction::State& sites,
        a.started!=food_council::at(farms,source).store||
        b.started!=food_council::at(farms,target).store||
        !farm_distribution::accessible(w,a.tile)||!farm_distribution::accessible(w,b.tile))return false;
-    const auto distance=std::abs(int(a.tile%width)-int(b.tile%width))+
-                        std::abs(int(a.tile/width)-int(b.tile/width));
+    const auto distance=static_cast<unsigned>(std::abs(int(a.tile%width)-int(b.tile%width))+
+                        std::abs(int(a.tile/width)-int(b.tile/width)));
     return distance<=workplace_responsibility::local_radius&&
         !storage::local_state(reserve,source).balance&&
         w.tiles[a.tile].food<farm_distribution::reserve&&
         w.tiles[b.tile].food>farm_distribution::reserve;
+}
+// Hold only real eligible members on a due tick with a physical
+// opportunity. Ordinary duty cannot spend those actions before capture
+// is used. No opportunity means no reservation or deferred routine work.
+template<class Farms>
+inline bool reserve_opportunity(Phase& phase,const equipment::Stock& stock,const World& w,
+        const construction::State& sites,const storage::State& reserve,const Farms& farms,
+        const Policy* policy,const founder_policy::Sanctuary* eden,
+        project_labor::Scope& claims) noexcept {
+    phase.tick=0;phase.eligible.clear();
+    if(!due(policy,w.tick)||!stock.count)return true;
+    std::array<bool,strategic::offices> involved{};
+    for(unsigned a=0;a<strategic::offices;++a)
+        for(unsigned b=0;b<strategic::offices;++b)
+            if(pressure(w,sites,reserve,farms,a,b)){involved[a]=involved[b]=true;}
+    if(std::none_of(involved.begin(),involved.end(),[](bool x){return x;}))return true;
+    if(!capture(phase,stock,w,policy,eden))return false;
+    phase.eligible.erase(std::remove_if(phase.eligible.begin(),phase.eligible.end(),
+        [&](std::uint64_t id) noexcept {
+            const auto* c=live_citizen(w,id);
+            if(!c)return true;
+            for(unsigned i=0;i<strategic::offices;++i)
+                if(involved[i]&&food_council::at(farms,i).store==c->military_service.organization)
+                    return false;
+            return true;
+        }),phase.eligible.end());
+    for(const auto id:phase.eligible)claims.reserve(w,id);
+    return true;
 }
 // Close the old slot claims before calling. Rebuild exclusion claims
 // using surviving IDs, recheck actual authority, then run at most one

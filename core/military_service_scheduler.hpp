@@ -87,6 +87,7 @@ inline Report advance(equipment::Stock& stock,World& w,const discovery::State& k
         for(;office<construction::store_count;++office)
             if(food_council::at(farms,office).store==asset.organization)break;
         if(office==construction::store_count)continue;
+        recruitment::Candidate best{};
         for(const auto& member:members){
             if(!member.id||member.affiliation.polity!=asset.organization||
                member.affiliation.source!=polity::Source::residence)continue;
@@ -94,13 +95,22 @@ inline Report advance(equipment::Stock& stock,World& w,const discovery::State& k
             if(slot<2||slot>=live_capacity)continue;
             auto& c=w.descendants[slot-2];
             if(c.x>=width||c.y>=height||unsigned(c.y)*width+c.x!=asset.tile)continue;
-            const auto outcome=runtime::offer(stock,w,knowledge,sites,farms,homes,c,office,
-                                             asset.id,p.consent,eden);
-            if(outcome==runtime::Admission::ineligible)continue;
-            ++result.offers;
-            if(outcome==runtime::Admission::enlisted)++result.enlisted;
-            break; // At most one actual offer per available asset per phase.
+            const auto candidate=recruitment::assess(w,knowledge,sites,farms,homes,c,
+                office,p.consent.fitness,eden);
+            const auto& b=c.military_service;
+            if(!candidate.actor||!candidate.ration_ready||!discovery::available(c)||
+               is_ill(c)||discovery::is_researcher(knowledge,c.id)||
+               b.offered>=w.tick||(b.offer_organization==candidate.organization&&
+               b.offer_term==candidate.term))continue;
+            if(recruitment::preferred(candidate,best))best=candidate;
         }
+        if(!best.actor)continue;
+        const auto slot=live_slot(w,best.actor);
+        if(slot<2||slot>=live_capacity)continue;
+        const auto outcome=runtime::offer(stock,w,knowledge,sites,farms,homes,
+            w.descendants[slot-2],office,asset.id,p.consent,eden);
+        if(outcome!=runtime::Admission::ineligible)++result.offers;
+        if(outcome==runtime::Admission::enlisted)++result.enlisted;
     }
     return result;
 }

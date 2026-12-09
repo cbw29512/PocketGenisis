@@ -703,11 +703,12 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     // owns source provenance. Late hazards have not compacted the roster.
     if(military_stock&&military_stock->count&&residences&&sanctuary)
         (void)military::logistics::schedule(*military_stock,w,research,sites,farms,*residences,sanctuary,true);
+    if(campaign_policy&&!military::campaign::reserve_opportunity(campaign_phase,
+         *military_stock,w,sites,reserve,farms,campaign_policy,sanctuary,projects))return false;
     if(military_stock&&military_policy&&residences&&sanctuary)
         (void)military::scheduler::advance(*military_stock,w,research,sites,farms,*residences,
                                           military_policy,sanctuary);
-    if(campaign_policy&&(!military::campaign::capture(campaign_phase,*military_stock,w,
-                                    campaign_policy,sanctuary)||!projects.close()))return false;
+    if(campaign_policy&&!projects.close())return false;
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     bool fatality=false;

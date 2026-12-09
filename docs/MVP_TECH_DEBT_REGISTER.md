@@ -439,3 +439,23 @@ remain. No default coefficients or historical claims selected; pressure
 predicate is provisional and its independent historical evidence is
 still required. Integrated step supplies no campaign policy yet; canonical
 activation and D09 remain gated. Exact-head CI pending.
+
+D05 cross-owner audit (7a05af5): unified compile failed on signed/unsigned
+pressure distance; golden horizon passed. Corrected distance type.
+Routine service previously preceded strategic capture, so synchronized
+cadences could exhaust every available participant; now reserve real
+eligible stable IDs on due ticks with actual physical shortage/surplus
+opportunities before routine service. Other actors retain ordinary
+actions. Higher command now requires a strictly increasing structural
+minimum roster (entry grade 3 requires 2, grade 9 requires at least 8;
+not calibrated organization sizes). Fixed unsigned subordinate underflow.
+Recruitment scheduler now selects strongest eligible supplied local
+candidate using existing preference rather than lowest stable ID alone.
+Audit still OPEN: canonical service/stock/war admission intentionally
+rejects nonempty state, no scheduler policy supplied by integrated step,
+no qualified primitive production owner, protective receipt reconciliation
+currently excludes primitive output, no automatic mandate/command
+review, no geographic campaign assembly, protection not yet applied to
+injury and strength, bounded history rotation and policy calibration
+still pending. Do not mark D05 complete based on controlled fixtures or
+golden horizon. Latest exact-head qualification pending.

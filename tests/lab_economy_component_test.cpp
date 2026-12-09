@@ -774,6 +774,9 @@ static void check_council_jurisdiction(){
                         officer.military_service.last_promotion=officer.military_service.last_action;
                         cs.assets[0].initial_condition=cs.assets[0].condition=10;
                         cmd::Policy appointment{{1,0,1,5000,0},2};
+                        check(cmd::minimum_supported_roster(unsigned(military::service::Grade::band_leader))==2&&
+                              cmd::minimum_supported_roster(military::service::grade_count-1)>2,
+                              "higher military ranks cannot use a two-person roster");
                         check(cmd::review(cs,cw,command->knowledge,command->sites,command->farms,
                               command->residences,officer,1,svc::Grade::band_leader,appointment,&eden)
                               ==rt::Review::ineligible,"one person cannot command an invented roster");
@@ -869,9 +872,16 @@ static void check_council_jurisdiction(){
                                 project_labor::Scope claims;
                                 claims.reserve(sw,subordinate.id);
                                 check(campaign::capture(phase,stock,sw,nullptr,&eden)&&!phase.tick&&
-                                      campaign::capture(phase,stock,sw,&config,&eden)&&
+                                      campaign::reserve_opportunity(phase,stock,sw,scheduled->sites,
+                                          scheduled->reserve,scheduled->farms,&config,&eden,claims)&&
                                       phase.eligible.size()==1&&phase.eligible.front()==officer.id,
                                       "capture real unclaimed stable service IDs");
+                                service::Book staged{};
+                                const auto officer_slot=live_slot(sw,officer.id);
+                                check(officer_slot>=2&&officer_slot<live_capacity&&
+                                      !military::labor::prepare(sw,sw.descendants[officer_slot-2],
+                                          false,&eden,staged),
+                                      "routine duty cannot consume reserved strategic availability");
                                 check(claims.close()&&!project_labor::active,
                                       "close economic claims before late mortality");
                             }

@@ -48,6 +48,11 @@ inline bool term_current(const World& w,const discovery::State& knowledge,
         book.command_serial==council.formed&&book.command_chair==council.chair&&
         mandate::authorized(w,knowledge,sites,farms,homes,*chair,office,eden);
 }
+// Structural lower bound only: a higher office must support strictly
+// more people than an entry command. Qualified policy may require more.
+inline constexpr unsigned minimum_supported_roster(unsigned grade) noexcept {
+    return grade>=unsigned(service::Grade::band_leader)?grade-1:0;
+}
 struct Policy {
     runtime::MeritPolicy merit{};
     unsigned minimum_roster{};
@@ -65,7 +70,7 @@ inline runtime::Review review(const equipment::Stock& stock,const World& w,
     const auto& m=p.merit;
     if(!eden||!founder_policy::valid(*eden)||office>=construction::store_count||
        grade<unsigned(service::Grade::band_leader)||grade>=service::grade_count||
-       p.minimum_roster<2||p.minimum_roster>descendant_capacity||
+       p.minimum_roster<minimum_supported_roster(grade)||p.minimum_roster>descendant_capacity||
        !m.minimum_training||!m.review_interval||m.baseline<100||m.baseline>=probability::full||
        !equipment::valid_custody(stock,w)||live_citizen(w,person.id)!=&person||
        !ready(w,person,*eden)||!equipment::has_kind(stock,person.id,equipment::Kind::primitive)||
@@ -80,7 +85,10 @@ inline runtime::Review review(const equipment::Stock& stock,const World& w,
        !mandate::authorized(w,knowledge,sites,farms,homes,*chair,office,eden))
         return runtime::Review::ineligible;
     const auto counts=roster(stock,w,b.organization,*eden);
-    const auto subordinates=lower(counts,grade)-(unsigned(b.grade)<grade?1u:0u);
+    const auto below=lower(counts,grade);
+    const unsigned self=unsigned(b.grade)<grade?1u:0u;
+    if(below<self)return runtime::Review::ineligible;
+    const auto subordinates=below-self;
     if(subordinates<p.minimum_roster-1)return runtime::Review::ineligible;
     for(std::size_t i=0;i<w.descendant_count;++i){
         const auto& other=w.descendants[i];
@@ -137,7 +145,8 @@ inline bool reconcile(const equipment::Stock& stock,World& w,
         if(!counted[office]){
             counts[office]=roster(stock,w,b.organization,*eden);counted[office]=true;
         }
-        if(lower(counts[office],grade)<b.command_minimum-1){
+        if(b.command_minimum<minimum_supported_roster(grade)||
+           lower(counts[office],grade)<b.command_minimum-1){
             service::revoke_command(b);continue;
         }
         if(occupied[office][grade])return false;
