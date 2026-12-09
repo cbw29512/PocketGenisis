@@ -77,14 +77,7 @@ inline bool duty(equipment::Stock& stock,World& w,const discovery::State& knowle
        !equipment::has_kind(stock,person.id,equipment::Kind::primitive)||
        !mandate::authorized(w,knowledge,sites,farms,homes,*chair,office,eden))return false;
     return labor::credit(w,person,training,eden,[&]() noexcept {
-        if(wear<asset->condition){
-            asset->condition=static_cast<std::uint16_t>(asset->condition-wear);
-        }else{
-            const auto index=static_cast<unsigned>(asset-stock.assets.data());
-            if(asset->kind==equipment::Kind::protective)++stock.retired_protective;
-            for(unsigned i=index+1;i<stock.count;++i)stock.assets[i-1]=stock.assets[i];
-            stock.assets[--stock.count]={};++stock.retired;
-        }
+        equipment::spend_condition(stock,*asset,wear);
         return true;
     });
 }

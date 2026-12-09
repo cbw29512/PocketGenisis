@@ -264,3 +264,18 @@ refuses the transaction rather than dropping evidence. The economy codec
 round-trips history and rejects missing or conflicting entries. This is
 proposal history, not applied war or casualty history; long-run archive
 rotation and consequence integration remain open. Exact-head qualification pending.
+
+D05 paid strategic deployment: fresh same-tick approval and actual current
+governments/mandate gate an atomic committed roster. Shared military
+labor preflight excludes unavailable or already reserved actors;
+both sides pay real duty time and condition using the existing equipment
+debit owner. Explicit bounded strength coefficients consume actual
+headcount and condition; the existing D1000 contest is reused. Each
+deployment persists actual participant IDs, rank, asset, condition debit,
+ration holdings, strength inputs and replayable result. No repeat
+deployment for the same proposal. Controlled regression and checkpoint
+fields added. This records paid deployment and contest only, not applied
+war casualties, maiming, political changes or additional ration relief.
+Coefficients, additional capability inputs, archival rotation and actual
+war consequences remain open; canonical activation is closed.
+Exact-head qualification pending.

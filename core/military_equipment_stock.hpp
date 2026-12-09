@@ -158,6 +158,18 @@ inline bool valid_custody(const Stock& s,const World& w) noexcept {
     }
     return true;
 }
+// One shared condition debit for ordinary duty and deployment. The
+// caller has already qualified custody and reserved the paid action.
+inline void spend_condition(Stock& s,Asset& asset,unsigned wear) noexcept {
+    if(wear<asset.condition){
+        asset.condition=static_cast<std::uint16_t>(asset.condition-wear);
+        return;
+    }
+    const auto index=static_cast<unsigned>(&asset-s.assets.data());
+    if(asset.kind==Kind::protective)++s.retired_protective;
+    for(unsigned i=index+1;i<s.count;++i)s.assets[i-1]=s.assets[i];
+    s.assets[--s.count]={};++s.retired;
+}
 inline bool has_kind(const Stock& s,std::uint64_t holder,Kind kind) noexcept {
     if(!holder||s.count>capacity)return false;
     for(unsigned i=0;i<s.count;++i)

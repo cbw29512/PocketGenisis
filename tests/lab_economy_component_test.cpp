@@ -610,8 +610,13 @@ static void check_council_jurisdiction(){
                               command->farms,&eden)&&
                               !food_council::active_compact(cw,command->knowledge,command->sites,
                                 command->farms,1,0,&eden),"old compact does not survive a new chair term");
+                        st::Decision draw_fixture{};draw_fixture.initiator=7;draw_fixture.defender=1;
+                        draw_fixture.chair=second.chair;draw_fixture.term=second.since;draw_fixture.serial=second.formed;
+                        const auto proposal_roll=st::draw(cw.seed,draw_fixture);
+                        const auto proposal_bp=static_cast<probability::BasisPoints>(
+                            10*std::min(999u,proposal_roll+1));
                         check(st::decide(ledger,cs,cw,command->knowledge,command->sites,
-                              command->farms,command->residences,1,0,5000,0,&eden)&&
+                              command->farms,command->residences,1,0,proposal_bp,0,&eden)&&
                               ledger.decisions==1&&ledger.history.size()==1&&
                               st::valid(ledger,cw.seed,cw.tick,cw.next_citizen_id),
                               "authorized decision snapshots both real polities");
@@ -624,14 +629,35 @@ static void check_council_jurisdiction(){
                             const auto preview=st::preview(decision,cw.seed);
                             check(preview.outcome==military::contest::Outcome::uncontested&&
                                   preview.winner==7,"controlled count-only uncontested preview");
+                            namespace dep=military::deployment;
+                            auto& deployed=command->deployments;
+                            const dep::Policy policy{1,1,1}; // fixture, not calibrated strength
+                            project_labor::Scope actions;
+                            const auto paid_before=officer.military_service.duty;
+                            actions.reserve(cw,subordinate.id);
+                            // One reserved member cannot be counted as deployed.
+                            check(dep::commit(deployed,ledger,cs,cw,command->knowledge,command->sites,
+                                  command->farms,command->residences,1,0,policy,&eden)&&
+                                  deployed.records.size()==1&&deployed.members.size()==1&&
+                                  deployed.members[0].actor==officer.id&&
+                                  officer.military_service.duty==paid_before+1&&
+                                  subordinate.military_service.duty==0&&
+                                  deployed.members[0].before==9&&deployed.members[0].after==8&&
+                                  dep::valid(deployed,ledger,cw.seed,cw.tick,cw.next_citizen_id)&&
+                                  !dep::commit(deployed,ledger,cs,cw,command->knowledge,command->sites,
+                                  command->farms,command->residences,1,0,policy,&eden),
+                                  "real deployment pays service and condition once; excludes reserved member");
                         }
                         storage::Writer decision_out;c::fields(decision_out,*command);
                         auto decision_saved=std::make_unique<c::Snapshot>();
                         storage::Reader decision_in{decision_out.bytes,0,decision_out.bytes.size()};
                         c::fields(decision_in,*decision_saved);
                         check(decision_in.pos==decision_out.bytes.size()&&
-                              st::valid(decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id),
-                              "strategic decision replay fields round-trip");
+                              st::valid(decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id)&&
+                              military::deployment::valid(decision_saved->deployments,
+                                decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id)&&
+                              decision_saved->deployments.members.size()==command->deployments.members.size(),
+                              "strategic decision and paid deployment fields round-trip");
                         auto& forged=decision_saved->strategic_decisions.latest[st::offices];
                         forged.roll=(forged.roll+1)%1000;
                         check(!st::valid(decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id),

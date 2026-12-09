@@ -32,6 +32,7 @@ struct Snapshot {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     military::equipment::Stock military_stock{};
     military::strategic::Book strategic_decisions{};
+    military::deployment::Book deployments{};
 #endif
     irrigation::State water{};
     livestock::State animals{};
@@ -165,6 +166,22 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     if constexpr(std::is_same_v<IO,Reader>)decisions.history.resize(history_size);
     for(auto& entry:decisions.history){
         io.field(entry.pair);decision_fields(entry.decision);
+    }
+    auto& deployment=s.deployments;
+    std::size_t records=deployment.records.size(),members=deployment.members.size();
+    io.count(records,military::deployment::limit);io.count(members,military::deployment::limit);
+    if constexpr(std::is_same_v<IO,Reader>){
+        deployment.records.resize(records);deployment.members.resize(members);
+    }
+    for(auto& d:deployment.records){
+        io.field(d.decision);io.field(d.tick);io.field(d.winner);
+        io.field(d.strength_a);io.field(d.strength_b);io.field(d.offset);io.field(d.count);
+        io.field(d.roll_a);io.field(d.roll_b);io.field(d.tie);
+        io.field(d.policy.person);io.field(d.policy.condition);io.field(d.policy.wear);
+    }
+    for(auto& m:deployment.members){
+        io.field(m.actor);io.field(m.organization);io.field(m.asset);io.field(m.before);
+        io.field(m.after);io.field(m.grade);io.field(m.food);io.field(m.water);
     }
 #endif
     selection_fields(io,s);
