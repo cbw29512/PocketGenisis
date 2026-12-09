@@ -168,6 +168,16 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& entry:decisions.history){
         io.field(entry.pair);decision_fields(entry.decision);
     }
+    std::size_t peace_size=decisions.peace.size();
+    io.count(peace_size,military::strategic::history_limit);
+    if constexpr(std::is_same_v<IO,Reader>)decisions.peace.resize(peace_size);
+    for(auto& p:decisions.peace){
+        io.field(p.decision);io.field(p.tick);io.field(p.duration);io.field(p.until);
+        auto consent=[&](auto& c){
+            io.field(c.chair);io.field(c.term);io.field(c.serial);io.field(c.faces);io.field(c.roll);
+        };
+        consent(p.a);consent(p.b);
+    }
     auto& deployment=s.deployments;
     std::size_t records=deployment.records.size(),members=deployment.members.size();
     io.count(records,military::deployment::limit);io.count(members,military::deployment::limit);

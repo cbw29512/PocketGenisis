@@ -24,7 +24,7 @@
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "polity_membership.hpp"
-#include "military_economic.hpp"
+#include "military_political.hpp"
 #include "spectrum_disaster.hpp"
 #include "spectrum_environment.hpp"
 #endif
@@ -304,6 +304,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        !military::deployment::valid(s.deployments,s.strategic_decisions,s.world.seed,tick,s.world.next_citizen_id)||
        !military::consequences::valid(s.war_effects,s.deployments,s.world.seed)||
        !military::economy::reconciles_current(s.world,s.deployments,s.war_effects)||
+       !military::political::valid(s.strategic_decisions,s.deployments,s.war_effects)||
        !s.war_effects.records.empty()||!s.deployments.records.empty()||s.strategic_decisions.decisions|| // actual consequences not admitted yet
        !production_trial::replay(s.military_stock.last_protective,s.world.seed)||
        !military::equipment::reconciles_protective(s.military_stock,s.wild.raw_hides)||

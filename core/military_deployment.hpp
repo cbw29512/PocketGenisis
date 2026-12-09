@@ -95,6 +95,7 @@ inline bool commit(Book& book,const strategic::Book& decisions,equipment::Stock&
        a.chair!=d.chair||a.since!=d.term||a.formed!=d.serial||
        !mandate::authorized(w,knowledge,sites,farms,homes,*chair,source,eden)||
        !polity::current_authority(w,knowledge,sites,farms,homes,*defender,b.store,eden)||
+       strategic::ceasefire(decisions,a.store,b.store,w.tick)||
        food_council::active_compact(w,knowledge,sites,farms,source,target,eden))return false;
     std::vector<Staged> staged;
     Record result{};result.decision=d.id;result.tick=w.tick;result.policy=policy;

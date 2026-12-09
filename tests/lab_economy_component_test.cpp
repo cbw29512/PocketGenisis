@@ -889,11 +889,50 @@ static void check_council_jurisdiction(){
         ++forged_paid.members.front().duty_after;
         check(!economic::reconciles_current(ew,forged_paid,f.war_effects),
               "internally consistent but invented paid labor rejected");
+        namespace diplomacy=military::political;
+        namespace strategic=military::strategic;
+        const auto& proposal=f.strategic_decisions.history[d.decision-1];
+        const auto source=proposal.pair/strategic::offices,target=proposal.pair%strategic::offices;
+        check(food_council::reconcile(ew,f.knowledge,f.sites,f.farms,&eden),
+              "actual governments reconciled after losses");
+        const auto& first=food_council::at(f.farms,source);
+        const auto& second=food_council::at(f.farms,target);
+        const strategic::Consent ca{first.chair,first.since,first.formed,1,0};
+        const strategic::Consent cb{second.chair,second.since,second.formed,1,0};
+        const auto ra=strategic::peace_draw(ew.seed,d.decision,first.store,ca);
+        const auto rb=strategic::peace_draw(ew.seed,d.decision,second.store,cb);
+        diplomacy::Policy peace{
+            static_cast<probability::BasisPoints>(10*std::min(999u,ra+1)),
+            static_cast<probability::BasisPoints>(10*std::min(999u,rb+1)),0,0,60};
+        military::consequences::Book missing{};
+        check(!diplomacy::review(f.strategic_decisions,f.deployments,missing,
+                  ew,f.knowledge,f.sites,f.farms,f.residences,0,peace,&eden),
+              "no settlement from unapplied deployment");
+        check(diplomacy::review(f.strategic_decisions,f.deployments,f.war_effects,
+                  ew,f.knowledge,f.sites,f.farms,f.residences,0,peace,&eden)&&
+              f.strategic_decisions.peace.size()==1&&
+              diplomacy::valid(f.strategic_decisions,f.deployments,f.war_effects)&&
+              strategic::valid(f.strategic_decisions,ew.seed,ew.tick,ew.next_citizen_id)&&
+              !diplomacy::review(f.strategic_decisions,f.deployments,f.war_effects,
+                  ew,f.knowledge,f.sites,f.farms,f.residences,0,peace,&eden),
+              "one recorded bilateral decision for actual conflict");
+        const bool agreed=ra<999&&rb<999;
+        check(strategic::ceasefire(f.strategic_decisions,first.store,second.store,ew.tick)==agreed&&
+              strategic::ceasefire(f.strategic_decisions,second.store,first.store,ew.tick)==agreed&&
+              !strategic::ceasefire(f.strategic_decisions,first.store,second.store,ew.tick+60),
+              "bilateral truce applies symmetrically and expires");
         storage::Writer out;c::fields(out,f);
         auto saved=std::make_unique<c::Snapshot>();
         storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);
         check(in.pos==out.bytes.size()&&effects::valid(saved->war_effects,saved->deployments,ew.seed),
               "actual consequence records round-trip");
+        check(strategic::valid(saved->strategic_decisions,ew.seed,ew.tick,ew.next_citizen_id)&&
+              diplomacy::valid(saved->strategic_decisions,saved->deployments,saved->war_effects)&&
+              saved->strategic_decisions.peace.size()==1,"political settlement round-trip");
+        saved->strategic_decisions.peace.front().a.roll=
+            (saved->strategic_decisions.peace.front().a.roll+1)%1000;
+        check(!strategic::valid(saved->strategic_decisions,ew.seed,ew.tick,ew.next_citizen_id),
+              "forged political consent rejected");
         saved->war_effects.rows.front().roll=(saved->war_effects.rows.front().roll+1)%1000;
         check(!effects::valid(saved->war_effects,saved->deployments,ew.seed),"forged consequence rejected");
     }

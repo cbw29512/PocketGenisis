@@ -329,3 +329,14 @@ roll or military-only disease. No artificial contact or exposure from
 an abstract strategic contest. Actual geographic deployment, field
 supply delivery, and automatic scheduling remain open. Exact-head
 qualification pending.
+
+D05 political settlement: actual current chairs may independently consent
+to a post-consequence bilateral D1000 ceasefire; one review per applied
+deployment, seeded decisions and refusals retained. The physical polity
+pair is bound for the explicitly supplied duration (including succession,
+provisional policy); both proposal and paid deployment refuse while the
+agreement is active. No automatic conquest, trade, allegiance or resource
+transfer. Codec and cross-owner checks require actual applied conflict
+history. Acceptance odds and duration remain uncalibrated. Exact-head
+qualification pending. Manufacturing still needs D09 qualified local
+capabilities; no equipment is unlocked by political decisions.

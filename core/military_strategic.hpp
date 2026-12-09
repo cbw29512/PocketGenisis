@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace genesis::military::strategic {
-inline constexpr unsigned version=2;
+inline constexpr unsigned version=3;
 inline constexpr std::uint64_t domain=UINT64_C(0x5354524154444543);
 inline constexpr unsigned offices=construction::store_count;
 struct Force {
@@ -31,14 +31,34 @@ struct Decision {
 // A full ledger refuses another proposal, never overwrites evidence.
 inline constexpr std::size_t history_limit=history_capacity;
 struct Entry {std::uint32_t pair{};Decision decision{};};
+inline constexpr std::uint64_t peace_domain=UINT64_C(0x5045414345524556);
+struct Consent {
+    std::uint64_t chair{},term{},serial{};
+    std::uint16_t faces{},roll{};
+};
+struct Peace {
+    std::uint64_t decision{},tick{},duration{},until{};
+    Consent a{},b{};
+};
+inline unsigned peace_draw(std::uint64_t seed,std::uint64_t decision,
+        std::uint64_t polity,const Consent& consent) noexcept {
+    Rng root{seed^peace_domain};Rng event{root.next()^decision};
+    Rng local{event.next()^polity};Rng chair{local.next()^consent.chair};
+    Rng term{chair.next()^consent.term};Rng rng{term.next()^consent.serial};
+    std::uint32_t roll{};rng.bounded(probability::faces,roll);return roll;
+}
+inline bool agrees(const Consent& c) noexcept {
+    return c.faces&&probability::succeeds(c.roll,c.faces);
+}
 struct Book {
     std::uint64_t decisions{};
     std::array<Decision,offices*offices> latest{};
     std::vector<Entry> history{};
+    std::vector<Peace> peace{};
 };
 inline constexpr std::size_t decision_bytes=7*8+2*2+2*(4+4*8);
 inline constexpr std::size_t wire_limit=8+offices*offices*decision_bytes+
-    2+history_limit*(4+decision_bytes);
+    4+history_limit*(4+decision_bytes+4*8+2*(3*8+2*2));
 inline unsigned draw(std::uint64_t seed,const Decision& d) noexcept {
     Rng root{seed^domain};Rng a{root.next()^d.initiator};
     Rng b{a.next()^d.defender};Rng c{b.next()^d.chair};
@@ -66,7 +86,8 @@ inline bool repeat(const Decision& prior,const Decision& d) noexcept {
 }
 inline bool valid(const Book& book,std::uint64_t seed,std::uint64_t tick,
         std::uint64_t next_id) noexcept {
-    if(book.history.size()>history_limit||book.history.size()!=book.decisions)return false;
+    if(book.history.size()>history_limit||book.history.size()!=book.decisions||
+       book.peace.size()>book.history.size())return false;
     std::array<Decision,offices*offices> reconstructed{};
     std::uint64_t previous_tick=0;
     for(std::size_t n=0;n<book.history.size();++n){
@@ -83,7 +104,35 @@ inline bool valid(const Book& book,std::uint64_t seed,std::uint64_t tick,
     }
     for(unsigned i=0;i<reconstructed.size();++i)
         if(!same(reconstructed[i],book.latest[i]))return false;
+    std::uint64_t last=0,peace_tick=0;
+    for(const auto& p:book.peace){
+        if(p.decision<=last||p.decision>book.history.size()||p.tick<peace_tick||
+           p.tick>tick||!p.duration||p.duration>UINT64_MAX-p.tick)return false;
+        const auto& d=book.history[p.decision-1].decision;
+        if(!approved(d)||p.tick!=d.tick)return false;
+        const auto valid_consent=[&](const Consent& c,std::uint64_t polity) noexcept {
+            return c.chair>=3&&c.chair<next_id&&c.term>=polity&&c.term<=p.tick&&
+                c.serial&&c.faces&&c.faces<probability::faces&&
+                c.roll==peace_draw(seed,p.decision,polity,c);
+        };
+        if(!valid_consent(p.a,d.initiator)||!valid_consent(p.b,d.defender)||
+           p.a.chair==p.b.chair||
+           p.until!=(agrees(p.a)&&agrees(p.b)?p.tick+p.duration:0))return false;
+        last=p.decision;peace_tick=p.tick;
+    }
     return true;
+}
+// A ceasefire binds the real two institutions for its recorded duration.
+// No territory, resources or civilian allegiance is transferred.
+inline bool ceasefire(const Book& book,std::uint64_t a,std::uint64_t b,
+        std::uint64_t tick) noexcept {
+    for(auto i=book.peace.rbegin();i!=book.peace.rend();++i){
+        if(!i->until||i->tick>tick||tick>=i->until||!i->decision||
+           i->decision>book.history.size())continue;
+        const auto& d=book.history[i->decision-1].decision;
+        if((d.initiator==a&&d.defender==b)||(d.initiator==b&&d.defender==a))return true;
+    }
+    return false;
 }
 // Aggregate from the one real asset owner. Only the same actual eligible
 // participant contributes readiness or protection; no civilian headcount.
@@ -129,6 +178,7 @@ inline bool decide(Book& book,const equipment::Stock& stock,const World& w,
     if(!chair||!defender||a.store==b.store||
        !mandate::authorized(w,knowledge,sites,farms,homes,*chair,source,eden)||
        !polity::current_authority(w,knowledge,sites,farms,homes,*defender,b.store,eden)||
+       ceasefire(book,a.store,b.store,w.tick)||
        food_council::active_compact(w,knowledge,sites,farms,source,target,eden))return false;
     auto& prior=book.latest[source*offices+target];
     if(prior.id&&(prior.tick>=w.tick||
