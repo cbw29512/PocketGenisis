@@ -125,7 +125,7 @@ inline bool eligible(const World& w,const Citizen& c,
         c.military_service.status==service::Status::active&&
         !c.career_time.retired_since&&portable::ration_ready(c,w.tick)&&
         c.career_time.last_tick<w.tick&&
-        c.military_service.last_action<w.tick&&
+        c.military_service.last_action<w.tick&&c.military_service.enlisted<w.tick&&
         !(sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y));
 }
 // Actual portable rations are a mandatory readiness gate. The future

@@ -378,6 +378,87 @@ static void check_council_jurisdiction(){
               mixed->military_equipment.assets[1].kind==basic&&mixed->military_equipment.manufactured==2,
               "mixed output kind survives actual economy codec");
     }
+    // A separate, controlled recruit obtains real portable rations and
+    // the previously manufactured basic asset. Do not modify the original
+    // polity regression fixture or grant resources to the normal engine.
+    {
+        auto joined=std::make_unique<integrated::State>(*state);
+        auto& jw=joined->world;
+        auto& recruit=jw.descendants[jw.descendant_count++];
+        recruit=Citizen{};recruit.id=jw.next_citizen_id++;recruit.birth_tick=1;
+        recruit.health=100;recruit.strength=100;recruit.combat_inclination=100;
+        recruit.x=applicant.x;recruit.y=applicant.y;
+        recruit.personality.fill(50);recruit.birth_personality=recruit.personality;
+        auto& jgear=joined->military_equipment;
+        const auto* leader=live_citizen(jw,chair.id);
+        check(leader&&housing::admit(jw,joined->sites,joined->shelter_conditions,
+              joined->residences,construction::hut,recruit),"actual local adult recruit");
+        auto& source=jw.tiles[unsigned(recruit.y)*width+recruit.x];
+        source.food=40;source.water=40;recruit.hunger=6;
+        ++jw.tick;recruit.action=Action::idle;
+        {
+            pollution_exposure::Scope exposure{jw,joined->animals.organic.pollution,nullptr};
+            check(portable::gather(jw,recruit)&&recruit.carried.water==1,
+                  "recruit receives actual potable portion");
+        }
+        ++jw.tick;recruit.action=Action::idle;
+        {
+            pollution_exposure::Scope exposure{jw,joined->animals.organic.pollution,nullptr};
+            check(portable::gather(jw,recruit)&&recruit.carried.food==1,
+                  "recruit receives actual edible portion");
+        }
+        ++jw.tick;recruit.action=Action::idle;
+        namespace enlistment=military::admission;
+        const enlistment::Policy policy{1,1,99}; // controlled fixture, not a balance default
+        const auto permit=food_council::at(joined->farms,1).mandate_since;
+        // Choose an accepting deterministic fixture seed. No retry inside
+        // the engine; repeat evaluations of one mandate must agree.
+        for(std::uint64_t seed=1;seed<1000;++seed){
+            jw.seed=seed;
+            const auto d=enlistment::decide(jw,recruit,7,permit,policy);
+            if(d.roll&&d.roll<=d.faces)break;
+        }
+        project_labor::Scope actions;
+        enlistment::Decision decision{};
+        const auto invoke=[&](std::uint64_t id,const enlistment::Policy& p) noexcept {
+            return enlistment::enlist(jw,joined->knowledge,joined->sites,joined->farms,
+                joined->residences,joined->upkeep.roles,jgear,*leader,recruit,7,id,nullptr,p,decision);
+        };
+        check(!invoke(1,policy)&&!invoke(2,{0,0,100})&&
+              recruit.military_service.status==military::service::Status::never&&!jgear.assets[1].holder,
+              "wrong equipment or unapproved decision policy cannot partially enlist");
+        recruit.combat_inclination=0;
+        check(!invoke(2,policy)&&!jgear.assets[1].holder,"unwilling recruit refused");
+        recruit.combat_inclination=100;
+        const auto expected=enlistment::decide(jw,recruit,7,permit,policy);
+        ++jw.tick;
+        check(enlistment::decide(jw,recruit,7,permit,policy).roll==expected.roll,
+              "no fresh consent reroll within mandate");
+        check(invoke(2,policy)&&decision.roll==expected.roll&&
+              recruit.military_service.status==military::service::Status::active&&
+              recruit.military_service.grade==military::service::Grade::recruit&&
+              recruit.military_service.admission.asset==2&&jgear.assets[1].holder==recruit.id&&
+              recruit.carried.food==1&&recruit.carried.water==1&&
+              !founder_policy::may_work(recruit,jw.tick)&&
+              enlistment::valid_custody(jw,jgear)&&valid_military_service(recruit,jw.tick),
+              "atomic consent, real issue and civilian release with no duplicate ration debit");
+        check(!invoke(2,policy)&&recruit.military_service.terms==1,
+              "duplicate admission refused");
+        jgear.assets[1].holder=0;jgear.assets[1].tile=unsigned(recruit.y)*width+recruit.x;
+        check(!enlistment::valid_custody(jw,jgear),"forged missing active custody rejected");
+        jgear.assets[1].holder=recruit.id;jgear.assets[1].tile=military::equipment::carried_tile;
+        storage::Writer person_bytes;
+        storage::lab_biology::citizen_fields(person_bytes,recruit);
+        Citizen restored{};
+        storage::Reader person_reader{person_bytes.bytes,0,person_bytes.bytes.size()};
+        storage::lab_biology::citizen_fields(person_reader,restored);
+        check(person_bytes.bytes.size()==storage::lab_biology::citizen_bytes&&
+              person_reader.pos==person_bytes.bytes.size()&&
+              restored.military_service.admission.asset==2&&
+              restored.military_service.admission.roll==expected.roll&&
+              military::service::runtime_admitted(restored.military_service),
+              "admission proof survives actual citizen/archive codec");
+    }
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);
     place(construction::field_slot(1),width+40,5);
