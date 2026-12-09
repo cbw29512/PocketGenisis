@@ -3,6 +3,7 @@
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
+#include "../core/military_recruitment.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -123,6 +124,44 @@ static void check_council_jurisdiction(){
           polity::authorizes(w,sites,farms,state->residences,w.descendants[3],7)&&
           !polity::authorizes(w,sites,farms,state->residences,w.descendants[3],1),
           "exclusive membership and local authority");
+    // Recruitment preflight uses a real housing admission, current
+    // staffed council and explicit test-only thresholds. No enlistment.
+    place(construction::hut,width+6,11);
+    auto& recruit=w.descendants[4];
+    recruit.combat_inclination=90;recruit.strength=90;
+    check(infrastructure::sync_shelters(state->shelter_conditions,sites,w.tick)&&
+          housing::admit(w,sites,state->shelter_conditions,state->residences,
+                         construction::hut,recruit),"actual recruit residence");
+    const founder_policy::Sanctuary eden{0,0,1,1};
+    const military::recruitment::Policy policy{1,1,1};
+    const auto candidate=military::recruitment::strongest(w,state->knowledge,sites,farms,
+        state->residences,1,policy,&eden);
+    check(candidate.actor==7&&candidate.organization==7&&candidate.chair==6&&
+          !candidate.ration_ready&&military::service::runtime_admitted(recruit.military_service)&&
+          recruit.military_service.status==military::service::Status::never,
+          "actual affiliated resident assessed without creating service or rations");
+    const auto assess=[&]() noexcept {
+        return military::recruitment::assess(w,state->knowledge,sites,farms,
+            state->residences,recruit,1,policy,&eden);
+    };
+    recruit.combat_inclination=0;
+    check(!assess().actor,"strength does not substitute for inclination");
+    recruit.combat_inclination=90;
+    const auto birth=recruit.birth_tick;recruit.birth_tick=w.tick;
+    check(!assess().actor,"minor cannot enter the candidate pool");recruit.birth_tick=birth;
+    {
+        project_labor::Scope scope;scope.reserve(w,recruit.id);
+        check(!assess().actor,"reserved civilian time cannot be recruited");
+    }
+    const auto manager=farms.roles[1].manager;farms.roles[1].manager=0;
+    check(!assess().actor,"stale chair without actual staffed jurisdiction refused");
+    farms.roles[1].manager=manager;
+    // Release the temporary actual housing fixture before the existing
+    // succession and collapse fixture moves the councils.
+    state->residences.beds[construction::hut][0]={};
+    ++state->residences.departed;
+    sites.sites[construction::hut]={};
+    state->shelter_conditions[construction::hut]={};
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);
     place(construction::field_slot(1),width+40,5);
