@@ -6,7 +6,7 @@
 #include "project_labor.hpp"
 #include "founder_policy.hpp"
 #include "portable_supplies.hpp"
-#include "polity_membership.hpp"
+#include "military_mandate.hpp"
 
 namespace genesis::military::labor {
 // Reuse the actual late project claim; never create another paid clock.
@@ -17,6 +17,7 @@ inline constexpr unsigned version=3;
 struct EnlistmentCandidate {
     polity::AuthorityTerm authority{};
     service::Book service_book{};
+    std::uint64_t mandate_since{};
 };
 template<class Farms>
 inline EnlistmentCandidate prepare_enlistment(const World& w,
@@ -40,14 +41,16 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
         chair,organization,sanctuary);
     if(!term.organization||
        polity::membership(w,sites,farms,homes,applicant).polity!=term.organization)return {};
+    const auto permission=mandate::for_term(farms,term);
+    if(!permission)return {};
     auto staged=applicant;
     // The callback below only stages a local copy. The future transaction
-    // must check a real mandate and equipment owner before committing it.
+    // must check actual individual consent and equipment before committing it.
     if(!service::enlist(staged.military_service,applicant.id,applicant.birth_tick,
             w.tick,organization,applicant.career_time.occupation,
             []() noexcept{return true;})||
        !valid_military_service(staged,w.tick))return {};
-    return {term,staged.military_service};
+    return {term,staged.military_service,permission};
 }
 inline bool eligible(const World& w,const Citizen& c,
         const founder_policy::Sanctuary* sanctuary) noexcept {

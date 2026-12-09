@@ -109,7 +109,8 @@ class Evidence {
             <<c.formed<<','<<c.ended<<','<<c.coordinated<<','<<c.last_tick<<','
             <<c.last_actor<<','<<c.last_chair<<','<<c.last_field<<','<<c.last_task<<','
             <<(c.last_tick?construction::field_slot(c.last_field):0)<<','
-            <<c.store<<','<<c.fields<<','<<c.last_store<<','<<slot<<'\n';
+            <<c.store<<','<<c.fields<<','<<c.last_store<<','<<slot<<','
+            <<c.mandate_since<<','<<c.mandate_last_decision<<'\n';
         previous_councils_[slot]=c;
     }
 #endif
@@ -344,7 +345,7 @@ public:
         polity_history_.open(prefix);
         council_events_.open(prefix+".food-council.csv");
         council_events_.exceptions(std::ios::badbit|std::ios::failbit);
-        council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id,site_slot,store_id,field_mask,last_work_store_id,council_slot\n";
+        council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id,site_slot,store_id,field_mask,last_work_store_id,council_slot,mandate_since,mandate_last_decision\n";
         // The constructor's existing snapshot writes the initial boundary.
 #endif
         if(bool(lifetime_names)!=bool(lifetime_completed))
@@ -592,7 +593,9 @@ public:
             const auto& previous=previous_councils_[i];
             if(council.formed!=previous.formed||council.ended!=previous.ended||
                council.coordinated!=previous.coordinated||
-               council.store!=previous.store||council.fields!=previous.fields)council_event(s,"change",i);
+               council.store!=previous.store||council.fields!=previous.fields||
+               council.mandate_since!=previous.mandate_since||
+               council.mandate_last_decision!=previous.mandate_last_decision)council_event(s,"change",i);
         }
         polity_history_.observe(s,false);
 #endif

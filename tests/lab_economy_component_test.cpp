@@ -147,6 +147,27 @@ static void check_council_jurisdiction(){
     chair.military_service=prior_service;
     check(polity::authorizes(w,state->knowledge,sites,farms,state->residences,
               chair,7,nullptr),"restored qualified office is recognized");
+    const auto mandate=[&](bool grant) noexcept {
+        return military::mandate::decide(w,state->knowledge,sites,farms,
+            state->residences,chair,7,grant,nullptr);
+    };
+    check(!military::mandate::for_term(farms,term)&&
+          !military::mandate::decide(w,state->knowledge,sites,farms,
+              state->residences,w.descendants[0],7,true,nullptr),
+          "trade or another chair cannot grant recruitment permission");
+    check(mandate(true)&&second.mandate_since==w.tick&&!mandate(false),
+          "explicit chair grant; duplicate same-tick decision refused");
+    storage::Writer mandate_bytes;
+    c::fields(mandate_bytes,*state);
+    auto mandate_snapshot=std::make_unique<c::Snapshot>();
+    storage::Reader mandate_reader{mandate_bytes.bytes,0,mandate_bytes.bytes.size()};
+    c::fields(mandate_reader,*mandate_snapshot);
+    check(mandate_reader.pos==mandate_bytes.bytes.size()&&
+          food_council::at(mandate_snapshot->farms,1).mandate_since==w.tick&&
+          food_council::at(mandate_snapshot->farms,1).mandate_last_decision==w.tick,
+          "nonzero military mandate survives actual economy field codec");
+    auto invalid_mandate=second;invalid_mandate.mandate_since=w.tick+1;
+    check(!food_council::valid(invalid_mandate,w.tick),"future mandate refused");
     // Actual affiliation, current chair, exclusive action and conserved
     // portions are all necessary to stage a service candidate.
     auto& applicant=w.descendants[2];
@@ -178,8 +199,13 @@ static void check_council_jurisdiction(){
           "candidate cannot bypass action ownership");
     {
         project_labor::Scope scope;
+        check(mandate(false)&&!prepare().authority.organization,
+              "revoked mandate refuses otherwise eligible applicant");
+        ++w.tick;
+        check(mandate(true),"new explicit mandate grant");
         const auto proposal=prepare();
         check(proposal.authority.organization==7&&proposal.authority.chair==6&&
+              proposal.mandate_since==w.tick&&
               proposal.service_book.status==military::service::Status::active&&
               applicant.military_service.status==military::service::Status::never&&
               !military::service::runtime_admitted(proposal.service_book),
@@ -198,7 +224,7 @@ static void check_council_jurisdiction(){
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
           !farms.council.chair&&!farms.council.store&&!farms.council.fields&&
           farms.council.ended==1&&farms.council.last_store==1&&
-          second.chair==6&&second.coordinated==1&&second.ended==0,
+          second.chair==6&&second.coordinated==1&&second.ended==0&&second.mandate_since,
           "one council dissolves without disturbing another");
     check(polity::identity(sites,farms,0)==1&&
           !polity::authorizes(w,state->knowledge,sites,farms,state->residences,w.descendants[0],1,nullptr)&&
@@ -242,7 +268,8 @@ static void check_council_jurisdiction(){
           !food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr).source,
           "stale authority cannot act on the activation tick");
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
-          !farms.council.chair&&!second.chair&&farms.council.ended==ended+1&&
+          !farms.council.chair&&!second.chair&&!second.mandate_since&&
+          second.mandate_last_decision&&farms.council.ended==ended+1&&
           farms.council.formed==formed&&polity::identity(sites,farms,0)==1,
           "actual council owners vacate but physical settlement identity survives");
     w.tick=p.tick+ticks_per_year-1;
