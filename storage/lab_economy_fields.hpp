@@ -31,6 +31,7 @@ struct Snapshot {
     multi_field::State farms{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     military::equipment::Stock military_stock{};
+    military::strategic::Book strategic_decisions{};
 #endif
     irrigation::State water{};
     livestock::State animals{};
@@ -147,6 +148,16 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(a.id);io.field(a.organization);io.field(a.producer);io.field(a.completed);
         io.field(a.tile);io.field(a.condition);io.field(a.initial_condition);
         io.field(a.kind);io.field(a.holder);io.field(a.assigned);
+    }
+    auto& decisions=s.strategic_decisions;
+    io.field(decisions.decisions);
+    for(auto& d:decisions.latest){
+        io.field(d.tick);io.field(d.id);io.field(d.initiator);io.field(d.defender);
+        io.field(d.chair);io.field(d.term);io.field(d.serial);io.field(d.faces);io.field(d.roll);
+        auto force=[&](auto& f){
+            io.field(f.ready);io.field(f.condition);io.field(f.protection);io.field(f.food);io.field(f.water);
+        };
+        force(d.attacking);force(d.defending);
     }
 #endif
     selection_fields(io,s);

@@ -24,7 +24,7 @@
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "polity_membership.hpp"
-#include "military_command.hpp"
+#include "military_strategic.hpp"
 #include "spectrum_disaster.hpp"
 #include "spectrum_environment.hpp"
 #endif
@@ -150,6 +150,7 @@ struct State {
     multi_field::State farms{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     military::equipment::Stock military_stock{};
+    military::strategic::Book strategic_decisions{};
 #endif
     irrigation::State water{};
     livestock::State animals{};
@@ -297,6 +298,8 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        !career_support::valid_windows(s.world,s.sites,s.farms,s.reserve)||
        !food_council::valid_all(s.farms,tick)||!food_barter::valid(s.farms.market,tick)||
        !military::equipment::valid_custody(s.military_stock,s.world)||
+       !military::strategic::valid(s.strategic_decisions,s.world.seed,tick,s.world.next_citizen_id)||
+       s.strategic_decisions.decisions|| // actual consequences/history not admitted yet
        !production_trial::replay(s.military_stock.last_protective,s.world.seed)||
        !military::equipment::reconciles_protective(s.military_stock,s.wild.raw_hides)||
        (s.military_stock.produced||s.military_stock.last_protective.tick||

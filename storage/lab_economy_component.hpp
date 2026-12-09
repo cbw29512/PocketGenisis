@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=26,rules=2;
+inline constexpr std::uint16_t version=27,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -16,7 +16,7 @@ inline constexpr std::uint16_t version=2,rules=1;
 // Previous component allowance plus the maximum additional serialized
 // actor ID and unit byte for each cargo slot. Outer envelope is unchanged.
 inline constexpr std::size_t limit=64*1024+9*manure::cargo::slots+(32+60)*construction::store_count+
-    military::equipment::wire_limit;
+    military::equipment::wire_limit+military::strategic::wire_limit;
 #else
 inline constexpr std::size_t limit=64*1024;
 #endif
@@ -48,6 +48,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,military::equipment::version);h=identity_mix(h,military::equipment::capacity);
     h=identity_mix(h,production_trial::version);h=identity_mix(h,production_trial::domain);
     h=identity_mix(h,production_trial::loss_domain);
+    h=identity_mix(h,military::strategic::version);h=identity_mix(h,military::strategic::domain);
     h=identity_mix(h,career_support::version);h=identity_mix(h,storage::goal::survey_interval);
     h=identity_mix(h,food_barter::version);
     h=identity_mix(h,food_barter::water_target);
@@ -99,7 +100,9 @@ template<class S> inline bool valid_fields(const World& w,const S& s,
                                             std::uint64_t cadence) noexcept {
     const auto& f=s.founding;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!military::equipment::valid_custody(s.military_stock,w)||
+    if(!military::strategic::valid(s.strategic_decisions,w.seed,w.tick,w.next_citizen_id)||
+       s.strategic_decisions.decisions||
+       !military::equipment::valid_custody(s.military_stock,w)||
        !production_trial::replay(s.military_stock.last_protective,w.seed)||
        s.military_stock.produced||s.military_stock.last_protective.tick)return false; // producer remains fail-closed
     for(unsigned i=0;i<construction::store_count;++i)
@@ -167,7 +170,7 @@ inline void install(integrated::State& s,const Snapshot& x) {
     if(!valid(s.world,x,x.cadence))throw std::runtime_error("laboratory economy install context mismatch");
     s.farms=x.farms;s.water=x.water;s.animals=x.animals;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    s.military_stock=x.military_stock;
+    s.military_stock=x.military_stock;s.strategic_decisions=x.strategic_decisions;
 #endif
     s.founding=x.founding;s.cadence=x.cadence;s.laws=x.laws;
 }

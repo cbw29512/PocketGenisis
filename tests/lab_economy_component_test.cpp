@@ -587,6 +587,40 @@ static void check_council_jurisdiction(){
                         check(cmd::reconcile(cs,cw,command->knowledge,command->sites,command->farms,
                               command->residences,&eden)&&officer.military_service.command_since,
                               "valid command persists");
+                        namespace st=military::strategic;
+                        auto& ledger=command->strategic_decisions;
+                        const auto actual=st::snapshot(cs,cw,7,eden);
+                        check(actual.ready==2&&actual.food==2&&actual.water==2&&
+                              actual.condition==18&&!actual.protection,
+                              "actual readiness snapshot counts each physical member once");
+                        check(!st::decide(ledger,cs,cw,command->knowledge,command->sites,
+                              command->farms,command->residences,1,1,5000,0,&eden),
+                              "same polity cannot admit strategic decision");
+                        check(st::decide(ledger,cs,cw,command->knowledge,command->sites,
+                              command->farms,command->residences,1,0,5000,0,&eden)&&
+                              ledger.decisions==1&&st::valid(ledger,cw.seed,cw.tick,cw.next_citizen_id),
+                              "authorized decision snapshots both real polities");
+                        const auto& decision=ledger.latest[st::offices];
+                        check(decision.attacking.ready==2&&!decision.defending.ready&&
+                              !st::decide(ledger,cs,cw,command->knowledge,command->sites,
+                              command->farms,command->residences,1,0,9990,0,&eden),
+                              "no fictitious defender or free repeat");
+                        if(st::approved(decision)){
+                            const auto preview=st::preview(decision,cw.seed);
+                            check(preview.outcome==military::contest::Outcome::uncontested&&
+                                  preview.winner==7,"controlled count-only uncontested preview");
+                        }
+                        storage::Writer decision_out;c::fields(decision_out,*command);
+                        auto decision_saved=std::make_unique<c::Snapshot>();
+                        storage::Reader decision_in{decision_out.bytes,0,decision_out.bytes.size()};
+                        c::fields(decision_in,*decision_saved);
+                        check(decision_in.pos==decision_out.bytes.size()&&
+                              st::valid(decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id),
+                              "strategic decision replay fields round-trip");
+                        auto& forged=decision_saved->strategic_decisions.latest[st::offices];
+                        forged.roll=(forged.roll+1)%1000;
+                        check(!st::valid(decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id),
+                              "forged strategic decision roll rejected");
                         ++cw.tick;command->farms.roles[1].manager=0;
                         check(food_council::reconcile(cw,command->knowledge,command->sites,
                               command->farms,&eden)&&cmd::reconcile(cs,cw,command->knowledge,command->sites,

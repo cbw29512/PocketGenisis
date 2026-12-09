@@ -242,3 +242,14 @@ current appointment and preserve earned grade. Controlled roster and
 authority-loss fixtures and versioned citizen fields added. No command
 size, review coefficients or tactical strengths chosen. Canonical
 activation and actual war scheduling remain closed. Exact-head qualification pending.
+
+D05 strategic proposal batch: actual trained, equipped and supplied roster
+snapshots count unique individuals and their current condition/protection
+and ration holdings. Distinct real governments, current initiating
+mandate, no active reciprocal compact, and explicit noncertain D1000
+decision are required. Directional pair state records both decisions,
+refuses same-term retries and persists through the economy codec.
+The count-only contest preview is controlled, not calibrated strength or
+applied war; escalation evidence, actual strength policy, casualties,
+economic effects and append-only historical participation remain open.
+Canonical strategic admission stays closed. Exact-head qualification pending.
