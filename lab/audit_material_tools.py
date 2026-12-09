@@ -2,6 +2,7 @@
 from heapq import merge
 from itertools import groupby
 from observatory_evidence import rows, uint
+from audit_protective_work import receipts as protective_receipts
 
 U64 = (1 << 64)-1
 FIELDS = ("tick", "actor_id", "community_id", "tile", "kind", "stone_before",
@@ -65,7 +66,13 @@ class MaterialTools:
                 previous = record[0]
                 yield record[0], 1, record[1:]
 
-        sources = (((r[0], 0, r) for r in tool_receipts(folder, prefix, self.version)), garments(),
+        def protective():
+            for r in protective_receipts(folder, prefix):
+                if self.version != "4":
+                    raise ValueError("Unsupported protective work profile")
+                yield r["tick"], 3, r
+
+        sources = (((r[0], 0, r) for r in tool_receipts(folder, prefix, self.version)), garments(), protective(),
                    ((uint(r["tick"], "tick", U64), 2, r)
                     for r in rows(folder / f"{prefix}.material-tool-stocks.csv", self.fields)))
         first = last = previous = None
@@ -73,20 +80,25 @@ class MaterialTools:
             if not start <= tick <= end or (previous is not None and tick <= previous):
                 raise ValueError("Invalid implement chronology")
             previous = tick
-            used, assembled = set(), set()
+            used, assembled, protective_used = {}, set(), {}
             boundary = False
             observed = {}
             for _, kind, record in group:
-                if kind < 2 and tick <= start:
+                if kind != 2 and tick <= start:
                     raise ValueError("Implement work at segment origin")
                 if kind == 0:
                     self.apply(record)
                     if record[3] == "use":
-                        used.add((record[1], record[2], record[6]))
+                        used[(record[1], record[2], record[6])] = (record[4], record[5])
                 elif kind == 1:
                     if record in assembled:
                         raise ValueError("Duplicate garment receipt")
                     assembled.add(record)
+                elif kind == 3:
+                    key = (record["actor_id"], record["tile"], record["community_id"])
+                    if key in protective_used:
+                        raise ValueError("Duplicate protective work receipt")
+                    protective_used[key] = (record["tool_before"], record["tool_after"])
                 else:
                     tile, remaining, crafted, count = (uint(record[k], k, U64) for k in STOCK[2:])
                     repairs = uint(record["repairs"], "repairs", U64) if self.version == "4" else 0
@@ -100,8 +112,9 @@ class MaterialTools:
                         raise ValueError("Invalid local implement stock")
                     else:
                         observed[tile] = remaining
-            if used != assembled:
-                raise ValueError("Every garment must consume one real local tool use")
+            if (assembled & protective_used.keys() or set(used) != assembled | protective_used.keys()
+                    or any(used[key] != debit for key, debit in protective_used.items())):
+                raise ValueError("Every assembly must match one real local tool use")
             if boundary:
                 if observed != self.stock or sum(observed.values()) != self.crafted*DURABILITY+self.restored-self.used:
                     raise ValueError("Implement stock conservation failure")

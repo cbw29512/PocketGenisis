@@ -1,8 +1,9 @@
 #pragma once
 #include "cordage_runtime.hpp"
 #include "thermal_context.hpp"
+#include "military_production_evidence.hpp"
 namespace genesis::clothing::runtime {
-struct Receipt {std::uint64_t tick{},actor{},community{},made{},personal{},recipient{},received{};unsigned tile{},stone_before{},stone_after{},tool_before{},tool_after{};bool craft{},repair{};std::uint64_t market{};};
+struct Receipt {std::uint64_t tick{},actor{},community{},made{},personal{},recipient{},received{};unsigned tile{},stone_before{},stone_after{},tool_before{},tool_after{};bool craft{},repair{};std::uint64_t market{};bool protective{};military::production::Receipt production{};};
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;
 inline void* context=nullptr;

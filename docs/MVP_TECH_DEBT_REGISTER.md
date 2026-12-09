@@ -351,3 +351,14 @@ than just the most recent attempt. Capacity/allocation refusal occurs
 before paid work. No new capability or manufacturing coefficients
 selected; D09 local qualification, shared streaming evidence and
 canonical scheduler remain required. Exact-head qualification pending.
+
+D05 shared material observer: controlled protective attempts publish their
+complete receipt through the same ordered observer as civilian garment
+assembly, craft and repair. Each paid attempt contributes one real tool
+debit and a separate protective-work receipt, including failures; no
+fictitious garment is emitted. Independent tool replay requires matching
+actor/tile/community and exact before/after condition and checks abstract
+input debits against the recorded D10 loss table. Existing no-production
+segments remain unchanged. Broader material/cordage/location audit and
+manifest admission still gate canonical manufacturing; no scheduler
+activation or new probability selected. Exact-head qualification pending.

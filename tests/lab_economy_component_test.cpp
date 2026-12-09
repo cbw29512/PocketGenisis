@@ -325,6 +325,17 @@ static void check_council_jurisdiction(){
             check(!produce(1,fixture)&&inputs.protective_attempts==1,
                   "failed attempt cannot be rerolled in same tick");
         }
+        struct ProtectiveCapture {
+            clothing::runtime::Sink prior{clothing::runtime::sink};
+            void* context{clothing::runtime::context};
+            unsigned count{};clothing::runtime::Receipt row{};
+            static void collect(void* self,const clothing::runtime::Receipt& receipt) noexcept {
+                auto& x=*static_cast<ProtectiveCapture*>(self);
+                ++x.count;x.row=receipt;
+            }
+            ProtectiveCapture(){clothing::runtime::sink=collect;clothing::runtime::context=this;}
+            ~ProtectiveCapture(){clothing::runtime::sink=prior;clothing::runtime::context=context;}
+        } captured;
         const auto prior_exposure=stock.protective_trials.effective_ppm;
         do{++pw.tick;roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);}while(roll==999);
         fixture.baseline=static_cast<probability::BasisPoints>(10*(roll+1));
@@ -345,6 +356,13 @@ static void check_council_jurisdiction(){
                   exposure.pending().work.size()==1,
                   "one authorized controlled assembly conserves actual material and paid labor");
             check(!produce(1,fixture)&&stock.count==1,"no duplicated equipment");
+            check(captured.count==1&&captured.row.protective&&
+                  captured.row.actor==worker.id&&captured.row.made==0&&
+                  captured.row.production.asset==1&&
+                  captured.row.tool_after==inputs.tools.remaining[tile]&&
+                  captured.row.production.paid_after==
+                    worker.career_time.ticks[career::work_time::index(10)],
+                  "protective assembly emits one shared tool receipt, not a garment");
             auto forged=stock.last_protective;forged.roll=(forged.roll+1)%1000;
             check(!production_trial::replay(forged,pw.seed),"forged manufacturing roll rejected");
             storage::Writer out;c::fields(out,*prototype);

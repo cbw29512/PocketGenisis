@@ -125,6 +125,17 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
             stock.last_protective=decision;
             stock.protective_trials=totals;
             stock.protective_history.push_back(receipt);
+            // Publish into the same ordered stream as civilian tool work.
+            // The ordinary work owner has already preflighted paid labor.
+            if(clothing::runtime::sink){
+                clothing::runtime::Receipt work{};
+                work.tick=w.tick;work.actor=worker.id;work.community=receipt.community;
+                work.made=inputs.garments_made;work.tile=tile;
+                work.stone_before=work.stone_after=w.tiles[tile].stone;
+                work.tool_before=receipt.tool_before;work.tool_after=receipt.tool_after;
+                work.protective=true;work.production=receipt;
+                clothing::runtime::sink(clothing::runtime::context,work);
+            }
             return true;
         });
 }
