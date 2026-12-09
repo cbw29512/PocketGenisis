@@ -120,9 +120,76 @@ static void check_council_jurisdiction(){
     // Membership uses existing staffed workplaces and residence claims.
     check(polity::membership(w,sites,farms,state->residences,w.descendants[0]).polity==1&&
           polity::membership(w,sites,farms,state->residences,w.descendants[2]).polity==7&&
-          polity::authorizes(w,sites,farms,state->residences,w.descendants[3],7)&&
-          !polity::authorizes(w,sites,farms,state->residences,w.descendants[3],1),
+          polity::authorizes(w,state->knowledge,sites,farms,state->residences,w.descendants[3],7,nullptr)&&
+          !polity::authorizes(w,state->knowledge,sites,farms,state->residences,w.descendants[3],1,nullptr),
           "exclusive membership and local authority");
+    const auto term=polity::authority_term(w,state->knowledge,sites,farms,
+        state->residences,w.descendants[3],7,nullptr);
+    check(term.organization==7&&term.chair==6&&term.since==second.since&&
+          term.formed==second.formed,"actual office term bound to current chair");
+    // Lose a staffed field before the normal council reconciliation.
+    // The cached office still exists but must not authorize anything.
+    const auto manager=farms.roles[1].manager;
+    farms.roles[1].manager=0;
+    check(second.chair==6&&
+          !polity::authority_term(w,state->knowledge,sites,farms,state->residences,
+              w.descendants[3],7,nullptr).organization&&
+          polity::authorizes(w,state->knowledge,sites,farms,state->residences,
+              w.descendants[0],1,nullptr),
+          "stale local authority denied without disturbing independent council");
+    farms.roles[1].manager=manager;
+    // An active service member cannot keep civilian workplace authority.
+    auto& chair=w.descendants[3];
+    const auto prior_service=chair.military_service;
+    chair.military_service.status=military::service::Status::active;
+    check(!polity::authorizes(w,state->knowledge,sites,farms,state->residences,
+              chair,7,nullptr),"civilian office qualification must still hold");
+    chair.military_service=prior_service;
+    check(polity::authorizes(w,state->knowledge,sites,farms,state->residences,
+              chair,7,nullptr),"restored qualified office is recognized");
+    // Actual affiliation, current chair, exclusive action and conserved
+    // portions are all necessary to stage a service candidate.
+    auto& applicant=w.descendants[2];
+    const auto prepare=[&]() noexcept {
+        return military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
+            state->residences,chair,applicant,7,nullptr);
+    };
+    {
+        project_labor::Scope scope;
+        check(!prepare().authority.organization,"no enlistment candidate without rations");
+    }
+    auto waste=std::make_unique<pollution::Ledger>();
+    auto& ration_tile=w.tiles[width+5];
+    ration_tile.food=40;ration_tile.water=40;
+    applicant.hunger=6;applicant.thirst=0;applicant.action=Action::idle;
+    {
+        pollution_exposure::Scope scope{w,*waste,nullptr};
+        check(portable::gather(w,applicant)&&applicant.carried.water==1&&ration_tile.water==39,
+              "actual candidate water collection");
+    }
+    ++w.tick;applicant.action=Action::idle;
+    {
+        pollution_exposure::Scope scope{w,*waste,nullptr};
+        check(portable::gather(w,applicant)&&applicant.carried.food==1&&ration_tile.food==39,
+              "actual candidate food collection");
+    }
+    ++w.tick;applicant.action=Action::idle;
+    check(portable::valid_ledger(w)&&!prepare().authority.organization,
+          "candidate cannot bypass action ownership");
+    {
+        project_labor::Scope scope;
+        const auto proposal=prepare();
+        check(proposal.authority.organization==7&&proposal.authority.chair==6&&
+              proposal.service_book.status==military::service::Status::active&&
+              applicant.military_service.status==military::service::Status::never&&
+              !military::service::runtime_admitted(proposal.service_book),
+              "real qualified candidate is staged but not admitted");
+        check(!military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
+                  state->residences,w.descendants[0],applicant,1,nullptr).authority.organization,
+              "chair cannot enlist another polity's member");
+        scope.reserve(w,applicant.id);
+        check(!prepare().authority.organization,"reserved action denies candidate");
+    }
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);
     place(construction::field_slot(1),width+40,5);
@@ -134,8 +201,8 @@ static void check_council_jurisdiction(){
           second.chair==6&&second.coordinated==1&&second.ended==0,
           "one council dissolves without disturbing another");
     check(polity::identity(sites,farms,0)==1&&
-          !polity::authorizes(w,sites,farms,state->residences,w.descendants[0],1)&&
-          polity::authorizes(w,sites,farms,state->residences,w.descendants[3],7),
+          !polity::authorizes(w,state->knowledge,sites,farms,state->residences,w.descendants[0],1,nullptr)&&
+          polity::authorizes(w,state->knowledge,sites,farms,state->residences,w.descendants[3],7,nullptr),
           "vacant leadership preserves settlement identity but not authority");
     check(!food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr).source,
           "vacancy cannot authorize bilateral exchange");
@@ -149,7 +216,7 @@ static void check_council_jurisdiction(){
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
           farms.council.chair==7&&farms.council.store==1&&
           farms.council.formed==2&&farms.council.ended==1&&
-          polity::authorizes(w,sites,farms,state->residences,w.descendants[4],1)&&
+          polity::authorizes(w,state->knowledge,sites,farms,state->residences,w.descendants[4],1,nullptr)&&
           !food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
           "successor inherits stable settlement not expired personal agreement");
     // Test a real scheduled global collapse with the two staffed councils.
@@ -171,7 +238,7 @@ static void check_council_jurisdiction(){
     const auto formed=farms.council.formed,ended=farms.council.ended;
     const auto trade_count=farms.market.relations[food_barter::pair_index(0,1)].exchanges;
     w.tick=p.tick;
-    check(!polity::authorizes(w,sites,farms,state->residences,w.descendants[4],1)&&
+    check(!polity::authorizes(w,state->knowledge,sites,farms,state->residences,w.descendants[4],1,nullptr)&&
           !food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr).source,
           "stale authority cannot act on the activation tick");
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
