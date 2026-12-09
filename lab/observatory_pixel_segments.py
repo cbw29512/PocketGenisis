@@ -82,19 +82,36 @@ def life_rows(segments, prefix, target, genesis, causes):
             current = {key: row[key] for key in IDENTITY + (ORIGIN if genesis else ())}
             if identity is None:
                 identity = current
-                founder = int(target) <= 2
-                if founder and (kind != "sample" or born != 0 or at != 0):
-                    raise ValueError("Missing founder origin")
+                # The full-directory reader also requires stable names and
+                # canonical, earlier parent identities. A single-Pixel query
+                # cannot prove parents exist without scanning their histories,
+                # but it can reject invalid identity shape and chronology.
+                ident = int(target)
+                parents = [int(pixel_id(row[key])) for key in ("parent1", "parent2")]
+                if row["pixel_id"] != target or not row["name_v1"].endswith(f" #{target}"):
+                    raise ValueError("Invalid Pixel identity")
+                founder = ident <= 2
+                if founder:
+                    if parents != [0, 0]:
+                        raise ValueError("Invalid founder parent identity")
+                    if kind != "sample" or born != 0 or at != 0:
+                        raise ValueError("Missing founder origin")
+                    if genesis and (uint(row["genesis_generation_id"], "Genesis generation", MAX_ID)
+                                    or uint(row["initial_age_years"], "initial age", 18)):
+                        raise ValueError("Invalid founder Genesis origin")
+                elif any(parent < 1 or parent >= ident for parent in parents):
+                    raise ValueError("Invalid mortal parent identity")
                 if not founder:
                     if kind not in ("birth", "creation", "death") or at != born:
                         raise ValueError("Missing mortal origin")
                     if kind == "death" and cause != 4:
                         raise ValueError("Invalid fatal delivery")
                     if genesis:
-                        gen = int(row["genesis_generation_id"])
-                        age = int(row["initial_age_years"])
-                        if (kind == "creation" and (not gen or age != 18)
-                                or kind != "creation" and (gen or age)):
+                        gen = uint(row["genesis_generation_id"], "Genesis generation", MAX_ID)
+                        age = uint(row["initial_age_years"], "initial age", 18)
+                        if (kind == "creation" and
+                                (not 3 <= gen <= ident < gen + 20 or age != 18 or parents != [1, 2])
+                                or kind != "creation" and (gen or age or parents == [1, 2])):
                             raise ValueError("Invalid Genesis origin")
                     elif kind == "creation":
                         raise ValueError("Creation outside Genesis profile")

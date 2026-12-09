@@ -161,6 +161,46 @@ class SegmentedPixelTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
                     query(self.root, 200, 3, table)
 
+    def test_individual_identity_rejects_invalid_names_and_parents(self):
+        header = ("tick", "event", "pixel_id", "birth_tick", "death_cause",
+                  "name_v1", "parent1", "parent2")
+        for name, parents, message in (
+                ("Wrong name #4", (1, 2), "Invalid Pixel identity"),
+                ("Pixel #3", (0, 2), "Invalid mortal parent identity"),
+                ("Pixel #3", (3, 2), "Invalid mortal parent identity"),
+                ("Pixel #3", (4, 2), "Invalid mortal parent identity"),
+                ("Pixel #3", ("-1", 2), "Invalid integer")):
+            with self.subTest(name=name, parents=parents):
+                self.write(self.first / "seed-1.pixels.csv", header,
+                           [(5, "birth", 3, 5, 0, name, *parents)])
+                with self.assertRaisesRegex(ValueError, message):
+                    query(self.root, 200, 3)
+
+    def test_genesis_identity_matches_actual_creation_contract(self):
+        self.hazard_profile("genesis_policy_version", "1")
+        header = ("tick", "event", "pixel_id", "birth_tick", "death_cause",
+                  "name_v1", "parent1", "parent2", "genesis_generation_id",
+                  "initial_age_years")
+        for generation, age, parents, event in (
+                (4, 18, (1, 2), "creation"),
+                (1, 18, (1, 2), "creation"),
+                ("-1", 18, (1, 2), "creation"),
+                (3, 0, (1, 2), "creation"),
+                (3, 18, (1, 1), "creation"),
+                (0, 0, (1, 2), "birth")):
+            with self.subTest(generation=generation, age=age, parents=parents, event=event):
+                self.write(self.first / "seed-1.pixels.csv", header,
+                           [(0, event, 3, 0, 0, "Pixel #3", *parents, generation, age)])
+                with self.assertRaises(ValueError):
+                    query(self.root, 200, 3)
+        self.write(self.first / "seed-1.pixels.csv", header,
+                   [(0, "creation", 3, 0, 0, "Pixel #3", 1, 2, 3, 18)])
+        self.write(self.second / "seed-1.pixels.csv", header,
+                   [(200, "sample", 3, 0, 0, "Pixel #3", 1, 2, 3, 18)])
+        result = query(self.root, 200, 3)
+        self.assertEqual(result["origin_event"], "creation")
+        self.assertEqual(result["identity"]["genesis_generation_id"], "3")
+
     def test_invalid_history(self):
         with self.assertRaises(LookupError):
             query(self.root, 200, 99)
