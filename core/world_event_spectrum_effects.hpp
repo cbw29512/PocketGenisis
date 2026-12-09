@@ -12,7 +12,8 @@ enum class Effect : std::uint8_t {
     forest_growth_up, broad_weather, ecological_opportunity,
     rain_recharge_down, fish_recruitment_down
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    ,volcanic_production_down, disrupted_seasons, famine_supply_down, ecological_recruitment_down
+    ,volcanic_production_down, disrupted_seasons, famine_supply_down, ecological_recruitment_down,
+    catastrophic_show
 #endif
 };
 struct Modifier {
@@ -85,6 +86,7 @@ constexpr Modifier modifier(unsigned face) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // Use the existing one-year 95/105 rate vocabulary. Severity is
     // recorded, not converted into an unapproved mortality or multiplier.
+    case Effect::catastrophic_show:return m;
     case Effect::volcanic_production_down:
         m.rates.food=95;m.rates.wood=95;m.rates.winter_forage=95;break;
     case Effect::disrupted_seasons:
@@ -104,9 +106,12 @@ constexpr Modifier modifier(unsigned face) noexcept {
 constexpr Modifier modifier(const Proposal& p) noexcept {
     auto m=modifier(p.face);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(conditional_required(p.face)&&p.conditional_face>=1&&p.conditional_face<=10){
+    if(p.band==Band::catastrophic&&!unsigned(p.severity))
+        return {Effect::catastrophic_show,{},0};
+    const auto magnitude=unsigned(p.severity);
+    if(conditional_required(p.face)&&magnitude>=1&&magnitude<=10){
         const auto scale=[&](unsigned rate) constexpr noexcept {
-            return unsigned(100+(int(rate)-100)*int(p.conditional_face)/5);
+            return unsigned(100+(int(rate)-100)*int(magnitude)/5);
         };
         auto& r=m.rates;
         r={scale(r.food),scale(r.water),scale(r.wood),scale(r.fish_births),
@@ -117,7 +122,7 @@ constexpr Modifier modifier(const Proposal& p) noexcept {
     return m;
 }
 inline annual_world::Rates active_rates(const Proposal& p,std::uint64_t tick) noexcept {
-    const auto selected=classify(p.face,p.conditional_face,p.extinction_face);
+    const auto selected=classify(p.face,p.conditional_face,p.severity_face);
     if(!p.year||!p.tick||annual_world::year_at(p.tick)!=p.year||
        p.band==Band::invalid||selected.band!=p.band||selected.family!=p.family||
        selected.severity!=p.severity||tick<p.tick)return {};

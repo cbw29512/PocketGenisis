@@ -46,7 +46,7 @@ struct RateCache {
         const auto limit=std::numeric_limits<std::uint64_t>::max();
         next_change=current>(limit-1)/ticks_per_year?limit:current*ticks_per_year+1;
         for(const auto& p:events){
-            const auto duration=std::uint64_t(modifier(p.face).duration_years)*ticks_per_year;
+            const auto duration=std::uint64_t(modifier(p).duration_years)*ticks_per_year;
             if(!p.year||!duration)continue;
             if(p.tick>now&&p.tick<next_change)next_change=p.tick;
             const auto expiry=duration>limit-p.tick?limit:p.tick+duration;

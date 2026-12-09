@@ -34,8 +34,8 @@ struct Proposal {
     Band band{Band::invalid};
     Severity severity{Severity::none};
     Family family{Family::invalid};
-    // Zero means the extinction check was not eligible, not a die face.
-    unsigned extinction_face{};
+    // Zero means no catastrophic severity die was eligible.
+    unsigned severity_face{};
 };
 constexpr Band band(unsigned face) noexcept {
     if(!face||face>1000)return Band::invalid;
@@ -48,21 +48,23 @@ constexpr Band band(unsigned face) noexcept {
 }
 // Conditional severity is a provisional game-design choice, not a
 // historical frequency. It cannot by itself apply mortality or damage.
-constexpr bool extinction_required(unsigned face,unsigned magnitude) noexcept {
+constexpr bool severity_required(unsigned face,unsigned magnitude) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     return face>=1&&face<=10&&magnitude==10;
 #else
     (void)face;(void)magnitude;return false;
 #endif
 }
-constexpr Proposal classify(unsigned face,unsigned conditional=0,unsigned extinction=0) noexcept {
+constexpr Proposal classify(unsigned face,unsigned conditional=0,unsigned severity_roll=0) noexcept {
     Proposal p{};p.face=face;p.band=band(face);
     if(p.band==Band::invalid)return {};
-    if(extinction_required(face,conditional)?(!extinction||extinction>10):extinction!=0)return {};
-    p.extinction_face=extinction;
+    if(severity_required(face,conditional)?(!severity_roll||severity_roll>10):severity_roll!=0)return {};
+    p.severity_face=severity_roll;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(conditional_required(face)?(!conditional||conditional>conditional_faces):conditional!=0)return {};
-    p.conditional_face=conditional;p.severity=static_cast<Severity>(conditional);
+    p.conditional_face=conditional;
+    // Catastrophes require activation 10; 1–9 are Chronicle-only.
+    p.severity=static_cast<Severity>(p.band==Band::catastrophic?severity_roll:conditional);
     constexpr Family families[]{
         Family::asteroid,Family::supervolcano,Family::conqueror,
         Family::black_death,Family::influenza,Family::climate,
@@ -120,22 +122,22 @@ inline Proposal schedule(std::uint64_t seed,std::uint64_t year) noexcept {
         if(!draw.bounded(conditional_faces,raw))return {};
         conditional=raw+1;
     }
-    unsigned extinction=0;
-    if(extinction_required(face,conditional)){
-        // Separate deterministic domain; no consumption of shared streams.
-        // Only magnitude ten catastrophes get this extra D10.
+    unsigned severity_roll=0;
+    if(severity_required(face,conditional)){
+        // Only activation ten gets an independent catastrophic severity D10.
+        // Preserve the domain assigned in the unpublished staging policy.
         Rng root{seed^UINT64_C(0x455854494e435431)};
         Rng draw{root.next()^year};
         std::uint32_t raw{};
         if(!draw.bounded(10,raw))return {};
-        extinction=raw+1;
+        severity_roll=raw+1;
     }
-    auto p=classify(face,conditional,extinction);p.year=legacy.year;p.tick=legacy.tick;
+    auto p=classify(face,conditional,severity_roll);p.year=legacy.year;p.tick=legacy.tick;
     return p;
 }
 constexpr bool same(const Proposal& a,const Proposal& b) noexcept {
     return a.year==b.year&&a.tick==b.tick&&a.face==b.face&&
         a.conditional_face==b.conditional_face&&a.band==b.band&&
-        a.severity==b.severity&&a.family==b.family&&a.extinction_face==b.extinction_face;
+        a.severity==b.severity&&a.family==b.family&&a.severity_face==b.severity_face;
 }
 }

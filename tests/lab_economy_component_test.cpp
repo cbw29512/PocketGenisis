@@ -448,7 +448,7 @@ static void check_spectrum_stock_impact(){
     auto w=std::make_unique<World>();
     auto state=std::make_unique<exceptional::State>();
     event_spectrum::Proposal p{};
-    for(std::uint64_t seed=1;seed<100000;++seed){
+    for(std::uint64_t seed=1;seed<2000000;++seed){
         p=event_spectrum::schedule(seed,1);
         if(spectrum_impact::admitted(p)&&p.severity==event_spectrum::Severity::threat){w->seed=seed;break;}
     }
@@ -531,32 +531,44 @@ static void check_catastrophic_rate_owners(){
         check((s::classify(face).band!=s::Band::invalid)==!special,"zero magnitude only for neutral faces");
         count+=!special;
         for(unsigned level=1;level<=10;++level){
-            const auto p=s::classify(face,level,s::extinction_required(face,level)?1:0);
-            check(special?(p.face==face&&unsigned(p.severity)==level&&p.conditional_face==level):
+            const auto p=s::classify(face,level,s::severity_required(face,level)?1:0);
+            const auto expected=face<=10?(level==10?1u:0u):level;
+            check(special?(p.face==face&&unsigned(p.severity)==expected&&p.conditional_face==level):
                   p.band==s::Band::invalid,"all non-neutral D10 combinations are legal");
             count+=special;
         }
         check(s::classify(face,11).band==s::Band::invalid,"reject out of range D10");
     }
-    check(count==2800,"exact primary face/magnitude outcome space");
+    check(count==2800,"exact primary face and first D10 space");
     for(unsigned face=1;face<=10;++face){
         check(s::classify(face,10).band==s::Band::invalid,
-              "maximum catastrophe requires the extra die");
-        for(unsigned gate=1;gate<=10;++gate){
-            const auto p=s::classify(face,10,gate);
-            check(p.face==face&&p.extinction_face==gate&&unsigned(p.severity)==10,
-                  "all ten extinction gate outcomes remain valid");
-            check(spectrum_disaster::admitted(p)==(face==1&&gate==10),
-                  "no extinction-level asteroid without both tens");
+              "activation ten requires actual severity");
+        for(unsigned gate=1;gate<10;++gate){
+            const auto p=s::classify(face,gate);
+            check(p.face==face&&!unsigned(p.severity)&&!p.severity_face&&
+                  !spectrum_impact::admitted(p)&&!spectrum_disaster::admitted(p)&&
+                  s::modifier(p).effect==s::Effect::catastrophic_show&&
+                  !s::modifier(p).duration_years,
+                  "activation 1–9 is show only, with no physical effects");
+        }
+        for(unsigned level=1;level<=10;++level){
+            const auto p=s::classify(face,10,level);
+            check(p.face==face&&p.severity_face==level&&unsigned(p.severity)==level,
+                  "activated catastrophe gets ten real severity levels");
+            check(spectrum_disaster::admitted(p)==(face==1&&level==10),
+                  "only activation ten and severity ten admit global mortality");
         }
         check(s::classify(face,9,10).band==s::Band::invalid&&
               s::classify(face,10,11).band==s::Band::invalid,
-              "ineligible or invalid extinction gate refused");
+              "ineligible or invalid severity die refused");
     }
     for(const unsigned face:{2u,6u,7u,9u,12u,901u,993u,997u}){
         std::uint64_t seed=1;
-        for(;seed<100000;++seed)if(s::schedule(seed,1).face==face)break;
-        check(seed<100000,"actual seeded catastrophic rate fixture");
+        for(;seed<2000000;++seed){
+            const auto p=s::schedule(seed,1);
+            if(p.face==face&&unsigned(p.severity))break;
+        }
+        check(seed<2000000,"actual seeded active rate fixture");
         const auto p=s::schedule(seed,1);
         const auto expected=s::modifier(p);
         s::RateCache cache{};

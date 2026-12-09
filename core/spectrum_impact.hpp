@@ -5,8 +5,8 @@
 #include "regional_weather.hpp"
 
 namespace genesis::spectrum_impact {
-// Fictional stock-damage candidate. Keep the existing half-stock law;
-// severity determines physical scope, not another arbitrary loss rate.
+// Fictional stock-damage candidate: preserve the former half-stock
+// maximum and scale it by the actual activated severity.
 // Threat: old diamond; severe: existing climate region; world-shattering:
 // entire map. This is not an empirical impact or climate model.
 inline constexpr unsigned version=7,radius=2,loss_percent=50;

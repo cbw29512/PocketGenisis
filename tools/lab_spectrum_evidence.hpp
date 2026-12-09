@@ -15,12 +15,15 @@ inline void write_spectrum_event_header(std::ostream& out) {
          "disease_exposure_percent,winter_forage_percent,summer_evaporation_percent,"
          "livestock_births_percent"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-         ",extinction_face"
+         ",severity_face"
 #endif
          "\n";
 }
 inline const char* spectrum_event_status(event_spectrum::Effect effect) noexcept {
     using E=event_spectrum::Effect;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(effect==E::catastrophic_show)return "catastrophic_show";
+#endif
     return effect==E::reserved?"reserved_no_effect":effect==E::neutral?"neutral":"mapped_rate";
 }
 // Write a single evaluated proposal at its exact execution tick. A mapped
@@ -52,7 +55,7 @@ inline bool write_spectrum_event(std::ostream& out,const World& world,
        <<m.rates.disease_exposure<<','<<m.rates.winter_forage<<','
        <<m.rates.summer_evaporation<<','<<m.rates.livestock_births
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-       <<','<<p.extinction_face
+       <<','<<p.severity_face
 #endif
        <<'\n';
     return true;
