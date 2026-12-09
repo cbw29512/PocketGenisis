@@ -156,3 +156,15 @@ implementation priorities, not new manufacturing recipes or authorization
 to admit assets. All equipment remains fail-closed until the local
 production, actual material custody, paid labor, unique asset and
 maintenance owners are integrated. Exact-head qualification pending.
+
+### Finished stock custody boundary
+
+The unified economy now owns a bounded finished-equipment stock with stable
+serial IDs, production organization/actor/tick, location, class and finite
+condition, separate from raw/prepared materials and garments. The storage
+component serializes the actual occupied prefix and validates conservation
+and record bounds. A controlled completion callback exercises the custody
+boundary; it is not a real producer. Canonical nonempty admission remains
+closed until the actual qualified local paid material producer is wired.
+No recipes, production probabilities, combat effects or condition values
+are selected by this change. Exact-head qualification pending.

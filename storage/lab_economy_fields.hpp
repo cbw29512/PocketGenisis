@@ -29,6 +29,9 @@ struct Context {std::uint64_t seed{},tick{},cadence{};};
 struct Snapshot {
     Context context{};
     multi_field::State farms{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    military::equipment::Stock military_stock{};
+#endif
     irrigation::State water{};
     livestock::State animals{};
     world_admission::Selection founding{};
@@ -126,6 +129,18 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& load:s.animals.organic.cargoes.loads){io.field(load.actor);io.field(load.units);}
     io.field(s.animals.organic.pollution.recovered);
     for(auto& n:s.animals.organic.pollution.burden)io.field(n);
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    auto& stock=s.military_stock;
+    io.field(stock.count);io.field(stock.produced);io.field(stock.retired);
+    if(stock.count>military::equipment::capacity)
+        throw std::runtime_error("invalid military equipment stock count");
+    for(unsigned i=0;i<stock.count;++i){
+        auto& a=stock.assets[i];
+        io.field(a.id);io.field(a.organization);io.field(a.producer);io.field(a.completed);
+        io.field(a.tile);io.field(a.condition);io.field(a.initial_condition);
+        io.field(a.kind);
+    }
 #endif
     selection_fields(io,s);
     io.field(s.cadence);

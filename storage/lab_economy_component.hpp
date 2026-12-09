@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=20,rules=2;
+inline constexpr std::uint16_t version=21,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -15,7 +15,8 @@ inline constexpr std::uint16_t version=2,rules=1;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 // Previous component allowance plus the maximum additional serialized
 // actor ID and unit byte for each cargo slot. Outer envelope is unchanged.
-inline constexpr std::size_t limit=64*1024+9*manure::cargo::slots+(32+60)*construction::store_count;
+inline constexpr std::size_t limit=64*1024+9*manure::cargo::slots+(32+60)*construction::store_count+
+    military::equipment::wire_limit;
 #else
 inline constexpr std::size_t limit=64*1024;
 #endif
@@ -44,6 +45,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,manure::cargo::slots);h=identity_mix(h,manure::cargo_lifecycle_version);
     h=identity_mix(h,food_council::version);h=identity_mix(h,polity::version);
     h=identity_mix(h,military::mandate::version);h=identity_mix(h,military::mandate::domain);
+    h=identity_mix(h,military::equipment::version);h=identity_mix(h,military::equipment::capacity);
     h=identity_mix(h,career_support::version);h=identity_mix(h,storage::goal::survey_interval);
     h=identity_mix(h,food_barter::version);
     h=identity_mix(h,food_barter::water_target);
@@ -95,6 +97,8 @@ template<class S> inline bool valid_fields(const World& w,const S& s,
                                             std::uint64_t cadence) noexcept {
     const auto& f=s.founding;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!military::equipment::valid(s.military_stock,w.tick,w.next_citizen_id)||
+       s.military_stock.produced)return false; // producer remains fail-closed
     for(unsigned i=0;i<construction::store_count;++i)
         if(!military::mandate::replay(food_council::at(s.farms,i).military,w.seed))return false;
 #endif
@@ -159,6 +163,9 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const World& w) {
 inline void install(integrated::State& s,const Snapshot& x) {
     if(!valid(s.world,x,x.cadence))throw std::runtime_error("laboratory economy install context mismatch");
     s.farms=x.farms;s.water=x.water;s.animals=x.animals;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    s.military_stock=x.military_stock;
+#endif
     s.founding=x.founding;s.cadence=x.cadence;s.laws=x.laws;
 }
 }

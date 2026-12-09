@@ -24,6 +24,7 @@
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "polity_membership.hpp"
+#include "military_equipment_stock.hpp"
 #include "spectrum_disaster.hpp"
 #include "spectrum_environment.hpp"
 #endif
@@ -147,6 +148,9 @@ struct State {
     housing::State residences{};
 #endif
     multi_field::State farms{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    military::equipment::Stock military_stock{};
+#endif
     irrigation::State water{};
     livestock::State animals{};
     wildlife::Totals ecology{};
@@ -292,6 +296,8 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(!manure::valid_carrier(s.world,s.animals.organic)||
        !career_support::valid_windows(s.world,s.sites,s.farms,s.reserve)||
        !food_council::valid_all(s.farms,tick)||!food_barter::valid(s.farms.market,tick)||
+       !military::equipment::valid(s.military_stock,tick,s.world.next_citizen_id)||
+       s.military_stock.produced|| // no canonical producer/asset admission yet
        !food_council::matches_all(s.farms,food_council::jurisdictions(
            s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)))return false;
 #endif

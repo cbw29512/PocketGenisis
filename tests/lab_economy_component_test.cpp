@@ -20,6 +20,44 @@ template<class F>static void rejects(F f,const char* why){
     throw std::runtime_error(why);
 }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+static void check_equipment_stock(){
+    namespace equipment=military::equipment;
+    auto state=std::make_unique<integrated::State>();
+    auto& w=state->world;
+    w.tick=20*ticks_per_year;w.descendant_count=1;w.next_citizen_id=4;
+    auto& worker=w.descendants[0];
+    worker.id=3;worker.birth_tick=1;worker.health=100;worker.x=2;worker.y=1;
+    auto& stock=state->military_stock;
+    check(equipment::valid(stock,w.tick,w.next_citizen_id),"empty equipment stock");
+    unsigned calls=0;
+    check(!equipment::complete(stock,w,1,worker,equipment::Kind::protective,10,
+          [&]() noexcept {++calls;return false;})&&calls==1&&!stock.produced,
+          "failed producer cannot mint finished stock");
+    // A controlled completion callback exercises custody only. It is not
+    // an operational producer or a calibrated condition value.
+    check(equipment::complete(stock,w,1,worker,equipment::Kind::protective,10,
+          [&]() noexcept {++calls;return true;})&&stock.count==1&&stock.produced==1&&
+          equipment::find(stock,1)&&equipment::valid(stock,w.tick,w.next_citizen_id),
+          "successful custody transaction records unique finished asset");
+    check(!equipment::complete(stock,w,1,worker,equipment::Kind::primitive,0,
+          [&]() noexcept {++calls;return true;})&&calls==2,
+          "invalid condition rejected before producer");
+    storage::Writer out;c::fields(out,*state);
+    auto saved=std::make_unique<c::Snapshot>();
+    storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);
+    check(in.pos==out.bytes.size()&&saved->military_stock.produced==1&&
+          equipment::find(saved->military_stock,1)&&
+          equipment::valid(saved->military_stock,w.tick,w.next_citizen_id),
+          "finished equipment fields round-trip");
+    saved->military_stock.assets[0].condition=11;
+    check(!equipment::valid(saved->military_stock,w.tick,w.next_citizen_id),
+          "forged condition refused");
+    saved->military_stock.assets[0].condition=10;
+    saved->military_stock.produced=2;
+    check(!equipment::valid(saved->military_stock,w.tick,w.next_citizen_id),
+          "unreconciled stock refused");
+    check(!c::valid(*state),"canonical admission stays closed until actual producer");
+}
 static void check_council_jurisdiction(){
     auto state=std::make_unique<integrated::State>();
     auto& w=state->world;auto& sites=state->sites;auto& farms=state->farms;
@@ -1314,6 +1352,7 @@ int main(){
         check_cargo_drop_batch();
         check_reserve_access();
         check_conflict_reserve_alternative();
+        check_equipment_stock();
         check_council_jurisdiction();
         check_polluted_drink_exposure();
         check_off_pulse_exposure();

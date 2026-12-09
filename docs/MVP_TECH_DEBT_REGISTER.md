@@ -126,3 +126,13 @@ D05 recruitment qualification correction: first controlled fixture failed becaus
 ### D05 — actual council military authorization transaction
 
 D05 military authority transaction: one explicit, seeded D1000 decision per actual staffed council term. A configured threshold is required and certainty is rejected. Both outcomes persist; an approved mandate is revoked on jurisdiction or leadership change and cannot reactivate merely because the chair returns. The existing council record owns the last decision, with exact seeded replay and versioned economy serialization. No runtime automatic vote, soldier creation, consent by individual recruits, equipment, or military engagement is enabled. One-decision-per-term is a provisional governance constraint; no production probability was chosen. Controlled fixtures exercise actual local office, duplicate denial, revocation and field serialization. Full historical vote evidence and actual scheduling/enlistment remain open.
+
+### D05 — bounded finished equipment custody
+
+A single unified economy finished-stock owner and versioned field codec
+now carry unique primitive/protective asset identity, production
+provenance, location and condition. Controlled completion/refusal and
+corruption fixtures added. Nonempty canonical admission intentionally
+remains closed: actual qualified production and material/labor
+conservation, asset assignment, retirement and maintenance still require
+integration. No completed blocker or real equipment production claimed.
