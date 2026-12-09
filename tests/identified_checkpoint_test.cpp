@@ -1,5 +1,8 @@
 #include "../storage/identified_checkpoint.hpp"
 #include <iostream>
+#include <sstream>
+#include "../tools/observer_checkpoint_history.hpp"
+#include "../storage/history_index.hpp"
 using namespace genesis;
 namespace c=genesis::storage::identified_checkpoint;
 namespace w=genesis::storage::world_identity;
@@ -16,7 +19,16 @@ int main(){
         const auto b=c::encode(id,*sim,2);
         {auto r=c::recover(a,b,id);
          check(r.checkpoint.slot==1&&r.checkpoint.state.generation==2&&w::equal(r.identity,id),"identity roundtrip");
-         check(c::encode(r.identity,*r.checkpoint.state.simulation,2)==b,"exact envelope roundtrip");}
+         check(c::encode(r.identity,*r.checkpoint.state.simulation,2)==b,"exact envelope roundtrip");
+         const auto& state=r.checkpoint.state.simulation->state();
+         const auto empty=storage::HistoryIndex::load("",state.world.seed,0);
+         std::ostringstream projected;
+         observer::checkpoint_history::write(projected,state,r.identity,2,r.checkpoint.state.source_rules,empty);
+         check(projected.str().find("\"checkpoint_generation\":\"2\"")!=std::string::npos&&
+               projected.str().find("Aven #1")!=std::string::npos&&
+               projected.str().find("\"official\":true")!=std::string::npos&&
+               projected.str().find("seed")==std::string::npos,"real checkpoint history projection");
+         check(c::encode(r.identity,*r.checkpoint.state.simulation,2)==b,"projection leaves checkpoint unchanged");}
         {auto r=c::recover(a,c::encode(other,*sim,2),id);
          check(!r.checkpoint.state.simulation,"same seed foreign UUID refused");}
         check(!c::recover(a,b,other).checkpoint.state.simulation,"wrong expected UUID refused");

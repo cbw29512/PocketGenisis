@@ -8,7 +8,8 @@ from pathlib import Path
 
 from observatory_pixel_segments import query
 from audit_personality_prefix import meta
-from observatory_live_checkpoint import BASE, HISTORY, MAGIC, live_pixel
+from observatory_live_checkpoint import BASE, HISTORY, MAGIC, live_pixel, committed_checkpoint, fnv1a
+from observatory_live_world import live_world, FIELDS
 
 
 class SegmentedPixelTest(unittest.TestCase):
@@ -61,6 +62,17 @@ class SegmentedPixelTest(unittest.TestCase):
                    ("tick", "event", "pixel_id", "birth_tick", "death_cause", "health",
                     "name_v1", "parent1", "parent2", "new_stat"),
                    [(*r, f"Pixel #{r[2]}", 1, 2, 7) for r in records])
+
+    def test_history_page_retains_deceased_and_escapes_evidence(self):
+        from observatory_live_history_html import render_history
+        result = query(self.root, 200, 3, limit=2)
+        result["records"][0]["row"]["new_stat"] = "<script>alert(1)</script>"
+        page = render_history(result)
+        self.assertIn("Pixel #3", page)
+        self.assertIn("dehydration", page)
+        self.assertIn("Next evidence offset: 2", page)
+        self.assertIn("&lt;script&gt;", page)
+        self.assertNotIn("<script>", page)
 
     def test_life_and_paging(self):
         result = query(self.root, 200, 3, limit=2)
@@ -306,6 +318,23 @@ class SegmentedPixelTest(unittest.TestCase):
         self.assertEqual(result["death_tick"], 170)
         self.assertEqual(result["checkpoint_envelope"]["scope"],
                          "published_archive_envelope_crc_not_semantic_restore")
+        # Bind the final runner digest, not just the envelope checksum.
+        self.assertEqual(fnv1a(b"hello"), 11831194018420276491)
+        self.assertEqual(committed_checkpoint(self.root, final_digest=True)["digest"],
+                         str(fnv1a(path.read_bytes())))
+        from observatory_evidence import DEATH_CAUSES
+        fields = FIELDS + tuple(DEATH_CAUSES.values())
+        stats = dict.fromkeys(fields, 0)
+        stats.update(requested_seed=1, accepted_seed=42, cadence=43200,
+                     rules_id=2, living=2, peak=3, births=1, deaths=1, dehydration=1)
+        self.write(self.second / "seed-1.years.csv", ("tick", *fields),
+                   [(200, *(stats[k] for k in fields))])
+        self.assertEqual(live_world(self.root)["metrics"]["deaths"], "1")
+        stats["living"] = 3
+        self.write(self.second / "seed-1.years.csv", ("tick", *fields),
+                   [(200, *(stats[k] for k in fields))])
+        with self.assertRaisesRegex(ValueError, "census"):
+            live_world(self.root)
         damaged = bytearray(path.read_bytes())
         damaged[-5] ^= 1
         path.write_bytes(damaged)
@@ -316,6 +345,57 @@ class SegmentedPixelTest(unittest.TestCase):
         path.write_bytes(foreign + struct.pack("<I", zlib.crc32(foreign)))
         with self.assertRaisesRegex(ValueError, "identity"):
             live_pixel(self.root, 3)
+
+    def test_current_map_rejects_missing_and_duplicate_live_samples(self):
+        from observatory_live_map import live_map, PIXEL_FIELDS, SITE_FIELDS
+
+        data = meta(self.root / "run.meta")
+        data.update(schema="1", map_width="100", map_height="60",
+                    active_capacity="4096", history_capacity="8192")
+        self.metadata(self.root / "run.meta", data)
+        folder = self.root / "checkpoint"
+        folder.mkdir()
+        base = BASE.pack(MAGIC, 5, 2, 100, 60, 4096, 8192, 8,
+                         42, 200, 43200, 123)
+        history = HISTORY.pack(1, 0, 0, 4, 1, 0)
+        wire = base + history + bytes(88) + struct.pack("<8I", *([1] * 8)) + bytes(8)
+        (folder / "full-world.pglf").write_bytes(wire + struct.pack("<I", zlib.crc32(wire)))
+        people = [(200, "sample", n, f"Pixel #{n}", 0, n, 0, 100, 0)
+                  for n in (1, 2, 3)]
+        path = self.second / "seed-1.pixels.csv"
+        self.write(path, PIXEL_FIELDS, people)
+        self.write(self.second / "seed-1.building-samples.csv", SITE_FIELDS,
+                   [(200, 100, "Shelter", 1, 10, 10, 0, 100, 150, 150,
+                     "complete", 40, 40, "", 3, 90, 1, 2)])
+        self.write(self.second / "seed-1.building-counts.csv", ("tick", "site_count"), [(200, 1)])
+        result = live_map(self.root)
+        self.assertEqual(len(result["pixels"]), 3)
+        self.assertEqual(result["buildings"][0]["manager_id"], "3")
+        self.assertIsNone(result["terrain"])
+        self.write(path, PIXEL_FIELDS, people[:-1])
+        with self.assertRaisesRegex(ValueError, "census"):
+            live_map(self.root)
+        self.write(path, PIXEL_FIELDS, people + [people[-1]])
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            live_map(self.root)
+
+    def test_shared_status_and_terrain_projection(self):
+        from observatory_live_map import current_pixels, terrain_cells, PIXEL_FIELDS, STATUS_FIELDS
+        checkpoint = dict(tick=200, living_mortals=0, next_pixel_id="3",
+                          map_width=2, map_height=1)
+        p = self.second / "seed-1.pixels.csv"
+        self.write(p, PIXEL_FIELDS + STATUS_FIELDS,
+                   [(200, "sample", 1, "Pixel #1", 0, 0, 0, 100, 0, "Healthy", 13931, 0),
+                    (200, "sample", 2, "Pixel #2", 0, 1, 0, 20, 0, "Critical", 63814, 32)])
+        people = current_pixels(p, checkpoint, status=True)
+        self.assertEqual(people["2"]["condition_flags"], 32)
+        land = self.second / "seed-1.land.csv"
+        fields = ("x", "y", "elevation", "moisture", "biome", "surface", "water_body_id")
+        self.write(land, fields, [(0, 0, 90, 90, 0, 0, 0), (1, 0, 80, 90, 0, 3, 1)])
+        self.assertEqual(terrain_cells(land, checkpoint)[1]["surface"], "ocean")
+        self.write(land, fields, [(0, 0, 90, 90, 0, 0, 0)])
+        with self.assertRaisesRegex(ValueError, "Incomplete terrain"):
+            terrain_cells(land, checkpoint)
 
     def test_full_receipt_gate_rejects_missing_or_modified_producers(self):
         from observatory_segment_prefix import committed_prefix, UNIFIED_FULL_REQUIRED

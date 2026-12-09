@@ -2,6 +2,7 @@
 #include <string_view>
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "lab_polity_history.hpp"
+#include "../benchmarks/elecrow/observer_pixel_status.hpp"
 #endif
 #include "../core/integrated_world.hpp"
 #include "lab_regional_statistics.hpp"
@@ -262,6 +263,13 @@ class Evidence {
         const auto affiliation=std::string_view(kind)=="sample"?
             polity::membership(s.world,s.sites,s.farms,s.residences,c):polity::Membership{};
         out<<','<<affiliation.polity<<','<<affiliation.anchor<<','<<unsigned(affiliation.source);
+        // Reuse the exact device projection; no separate status rules.
+        if(std::string_view(kind)=="sample"){
+            const auto status=observer::primary_pixel_status(c);
+            out<<','<<observer::pixel_status_label(status)<<','
+               <<observer::pixel_status_color(status)<<','
+               <<unsigned(observer::pixel_conditions(c));
+        }else out<<",,,";
 #endif
         out<<'\n';
     }
@@ -412,7 +420,7 @@ public:
 #endif
         pixel_audit::header(people_);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        people_<<",polity_id,polity_anchor_id,polity_source";
+        people_<<",polity_id,polity_anchor_id,polity_source,observer_status,observer_rgb565,observer_condition_flags";
 #endif
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
@@ -441,14 +449,22 @@ public:
                 <<",trade_pair_"<<i<<"_first_chair,trade_pair_"<<i<<"_second_chair";
 #endif
         services_<<'\n';
-        land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
+        land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        land_<<",surface,water_body_id";
+#endif
+        land_<<'\n';
         for(std::size_t i=0;i<s.world.tiles.size();++i){
             const auto& c=s.terrain.cells[i];const auto& t=s.world.tiles[i];
             const auto& d=s.minerals.deposits[i];
             land_<<i%width<<','<<i/width<<','<<unsigned(c.elevation)<<','<<unsigned(c.moisture)
                  <<','<<unsigned(c.biome)<<','<<t.food<<','<<t.water<<','<<t.wood<<','<<t.stone
                  <<','<<unsigned(d.kind)<<','<<d.remaining<<','
-                 <<(i==s.founding.report.spawn_a?1:i==s.founding.report.spawn_b?2:0)<<'\n';
+                 <<(i==s.founding.report.spawn_a?1:i==s.founding.report.spawn_b?2:0);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            land_<<','<<unsigned(t.surface)<<','<<t.water_body_id;
+#endif
+            land_<<'\n';
         }
         land_.flush();
         std::cerr<<"LAB_GEOGRAPHY site="<<site<<" map_hash="<<terrain_probe::fingerprint(s.terrain)

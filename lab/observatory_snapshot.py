@@ -1,5 +1,6 @@
 """Export a completed experimental world to a local read-only JSON snapshot."""
 import argparse
+import fcntl
 import json
 import logging
 import os
@@ -118,16 +119,44 @@ def build_snapshot(folder, world_id, revision=None):
 
 
 def publish(snapshot, output):
-    # A failed validation or write never destroys the last valid publication.
+    # Serialize local publishers, never the simulation. Check and replace
+    # under the same lock so competing publishers cannot roll back a tick.
     if output.suffix != ".json":
         raise ValueError("Destination must be a JSON file")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    lock = output.with_name(output.name + ".lock")
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "r+b") as stream:
+        fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+        if output.is_symlink():
+            raise ValueError("Refusing symlink publication destination")
+        _publish_locked(snapshot, output)
+
+
+def _publish_locked(snapshot, output):
+    # A failed validation or write never destroys the last valid publication.
     if output.exists():
-        previous = json.loads(output.read_text())["manifest"]
+        old = json.loads(output.read_text())
+        previous = old["manifest"]
         current = snapshot["manifest"]
         if (previous["world_id"] != current["world_id"] or
                 previous["rules_revision"] != current["rules_revision"] or
-                previous["tick"] > current["tick"]):
+                int(previous["tick"]) > int(current["tick"])):
             raise ValueError("Refusing different world/revision or older tick")
+        # A local live publisher may never replace a different source run,
+        # or replace a completed snapshot with an incompatible schema.
+        for key in ("schema_version", "world_kind", "qualified_history_scope",
+                    "accepted_seed", "requested_seed", "profile_identity"):
+            if previous.get(key) != current.get(key):
+                raise ValueError(f"Publication identity mismatch: {key}")
+        if previous["tick"] == current["tick"]:
+            def stable(value):
+                return {**value, "manifest": {
+                    k: v for k, v in value["manifest"].items()
+                    if k != "published_at_utc"}}
+            if stable(old) != stable(snapshot):
+                raise ValueError("Conflicting publication at the same tick")
+            return  # Exact retransmission is idempotent.
     output.parent.mkdir(parents=True, exist_ok=True)
     temp = None
     try:
@@ -139,6 +168,12 @@ def publish(snapshot, output):
             file.flush()
             os.fsync(file.fileno())
         os.replace(temp, output)
+        # Persist the directory entry as well as the file contents.
+        directory_fd = os.open(output.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     finally:
         if temp is not None:
             temp.unlink(missing_ok=True)
