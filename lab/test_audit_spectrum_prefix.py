@@ -189,6 +189,30 @@ class SpectrumAuditTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_event(dict(row, food_percent="95"), expected, definition, 43200, policy="4")
 
+    def test_v8_civilization_collapse(self):
+        from audit_civilization_collapse import blocked, validate_frame
+        for gate in range(1, 11):
+            for level in (range(1, 11) if gate == 10 else (0,)):
+                definition = dict(band="catastrophic", title="fixture", proposal_status="mapped_candidate",
+                                  candidate_duration_years="1", **dict.fromkeys(RATE_FIELDS, "100"))
+                expected = dict(year=1, tick=100, face=10, conditional_face=gate,
+                                severity=level, family=10, band="catastrophic", severity_face=level)
+                status = "mapped_collapse" if level else "catastrophic_show"
+                row = dict({k: str(v) for k, v in expected.items()}, title="fixture",
+                           status=status, effect_policy_version="8", duration_years="1" if level else "0",
+                           expires_tick=str(43300 if level else 0), **dict.fromkeys(RATE_FIELDS, "100"))
+                self.assertEqual(verify_event(row, expected, definition, 43200, policy="8"), status)
+                if level:
+                    windows = [(100, 43300, 0, level)]
+                    self.assertFalse(blocked(windows, 99, 0, 100))
+                    self.assertFalse(blocked(windows, 43300, 0, 100))
+                    self.assertTrue(blocked(windows, 100, 0, 100))
+                    self.assertEqual(blocked(windows, 100, 5999, 100), level == 10)
+                    with self.assertRaisesRegex(ValueError, "Active council"):
+                        validate_frame(windows, 100, {1: 0}, {0: (3, 1)}, 100)
+                    validate_frame(windows, 100, {1: 0}, {0: (0, 0)}, 100)
+                    validate_frame(windows, 43300, {1: 0}, {0: (3, 1)}, 100)
+
     def test_v7_geological_stock_activation(self):
         definition = dict(band="catastrophic", title="fixture", proposal_status="reserved",
                           candidate_duration_years="0", **dict.fromkeys(RATE_FIELDS, "100"))

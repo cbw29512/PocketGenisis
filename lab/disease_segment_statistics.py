@@ -42,7 +42,7 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
         from disease_episode_replay import EpisodeReplay
         episodes = EpisodeReplay(episode_version, uint(info["accepted_seed"], "seed", (1 << 64)-1) if episode_version == "2" else None)
     event_kinds = EVENTS + (("damage",) if episode_version == "2" else ())
-    annual = info.get("spectrum_rate_policy_version") in ("6", "7")
+    annual = info.get("spectrum_rate_policy_version") in ("6", "7", "8")
     if annual:
         if episode_version != "2" or not polluted:
             raise ValueError("Annual disease owner requires unified episode evidence")

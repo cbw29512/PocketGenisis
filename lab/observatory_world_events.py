@@ -60,7 +60,7 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
             family = uint(row["family"], "family", 16)
             version = uint(row["effect_policy_version"], "effect policy version")
             status = row["status"]
-            if version in (4, 5, 6, 7):
+            if version in (4, 5, 6, 7, 8):
                 special = face <= 100 or face >= 901
                 severity_face = uint(row.get("severity_face"), "catastrophic severity die", 10)
                 catastrophe = face <= 10
@@ -75,13 +75,15 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
                     allowed = ("catastrophic_show",)
                 elif face == 1:
                     allowed = ("mapped_disaster",) if severity == 10 else ("mapped_stock",)
-                elif version == 7 and face == 8:
+                elif version in (7, 8) and face == 8:
                     allowed = ("mapped_stock",)
-                elif version in (6, 7) and face in (4, 5):
+                elif version == 8 and face == 10:
+                    allowed = ("mapped_collapse",)
+                elif version in (6, 7, 8) and face in (4, 5):
                     allowed = ("mapped_disease",)
                 elif face in (2, 6, 7, 9, 993, 997):
                     allowed = ("mapped_rate",)
-                elif version in (5, 6, 7) and (face in range(19, 95, 15) or face == 990):
+                elif version in (5, 6, 7, 8) and (face in range(19, 95, 15) or face == 990):
                     allowed = ("mapped_rate",)
                 elif 11 <= face <= 100 or 901 <= face <= 989:
                     allowed = ("reserved_no_effect", "mapped_rate")
@@ -90,7 +92,7 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
                 if (row["band"] != band(face) or family != expected_family or
                         (not 1 <= conditional <= 10 if special else conditional != 0) or
                         severity != expected_severity or status not in allowed or
-                        duration != (1 if status == "mapped_rate" else 0)):
+                        duration != (1 if status in ("mapped_rate", "mapped_collapse") else 0)):
                     raise ValueError("Invalid D10 spectrum event")
             else:
                 if (row["band"] != band(face) or bool(conditional) != (face <= 10 or face == 1000)
@@ -112,7 +114,7 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
                        "effective_event": None, "enabled": None, "status": status,
                        "band": row["band"], "conditional_face": conditional or None,
                        "severity": severity, "family": family, "effect_policy_version": version}
-            if version in (4, 5, 6, 7):
+            if version in (4, 5, 6, 7, 8):
                 details["severity_face"] = severity_face or None
                 details["activation_face"] = conditional if catastrophe else None
         if not details["title"] or (legacy and not all(

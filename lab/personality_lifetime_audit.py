@@ -111,7 +111,7 @@ class Audit:
             from audit_spectrum_prefix import proposal
             year = (tick - 1) // 43200 + 1
             p = proposal(self.seed, year, 43200, self.spectrum_policy)
-            require(p["tick"] == tick and p["family"] == 1 and p["severity"] == (10 if self.spectrum_policy in ("4", "5", "6", "7") else 3),
+            require(p["tick"] == tick and p["family"] == 1 and p["severity"] == (10 if self.spectrum_policy in ("4", "5", "6", "7", "8") else 3),
                     "unscheduled disaster personality exposure")
             previous = 2
             for row in disaster_rows:
