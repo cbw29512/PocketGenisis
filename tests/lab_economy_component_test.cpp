@@ -3,7 +3,7 @@
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
-#include "../core/military_production.hpp"
+#include "../core/military_production_schedule.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -295,6 +295,39 @@ static void check_council_jurisdiction(){
             auto* level=discovery::reserve_annual(state->knowledge,0,tech);
             check(level!=nullptr,"retain required production capability");
             level->level=level->historical_max=1;
+        }
+        // A separate qualified adult fulfills actual candidate demand.
+        // Copy the controlled state so the original authority regression
+        // keeps its original population and inventory.
+        {
+            auto scheduled=std::make_unique<integrated::State>(*state);
+            auto& sw=scheduled->world;
+            auto& producer=sw.descendants[sw.descendant_count++];
+            producer=Citizen{};producer.id=sw.next_citizen_id++;producer.birth_tick=1;
+            producer.health=100;producer.x=applicant.x;producer.y=applicant.y;
+            producer.personality.fill(50);producer.birth_personality=producer.personality;
+            auto* holder=discovery::insert_holder(scheduled->knowledge,producer.id);
+            check(holder!=nullptr,"scheduled producer holder");
+            holder->community=0;holder->known=maker->known;
+            check(housing::admit(sw,scheduled->sites,scheduled->shelter_conditions,
+                      scheduled->residences,construction::hut,producer),
+                  "separate actual resident producer");
+            auto& sg=scheduled->military_equipment;
+            auto& ss=scheduled->wild.raw_hides;
+            military::production::Receipt scheduled_receipt{};
+            project_labor::Scope scheduled_projects;
+            work_accident::Capture scheduled_exposure;
+            check(military::production::advance(sw,scheduled->knowledge,scheduled->sites,
+                      scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
+                      nullptr,scheduled_receipt)&&scheduled_receipt.actor==producer.id&&
+                  sg.count==1&&sg.manufactured==1&&ss.equipment_made==1&&
+                  scheduled_exposure.pending().work.size()==1,
+                  "actual demand schedules one separate paid producer");
+            ++sw.tick;producer.action=Action::idle;
+            check(!military::production::advance(sw,scheduled->knowledge,scheduled->sites,
+                      scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
+                      nullptr,scheduled_receipt)&&sg.count==1&&ss.equipment_made==1,
+                  "existing unissued item suppresses surplus procurement");
         }
         const auto role=career::work_time::index(unsigned(career::registry::Role::material_processor));
         const auto prior_paid=applicant.career_time.ticks[role];

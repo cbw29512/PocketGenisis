@@ -7,6 +7,7 @@
 #include "clothing_runtime.hpp"
 #include "material_handoff.hpp"
 #include "material_work_claims.hpp"
+#include "military_production_schedule.hpp"
 #include "spectrum_disaster.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -264,6 +265,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                  ,const event_spectrum::Proposal* disaster_proposal=nullptr
                  ,spectrum_disaster::Batch* disaster_batch=nullptr
+                 ,military::equipment::Book* military_gear=nullptr
 #endif
                  ) noexcept {
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -686,6 +688,13 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         const auto slot=live_slot(w,claim.actor);
         if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
             (void)material_handoff::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
+    }
+    // Procure only after civilian material work and before the shared
+    // occupational hazard owner closes this tick's paid-action receipts.
+    if(military_gear&&residences&&upkeep){
+        military::production::Receipt produced{};
+        (void)military::production::advance(w,research,sites,farms,*residences,upkeep->roles,
+            wild.raw_hides,*military_gear,sanctuary,produced);
     }
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT

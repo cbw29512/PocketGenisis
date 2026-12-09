@@ -6,7 +6,8 @@ namespace genesis::military::production {
 // A real abstract production transaction; no physical fabrication recipe.
 // Reuse the existing civilian assembly unit accounting and tool wear.
 // New-item condition uses the existing normalized inventory scale.
-// No automatic scheduling, benefit multiplier or military admission.
+// Scheduling belongs to the separate late procurement adapter.
+// No benefit multiplier or military admission.
 inline constexpr unsigned version=1;
 struct Receipt {
     std::uint64_t tick{},actor{},community{},organization{},asset{},manufactured{};
