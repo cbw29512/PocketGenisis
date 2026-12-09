@@ -3,10 +3,12 @@ import csv
 import tempfile
 import unittest
 import zlib
+import struct
 from pathlib import Path
 
 from observatory_pixel_segments import query
 from audit_personality_prefix import meta
+from observatory_live_checkpoint import BASE, HISTORY, MAGIC, live_pixel
 
 
 class SegmentedPixelTest(unittest.TestCase):
@@ -283,6 +285,37 @@ class SegmentedPixelTest(unittest.TestCase):
                                  if not k.startswith("file_")})
         with self.assertRaisesRegex(ValueError, "manifest"):
             query(self.root, 200, 3)
+
+    def test_live_checkpoint_pins_committed_prefix_and_rejects_corruption(self):
+        # Wire fixture only. The real writer is exercised by the resume script.
+        data = meta(self.root / "run.meta")
+        data.update(schema="1", map_width="100", map_height="60",
+                    active_capacity="4096", history_capacity="8192")
+        self.metadata(self.root / "run.meta", data)
+        folder = self.root / "checkpoint"
+        folder.mkdir()
+        path = folder / "full-world.pglf"
+        base = BASE.pack(MAGIC, 5, 2, 100, 60, 4096, 8192, 8,
+                         42, 200, 43200, 123)
+        history = HISTORY.pack(1, 0, 0, 4, 0, 1)
+        wire = base + history + bytes(88) + struct.pack("<8I", *([1] * 8)) + bytes(8)
+        path.write_bytes(wire + struct.pack("<I", zlib.crc32(wire)))
+        self.segment(200, 300)
+        result = live_pixel(self.root, 3)
+        self.assertEqual(result["checkpoint_tick"], 200)
+        self.assertEqual(result["death_tick"], 170)
+        self.assertEqual(result["checkpoint_envelope"]["scope"],
+                         "published_archive_envelope_crc_not_semantic_restore")
+        damaged = bytearray(path.read_bytes())
+        damaged[-5] ^= 1
+        path.write_bytes(damaged)
+        with self.assertRaisesRegex(ValueError, "CRC"):
+            live_pixel(self.root, 3)
+        foreign = BASE.pack(MAGIC, 5, 2, 100, 60, 4096, 8192, 8,
+                            43, 200, 43200, 123) + wire[BASE.size:]
+        path.write_bytes(foreign + struct.pack("<I", zlib.crc32(foreign)))
+        with self.assertRaisesRegex(ValueError, "identity"):
+            live_pixel(self.root, 3)
 
     def test_uncommitted_future_excluded(self):
         self.segment(200, 300)

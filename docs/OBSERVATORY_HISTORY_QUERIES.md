@@ -12,3 +12,7 @@ Owner direction: the entertainment is the actual history. Read-only queries over
 ## Qualification
 
 Tests cover lifetime retrieval, children, exact cohort boundaries, absent identity, invalid interval, unknown death code, death cause reconciliation and lack of causal disaster attribution. Existing host test discovery includes test_observatory*.py. CI execution pending. Before wider deployment, qualify world identity binding, committed segment checksums, indexed archive queries, casualty attribution, and observer noninterference. Preserve actual records; never invent unavailable history.
+
+## Local live query
+
+`python3 lab/observatory_pixel_query.py RUN_DIRECTORY PIXEL_ID --live` pins the current published archive checkpoint, checks its envelope CRC and run identity, and uses the existing bounded selected-evidence reader at that exact tick. It excludes later uncommitted segments and does not lock or mutate the simulator. The result identifies the pinned checkpoint and explicitly distinguishes envelope validation from semantic restore and full genealogy auditing. This is a local read-only adapter, not public hosting or proof of long-run recovery.
