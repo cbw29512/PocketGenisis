@@ -286,6 +286,10 @@ static void check_world_shattering_disaster(){
         auto& c=w->descendants[i];c.id=i+3;c.health=80;c.x=1;c.y=1;
     }
     w->descendants[0].x=0;w->descendants[0].y=0;
+    auto invalid_eden=eden;invalid_eden.columns=2;
+    check(!spectrum_disaster::apply(*w,p,invalid_eden,*batch)&&
+          !batch->tick&&!batch->size&&!w->archive_count&&w->descendant_count==3,
+          "invalid expanded sanctuary must not suppress disaster exposure");
     const unsigned expected=unsigned(spectrum_disaster::draw(w->seed,1,4)<990)+
                             unsigned(spectrum_disaster::draw(w->seed,1,5)<990);
     check(spectrum_disaster::apply(*w,p,eden,*batch)&&batch->size==3&&
@@ -298,6 +302,49 @@ static void check_world_shattering_disaster(){
               w->archive[i].death_tick==w->tick&&!w->archive[i].citizen.health,
               "shared attributed archive");
     check(!spectrum_disaster::apply(*w,p,eden,*batch),"duplicate batch rejected");
+}
+static void check_disaster_extinction_recovery(){
+    // Use the real founding transaction and seeded asteroid schedule.
+    // Find a legal all-fatal outcome, not a fabricated mortality receipt.
+    std::unique_ptr<integrated::Simulation> sim;
+    event_spectrum::Proposal proposal{};
+    for(std::uint64_t seed=1;seed<2000000;++seed){
+        const auto p=event_spectrum::schedule(seed,1);
+        if(!spectrum_disaster::admitted(p))continue;
+        bool all=true;
+        for(unsigned i=0;i<genesis_cohort_size;++i)
+            all&=spectrum_disaster::draw(seed,1,3+i)<spectrum_disaster::winning_faces;
+        if(!all)continue;
+        auto candidate=std::make_unique<integrated::Simulation>();
+        if(!candidate->create(seed)||candidate->state().world.seed!=seed)continue;
+        proposal=p;sim=std::move(candidate);break;
+    }
+    check(bool(sim),"no admitted seeded extinction fixture");
+    auto world=std::make_unique<World>(sim->state().world);
+    auto garden_state=sim->state().garden;
+    auto batch=std::make_unique<spectrum_disaster::Batch>();
+    world->tick=proposal.tick;
+    const auto next=world->next_citizen_id;
+    check(world->descendant_count==genesis_cohort_size&&valid_population(*world),
+          "invalid actual founder cohort");
+    check(spectrum_disaster::apply(*world,proposal,garden_state.sanctuary,*batch)&&
+          !world->descendant_count&&world->archive_count==genesis_cohort_size&&
+          batch->size==genesis_cohort_size,"disaster did not archive entire mortal cohort");
+    for(std::size_t i=0;i<batch->size;++i)
+        check(!batch->rows[i].after&&world->archive[i].cause==DeathCause::disaster&&
+              world->archive[i].citizen.id==batch->rows[i].id,
+              "extinction receipts and actual death archive disagree");
+    check(garden::complete_integrated_tick(*world,garden_state)&&
+          garden_state.genesis_count==2&&garden_state.last_genesis_id==next&&
+          garden_state.last_genesis_tick==world->tick&&
+          world->next_citizen_id==next+genesis_cohort_size&&
+          world->descendant_count==genesis_cohort_size&&
+          world->archive_count==genesis_cohort_size&&
+          valid_population(*world)&&garden::valid_for_world(*world,garden_state),
+          "actual disaster extinction did not commit new generation");
+    check(garden::complete_integrated_tick(*world,garden_state)&&
+          garden_state.genesis_count==2&&world->next_citizen_id==next+genesis_cohort_size,
+          "living replacement generation must prevent another creation");
 }
 static void check_spectrum_stock_impact(){
     auto w=std::make_unique<World>();
@@ -531,6 +578,7 @@ int main(){
         check_off_pulse_exposure();
         check_spectrum_stock_impact();
         check_world_shattering_disaster();
+        check_disaster_extinction_recovery();
         check_military_labor();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";

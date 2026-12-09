@@ -189,3 +189,7 @@ The bounded two existing fictional strain catalog is the MVP operational scope; 
 ### D10 disaster history stream repair
 
 Disaster archive reconciliation and independent cohort replay now share one population-history scan; duplicate same-tick mortal lifecycle identities within a category are rejected rather than overwritten. Controlled positive and negative fixtures cover the stream and unexpected archive fatalities without a scheduled event. IMPLEMENTED / QUALIFICATION PENDING; exact-head CI and integrated qualification remain required. D08 survivor personality and D10 remaining coverage stay active. No probability, runtime state, or evidence schema changes.
+
+### D08 extinction recovery boundary and sanctuary admission
+
+The actual seeded global asteroid mortality transaction is connected in a controlled fixture to the existing founder creation transaction using a real admitted initial roster, with real death archives, monotonic replacement IDs, and repeat creation refusal while mortals live. The disaster runtime now refuses an invalid multi-tile sanctuary before any mutation, preserving the single-tile Eden contract. IMPLEMENTED / QUALIFICATION PENDING; fixture is a lifecycle-boundary integration, not a year-scale run or proof of statistical calibration. Survivor personality and remaining physical catastrophic families remain open.

@@ -31,7 +31,8 @@ inline bool apply(World& w,const event_spectrum::Proposal& p,
         const founder_policy::Sanctuary& sanctuary,Batch& batch) noexcept {
     if(batch.tick||batch.size||!admitted(p)||p.tick!=w.tick||
        !event_spectrum::same(p,event_spectrum::schedule(w.seed,p.year))||
-       !founder_policy::valid(sanctuary)||w.descendant_count>w.descendants.size()||
+       !founder_policy::valid(sanctuary)||sanctuary.columns!=1||sanctuary.rows!=1||
+       w.descendant_count>w.descendants.size()||
        w.archive_count>w.archive.size()||w.descendant_count>w.archive.size()-w.archive_count||
        w.pregnancy_count>w.pregnancies.size())return false;
     // Preflight all actual living identities before any damage.
