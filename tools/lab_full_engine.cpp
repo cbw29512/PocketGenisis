@@ -97,12 +97,17 @@ int main(int argc,char** argv) {
             proposal_proof.target=sim->state().strategic_decisions.retired;
             proposal_proof.seed=sim->state().world.seed;
             proposal_proof.next_id=sim->state().world.next_citizen_id;
+            auto event_proof=std::make_unique<genesis::lab::military_history::EventProof>();
+            event_proof->target=genesis::lab::military_history::retired_cursors(sim->state());
+            event_proof->seed=sim->state().world.seed;
+            event_proof->next_id=sim->state().world.next_citizen_id;
+            event_proof->checkpoint_tick=sim->state().world.tick;
 #endif
             const auto ledger=run::reconcile_segments(segments_dir,sim->state().world.tick,
                 request.seed,sim->state().world.seed,request.cadence
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                 ,&military_prefix,&production_proof,&retired_production,
-                &proposal_proof,&sim->state().strategic_decisions
+                &proposal_proof,&sim->state().strategic_decisions,event_proof.get(),&sim->state()
 #endif
                 );
             peak=ledger.peak;segment_count=ledger.committed.size();

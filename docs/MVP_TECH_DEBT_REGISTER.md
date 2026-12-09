@@ -573,3 +573,15 @@ and compares the archived cursor and complete latest cache. Controlled codec
 and archive regressions added. Exact-head qualification pending; completed
 paid event/member/effect compaction, individual mandate/service receipts,
 qualified production, and canonical activation remain open.
+
+D05 coordinated completed strategic event retirement: the host now retires
+whole closed tick groups across proposals, expired peace, paid deployments,
+participant receipts, resolved effects and outcomes. Active agreements and
+unresolved transactions pin the prefix. Deployment offsets remain absolute;
+resident consumers translate them against the archived member count. Existing
+roll and consent validators replay retired transactions one segment at a time;
+checkpoint cursors and retired outcome totals are independently reconciled.
+Same-tick war death evidence remains resident until the current transaction
+no longer needs it. Controlled nonempty archive and codec regressions added.
+Exact-head qualification pending. Individual mandate/service history,
+technology-qualified production and canonical policy/activation remain open.

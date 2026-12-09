@@ -167,6 +167,8 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     auto& decisions=s.strategic_decisions;
     io.field(decisions.decisions);
     io.field(decisions.retired);io.field(decisions.retired_tick);io.field(decisions.retired_hash);
+    const auto cursor=[&](auto& p){io.field(p.count);io.field(p.hash);};
+    cursor(decisions.retired_peace);
 
     for(auto& d:decisions.latest)military_wire::decision(io,d);
     std::size_t history_size=decisions.history.size();
@@ -178,6 +180,8 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     if constexpr(std::is_same_v<IO,Reader>)decisions.peace.resize(peace_size);
     for(auto& p:decisions.peace)military_wire::peace(io,p);
     auto& deployment=s.deployments;
+    cursor(deployment.retired_records);cursor(deployment.retired_members);
+    io.field(deployment.retired_decision);io.field(deployment.retired_tick);
     std::size_t records=deployment.records.size(),members=deployment.members.size();
     io.count(records,military::deployment::limit);io.count(members,military::deployment::limit);
     if constexpr(std::is_same_v<IO,Reader>){
@@ -186,6 +190,8 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& d:deployment.records)military_wire::deployment(io,d);
     for(auto& m:deployment.members)military_wire::member(io,m);
     auto& effects=s.war_effects;
+    cursor(effects.retired_records);cursor(effects.retired_rows);
+    for(auto& n:effects.retired_outcomes)io.field(n);
     std::size_t effect_records=effects.records.size(),effect_rows=effects.rows.size();
     io.count(effect_records,military::deployment::limit);
     io.count(effect_rows,military::deployment::limit);

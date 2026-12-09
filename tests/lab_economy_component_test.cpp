@@ -17,7 +17,7 @@
 #include "../core/military_service_scheduler.hpp"
 #include "../core/military_campaign_scheduler.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
-#include "../tools/lab_military_history.hpp"
+#include "../tools/lab_military_compaction.hpp"
 #include <sstream>
 #endif
 #include <iostream>
@@ -1458,6 +1458,47 @@ static void check_council_jurisdiction(){
               strategic::ceasefire(f.strategic_decisions,second.store,first.store,ew.tick)==agreed&&
               !strategic::ceasefire(f.strategic_decisions,first.store,second.store,ew.tick+60),
               "bilateral truce applies symmetrically and expires");
+        {
+            namespace mh=genesis::lab::military_history;
+            auto retired=std::make_unique<integrated::State>(f);
+            const auto prefix=mh::write(nullptr,*retired);
+            check(!mh::retireable_proposals(*retired),
+                  "same-tick strategic transaction cannot retire");
+            ++retired->world.tick;
+            if(agreed)check(!mh::retireable_proposals(*retired),
+                            "active bilateral agreement pins complete transaction");
+            retired->world.tick=ew.tick+60;
+            std::ostringstream journal;
+            journal<<"tick,kind,event,index,hash,payload\n";
+            const mh::Prefix empty{};
+            for(unsigned i=0;i<mh::kinds;++i)
+                journal<<0<<','<<mh::names[i]<<",boundary,0,"<<empty[i].hash<<",\n";
+            (void)mh::write(&journal,*retired);
+            const auto outcome=static_cast<unsigned>(retired->war_effects.rows.front().effect);
+            check(mh::compact_proposals(*retired,prefix)==1&&
+                  retired->strategic_decisions.history.empty()&&retired->strategic_decisions.peace.empty()&&
+                  retired->deployments.records.empty()&&retired->deployments.members.empty()&&
+                  retired->war_effects.records.empty()&&retired->war_effects.rows.empty()&&
+                  retired->war_effects.retired_outcomes[outcome]==1&&
+                  mh::equal(mh::write(nullptr,*retired),prefix),
+                  "complete expired strategic event retires all dependent series without digest loss");
+            auto proof=std::make_unique<mh::EventProof>();
+            proof->target=mh::retired_cursors(*retired);proof->seed=ew.seed;
+            proof->next_id=ew.next_citizen_id;proof->checkpoint_tick=retired->world.tick;
+            mh::ProposalProof proposals{};proposals.target=retired->strategic_decisions.retired;
+            proposals.seed=ew.seed;proposals.next_id=ew.next_citizen_id;
+            std::istringstream input(journal.str());
+            check(mh::equal(mh::read_segment(input,0,retired->world.tick,empty,nullptr,&proposals,proof.get()),prefix)&&
+                  proposals.matches(retired->strategic_decisions)&&proof->matches(*retired),
+                  "retired paid event, consent and outcomes replay from exact archived bytes");
+            storage::Writer encoded;c::fields(encoded,*retired);
+            auto decoded=std::make_unique<c::Snapshot>();
+            storage::Reader reader{encoded.bytes,0,encoded.bytes.size()};c::fields(reader,*decoded);
+            check(reader.pos==encoded.bytes.size()&&proof->matches(*decoded),
+                  "retired transaction cursors and outcome totals round-trip");
+            ++decoded->war_effects.retired_outcomes[outcome];
+            check(!proof->matches(*decoded),"forged lifetime outcome total rejected");
+        }
         storage::Writer out;c::fields(out,f);
         auto saved=std::make_unique<c::Snapshot>();
         storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);

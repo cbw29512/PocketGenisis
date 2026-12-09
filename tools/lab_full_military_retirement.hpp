@@ -1,6 +1,6 @@
 #pragma once
 #include "lab_full_archive_retirement.hpp"
-#include "lab_military_history.hpp"
+#include "lab_military_compaction.hpp"
 #include <memory>
 #include <stdexcept>
 #include <iostream>
@@ -39,6 +39,6 @@ inline void commit_military_boundary(std::unique_ptr<integrated::Simulation>& si
     disk.save(next->state(),history);
     sim=std::move(next);
     std::cerr<<"military_retirement tick="<<sim->state().world.tick
-             <<" production="<<count<<" proposals="<<proposals<<'\n';
+             <<" production="<<count<<" strategic_decisions="<<proposals<<'\n';
 }
 }

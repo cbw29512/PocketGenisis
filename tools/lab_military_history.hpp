@@ -1,6 +1,7 @@
 #pragma once
 #include "../storage/military_record_fields.hpp"
 #include "../core/military_political.hpp"
+#include "lab_military_event_proof.hpp"
 #include <ostream>
 #include <fstream>
 #include <stdexcept>
@@ -12,8 +13,8 @@ namespace genesis::lab::military_history {
 // Exact append-only receipts, framed by each existing committed segment.
 // This is an export, not permission to discard resident ledger entries.
 inline constexpr unsigned version=1,kinds=7;
-inline constexpr std::uint64_t initial=UINT64_C(14695981039346656037);
-struct Cursor {std::uint64_t count{},hash{initial};};
+inline constexpr std::uint64_t initial=military::history_cursor::initial;
+using Cursor=military::history_cursor::Cursor;
 using Prefix=std::array<Cursor,kinds>;
 inline constexpr std::array<const char*,kinds> names{
     "production","proposal","peace","deployment","member","effect","row"};
@@ -50,14 +51,19 @@ inline Cursor write_series(std::ostream* out,std::uint64_t tick,unsigned kind,
     if(out)*out<<tick<<','<<names[kind]<<",boundary,"<<next.count<<','<<next.hash<<",\n";
     return next;
 }
+template<class S> inline Prefix retired_cursors(const S& s){
+    const auto& production=s.military_stock.protective_archived;
+    const auto& proposals=s.strategic_decisions;
+    return {Cursor{production.totals.trials.attempts,production.hash},
+        Cursor{proposals.retired,proposals.retired_hash},proposals.retired_peace,
+        s.deployments.retired_records,s.deployments.retired_members,
+        s.war_effects.retired_records,s.war_effects.retired_rows};
+}
 template<class S>
 inline Prefix write(std::ostream* out,const S& s,const Prefix& before={}){
     auto start=before;
-    const auto& retired=s.military_stock.protective_archived;
-    const Cursor archived{retired.totals.trials.attempts,retired.hash};
-    if(!out&&!start[0].count)start[0]=archived;
-    const Cursor retired_proposals{s.strategic_decisions.retired,s.strategic_decisions.retired_hash};
-    if(!out&&!start[1].count)start[1]=retired_proposals;
+    const auto archived=retired_cursors(s);
+    if(!out)for(unsigned i=0;i<kinds;++i)if(!start[i].count)start[i]=archived[i];
     const auto& w=s.world;
     if(!military::strategic::valid(s.strategic_decisions,w.seed,w.tick,w.next_citizen_id)||
        !military::deployment::valid(s.deployments,s.strategic_decisions,w.seed,w.tick,w.next_citizen_id)||
@@ -70,19 +76,19 @@ inline Prefix write(std::ostream* out,const S& s,const Prefix& before={}){
     Prefix next{};
     using namespace storage::military_wire;
     next[0]=write_series(out,w.tick,0,s.military_stock.protective_history,
-        [](auto& io,const auto& v){production(io,v);},start[0],archived);
+        [](auto& io,const auto& v){production(io,v);},start[0],archived[0]);
     next[1]=write_series(out,w.tick,1,s.strategic_decisions.history,
-        [](auto& io,const auto& v){proposal(io,v);},start[1],retired_proposals);
+        [](auto& io,const auto& v){proposal(io,v);},start[1],archived[1]);
     next[2]=write_series(out,w.tick,2,s.strategic_decisions.peace,
-        [](auto& io,const auto& v){peace(io,v);},before[2]);
+        [](auto& io,const auto& v){peace(io,v);},start[2],archived[2]);
     next[3]=write_series(out,w.tick,3,s.deployments.records,
-        [](auto& io,const auto& v){deployment(io,v);},before[3]);
+        [](auto& io,const auto& v){deployment(io,v);},start[3],archived[3]);
     next[4]=write_series(out,w.tick,4,s.deployments.members,
-        [](auto& io,const auto& v){member(io,v);},before[4]);
+        [](auto& io,const auto& v){member(io,v);},start[4],archived[4]);
     next[5]=write_series(out,w.tick,5,s.war_effects.records,
-        [](auto& io,const auto& v){effect(io,v);},before[5]);
+        [](auto& io,const auto& v){effect(io,v);},start[5],archived[5]);
     next[6]=write_series(out,w.tick,6,s.war_effects.rows,
-        [](auto& io,const auto& v){row(io,v);},before[6]);
+        [](auto& io,const auto& v){row(io,v);},start[6],archived[6]);
     return next;
 }
 inline bool equal(const Prefix& a,const Prefix& b) noexcept {
@@ -152,7 +158,8 @@ struct ProposalProof {
     }
 };
 inline Prefix read_segment(std::istream& in,std::uint64_t start,std::uint64_t end,
-        const Prefix& before,ProductionProof* proof=nullptr,ProposalProof* proposals=nullptr){
+        const Prefix& before,ProductionProof* proof=nullptr,ProposalProof* proposals=nullptr,
+        EventProof* events=nullptr){
     if(start>=end)throw std::runtime_error("invalid military history range");
     std::string line;
     if(!std::getline(in,line)||line!="tick,kind,event,index,hash,payload")
@@ -195,6 +202,7 @@ inline Prefix read_segment(std::istream& in,std::uint64_t start,std::uint64_t en
             if(cursor.hash!=digest)throw std::runtime_error("military receipt hash mismatch");
             if(k==0&&proof)proof->accept(data,cursor,end);
             if(k==1&&proposals)proposals->accept(data,cursor,end);
+            if(events)events->accept(k,data,cursor);
         }else if(fields[2]=="boundary"&&tick==end&&tail.empty()&&
                  index==cursor.count&&digest==cursor.hash)closed[k]=true;
         else throw std::runtime_error("invalid military history end prefix");
@@ -204,97 +212,8 @@ inline Prefix read_segment(std::istream& in,std::uint64_t start,std::uint64_t en
         if(!started[k]||!closed[k])throw std::runtime_error("missing military history boundary");
     if(next[3].count!=next[5].count||next[4].count!=next[6].count)
         throw std::runtime_error("unresolved military history transaction");
+    if(events)events->finish(end);
     return next;
-}
-// Only a durable, verified prefix can be compacted. Never retire a
-// successful receipt while its asset is still present, or split the
-// newest attempt tick group (same-tick duplicate protection).
-template<class S>
-inline std::size_t compact_production(S& state,const Prefix& committed){
-    using namespace military;
-    if(!equal(write(nullptr,state),committed))
-        throw std::runtime_error("production retirement lacks committed prefix");
-    auto& stock=state.military_stock;
-    auto next=stock.protective_archived;
-    Cursor cursor{next.totals.trials.attempts,next.hash};
-    const auto& rows=stock.protective_history;
-    std::size_t count=0;
-    while(count<rows.size()){
-        const auto tick=rows[count].trial.tick;
-        if(tick==rows.back().trial.tick)break;
-        auto end=count;
-        bool blocked=false;
-        while(end<rows.size()&&rows[end].trial.tick==tick){
-            if(rows[end].asset&&equipment::find(stock,rows[end].asset))blocked=true;
-            ++end;
-        }
-        if(blocked)break;
-        for(;count<end;++count){
-            const auto& row=rows[count];
-            storage::Writer bytes;storage::military_wire::production(bytes,row);
-            if(!production::accumulate(next.totals,row))
-                throw std::runtime_error("production retirement totals overflow");
-            extend(cursor,bytes);next.hash=cursor.hash;next.last_tick=row.trial.tick;
-            if(row.asset)next.last_asset=row.asset;
-        }
-    }
-    if(!count)return 0;
-    auto staged=stock;
-    staged.protective_history.erase(staged.protective_history.begin(),
-        staged.protective_history.begin()+static_cast<std::ptrdiff_t>(count));
-    staged.protective_archived=next;
-    if(!equipment::valid(staged,state.world.tick,state.world.next_citizen_id)||
-       !equipment::reconciles_protective_subset(staged,state.wild.raw_hides))
-        throw std::runtime_error("compacted production state invalid");
-    stock=std::move(staged);
-    if(!equal(write(nullptr,state),committed))
-        throw std::runtime_error("production retirement changed history digest");
-    return count;
-}
-// Only closed undeployed tick groups can retire. Paid or diplomatic
-// references pin their proposal until coordinated event retirement.
-template<class S> inline std::size_t retireable_proposals(const S& state) noexcept {
-    const auto& book=state.strategic_decisions;
-    const auto paid=state.deployments.records.empty()?UINT64_MAX:state.deployments.records.front().decision;
-    const auto peace=book.peace.empty()?UINT64_MAX:book.peace.front().decision;
-    const auto dependency=std::min(paid,peace);
-    std::size_t count=0;
-    while(count<book.history.size()){
-        const auto tick=book.history[count].decision.tick;
-        if(tick>=state.world.tick)break;
-        auto end=count;
-        bool pinned=false;
-        while(end<book.history.size()&&book.history[end].decision.tick==tick){
-            if(book.history[end].decision.id>=dependency)pinned=true;
-            ++end;
-        }
-        if(pinned)break;
-        count=end;
-    }
-    return count;
-}
-template<class S> inline std::size_t compact_proposals(S& state,const Prefix& committed){
-    if(!equal(write(nullptr,state),committed))
-        throw std::runtime_error("strategic retirement lacks committed prefix");
-    const auto count=retireable_proposals(state);
-    if(!count)return 0;
-    auto& book=state.strategic_decisions;
-    auto staged=book;
-    Cursor cursor{staged.retired,staged.retired_hash};
-    for(std::size_t i=0;i<count;++i){
-        const auto& e=staged.history[i];
-        storage::Writer bytes;storage::military_wire::proposal(bytes,e);
-        extend(cursor,bytes);staged.retired_tick=e.decision.tick;
-    }
-    staged.retired=cursor.count;staged.retired_hash=cursor.hash;
-    staged.history.erase(staged.history.begin(),staged.history.begin()+static_cast<std::ptrdiff_t>(count));
-    if(!military::strategic::valid(staged,state.world.seed,state.world.tick,state.world.next_citizen_id)||
-       !military::deployment::valid(state.deployments,staged,state.world.seed,state.world.tick,state.world.next_citizen_id))
-        throw std::runtime_error("compacted strategic state invalid");
-    book=std::move(staged);
-    if(!equal(write(nullptr,state),committed))
-        throw std::runtime_error("strategic retirement changed history digest");
-    return count;
 }
 class Evidence {
     std::ofstream out_;

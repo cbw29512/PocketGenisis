@@ -20,6 +20,8 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         ,const military::production::Prefix* retired_production=nullptr
         ,military_history::ProposalProof* proposal_proof=nullptr
         ,const military::strategic::Book* checkpoint_proposals=nullptr
+        ,military_history::EventProof* event_proof=nullptr
+        ,const integrated::State* checkpoint_state=nullptr
 #endif
         ){
     Ledger ledger;
@@ -120,7 +122,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
     for(const auto& s:ledger.committed){
         std::ifstream in(s.path/("seed-"+std::to_string(seed)+".military-history.csv"));
         if(!in)throw std::runtime_error("cannot open committed military history");
-        archived=military_history::read_segment(in,s.start,s.end,archived,production_proof,proposal_proof);
+        archived=military_history::read_segment(in,s.start,s.end,archived,production_proof,proposal_proof,event_proof);
     }
     if(checkpoint_history&&!military_history::equal(archived,*checkpoint_history))
         throw std::runtime_error("committed military history differs from checkpoint");
@@ -129,6 +131,8 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         throw std::runtime_error("retired production summary differs from durable evidence");
     if(checkpoint_proposals&&(!proposal_proof||!proposal_proof->matches(*checkpoint_proposals)))
         throw std::runtime_error("strategic cache differs from durable evidence");
+    if(checkpoint_state&&(!event_proof||!event_proof->matches(*checkpoint_state)))
+        throw std::runtime_error("retired military events differ from durable evidence");
     if(checkpoint_tick&&!checkpoint_history)
         throw std::runtime_error("missing checkpoint military history verification");
 #endif

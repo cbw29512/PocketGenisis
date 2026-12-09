@@ -7,7 +7,7 @@
 namespace genesis::military::deployment {
 // Paid strategic commitment, not an applied war. The result identifies
 // the contest; injury, peace and other consequences are separate owners.
-inline constexpr unsigned version=4;
+inline constexpr unsigned version=5;
 inline constexpr std::size_t limit=history_capacity;
 struct Member {
     std::uint64_t actor{},organization{},asset{};
@@ -38,8 +38,12 @@ struct Record {
     std::uint16_t roll_a{},roll_b{},tie{};
     Policy policy{};
 };
-struct Book {std::vector<Record> records;std::vector<Member> members;};
-inline constexpr std::size_t wire_limit=4+limit*(5*8+2*4+3*2+3*4+5*8+2*2+3+2*8+2*2+3*disease_count+4*4+2*8+2*2+2);
+struct Book {
+    std::vector<Record> records;std::vector<Member> members;
+    history_cursor::Cursor retired_records{},retired_members{};
+    std::uint64_t retired_decision{},retired_tick{};
+};
+inline constexpr std::size_t wire_limit=52+limit*(5*8+2*4+3*2+3*4+5*8+2*2+3+2*8+2*2+3*disease_count+4*4+2*8+2*2+2);
 inline bool add_strength(std::uint64_t& total,const Member& m,const Policy& p) noexcept {
     const auto add=[&](std::uint64_t n) noexcept {
         if(total>contest::max_strength||n>contest::max_strength-total)return false;
@@ -51,12 +55,23 @@ inline bool add_strength(std::uint64_t& total,const Member& m,const Policy& p) n
 }
 inline bool valid(const Book& book,const strategic::Book& decisions,
         std::uint64_t seed,std::uint64_t tick,std::uint64_t next_id) noexcept {
-    if(book.records.size()>limit||book.members.size()>limit)return false;
-    std::size_t offset=0;std::uint64_t last_tick=0,last_decision=0;
+    if(book.records.size()>limit||book.members.size()>limit||
+       !history_cursor::valid(book.retired_records)||!history_cursor::valid(book.retired_members)||
+       book.retired_records.count>book.retired_members.count||
+       book.retired_records.count>decisions.retired||
+       bool(book.retired_records.count)!=bool(book.retired_decision)||
+       bool(book.retired_records.count)!=bool(book.retired_tick)||
+       bool(book.retired_members.count)!=bool(book.retired_records.count)||
+       book.retired_decision>decisions.retired||book.retired_records.count>book.retired_decision||
+       book.retired_tick>decisions.retired_tick||book.retired_tick>tick||
+       book.retired_members.count>UINT32_MAX||
+       book.members.size()>UINT32_MAX-book.retired_members.count)return false;
+    std::size_t offset=0;
+    std::uint64_t last_tick=book.retired_tick,last_decision=book.retired_decision;
     for(const auto& r:book.records){
         const auto* source=strategic::entry(decisions,r.decision);
         if(!source||r.decision<=last_decision||
-           !r.tick||r.tick<last_tick||r.tick>tick||r.offset!=offset||
+           !r.tick||r.tick<last_tick||r.tick>tick||r.offset!=book.retired_members.count+offset||
            !r.count||r.count>book.members.size()-offset||!valid(r.policy))return false;
         const auto& d=source->decision;
         if(!strategic::approved(d)||r.tick!=d.tick)return false;
@@ -109,7 +124,7 @@ inline bool commit(Book& book,const strategic::Book& decisions,equipment::Stock&
        !valid(book,decisions,w.seed,w.tick,w.next_citizen_id)||
        book.records.size()>=limit||!equipment::valid_custody(stock,w))return false;
     const auto& d=decisions.latest[source*strategic::offices+target];
-    if(!strategic::approved(d)||d.tick!=w.tick||
+    if(!strategic::approved(d)||d.tick!=w.tick||d.id<=book.retired_decision||
        (!book.records.empty()&&book.records.back().decision>=d.id))return false;
     const auto& a=food_council::at(farms,source);const auto& b=food_council::at(farms,target);
     const auto* chair=live_citizen(w,a.chair);const auto* defender=live_citizen(w,b.chair);
@@ -165,7 +180,8 @@ inline bool commit(Book& book,const strategic::Book& decisions,equipment::Stock&
                               row.receipt,policy))return false;
             staged.push_back(row);
         }
-        if(!result.strength_a||staged.size()>limit-book.members.size())return false;
+        if(!result.strength_a||staged.size()>limit-book.members.size()||
+           staged.size()>UINT32_MAX-book.retired_members.count-book.members.size())return false;
         std::sort(staged.begin(),staged.end(),[](const Staged& x,const Staged& y) noexcept {
             return x.receipt.actor<y.receipt.actor;
         });
@@ -177,7 +193,7 @@ inline bool commit(Book& book,const strategic::Book& decisions,equipment::Stock&
     if(!outcome.winner)return false;
     result.winner=outcome.winner;result.roll_a=outcome.roll_a;
     result.roll_b=outcome.roll_b;result.tie=outcome.tie_roll;
-    result.offset=static_cast<std::uint32_t>(book.members.size());
+    result.offset=static_cast<std::uint32_t>(book.retired_members.count+book.members.size());
     result.count=static_cast<std::uint32_t>(staged.size());
     // Unique actor and asset ownership was checked before staging. No
     // population compaction, allocating operation or external callback here.

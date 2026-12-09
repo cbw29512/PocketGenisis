@@ -4,10 +4,11 @@
 #endif
 #include "military_command.hpp"
 #include "military_contest.hpp"
+#include "military_history_cursor.hpp"
 #include <vector>
 
 namespace genesis::military::strategic {
-inline constexpr unsigned version=4;
+inline constexpr unsigned version=5;
 inline constexpr std::uint64_t domain=UINT64_C(0x5354524154444543);
 inline constexpr unsigned offices=construction::store_count;
 struct Force {
@@ -53,13 +54,14 @@ inline bool agrees(const Consent& c) noexcept {
 struct Book {
     std::uint64_t decisions{};
     // Durable absolute proposal prefix; latest cache survives retirement.
-    std::uint64_t retired{},retired_tick{},retired_hash{UINT64_C(14695981039346656037)};
+    std::uint64_t retired{},retired_tick{},retired_hash{history_cursor::initial};
+    history_cursor::Cursor retired_peace{};
     std::array<Decision,offices*offices> latest{};
     std::vector<Entry> history{};
     std::vector<Peace> peace{};
 };
 inline constexpr std::size_t decision_bytes=7*8+2*2+2*(4+4*8);
-inline constexpr std::size_t wire_limit=32+offices*offices*decision_bytes+
+inline constexpr std::size_t wire_limit=48+offices*offices*decision_bytes+
     4+history_limit*(4+decision_bytes+4*8+2*(3*8+2*2));
 inline unsigned draw(std::uint64_t seed,const Decision& d) noexcept {
     Rng root{seed^domain};Rng a{root.next()^d.initiator};
@@ -101,13 +103,28 @@ inline bool valid_entry(const Entry& e,std::uint64_t seed,std::uint64_t tick,
         d.faces<probability::faces&&d.roll==draw(seed,d)&&
         d.attacking.ready&&valid(d.attacking)&&valid(d.defending);
 }
+// The same deterministic consent validator is used for resident and
+// retired records. No re-rolling or inferred diplomatic outcomes.
+inline bool valid_peace(const Peace& p,const Decision& d,std::uint64_t seed,
+        std::uint64_t tick,std::uint64_t next_id) noexcept {
+    if(!approved(d)||p.decision!=d.id||p.tick!=d.tick||p.tick>tick||
+       !p.duration||p.duration>UINT64_MAX-p.tick)return false;
+    const auto consent=[&](const Consent& c,std::uint64_t polity) noexcept {
+        return c.chair>=3&&c.chair<next_id&&c.term>=polity&&c.term<=p.tick&&
+            c.serial&&c.faces&&c.faces<probability::faces&&
+            c.roll==peace_draw(seed,p.decision,polity,c);
+    };
+    return consent(p.a,d.initiator)&&consent(p.b,d.defender)&&p.a.chair!=p.b.chair&&
+        p.until==(agrees(p.a)&&agrees(p.b)?p.tick+p.duration:0);
+}
 inline bool valid(const Book& book,std::uint64_t seed,std::uint64_t tick,
         std::uint64_t next_id) noexcept {
     if(book.history.size()>history_limit||book.retired>book.decisions||
        book.history.size()!=book.decisions-book.retired||
        book.peace.size()>book.history.size()||book.retired_tick>tick||
+       !history_cursor::valid(book.retired_peace)||book.retired_peace.count>book.retired||
        bool(book.retired)!=bool(book.retired_tick)||
-       (!book.retired&&book.retired_hash!=UINT64_C(14695981039346656037)))return false;
+       (!book.retired&&book.retired_hash!=history_cursor::initial))return false;
     std::array<Decision,offices*offices> reconstructed{};
     // Latest archived proposals still prevent repeat actions. The host
     // independently rebuilds the entire cache from durable receipts.
@@ -134,15 +151,7 @@ inline bool valid(const Book& book,std::uint64_t seed,std::uint64_t tick,
         if(p.decision<=last||!source||p.tick<peace_tick||
            p.tick>tick||!p.duration||p.duration>UINT64_MAX-p.tick)return false;
         const auto& d=source->decision;
-        if(!approved(d)||p.tick!=d.tick)return false;
-        const auto valid_consent=[&](const Consent& c,std::uint64_t polity) noexcept {
-            return c.chair>=3&&c.chair<next_id&&c.term>=polity&&c.term<=p.tick&&
-                c.serial&&c.faces&&c.faces<probability::faces&&
-                c.roll==peace_draw(seed,p.decision,polity,c);
-        };
-        if(!valid_consent(p.a,d.initiator)||!valid_consent(p.b,d.defender)||
-           p.a.chair==p.b.chair||
-           p.until!=(agrees(p.a)&&agrees(p.b)?p.tick+p.duration:0))return false;
+        if(!valid_peace(p,d,seed,tick,next_id))return false;
         last=p.decision;peace_tick=p.tick;
     }
     return true;

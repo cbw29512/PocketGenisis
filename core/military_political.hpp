@@ -8,6 +8,8 @@ namespace genesis::military::political {
 inline bool valid(const strategic::Book& proposals,const deployment::Book& paid,
         const consequences::Book& effects) noexcept {
     // A proposal alone can never create a post-conflict agreement.
+    if(proposals.retired_peace.count>paid.retired_records.count||
+       proposals.retired_peace.count>effects.retired_records.count)return false;
     std::size_t index=0;
     for(const auto& p:proposals.peace){
         while(index<paid.records.size()&&paid.records[index].decision<p.decision)++index;

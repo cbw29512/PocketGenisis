@@ -10,7 +10,7 @@
 namespace genesis::military::consequences {
 // Fictional simulation effects only. No historical casualty rates,
 // physical weapon effects or defaults are inferred by the runtime.
-inline constexpr unsigned version=3;
+inline constexpr unsigned version=4;
 inline constexpr std::uint64_t domain=UINT64_C(0x5741524546464543);
 inline constexpr std::uint64_t event_tag=UINT64_C(1)<<61;
 struct Policy {
@@ -37,8 +37,14 @@ struct Row {
     std::uint16_t harm_faces{};
 };
 struct Record {std::uint64_t decision{};Policy policy{};};
-struct Book {std::vector<Record> records;std::vector<Row> rows;};
-inline constexpr std::size_t wire_limit=4+deployment::limit*(8+6+20+4+8+4+5+2);
+struct Book {
+    std::vector<Record> records;std::vector<Row> rows;
+    history_cursor::Cursor retired_records{},retired_rows{};
+    // Fit, wounded, deceased, departed, impaired. Only retired outcomes;
+    // resident rows remain the authoritative source for the live suffix.
+    std::array<std::uint64_t,5> retired_outcomes{};
+};
+inline constexpr std::size_t wire_limit=76+deployment::limit*(8+6+20+4+8+4+5+2);
 inline std::pair<unsigned,unsigned> draw(std::uint64_t seed,std::uint64_t decision,
         std::uint64_t actor) noexcept {
     Rng root{seed^domain};Rng event{root.next()^decision};Rng rng{event.next()^actor};
@@ -74,11 +80,20 @@ inline Row outcome(std::uint64_t seed,const deployment::Record& d,
     return row;
 }
 inline bool valid(const Book& b,const deployment::Book& deployed,std::uint64_t seed) noexcept {
-    if(b.records.size()>deployed.records.size()||b.rows.size()>deployment::limit)return false;
+    if(b.records.size()>deployed.records.size()||b.rows.size()>deployment::limit||
+       !history_cursor::valid(b.retired_records)||!history_cursor::valid(b.retired_rows)||
+       b.retired_records.count!=deployed.retired_records.count||
+       b.retired_rows.count!=deployed.retired_members.count)return false;
+    std::uint64_t outcomes=0;
+    for(const auto n:b.retired_outcomes){
+        if(n>b.retired_rows.count-outcomes)return false;
+        outcomes+=n;
+    }
+    if(outcomes!=b.retired_rows.count)return false;
     std::size_t offset=0;
     for(std::size_t i=0;i<b.records.size();++i){
         const auto& r=b.records[i];const auto& d=deployed.records[i];
-        if(r.decision!=d.decision||!valid(r.policy)||d.offset!=offset||
+        if(r.decision!=d.decision||!valid(r.policy)||d.offset!=deployed.retired_members.count+offset||
            offset>b.rows.size()||d.count>b.rows.size()-offset||
            offset>deployed.members.size()||d.count>deployed.members.size()-offset)return false;
         for(unsigned j=0;j<d.count;++j){
@@ -132,7 +147,7 @@ inline bool apply(Book& b,const deployment::Book& deployed,const strategic::Book
         Buffer evidence;
         bool fatal=false;
         for(unsigned i=0;i<d.count;++i){
-            const auto& m=deployed.members[d.offset+i];
+            const auto& m=deployed.members[d.offset-deployed.retired_members.count+i];
             const auto slot=live_slot(*next,m.actor);
             if(slot<2||slot>=live_capacity)return false;
             auto& c=next->descendants[slot-2];

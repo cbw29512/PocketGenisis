@@ -26,8 +26,9 @@ inline Report summarize(const strategic::Book& proposals,const deployment::Book&
     if(!source)return {};
     const auto& proposal=source->decision;
     Report report{};report.a.polity=proposal.initiator;report.b.polity=proposal.defender;
+    const auto offset=d.offset-paid.retired_members.count;
     for(unsigned i=0;i<d.count;++i){
-        const auto& m=paid.members[d.offset+i];const auto& row=effects.rows[d.offset+i];
+        const auto& m=paid.members[offset+i];const auto& row=effects.rows[offset+i];
         auto& cost=m.organization==proposal.initiator?report.a:report.b;
         cost.duty+=m.duty_after-m.duty_before;
         cost.condition+=m.before-m.after;cost.retired+=!m.after;
@@ -57,11 +58,13 @@ inline bool reconciles_current(const World& w,const deployment::Book& paid,
     for(std::size_t i=paid.records.size();i>0;--i){
         const auto& d=paid.records[i-1];
         if(d.tick!=w.tick)break;
-        if(d.offset>paid.members.size()||d.count>paid.members.size()-d.offset)return false;
+        if(d.offset<paid.retired_members.count)return false;
+        const auto offset=d.offset-paid.retired_members.count;
+        if(offset>paid.members.size()||d.count>paid.members.size()-offset)return false;
         const bool applied=i<=effects.records.size();
-        if(applied&&(d.offset>effects.rows.size()||d.count>effects.rows.size()-d.offset))return false;
+        if(applied&&(offset>effects.rows.size()||d.count>effects.rows.size()-offset))return false;
         for(unsigned j=0;j<d.count;++j){
-            const auto& m=paid.members[d.offset+j];
+            const auto& m=paid.members[offset+j];
             const auto* person=live_citizen(w,m.actor);
             const DeathRecord* death=nullptr;
             if(!person){
@@ -85,7 +88,7 @@ inline bool reconciles_current(const World& w,const deployment::Book& paid,
                 if(person->diseases[k].immunity!=m.immunity[k]||
                    person->diseases[k].resistance!=m.resistance[k])return false;
             if(applied){
-                const auto& row=effects.rows[d.offset+j];
+                const auto& row=effects.rows[offset+j];
                 if(row.actor!=m.actor)return false;
                 if(row.effect==consequences::Effect::deceased){
                     if(!death||death->cause!=DeathCause::warfare||
