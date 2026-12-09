@@ -76,6 +76,9 @@ assert live_world(root)["checkpoint"]["tick"] == 86400
 current = live_map(root)
 assert current["checkpoint"]["tick"] == 86400
 assert len(current["pixels"]) == checkpoint["living_mortals"] + 2
+if meta(root / "run.meta").get("observer_map_evidence_version") == "1":
+    assert len(current["terrain"]) == checkpoint["map_width"] * checkpoint["map_height"]
+    assert all("rgb565" in pixel and "condition_flags" in pixel for pixel in current["pixels"])
 assert path.read_bytes() == before
 PY
 for file in run.meta event_catalog.csv accounting_gaps.csv final-86400.meta; do

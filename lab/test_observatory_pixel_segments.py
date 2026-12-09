@@ -368,6 +368,24 @@ class SegmentedPixelTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             live_map(self.root)
 
+    def test_shared_status_and_terrain_projection(self):
+        from observatory_live_map import current_pixels, terrain_cells, PIXEL_FIELDS, STATUS_FIELDS
+        checkpoint = dict(tick=200, living_mortals=0, next_pixel_id="3",
+                          map_width=2, map_height=1)
+        p = self.second / "seed-1.pixels.csv"
+        self.write(p, PIXEL_FIELDS + STATUS_FIELDS,
+                   [(200, "sample", 1, "Pixel #1", 0, 0, 0, 100, 0, "Healthy", 13931, 0),
+                    (200, "sample", 2, "Pixel #2", 0, 1, 0, 20, 0, "Critical", 63814, 32)])
+        people = current_pixels(p, checkpoint, status=True)
+        self.assertEqual(people["2"]["condition_flags"], 32)
+        land = self.second / "seed-1.land.csv"
+        fields = ("x", "y", "elevation", "moisture", "biome", "surface", "water_body_id")
+        self.write(land, fields, [(0, 0, 90, 90, 0, 0, 0), (1, 0, 80, 90, 0, 3, 1)])
+        self.assertEqual(terrain_cells(land, checkpoint)[1]["surface"], "ocean")
+        self.write(land, fields, [(0, 0, 90, 90, 0, 0, 0)])
+        with self.assertRaisesRegex(ValueError, "Incomplete terrain"):
+            terrain_cells(land, checkpoint)
+
     def test_full_receipt_gate_rejects_missing_or_modified_producers(self):
         from observatory_segment_prefix import committed_prefix, UNIFIED_FULL_REQUIRED
 

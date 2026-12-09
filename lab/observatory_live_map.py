@@ -4,6 +4,7 @@ Only final recorded living Pixels and structures are included. The current
 map is not a full historical audit and does not infer terrain or conditions.
 """
 import argparse
+import csv
 import json
 import logging
 from pathlib import Path
@@ -23,12 +24,46 @@ SITE_FIELDS = ("tick", "building_local_id", "building_kind", "site_slot",
                "condition_percent", "occupied_beds", "bed_capacity")
 
 
-def current_pixels(path, checkpoint):
+STATUS_FIELDS = ("observer_status", "observer_rgb565", "observer_condition_flags")
+STATUS_LABELS = {"Healthy", "Hungry", "Dehydrated", "Sick", "Exhausted", "Recovering", "Critical"}
+SURFACES = ("land", "river", "lake", "ocean")
+
+
+def terrain_cells(path, checkpoint):
+    # Segment-origin immutable geometry only: do not present stocks as current.
+    width, height = checkpoint["map_width"], checkpoint["map_height"]
+    cells = []
+    with path.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream, strict=True)
+        fields = ("x", "y", "elevation", "moisture", "biome", "surface", "water_body_id")
+        header = reader.fieldnames or []
+        if len(set(header)) != len(header) or not set(fields) <= set(header):
+            raise ValueError("Invalid terrain header")
+        for row in reader:
+            if None in row or any(v is None for v in row.values()):
+                raise ValueError("Incomplete terrain row")
+            x, y = uint(row["x"], "x"), uint(row["y"], "y")
+            surface = uint(row["surface"], "surface", len(SURFACES)-1)
+            body = uint(row["water_body_id"], "water body", 65535)
+            if (len(cells) >= width * height or x != len(cells) % width
+                    or y != len(cells) // width or bool(surface) != bool(body)):
+                raise ValueError("Invalid terrain geometry or water body")
+            cells.append({"x": x, "y": y,
+                          "elevation": uint(row["elevation"], "elevation", 255),
+                          "moisture": uint(row["moisture"], "moisture", 255),
+                          "biome": uint(row["biome"], "biome", 4),
+                          "surface": SURFACES[surface], "water_body_id": body})
+    if len(cells) != width * height:
+        raise ValueError("Incomplete terrain geometry")
+    return cells
+
+
+def current_pixels(path, checkpoint, status=False):
     tick = checkpoint["tick"]
     limit = checkpoint["living_mortals"] + 2
     width, height = checkpoint["map_width"], checkpoint["map_height"]
     result = {}
-    for row in rows(path, PIXEL_FIELDS):
+    for row in rows(path, PIXEL_FIELDS + (STATUS_FIELDS if status else ())):
         at = uint(row["tick"], "tick", MAX_U64)
         if at > tick:
             raise ValueError("Future Pixel sample")
@@ -47,6 +82,13 @@ def current_pixels(path, checkpoint):
         result[ident] = {"pixel_id": ident, "name": row["name_v1"],
                          "x": x, "y": y, "health": health,
                          "founder": ident in ("1", "2")}
+        if status:
+            label = row["observer_status"]
+            color = uint(row["observer_rgb565"], "RGB565", 65535)
+            flags = uint(row["observer_condition_flags"], "condition flags", 63)
+            if label not in STATUS_LABELS or (label == "Healthy") != (flags == 0):
+                raise ValueError("Invalid exported Pixel status")
+            result[ident].update(status=label, rgb565=color, condition_flags=flags)
     if len(result) != limit or not {"1", "2"} <= result.keys():
         raise ValueError("Current Pixel map and checkpoint census disagree")
     return result
@@ -107,18 +149,29 @@ def current_sites(path, counts, checkpoint, people):
 def live_map(root):
     checkpoint = committed_checkpoint(root)
     tick = checkpoint["tick"]
-    info, segments = committed_prefix(root, tick,
-        ("pixels", "building-samples", "building-counts"), terminal_only=True)
+    from audit_personality_prefix import meta
+    marker = meta(root / "run.meta").get("observer_map_evidence_version")
+    if marker not in (None, "1"):
+        raise ValueError("Unsupported observer map evidence")
+    selected = ("pixels", "building-samples", "building-counts")
+    if marker:
+        selected += ("land",)
+    info, segments = committed_prefix(root, tick, selected, terminal_only=True)
+    if info.get("observer_map_evidence_version") != marker:
+        raise ValueError("Map evidence policy changed")
     if any(info[k] != checkpoint[k] for k in
            ("accepted_seed", "requested_seed", "profile_identity", "source_revision")):
         raise ValueError("Map source identity mismatch")
     prefix = segments[-1][2] / f"seed-{info['requested_seed']}"
-    people = current_pixels(Path(str(prefix) + ".pixels.csv"), checkpoint)
+    people = current_pixels(Path(str(prefix) + ".pixels.csv"), checkpoint, status=bool(marker))
     sites = current_sites(Path(str(prefix) + ".building-samples.csv"),
                           Path(str(prefix) + ".building-counts.csv"), checkpoint, people)
     return {"checkpoint": checkpoint, "scope": "recorded_current_experimental_map",
             "pixels": [people[key] for key in sorted(people, key=int)],
-            "buildings": sites, "terrain": None, "status_colors": None}
+            "buildings": sites,
+            "terrain": terrain_cells(Path(str(prefix) + ".land.csv"), checkpoint) if marker else None,
+            "terrain_scope": "segment_origin_immutable_geometry" if marker else None,
+            "status_colors": "elecrow_rgb565_authoritative_projection" if marker else None}
 
 
 def main():
