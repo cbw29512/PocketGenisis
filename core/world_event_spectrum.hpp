@@ -131,7 +131,7 @@ inline Proposal schedule(std::uint64_t seed,std::uint64_t year) noexcept {
     unsigned severity_roll=0;
     if(severity_required(face,conditional)){
         // Only activation ten gets an independent catastrophic severity D10.
-        // Preserve the domain assigned in the unpublished staging policy.
+        // Retain the published independent severity domain across revisions.
         Rng root{seed^UINT64_C(0x455854494e435431)};
         Rng draw{root.next()^year};
         severity_roll=event_magnitude::roll(draw,true);

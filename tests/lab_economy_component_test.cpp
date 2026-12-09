@@ -451,7 +451,7 @@ static void check_spectrum_stock_impact(){
     event_spectrum::Proposal p{};
     for(std::uint64_t seed=1;seed<2000000;++seed){
         p=event_spectrum::schedule(seed,1);
-        if(spectrum_impact::admitted(p)&&p.severity==event_spectrum::Severity::threat){w->seed=seed;break;}
+        if(p.face==1&&spectrum_impact::admitted(p)&&p.severity==event_spectrum::Severity::threat){w->seed=seed;break;}
     }
     check(w->seed&&spectrum_impact::admitted(p),"seeded asteroid threat fixture");
     w->tick=p.tick;
@@ -801,6 +801,7 @@ static void check_catastrophic_rate_owners(){
               "do not silently invent other catastrophic mechanisms");
 }
 static void check_asteroid_environment(){
+    for(unsigned face:{1u,8u}){
     auto w=std::make_unique<World>();auto wild=std::make_unique<wildlife::Wildlife>();
     auto event=std::make_unique<exceptional::Event>();
     auto state=std::make_unique<exceptional::State>();
@@ -809,9 +810,10 @@ static void check_asteroid_environment(){
     event_spectrum::Proposal p{};
     for(std::uint64_t seed=1;seed<2000000;++seed){
         p=event_spectrum::schedule(seed,1);
-        if(spectrum_disaster::admitted(p)){w->seed=seed;break;}
+        if(p.face==face&&spectrum_impact::admitted(p)&&p.severity==event_spectrum::Severity::world_shattering){w->seed=seed;break;}
     }
     check(w->seed!=0,"actual global environmental proposal");
+    check(spectrum_disaster::admitted(p)==(face==1),"geological event does not borrow asteroid mortality");
     w->tick=p.tick;
     founder_policy::Sanctuary eden{0,0,1,1};
     auto& hut=sites.sites[construction::hut];
@@ -830,6 +832,7 @@ static void check_asteroid_environment(){
           "environmental stock and shelter service conserved");
     check(!spectrum_environment::apply(*w,sites,conditions,*wild,*event,batch),
           "same environmental transaction cannot repeat");
+    }
 }
 static void check_off_pulse_exposure(){
     auto w=std::make_unique<World>();
