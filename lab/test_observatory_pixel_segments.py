@@ -127,6 +127,40 @@ class SegmentedPixelTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
                     query(self.root, 200, 3, table)
 
+    def test_polity_council_and_treatment_links_require_complete_evidence(self):
+        fixtures = (
+            ("polity-membership", "polity_membership_version", ("pixel_id",)),
+            ("food-council", "food_council_version",
+             ("chair_id", "last_worker_id", "last_work_chair_id")),
+            ("water-treatment", "water_treatment_version", ("recipient_id", "provider_id")),
+        )
+        for table, policy, roles in fixtures:
+            with self.subTest(table=table):
+                self.hazard_profile(policy, "1")
+                fields = ("tick", *roles)
+                records = [(80 + i, *(3 if j == i else 4 for j in range(len(roles))))
+                           for i in range(len(roles))]
+                self.write(self.first / f"seed-1.{table}.csv", fields, records)
+                with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+                    query(self.root, 200, 3, table)
+                self.write(self.second / f"seed-1.{table}.csv", fields, [])
+                result = query(self.root, 200, 3, table)
+                self.assertEqual(result["coverage"], "recorded")
+                self.assertEqual([r["matched_as"] for r in result["records"]],
+                                 [[role] for role in roles])
+                self.assertEqual(result["matched_rows"], len(roles))
+
+    def test_unified_required_work_and_disease_tables_cannot_disappear(self):
+        self.hazard_profile("food_stock_evidence_version", "2")
+        for table in ("career-positions", "farm-work", "livestock-work", "food-work",
+                      "technology-tool-work", "buildings", "building-samples",
+                      "disease", "disease-rolls", "animal-harvests", "material-work",
+                      "material-handoffs", "material-tools", "manure-work", "manure-drops",
+                      "cordage-work", "clothing-work"):
+            with self.subTest(table=table):
+                with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+                    query(self.root, 200, 3, table)
+
     def test_invalid_history(self):
         with self.assertRaises(LookupError):
             query(self.root, 200, 99)
