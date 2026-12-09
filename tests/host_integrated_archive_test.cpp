@@ -1,5 +1,7 @@
 #include "../storage/host_integrated_archive.hpp"
 #include <iostream>
+#include <sstream>
+#include "../tools/observer_checkpoint_history.hpp"
 
 using namespace genesis;
 namespace ia=storage::integrated_archive;
@@ -69,6 +71,18 @@ int main(){
         check(retired.data.simulation->state().world.archive_count==0,"resident memory released");
         check(retired.data.simulation->state().world.tick==w.tick,"retirement does not advance time");
         check(retired.history->find(3)&&retired.history->find(66),"retired identities preserved");
+        // Actual archived parent records survive retirement and are projected
+        // from the disk index, not from the now-empty resident death array.
+        std::ostringstream after_projection;
+        observer::checkpoint_history::write(after_projection,retired.data.simulation->state(),
+            id,2,storage::integrated_checkpoint::rules,*retired.history,retirement.dir);
+        check(after_projection.str().find("\"pixel_id\":\"3\"")!=std::string::npos&&
+              after_projection.str().find("\"pixel_id\":\"66\"")!=std::string::npos&&
+              after_projection.str().find("\"external_deaths\":\"64\"")!=std::string::npos&&
+              after_projection.str().find("\"death_cause_code\":2")!=std::string::npos,
+              "project actual retired identities and causes");
+        check(ia::load_host(retirement.dir,id).committed==retired.committed,
+              "history projection never mutates committed state");
         auto continued=ia::cycle_host(retirement.dir,id,120,60);
         check(continued.data.generation==3&&continued.data.prefix==64&&
               continued.data.simulation->state().world.tick==w.tick+120,"continue after retirement");
