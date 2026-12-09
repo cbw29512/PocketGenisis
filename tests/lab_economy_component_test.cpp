@@ -1285,6 +1285,35 @@ static void check_independent_enclosures(){
     sites.sites[second].stage=construction::Stage::building;
     check(!livestock::valid_sites(*w,sites,*animals),"uncompleted pen cannot retain history");
 }
+static void check_equipment_custody(){
+    auto w=std::make_unique<World>();
+    auto b=std::make_unique<military::equipment::Book>();
+    namespace e=military::equipment;
+    w->tick=20*ticks_per_year;w->next_citizen_id=4;w->descendant_count=1;
+    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;c.birth_tick=0;
+    unsigned delivered=1; // Controlled external finished-asset fixture.
+    auto consume=[&]() noexcept {if(!delivered)return false;--delivered;return true;};
+    const auto tile=width+1;
+    check(e::receive(*b,*w,1,7,tile,e::Kind::basic,100,consume)&&!delivered&&
+          !e::receive(*b,*w,1,7,tile,e::Kind::basic,100,consume)&&b->count==1,
+          "one delivered asset; replay cannot create a second");
+    ++w->tick;
+    check(!e::issue(*b,*w,1,8,c)&&e::issue(*b,*w,1,7,c)&&
+          !e::issue(*b,*w,1,7,c)&&e::valid(*w,*b),"exclusive local custody");
+    auto state=std::make_unique<integrated::State>();state->military_equipment=*b;
+    storage::Writer bytes;c::fields(bytes,*state);
+    auto restored=std::make_unique<c::Snapshot>();
+    storage::Reader reader{bytes.bytes,0,bytes.bytes.size()};c::fields(reader,*restored);
+    check(reader.pos==reader.limit&&restored->military_equipment.assets[0].holder==3&&
+          restored->military_equipment.received==1,"nonempty inventory codec roundtrip");
+    ++w->tick;
+    check(e::wear(*b,*w,1,c,1)&&b->assets[0].condition==99&&!e::wear(*b,*w,1,c,1),
+          "one actual wear transaction per tick");
+    ++w->tick;w->archive_count=1;w->archive[0]={c,w->tick,DeathCause::dehydration};
+    w->descendant_count=0;
+    check(e::reconcile_deaths(*b,*w)&&b->assets[0].holder==0&&b->assets[0].tile==tile&&
+          b->assets[0].condition==99&&e::reconcile_deaths(*b,*w),"death drops actual item without duplication");
+}
 static void check_full_cargo_capacity(){
     auto book=std::make_unique<manure::cargo::Book>();
     for(unsigned i=0;i<manure::cargo::slots;++i)
@@ -1349,6 +1378,7 @@ int main(){
         check_disaster_personality();
         check_late_parenthood_archive();
         check_military_labor();
+        check_equipment_custody();
         check_unified_food_preservation();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";

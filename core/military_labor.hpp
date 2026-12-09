@@ -9,6 +9,7 @@
 #include "military_mandate.hpp"
 #include "multi_field.hpp"
 #include "building_responsibility.hpp"
+#include "military_equipment.hpp"
 
 namespace genesis::military::labor {
 // Reuse the actual late project claim; never create another paid clock.
@@ -68,6 +69,18 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
             []() noexcept{return true;})||
        !valid_military_service(staged,w.tick))return {};
     return {term,staged.military_service,permission,applicant.id,w.tick};
+}
+// Actual local issue consumes the shared late action. It does not yet
+// admit service: consent and the durable producer receipt remain required.
+inline bool issue_candidate_equipment(World& w,const discovery::State& knowledge,
+        const construction::State& sites,const multi_field::State& farms,
+        const housing::State& homes,const infrastructure::Responsibilities& shelters,
+        equipment::Book& stock,const Citizen& chair,Citizen& applicant,
+        std::uint64_t organization,std::uint64_t asset,const founder_policy::Sanctuary* sanctuary) noexcept {
+    const auto candidate=prepare_enlistment(w,knowledge,sites,farms,homes,shelters,
+        chair,applicant,organization,sanctuary);
+    if(!candidate.pixel||!equipment::issue(stock,w,asset,organization,applicant))return false;
+    project_labor::used(w,applicant.id);return true;
 }
 inline bool eligible(const World& w,const Citizen& c,
         const founder_policy::Sanctuary* sanctuary) noexcept {
