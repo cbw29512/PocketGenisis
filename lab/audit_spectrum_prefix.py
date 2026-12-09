@@ -32,21 +32,23 @@ def bounded(seed, domain, year, limit):
     return value % limit
 
 
-def proposal(seed, year, ticks):
+def proposal(seed, year, ticks, policy="2"):
     face = bounded(seed, 0x574f524c44443130, year, 1000) + 1
     tick = (year - 1) * ticks + bounded(seed, 0x574f524c44444154, year, ticks) + 1
-    conditional = (bounded(seed, 0x535045435452554d, year, 1000) + 1
-                   if face <= 10 or face == 1000 else 0)
+    d10 = policy == "4"
+    special = (face <= 100 or face >= 901) if d10 else (face <= 10 or face == 1000)
+    conditional = (bounded(seed, 0x535045435452554d, year, 10 if d10 else 1000) + 1
+                   if special else 0)
     if face <= 10:
         band, family = "catastrophic", face
-        severity = 3 if conditional <= 10 else 2 if conditional <= 100 else 1
+        severity = conditional if d10 else 3 if conditional <= 10 else 2 if conditional <= 100 else 1
     elif face == 1000:
-        band, family, severity = "extraordinary", 16 if conditional <= 10 else 15, 0
+        band, family, severity = "extraordinary", 16 if (conditional == 10 if d10 else conditional <= 10) else 15, conditional if d10 else 0
     else:
         band, family = (("adverse", 11) if face <= 100 else
                         ("neutral", 12) if face <= 900 else
                         ("favorable", 13) if face <= 989 else ("extraordinary", 14))
-        severity = 0
+        severity = conditional if d10 else 0
     return dict(year=year, tick=tick, face=face, conditional_face=conditional,
                 severity=severity, family=family, band=band)
 
@@ -65,7 +67,7 @@ CATASTROPHIC_RATES = {
 def verify_catastrophic_catalog(definition, face, policy):
     if face > 10:
         return
-    changes = CATASTROPHIC_RATES.get(face, {}) if policy == "3" else {}
+    changes = CATASTROPHIC_RATES.get(face, {}) if policy in ("3", "4") else {}
     if (definition["proposal_status"] != ("mapped_candidate" if changes else "reserved")
             or definition["candidate_duration_years"] != ("1" if changes else "0")
             or any(definition[k] != str(changes.get(k, 100)) for k in RATE_FIELDS)):
@@ -79,17 +81,22 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
             raise ValueError(f"spectrum draw mismatch: {key}")
     verify_catastrophic_catalog(definition, expected["face"], policy)
     status = STATUSES[definition["proposal_status"]]
-    if physical and expected["family"] == 1 and (expected["severity"] == 1 or
+    d10 = policy == "4"
+    if physical and expected["family"] == 1 and (d10 or expected["severity"] == 1 or
                                                    expanded and expected["severity"] == 2):
         status = "mapped_stock"
-    if disaster and expected["family"] == 1 and expected["severity"] == 3:
+    if disaster and expected["family"] == 1 and expected["severity"] == (10 if d10 else 3):
         status = "mapped_disaster"
     duration = int(definition["candidate_duration_years"])
+    def rate(k):
+        base = int(definition[k])
+        # Catalog midpoint deviations are exact multiples of five.
+        return str(100+(base-100)*expected["severity"]//5) if d10 and expected["conditional_face"] else str(base)
     if (definition["band"] != expected["band"] or row["title"] != definition["title"]
             or row["status"] != status or row["effect_policy_version"] != policy
             or row["duration_years"] != str(duration)
             or int(row["expires_tick"]) != (expected["tick"] + ticks * duration if duration else 0)
-            or any(row[k] != definition[k] for k in RATE_FIELDS)):
+            or any(row[k] != rate(k) for k in RATE_FIELDS)):
         raise ValueError("event does not match versioned catalog")
     if status in ("neutral", "reserved_no_effect", "mapped_stock", "mapped_disaster"):
         if duration or any(int(row[k]) != 100 for k in RATE_FIELDS):
@@ -99,11 +106,24 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
     return status
 
 
-def footprint_tiles(center, width, height, severity):
+def impact_scope(severity, d10=False):
+    if not d10:
+        return severity
+    if not 1 <= severity <= 10:
+        raise ValueError("Invalid D10 impact severity")
+    return 3 if severity == 10 else 2 if severity >= 5 else 1
+
+
+def impact_percent(severity, d10=False):
+    return severity*5 if d10 else 50
+
+
+def footprint_tiles(center, width, height, severity, d10=False):
     """Independent canonical footprint, using the existing 10-tile regions."""
     if width <= 0 or height <= 0 or not 0 <= center < width*height:
         raise ValueError("Invalid impact geometry")
     cx, cy = center % width, center // width
+    severity = impact_scope(severity, d10)
     if severity == 3:
         return range(width*height)
     if severity == 2:
@@ -117,9 +137,10 @@ def footprint_tiles(center, width, height, severity):
             if abs(x-cx)+abs(y-cy) <= 2]
 
 
-def verify_tiles(rows, center, width, height, eden, food, wood, severity=1):
+def verify_tiles(rows, center, width, height, eden, food, wood, severity=1, d10=False):
     """Exact footprint, protected Eden, and actual half-stock debits."""
-    expected = footprint_tiles(center, width, height, severity)
+    expected = footprint_tiles(center, width, height, severity, d10)
+    percent = impact_percent(severity, d10)
     if len(rows) != len(expected) or any(int(r["tile"]) != tile for r, tile in zip(rows, expected)):
         raise ValueError("Incomplete or duplicate impact footprint")
     totals = [0, 0]
@@ -129,7 +150,7 @@ def verify_tiles(rows, center, width, height, eden, food, wood, severity=1):
             raise ValueError("Impact sanctuary protection mismatch")
         for i, stock in enumerate(("food", "wood")):
             before, after = int(row[stock+"_before"]), int(row[stock+"_after"])
-            if not 0 <= after <= before <= 65535 or after != before-(0 if protected else before//2):
+            if not 0 <= after <= before <= 65535 or after != before-(0 if protected else before*percent//100):
                 raise ValueError("Invalid impact tile stock debit")
             totals[i] += before-after
     if totals != [food, wood]:
@@ -160,20 +181,22 @@ def run(root, through):
     info = meta(root / "run.meta")
     ticks, seed = int(info["ticks_per_year"]), int(info["accepted_seed"])
     impact_version = info.get("spectrum_impact_version")
-    if impact_version not in (None, "1", "2", "3", "4", "5", "6"):
+    if impact_version not in (None, "1", "2", "3", "4", "5", "6", "7"):
         raise ValueError("Unsupported physical impact policy")
-    physical = impact_version in ("1", "2", "3", "4", "5", "6")
-    tile_evidence = impact_version in ("2", "3", "4", "5", "6")
-    disaster = impact_version in ("3", "4", "5", "6")
-    cohort_evidence = impact_version in ("4", "5", "6")
-    expanded = impact_version in ("5", "6")
-    environment = impact_version == "6"
+    physical = impact_version in ("1", "2", "3", "4", "5", "6", "7")
+    tile_evidence = impact_version in ("2", "3", "4", "5", "6", "7")
+    disaster = impact_version in ("3", "4", "5", "6", "7")
+    cohort_evidence = impact_version in ("4", "5", "6", "7")
+    expanded = impact_version in ("5", "6", "7")
+    environment = impact_version in ("6", "7")
     # Existing unified v6 history with v2 rates remains readable. Bind the
     # selected catalog revision to every chronological row below.
     policy = None
     declared_policy = info.get("spectrum_rate_policy_version", "2")
-    if declared_policy not in ("2", "3") or declared_policy == "3" and not environment:
+    if (declared_policy not in ("2", "3", "4") or declared_policy == "3" and not environment
+            or (declared_policy == "4") != (impact_version == "7")):
         raise ValueError("Unsupported declared spectrum rate policy")
+    d10 = declared_policy == "4"
     huts = {}
     shelter_damage = 0
     disaster_rows = disaster_deaths = 0
@@ -219,7 +242,7 @@ def run(root, through):
         with (path / f"seed-{info['requested_seed']}.world-events.csv").open(
                 newline="", encoding="utf-8") as stream:
             for row in csv.DictReader(stream):
-                expected = proposal(seed, year, ticks)
+                expected = proposal(seed, year, ticks, policy)
                 if not start < expected["tick"] <= end:
                     raise ValueError("spectrum event outside committed segment")
                 status = verify_event(row, expected, catalog[expected["face"]], ticks, physical, disaster, expanded, policy)
@@ -249,7 +272,7 @@ def run(root, through):
                             raise ValueError("Unexpected impact tile debit")
                         batch = receipts.setdefault(at, [])
                         tile, severity = expected_impacts[at]
-                        limit = (width*height if severity == 3 else 100 if severity == 2 else 13)
+                        limit = len(footprint_tiles(tile, width, height, severity, d10))
                         if len(batch) >= limit:
                             raise ValueError("Oversized impact footprint")
                         batch.append(row)
@@ -258,7 +281,7 @@ def run(root, through):
             if environment:
                 from audit_spectrum_environment import segment as audit_environment
                 forage, damage = audit_environment(path, f"seed-{info['requested_seed']}",
-                    start, end, expected_impacts, receipts, eden, width, height, huts)
+                    start, end, expected_impacts, receipts, eden, width, height, huts, d10)
                 stock_loss["forage_lost"] += forage
                 shelter_damage += damage
             # Exactly one physical transaction per admitted event, including
@@ -277,12 +300,12 @@ def run(root, through):
                         raise ValueError("Unscheduled physical impact or legacy reward")
                     for field in ("food_lost", "wood_lost"):
                         n = int(row[field])
-                        if not 0 <= n <= len(footprint_tiles(tile, width, height, severity))*32767:
+                        if not 0 <= n <= len(footprint_tiles(tile, width, height, severity, d10))*(65535*impact_percent(severity, d10)//100):
                             raise ValueError("Impact loss outside bounded footprint")
                         stock_loss[field] += n
                     if tile_evidence:
                         verify_tiles(receipts.pop(at, []), tile, width, height, eden,
-                                     int(row["food_lost"]), int(row["wood_lost"]), severity)
+                                     int(row["food_lost"]), int(row["wood_lost"]), severity, d10)
                     impacts += 1
             if receipts:
                 raise ValueError("Unmatched impact tile receipts")

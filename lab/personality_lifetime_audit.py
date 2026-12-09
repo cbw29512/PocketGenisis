@@ -67,7 +67,7 @@ def merge_ticks(people, events):
 
 
 class Audit:
-    def __init__(self, seed, genesis=False, disaster=False):
+    def __init__(self, seed, genesis=False, disaster=False, spectrum_policy="2"):
         self.seed = seed
         self.live = {}
         self.next_id = 3
@@ -76,6 +76,7 @@ class Audit:
         self.end = 0
         self.genesis = genesis
         self.disaster = disaster
+        self.spectrum_policy = spectrum_policy
         self.generations = 0
 
     def check_person(self, row, person):
@@ -109,8 +110,8 @@ class Audit:
         if disaster_rows:
             from audit_spectrum_prefix import proposal
             year = (tick - 1) // 43200 + 1
-            p = proposal(self.seed, year, 43200)
-            require(p["tick"] == tick and p["family"] == 1 and p["severity"] == 3,
+            p = proposal(self.seed, year, 43200, self.spectrum_policy)
+            require(p["tick"] == tick and p["family"] == 1 and p["severity"] == (10 if self.spectrum_policy == "4" else 3),
                     "unscheduled disaster personality exposure")
             previous = 2
             for row in disaster_rows:

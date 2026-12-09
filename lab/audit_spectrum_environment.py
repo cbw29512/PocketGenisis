@@ -1,22 +1,22 @@
 """Independent environmental impact audit over actual stock and building receipts."""
 import csv
-from audit_spectrum_prefix import footprint_tiles
+from audit_spectrum_prefix import footprint_tiles, impact_percent
 
 FIELDS = ["tick", "building_id", "slot", "tile", "before", "after",
           "wear_before", "wear_after"]
 
 
-def verify_forage(rows, eden):
+def verify_forage(rows, eden, percent=50):
     lost = 0
     for row in rows:
         tile, before, after = (int(row[k]) for k in ("tile", "forage_before", "forage_after"))
-        if not 0 <= before <= 100 or after != before - (0 if tile == eden else before//2):
+        if not 0 <= before <= 100 or after != before - (0 if tile == eden else before*percent//100):
             raise ValueError("Invalid impact forage debit")
         lost += before-after
     return lost
 
 
-def verify_shelters(rows, expected, tick):
+def verify_shelters(rows, expected, tick, percent=50):
     actual = [(int(r["slot"]), int(r["building_id"]), int(r["tile"])) for r in rows]
     if actual != expected:
         raise ValueError("Missing, duplicate or foreign impact shelter")
@@ -24,14 +24,14 @@ def verify_shelters(rows, expected, tick):
     for row in rows:
         before, after, wear, new = (int(row[k]) for k in ("before", "after", "wear_before", "wear_after"))
         if (int(row["tick"]) != tick or not 0 <= before <= 100 or
-                after != before-before//2 or not 0 <= wear <= new < 1 << 64 or
+                after != before-before*percent//100 or not 0 <= wear <= new < 1 << 64 or
                 new-wear != before-after):
             raise ValueError("Invalid impact shelter condition debit")
         damage += before-after
     return damage
 
 
-def segment(path, prefix, start, end, impacts, stock_rows, eden, width, height, huts):
+def segment(path, prefix, start, end, impacts, stock_rows, eden, width, height, huts, d10=False):
     # Completed building IDs are immutable in this profile. Stream actual
     # completion events in phase order; never infer shelters from map tiles.
     rows = {}
@@ -59,11 +59,12 @@ def segment(path, prefix, start, end, impacts, stock_rows, eden, width, height, 
                 event = next(events, None)
         for tick, (center, severity) in sorted(impacts.items()):
             advance(tick)
-            footprint = set(footprint_tiles(center, width, height, severity))
+            footprint = set(footprint_tiles(center, width, height, severity, d10))
             expected = sorted((slot, ident, tile) for slot, (ident, tile) in huts.items()
                               if tile in footprint and tile != eden)
-            damage += verify_shelters(rows.pop(tick, []), expected, tick)
-            forage += verify_forage(stock_rows.get(tick, []), eden)
+            percent = impact_percent(severity, d10)
+            damage += verify_shelters(rows.pop(tick, []), expected, tick, percent)
+            forage += verify_forage(stock_rows.get(tick, []), eden, percent)
         advance(end)
         if event is not None or rows:
             raise ValueError("Unmatched environmental evidence")
