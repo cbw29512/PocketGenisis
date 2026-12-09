@@ -460,7 +460,11 @@ public:
     }
     void step(const integrated::Simulation& sim){
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
-        personality_events_.reconcile(sim.state().world,next_id_);
+        personality_events_.reconcile(sim.state().world,next_id_
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ,&sim.observation().disaster
+#endif
+            );
 #endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.drain();

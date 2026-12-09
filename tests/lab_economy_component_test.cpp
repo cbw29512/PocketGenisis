@@ -295,13 +295,40 @@ static void check_world_shattering_disaster(){
     check(spectrum_disaster::apply(*w,p,eden,*batch)&&batch->size==3&&
           batch->rows[0].protected_target&&batch->rows[0].roll==1000&&
           w->archive_count==expected&&w->descendant_count==3-expected&&
-          w->descendants[0].id==3&&w->descendants[0].health==80,
+          w->descendants[0].id==3&&w->descendants[0].health==80&&
+          !batch->rows[0].experience.valid&&!w->descendants[0].personality_sequence,
           "actual disaster mortality and sanctuary protection");
     for(std::size_t i=0;i<w->archive_count;++i)
         check(w->archive[i].cause==DeathCause::disaster&&
               w->archive[i].death_tick==w->tick&&!w->archive[i].citizen.health,
               "shared attributed archive");
     check(!spectrum_disaster::apply(*w,p,eden,*batch),"duplicate batch rejected");
+}
+static void check_disaster_personality(){
+    auto w=std::make_unique<World>();
+    auto batch=std::make_unique<spectrum_disaster::Batch>();
+    event_spectrum::Proposal proposal{};
+    for(std::uint64_t seed=1;seed<2000000;++seed){
+        auto p=event_spectrum::schedule(seed,1);
+        if(spectrum_disaster::admitted(p)){w->seed=seed;proposal=p;break;}
+    }
+    check(w->seed!=0,"no admitted disaster fixture");
+    std::uint64_t survivor=3;
+    while(spectrum_disaster::draw(w->seed,1,survivor)<990)++survivor;
+    w->tick=proposal.tick;w->descendant_count=1;w->next_citizen_id=survivor+1;
+    auto& c=w->descendants[0];c.id=survivor;c.health=100;c.x=1;c.y=1;
+    c.personality.fill(50);c.birth_personality=c.personality;
+    const auto natal=c.birth_personality;
+    founder_policy::Sanctuary eden{0,0,1,1};
+    check(spectrum_disaster::apply(*w,proposal,eden,*batch)&&batch->size==1&&
+          batch->rows[0].experience.valid&&c.personality_sequence==1&&
+          c.personality_tick==w->tick&&c.birth_personality==natal&&
+          c.personality==batch->rows[0].experience.after&&
+          spectrum_disaster::prior_disaster(batch.get(),c,w->tick),
+          "actual direct survivor must receive one shared personality experience");
+    ++c.personality_sequence;
+    check(!spectrum_disaster::prior_disaster(batch.get(),c,w->tick),
+          "same disaster cannot authorize a duplicate later experience");
 }
 static void check_disaster_extinction_recovery(){
     // Use the real founding transaction and seeded asteroid schedule.
@@ -579,6 +606,7 @@ int main(){
         check_spectrum_stock_impact();
         check_world_shattering_disaster();
         check_disaster_extinction_recovery();
+        check_disaster_personality();
         check_military_labor();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";

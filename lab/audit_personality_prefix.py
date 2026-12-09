@@ -34,7 +34,10 @@ def run(root, through):
     if genesis and (info["genesis_policy_version"] not in ("7", "8") or
                     (info["genesis_cohort_size"], info["genesis_initial_age"]) != ("20", "18")):
         raise ValueError("unsupported Genesis policy")
-    audit = Audit(int(info["accepted_seed"]), genesis=genesis)
+    disaster = info.get("disaster_personality_version")
+    if disaster not in (None, "1") or (disaster and not genesis):
+        raise ValueError("unsupported disaster personality policy")
+    audit = Audit(int(info["accepted_seed"]), genesis=genesis, disaster=disaster == "1")
     segments = []
     for path in (root / "segments").glob("*.segment"):
         data = meta(path / "segment.meta")

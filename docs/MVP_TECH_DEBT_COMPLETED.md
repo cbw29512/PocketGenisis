@@ -193,3 +193,7 @@ Disaster archive reconciliation and independent cohort replay now share one popu
 ### D08 extinction recovery boundary and sanctuary admission
 
 The actual seeded global asteroid mortality transaction is connected in a controlled fixture to the existing founder creation transaction using a real admitted initial roster, with real death archives, monotonic replacement IDs, and repeat creation refusal while mortals live. The disaster runtime now refuses an invalid multi-tile sanctuary before any mutation, preserving the single-tile Eden contract. IMPLEMENTED / QUALIFICATION PENDING; fixture is a lifecycle-boundary integration, not a year-scale run or proof of statistical calibration. Survivor personality and remaining physical catastrophic families remain open.
+
+### D08 direct disaster survivor personality
+
+The unified candidate now connects actual unprotected survivors of the existing world-shattering asteroid transaction to the shared civilization-shattering D100 personality law. Significance is derived from the existing 990-face direct mortality exposure (99), a provisional fictional mapping, not an empirical psychological coefficient. Inherited traits are unchanged. A distinct source namespace and scoped prior-receipt check preserve same-tick parenthood and prevent duplicate admission. Existing personality evidence and independent replay cover the actual survival cohort. IMPLEMENTED / QUALIFICATION PENDING; remaining catastrophic families and global environmental effects remain active.

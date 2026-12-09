@@ -270,6 +270,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     if(!wounds)return false;
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const personality_development::parenthood::PriorScope prior_experience{
+        disaster_proposal?spectrum_disaster::prior_disaster:nullptr,disaster_batch};
     const auto after_mortality=[&](World& world) noexcept {
         if(!disaster_proposal)return true;
         if(!disaster_batch||!sanctuary)return false;
