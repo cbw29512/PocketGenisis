@@ -23,6 +23,9 @@ struct Event {
     std::uint64_t tick{};
     std::uint16_t tile{}, delivered{};
     std::uint64_t food_lost{},wood_lost{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    spectrum_impact::Evidence impact{};
+#endif
 };
 struct State {
     // Separate finite surface material: never overwrite an existing ore seam.
@@ -103,12 +106,12 @@ inline bool advance(World& world,State& state,Event& event
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     const auto proposal=event_spectrum::schedule(world.seed,year);
     if(spectrum_impact::admitted(proposal)){
-        impact_stock::Loss loss{};
+        impact_stock::Loss loss{};spectrum_impact::Evidence evidence{};
         if(state.events==UINT64_MAX||!spectrum_impact::apply(world,proposal,sanctuary,
-                state.food_lost,state.wood_lost,loss))return false;
+                state.food_lost,state.wood_lost,loss,evidence))return false;
         ++state.events;state.evaluated_year=year;
         event={Kind::spectrum_stock_impact,world.tick,
-               static_cast<std::uint16_t>(spectrum_impact::center(world.seed,year)),0,loss.food,loss.wood};
+               static_cast<std::uint16_t>(spectrum_impact::center(world.seed,year)),0,loss.food,loss.wood,evidence};
         return true;
     }
 #endif

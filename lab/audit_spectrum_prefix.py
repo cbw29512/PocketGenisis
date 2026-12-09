@@ -73,13 +73,58 @@ def verify_event(row, expected, definition, ticks, physical=False):
     return status
 
 
+def verify_tiles(rows, center, width, height, eden, food, wood):
+    """Exact clipped footprint, protected Eden, and actual half-stock debits."""
+    if width <= 0 or height <= 0 or not 0 <= center < width*height:
+        raise ValueError("Invalid impact geometry")
+    cx, cy = center % width, center // width
+    expected = [y*width+x for y in range(max(0, cy-2), min(height, cy+3))
+                for x in range(max(0, cx-2), min(width, cx+3))
+                if abs(x-cx)+abs(y-cy) <= 2]
+    if [int(r["tile"]) for r in rows] != expected:
+        raise ValueError("Incomplete or duplicate impact footprint")
+    totals = [0, 0]
+    for row, tile in zip(rows, expected):
+        protected = tile == eden
+        if row["protected"] != str(int(protected)):
+            raise ValueError("Impact sanctuary protection mismatch")
+        for i, stock in enumerate(("food", "wood")):
+            before, after = int(row[stock+"_before"]), int(row[stock+"_after"])
+            if not 0 <= after <= before <= 65535 or after != before-(0 if protected else before//2):
+                raise ValueError("Invalid impact tile stock debit")
+            totals[i] += before-after
+    if totals != [food, wood]:
+        raise ValueError("Impact aggregate differs from physical tile debits")
+
+
+def founder_tile(path, tick, width, height):
+    # Founder location is the existing single-tile sanctuary owner.
+    founders = {}
+    with path.open(newline="", encoding="utf-8") as stream:
+        for row in csv.DictReader(stream):
+            at = int(row["tick"])
+            if at > tick:
+                break
+            if at == tick and row["event"] == "sample" and row["pixel_id"] in ("1", "2"):
+                x, y = int(row["x"]), int(row["y"])
+                if not 0 <= x < width or not 0 <= y < height:
+                    raise ValueError("Invalid founder location")
+                founders[row["pixel_id"]] = y*width+x
+                if len(founders) == 2:
+                    break
+    if set(founders) != {"1", "2"} or founders["1"] != founders["2"]:
+        raise ValueError("Missing single-tile sanctuary boundary")
+    return founders["1"]
+
+
 def run(root, through):
     info = meta(root / "run.meta")
     ticks, seed = int(info["ticks_per_year"]), int(info["accepted_seed"])
     impact_version = info.get("spectrum_impact_version")
-    if impact_version not in (None, "1"):
+    if impact_version not in (None, "1", "2"):
         raise ValueError("Unsupported physical impact policy")
-    physical = impact_version == "1"
+    physical = impact_version in ("1", "2")
+    tile_evidence = impact_version == "2"
     width, height = int(info.get("map_width", "100")), int(info.get("map_height", "60"))
     impacts = 0
     stock_loss = Counter()
@@ -127,6 +172,24 @@ def run(root, through):
                 bands[expected["band"]] += 1
                 year += 1
         if physical:
+            receipts = {}
+            if tile_evidence:
+                with (path / f"seed-{info['requested_seed']}.impact-stock.csv").open(
+                        newline="", encoding="utf-8") as stream:
+                    reader = csv.DictReader(stream)
+                    if reader.fieldnames != ["tick", "tile", "protected", "food_before",
+                                             "food_after", "wood_before", "wood_after"]:
+                        raise ValueError("Missing impact stock evidence schema")
+                    for row in reader:
+                        at = int(row["tick"])
+                        if at not in expected_impacts:
+                            raise ValueError("Unexpected impact tile debit")
+                        batch = receipts.setdefault(at, [])
+                        if len(batch) >= 13:
+                            raise ValueError("Oversized impact footprint")
+                        batch.append(row)
+                eden = (founder_tile(path / f"seed-{info['requested_seed']}.pixels.csv",
+                                     start, width, height) if expected_impacts else None)
             # Exactly one physical transaction per admitted event, including
             # zero-stock footprints. Face 1000 may not produce legacy iron.
             with (path / f"seed-{info['requested_seed']}.falls.csv").open(
@@ -143,7 +206,12 @@ def run(root, through):
                         if not 0 <= n <= 13*32767:
                             raise ValueError("Impact loss outside bounded footprint")
                         stock_loss[field] += n
+                    if tile_evidence:
+                        verify_tiles(receipts.pop(at, []), tile, width, height, eden,
+                                     int(row["food_lost"]), int(row["wood_lost"]))
                     impacts += 1
+            if receipts:
+                raise ValueError("Unmatched impact tile receipts")
             if expected_impacts:
                 raise ValueError("Missing admitted physical impact")
         previous = end
@@ -151,7 +219,8 @@ def run(root, through):
         raise ValueError("missing or duplicate annual events")
     return {"checkpoint_tick": through, "events": year - 1,
             "statuses": dict(statuses), "bands": dict(bands),
-            "scope": ("seeded_chronology_and_bounded_stock_receipts" if physical
+            "scope": ("seeded_chronology_and_exact_tile_debits" if tile_evidence else
+                      "seeded_chronology_and_bounded_stock_receipts" if physical
                       else "seeded_chronology_and_catalog_semantics_not_physical_effects"),
             **({"physical_impacts": impacts, "stock_losses": dict(stock_loss)} if physical else {})}
 

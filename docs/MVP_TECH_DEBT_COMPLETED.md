@@ -138,6 +138,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D05.c-potable-and-workplace | D05/D03/D07 | Shared potable source access for ordinary drinking and carried collection; rejects raw surface-water rations, and excludes active service from civilian workplace qualification. Controlled negative fixture. No equipment or enlistment activation | This revision; qualification pending |
 
+| D08.b-impact-tile-reconciliation | D08/D10 | Bounded actual per-tile debit evidence from shared impact transaction, includes unchanged sanctuary, independent exact geometry/rounding/totals checks and required segment file. Negative corruption fixtures; no new severity or mortality coefficient | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

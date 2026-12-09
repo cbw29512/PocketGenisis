@@ -124,6 +124,9 @@ class Evidence {
     hall::Record* lifetime_completed_{};
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     std::ofstream falls_;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::ofstream impact_stock_;
+#endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     std::ofstream world_events_;
 #endif
@@ -310,6 +313,11 @@ public:
         falls_.open(prefix+".falls.csv");
         falls_.exceptions(std::ios::badbit|std::ios::failbit);
         falls_<<"tick,kind,x,y,meteoritic_iron_delivered,food_lost,wood_lost\n";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        impact_stock_.open(prefix+".impact-stock.csv");
+        impact_stock_.exceptions(std::ios::badbit|std::ios::failbit);
+        impact_stock_<<"tick,tile,protected,food_before,food_after,wood_before,wood_after\n";
+#endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
         world_events_.open(prefix+".world-events.csv");
         world_events_.exceptions(std::ios::badbit|std::ios::failbit);
@@ -525,6 +533,15 @@ public:
             falls_<<fall.tick<<','<<unsigned(fall.kind)<<','<<fall.tile%width<<','<<fall.tile/width
                   <<','<<fall.delivered<<','<<fall.food_lost<<','<<fall.wood_lost<<'\n';
             falls_.flush();
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            for(unsigned i=0;i<fall.impact.size;++i){
+                const auto& row=fall.impact.rows[i];
+                impact_stock_<<fall.tick<<','<<row.tile<<','<<unsigned(row.protected_tile)
+                    <<','<<row.food_before<<','<<row.food_after
+                    <<','<<row.wood_before<<','<<row.wood_after<<'\n';
+            }
+            impact_stock_.flush();
+#endif
         }
 #endif
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE

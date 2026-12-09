@@ -294,6 +294,16 @@ static void check_spectrum_stock_impact(){
           w->tiles[tile].food==100&&w->tiles[tile].wood==80&&
           exceptional::valid_for_seed(*state,w->seed,w->tick),
           "actual impact conserves stock and excludes Eden");
+    std::uint64_t receipt_food=0,receipt_wood=0;unsigned protected_rows=0;
+    for(unsigned i=0;i<e.impact.size;++i){
+        const auto& row=e.impact.rows[i];
+        check(row.food_after==w->tiles[row.tile].food&&row.wood_after==w->tiles[row.tile].wood&&
+              row.protected_tile==(row.tile==tile),"actual footprint receipt");
+        receipt_food+=row.food_before-row.food_after;receipt_wood+=row.wood_before-row.wood_after;
+        protected_rows+=row.protected_tile;
+    }
+    check(e.impact.size==eligible+1&&protected_rows==1&&receipt_food==e.food_lost&&
+          receipt_wood==e.wood_lost,"tile receipts reconcile actual aggregate");
     const auto food=state->food_lost;
     check(exceptional::advance(*w,*state,e,&sanctuary)&&e.kind==exceptional::Kind::none&&
           state->events==1&&state->food_lost==food,"impact executes once");

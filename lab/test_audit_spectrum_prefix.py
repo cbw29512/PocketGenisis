@@ -2,12 +2,32 @@
 import logging
 import unittest
 
-from audit_spectrum_prefix import RATE_FIELDS, proposal, verify_event
+from audit_spectrum_prefix import RATE_FIELDS, proposal, verify_event, verify_tiles
 
 LOG = logging.getLogger(__name__)
 
 
 class SpectrumAuditTest(unittest.TestCase):
+    def test_clipped_footprint_and_eden_conservation(self):
+        # Corner: six in-bounds tiles. Odd stocks exercise rounding.
+        tiles = [0, 1, 2, 5, 6, 10]
+        rows = [dict(tile=str(tile), protected=str(int(tile == 0)),
+                     food_before="9", food_after="9" if tile == 0 else "5",
+                     wood_before="7", wood_after="7" if tile == 0 else "4")
+                for tile in tiles]
+        verify_tiles(rows, 0, 5, 5, 0, 20, 15)
+        with self.assertRaisesRegex(ValueError, "footprint"):
+            verify_tiles(rows[:-1], 0, 5, 5, 0, 20, 15)
+        with self.assertRaisesRegex(ValueError, "aggregate"):
+            verify_tiles(rows, 0, 5, 5, 0, 21, 15)
+        corrupted = [dict(row) for row in rows]
+        corrupted[0]["food_after"] = "5"
+        with self.assertRaisesRegex(ValueError, "debit"):
+            verify_tiles(corrupted, 0, 5, 5, 0, 20, 15)
+        corrupted[0]["protected"] = "0"
+        with self.assertRaisesRegex(ValueError, "sanctuary"):
+            verify_tiles(corrupted, 0, 5, 5, 0, 20, 15)
+
     def test_year_schedule_and_faces(self):
         for seed in (1, 2, 3, 42):
             for year in (1, 2, 100, 10000):
