@@ -82,6 +82,15 @@ class DemographicPrefixTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Unsupported hazard policy version'):
                     run(self.root, 2000)
 
+    def test_active_and_physical_only_hazard_registry(self):
+        from observatory_evidence import active_hazard_causes
+        versions = dict(predator_runtime_version="2", work_accident_version="4",
+                        conflict_runtime_version="5", spectrum_impact_version="8")
+        self.assertEqual(active_hazard_causes(versions),
+                         {7:"wildlife", 8:"accident", 9:"violence", 11:"disaster"})
+        self.assertEqual(active_hazard_causes(dict(spectrum_impact_version="2")), {})
+        self.assertEqual(active_hazard_causes({}), {})
+
     def test_missing_and_duplicate(self):
         self.people.append((2000, "death", 4, 10, 2, 0, 0))
         self.write_people()
