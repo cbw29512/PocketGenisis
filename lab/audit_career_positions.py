@@ -13,7 +13,7 @@ RELEASES = {"death", "ruin", "qualification_lost", "absence", "worker_missing", 
 
 
 def audit(root, through):
-    info, segments = committed_prefix(root, through)
+    info, segments = committed_prefix(root, through, ("career-positions", "building-samples"))
     prefix = f"seed-{info['requested_seed']}"
     # building ID -> (manager, since, assignments, vacancies)
     state = {}
@@ -36,6 +36,7 @@ def audit(root, through):
     if version in ("2", "3"):
         role_kinds.update({6: "Livestock enclosure", 7: "Food store"})
     building_roles = {}
+    building_slots = {}
     counts = Counter()
     tenure_ticks = 0
     for start, end, path in segments:
@@ -64,6 +65,9 @@ def audit(root, through):
                 raise ValueError("Invalid position receipt")
             if building_roles.setdefault(building, role) != role:
                 raise ValueError("Workplace role changed for immutable building identity")
+            slot = uint(row["site_slot"], "site slot")
+            if building_slots.setdefault(building, slot) != slot:
+                raise ValueError("Workplace site slot changed for immutable building identity")
             manager, old_since, old_assigned, old_vacant = state.get(building, (0, 0, 0, 0))
             if reviewed:
                 age, decision, rank, factor, bps, required, staffed = (uint(row[k], k) for k in fields[-7:])
@@ -135,7 +139,7 @@ def audit(root, through):
         if pending:
             raise ValueError("Unfinished career transfer at segment boundary")
         # Check every end-of-segment snapshot, not merely the final total.
-        fields = ("tick", "building_local_id", "manager_id", "manager_since",
+        fields = ("tick", "building_local_id", "site_slot", "manager_id", "manager_since",
                   "manager_assignments", "manager_vacancies")
         found = {}
         if farm_positions:
@@ -146,6 +150,9 @@ def audit(root, through):
             if uint(row["tick"], "tick") != end or not row["manager_assignments"]:
                 continue
             building = uint(row["building_local_id"], "building id")
+            if (building in building_slots and
+                    uint(row["site_slot"], "site slot") != building_slots[building]):
+                raise ValueError("Workplace site slot differs from checkpoint snapshot")
             if building in found:
                 raise ValueError("Repeated building position snapshot")
             if farm_positions and building in building_roles and row["building_kind"] != role_kinds[building_roles[building]]:
