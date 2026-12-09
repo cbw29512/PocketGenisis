@@ -157,10 +157,11 @@ def boundary(folder, prefix, start, end, previous, version="1", mandate=False):
         # Membership transfers at the same tick are atomic across slots.
         mask, chairs, stores = 0, set(), set()
         for local in state.values():
-            chair, store, fields = (local[k] for k in ("chair_id", "store_id", "field_mask"))
-            if fields & mask or (chair and chair in chairs) or (store and store in stores):
+            # Keep the selected CSV columns separate from the integer bitmask.
+            chair, store, field_mask = (local[k] for k in ("chair_id", "store_id", "field_mask"))
+            if field_mask & mask or (chair and chair in chairs) or (store and store in stores):
                 raise ValueError("Overlapping council jurisdiction")
-            mask |= fields
+            mask |= field_mask
             if chair:
                 chairs.add(chair)
                 stores.add(store)
