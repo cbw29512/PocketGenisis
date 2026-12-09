@@ -134,10 +134,17 @@ static void check_paid_expansion(){
     check(storage::deposit(w,sites,state->reserve,builder,&knowledge)&&tile.food==99&&
           !state->reserve.balance&&storage::local_state(state->reserve,1).balance==1&&
           exposure.pending().work.size()==1,"paid food reaches only the second store");
+    const auto deadline=w.tick+242;
+    check(storage::local_state(state->reserve,1).lots.expiry[0]==deadline,
+          "unified profile applies level-one preservation to a paid deposit");
+    check(discovery::retained_research_complexity(discovery::food_storage,1)==-50&&
+          discovery::retained_research_complexity(discovery::stone_tools,1)==-5,
+          "unified profile applies the storage counterweight without changing other technologies");
     const auto bytes=c::encode_external(*state);
     auto restored=c::decode(bytes,w,knowledge);
     check(storage::local_state(restored->reserve,1).balance==1&&
-          storage::local_state(restored->reserve,1).lots.count==1,
+          storage::local_state(restored->reserve,1).lots.count==1&&
+          storage::local_state(restored->reserve,1).lots.expiry[0]==deadline,
           "second store survives actual infrastructure codec");
     c::install(*state,*restored);
     check(c::encode_external(*state)==bytes,"second store exact checkpoint roundtrip");

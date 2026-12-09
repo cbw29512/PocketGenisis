@@ -118,6 +118,10 @@
 #define PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
 #define PG_LAB_WATER_TREATMENT_EXPERIMENT
 #define PG_LAB_FARM_POSITION_EXPERIMENT
+// Use the merged retained-level storage rules in the unified host candidate.
+#ifndef PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
+#define PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
+#endif
 #define PG_LAB_HARVEST_EVIDENCE
 #define PG_LAB_RAW_HIDE_EXPERIMENT
 // Reuse the existing versioned environmental and annual-event owners.

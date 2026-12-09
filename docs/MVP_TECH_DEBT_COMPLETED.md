@@ -105,6 +105,7 @@ The source links identify completed coding increments, not a claim that the enti
 | D03.l-opportunity | D03 | Connect the existing opportunity classifier to actual physical site appointment/transfer and permanent closure; replay primary shelter displacement without erasing unrelated supplemental careers. Actual replacement technology deployment remains a linked D09 dependency | This revision; qualification pending |
 
 | D03.m-replacement | D03/D09 | Reconcile actual construction labor substitution net of paid tool creation from existing site-owned stock and work receipts; add the shared full-replacement displacement guard and prevent temporary unavailability from erasing careers. Whole-occupation superseding deployment remains an explicit D09 producer dependency | This revision; qualification pending |
+| D09.b-storage | D09 | Enable the existing versioned storage benefit and upgrade counterweight in the unified host candidate. A paid deposit in a second physical store retains its 242-tick level-one deadline through infrastructure serialization; the default host profile is unchanged. | This revision; unified controlled fixture passed locally, exact-head qualification pending |
 
 | D04.a-jurisdiction | D04 | Bind the existing cooperative council to its actual staffed store identity and local staffed fields; persist jurisdiction, reject out-of-scope coordination, and replay membership and work authority using the existing council evidence stream | This revision; qualification pending |
 
