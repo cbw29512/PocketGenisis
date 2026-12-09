@@ -58,6 +58,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     io.field(hides.garments_made);
     io.field(hides.protective_attempts);io.field(hides.protective_assemblies);io.field(hides.protective_hide);
     io.field(hides.protective_binding);
+    io.field(hides.protective_hide_scrap);io.field(hides.protective_binding_scrap);
     for(auto& remaining:hides.tools.remaining)io.field(remaining);
     io.field(hides.tools.crafted);io.field(hides.tools.used);
     io.field(hides.tools.repairs);io.field(hides.tools.restored);

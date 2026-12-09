@@ -172,3 +172,13 @@ updated. No calibration coefficient selected, no canonical production
 activation. Exact-head qualification pending. Failed-attempt material
 scrap policy and the existing research-difficulty proposal selection
 remain explicit unresolved policy decisions, not invented measurements.
+
+D05 Batch A: owner-approved secondary D10 manufacturing failure law wired
+to the controlled transaction. Failed work consumes paid time and implement
+condition, then an independently seeded D10 selects an explicitly supplied
+nondecreasing discard fraction (zero through total loss). Recovered input
+stays in its actual local lot; discarded prepared and binding stock is
+recorded separately from successful assembly. All ten faces have controlled
+physical conservation fixtures, replay checks, histogram and checkpoint
+fields. No default loss table, manufacturing baseline, material recipe or
+canonical activation was selected. Exact-head qualification pending.

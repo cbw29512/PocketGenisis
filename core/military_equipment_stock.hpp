@@ -16,7 +16,7 @@ namespace genesis::military::equipment {
 // Finished stock, not knowledge, recruits or a second population.
 // Only the primitive and protective stock classes are admitted here;
 // mounts, vehicles and other assets require their actual specialist owners.
-inline constexpr unsigned version=4,capacity=unsigned(descendant_capacity);
+inline constexpr unsigned version=5,capacity=unsigned(descendant_capacity);
 static_assert(capacity<=UINT16_MAX);
 enum class Kind : std::uint8_t { primitive=1,protective=2 };
 struct Asset {
@@ -31,7 +31,7 @@ struct Stock {
     production_trial::Record last_protective{};
     production_trial::Totals protective_trials{};
 };
-inline constexpr std::size_t wire_limit=18+28+24+capacity*(4*8+3*2+1);
+inline constexpr std::size_t wire_limit=18+29+104+capacity*(4*8+3*2+1);
 inline bool valid_kind(Kind k) noexcept {
     return k==Kind::primitive||k==Kind::protective;
 }
@@ -40,6 +40,8 @@ inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexc
        !production_trial::valid(s.protective_trials)||
        bool(s.last_protective.tick)!=bool(s.protective_trials.attempts)||
        s.protective_trials.successes>s.produced||
+       (s.last_protective.loss_roll&&
+        !s.protective_trials.failures_by_face[s.last_protective.loss_roll-1])||
        (production_trial::succeeded(s.last_protective)&&!s.protective_trials.successes)||
        (s.last_protective.tick&&!production_trial::succeeded(s.last_protective)&&
         s.protective_trials.successes==s.protective_trials.attempts)||

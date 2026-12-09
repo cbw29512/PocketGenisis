@@ -135,9 +135,10 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     io.field(stock.count);io.field(stock.produced);io.field(stock.retired);
     auto& trial=stock.last_protective;
     io.field(trial.tick);io.field(trial.actor);io.field(trial.organization);
-    io.field(trial.winning_faces);io.field(trial.roll);
+    io.field(trial.winning_faces);io.field(trial.roll);io.field(trial.loss_roll);
     auto& totals=stock.protective_trials;
     io.field(totals.attempts);io.field(totals.successes);io.field(totals.effective_ppm);
+    for(auto& count:totals.failures_by_face)io.field(count);
     if(stock.count>military::equipment::capacity)
         throw std::runtime_error("invalid military equipment stock count");
     for(unsigned i=0;i<stock.count;++i){

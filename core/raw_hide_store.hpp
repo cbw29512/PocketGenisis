@@ -40,13 +40,14 @@ struct Store {
     cordage::Store bindings{};
     std::uint64_t garments_made{};
     std::uint64_t protective_attempts{},protective_assemblies{},protective_hide{},protective_binding{};
+    std::uint64_t protective_hide_scrap{},protective_binding_scrap{};
     material_tools::Book tools{};
 #endif
 };
 inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1+
     prepared_slots*(2+2)+2+4*8
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +cordage::wire_size+5*8+material_tools::wire_size
+    +cordage::wire_size+7*8+material_tools::wire_size
 #endif
     ;
 inline std::uint64_t balance(const Store& s) noexcept {
@@ -60,8 +61,12 @@ inline bool valid(const Store& s,std::uint64_t tick) noexcept {
        s.tools.used-s.garments_made!=s.protective_attempts||
        s.protective_assemblies>s.protective_attempts||
        !cordage::valid(s.bindings)||s.bindings.consumed<s.garments_made||
-       s.bindings.consumed-s.garments_made!=s.protective_binding||
+       s.protective_binding>s.bindings.consumed-s.garments_made||
+       s.bindings.consumed-s.garments_made-s.protective_binding!=s.protective_binding_scrap||
        s.garments_made>s.converted||s.protective_hide>s.converted-s.garments_made||
+       s.protective_hide_scrap>s.converted-s.garments_made-s.protective_hide||
+       (s.protective_attempts==s.protective_assemblies&&
+        (s.protective_hide_scrap||s.protective_binding_scrap))||
        s.protective_assemblies>s.protective_hide||
        s.protective_assemblies>s.protective_binding||
        (!s.protective_assemblies&&(s.protective_hide||s.protective_binding)))return false;
@@ -90,7 +95,7 @@ inline bool valid(const Store& s,std::uint64_t tick) noexcept {
     }
     return prepared_total==s.converted
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-           -s.garments_made-s.protective_hide
+           -s.garments_made-s.protective_hide-s.protective_hide_scrap
 #endif
            &&
            balance(s)==s.produced-s.spoiled-s.discarded-s.converted;

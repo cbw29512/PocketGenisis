@@ -14,9 +14,11 @@ struct ProtectivePolicy {
     std::uint16_t prepared{},binding{},condition{};
     probability::BasisPoints baseline{};
     std::int64_t signed_modifier{};
+    production_trial::LossTable failure_loss{};
 };
 inline bool valid(const ProtectivePolicy& p) noexcept {
-    return p.prepared&&p.binding&&p.condition&&p.baseline>=10&&p.baseline<probability::full;
+    return p.prepared&&p.binding&&p.condition&&p.baseline>=10&&p.baseline<probability::full&&
+        production_trial::valid(p.failure_loss);
 }
 struct ProtectiveInputs {unsigned hide{},binding{};bool ready{};};
 inline ProtectiveInputs plan(const hides::Store& s,unsigned tile,
@@ -26,7 +28,9 @@ inline ProtectiveInputs plan(const hides::Store& s,unsigned tile,
        s.protective_attempts==UINT64_MAX||s.protective_assemblies==UINT64_MAX||
        p.prepared>UINT64_MAX-s.protective_hide||
        p.binding>UINT64_MAX-s.protective_binding||
-       p.binding>UINT64_MAX-s.bindings.consumed)return {};
+       p.binding>UINT64_MAX-s.bindings.consumed||
+       p.prepared>UINT64_MAX-s.protective_hide_scrap||
+       p.binding>UINT64_MAX-s.protective_binding_scrap)return {};
     const auto h=material_handoff::index(s.prepared,s.prepared_count,tile);
     const auto b=material_handoff::index(s.bindings.lots,s.bindings.count,tile);
     return {h,b,h<s.prepared_count&&s.prepared[h].tile==tile&&s.prepared[h].units>=p.prepared&&
@@ -67,15 +71,20 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
         technology_effects::Die::d1000,policy.baseline,policy.signed_modifier);
     if(!exposure.effective_faces||exposure.effective_faces>=probability::faces||
        !production_trial::replay(stock.last_protective,w.seed))return false;
-    const production_trial::Record decision{w.tick,worker.id,council.store,
+    production_trial::Record decision{w.tick,worker.id,council.store,
         static_cast<std::uint16_t>(exposure.effective_faces),
         static_cast<std::uint16_t>(production_trial::draw(w.seed,w.tick,worker.id,council.store))};
+    const bool success=production_trial::succeeded(decision);
+    if(!success)decision.loss_roll=static_cast<std::uint8_t>(
+        production_trial::draw_loss(w.seed,w.tick,worker.id,council.store));
+    const auto loss=success?0:policy.failure_loss[decision.loss_roll-1];
+    const auto hide_scrap=production_trial::lost(policy.prepared,loss);
+    const auto binding_scrap=production_trial::lost(policy.binding,loss);
     auto totals=stock.protective_trials;
     if(!production_trial::record(totals,decision))return false;
-    const bool success=production_trial::succeeded(decision);
     // True means a paid attempt committed, not necessarily a finished item.
-    // Provisional controlled failure retains inputs but consumes paid time
-    // and tool use. No default scrap or historical yield is assumed.
+    // Failure spends labor and tool condition; only the D10-derived
+    // discarded fraction leaves inventory. The remainder stays local.
     return attempt(stock,w,council.store,worker,Kind::protective,policy.condition,eden,success,
         [&]() noexcept {
             if(!material_tools::use(inputs.tools,tile))return false;
@@ -87,6 +96,12 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
                 inputs.protective_hide+=policy.prepared;
                 inputs.protective_binding+=policy.binding;
                 inputs.bindings.consumed+=policy.binding;
+            }else{
+                if(hide_scrap)debit(inputs.prepared,inputs.prepared_count,p.hide,hide_scrap);
+                if(binding_scrap)debit(inputs.bindings.lots,inputs.bindings.count,p.binding,binding_scrap);
+                inputs.protective_hide_scrap+=hide_scrap;
+                inputs.protective_binding_scrap+=binding_scrap;
+                inputs.bindings.consumed+=binding_scrap;
             }
             stock.last_protective=decision;
             stock.protective_trials=totals;

@@ -258,11 +258,16 @@ static void check_council_jurisdiction(){
         auto& stock=prototype->military_stock;
         const unsigned tile=unsigned(worker.y)*width+worker.x;
         // Controlled abstract inventory, not historical cost or durability.
-        eq::ProtectivePolicy fixture{2,2,10,5000,0};
+        const production_trial::LossTable fixture_loss{{0,0,2,3,4,5,6,7,9,10}};
+        check(production_trial::valid(fixture_loss)&&
+              production_trial::lost(10,0)==0&&production_trial::lost(10,5)==5&&
+              production_trial::lost(10,10)==10,"controlled D10 loss policy endpoints");
+        eq::ProtectivePolicy fixture{2,2,10,5000,0,fixture_loss};
         // Choose controlled test thresholds from an interior seeded face;
         // these are not defaults or proposed balance coefficients.
         auto roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);
-        while(!roll||roll==999){
+        while(!roll||roll==999||
+              production_trial::draw_loss(pw.seed,pw.tick,worker.id,7)!=1){
             ++pw.tick;roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);
         }
         fixture.baseline=static_cast<probability::BasisPoints>(10*(roll+1));
@@ -291,7 +296,7 @@ static void check_council_jurisdiction(){
         {
             project_labor::Scope scope;
             work_accident::Capture exposure;
-            check(!produce(0,fixture)&&!produce(1,{3,2,10,5000,0})&&
+            check(!produce(0,fixture)&&!produce(1,{3,2,10,5000,0,fixture_loss})&&
                   !stock.produced&&!worker.career_time.last_tick&&inputs.prepared[0].units==2,
                   "wrong jurisdiction or insufficient material cannot spend labor or stock");
             auto failure=fixture;
@@ -300,6 +305,9 @@ static void check_council_jurisdiction(){
                   inputs.protective_attempts==1&&!inputs.protective_assemblies&&
                   inputs.prepared[0].units==2&&inputs.bindings.lots[0].units==2&&
                   inputs.tools.used==1&&hides::valid(inputs,pw.tick)&&
+                  stock.last_protective.loss_roll==1&&
+                  stock.protective_trials.failures_by_face[0]==1&&
+                  !inputs.protective_hide_scrap&&!inputs.protective_binding_scrap&&
                   eq::reconciles_protective(stock,inputs)&&
                   stock.protective_trials.effective_ppm==std::uint64_t(roll)*1000&&
                   !production_trial::succeeded(stock.last_protective)&&
@@ -343,9 +351,53 @@ static void check_council_jurisdiction(){
             ++saved->military_stock.protective_trials.attempts;
             check(!eq::reconciles_protective(saved->military_stock,inputs),
                   "unmatched paid attempts rejected by cross-owner reconciliation");
+            auto forged_loss=stock.last_protective;forged_loss.loss_roll=1;
+            check(!production_trial::replay(forged_loss,pw.seed),"success cannot claim a loss draw");
             auto impossible=stock.protective_trials;impossible.effective_ppm=0;
             check(!production_trial::valid(impossible),"impossible statistical exposure refused");
         }
+    }
+    // Separate controlled cases for every D10 failure face. The fixture
+    // policy is not an approved runtime calibration.
+    for(unsigned face=1;face<=10;++face){
+        namespace eq=military::equipment;
+        auto prototype=std::make_unique<integrated::State>(*state);
+        auto& pw=prototype->world;auto& worker=pw.descendants[4];
+        auto& inputs=prototype->wild.raw_hides;auto& stock=prototype->military_stock;
+        const unsigned tile=unsigned(worker.y)*width+worker.x;
+        unsigned roll{};
+        do{++pw.tick;roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);}
+        while(!roll||production_trial::draw_loss(pw.seed,pw.tick,worker.id,7)!=face);
+        const production_trial::LossTable losses{{0,1,2,3,4,5,6,7,8,10}};
+        const eq::ProtectivePolicy policy{10,10,10,
+            static_cast<probability::BasisPoints>(10*roll),0,losses};
+        inputs.produced=inputs.converted=inputs.water_used=inputs.stone_used=inputs.work_used=10;
+        inputs.prepared[0]={static_cast<std::uint16_t>(tile),10};inputs.prepared_count=1;
+        inputs.bindings.produced=10;inputs.bindings.count=1;
+        inputs.bindings.lots[0]={static_cast<std::uint16_t>(tile),10};
+        inputs.tools.crafted=1;inputs.tools.remaining[tile]=construction::tools::durability;
+        for(auto tech:{discovery::stone_tools,discovery::hide_processing,
+                       discovery::cordage,discovery::sewing}){
+            auto* record=discovery::reserve_annual(prototype->knowledge,0,tech);
+            check(record!=nullptr,"controlled failure prerequisite");
+            record->level=record->historical_max=1;
+        }
+        project_labor::Scope scope;work_accident::Capture exposure;
+        check(eq::protective_prototype(stock,inputs,pw,prototype->knowledge,
+            prototype->sites,prototype->farms,prototype->residences,worker,1,&eden,policy),
+            "actual paid D10 failure transaction");
+        const unsigned scrap=losses[face-1];
+        check(!stock.produced&&stock.last_protective.loss_roll==face&&
+              stock.protective_trials.failures_by_face[face-1]==1&&
+              inputs.protective_hide_scrap==scrap&&inputs.protective_binding_scrap==scrap&&
+              material_handoff::units(inputs.prepared,inputs.prepared_count,tile)==10-scrap&&
+              material_handoff::units(inputs.bindings.lots,inputs.bindings.count,tile)==10-scrap&&
+              inputs.tools.used==1&&hides::valid(inputs,pw.tick)&&
+              eq::reconciles_protective(stock,inputs)&&
+              production_trial::replay(stock.last_protective,pw.seed),
+              "all ten failure faces conserve recovered and discarded inputs");
+        auto forged=stock.last_protective;forged.loss_roll=face==10?1:face+1;
+        check(!production_trial::replay(forged,pw.seed),"wrong D10 face refused");
     }
     const auto retained_first=farms.council;
     auto& first_leader=w.descendants[0];
