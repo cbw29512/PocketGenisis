@@ -296,7 +296,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(!manure::valid_carrier(s.world,s.animals.organic)||
        !career_support::valid_windows(s.world,s.sites,s.farms,s.reserve)||
        !food_council::valid_all(s.farms,tick)||!food_barter::valid(s.farms.market,tick)||
-       !military::equipment::valid(s.military_stock,tick,s.world.next_citizen_id)||
+       !military::equipment::valid_custody(s.military_stock,s.world)||
        !production_trial::replay(s.military_stock.last_protective,s.world.seed)||
        !military::equipment::reconciles_protective(s.military_stock,s.wild.raw_hides)||
        (s.military_stock.produced||s.military_stock.last_protective.tick||

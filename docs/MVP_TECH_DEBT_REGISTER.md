@@ -182,3 +182,15 @@ recorded separately from successful assembly. All ten faces have controlled
 physical conservation fixtures, replay checks, histogram and checkpoint
 fields. No default loss table, manufacturing baseline, material recipe or
 canonical activation was selected. Exact-head qualification pending.
+
+D05 Batch B: controlled equipment custody connects the existing live service
+book, authorized local institution and finished asset ledger. Exclusive
+per-kind issue requires physical colocation and current mandate; custody
+follows the living holder and validates stable identity, affiliation and
+service dates using bounded transient live slots. Demobilization stages
+the actual service transition and returns the same asset at the holder's
+actual location without refunding work or supplies. Economy serialization
+and cross-owner validation updated. Death salvage, statistical enlistment,
+primitive production qualification, wear and scheduling remain open.
+No nonempty canonical service/stock is enabled. Exact-head qualification
+pending.

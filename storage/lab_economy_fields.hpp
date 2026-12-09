@@ -145,7 +145,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         auto& a=stock.assets[i];
         io.field(a.id);io.field(a.organization);io.field(a.producer);io.field(a.completed);
         io.field(a.tile);io.field(a.condition);io.field(a.initial_condition);
-        io.field(a.kind);
+        io.field(a.kind);io.field(a.holder);io.field(a.assigned);
     }
 #endif
     selection_fields(io,s);

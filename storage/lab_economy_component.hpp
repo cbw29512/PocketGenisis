@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=24,rules=2;
+inline constexpr std::uint16_t version=25,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -99,7 +99,7 @@ template<class S> inline bool valid_fields(const World& w,const S& s,
                                             std::uint64_t cadence) noexcept {
     const auto& f=s.founding;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!military::equipment::valid(s.military_stock,w.tick,w.next_citizen_id)||
+    if(!military::equipment::valid_custody(s.military_stock,w)||
        !production_trial::replay(s.military_stock.last_protective,w.seed)||
        s.military_stock.produced||s.military_stock.last_protective.tick)return false; // producer remains fail-closed
     for(unsigned i=0;i<construction::store_count;++i)

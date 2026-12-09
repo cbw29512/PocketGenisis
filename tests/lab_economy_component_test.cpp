@@ -6,6 +6,7 @@
 #include "../core/military_recruitment.hpp"
 #include "../core/military_authority.hpp"
 #include "../core/military_protective_prototype.hpp"
+#include "../core/military_equipment_custody.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -355,6 +356,45 @@ static void check_council_jurisdiction(){
             check(!production_trial::replay(forged_loss,pw.seed),"success cannot claim a loss draw");
             auto impossible=stock.protective_trials;impossible.effective_ppm=0;
             check(!production_trial::valid(impossible),"impossible statistical exposure refused");
+            // Controlled active service fixture; actual enlistment consent
+            // and primitive equipment qualification remain separate gates.
+            ++pw.tick;worker.action=Action::idle;
+            check(military::service::enlist(worker.military_service,worker.id,
+                  worker.birth_tick,pw.tick,7,worker.career_time.occupation,
+                  []() noexcept{return true;}),"controlled service record");
+            const auto original_x=worker.x;
+            ++worker.x;
+            check(!eq::issue(stock,pw,prototype->knowledge,prototype->sites,
+                  prototype->farms,prototype->residences,worker,1,1,&eden),
+                  "equipment cannot teleport to the holder");
+            worker.x=original_x;
+            check(!eq::issue(stock,pw,prototype->knowledge,prototype->sites,
+                  prototype->farms,prototype->residences,worker,0,1,&eden)&&
+                  eq::issue(stock,pw,prototype->knowledge,prototype->sites,
+                  prototype->farms,prototype->residences,worker,1,1,&eden)&&
+                  eq::valid_custody(stock,pw)&&stock.assets[0].holder==worker.id&&
+                  !eq::issue(stock,pw,prototype->knowledge,prototype->sites,
+                  prototype->farms,prototype->residences,worker,1,1,&eden),
+                  "actual local exclusive issue under current authority");
+            storage::Writer custody_out;c::fields(custody_out,*prototype);
+            auto custody_saved=std::make_unique<c::Snapshot>();
+            storage::Reader custody_in{custody_out.bytes,0,custody_out.bytes.size()};
+            c::fields(custody_in,*custody_saved);
+            check(custody_in.pos==custody_out.bytes.size()&&
+                  eq::valid_custody(custody_saved->military_stock,pw)&&
+                  custody_saved->military_stock.assets[0].holder==worker.id,
+                  "assigned physical custody survives codec");
+            custody_saved->military_stock.assets[0].holder=999999;
+            check(!eq::valid_custody(custody_saved->military_stock,pw),
+                  "unknown custodian refused");
+            ++pw.tick;++worker.x;
+            pw.tiles[unsigned(worker.y)*width+worker.x].surface=Surface::land;
+            check(eq::demobilize(stock,pw,worker,&eden)&&
+                  worker.military_service.status==military::service::Status::demobilized&&
+                  !stock.assets[0].holder&&!stock.assets[0].assigned&&
+                  stock.assets[0].tile==unsigned(worker.y)*width+worker.x&&
+                  eq::valid_custody(stock,pw)&&stock.count==1&&stock.produced==1,
+                  "demobilization returns the same asset at actual location");
         }
     }
     // Separate controlled cases for every D10 failure face. The fixture

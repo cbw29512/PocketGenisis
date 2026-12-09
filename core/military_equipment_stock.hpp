@@ -16,13 +16,14 @@ namespace genesis::military::equipment {
 // Finished stock, not knowledge, recruits or a second population.
 // Only the primitive and protective stock classes are admitted here;
 // mounts, vehicles and other assets require their actual specialist owners.
-inline constexpr unsigned version=5,capacity=unsigned(descendant_capacity);
+inline constexpr unsigned version=6,capacity=unsigned(descendant_capacity);
 static_assert(capacity<=UINT16_MAX);
 enum class Kind : std::uint8_t { primitive=1,protective=2 };
 struct Asset {
     std::uint64_t id{},organization{},producer{},completed{};
     std::uint16_t tile{},condition{},initial_condition{};
     Kind kind{};
+    std::uint64_t holder{},assigned{};
 };
 struct Stock {
     std::array<Asset,capacity> assets{};
@@ -31,7 +32,7 @@ struct Stock {
     production_trial::Record last_protective{};
     production_trial::Totals protective_trials{};
 };
-inline constexpr std::size_t wire_limit=18+29+104+capacity*(4*8+3*2+1);
+inline constexpr std::size_t wire_limit=18+29+104+capacity*(6*8+3*2+1);
 inline bool valid_kind(Kind k) noexcept {
     return k==Kind::primitive||k==Kind::protective;
 }
@@ -54,7 +55,10 @@ inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexc
            a.organization>a.completed||a.producer<3||a.producer>=next_id||
            !a.completed||a.completed>tick||a.completed<previous_tick||
            a.tile>=unsigned(width)*height||!valid_kind(a.kind)||
-           !a.initial_condition||!a.condition||a.condition>a.initial_condition)
+           !a.initial_condition||!a.condition||a.condition>a.initial_condition||
+           bool(a.holder)!=bool(a.assigned)||
+           (a.holder&&(a.holder<3||a.holder>=next_id||
+            a.assigned<a.completed||a.assigned>tick)))
             return false;
         prior=a.id;previous_tick=a.completed;
     }
@@ -129,5 +133,35 @@ inline const Asset* find(const Stock& s,std::uint64_t id) noexcept {
         if(s.assets[mid].id<id)first=mid+1;else last=mid;
     }
     return first<s.count&&s.assets[first].id==id?&s.assets[first]:nullptr;
+}
+inline Asset* find(Stock& s,std::uint64_t id) noexcept {
+    return const_cast<Asset*>(find(static_cast<const Stock&>(s),id));
+}
+// Assigned assets follow the living holder; tile remains the handover
+// location until returned. Use transient live slots, not lifetime IDs,
+// for bounded uniqueness checks.
+inline bool valid_custody(const Stock& s,const World& w) noexcept {
+    if(!valid(s,w.tick,w.next_citizen_id))return false;
+    std::array<std::bitset<live_capacity>,2> seen{};
+    for(unsigned i=0;i<s.count;++i){
+        const auto& a=s.assets[i];
+        if(!a.holder)continue;
+        const auto slot=live_slot(w,a.holder);
+        if(slot<2||slot>=live_capacity)return false;
+        const auto& c=w.descendants[slot-2];
+        auto& occupied=seen[unsigned(a.kind)-1];
+        if(!c.health||!valid_military_service(c,w.tick)||
+           c.military_service.status!=service::Status::active||
+           c.military_service.organization!=a.organization||
+           a.assigned<c.military_service.enlisted||occupied[slot])return false;
+        occupied.set(slot);
+    }
+    return true;
+}
+inline bool has_kind(const Stock& s,std::uint64_t holder,Kind kind) noexcept {
+    if(!holder||s.count>capacity)return false;
+    for(unsigned i=0;i<s.count;++i)
+        if(s.assets[i].holder==holder&&s.assets[i].kind==kind)return true;
+    return false;
 }
 }
