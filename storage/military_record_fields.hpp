@@ -3,6 +3,26 @@
 // field order and integer widths as the authoritative checkpoint.
 #include "byte_codec.hpp"
 namespace genesis::storage::military_wire {
+template<class IO,class T> inline void service(IO& io,T& service){
+    io.field(service.organization);io.field(service.first_enlisted);io.field(service.enlisted);
+    io.field(service.ended);io.field(service.terms);io.field(service.training);io.field(service.duty);
+    io.field(service.last_action);io.field(service.last_promotion);io.field(service.prior_occupation);
+    io.field(service.grade);io.field(service.status);
+    io.field(service.offered);io.field(service.offer_organization);io.field(service.offer_term);
+    io.field(service.offer_faces);io.field(service.offer_roll);
+    io.field(service.last_training);io.field(service.review_tick);io.field(service.review_term);
+    io.field(service.review_organization);io.field(service.review_grade);
+    io.field(service.review_faces);io.field(service.review_roll);
+    io.field(service.exit_checked);io.field(service.exit_organization);
+    io.field(service.exit_enlisted);io.field(service.exit_faces);io.field(service.exit_roll);
+    io.field(service.command_since);io.field(service.command_term);io.field(service.command_serial);
+    io.field(service.command_chair);io.field(service.command_minimum);
+}
+template<class IO,class T> inline void mandate(IO& io,T& mandate){
+    io.field(mandate.organization);io.field(mandate.chair);io.field(mandate.term);
+    io.field(mandate.serial);io.field(mandate.decided);io.field(mandate.revoked);
+    io.field(mandate.fields);io.field(mandate.winning_faces);io.field(mandate.roll);
+}
 template<class IO,class T> inline void production(IO& io,T& r){
     auto& t=r.trial;
     io.field(t.tick);io.field(t.actor);io.field(t.organization);

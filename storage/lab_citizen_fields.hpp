@@ -6,6 +6,7 @@
 #endif
 #include "../core/population.hpp"
 #include "byte_codec.hpp"
+#include "military_record_fields.hpp"
 
 namespace genesis::storage::lab_biology {
 // Signed adjustment is encoded explicitly as 0..10. No host-dependent
@@ -24,20 +25,7 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     for(auto& trait:c.personality)io.field(trait);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     io.field(c.combat_inclination);io.field(c.garment.issued);io.field(c.garment.made);io.field(c.garment.received);
-    auto& service=c.military_service;
-    io.field(service.organization);io.field(service.first_enlisted);io.field(service.enlisted);
-    io.field(service.ended);io.field(service.terms);io.field(service.training);io.field(service.duty);
-    io.field(service.last_action);io.field(service.last_promotion);io.field(service.prior_occupation);
-    io.field(service.grade);io.field(service.status);
-    io.field(service.offered);io.field(service.offer_organization);io.field(service.offer_term);
-    io.field(service.offer_faces);io.field(service.offer_roll);
-    io.field(service.last_training);io.field(service.review_tick);io.field(service.review_term);
-    io.field(service.review_organization);io.field(service.review_grade);
-    io.field(service.review_faces);io.field(service.review_roll);
-    io.field(service.exit_checked);io.field(service.exit_organization);
-    io.field(service.exit_enlisted);io.field(service.exit_faces);io.field(service.exit_roll);
-    io.field(service.command_since);io.field(service.command_term);io.field(service.command_serial);
-    io.field(service.command_chair);io.field(service.command_minimum);
+    military_wire::service(io,c.military_service);
     io.field(c.impairment.tick);io.field(c.impairment.event);io.field(c.impairment.percent);
 #endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT

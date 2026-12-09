@@ -18,6 +18,7 @@
 #include "../core/military_campaign_scheduler.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #include "../tools/lab_military_compaction.hpp"
+#include "../tools/lab_military_individual_history.hpp"
 #include <sstream>
 #endif
 #include <iostream>
@@ -275,6 +276,36 @@ static void check_council_jurisdiction(){
           mandate::authorized(w,state->knowledge,sites,farms,state->residences,leader,1,&eden)&&
           !mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,winning,&eden),
           "recorded voluntary institutional decision only once per term");
+    {
+        namespace individual=genesis::lab::military_individual;
+        auto next=std::make_unique<integrated::State>(*state);
+        std::ostringstream journal;
+        individual::Recorder evidence(journal,*state);
+        ++next->world.tick;
+        auto& actor=next->world.descendants[4];
+        check(military::service::enlist(actor.military_service,actor.id,actor.birth_tick,
+            next->world.tick,7,0,[]() noexcept{return true;}),"controlled individual service fixture");
+        // Controlled stock flag solely exercises the observer's nonempty
+        // path; no manufacturing or canonical admission is asserted here.
+        next->military_stock.produced=1;
+        evidence.step(*next);evidence.finish(*next);
+        individual::Proof proof{individual::capture(*state),0};
+        std::istringstream in(journal.str());
+        individual::read_segment(in,w.tick,next->world.tick,w.seed,next->world.next_citizen_id,
+            proof,[](std::uint64_t)->const DeathRecord*{return nullptr;});
+        check(proof.matches(*next)&&!proof.deaths&&proof.current.living.count(actor.id),
+              "individual service and mandate evidence reconstructs exact current books");
+        auto altered=journal.str();
+        const auto record=altered.find(",service,");
+        check(record!=std::string::npos,"individual military journal records real service change");
+        altered[altered.size()-3]=altered[altered.size()-3]=='0'?'1':'0';
+        rejects([&]{
+            individual::Proof bad{individual::capture(*state),0};
+            std::istringstream stream(altered);
+            individual::read_segment(stream,w.tick,next->world.tick,w.seed,next->world.next_citizen_id,
+                bad,[](std::uint64_t)->const DeathRecord*{return nullptr;});
+        },"forged individual military boundary rejected");
+    }
     {
         namespace eq=military::equipment;
         auto prototype=std::make_unique<integrated::State>(*state);

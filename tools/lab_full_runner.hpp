@@ -17,6 +17,7 @@
 #include "lab_material_handoff_evidence.hpp"
 #include "lab_career_support_evidence.hpp"
 #include "lab_military_history.hpp"
+#include "lab_military_individual_history.hpp"
 #endif
 #endif
 #include "../storage/lab_full_history_index.hpp"
@@ -57,6 +58,9 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     MaterialHandoffEvidence material_handoffs(prefix);
     CareerSupportEvidence career_supports(prefix);
     military_history::Evidence military_records(prefix,sim.state());
+    std::ofstream individual_csv(prefix+".military-individual.csv");
+    individual_csv.exceptions(std::ios::badbit|std::ios::failbit);
+    military_individual::Recorder individual_records(individual_csv,sim.state());
 #endif
 #endif
     std::ostringstream catalog,gaps;write_event_catalog(catalog);write_accounting_gaps(gaps);
@@ -126,6 +130,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         clothing_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
         material_handoffs.drain(sim.state().world.tick);
         career_supports.drain(sim.state().world.tick);
+        individual_records.step(sim.state());
 #endif
         timing.evidence();const auto& state=sim.state();
         for(unsigned i=0;i<construction::store_count;++i)
@@ -156,7 +161,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    military_records.finish(sim.state());
+    military_records.finish(sim.state());individual_records.finish(sim.state());
     material_work.flush();manure_work.flush();pollution_evidence.flush();cordage_work.flush();clothing_work.flush();material_handoffs.flush();career_supports.flush();
 #endif
     timing.report(std::cerr,requested_seed,sim.state().world.tick);

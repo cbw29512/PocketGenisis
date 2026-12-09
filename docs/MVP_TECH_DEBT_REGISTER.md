@@ -585,3 +585,14 @@ Same-tick war death evidence remains resident until the current transaction
 no longer needs it. Controlled nonempty archive and codec regressions added.
 Exact-head qualification pending. Individual mandate/service history,
 technology-qualified production and canonical policy/activation remain open.
+
+D05 individual military tick-boundary history: shared checkpoint byte visitors
+now export changed actual service books, final service death records and
+changed mandate books into the existing durable segment transaction. The
+observer retains only current service/office state. Segment and restart
+verification reconstruct live books, replays recorded dice, checks ordered
+updates and reconciles final death records/count against the canonical archive.
+Controlled nonempty service replay and altered-boundary regressions added.
+This is tick-boundary state history, not a separate receipt for every
+intermediate same-tick mutation; exact owner-level transitions still require
+qualification before canonical admission. No new production rates or policies.

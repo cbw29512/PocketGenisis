@@ -2,6 +2,7 @@
 #include "lab_full_run_manifest.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "lab_military_history.hpp"
+#include "lab_military_individual_history.hpp"
 #endif
 #include <algorithm>
 #include <filesystem>
@@ -22,6 +23,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         ,const military::strategic::Book* checkpoint_proposals=nullptr
         ,military_history::EventProof* event_proof=nullptr
         ,const integrated::State* checkpoint_state=nullptr
+        ,const storage::lab_full_history::DiskIndex* checkpoint_deaths=nullptr
 #endif
         ){
     Ledger ledger;
@@ -67,7 +69,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
                 ".pixels.csv",".disease.csv",".disease-rolls.csv",".pollution.csv",".services.csv",".food-council.csv",".polity-membership.csv",
                 ".animal-harvests.csv",".materials.csv",".material-work.csv",
                 ".material-handoffs.csv",".material-locations.csv",
-                ".material-tools.csv",".material-tool-stocks.csv",".manure-work.csv",".manure-drops.csv",".cordage-work.csv",".cordage.csv",".clothing-work.csv",".protective-work.csv",".military-history.csv"}){
+                ".material-tools.csv",".material-tool-stocks.csv",".manure-work.csv",".manure-drops.csv",".cordage-work.csv",".cordage.csv",".clothing-work.csv",".protective-work.csv",".military-history.csv",".military-individual.csv"}){
             const auto required=path/(prefix+suffix);
             if(!fs::is_regular_file(fs::symlink_status(required))||!fs::file_size(required))
                 throw std::runtime_error("missing required MVP evidence: "+required.string());
@@ -119,10 +121,17 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
     // additionally proves they represent the loaded checkpoint's actual
     // resident ledgers, not an independently rewritten empty history.
     military_history::Prefix archived{};
+    military_individual::Proof individual{};
     for(const auto& s:ledger.committed){
         std::ifstream in(s.path/("seed-"+std::to_string(seed)+".military-history.csv"));
         if(!in)throw std::runtime_error("cannot open committed military history");
         archived=military_history::read_segment(in,s.start,s.end,archived,production_proof,proposal_proof,event_proof);
+        if(!checkpoint_state||!checkpoint_deaths)
+            throw std::runtime_error("missing individual military checkpoint context");
+        std::ifstream history(s.path/("seed-"+std::to_string(seed)+".military-individual.csv"));
+        if(!history)throw std::runtime_error("cannot open committed individual military history");
+        military_individual::read_segment(history,s.start,s.end,accepted,checkpoint_state->world.next_citizen_id,
+            individual,[&](std::uint64_t id){return military_individual::find_death(*checkpoint_state,*checkpoint_deaths,id);});
     }
     if(checkpoint_history&&!military_history::equal(archived,*checkpoint_history))
         throw std::runtime_error("committed military history differs from checkpoint");
@@ -133,6 +142,9 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         throw std::runtime_error("strategic cache differs from durable evidence");
     if(checkpoint_state&&(!event_proof||!event_proof->matches(*checkpoint_state)))
         throw std::runtime_error("retired military events differ from durable evidence");
+    if(checkpoint_state&&(!checkpoint_deaths||!individual.matches(*checkpoint_state)||
+       individual.deaths!=military_individual::lifetime_deaths(*checkpoint_state,*checkpoint_deaths)))
+        throw std::runtime_error("individual military history differs from checkpoint and death archive");
     if(checkpoint_tick&&!checkpoint_history)
         throw std::runtime_error("missing checkpoint military history verification");
 #endif

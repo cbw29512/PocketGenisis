@@ -107,7 +107,7 @@ int main(int argc,char** argv) {
                 request.seed,sim->state().world.seed,request.cadence
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                 ,&military_prefix,&production_proof,&retired_production,
-                &proposal_proof,&sim->state().strategic_decisions,event_proof.get(),&sim->state()
+                &proposal_proof,&sim->state().strategic_decisions,event_proof.get(),&sim->state(),&*archive
 #endif
                 );
             peak=ledger.peak;segment_count=ledger.committed.size();
@@ -143,6 +143,7 @@ int main(int argc,char** argv) {
             fs::create_directory(paths.first);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             const auto military_before=genesis::lab::military_history::write(nullptr,sim->state());
+            auto individual_before=genesis::lab::military_individual::capture(sim->state());
 #endif
             const auto result=lab::run_segment(*sim,*archive,*lineage,request.seed,
                 request.cadence,end,request.target,peak,paths.first,lifetime);
@@ -156,6 +157,18 @@ int main(int argc,char** argv) {
                     throw std::runtime_error("new military evidence does not match resident checkpoint");
                 return verified;
             }();
+            {
+                namespace individual=genesis::lab::military_individual;
+                individual::Proof proof{std::move(individual_before),0};
+                std::ifstream in(paths.first/("seed-"+std::to_string(request.seed)+".military-individual.csv"));
+                if(!in)throw std::runtime_error("cannot open individual military evidence");
+                individual::read_segment(in,start,result.end_tick,sim->state().world.seed,
+                    sim->state().world.next_citizen_id,proof,[&](std::uint64_t id){
+                        return individual::find_death(sim->state(),*archive,id);
+                    });
+                if(!proof.matches(sim->state())||proof.deaths!=individual::resident_deaths(sim->state(),start))
+                    throw std::runtime_error("individual military evidence differs from actual segment state");
+            }
 #endif
             const auto segment_meta=run::segment_meta(request.seed,sim->state().world.seed,
                 request.cadence,start,result.end_tick,result.peak,result.status,paths.first);
