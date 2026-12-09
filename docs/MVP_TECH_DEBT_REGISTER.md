@@ -162,3 +162,13 @@ rerolls are refused by the shared labor owner. No production baseline,
 modifier coefficients, scrap rate or runtime activation was selected.
 Actual discovery admission, scheduler and independent longitudinal evidence
 remain open. Exact-head qualification pending.
+
+D05 Batch A: cumulative manufacturing probability exposure now uses the
+same integer PPM representation as annual research, recording paid attempts,
+successes and summed effective probability separately. The integrated
+boundary reconciles material consumption counts against paid production
+outcomes and finished custody; codec and controlled corruption fixtures
+updated. No calibration coefficient selected, no canonical production
+activation. Exact-head qualification pending. Failed-attempt material
+scrap policy and the existing research-difficulty proposal selection
+remain explicit unresolved policy decisions, not invented measurements.

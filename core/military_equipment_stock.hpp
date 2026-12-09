@@ -16,7 +16,7 @@ namespace genesis::military::equipment {
 // Finished stock, not knowledge, recruits or a second population.
 // Only the primitive and protective stock classes are admitted here;
 // mounts, vehicles and other assets require their actual specialist owners.
-inline constexpr unsigned version=3,capacity=unsigned(descendant_capacity);
+inline constexpr unsigned version=4,capacity=unsigned(descendant_capacity);
 static_assert(capacity<=UINT16_MAX);
 enum class Kind : std::uint8_t { primitive=1,protective=2 };
 struct Asset {
@@ -29,13 +29,20 @@ struct Stock {
     std::uint16_t count{};
     std::uint64_t produced{},retired{};
     production_trial::Record last_protective{};
+    production_trial::Totals protective_trials{};
 };
-inline constexpr std::size_t wire_limit=18+28+capacity*(4*8+3*2+1);
+inline constexpr std::size_t wire_limit=18+28+24+capacity*(4*8+3*2+1);
 inline bool valid_kind(Kind k) noexcept {
     return k==Kind::primitive||k==Kind::protective;
 }
 inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexcept {
     if(!production_trial::valid(s.last_protective,tick,next_id)||
+       !production_trial::valid(s.protective_trials)||
+       bool(s.last_protective.tick)!=bool(s.protective_trials.attempts)||
+       s.protective_trials.successes>s.produced||
+       (production_trial::succeeded(s.last_protective)&&!s.protective_trials.successes)||
+       (s.last_protective.tick&&!production_trial::succeeded(s.last_protective)&&
+        s.protective_trials.successes==s.protective_trials.attempts)||
        s.count>capacity||s.retired>s.produced||
        s.produced-s.retired!=s.count)return false;
     std::uint64_t prior=0,previous_tick=0;
@@ -50,6 +57,16 @@ inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexc
         prior=a.id;previous_tick=a.completed;
     }
     return true;
+}
+// Cross-owner conservation, including paid failures. All current
+// protective output must be traceable to the material and trial owners.
+template<class Materials>
+inline bool reconciles_protective(const Stock& s,const Materials& m) noexcept {
+    return production_trial::valid(s.protective_trials)&&
+        s.protective_trials.attempts==m.protective_attempts&&
+        s.protective_trials.successes==m.protective_assemblies&&
+        s.protective_trials.successes==s.produced&&
+        s.retired==0; // retirement/other production owners not admitted yet
 }
 // Stage the finished record and the shared paid-work credit before
 // invoking the material owner. The callback owns only the atomic input

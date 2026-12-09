@@ -300,6 +300,8 @@ static void check_council_jurisdiction(){
                   inputs.protective_attempts==1&&!inputs.protective_assemblies&&
                   inputs.prepared[0].units==2&&inputs.bindings.lots[0].units==2&&
                   inputs.tools.used==1&&hides::valid(inputs,pw.tick)&&
+                  eq::reconciles_protective(stock,inputs)&&
+                  stock.protective_trials.effective_ppm==std::uint64_t(roll)*1000&&
                   !production_trial::succeeded(stock.last_protective)&&
                   production_trial::replay(stock.last_protective,pw.seed)&&
                   worker.career_time.last_tick==pw.tick&&exposure.pending().work.size()==1,
@@ -308,6 +310,7 @@ static void check_council_jurisdiction(){
             check(!produce(1,fixture)&&inputs.protective_attempts==1,
                   "failed attempt cannot be rerolled in same tick");
         }
+        const auto prior_exposure=stock.protective_trials.effective_ppm;
         do{++pw.tick;roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);}while(roll==999);
         fixture.baseline=static_cast<probability::BasisPoints>(10*(roll+1));
         {
@@ -319,6 +322,9 @@ static void check_council_jurisdiction(){
                   inputs.protective_hide==2&&inputs.protective_binding==2&&
                   !inputs.prepared_count&&!inputs.bindings.count&&!inputs.garments_made&&
                   hides::valid(inputs,pw.tick)&&worker.career_time.last_tick==pw.tick&&
+                  eq::reconciles_protective(stock,inputs)&&
+                  stock.protective_trials.attempts==2&&stock.protective_trials.successes==1&&
+                  stock.protective_trials.effective_ppm==prior_exposure+std::uint64_t(roll+1)*1000&&
                   production_trial::succeeded(stock.last_protective)&&
                   production_trial::replay(stock.last_protective,pw.seed)&&
                   exposure.pending().work.size()==1,
@@ -326,6 +332,19 @@ static void check_council_jurisdiction(){
             check(!produce(1,fixture)&&stock.count==1,"no duplicated equipment");
             auto forged=stock.last_protective;forged.roll=(forged.roll+1)%1000;
             check(!production_trial::replay(forged,pw.seed),"forged manufacturing roll rejected");
+            storage::Writer out;c::fields(out,*prototype);
+            auto saved=std::make_unique<c::Snapshot>();
+            storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);
+            check(in.pos==out.bytes.size()&&
+                  eq::reconciles_protective(saved->military_stock,inputs)&&
+                  saved->military_stock.protective_trials.effective_ppm==
+                      stock.protective_trials.effective_ppm,
+                  "statistical production exposure round-trips");
+            ++saved->military_stock.protective_trials.attempts;
+            check(!eq::reconciles_protective(saved->military_stock,inputs),
+                  "unmatched paid attempts rejected by cross-owner reconciliation");
+            auto impossible=stock.protective_trials;impossible.effective_ppm=0;
+            check(!production_trial::valid(impossible),"impossible statistical exposure refused");
         }
     }
     const auto retained_first=farms.council;

@@ -62,7 +62,7 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
            !technology_effects::retained(knowledge,worker,tech).level)return false;
     const unsigned tile=unsigned(worker.y)*width+worker.x;
     const auto p=plan(inputs,tile,policy,w.tick);
-    if(!p.ready)return false;
+    if(!p.ready||!reconciles_protective(stock,inputs))return false;
     const auto exposure=technology_effects::signed_exposure(true,
         technology_effects::Die::d1000,policy.baseline,policy.signed_modifier);
     if(!exposure.effective_faces||exposure.effective_faces>=probability::faces||
@@ -70,6 +70,8 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
     const production_trial::Record decision{w.tick,worker.id,council.store,
         static_cast<std::uint16_t>(exposure.effective_faces),
         static_cast<std::uint16_t>(production_trial::draw(w.seed,w.tick,worker.id,council.store))};
+    auto totals=stock.protective_trials;
+    if(!production_trial::record(totals,decision))return false;
     const bool success=production_trial::succeeded(decision);
     // True means a paid attempt committed, not necessarily a finished item.
     // Provisional controlled failure retains inputs but consumes paid time
@@ -87,6 +89,7 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
                 inputs.bindings.consumed+=policy.binding;
             }
             stock.last_protective=decision;
+            stock.protective_trials=totals;
             return true;
         });
 }
