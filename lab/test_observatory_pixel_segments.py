@@ -123,6 +123,8 @@ class SegmentedPixelTest(unittest.TestCase):
         for flag, version, code, cause in (
                 ("predator_runtime_version", "1", 7, "wildlife"),
                 ("work_accident_version", "2", 8, "accident"),
+                ("work_accident_version", "3", 8, "accident"),
+                ("conflict_runtime_version", "3", 9, "violence"),
                 ("conflict_runtime_version", "1", 9, "violence")):
             with self.subTest(flag=flag):
                 self.hazard_profile(flag, version)
