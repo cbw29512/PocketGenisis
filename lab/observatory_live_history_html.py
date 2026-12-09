@@ -3,6 +3,7 @@ import argparse
 import logging
 from html import escape
 from pathlib import Path
+from urllib.parse import urlencode
 
 from observatory_chronology_html import publish_html
 from observatory_live_checkpoint import live_pixel
@@ -11,7 +12,7 @@ from observatory_pixel_segments import TABLES
 LOG = logging.getLogger(__name__)
 
 
-def render_history(result):
+def render_history(result, *, navigation=None):
     def text(value):
         return escape(str(value), quote=True)
     identity = result["identity"]
@@ -28,7 +29,31 @@ def render_history(result):
                 "coverage", "matched_rows"):
         value = result[key]
         parts.append(f'<dt>{text(key)}</dt><dd>{text("Unavailable / not recorded" if value is None else value)}</dd>')
-    parts += ['</dl>', f'<h2>{text(result["table"])}</h2>',
+    parts += ['</dl>']
+    if navigation is not None:
+        # Every link keeps the same publication horizon. A checkpoint
+        # advance must not silently change the history being inspected.
+        base = {"id": identity["pixel_id"], "through": end}
+        def link(label, **params):
+            return '<a href="/pixel?' + text(urlencode({**base, **params})) + '">' + text(label) + '</a>'
+        parts.append('<p><a href="/">Latest world</a></p>')
+        parents = [link("Parent " + identity[k], id=identity[k])
+                   for k in ("parent1", "parent2") if identity[k] != "0"]
+        if parents:
+            parts.append('<p>' + ' · '.join(parents) + '</p>')
+        parts.append('<nav>' + ' · '.join(link(table, table=table) for table in TABLES) + '</nav>')
+        offset, limit = navigation["offset"], navigation["limit"]
+        if offset:
+            parts.append('<p>' + link("Previous page", table=result["table"],
+                                      offset=max(0, offset-limit), limit=limit) + '</p>')
+        if result["next_offset"] is not None:
+            parts.append('<p>' + link("Next page", table=result["table"],
+                                      offset=result["next_offset"], limit=limit) + '</p>')
+        if result["table"] == "family":
+            children = sorted({record["row"]["pixel_id"] for record in rows}, key=int)
+            parts.append('<p>Recorded children on this page: ' +
+                         (' · '.join(link(child, id=child) for child in children) or 'None recorded') + '</p>')
+    parts += [f'<h2>{text(result["table"])}</h2>',
               '<p>Recorded evidence, not continuous biography or inferred causal credit.</p>']
     for record in rows:
         parts.append('<details><summary>' + text(record["row"]["tick"]) + " · " +

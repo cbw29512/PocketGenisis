@@ -7,7 +7,7 @@ provided here. Accept input only from an operator-controlled capture.
 import argparse
 import json
 import logging
-import re
+from contextlib import closing
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -82,7 +82,7 @@ def ingest(db, obj):
     tick = obj["tick"].zfill(20)
     body = json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False)
     stamp = datetime.now(timezone.utc).isoformat()
-    with sqlite3.connect(db, timeout=5, isolation_level=None) as conn:
+    with closing(sqlite3.connect(db, timeout=5, isolation_level=None)) as conn:
         conn.execute("PRAGMA synchronous=FULL")
         conn.execute("CREATE TABLE IF NOT EXISTS frames (generation TEXT PRIMARY KEY, "
                      "tick TEXT NOT NULL, body TEXT NOT NULL, received_at TEXT NOT NULL)")
@@ -111,7 +111,7 @@ def ingest(db, obj):
 
 def latest(db):
     # Read-only open: querying cannot create or mutate the collector.
-    with sqlite3.connect(Path(db).resolve().as_uri() + "?mode=ro", uri=True) as conn:
+    with closing(sqlite3.connect(Path(db).resolve().as_uri() + "?mode=ro", uri=True)) as conn:
         row = conn.execute("SELECT generation,tick,body,received_at FROM frames "
                            "ORDER BY generation DESC LIMIT 1").fetchone()
         if row is None:

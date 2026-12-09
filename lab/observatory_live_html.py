@@ -28,7 +28,7 @@ def rgb565(value):
                              ((value >> 5) & 63) * 255 // 63, (value & 31) * 255 // 31)
 
 
-def render(snapshot):
+def render(snapshot, *, navigation=False):
     manifest, data = snapshot["manifest"], snapshot["map"]
     width, height = (snapshot["map_dimensions"][k] for k in ("width", "height"))
     if manifest["world_kind"] != "experimental" or (width, height) != (100, 60):
@@ -81,8 +81,16 @@ def render(snapshot):
     parts += ['</svg>', f'<p>{hidden} living Pixels hidden by 64-per-tile display capacity; census unchanged.</p>',
               '<details><summary>Living Pixel inspection</summary><table><thead><tr>'
               '<th>Pixel</th><th>Tile</th><th>Health</th><th>Status</th></tr></thead><tbody>']
+    if navigation:
+        parts.append('<tr><td colspan="4"><form action="/pixel" method="get">'
+                     '<label>Pixel ID (living or archived) <input name="id" inputmode="numeric" required></label>'
+                     f'<input type="hidden" name="through" value="{manifest["tick"]}">'
+                     '<button>Inspect recorded history</button></form></td></tr>')
     for p in data["pixels"]:
-        parts.append(f'<tr><td>{text(p["name"])}</td><td>{p["x"]},{p["y"]}</td>'
+        name = text(p["name"])
+        if navigation:
+            name = f'<a href="/pixel?id={int(p["pixel_id"])}&amp;through={manifest["tick"]}">{name}</a>'
+        parts.append(f'<tr><td>{name}</td><td>{p["x"]},{p["y"]}</td>'
                      f'<td>{p["health"]}</td><td>{text(p["status"])}</td></tr>')
     parts += ['</tbody></table></details>', '<details><summary>Structure inspection</summary><table><tbody>']
     for site in data["buildings"]:
