@@ -12,7 +12,12 @@ PROVENANCE = ("requested_seed", "accepted_seed", "cadence", "source_revision",
               "profile_identity", "rules_id", "mechanic_bits")
 
 
-def verify_selected_files(folder, data, names):
+# The runner's unified profile publishes these selected transaction tables
+# even when a segment has no matching events (header-only is valid).
+UNIFIED_REQUIRED = frozenset(("food-withdrawals", "career-support", "pollution"))
+
+
+def verify_selected_files(folder, data, names, required=()):
     """Check the runner's manifest only for files consumed by the query."""
     try:
         count = int(data["file_count"])
@@ -35,12 +40,16 @@ def verify_selected_files(folder, data, names):
         if path.is_symlink():
             raise ValueError("Non-regular selected evidence file")
         if name not in declared:
+            if name in required:
+                raise ValueError(f"Missing required selected evidence: {name}")
             if path.exists():
                 raise ValueError("Selected evidence contains an unlisted file")
             continue
         if not path.is_file():
             raise ValueError("Selected evidence file is missing or not regular")
         size, expected = declared[name]
+        if name in required and not size:
+            raise ValueError(f"Empty required selected evidence: {name}")
         crc, seen = 0, 0
         with path.open("rb") as stream:
             for block in iter(lambda: stream.read(65536), b""):
@@ -71,7 +80,12 @@ def committed_prefix(root, through, evidence=()):
             prefix = f"seed-{info['requested_seed']}"
             if not re.fullmatch(r"seed-[0-9]+", prefix):
                 raise ValueError("Invalid requested seed in evidence metadata")
-            verify_selected_files(path, data, (f"{prefix}.{table}.csv" for table in evidence))
+            # The writer adds this policy marker only to the unified MVP profile.
+            required = ({f"{prefix}.{table}.csv" for table in evidence
+                         if table in UNIFIED_REQUIRED}
+                        if "food_stock_evidence_version" in info else ())
+            verify_selected_files(path, data, (f"{prefix}.{table}.csv" for table in evidence),
+                                  required)
         segments.append((start, end, path))
     previous = 0
     for start, end, _ in sorted(segments):
