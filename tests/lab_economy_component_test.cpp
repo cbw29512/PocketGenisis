@@ -540,6 +540,8 @@ static void check_catastrophic_rate_owners(){
         check(s::classify(face,11).band==s::Band::invalid,"reject out of range D10");
     }
     check(count==2800,"exact primary face and first D10 space");
+    // Ten activation-ten paths each split into ten actual severities.
+    check(count+10*9==2890,"complete conditional dice path space");
     for(unsigned face=1;face<=10;++face){
         check(s::classify(face,10).band==s::Band::invalid,
               "activation ten requires actual severity");

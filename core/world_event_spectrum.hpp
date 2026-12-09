@@ -48,11 +48,11 @@ constexpr Band band(unsigned face) noexcept {
 }
 // Conditional severity is a provisional game-design choice, not a
 // historical frequency. It cannot by itself apply mortality or damage.
-constexpr bool severity_required(unsigned face,unsigned magnitude) noexcept {
+constexpr bool severity_required(unsigned face,unsigned activation) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    return face>=1&&face<=10&&magnitude==10;
+    return face>=1&&face<=10&&activation==10;
 #else
-    (void)face;(void)magnitude;return false;
+    (void)face;(void)activation;return false;
 #endif
 }
 constexpr Proposal classify(unsigned face,unsigned conditional=0,unsigned severity_roll=0) noexcept {
