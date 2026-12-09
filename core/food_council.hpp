@@ -9,11 +9,9 @@ namespace genesis::food_council {
 // Local cooperative institution, not sovereignty or a second population.
 // The actual storekeeper convenes at least one nearby staffed field.
 // No invented vote, recruitment, salary, new resources or military power.
-#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=4;
-#else
+// Existing food-council evidence law is unchanged. The new military
+// record has its own version and is included in the economy identity.
 inline constexpr unsigned version=3;
-#endif
 static_assert(construction::field_count<32,"bounded council field mask");
 inline constexpr unsigned field_mask=(1u<<construction::field_count)-1;
 struct Jurisdiction {

@@ -183,7 +183,9 @@ static void check_council_jurisdiction(){
     const auto previous_seed=w.seed;
     unsigned winning=500;
     for(std::uint64_t seed=1;seed<10000;++seed){
-        if(mandate::draw(seed,second.store,second.chair,second.since,second.formed)<winning){
+        if(mandate::draw(seed,second.store,second.chair,second.since,second.formed)<winning&&
+           mandate::draw(seed,farms.council.store,farms.council.chair,
+                         farms.council.since,farms.council.formed)>0){
             w.seed=seed;break;
         }
     }
@@ -191,6 +193,16 @@ static void check_council_jurisdiction(){
           mandate::authorized(w,state->knowledge,sites,farms,state->residences,leader,1,&eden)&&
           !mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,winning,&eden),
           "recorded voluntary institutional decision only once per term");
+    const auto retained_first=farms.council;
+    auto& first_leader=w.descendants[0];
+    check(mandate::decide(w,state->knowledge,sites,farms,state->residences,
+                         first_leader,0,1,&eden)&&
+          !mandate::authorized(w,state->knowledge,sites,farms,state->residences,
+                               first_leader,0,&eden)&&
+          !mandate::decide(w,state->knowledge,sites,farms,state->residences,
+                           first_leader,0,999,&eden),
+          "recorded refusal cannot reroll the same term");
+    farms.council=retained_first;
     const auto issued=second.military;
     // Round-trip the actual shared economy field codec without needing
     // an unrelated artificial founding selection in this focused fixture.

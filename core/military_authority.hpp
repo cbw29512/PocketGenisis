@@ -18,7 +18,7 @@ inline bool decide(const World& w,const discovery::State& knowledge,
     auto& council=food_council::at(farms,office);
     if(!council.chair||chair.id!=council.chair||
        !polity::current_authority(w,knowledge,sites,farms,homes,chair,council.store,sanctuary)||
-       council.military.serial==council.formed)return false;
+       !replay(council.military,w.seed)||council.military.serial==council.formed)return false;
     auto next=council;
     next.military={council.store,council.chair,council.since,council.formed,w.tick,0,
                    council.fields,winning_faces,
