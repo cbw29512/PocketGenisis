@@ -55,7 +55,10 @@ inline bool return_all(Stock& stock,const World& w,const Citizen& holder,
 // An item in an inaccessible location is retired rather than teleported.
 inline bool reconcile_deaths(Stock& stock,const World& w,
         const founder_policy::Sanctuary* eden) noexcept {
-    if(!stock.count)return valid_custody(stock,w);
+    // Ordinary ticks have no missing holder. Reuse the bounded custody
+    // validator and avoid the expensive archive reconciliation path.
+    if(valid_custody(stock,w))return true;
+    if(!stock.count)return false;
     if(!eden||!founder_policy::valid(*eden)||!valid(stock,w.tick,w.next_citizen_id)||
        w.archive_count>history_capacity)return false;
     auto death=[&](const Asset& a) noexcept -> const DeathRecord* {

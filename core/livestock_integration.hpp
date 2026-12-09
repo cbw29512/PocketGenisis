@@ -7,6 +7,7 @@
 #include "clothing_runtime.hpp"
 #include "material_handoff.hpp"
 #include "material_work_claims.hpp"
+#include "military_logistics.hpp"
 #include "spectrum_disaster.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -264,6 +265,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                  ,const event_spectrum::Proposal* disaster_proposal=nullptr
                  ,spectrum_disaster::Batch* disaster_batch=nullptr
+                 ,const military::equipment::Stock* military_stock=nullptr
 #endif
                  ) noexcept {
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -687,6 +689,10 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
             (void)material_handoff::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
     }
+    // Shared claims still cover civilian work; the pollution scope still
+    // owns source provenance. Late hazards have not compacted the roster.
+    if(military_stock&&military_stock->count&&residences&&sanctuary)
+        (void)military::logistics::schedule(*military_stock,w,research,sites,farms,*residences,sanctuary);
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     bool fatality=false;

@@ -385,3 +385,19 @@ pollution evidence records custody handoffs and replay moves the actual
 portion between holders. No automatic logistics scheduling or geographic
 campaign movement; food donation history and complete long-run audit
 remain pending. Exact-head qualification pending.
+
+D05 scheduler connection: the integrated engine now supplies its actual
+equipment owner to the existing late economic phase. A bounded local
+resupply scheduler visits issued service assets, derives donor candidates
+from the real sorted polity census, and spends the same existing
+reservation scope before late hazards. Empty stock is an O(1) no-op.
+Standing appointments and current chairs are excluded from automatic
+donation. Existing care remains responsible for drinking/eating, spoilage
+and disease; actual handoff preserves custody. Ordinary death reconciliation
+now fast-paths the shared valid custody check. No new balance coefficients,
+no production activation and no standalone simulation loop. Canonical
+admission still refuses nonempty military service/stock until D09 and
+remaining provenance gates are closed. Food transfer history and remote
+travel remain outstanding. Prior exact-head unified compile and golden
+horizon passed; checkpoint and Elecrow qualification are draft-gated.
+Latest exact-head qualification pending.

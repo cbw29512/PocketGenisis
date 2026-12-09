@@ -579,6 +579,46 @@ static void check_council_jurisdiction(){
                 };
                 const auto gathered=sw.supplies.gathered_water,consumed=sw.supplies.consumed_water;
                 {
+                    auto scheduled=std::make_unique<integrated::State>(*supplied);
+                    auto& lw=scheduled->world;
+                    auto& chair=lw.descendants[3];auto& recipient=lw.descendants[4];
+                    auto& resident=lw.descendants[lw.descendant_count++];
+                    resident=Citizen{};resident.id=lw.next_citizen_id++;
+                    resident.birth_tick=1;resident.health=100;resident.personality.fill(50);
+                    resident.x=recipient.x;resident.y=recipient.y;
+                    // Use an actual newly admitted resident and collect
+                    // their own portion. The standing chair retains theirs.
+                    check(housing::admit(lw,scheduled->sites,scheduled->shelter_conditions,
+                          scheduled->residences,construction::hut,resident),
+                          "actual civilian donor residence");
+                    resident.thirst=0;resident.hunger=6;
+                    {
+                        pollution_exposure::Scope exposure{lw,*local_waste,&eden};
+                        check(portable::gather(lw,resident),"resident gathers actual water");
+                    }
+                    ++lw.tick;resident.action=recipient.action=chair.action=Action::idle;
+                    const auto before=lw.supplies.gathered_water;
+                    const auto run=[&]() noexcept {
+                        return military::logistics::schedule(scheduled->military_stock,lw,
+                            scheduled->knowledge,scheduled->sites,scheduled->farms,
+                            scheduled->residences,&eden);
+                    };
+                    pollution_exposure::Scope exposure{lw,*local_waste,&eden};
+                    {
+                        project_labor::Scope claims;
+                        claims.reserve(lw,resident.id);
+                        check(!run()&&chair.carried.water==1&&resident.carried.water==1,
+                              "automatic resupply respects reservations and standing chairs");
+                    }
+                    {
+                        project_labor::Scope claims;
+                        check(run()==1&&!run()&&chair.carried.water==1&&!resident.carried.water&&
+                              recipient.carried.water==1&&recipient.carried.water_source_burden==9&&
+                              lw.supplies.gathered_water==before&&portable::valid_ledger(lw),
+                              "automatic local resupply uses actual civilian donor once");
+                    }
+                }
+                {
                     pollution_exposure::Scope exposure{sw,*local_waste,&eden};
                     project_labor::Scope scope;
                     scope.reserve(sw,donor.id);

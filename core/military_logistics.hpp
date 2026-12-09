@@ -2,7 +2,7 @@
 #ifndef PG_LAB_MVP_WIRING_EXPERIMENT
 #error "Local supply transactions require unified lab profile"
 #endif
-#include "military_authority.hpp"
+#include "military_equipment_custody.hpp"
 #include "disease.hpp"
 #include "land_movement.hpp"
 
@@ -23,6 +23,7 @@ inline bool supply(World& w,const discovery::State& knowledge,
        provider.career_time.last_tick>=w.tick||discovery::is_researcher(knowledge,provider.id)||
        !valid_military_service(provider,w.tick)||!valid_military_service(recipient,w.tick)||
        recipient.military_service.status!=service::Status::active||
+       !valid_career_time(recipient,w.tick)||recipient.career_time.last_tick>=w.tick||
        recipient.military_service.last_action>=w.tick||
        recipient.military_service.exit_checked>=w.tick||
        recipient.military_service.offered>=w.tick||
@@ -42,5 +43,58 @@ inline bool supply(World& w,const discovery::State& knowledge,
     if(!portable::handoff(w,recipient,provider,water))return false;
     project_labor::used(w,provider.id);project_labor::used(w,recipient.id);
     return true;
+}
+// Use the existing project scope after ordinary economic work and before
+// late mortality. No search or allocation in worlds without actual stock.
+// Only actual service members holding an issued asset can request aid.
+// No movement, new inventory, enrollment, or military duty is inferred.
+template<class Farms>
+inline unsigned schedule(const equipment::Stock& stock,World& w,
+        const discovery::State& knowledge,const construction::State& sites,
+        const Farms& farms,const housing::State& homes,
+        const founder_policy::Sanctuary* eden) noexcept {
+    if(!stock.count||stock.count>equipment::capacity||!project_labor::active||
+       !eden||!founder_policy::valid(*eden))return 0;
+    // Census is derived from housing and staffed workplaces, not a full
+    // map search per citizen. Recheck live IDs and claims after each action.
+    const auto residents=polity::census(w,sites,farms,homes);
+    unsigned delivered=0;
+    for(unsigned i=0;i<stock.count;++i){
+        const auto& asset=stock.assets[i];
+        if(!asset.holder||asset.kind!=equipment::Kind::primitive)continue;
+        const auto slot=live_slot(w,asset.holder);
+        if(slot<2||slot>=live_capacity||project_labor::active->used[slot]||
+           project_labor::active->reserved[slot])continue;
+        auto& recipient=w.descendants[slot-2];
+        if(!recipient.health||recipient.action!=Action::idle||
+           recipient.military_service.status!=service::Status::active||
+           recipient.military_service.organization!=asset.organization||
+           !portable::valid(recipient)||portable::ration_ready(recipient,w.tick))continue;
+        // Ordinary survival takes precedence; a missing portion does not
+        // justify bypassing the need-relief owner or accepting spoiled food.
+        const bool water=!recipient.carried.water;
+        if(!water&&(recipient.carried.food||recipient.carried.food_until))continue;
+        unsigned office=construction::store_count;
+        for(unsigned j=0;j<construction::store_count;++j)
+            if(food_council::at(farms,j).store==asset.organization){office=j;break;}
+        if(office==construction::store_count)continue;
+        const auto& council=food_council::at(farms,office);
+        // The existing sorted census supplies stable donor order. Preserve
+        // standing civilian appointments; no forced work or replacement.
+        for(const auto& member:residents){
+            if(!member.id||member.id==recipient.id||member.id==council.chair||
+               member.affiliation.polity!=asset.organization||
+               member.affiliation.source!=polity::Source::residence)continue;
+            const auto from=live_slot(w,member.id);
+            if(from<2||from>=live_capacity)continue;
+            auto& provider=w.descendants[from-2];
+            if(provider.career_time.occupation||provider.x!=recipient.x||
+               provider.y!=recipient.y||provider.action!=Action::idle)continue;
+            if(supply(w,knowledge,sites,farms,homes,provider,recipient,office,water,eden)){
+                ++delivered;break;
+            }
+        }
+    }
+    return delivered;
 }
 }
