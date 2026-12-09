@@ -28,6 +28,19 @@ class SpectrumAuditTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sanctuary"):
             verify_tiles(corrupted, 0, 5, 5, 0, 20, 15)
 
+    def test_disaster_seeded_receipts(self):
+        from audit_disaster import draw, verify
+        seed = 42
+        actor = next(i for i in range(3, 100) if draw(seed, 1, i) < 990)
+        row = dict(tick="60", pixel_id=str(actor), x="1", y="1",
+                   protected="0", roll=str(draw(seed, 1, actor)),
+                   health_before="80", health_after="0")
+        self.assertEqual(verify([row], seed, {60: 1}, 0, 10, 10), (1, {(60, actor)}))
+        with self.assertRaisesRegex(ValueError, "consequence"):
+            verify([dict(row, health_after="80")], seed, {60: 1}, 0, 10, 10)
+        with self.assertRaisesRegex(ValueError, "protection"):
+            verify([row], seed, {60: 1}, 11, 10, 10)
+
     def test_year_schedule_and_faces(self):
         for seed in (1, 2, 3, 42):
             for year in (1, 2, 100, 10000):

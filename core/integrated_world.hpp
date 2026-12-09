@@ -24,6 +24,7 @@
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "polity_membership.hpp"
+#include "spectrum_disaster.hpp"
 #endif
 #include "founder_policy.hpp"
 #ifdef PG_GARDEN_SANCTUARY_PROBE
@@ -157,6 +158,9 @@ struct Observation {
     Production production{};
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     exceptional::Event fall{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    spectrum_disaster::Batch disaster{};
+#endif
 #endif
     discovery::Event discovery_event{};
     construction::Event construction_event{};
@@ -413,6 +417,10 @@ template<class Validate>
 inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validate& validate) noexcept {
     if(!sim.ready_||!cadence) return false;
     auto& s=sim.state_;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Reset the receipt prefix only. No population-sized clear per tick.
+    sim.observation_.disaster.size=0;sim.observation_.disaster.tick=0;
+#endif
     if(!compatible_persistable_laws(s.laws,s.cadence)) return false;
     if(s.cadence&&s.cadence!=cadence) return false;
 #ifdef PG_GARDEN_SANCTUARY_PROBE
@@ -480,6 +488,24 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
                 )){
             sim.ready_=false;return false;
         }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(s.falls.scheduled.tick==s.world.tick&&s.falls.evaluated_year==s.falls.scheduled.year){
+            const auto p=event_spectrum::schedule(s.world.seed,s.falls.scheduled.year);
+            if(spectrum_disaster::admitted(p)){
+                const auto before=s.world.descendant_count;
+                if(!spectrum_disaster::apply(s.world,p,s.garden.sanctuary,sim.observation_.disaster)){
+                    sim.ready_=false;return false;
+                }
+                if(s.world.descendant_count!=before){
+                    discovery::reconcile_holders(s.world,s.knowledge);
+                    discovery::mirror_experiment(s.knowledge);
+                    if(s.knowledge.research_storage_fault){sim.ready_=false;return false;}
+                }
+                // Normal downstream garden, wound, housing, career and
+                // council finalization observes this same mortality.
+            }
+        }
+#endif
 #endif
         #ifdef PG_SHELTER_CONDITION_PROBE
         if(!infrastructure::sync_shelters(s.shelter_conditions,s.sites,s.world.tick)){

@@ -6,7 +6,7 @@
 namespace genesis::spectrum_impact {
 // Bounded existing local stock mechanic, not global catastrophic mortality.
 // Retain the old local impact footprint and debit parameters unchanged.
-inline constexpr unsigned version=2,radius=2,loss_percent=50;
+inline constexpr unsigned version=3,radius=2,loss_percent=50;
 inline constexpr unsigned footprint_capacity=1+2*radius*(radius+1);
 struct TileDebit {
     unsigned tile{},food_before{},food_after{},wood_before{},wood_after{};

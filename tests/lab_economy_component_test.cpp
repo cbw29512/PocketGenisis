@@ -271,6 +271,34 @@ static void check_military_labor(){
               "demobilization does not refund spent time");
     }
 }
+static void check_world_shattering_disaster(){
+    auto w=std::make_unique<World>();
+    auto batch=std::make_unique<spectrum_disaster::Batch>();
+    event_spectrum::Proposal p{};
+    for(std::uint64_t seed=1;seed<2000000;++seed){
+        p=event_spectrum::schedule(seed,1);
+        if(spectrum_disaster::admitted(p)){w->seed=seed;break;}
+    }
+    check(w->seed&&spectrum_disaster::admitted(p),"seeded global asteroid fixture");
+    w->tick=p.tick;w->descendant_count=3;w->next_citizen_id=6;
+    founder_policy::Sanctuary eden{0,0,1,1};
+    for(unsigned i=0;i<3;++i){
+        auto& c=w->descendants[i];c.id=i+3;c.health=80;c.x=1;c.y=1;
+    }
+    w->descendants[0].x=0;w->descendants[0].y=0;
+    const unsigned expected=unsigned(spectrum_disaster::draw(w->seed,1,4)<990)+
+                            unsigned(spectrum_disaster::draw(w->seed,1,5)<990);
+    check(spectrum_disaster::apply(*w,p,eden,*batch)&&batch->size==3&&
+          batch->rows[0].protected_target&&batch->rows[0].roll==1000&&
+          w->archive_count==expected&&w->descendant_count==3-expected&&
+          w->descendants[0].id==3&&w->descendants[0].health==80,
+          "actual disaster mortality and sanctuary protection");
+    for(std::size_t i=0;i<w->archive_count;++i)
+        check(w->archive[i].cause==DeathCause::disaster&&
+              w->archive[i].death_tick==w->tick&&!w->archive[i].citizen.health,
+              "shared attributed archive");
+    check(!spectrum_disaster::apply(*w,p,eden,*batch),"duplicate batch rejected");
+}
 static void check_spectrum_stock_impact(){
     auto w=std::make_unique<World>();
     auto state=std::make_unique<exceptional::State>();
@@ -502,6 +530,7 @@ int main(){
         check_polluted_drink_exposure();
         check_off_pulse_exposure();
         check_spectrum_stock_impact();
+        check_world_shattering_disaster();
         check_military_labor();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";

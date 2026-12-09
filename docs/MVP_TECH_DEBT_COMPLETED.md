@@ -140,6 +140,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D08.b-impact-tile-reconciliation | D08/D10 | Bounded actual per-tile debit evidence from shared impact transaction, includes unchanged sanctuary, independent exact geometry/rounding/totals checks and required segment file. Negative corruption fixtures; no new severity or mortality coefficient | This revision; qualification pending |
 
+| D08.c-global-asteroid-mortality | D08/D10 | Owner-specified fictional 990/1000 independent eligible mortality at world-shattering asteroid proposal; shared late hazard attribution, archive, gestation cancellation, research reconciliation and existing downstream recovery. Required seeded outcome and exact archive fatality audit; controlled fixture. Full cohort completeness, personality and environmental effects remain open | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |

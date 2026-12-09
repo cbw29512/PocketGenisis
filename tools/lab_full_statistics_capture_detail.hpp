@@ -103,6 +103,9 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
         if(spectrum_impact::admitted(proposal)){
             row.world_event_enabled=true;
             row.world_event_outcome=row.world_event_evaluated?"mapped_stock":"scheduled_stock";
+        }else if(spectrum_disaster::admitted(proposal)){
+            row.world_event_enabled=true;
+            row.world_event_outcome=row.world_event_evaluated?"mapped_disaster":"scheduled_disaster";
         }
 #endif
 #else

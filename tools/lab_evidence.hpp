@@ -125,7 +125,7 @@ class Evidence {
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
     std::ofstream falls_;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    std::ofstream impact_stock_;
+    std::ofstream impact_stock_,disaster_;
 #endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     std::ofstream world_events_;
@@ -317,6 +317,9 @@ public:
         impact_stock_.open(prefix+".impact-stock.csv");
         impact_stock_.exceptions(std::ios::badbit|std::ios::failbit);
         impact_stock_<<"tick,tile,protected,food_before,food_after,wood_before,wood_after\n";
+        disaster_.open(prefix+".disaster.csv");
+        disaster_.exceptions(std::ios::badbit|std::ios::failbit);
+        disaster_<<"tick,pixel_id,x,y,protected,roll,health_before,health_after\n";
 #endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
         world_events_.open(prefix+".world-events.csv");
@@ -527,6 +530,20 @@ public:
             world_events_.flush();
         }
 #endif
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto& disaster=sim.observation().disaster;
+        if(disaster.tick){
+            if(disaster.tick!=w.tick||disaster.size>disaster.rows.size())
+                throw std::runtime_error("invalid disaster evidence batch");
+            for(std::size_t i=0;i<disaster.size;++i){
+                const auto& row=disaster.rows[i];
+                disaster_<<disaster.tick<<','<<row.id<<','<<row.x<<','<<row.y<<','
+                    <<unsigned(row.protected_target)<<','<<row.roll<<','
+                    <<unsigned(row.before)<<','<<unsigned(row.after)<<'\n';
+            }
+            disaster_.flush();
+        }
 #endif
         const auto& fall=sim.observation().fall;
         if(fall.kind!=exceptional::Kind::none){
