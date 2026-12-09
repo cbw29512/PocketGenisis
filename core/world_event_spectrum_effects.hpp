@@ -13,7 +13,7 @@ enum class Effect : std::uint8_t {
     rain_recharge_down, fish_recruitment_down
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     ,volcanic_production_down, disrupted_seasons, famine_supply_down, ecological_recruitment_down,
-    catastrophic_show
+    catastrophic_show, drought_growth_down
 #endif
 };
 struct Modifier {
@@ -37,6 +37,11 @@ constexpr Effect effect_for_face(unsigned face) noexcept {
 #endif
     case Band::neutral:return Effect::neutral;
     case Band::adverse:{
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Dust-cloud years reuse the legacy drought rate pair, not an
+        // invented direct crop loss or an atmospheric dust simulation.
+        if((face-11)%15==8)return Effect::drought_growth_down;
+#endif
         // Explicit catalog slot mapping, not a parser of English titles.
         constexpr Effect slots[]{
             Effect::winter_forage_down,Effect::rain_recharge_down,Effect::reserved,
@@ -56,6 +61,11 @@ constexpr Effect effect_for_face(unsigned face) noexcept {
         return slots[(face-901)%15];
     }
     case Band::extraordinary:
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Golden Harvest has a partial natural-food renewal effect.
+        // Cultivated crop yield has its own paid-work owner.
+        if(face==990)return Effect::natural_food_up;
+#endif
         return face==993?Effect::broad_weather:
                face==997?Effect::ecological_opportunity:Effect::reserved;
     default:return Effect::reserved;
@@ -87,6 +97,7 @@ constexpr Modifier modifier(unsigned face) noexcept {
     // Use the existing one-year 95/105 rate vocabulary. Severity is
     // recorded, not converted into an unapproved mortality or multiplier.
     case Effect::catastrophic_show:return m;
+    case Effect::drought_growth_down:m.rates.food=95;m.rates.water=95;break;
     case Effect::volcanic_production_down:
         m.rates.food=95;m.rates.wood=95;m.rates.winter_forage=95;break;
     case Effect::disrupted_seasons:

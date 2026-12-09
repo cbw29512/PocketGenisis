@@ -1,4 +1,5 @@
 #include "../tools/lab_full_profile.hpp"
+#include "../tools/lab_spectrum_evidence.hpp"
 #include "../storage/lab_economy_component.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
@@ -524,7 +525,7 @@ static void check_expanded_asteroid_stock(){
 }
 static void check_catastrophic_rate_owners(){
     namespace s=event_spectrum;
-    static_assert(s::rules_version==4&&s::conditional_faces==10);
+    static_assert(s::rules_version==5&&s::conditional_faces==10);
     unsigned count=0;
     for(unsigned face=1;face<=1000;++face){
         const bool special=face<=100||face>=901;
@@ -564,7 +565,7 @@ static void check_catastrophic_rate_owners(){
               s::classify(face,10,11).band==s::Band::invalid,
               "ineligible or invalid severity die refused");
     }
-    for(const unsigned face:{2u,6u,7u,9u,12u,901u,993u,997u}){
+    for(const unsigned face:{2u,6u,7u,9u,12u,19u,34u,49u,64u,79u,94u,901u,990u,993u,997u}){
         std::uint64_t seed=1;
         for(;seed<2000000;++seed){
             const auto p=s::schedule(seed,1);
@@ -585,6 +586,22 @@ static void check_catastrophic_rate_owners(){
         const auto end=p.tick+ticks_per_year;
         check(s::same_rates(cache.at(seed,end),s::active_rates(s::schedule(seed,2),end)),
               "expired catastrophe removed without discarding overlapping event");
+    }
+    // Shared summary and Chronicle cannot report a show as real damage
+    // or hide global mortality behind the stock-effect classification.
+    using genesis::lab::full_engine::spectrum_proposal_status;
+    check(std::string_view(spectrum_proposal_status(s::classify(1,9)))=="catastrophic_show"&&
+          std::string_view(spectrum_proposal_status(s::classify(1,9),false))=="scheduled_show"&&
+          std::string_view(spectrum_proposal_status(s::classify(1,10,10)))=="mapped_disaster"&&
+          std::string_view(spectrum_proposal_status(s::classify(1,10,10),false))=="scheduled_disaster"&&
+          std::string_view(spectrum_proposal_status(s::classify(1,10,5)))=="mapped_stock",
+          "actual and scheduled event presentation agrees with owners");
+    for(unsigned magnitude=1;magnitude<=10;++magnitude){
+        const auto dry=s::modifier(s::classify(19,magnitude));
+        const auto harvest=s::modifier(s::classify(990,magnitude));
+        check(dry.rates.food==100-magnitude&&dry.rates.water==100-magnitude&&
+              harvest.rates.food==100+magnitude&&harvest.rates.water==100,
+              "reuse physical drought and natural food renewal at all magnitudes");
     }
     check(s::modifier(6).rates.food==95&&s::modifier(6).rates.water==95&&
           s::modifier(6).rates.summer_evaporation==105&&

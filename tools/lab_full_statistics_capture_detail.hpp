@@ -4,7 +4,7 @@
 #include "../core/integrated_world.hpp"
 #include "../core/annual_research.hpp"
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT
-#include "lab_spectrum_catalog.hpp"
+#include "lab_spectrum_evidence.hpp"
 #endif
 #include <stdexcept>
 
@@ -90,23 +90,18 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
         row.world_event_evaluated=state.falls.evaluated_year==event_year;
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT
         const auto proposal=event_spectrum::schedule(world.seed,event_year);
-        const auto m=event_spectrum::modifier(proposal.face);
+        const auto m=event_spectrum::modifier(proposal);
         using E=event_spectrum::Effect;
         row.world_event_roll=proposal.face; // Displayed 1..1000 in spectrum profile.
         row.world_event_duration_years=m.duration_years;
         row.world_event_selected=event_spectrum::title(proposal.face).data();
-        row.world_event_outcome=m.effect==E::reserved?"reserved_no_effect":
-            m.effect==E::neutral?"neutral":row.world_event_evaluated?"mapped_rate":"scheduled_rate";
+        row.world_event_outcome=spectrum_proposal_status(proposal,row.world_event_evaluated);
         row.world_event_category=spectrum_band_name(proposal.band);
         row.world_event_enabled=m.effect!=E::reserved;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        if(spectrum_impact::admitted(proposal)){
+        if(m.effect==E::catastrophic_show)row.world_event_enabled=false;
+        if(spectrum_disaster::admitted(proposal)||spectrum_impact::admitted(proposal))
             row.world_event_enabled=true;
-            row.world_event_outcome=row.world_event_evaluated?"mapped_stock":"scheduled_stock";
-        }else if(spectrum_disaster::admitted(proposal)){
-            row.world_event_enabled=true;
-            row.world_event_outcome=row.world_event_evaluated?"mapped_disaster":"scheduled_disaster";
-        }
 #endif
 #else
         const auto& selected=annual_world::selected(event.roll);
