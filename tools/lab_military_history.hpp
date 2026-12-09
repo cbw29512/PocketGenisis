@@ -31,26 +31,31 @@ inline void hex(std::ostream& out,const storage::Writer& data){
 }
 template<class Rows,class Codec>
 inline Cursor write_series(std::ostream* out,std::uint64_t tick,unsigned kind,
-        const Rows& rows,Codec codec,Cursor before){
-    if(before.count>rows.size())throw std::runtime_error("military history prefix truncated");
-    Cursor next{};
+        const Rows& rows,Codec codec,Cursor before,Cursor archived={}){
+    if(archived.count>UINT64_MAX-rows.size()||before.count<archived.count||
+       before.count>archived.count+rows.size())throw std::runtime_error("military history prefix truncated");
+    Cursor next=archived;
     for(std::size_t i=0;i<rows.size();++i){
-        if(i==before.count&&next.hash!=before.hash)
+        if(next.count==before.count&&next.hash!=before.hash)
             throw std::runtime_error("military history prefix changed");
         storage::Writer data;codec(data,rows[i]);
         extend(next,data);
-        if(out&&i>=before.count){
+        if(out&&next.count>before.count){
             *out<<tick<<','<<names[kind]<<",record,"<<next.count<<','<<next.hash<<',';
             hex(*out,data);*out<<'\n';
         }
     }
-    if(rows.size()==before.count&&next.hash!=before.hash)
+    if(next.count==before.count&&next.hash!=before.hash)
         throw std::runtime_error("military history prefix changed");
     if(out)*out<<tick<<','<<names[kind]<<",boundary,"<<next.count<<','<<next.hash<<",\n";
     return next;
 }
 template<class S>
 inline Prefix write(std::ostream* out,const S& s,const Prefix& before={}){
+    auto start=before;
+    const auto& retired=s.military_stock.protective_archived;
+    const Cursor archived{retired.totals.trials.attempts,retired.hash};
+    if(!out&&!start[0].count)start[0]=archived;
     const auto& w=s.world;
     if(!military::strategic::valid(s.strategic_decisions,w.seed,w.tick,w.next_citizen_id)||
        !military::deployment::valid(s.deployments,s.strategic_decisions,w.seed,w.tick,w.next_citizen_id)||
@@ -63,7 +68,7 @@ inline Prefix write(std::ostream* out,const S& s,const Prefix& before={}){
     Prefix next{};
     using namespace storage::military_wire;
     next[0]=write_series(out,w.tick,0,s.military_stock.protective_history,
-        [](auto& io,const auto& v){production(io,v);},before[0]);
+        [](auto& io,const auto& v){production(io,v);},start[0],archived);
     next[1]=write_series(out,w.tick,1,s.strategic_decisions.history,
         [](auto& io,const auto& v){proposal(io,v);},before[1]);
     next[2]=write_series(out,w.tick,2,s.strategic_decisions.peace,
@@ -97,8 +102,27 @@ inline unsigned nibble(char c){
     if(c>='a'&&c<='f')return unsigned(c-'a'+10);
     throw std::runtime_error("invalid military history hex");
 }
+// Recompute the compacted production summary from actual archived bytes.
+struct ProductionProof {
+    std::uint64_t target{},seed{},next_id{};
+    military::production::Prefix prefix{};
+    void accept(const storage::Writer& bytes,const Cursor& cursor,std::uint64_t end){
+        if(cursor.count>target)return;
+        military::production::Receipt r{};
+        storage::Reader io{bytes.bytes,0,bytes.bytes.size()};
+        storage::military_wire::production(io,r);
+        if(io.pos!=bytes.bytes.size()||!military::production::valid(r,end,next_id)||
+           !production_trial::replay(r.trial,seed)||r.trial.tick<prefix.last_tick||
+           (r.asset&&r.asset<=prefix.last_asset)||
+           !military::production::accumulate(prefix.totals,r))
+            throw std::runtime_error("invalid retired production evidence");
+        prefix.last_tick=r.trial.tick;
+        if(r.asset)prefix.last_asset=r.asset;
+        prefix.hash=cursor.hash;
+    }
+};
 inline Prefix read_segment(std::istream& in,std::uint64_t start,std::uint64_t end,
-        const Prefix& before){
+        const Prefix& before,ProductionProof* proof=nullptr){
     if(start>=end)throw std::runtime_error("invalid military history range");
     std::string line;
     if(!std::getline(in,line)||line!="tick,kind,event,index,hash,payload")
@@ -139,6 +163,7 @@ inline Prefix read_segment(std::istream& in,std::uint64_t start,std::uint64_t en
                 data.bytes.push_back(static_cast<std::uint8_t>((nibble(tail[i])<<4)|nibble(tail[i+1])));
             extend(cursor,data);
             if(cursor.hash!=digest)throw std::runtime_error("military receipt hash mismatch");
+            if(k==0&&proof)proof->accept(data,cursor,end);
         }else if(fields[2]=="boundary"&&tick==end&&tail.empty()&&
                  index==cursor.count&&digest==cursor.hash)closed[k]=true;
         else throw std::runtime_error("invalid military history end prefix");
@@ -149,6 +174,51 @@ inline Prefix read_segment(std::istream& in,std::uint64_t start,std::uint64_t en
     if(next[3].count!=next[5].count||next[4].count!=next[6].count)
         throw std::runtime_error("unresolved military history transaction");
     return next;
+}
+// Only a durable, verified prefix can be compacted. Never retire a
+// successful receipt while its asset is still present, or split the
+// newest attempt tick group (same-tick duplicate protection).
+template<class S>
+inline std::size_t compact_production(S& state,const Prefix& committed){
+    using namespace military;
+    if(!equal(write(nullptr,state),committed))
+        throw std::runtime_error("production retirement lacks committed prefix");
+    auto& stock=state.military_stock;
+    auto next=stock.protective_archived;
+    Cursor cursor{next.totals.trials.attempts,next.hash};
+    const auto& rows=stock.protective_history;
+    std::size_t count=0;
+    while(count<rows.size()){
+        const auto tick=rows[count].trial.tick;
+        if(tick==rows.back().trial.tick)break;
+        auto end=count;
+        bool blocked=false;
+        while(end<rows.size()&&rows[end].trial.tick==tick){
+            if(rows[end].asset&&equipment::find(stock,rows[end].asset))blocked=true;
+            ++end;
+        }
+        if(blocked)break;
+        for(;count<end;++count){
+            const auto& row=rows[count];
+            storage::Writer bytes;storage::military_wire::production(bytes,row);
+            if(!production::accumulate(next.totals,row))
+                throw std::runtime_error("production retirement totals overflow");
+            extend(cursor,bytes);next.hash=cursor.hash;next.last_tick=row.trial.tick;
+            if(row.asset)next.last_asset=row.asset;
+        }
+    }
+    if(!count)return 0;
+    auto staged=stock;
+    staged.protective_history.erase(staged.protective_history.begin(),
+        staged.protective_history.begin()+static_cast<std::ptrdiff_t>(count));
+    staged.protective_archived=next;
+    if(!equipment::valid(staged,state.world.tick,state.world.next_citizen_id)||
+       !equipment::reconciles_protective_subset(staged,state.wild.raw_hides))
+        throw std::runtime_error("compacted production state invalid");
+    stock=std::move(staged);
+    if(!equal(write(nullptr,state),committed))
+        throw std::runtime_error("production retirement changed history digest");
+    return count;
 }
 class Evidence {
     std::ofstream out_;

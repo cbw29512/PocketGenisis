@@ -412,6 +412,39 @@ static void check_council_jurisdiction(){
                   history[0].tool_after==history[1].tool_before&&
                   eq::replay_production(saved->military_stock,pw.seed),
                   "every paid manufacturing attempt round-trips with actual work and asset");
+            {
+                // The old failed attempt can retire; the successful live
+                // asset's receipt and newest tick must remain available.
+                namespace history=genesis::lab::military_history;
+                const auto prefix=history::write(nullptr,*prototype);
+                std::ostringstream journal;
+                journal<<"tick,kind,event,index,hash,payload\n";
+                const history::Prefix empty{};
+                for(unsigned i=0;i<history::kinds;++i)
+                    journal<<0<<','<<history::names[i]<<",boundary,0,"<<empty[i].hash<<",\n";
+                (void)history::write(&journal,*prototype);
+                auto compacted=std::make_unique<integrated::State>(*prototype);
+                check(history::compact_production(*compacted,prefix)==1&&
+                      compacted->military_stock.protective_history.size()==1&&
+                      compacted->military_stock.protective_history.front().asset==1&&
+                      eq::reconciles_protective(compacted->military_stock,compacted->wild.raw_hides)&&
+                      history::equal(history::write(nullptr,*compacted),prefix)&&
+                      !history::compact_production(*compacted,prefix),
+                      "retire only closed manufacturing prefix without losing live provenance");
+                history::ProductionProof proof{1,pw.seed,pw.next_citizen_id,{}};
+                std::istringstream input(journal.str());
+                check(history::equal(history::read_segment(input,0,pw.tick,empty,&proof),prefix)&&
+                      military::production::matches(proof.prefix,compacted->military_stock.protective_archived),
+                      "actual archived bytes reconstruct compacted manufacturing totals");
+                storage::Writer compact_out;c::fields(compact_out,*compacted);
+                auto compact_saved=std::make_unique<c::Snapshot>();
+                storage::Reader compact_in{compact_out.bytes,0,compact_out.bytes.size()};
+                c::fields(compact_in,*compact_saved);
+                check(compact_in.pos==compact_out.bytes.size()&&
+                      military::production::matches(compact_saved->military_stock.protective_archived,proof.prefix)&&
+                      eq::reconciles_protective(compact_saved->military_stock,compacted->wild.raw_hides),
+                      "compacted manufacturing prefix survives checkpoint codec");
+            }
             auto missing=saved->military_stock;missing.protective_history.erase(missing.protective_history.begin());
             check(!eq::reconciles_protective(missing,inputs),
                   "missing failed manufacturing evidence rejected");

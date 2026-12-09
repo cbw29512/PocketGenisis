@@ -86,11 +86,15 @@ int main(int argc,char** argv) {
         if(request.resume) {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             const auto military_prefix=genesis::lab::military_history::write(nullptr,sim->state());
+            const auto& retired_production=sim->state().military_stock.protective_archived;
+            genesis::lab::military_history::ProductionProof production_proof{
+                retired_production.totals.trials.attempts,sim->state().world.seed,
+                sim->state().world.next_citizen_id,{}};
 #endif
             const auto ledger=run::reconcile_segments(segments_dir,sim->state().world.tick,
                 request.seed,sim->state().world.seed,request.cadence
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-                ,&military_prefix
+                ,&military_prefix,&production_proof,&retired_production
 #endif
                 );
             peak=ledger.peak;segment_count=ledger.committed.size();

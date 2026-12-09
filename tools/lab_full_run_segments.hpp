@@ -16,6 +16,8 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
         std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         ,const military_history::Prefix* checkpoint_history=nullptr
+        ,military_history::ProductionProof* production_proof=nullptr
+        ,const military::production::Prefix* retired_production=nullptr
 #endif
         ){
     Ledger ledger;
@@ -116,10 +118,13 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
     for(const auto& s:ledger.committed){
         std::ifstream in(s.path/("seed-"+std::to_string(seed)+".military-history.csv"));
         if(!in)throw std::runtime_error("cannot open committed military history");
-        archived=military_history::read_segment(in,s.start,s.end,archived);
+        archived=military_history::read_segment(in,s.start,s.end,archived,production_proof);
     }
     if(checkpoint_history&&!military_history::equal(archived,*checkpoint_history))
         throw std::runtime_error("committed military history differs from checkpoint");
+    if(retired_production&&(!production_proof||
+        !military::production::matches(production_proof->prefix,*retired_production)))
+        throw std::runtime_error("retired production summary differs from durable evidence");
     if(checkpoint_tick&&!checkpoint_history)
         throw std::runtime_error("missing checkpoint military history verification");
 #endif

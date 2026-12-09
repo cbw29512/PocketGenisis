@@ -10,7 +10,7 @@
 namespace genesis::military::production {
 // Abstract in-game stock and work units only. Retain the complete paid
 // attempt, including failures, instead of inferring work from output.
-inline constexpr unsigned version=1;
+inline constexpr unsigned version=2;
 inline constexpr std::size_t limit=history_capacity;
 struct Receipt {
     production_trial::Record trial{};
@@ -37,24 +37,46 @@ struct Totals {
     production_trial::Totals trials{};
     std::uint64_t used_a{},used_b{},scrap_a{},scrap_b{};
 };
+// A compacted prefix contains only fully retired output and completed
+// attempts. Its digest and totals must be reconstructed by the host
+// from the committed archive before accepting a restored checkpoint.
+inline constexpr std::uint64_t initial_hash=UINT64_C(14695981039346656037);
+struct Prefix {
+    Totals totals{};
+    std::uint64_t last_tick{},last_asset{},hash{initial_hash};
+};
+inline bool valid(const Prefix& p,std::uint64_t tick) noexcept {
+    const auto& t=p.totals;
+    if(!production_trial::valid(t.trials)||p.last_tick>tick||
+       bool(p.last_tick)!=bool(t.trials.attempts)||
+       bool(p.last_asset)!=bool(t.trials.successes)||t.trials.successes>p.last_asset)return false;
+    if(!t.trials.attempts)return p.hash==initial_hash&&!t.used_a&&!t.used_b&&!t.scrap_a&&!t.scrap_b;
+    return true;
+}
+inline bool accumulate(Totals& out,const Receipt& r) noexcept {
+    auto staged=out;
+    if(!production_trial::record(staged.trials,r.trial))return false;
+    const auto a=unsigned(r.before_a-r.after_a),b=unsigned(r.before_b-r.after_b);
+    auto& sum_a=r.asset?staged.used_a:staged.scrap_a;
+    auto& sum_b=r.asset?staged.used_b:staged.scrap_b;
+    if(a>UINT64_MAX-sum_a||b>UINT64_MAX-sum_b)return false;
+    sum_a+=a;sum_b+=b;out=staged;return true;
+}
 inline bool summarize(const std::vector<Receipt>& rows,std::uint64_t tick,
-        std::uint64_t next_id,Totals& out) noexcept {
-    out={};
-    if(rows.size()>limit)return false;
-    std::uint64_t previous_tick=0,previous_asset=0;
+        std::uint64_t next_id,Totals& out,const Prefix& prefix={}) noexcept {
+    out=prefix.totals;
+    if(rows.size()>limit||!valid(prefix,tick)||
+       (!rows.empty()&&rows.front().trial.tick<=prefix.last_tick))return false;
+    std::uint64_t previous_tick=prefix.last_tick,previous_asset=prefix.last_asset;
     for(std::size_t i=0;i<rows.size();++i){
         const auto& r=rows[i];
         if(!valid(r,tick,next_id)||r.trial.tick<previous_tick||
-           (r.asset&&r.asset<=previous_asset)||!production_trial::record(out.trials,r.trial))return false;
+           (r.asset&&r.asset<=previous_asset)||!accumulate(out,r))return false;
         // Multiple workers may finish in the same tick, but one actor
         // cannot purchase a second attempt using another local lot.
         for(std::size_t j=i;j>0&&rows[j-1].trial.tick==r.trial.tick;--j)
             if(rows[j-1].trial.actor==r.trial.actor)return false;
-        const auto a=unsigned(r.before_a-r.after_a),b=unsigned(r.before_b-r.after_b);
-        auto& sum_a=r.asset?out.used_a:out.scrap_a;
-        auto& sum_b=r.asset?out.used_b:out.scrap_b;
-        if(a>UINT64_MAX-sum_a||b>UINT64_MAX-sum_b)return false;
-        sum_a+=a;sum_b+=b;previous_tick=r.trial.tick;
+        previous_tick=r.trial.tick;
         if(r.asset)previous_asset=r.asset;
     }
     return true;
@@ -62,6 +84,12 @@ inline bool summarize(const std::vector<Receipt>& rows,std::uint64_t tick,
 inline bool matches(const production_trial::Totals& a,const production_trial::Totals& b) noexcept {
     return a.attempts==b.attempts&&a.successes==b.successes&&a.effective_ppm==b.effective_ppm&&
         a.failures_by_face==b.failures_by_face;
+}
+inline bool matches(const Prefix& a,const Prefix& b) noexcept {
+    return matches(a.totals.trials,b.totals.trials)&&a.totals.used_a==b.totals.used_a&&
+        a.totals.used_b==b.totals.used_b&&a.totals.scrap_a==b.totals.scrap_a&&
+        a.totals.scrap_b==b.totals.scrap_b&&a.last_tick==b.last_tick&&
+        a.last_asset==b.last_asset&&a.hash==b.hash;
 }
 inline bool matches(const production_trial::Record& a,const production_trial::Record& b) noexcept {
     return a.tick==b.tick&&a.actor==b.actor&&a.organization==b.organization&&

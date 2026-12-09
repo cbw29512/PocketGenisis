@@ -540,3 +540,16 @@ authentication. Safe compaction must preserve live asset provenance,
 latest authority decisions and still-active agreements; it cannot discard
 those owners' dependencies. Previous archive export unified compile and
 golden horizon passed. Latest exact-head CI pending.
+
+D05 controlled manufacturing retirement: exact checkpoint-backed archived
+production prefix now retains lifetime trial/exposure/material/scrap
+summary, last completed tick/asset and digest. Only full earlier tick
+groups with no remaining live finished assets are eligible; newest group
+retained, no same-tick duplicate protection lost. Archive export starts
+from the compacted prefix and preserves absolute receipt indices. Resume
+independently decodes the retired production bytes and reconstructs the
+summary against checkpoint before accepting it. Controlled compaction
+helper not yet invoked by the canonical host; durable commit/install
+and strategic/individual history compaction remain pending. No ordinary
+activation or statistical changes. Prior unified compilation and golden
+horizon passed; latest exact-head CI pending.

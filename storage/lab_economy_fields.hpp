@@ -146,6 +146,12 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     auto& totals=stock.protective_trials;
     io.field(totals.attempts);io.field(totals.successes);io.field(totals.effective_ppm);
     for(auto& count:totals.failures_by_face)io.field(count);
+    auto& retired_prefix=stock.protective_archived;
+    auto& rt=retired_prefix.totals;
+    io.field(rt.trials.attempts);io.field(rt.trials.successes);io.field(rt.trials.effective_ppm);
+    for(auto& n:rt.trials.failures_by_face)io.field(n);
+    io.field(rt.used_a);io.field(rt.used_b);io.field(rt.scrap_a);io.field(rt.scrap_b);
+    io.field(retired_prefix.last_tick);io.field(retired_prefix.last_asset);io.field(retired_prefix.hash);
     std::size_t attempts=stock.protective_history.size();
     io.count(attempts,military::production::limit);
     if constexpr(std::is_same_v<IO,Reader>)stock.protective_history.resize(attempts);

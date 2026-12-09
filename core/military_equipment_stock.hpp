@@ -17,7 +17,7 @@ namespace genesis::military::equipment {
 // Finished stock, not knowledge, recruits or a second population.
 // Only the primitive and protective stock classes are admitted here;
 // mounts, vehicles and other assets require their actual specialist owners.
-inline constexpr unsigned version=8,capacity=unsigned(descendant_capacity);
+inline constexpr unsigned version=9,capacity=unsigned(descendant_capacity);
 static_assert(capacity<=UINT16_MAX);
 enum class Kind : std::uint8_t { primitive=1,protective=2 };
 struct Asset {
@@ -33,8 +33,9 @@ struct Stock {
     production_trial::Record last_protective{};
     production_trial::Totals protective_trials{};
     std::vector<production::Receipt> protective_history{};
+    production::Prefix protective_archived{};
 };
-inline constexpr std::size_t wire_limit=26+29+104+capacity*(6*8+3*2+1)+2+production::limit*production::wire_bytes;
+inline constexpr std::size_t wire_limit=26+29+104+capacity*(6*8+3*2+1)+2+production::limit*production::wire_bytes+104+7*8;
 inline bool valid_kind(Kind k) noexcept {
     return k==Kind::primitive||k==Kind::protective;
 }
@@ -51,8 +52,11 @@ inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexc
        s.count>capacity||s.retired>s.produced||s.retired_protective>s.retired||
        s.produced-s.retired!=s.count)return false;
     production::Totals proof{};
-    if(!production::summarize(s.protective_history,tick,next_id,proof)||
+    if(!production::summarize(s.protective_history,tick,next_id,proof,s.protective_archived)||
        !production::matches(proof.trials,s.protective_trials)||
+       (s.protective_archived.totals.trials.attempts&&s.protective_history.empty())||
+       s.protective_archived.totals.trials.successes>s.retired_protective||
+       s.protective_archived.last_asset>s.produced||
        (!s.protective_history.empty()&&
         !production::matches(s.protective_history.back().trial,s.last_protective)))return false;
     std::uint64_t prior=0,previous_tick=0;
@@ -82,7 +86,7 @@ inline bool replay_production(const Stock& s,std::uint64_t seed) noexcept {
 template<class Materials>
 inline bool reconciles_protective_subset(const Stock& s,const Materials& m) noexcept {
     production::Totals proof{};
-    if(!production::summarize(s.protective_history,UINT64_MAX,UINT64_MAX,proof)||
+    if(!production::summarize(s.protective_history,UINT64_MAX,UINT64_MAX,proof,s.protective_archived)||
        !production::matches(proof.trials,s.protective_trials)||
        proof.used_a!=m.protective_hide||proof.used_b!=m.protective_binding||
        proof.scrap_a!=m.protective_hide_scrap||proof.scrap_b!=m.protective_binding_scrap||
@@ -90,9 +94,13 @@ inline bool reconciles_protective_subset(const Stock& s,const Materials& m) noex
        s.protective_trials.successes!=m.protective_assemblies||
        s.protective_trials.successes>s.produced||s.retired_protective>s.retired||
        s.retired>s.produced||s.produced-s.retired!=s.count||s.count>capacity)return false;
-    unsigned live=0,expected_live=0;std::uint64_t retired=0;
+    unsigned live=0,expected_live=0;
+    std::uint64_t retired=s.protective_archived.totals.trials.successes;
     for(unsigned i=0;i<s.count;++i)
-        if(s.assets[i].kind==Kind::protective)++expected_live;
+        if(s.assets[i].kind==Kind::protective){
+            if(s.assets[i].id<=s.protective_archived.last_asset)return false;
+            ++expected_live;
+        }
     for(const auto& r:s.protective_history){
         if(!r.asset)continue;
         if(r.asset>s.produced)return false;
