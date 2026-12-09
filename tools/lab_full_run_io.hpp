@@ -215,6 +215,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"food_site_evidence_version="<<food_work::site_evidence_version<<"\n"
        <<"food_stock_evidence_version="<<lab::food_stock_evidence_version<<"\n"
        <<"food_store_count="<<construction::store_count<<"\n"
+       <<"unified_preservation_version="<<storage::batches::unified_preservation_version<<"\n"
        <<"food_council_version="<<food_council::version<<"\n"
        <<"polity_membership_version="<<polity::version<<"\n"
        <<"food_barter_version="<<food_barter::version<<"\n"
@@ -248,6 +249,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     if(field(m,"food_stock_evidence_version")!=lab::food_stock_evidence_version||
        field(m,"food_store_count")!=construction::store_count)
         throw std::runtime_error("food stock evidence policy mismatch");
+    if(field(m,"unified_preservation_version")!=storage::batches::unified_preservation_version)
+        throw std::runtime_error("food preservation policy mismatch");
     if(field(m,"food_site_evidence_version")!=food_work::site_evidence_version)
         throw std::runtime_error("food site evidence policy mismatch");
     if(field(m,"food_council_version")!=food_council::version)
@@ -276,6 +279,7 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("unexpected construction tool evidence policy");
     if(m.count("food_stock_evidence_version")||m.count("food_store_count"))
         throw std::runtime_error("unexpected food stock evidence policy");
+    if(m.count("unified_preservation_version"))throw std::runtime_error("unexpected food preservation policy");
     if(m.count("food_site_evidence_version"))throw std::runtime_error("unexpected food site evidence policy");
     if(m.count("food_council_version")||m.count("polity_membership_version"))
         throw std::runtime_error("unexpected food council policy");

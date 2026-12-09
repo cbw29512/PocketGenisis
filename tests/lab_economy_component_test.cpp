@@ -198,6 +198,41 @@ static void check_polluted_drink_exposure(){
     }
     check(!pollution_exposure::present(*w),"transient exposure cannot leak across ticks");
 }
+static void check_unified_food_preservation(){
+    auto w=std::make_unique<World>();auto k=std::make_unique<discovery::State>();
+    w->tick=20*ticks_per_year;w->descendant_count=1;w->next_citizen_id=4;
+    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;
+    c.personality.fill(50);c.birth_personality=c.personality;
+    w->surface_rules=physical_surface_rules_id;
+    auto& tile=w->tiles[width+1];tile.surface=Surface::land;tile.food=100;
+    auto* holder=discovery::insert_holder(*k,3);
+    check(holder!=nullptr,"actual food worker");
+    k->community_count=2;k->communities[0].id=1;k->communities[1].id=2;
+    holder->community=0;holder->known=discovery::tech_bit(discovery::food_storage);
+    k->communities[1].annual[discovery::food_storage].level=5;
+    construction::State sites{};
+    auto& site=sites.sites[construction::store];
+    site.stage=construction::Stage::complete;site.tile=width+1;site.started=1;site.finished=2;
+    storage::State reserve{};reserve.target=10;reserve.refilling=true;
+    work_accident::Capture capture;
+    const auto original=w->tick;
+    check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[0]==original+240,
+          "remote knowledge cannot grant preservation");
+    ++w->tick;k->communities[0].annual[discovery::food_storage].level=5;
+    check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[1]==w->tick+241&&
+          reserve.lots.expiry[0]==original+240&&tile.food==98&&reserve.deposited==2,
+          "actual local knowledge extends only new paid batch");
+    k->communities[0].annual[discovery::food_storage].level=0;
+    ++w->tick;
+    check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[2]==w->tick+240&&
+          tile.food==97&&storage::valid(reserve),
+          "lost capability returns new deposits to baseline without resetting old food");
+    storage::spoil(original+242,reserve);
+    check(!reserve.balance&&reserve.spoiled==3&&storage::valid(reserve),
+          "one compaction expires all actual due portions");
+    auto corrupt=reserve;corrupt.deposited=0;corrupt.withdrawn=UINT64_MAX;corrupt.spoiled=1;
+    check(!storage::valid(corrupt),"overflowing forged food ledger refused");
+}
 static void check_military_labor(){
     auto w=std::make_unique<World>();
     w->tick=20*ticks_per_year;w->descendant_count=1;w->next_citizen_id=4;
@@ -609,6 +644,7 @@ int main(){
         check_disaster_extinction_recovery();
         check_disaster_personality();
         check_military_labor();
+        check_unified_food_preservation();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";
         return 0;

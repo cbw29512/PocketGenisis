@@ -18,6 +18,9 @@ struct Receipt {
     // batch spends fuel at a campfire but belongs to a particular store.
     std::uint64_t workplace_building{},reserve_building{};
     unsigned reserve_tile{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::uint64_t fresh_expiry{};
+#endif
 };
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;

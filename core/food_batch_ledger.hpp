@@ -14,6 +14,12 @@ inline constexpr unsigned storage_preservation_version=2;
 constexpr std::uint64_t improved_fresh_life(unsigned level) noexcept {
     return fresh_life+fresh_life*probability::ordinary_level_v2(level).benefit/probability::full;
 }
+// The unified profile follows the ordinary 10 bp per retained level
+// contract. Do not silently select the isolated 100 bp experiment.
+inline constexpr unsigned unified_preservation_version=1;
+constexpr std::uint64_t unified_fresh_life(unsigned level) noexcept {
+    return fresh_life+fresh_life*probability::ordinary_level(level).benefit/probability::full;
+}
 struct Ledger {
     std::array<std::uint64_t,slots> expiry{};
     unsigned count{};
@@ -41,9 +47,14 @@ inline bool take(Ledger& l) noexcept {
     l.expiry[--l.count]=0;return true;
 }
 inline unsigned expire(Ledger& l,std::uint64_t tick) noexcept {
+    // Deadlines are sorted. Drop the expired prefix with one compaction,
+    // not one full array shift per expired portion.
     unsigned n=0;
-    while(l.count&&l.expiry[0]<=tick){take(l);++n;}
-    return n;
+    while(n<l.count&&l.expiry[n]<=tick)++n;
+    if(!n)return 0;
+    for(unsigned i=n;i<l.count;++i)l.expiry[i-n]=l.expiry[i];
+    for(unsigned i=l.count-n;i<l.count;++i)l.expiry[i]=0;
+    l.count-=n;return n;
 }
 inline bool room_in_time(std::uint64_t tick,std::uint64_t duration) noexcept {
     return tick<=std::numeric_limits<std::uint64_t>::max()-duration;
