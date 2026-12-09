@@ -152,6 +152,50 @@ static void check_council_jurisdiction(){
           polity::authorizes(w,sites,farms,state->residences,w.descendants[4],1)&&
           !food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
           "successor inherits stable settlement not expired personal agreement");
+    // Test a real scheduled global collapse with the two staffed councils.
+    event_spectrum::Proposal p{};
+    for(std::uint64_t seed=1;seed<2000000;++seed){
+        p=event_spectrum::schedule(seed,21);
+        if(civilization_collapse::admitted(p)&&unsigned(p.severity)==10&&
+           !civilization_collapse::admitted(event_spectrum::schedule(seed,20))&&
+           !civilization_collapse::admitted(event_spectrum::schedule(seed,22))){
+            w.seed=seed;break;
+        }
+    }
+    check(civilization_collapse::admitted(p)&&unsigned(p.severity)==10,
+          "actual global collapse seed");
+    w.tick=p.tick-1;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.chair==7&&second.chair==6,"councils active before event");
+    const auto formed=farms.council.formed,ended=farms.council.ended;
+    const auto trade_count=farms.market.relations[food_barter::pair_index(0,1)].exchanges;
+    w.tick=p.tick;
+    check(!polity::authorizes(w,sites,farms,state->residences,w.descendants[4],1)&&
+          !food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr).source,
+          "stale authority cannot act on the activation tick");
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          !farms.council.chair&&!second.chair&&farms.council.ended==ended+1&&
+          farms.council.formed==formed&&polity::identity(sites,farms,0)==1,
+          "actual council owners vacate but physical settlement identity survives");
+    w.tick=p.tick+ticks_per_year-1;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          !farms.council.chair&&!second.chair,"collapse survives annual rollover");
+    ++w.tick;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.chair==7&&second.chair==6&&farms.council.formed==formed+1&&
+          farms.market.relations[food_barter::pair_index(0,1)].exchanges==trade_count,
+          "ordinary staffed-workplace authority reforms after expiry, history conserved");
+    for(unsigned level=1;level<=10;++level){
+        auto local=event_spectrum::classify(10,10,level);local.year=21;local.tick=p.tick;
+        const auto center=spectrum_impact::center(w.seed,21);
+        unsigned covered=0;
+        for(unsigned tile=0;tile<unsigned(width)*height;++tile)
+            covered+=civilization_collapse::affects(local,w.seed,p.tick,tile);
+        check(covered&&(level!=10||covered==unsigned(width)*height)&&
+              civilization_collapse::affects(local,w.seed,p.tick,center)&&
+              !civilization_collapse::affects(local,w.seed,p.tick+ticks_per_year,center),
+              "every D10 magnitude has a bounded, expiring footprint");
+    }
 }
 static void check_polluted_drink_exposure(){
     auto w=std::make_unique<World>();
@@ -712,7 +756,7 @@ static void check_conditional_accident_magnitude(){
 }
 static void check_catastrophic_rate_owners(){
     namespace s=event_spectrum;
-    static_assert(s::rules_version==7&&s::conditional_faces==10);
+    static_assert(s::rules_version==8&&s::conditional_faces==10);
     unsigned count=0;
     for(unsigned face=1;face<=1000;++face){
         const bool special=face<=100||face>=901;
@@ -796,7 +840,7 @@ static void check_catastrophic_rate_owners(){
           s::modifier(6).rates.summer_evaporation==105&&
           s::modifier(9).rates.wild_births==95&&s::modifier(9).rates.fish_births==95,
           "existing bounded rates affect actual producer inputs");
-    for(const unsigned face:{1u,3u,4u,5u,8u,10u,1000u})
+    for(const unsigned face:{1u,3u,4u,5u,8u,1000u})
         check(s::modifier(face).effect==s::Effect::reserved,
               "do not silently invent other catastrophic mechanisms");
 }

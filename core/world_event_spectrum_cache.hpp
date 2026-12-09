@@ -5,7 +5,7 @@ namespace genesis::event_spectrum {
 // Derived state only: exactly one-year modifiers mean only this year's
 // and last year's proposals can be active. No per-Pixel event timers.
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned rules_version=7;
+inline constexpr unsigned rules_version=8;
 #else
 inline constexpr unsigned rules_version=2;
 #endif

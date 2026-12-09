@@ -100,7 +100,11 @@ inline bool authorizes(const World& w,const construction::State& sites,
     for(unsigned i=0;i<construction::store_count;++i){
         const auto& council=food_council::at(farms,i);
         if(council.store==organization&&council.chair==actor.id&&
-           food_council::near(actor,sites.sites[construction::store_slot(i)]))return true;
+           food_council::near(actor,sites.sites[construction::store_slot(i)])
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           &&!civilization_collapse::blocked(w,sites.sites[construction::store_slot(i)].tile)
+#endif
+           )return true;
     }
     return false;
 }

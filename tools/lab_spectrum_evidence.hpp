@@ -4,6 +4,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/spectrum_disaster.hpp"
 #include "../core/annual_disease.hpp"
+#include "../core/civilization_collapse.hpp"
 #endif
 #include <stdexcept>
 #include <limits>
@@ -24,6 +25,7 @@ inline const char* spectrum_event_status(event_spectrum::Effect effect) noexcept
     using E=event_spectrum::Effect;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(effect==E::catastrophic_show)return "catastrophic_show";
+    if(effect==E::civilization_disruption)return "mapped_collapse";
 #endif
     return effect==E::reserved?"reserved_no_effect":effect==E::neutral?"neutral":"mapped_rate";
 }
@@ -32,6 +34,7 @@ inline const char* spectrum_event_status(event_spectrum::Effect effect) noexcept
 inline const char* spectrum_proposal_status(const event_spectrum::Proposal& p,
         bool evaluated=true) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(civilization_collapse::admitted(p))return evaluated?"mapped_collapse":"scheduled_collapse";
     if(annual_disease::admitted(p))return evaluated?"mapped_disease":"scheduled_disease";
     if(spectrum_disaster::admitted(p))return evaluated?"mapped_disaster":"scheduled_disaster";
     if(spectrum_impact::admitted(p))return evaluated?"mapped_stock":"scheduled_stock";

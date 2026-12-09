@@ -13,7 +13,7 @@ enum class Effect : std::uint8_t {
     rain_recharge_down, fish_recruitment_down
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     ,volcanic_production_down, disrupted_seasons, famine_supply_down, ecological_recruitment_down,
-    catastrophic_show, drought_growth_down
+    catastrophic_show, drought_growth_down, civilization_disruption
 #endif
 };
 struct Modifier {
@@ -32,6 +32,7 @@ constexpr Effect effect_for_face(unsigned face) noexcept {
         case 6:return Effect::disrupted_seasons;
         case 7:return Effect::famine_supply_down;
         case 9:return Effect::ecological_recruitment_down;
+        case 10:return Effect::civilization_disruption;
         default:return Effect::reserved;
         }
 #endif
@@ -97,6 +98,9 @@ constexpr Modifier modifier(unsigned face) noexcept {
     // Use the existing one-year 95/105 rate vocabulary. Severity is
     // recorded, not converted into an unapproved mortality or multiplier.
     case Effect::catastrophic_show:return m;
+    // The council owner, not natural-resource renewal, consumes this
+    // one-year window. Do not invent stock or mortality changes.
+    case Effect::civilization_disruption:break;
     case Effect::drought_growth_down:m.rates.food=95;m.rates.water=95;break;
     case Effect::volcanic_production_down:
         m.rates.food=95;m.rates.wood=95;m.rates.winter_forage=95;break;
