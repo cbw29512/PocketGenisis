@@ -362,3 +362,15 @@ input debits against the recorded D10 loss table. Existing no-production
 segments remain unchanged. Broader material/cordage/location audit and
 manifest admission still gate canonical manufacturing; no scheduler
 activation or new probability selected. Exact-head qualification pending.
+
+D05 material evidence closure: the unified profile declares protective_work_version=1,
+requires a header-bearing protective-work segment (including zero attempts),
+and verifies the selected file manifest. Prepared material and cordage
+boundary audits independently reconcile actual successful use and failure
+scrap; paid protective attempts count as material-processor actions, not
+garments. Local replay uses the shared tool stream's assembly order and
+requires each protective input snapshot to match its actual tile stock.
+Legacy audit schemas remain supported. The existing material phase order
+must be retained when scheduling is admitted. Added mixed-work and missing
+receipt regression. Canonical production and D09 admission remain closed;
+exact-head CI pending.

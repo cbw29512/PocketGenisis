@@ -9,7 +9,6 @@ class ClothingEvidence {
     unsigned count_{};
     bool fault_{};
     std::uint64_t made_{},crafted_{},repairs_{},restored_{},protective_{};
-    std::string prefix_;
     std::ofstream out_,tools_,stocks_,production_;
     static void collect(void* context,const clothing::runtime::Receipt& r) noexcept {
         auto& self=*static_cast<ClothingEvidence*>(context);
@@ -19,13 +18,14 @@ class ClothingEvidence {
 public:
     ClothingEvidence(const std::string& prefix,const hides::Store& s):
         made_(s.garments_made),crafted_(s.tools.crafted),repairs_(s.tools.repairs),restored_(s.tools.restored),
-        protective_(s.protective_attempts),prefix_(prefix),out_(prefix+".clothing-work.csv"),
-        tools_(prefix+".material-tools.csv"),stocks_(prefix+".material-tool-stocks.csv"){
+        protective_(s.protective_attempts),out_(prefix+".clothing-work.csv"),
+        tools_(prefix+".material-tools.csv"),stocks_(prefix+".material-tool-stocks.csv"),production_(prefix+".protective-work.csv"){
         if(clothing::runtime::sink)throw std::runtime_error("duplicate clothing observer");
-        for(auto* stream:{&out_,&tools_,&stocks_})stream->exceptions(std::ios::badbit|std::ios::failbit);
+        for(auto* stream:{&out_,&tools_,&stocks_,&production_})stream->exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,actor_id,community_id,tile,stone_before,stone_after,made_total,personal_made,recipient_id,recipient_received,market_building_id\n";
         tools_<<"tick,actor_id,community_id,tile,kind,stone_before,stone_after,tool_before,tool_after\n";
         stocks_<<"tick,kind,tile,remaining,crafted,used,repairs,restored\n";
+        production_<<"tick,actor_id,community_id,tile,organization,asset,faces,roll,loss_roll,paid_before,paid_after,condition,planned_a,planned_b,before_a,before_b,after_a,after_b,tool_before,tool_after,loss_table\n";
         clothing::runtime::context=this;clothing::runtime::sink=collect;
     }
     ClothingEvidence(const ClothingEvidence&)=delete;
@@ -45,11 +45,6 @@ public:
                    p.trial.tick!=tick||p.trial.actor!=r.actor||p.community!=r.community||
                    p.tile!=r.tile||p.tool_before!=r.tool_before||p.tool_after!=r.tool_after)
                     throw std::runtime_error("invalid protective work receipt");
-                if(!production_.is_open()){
-                    production_.exceptions(std::ios::badbit|std::ios::failbit);
-                    production_.open(prefix_+".protective-work.csv");
-                    production_<<"tick,actor_id,community_id,tile,organization,asset,faces,roll,loss_roll,paid_before,paid_after,condition,planned_a,planned_b,before_a,before_b,after_a,after_b,tool_before,tool_after,loss_table\n";
-                }
                 production_<<tick<<','<<r.actor<<','<<r.community<<','<<r.tile<<','
                     <<p.trial.organization<<','<<p.asset<<','<<p.trial.winning_faces<<','
                     <<p.trial.roll<<','<<unsigned(p.trial.loss_roll)<<','<<p.paid_before<<','
@@ -98,6 +93,6 @@ public:
             if(s.tools.remaining[tile])
                 stocks_<<tick<<",stock,"<<tile<<','<<unsigned(s.tools.remaining[tile])<<",0,0,0,0\n";
     }
-    void flush(){out_.flush();tools_.flush();stocks_.flush();if(production_.is_open())production_.flush();}
+    void flush(){out_.flush();tools_.flush();stocks_.flush();production_.flush();}
 };
 }

@@ -2,6 +2,8 @@
 from heapq import merge
 from itertools import groupby
 from observatory_evidence import rows, uint
+from audit_material_tools import tool_receipts
+from audit_protective_work import receipts as protective_receipts
 
 U64 = (1 << 64) - 1
 HANDOFF = ("tick", "actor_id", "community_id", "recipient_id", "kind",
@@ -35,6 +37,40 @@ def handoffs(folder, prefix, version="1"):
                 raise ValueError("Invalid transport goal or destination stock")
             record += (goal, dest_before)
         yield record
+
+
+def ordered_assemblies(folder, prefix):
+    """Use the shared implement stream's actual order within each tick.
+
+    The other material work categories retain their existing phase order.
+    Only the shared assembly phase can contain both types of consumption.
+    Hold at most one tick of evidence, never the complete history.
+    """
+    def garments():
+        for row in rows(folder / f"{prefix}.clothing-work.csv",
+                        ("tick", "actor_id", "community_id", "tile")):
+            tick, actor, community, tile = (uint(row[k], k, U64)
+                                            for k in ("tick", "actor_id", "community_id", "tile"))
+            yield tick, 1, (actor, tile, community)
+
+    streams = (((r[0], 0, r) for r in tool_receipts(folder, prefix, "4")
+                if r[3] == "use"), garments(),
+               ((r["tick"], 2, r) for r in protective_receipts(folder, prefix, required=True)))
+    for tick, group in groupby(merge(*streams, key=lambda x: (x[0], x[1])),
+                               key=lambda x: x[0]):
+        order, work = [], {}
+        for _, kind, record in group:
+            if kind == 0:
+                order.append((record[1], record[2], record[6]))
+                continue
+            key = record if kind == 1 else (record["actor_id"], record["tile"], record["community_id"])
+            if key in work:
+                raise ValueError("Duplicate local assembly")
+            work[key] = key[1] if kind == 1 else record
+        if len(order) != len(work) or set(order) != set(work):
+            raise ValueError("Assembly order cannot reconcile with paid tool uses")
+        for key in order:
+            yield tick, 1, work[key]
 
 
 class MaterialLocations:
@@ -78,12 +114,22 @@ class MaterialLocations:
         self.change(dest, int(k == 0), int(k == 1))
         self.transfers += 1
 
-    def segment(self, folder, prefix, start, end):
+    def protective(self, receipt):
+        tile = receipt["tile"]
+        before = (receipt["before_a"], receipt["before_b"])
+        after = (receipt["after_a"], receipt["after_b"])
+        if self.stock.get(tile, (0, 0)) != before:
+            raise ValueError("Protective assembly local input mismatch")
+        self.change(tile, after[0]-before[0], after[1]-before[1])
+
+    def segment(self, folder, prefix, start, end, protective=False):
         def events(name, order):
             for row in rows(folder / f"{prefix}.{name}.csv", ("tick", "tile")):
                 yield uint(row["tick"], "work tick"), order, uint(row["tile"], "tile", 5999)
 
-        sources = (events("material-work", 0), events("clothing-work", 1),
+        assemblies = (ordered_assemblies(folder, prefix) if protective
+                      else events("clothing-work", 1))
+        sources = (events("material-work", 0), assemblies,
                    events("cordage-work", 2),
                    ((r[0], 3, r) for r in handoffs(folder, prefix, self.version)),
                    ((uint(r["tick"], "stock tick"), 4, r)
@@ -100,7 +146,10 @@ class MaterialLocations:
                 if kind == 0:
                     self.change(value, 1, 0)
                 elif kind == 1:
-                    self.change(value, -1, -1)
+                    if isinstance(value, dict):
+                        self.protective(value)
+                    else:
+                        self.change(value, -1, -1)
                 elif kind == 2:
                     self.change(value, 0, 1)
                 elif kind == 3:

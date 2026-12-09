@@ -8,9 +8,23 @@ FIELDS = ("tick", "actor_id", "community_id", "tile", "organization", "asset",
           "tool_before", "tool_after", "loss_table")
 
 
-def receipts(folder, prefix):
+COUNTERS = ("protective_attempts", "protective_assemblies", "protective_hide",
+            "protective_binding", "protective_hide_scrap", "protective_binding_scrap")
+
+
+def delta(row):
+    # Failed attempts may have zero scrap but still spend one paid action.
+    success = bool(row["asset"])
+    a, b = (row["before_a"]-row["after_a"], row["before_b"]-row["after_b"])
+    return dict(zip(COUNTERS, (1, int(success), a if success else 0,
+                              b if success else 0, 0 if success else a, 0 if success else b)))
+
+
+def receipts(folder, prefix, required=False):
     path = folder / f"{prefix}.protective-work.csv"
     if not path.exists():
+        if required:
+            raise ValueError("Missing required protective work evidence")
         return
     previous = 0
     for row in rows(path, FIELDS):
