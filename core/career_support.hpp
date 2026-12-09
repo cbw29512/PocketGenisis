@@ -105,16 +105,14 @@ inline bool retire(World& w,const discovery::State& knowledge,const construction
         multi_field::State& farms,const workplace_transfer::Place& source,Citizen& c,Citizen& helper,
         const Offer& o,unsigned bps) noexcept {
     auto& p=*source.position;
-    if(!sink||!career::position::sink||!o.site||!bps||p.manager!=c.id||
-       p.vacancies>=p.assignments||p.assignments==UINT64_MAX||
-       multi_field::has_primary(farms,helper.id)||helper.id==c.id||
-       !workplace_transfer::paid_here(w,knowledge,sites.sites[source.slot],helper,source.role))return false;
+    workplace_transfer::Succession succession{};
+    if(!sink||!career::position::sink||!o.site||!bps||
+       !workplace_transfer::prepare_succession(w,knowledge,sites,farms,source,c,helper,succession))return false;
     auto jobs=c.career_time,backup=helper.career_time;
     if(!career::work_time::retire(jobs,unsigned(source.role),w.tick,o.site)||
        !career::work_time::appoint_occupation(backup,unsigned(source.role),w.tick))return false;
-    auto released=p;++released.vacancies;
-    auto successor=released;successor.manager=helper.id;successor.since=successor.last_near=w.tick;
-    successor.review={};++successor.assignments;
+    const auto& released=succession.released;
+    const auto& successor=succession.successor;
     workplace_responsibility::record(w,sites,source.slot,released,source.role,career::position::Event::retired);
     workplace_responsibility::record(w,sites,source.slot,successor,source.role,career::position::Event::appointed);
     sink(context,{w.tick,c.id,o.site,w.tick,unsigned(source.role),o.balance,o.target,o.water,bps,false,false,o.window_since,o.withdrawn_start,o.withdrawn_now,o.manager});

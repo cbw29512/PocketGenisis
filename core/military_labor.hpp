@@ -45,6 +45,10 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
        !valid_military_service(applicant,w.tick)||!valid_career_time(applicant,w.tick)||
        !civilian_work_available(applicant,w.tick)||
        applicant.career_time.last_tick>=w.tick||
+       // An independent primary occupation still represents civilian labor.
+       // Until its owner supplies measured release/succession, do not treat
+       // an idle builder, caregiver or other paid worker as spare capacity.
+       applicant.career_time.occupation||
        project_labor::blocked(w,applicant.id)||
        !civilian_release_ready(knowledge,sites,farms,shelters,applicant.id)||
        !portable::ration_ready(applicant,w.tick)||

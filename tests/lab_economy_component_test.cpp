@@ -253,6 +253,16 @@ static void check_council_jurisdiction(){
               "standing shelter duty cannot be vacated by recruitment preflight");
         shelter=saved_shelter;
         check(prepare().authority.organization==7,"release guard reads current responsibility");
+        // Controlled previously paid independent occupation. The shared book
+        // owns the employment identity; an idle action is not release evidence.
+        const auto saved_jobs=applicant.career_time;
+        check(career::work_time::credit(applicant.career_time,
+                  unsigned(career::registry::Role::material_processor),w.tick-1)&&
+              valid_career_time(applicant,w.tick)&&applicant.career_time.occupation&&
+              !prepare().authority.organization,
+              "independent primary occupation cannot be silently withdrawn");
+        applicant.career_time=saved_jobs;
+        check(prepare().authority.organization==7,"unoccupied candidate remains eligible");
         scope.reserve(w,applicant.id);
         check(!prepare().authority.organization,"reserved action denies candidate");
     }
