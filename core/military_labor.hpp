@@ -8,6 +8,7 @@
 #include "portable_supplies.hpp"
 #include "military_mandate.hpp"
 #include "multi_field.hpp"
+#include "building_responsibility.hpp"
 
 namespace genesis::military::labor {
 // Reuse the actual late project claim; never create another paid clock.
@@ -25,13 +26,15 @@ struct EnlistmentCandidate {
 // owners; a future paid succession can release the worker first.
 inline bool civilian_release_ready(const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
-        std::uint64_t pixel) noexcept {
+        const infrastructure::Responsibilities& shelters,std::uint64_t pixel) noexcept {
     return pixel>=3&&!multi_field::has_primary(farms,pixel)&&
+        !infrastructure::has_responsibility(shelters,pixel)&&
         construction::project_for(sites,pixel)<0&&!discovery::is_researcher(knowledge,pixel);
 }
 inline EnlistmentCandidate prepare_enlistment(const World& w,
         const discovery::State& knowledge,const construction::State& sites,
-        const multi_field::State& farms,const housing::State& homes,const Citizen& chair,
+        const multi_field::State& farms,const housing::State& homes,
+        const infrastructure::Responsibilities& shelters,const Citizen& chair,
         const Citizen& applicant,std::uint64_t organization,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     if(!project_labor::active||chair.id==applicant.id||
@@ -43,7 +46,7 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
        !civilian_work_available(applicant,w.tick)||
        applicant.career_time.last_tick>=w.tick||
        project_labor::blocked(w,applicant.id)||
-       !civilian_release_ready(knowledge,sites,farms,applicant.id)||
+       !civilian_release_ready(knowledge,sites,farms,shelters,applicant.id)||
        !portable::ration_ready(applicant,w.tick)||
        (sanctuary&&(!founder_policy::valid(*sanctuary)||
         founder_policy::contains(*sanctuary,applicant.x,applicant.y))))return {};

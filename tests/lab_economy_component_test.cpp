@@ -171,8 +171,8 @@ static void check_council_jurisdiction(){
     // Actual affiliation, current chair, exclusive action and conserved
     // portions are all necessary to stage a service candidate.
     // The existing field manager is not spare labor, even with a mandate.
-    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,5)&&
-          !military::labor::civilian_release_ready(state->knowledge,sites,farms,6),
+    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,5)&&
+          !military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,6),
           "staffed agricultural or storage responsibility cannot be abandoned");
     // A different adult is actually housed in this polity and has no
     // primary workplace. Use the existing residence admission transaction.
@@ -183,23 +183,23 @@ static void check_council_jurisdiction(){
           housing::admit(w,sites,state->shelter_conditions,state->residences,
                          construction::hut,applicant)&&
           polity::membership(w,sites,farms,state->residences,applicant).polity==7&&
-          military::labor::civilian_release_ready(state->knowledge,sites,farms,applicant.id),
+          military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,applicant.id),
           "actual housed applicant with uncommitted civilian responsibility");
     // The same authoritative construction owner blocks an active project.
     auto& pending=sites.sites[construction::field_slot(2)];
     const auto original=pending;
     pending.stage=construction::Stage::building;pending.builder=applicant.id;
-    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,applicant.id),
+    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,applicant.id),
           "funded construction responsibility cannot be abandoned");
     pending=original;
     const auto prior_job=state->knowledge.job;
     state->knowledge.job.active=true;state->knowledge.job.researcher=applicant.id;
-    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,applicant.id),
+    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,applicant.id),
           "active research responsibility cannot be abandoned");
     state->knowledge.job=prior_job;
     const auto prepare=[&]() noexcept {
         return military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
-            state->residences,chair,applicant,7,nullptr);
+            state->residences,state->upkeep.roles,chair,applicant,7,nullptr);
     };
     {
         project_labor::Scope scope;
@@ -237,8 +237,22 @@ static void check_council_jurisdiction(){
               !military::service::runtime_admitted(proposal.service_book),
               "real qualified candidate is staged but not admitted");
         check(!military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
-                  state->residences,w.descendants[0],applicant,1,nullptr).authority.organization,
+                  state->residences,state->upkeep.roles,w.descendants[0],applicant,1,nullptr).authority.organization,
               "chair cannot enlist another polity's member");
+        // Controlled standing-duty fixture: current role, not a past repair.
+        auto& shelter=state->upkeep.roles[construction::hut];
+        const auto saved_shelter=shelter;
+        shelter.manager=applicant.id;
+        shelter.since=shelter.last_near=w.tick;
+        ++shelter.assignments;
+        check(infrastructure::has_responsibility(state->upkeep.roles,applicant.id)&&
+              !military::labor::civilian_release_ready(state->knowledge,sites,farms,
+                  state->upkeep.roles,applicant.id)&&!prepare().authority.organization&&
+              applicant.military_service.status==military::service::Status::never&&
+              shelter.manager==applicant.id,
+              "standing shelter duty cannot be vacated by recruitment preflight");
+        shelter=saved_shelter;
+        check(prepare().authority.organization==7,"release guard reads current responsibility");
         scope.reserve(w,applicant.id);
         check(!prepare().authority.organization,"reserved action denies candidate");
     }

@@ -13,6 +13,13 @@ struct Responsibility {
     std::uint64_t manager{},since{},last_near{},assignments{},vacancies{};
 };
 using Responsibilities=std::array<Responsibility,construction::site_count>;
+// Shared standing-duty query; neither occupation nor last repair alone
+// establishes a current responsibility.
+inline bool has_responsibility(const Responsibilities& roles,std::uint64_t pixel) noexcept {
+    if(!pixel)return false;
+    for(const auto& role:roles)if(role.manager==pixel)return true;
+    return false;
+}
 inline bool manager_eligible(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const Shelters& conditions,unsigned k,
         std::uint64_t id) noexcept {

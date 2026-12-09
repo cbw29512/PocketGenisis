@@ -133,9 +133,7 @@ inline bool review_independent(World& w,const discovery::State& knowledge,
            multi_field::has_primary(farms,c.id)||construction::project_for(sites,c.id)>=0||
            discovery::is_researcher(knowledge,c.id)||
            (sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y)))continue;
-        bool responsible=false;
-        if(shelters)for(const auto& p:*shelters)if(p.manager==c.id){responsible=true;break;}
-        if(responsible)continue;
+        if(shelters&&infrastructure::has_responsibility(*shelters,c.id))continue;
         const auto bps=chance(c,w.tick);
         if(!bps)continue;
         const auto support=offer(w,knowledge,sites,farms,reserve,c,true);
