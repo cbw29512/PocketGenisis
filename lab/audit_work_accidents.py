@@ -46,7 +46,7 @@ def replay(seed, row, policy="3"):
 
 
 def earlier_death(cause, impact_version):
-    return 1 <= cause <= 7 or (cause == 11 and impact_version in ("4", "5", "6", "7"))
+    return 1 <= cause <= 7 or (cause == 11 and impact_version in ("4", "5", "6", "7", "8"))
 
 
 def audit(info, segments, prefix, people):

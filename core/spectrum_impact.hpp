@@ -9,7 +9,7 @@ namespace genesis::spectrum_impact {
 // maximum and scale it by the actual activated severity.
 // Threat: old diamond; severe: existing climate region; world-shattering:
 // entire map. This is not an empirical impact or climate model.
-inline constexpr unsigned version=7,radius=2,loss_percent=50;
+inline constexpr unsigned version=8,radius=2,loss_percent=50;
 constexpr unsigned damage_percent(event_spectrum::Severity severity) noexcept {
     return unsigned(severity)*loss_percent/10;
 }
@@ -25,7 +25,11 @@ struct Evidence {
 };
 inline constexpr std::uint64_t domain=UINT64_C(0x53504543494d5043);
 constexpr bool admitted(const event_spectrum::Proposal& p) noexcept {
-    return p.family==event_spectrum::Family::asteroid&&
+    // Geological catastrophes share the physical stock/fabric owner.
+    // Only the asteroid family is admitted by the separate mortality owner.
+    return (p.family==event_spectrum::Family::asteroid||
+            p.family==event_spectrum::Family::geological)&&
+           p.band==event_spectrum::Band::catastrophic&&p.conditional_face==10&&
            unsigned(p.severity)>=1&&unsigned(p.severity)<=10;
 }
 inline unsigned center(std::uint64_t seed,std::uint64_t year) noexcept {

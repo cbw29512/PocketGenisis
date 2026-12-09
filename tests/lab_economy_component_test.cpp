@@ -484,7 +484,9 @@ static void check_spectrum_stock_impact(){
 }
 static void check_expanded_asteroid_stock(){
     using S=event_spectrum::Severity;
-    for(unsigned level=1;level<=10;++level){
+    // Both families execute the same conserved physical transaction;
+    // all ten magnitudes and all three footprint scopes are exercised.
+    for(unsigned face:{1u,8u})for(unsigned level=1;level<=10;++level){
         const auto severity=static_cast<S>(level);
         auto w=std::make_unique<World>();
         auto state=std::make_unique<exceptional::State>();
@@ -492,7 +494,7 @@ static void check_expanded_asteroid_stock(){
         event_spectrum::Proposal p{};
         for(std::uint64_t seed=1;seed<2000000;++seed){
             p=event_spectrum::schedule(seed,1);
-            if(spectrum_impact::admitted(p)&&p.severity==severity){w->seed=seed;break;}
+            if(p.face==face&&spectrum_impact::admitted(p)&&p.severity==severity){w->seed=seed;break;}
         }
         check(w->seed!=0,"seeded expanded asteroid fixture");
         w->tick=p.tick;const auto center=spectrum_impact::center(w->seed,1);
@@ -710,7 +712,7 @@ static void check_conditional_accident_magnitude(){
 }
 static void check_catastrophic_rate_owners(){
     namespace s=event_spectrum;
-    static_assert(s::rules_version==6&&s::conditional_faces==10);
+    static_assert(s::rules_version==7&&s::conditional_faces==10);
     unsigned count=0;
     for(unsigned face=1;face<=1000;++face){
         const bool special=face<=100||face>=901;
@@ -743,6 +745,8 @@ static void check_catastrophic_rate_owners(){
             const auto p=s::classify(face,10,level);
             check(p.face==face&&p.severity_face==level&&unsigned(p.severity)==level,
                   "activated catastrophe gets ten real severity levels");
+            check(spectrum_impact::admitted(p)==(face==1||face==8),
+                  "only the two physical catastrophe families admit stock damage");
             check(spectrum_disaster::admitted(p)==(face==1&&level==10),
                   "only activation ten and severity ten admit global mortality");
         }

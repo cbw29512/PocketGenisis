@@ -189,6 +189,21 @@ class SpectrumAuditTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_event(dict(row, food_percent="95"), expected, definition, 43200, policy="4")
 
+    def test_v7_geological_stock_activation(self):
+        definition = dict(band="catastrophic", title="fixture", proposal_status="reserved",
+                          candidate_duration_years="0", **dict.fromkeys(RATE_FIELDS, "100"))
+        for activation in range(1,11):
+            for level in (range(1,11) if activation == 10 else (0,)):
+                expected = dict(year=1, tick=100, face=8, conditional_face=activation,
+                                severity=level, family=8, band="catastrophic", severity_face=level)
+                status = "mapped_stock" if level else "catastrophic_show"
+                row = dict({k: str(v) for k,v in expected.items()}, title="fixture",
+                           status=status, effect_policy_version="7", duration_years="0",
+                           expires_tick="0", **dict.fromkeys(RATE_FIELDS, "100"))
+                self.assertEqual(verify_event(row, expected, definition, 43200, True, True, True, "7"), status)
+                with self.assertRaises(ValueError):
+                    verify_event(dict(row, status="mapped_disaster"), expected, definition, 43200, True, True, True, "7")
+
     def test_v6_annual_disease_activation(self):
         for face in (4, 5):
             definition = dict(band="catastrophic", title="fixture", proposal_status="reserved",

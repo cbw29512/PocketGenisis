@@ -35,7 +35,7 @@ def bounded(seed, domain, year, limit):
 def proposal(seed, year, ticks, policy="2"):
     face = bounded(seed, 0x574f524c44443130, year, 1000) + 1
     tick = (year - 1) * ticks + bounded(seed, 0x574f524c44444154, year, ticks) + 1
-    d10 = policy in ("4", "5", "6")
+    d10 = policy in ("4", "5", "6", "7")
     special = (face <= 100 or face >= 901) if d10 else (face <= 10 or face == 1000)
     conditional = (bounded(seed, 0x535045435452554d, year, 10 if d10 else 1000) + 1
                    if special else 0)
@@ -71,11 +71,11 @@ CATASTROPHIC_RATES = {
 
 def verify_catastrophic_catalog(definition, face, policy):
     if face <= 10:
-        changes = CATASTROPHIC_RATES.get(face, {}) if policy in ("3", "4", "5", "6") else {}
+        changes = CATASTROPHIC_RATES.get(face, {}) if policy in ("3", "4", "5", "6", "7") else {}
     elif face in range(19, 95, 15) or face == 990:
         # Independently enforce the added policy-v5 producer bindings.
         changes = ({"food_percent": 105} if face == 990 else
-                   {"food_percent": 95, "water_percent": 95}) if policy in ("5", "6") else {}
+                   {"food_percent": 95, "water_percent": 95}) if policy in ("5", "6", "7") else {}
     else:
         return
     if (definition["proposal_status"] != ("mapped_candidate" if changes else "reserved")
@@ -91,7 +91,7 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
             raise ValueError(f"spectrum draw mismatch: {key}")
     verify_catastrophic_catalog(definition, expected["face"], policy)
     status = STATUSES[definition["proposal_status"]]
-    d10 = policy in ("4", "5", "6")
+    d10 = policy in ("4", "5", "6", "7")
     show = d10 and expected["face"] <= 10 and not expected["severity"]
     if show:
         status = "catastrophic_show"
@@ -100,7 +100,9 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
         status = "mapped_stock"
     if disaster and expected["family"] == 1 and expected["severity"] == (10 if d10 else 3):
         status = "mapped_disaster"
-    if policy == "6" and expected["family"] in (4, 5) and not show:
+    if policy == "7" and physical and expected["family"] == 8 and not show:
+        status = "mapped_stock"
+    if policy in ("6", "7") and expected["family"] in (4, 5) and not show:
         status = "mapped_disease"
     duration = 0 if show else int(definition["candidate_duration_years"])
     def rate(k):
@@ -198,22 +200,23 @@ def run(root, through):
     info = meta(root / "run.meta")
     ticks, seed = int(info["ticks_per_year"]), int(info["accepted_seed"])
     impact_version = info.get("spectrum_impact_version")
-    if impact_version not in (None, "1", "2", "3", "4", "5", "6", "7"):
+    if impact_version not in (None, "1", "2", "3", "4", "5", "6", "7", "8"):
         raise ValueError("Unsupported physical impact policy")
-    physical = impact_version in ("1", "2", "3", "4", "5", "6", "7")
-    tile_evidence = impact_version in ("2", "3", "4", "5", "6", "7")
-    disaster = impact_version in ("3", "4", "5", "6", "7")
-    cohort_evidence = impact_version in ("4", "5", "6", "7")
-    expanded = impact_version in ("5", "6", "7")
-    environment = impact_version in ("6", "7")
+    physical = impact_version in ("1", "2", "3", "4", "5", "6", "7", "8")
+    tile_evidence = impact_version in ("2", "3", "4", "5", "6", "7", "8")
+    disaster = impact_version in ("3", "4", "5", "6", "7", "8")
+    cohort_evidence = impact_version in ("4", "5", "6", "7", "8")
+    expanded = impact_version in ("5", "6", "7", "8")
+    environment = impact_version in ("6", "7", "8")
     # Existing unified v6 history with v2 rates remains readable. Bind the
     # selected catalog revision to every chronological row below.
     policy = None
     declared_policy = info.get("spectrum_rate_policy_version", "2")
-    if (declared_policy not in ("2", "3", "4", "5", "6") or declared_policy == "3" and not environment
-            or (declared_policy in ("4", "5", "6")) != (impact_version == "7")):
+    if (declared_policy not in ("2", "3", "4", "5", "6", "7") or declared_policy == "3" and not environment
+            or (declared_policy in ("4", "5", "6")) != (impact_version == "7")
+            or (declared_policy == "7") != (impact_version == "8")):
         raise ValueError("Unsupported declared spectrum rate policy")
-    d10 = declared_policy in ("4", "5", "6")
+    d10 = declared_policy in ("4", "5", "6", "7")
     huts = {}
     shelter_damage = 0
     disaster_rows = disaster_deaths = 0

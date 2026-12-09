@@ -7,7 +7,7 @@
 namespace genesis::spectrum_environment {
 // Actual environmental state, not an additional event or a mortality roll.
 // Same provisional half-stock law and exact footprint as the existing
-// asteroid debit. Animals subsequently feed through their normal owner.
+// physical catastrophe debit. Animals subsequently feed through their normal owner.
 struct ShelterDebit {
     std::uint64_t building{},wear_before{},wear_after{};
     unsigned slot{},tile{},before{},after{};

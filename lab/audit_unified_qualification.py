@@ -17,7 +17,7 @@ def run(root, through, revision):
     info = meta(root / "run.meta")
     required = {"source_revision": revision, "work_accident_version": "4", "predator_runtime_version": "2",
                 "conflict_runtime_version": "4", "conflict_observation_version": "2",
-                "construction_tool_audit_version": "1", "spectrum_impact_version": "7", "spectrum_rate_policy_version": "6",
+                "construction_tool_audit_version": "1", "spectrum_impact_version": "8", "spectrum_rate_policy_version": "7",
                 "disaster_personality_version": "1", "unified_preservation_version": "1",
                 "pollution_ledger_evidence_version": "3", "disease_episode_version": "2"}
     if any(info.get(key) != value for key, value in required.items()):
