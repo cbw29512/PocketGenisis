@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=19,rules=2;
+inline constexpr std::uint16_t version=20,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -15,7 +15,7 @@ inline constexpr std::uint16_t version=2,rules=1;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 // Previous component allowance plus the maximum additional serialized
 // actor ID and unit byte for each cargo slot. Outer envelope is unchanged.
-inline constexpr std::size_t limit=64*1024+9*manure::cargo::slots+32*construction::store_count;
+inline constexpr std::size_t limit=64*1024+9*manure::cargo::slots+48*construction::store_count;
 #else
 inline constexpr std::size_t limit=64*1024;
 #endif
@@ -43,6 +43,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,pollution::version);h=identity_mix(h,manure::cargo::version);
     h=identity_mix(h,manure::cargo::slots);h=identity_mix(h,manure::cargo_lifecycle_version);
     h=identity_mix(h,food_council::version);h=identity_mix(h,polity::version);
+    h=identity_mix(h,food_council::mandate_version);
     h=identity_mix(h,career_support::version);h=identity_mix(h,storage::goal::survey_interval);
     h=identity_mix(h,food_barter::version);
     h=identity_mix(h,food_barter::water_target);

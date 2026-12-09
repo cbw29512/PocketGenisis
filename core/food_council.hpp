@@ -9,6 +9,8 @@ namespace genesis::food_council {
 // The actual storekeeper convenes at least one nearby staffed field.
 // No invented vote, recruitment, salary, new resources or military power.
 inline constexpr unsigned version=3;
+// Additive military authorization schema; civilian council law is unchanged.
+inline constexpr unsigned mandate_version=1;
 static_assert(construction::field_count<32,"bounded council field mask");
 inline constexpr unsigned field_mask=(1u<<construction::field_count)-1;
 struct Jurisdiction {
@@ -22,6 +24,8 @@ struct State {
     // Immutable physical store identity, not a claimed territory.
     std::uint64_t store{},last_store{};
     unsigned fields{};
+    // Permission belongs to this office term; it creates no people or assets.
+    std::uint64_t mandate_since{},mandate_last_decision{};
 };
 inline bool near(const Citizen& c,const construction::Site& site) noexcept {
     return workplace_responsibility::distance(c,site)<=workplace_responsibility::local_radius;
@@ -103,6 +107,9 @@ inline bool valid(const State& s,std::uint64_t tick) noexcept {
        bool(s.chair)!=bool(s.since)||s.since>tick||s.last_tick>tick||
        (s.chair&&s.chair<3)||bool(s.chair)!=bool(s.store)||
        bool(s.chair)!=bool(s.fields)||(s.fields&~field_mask)||s.store>s.since)return false;
+    if(s.mandate_last_decision>tick||(s.mandate_last_decision&&!s.formed)||
+       (s.mandate_since&&(!s.chair||s.mandate_since<s.since||
+                          s.mandate_since!=s.mandate_last_decision)))return false;
     if(!s.coordinated)return !s.last_tick&&!s.last_actor&&!s.last_chair&&!s.last_field&&!s.last_task&&!s.last_store;
     return s.formed&&s.last_tick&&s.last_store&&s.last_store<=s.last_tick&&s.last_actor>=3&&s.last_chair>=3&&
         s.last_actor!=s.last_chair&&s.last_field<construction::field_count&&
@@ -142,6 +149,8 @@ inline bool transition(State& s,const Jurisdiction& next,std::uint64_t tick) noe
     }else{
         if((s.chair&&s.ended==UINT64_MAX)||(next.chair&&(!tick||s.formed==UINT64_MAX)))return false;
         if(s.chair)++candidate.ended;
+        // A successor never inherits recruitment permission.
+        candidate.mandate_since=0;
         candidate.chair=next.chair;candidate.store=next.store;candidate.fields=next.fields;
         candidate.since=next.chair?tick:0;
         if(next.chair)++candidate.formed;

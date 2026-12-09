@@ -167,7 +167,10 @@ def audit(root, through):
     council_version = info.get("food_council_version")
     if council_version not in (None, "1", "2", "3"):
         raise ValueError("Unsupported food council policy")
-    council_previous = council_initial(council_version)
+    mandate_version = info.get("military_mandate_version")
+    if mandate_version not in (None, "1") or (mandate_version and council_version != "3"):
+        raise ValueError("Unsupported military mandate policy")
+    council_previous = council_initial(council_version, bool(mandate_version))
     polity_version = info.get("polity_membership_version")
     if polity_version not in (None, "1", "2") or (polity_version and council_version != "3"):
         raise ValueError("Unsupported polity membership policy")
@@ -321,7 +324,8 @@ def audit(root, through):
                         recovered != manure_previous["pollution_recovered"]-old["pollution_recovered"]):
                     raise ValueError("Manure work does not reconcile to inventory")
         if council_version:
-            council_previous = council_boundary(folder, prefix, start, end, council_previous, council_version)
+            council_previous = council_boundary(folder, prefix, start, end, council_previous,
+                                               council_version, bool(mandate_version))
         if polity_version == "2":
             polity_members, polity_previous, changed = polity_segment(
                 folder, prefix, start, end, polity_previous)

@@ -183,6 +183,43 @@ class EconomicWorkAuditTest(unittest.TestCase):
 
 
 class IndependentCouncilAuditTest(unittest.TestCase):
+    def test_military_mandate_replay_and_term_loss(self):
+        import tempfile
+        from pathlib import Path
+        from audit_food_council import boundary, initial, FIELDS, JURISDICTION_FIELDS, MANDATE_FIELDS
+        fields = FIELDS + JURISDICTION_FIELDS + MANDATE_FIELDS
+        origin = initial("3", True)
+        state = {i: dict(row) for i, row in origin.items()}
+        records = []
+        def emit(tick, kind, slot):
+            records.append((tick, kind, *(state[slot][key] for key in fields), slot))
+        for slot in state:
+            emit(0, "boundary", slot)
+        state[0].update(chair_id=3, since=1, formed=1, store_id=1, field_mask=1)
+        emit(1, "change", 0)
+        state[0].update(mandate_since=2, mandate_last_decision=2)
+        emit(2, "change", 0)
+        state[0].update(chair_id=4, since=3, formed=2, ended=1, mandate_since=0)
+        emit(3, "change", 0)
+        for slot in state:
+            emit(4, "boundary", slot)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "seed-1.farm-work.csv").write_text("tick,actor_id,site_slot,task,role_id\n")
+            def write():
+                with (root / "seed-1.food-council.csv").open("w", newline="") as stream:
+                    writer = csv.writer(stream)
+                    writer.writerow(("tick", "event", *fields, "council_slot"))
+                    writer.writerows(records)
+            write()
+            self.assertEqual(boundary(root, "seed-1", 0, 4, origin, "3", True), state)
+            row = list(records[6])
+            row[2 + fields.index("mandate_since")] = 2
+            records[6] = tuple(row)
+            write()
+            with self.assertRaisesRegex(ValueError, "military mandate|Military mandate"):
+                boundary(root, "seed-1", 0, 4, origin, "3", True)
+
     def test_parallel_councils_and_overlap_refusal(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
