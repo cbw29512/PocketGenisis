@@ -482,6 +482,39 @@ static void check_off_pulse_exposure(){
               !pollution_exposure::present(*restored),"pulse clears pending state once");
     }
 }
+static void check_conflict_reserve_alternative(){
+    auto w=std::make_unique<World>();
+    w->tick=20*ticks_per_year;w->surface_rules=physical_surface_rules_id;
+    w->descendant_count=2;w->next_citizen_id=5;
+    for(unsigned i=0;i<2;++i){
+        auto& c=w->descendants[i];c.id=3+i;c.x=1;c.y=1;c.health=100;c.hunger=25;
+        c.personality.fill(50);
+    }
+    const auto tile=width+1;
+    for(auto& t:w->tiles){t.surface=Surface::land;t.food=0;t.water_body_id=0;}
+    w->tiles[tile].food=1;
+    construction::State sites{};
+    storage::State reserve{};
+    auto& site=sites.sites[construction::store];
+    site.stage=construction::Stage::complete;site.tile=tile+1;site.started=1;site.finished=2;
+    reserve.balance=1;reserve.deposited=1;
+    check(storage::batches::add(reserve.lots,w->tick+1),"actual unexpired reserve");
+    const local_conflict::Pair pair{3,4,local_conflict::Resource::food,1,1,2};
+    const local_conflict::runtime::SupplyView supplies{&sites,&reserve};
+    check(!local_conflict::runtime::available(*w,pair,3,supplies)[local_conflict::confront]&&
+          !local_conflict::runtime::available(*w,pair,4,supplies)[local_conflict::confront]&&
+          reserve.balance==1&&w->tiles[tile].food==1,
+          "actual nearby edible reserve suppresses conflict without invented consumption");
+    {
+        const founder_policy::Sanctuary eden{2,1,1,1};
+        const SanctuaryMovementScope scope{*w,&eden};
+        check(local_conflict::runtime::available(*w,pair,3,supplies)[local_conflict::confront],
+              "Eden reserve is not an alternative");
+    }
+    ++w->tick;
+    check(local_conflict::runtime::available(*w,pair,3,supplies)[local_conflict::confront],
+          "expired reserve cannot suppress real scarcity");
+}
 static void check_reserve_access(){
     auto w=std::make_unique<World>();
     construction::State sites{};
@@ -636,6 +669,7 @@ int main(){
         check_full_cargo_capacity();
         check_cargo_drop_batch();
         check_reserve_access();
+        check_conflict_reserve_alternative();
         check_council_jurisdiction();
         check_polluted_drink_exposure();
         check_off_pulse_exposure();

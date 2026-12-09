@@ -706,6 +706,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
         ,injury::runtime::Admit{*wounds}
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ,local_conflict::runtime::SupplyView{&sites,&reserve}
+#endif
         ))return false;
     if(conflict_fatality){
         discovery::reconcile_holders(w,research);

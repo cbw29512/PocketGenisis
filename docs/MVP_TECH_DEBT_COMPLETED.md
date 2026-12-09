@@ -203,3 +203,7 @@ D08 follow-up: the staged disaster receipt prefix computes each mortality and pe
 ### D09/D10 unified food preservation and conserved stock
 
 Actual paid fresh storage deposits use the existing retained community level and ordinary 10 bp/level contract; integer lifetime rounds once (240 ticks at levels 0–4, 241 at level 5). The isolated 100 bp experiment remains separate. Food and labor are still debited once; drying remains independently fuel-paid; knowledge loss affects only new lots. The actual deadline is published and independently checked. Sorted due lots expire with one compaction, and invalid unsigned stock sums are refused. Profile metadata and fingerprint are versioned. IMPLEMENTED / QUALIFICATION PENDING. No whole-occupation replacement or statistical claim.
+
+### D06/D09 shared scarcity and stored food
+
+The actual integrated local conflict scheduler now receives the existing construction and reserve owners. A nearby accessible completed store with actual unexpired edible stock suppresses confrontation eligibility for food encounters, without spending any food or granting need relief. Expired, inaccessible and Eden stocks are excluded. Natural alternate resource search remains the fallback. The live profile identity incorporates the new source policy. Controlled unified fixture added. IMPLEMENTED / QUALIFICATION PENDING; contextual gate and broader relationships/war remain open; independent evidence of all alternate stock availability remains a D10 obligation.

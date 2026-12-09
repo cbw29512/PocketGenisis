@@ -15,12 +15,15 @@
 #include "local_conflict_execution.hpp"
 #include "local_conflict_observation.hpp"
 #include "land_movement.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "food_store_state.hpp"
+#endif
 #include <memory>
 #include <stdexcept>
 
 namespace genesis::local_conflict::runtime {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=3;
+inline constexpr unsigned version=3,scarcity_sources_version=1;
 #else
 inline constexpr unsigned version=1;
 #endif
@@ -33,6 +36,9 @@ static_assert(rules.maximum_damage>0&&rules.maximum_damage<=100);
 inline constexpr std::uint64_t identity_parameters[]={version,interval,
     domain,response_domain,pair_domain,1,
     rules.decisions.winning_faces,rules.escalation_faces,rules.maximum_damage,30,30,30
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,scarcity_sources_version
+#endif
 #ifdef PG_LAB_COMBINED_CONFLICT_EXPERIMENT
     ,event_namespace,event_payload_max
 #endif
@@ -63,7 +69,33 @@ public:
 // Remaining idle adults after survival and work. Reachable alternate
 // natural stock excludes confrontation. Unified profile handles both
 // resource kinds through the same disjoint-pair scheduler.
-inline std::array<bool,count> available(const World& w,Pair p,std::uint64_t id) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Read actual shared reserve stocks, not a discovery flag or a promised
+// delivery. This suppresses mutual confrontation when an alternative
+// edible portion exists; it does not reserve or consume a second meal.
+struct SupplyView {
+    const construction::State* sites{};
+    const storage::State* reserve{};
+};
+inline bool reserve_alternative(const World& w,const Citizen& c,const SupplyView& supplies) noexcept {
+    if(!supplies.sites||!supplies.reserve||w.tick==UINT64_MAX)return false;
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto& site=supplies.sites->sites[construction::store_slot(i)];
+        if(!site.started||!site.finished||site.finished>w.tick||
+           !storage::reachable_at(w,site,c))continue;
+        const auto& stock=storage::local_state(*supplies.reserve,i);
+        if(stock.balance&&stock.withdrawn!=UINT64_MAX&&stock.lots.count==stock.balance&&
+           stock.lots.count<=stock.lots.expiry.size()&&
+           stock.lots.expiry[stock.lots.count-1]>w.tick)return true;
+    }
+    return false;
+}
+#endif
+inline std::array<bool,count> available(const World& w,Pair p,std::uint64_t id
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ,const SupplyView& supplies={}
+#endif
+        ) noexcept {
     const auto* c=live_citizen(w,id);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!c||unsigned(p.resource)>unsigned(Resource::water))return {};
@@ -76,7 +108,11 @@ inline std::array<bool,count> available(const World& w,Pair p,std::uint64_t id) 
         const int x=int(c->x)+dx[i],y=int(c->y)+dy[i];
         exit|=land_walkable(w,x,y)&&sanctuary_step_allowed(w,c->x,c->y,x,y);
     }
-    const bool alternate=find_resource(w,*c,p.resource==Resource::water).found;
+    const bool alternate=
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        (p.resource==Resource::food&&reserve_alternative(w,*c,supplies))||
+#endif
+        find_resource(w,*c,p.resource==Resource::water).found;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     return {exit,exit,!alternate};
 #else
@@ -85,7 +121,11 @@ inline std::array<bool,count> available(const World& w,Pair p,std::uint64_t id) 
 }
 template<class Admit=hazard_death::NoRawWoundAdmission>
 inline bool finish(World& w,const founder_policy::Sanctuary* sanctuary,bool& fatalities,
-                   const Admit& admit={}) noexcept {
+                   const Admit& admit={}
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                   ,const SupplyView& supplies={}
+#endif
+                   ) noexcept {
     fatalities=false;
     if(!w.tick||w.tick%interval)return true;
     if(!active||!sanctuary||!founder_policy::valid(*sanctuary))return false;
@@ -94,7 +134,14 @@ inline bool finish(World& w,const founder_policy::Sanctuary* sanctuary,bool& fat
     const SanctuaryMovementScope boundary{w,sanctuary};
     auto& pulse=active->pulse();
     if(pulse.tick&&pulse.tick!=w.tick)return false;
-    if(!execute_phase(w,active->phase(),rules,sanctuary,available,
+    const auto availability=[&](const World& world,Pair pair,std::uint64_t id) noexcept {
+        return available(world,pair,id
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ,supplies
+#endif
+            );
+    };
+    if(!execute_phase(w,active->phase(),rules,sanctuary,availability,
         [](const EncounterReceipt* r,std::size_t n) noexcept{return active->reserve(r,n);},
         fatalities,
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
