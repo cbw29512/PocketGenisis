@@ -51,10 +51,33 @@ def proposal(seed, year, ticks):
                 severity=severity, family=family, band=band)
 
 
-def verify_event(row, expected, definition, ticks, physical=False, disaster=False, expanded=False):
+# Independent contract for the new partial catastrophic rate effects.
+# Do not derive these from an English title or trust the exported catalog.
+CATASTROPHIC_RATES = {
+    2: {"food_percent": 95, "wood_percent": 95, "winter_forage_percent": 95},
+    6: {"food_percent": 95, "water_percent": 95, "wood_percent": 95,
+        "winter_forage_percent": 95, "summer_evaporation_percent": 105},
+    7: {"food_percent": 95, "winter_forage_percent": 95, "livestock_births_percent": 95},
+    9: {"fish_births_percent": 95, "wild_births_percent": 95, "livestock_births_percent": 95},
+}
+
+
+def verify_catastrophic_catalog(definition, face, policy):
+    if face > 10:
+        return
+    changes = CATASTROPHIC_RATES.get(face, {}) if policy == "3" else {}
+    if (definition["proposal_status"] != ("mapped_candidate" if changes else "reserved")
+            or definition["candidate_duration_years"] != ("1" if changes else "0")
+            or any(definition[k] != str(changes.get(k, 100)) for k in RATE_FIELDS)):
+        raise ValueError("Catastrophic rate contract mismatch")
+
+
+def verify_event(row, expected, definition, ticks, physical=False, disaster=False, expanded=False,
+                 policy="2"):
     for key, value in expected.items():
         if row[key] != str(value):
             raise ValueError(f"spectrum draw mismatch: {key}")
+    verify_catastrophic_catalog(definition, expected["face"], policy)
     status = STATUSES[definition["proposal_status"]]
     if physical and expected["family"] == 1 and (expected["severity"] == 1 or
                                                    expanded and expected["severity"] == 2):
@@ -63,7 +86,7 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
         status = "mapped_disaster"
     duration = int(definition["candidate_duration_years"])
     if (definition["band"] != expected["band"] or row["title"] != definition["title"]
-            or row["status"] != status or row["effect_policy_version"] != "2"
+            or row["status"] != status or row["effect_policy_version"] != policy
             or row["duration_years"] != str(duration)
             or int(row["expires_tick"]) != (expected["tick"] + ticks * duration if duration else 0)
             or any(row[k] != definition[k] for k in RATE_FIELDS)):
@@ -145,6 +168,12 @@ def run(root, through):
     cohort_evidence = impact_version in ("4", "5", "6")
     expanded = impact_version in ("5", "6")
     environment = impact_version == "6"
+    # Existing unified v6 history with v2 rates remains readable. Bind the
+    # selected catalog revision to every chronological row below.
+    policy = None
+    declared_policy = info.get("spectrum_rate_policy_version", "2")
+    if declared_policy not in ("2", "3") or declared_policy == "3" and not environment:
+        raise ValueError("Unsupported declared spectrum rate policy")
     huts = {}
     shelter_damage = 0
     disaster_rows = disaster_deaths = 0
@@ -157,10 +186,15 @@ def run(root, through):
         catalog = {}
         for row in csv.DictReader(stream):
             face = int(row["face"])
-            if (face in catalog or row["effect_policy_version"] != "2"
+            if policy is None:
+                policy = row["effect_policy_version"]
+                if policy != declared_policy:
+                    raise ValueError("Unsupported spectrum rate policy")
+            if (face in catalog or row["effect_policy_version"] != policy
                     or row["catalog_version"] != "1" or row["probability_ppm"] != "1000"
                     or row["active_in_engine"] != ("0" if row["proposal_status"] == "reserved" else "1")):
                 raise ValueError("invalid active spectrum catalog")
+            verify_catastrophic_catalog(row, face, policy)
             catalog[face] = row
     if set(catalog) != set(range(1, 1001)):
         raise ValueError("incomplete spectrum catalog")
@@ -188,7 +222,7 @@ def run(root, through):
                 expected = proposal(seed, year, ticks)
                 if not start < expected["tick"] <= end:
                     raise ValueError("spectrum event outside committed segment")
-                status = verify_event(row, expected, catalog[expected["face"]], ticks, physical, disaster, expanded)
+                status = verify_event(row, expected, catalog[expected["face"]], ticks, physical, disaster, expanded, policy)
                 if status == "mapped_disaster":
                     expected_disasters[expected["tick"]] = year
                 statuses[status] += 1
@@ -265,7 +299,7 @@ def run(root, through):
     if previous != through or year - 1 != through // ticks:
         raise ValueError("missing or duplicate annual events")
     return {"checkpoint_tick": through, "events": year - 1,
-            "statuses": dict(statuses), "bands": dict(bands),
+            "statuses": dict(statuses), "bands": dict(bands), "rate_policy_version": policy,
             "scope": ("seeded_chronology_tile_debits_and_disaster_roll_archive_reconciliation" if disaster else
                       "seeded_chronology_and_exact_tile_debits" if tile_evidence else
                       "seeded_chronology_and_bounded_stock_receipts" if physical

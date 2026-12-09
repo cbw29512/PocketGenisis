@@ -11,6 +11,9 @@ enum class Effect : std::uint8_t {
     herd_recruitment_up, natural_food_up, summer_evaporation_down,
     forest_growth_up, broad_weather, ecological_opportunity,
     rain_recharge_down, fish_recruitment_down
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,volcanic_production_down, disrupted_seasons, famine_supply_down, ecological_recruitment_down
+#endif
 };
 struct Modifier {
     Effect effect{Effect::reserved};
@@ -19,6 +22,18 @@ struct Modifier {
 };
 constexpr Effect effect_for_face(unsigned face) noexcept {
     switch(band(face)){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    case Band::catastrophic:
+        // Explicit fictional partial effects. No inferred volcanic
+        // eruption, famine deaths, climate temperatures or species loss.
+        switch(face){
+        case 2:return Effect::volcanic_production_down;
+        case 6:return Effect::disrupted_seasons;
+        case 7:return Effect::famine_supply_down;
+        case 9:return Effect::ecological_recruitment_down;
+        default:return Effect::reserved;
+        }
+#endif
     case Band::neutral:return Effect::neutral;
     case Band::adverse:{
         // Explicit catalog slot mapping, not a parser of English titles.
@@ -67,6 +82,19 @@ constexpr Modifier modifier(unsigned face) noexcept {
         m.rates.winter_forage=105;m.rates.summer_evaporation=95;break;
     case Effect::ecological_opportunity:
         m.rates.food=105;m.rates.fish_births=105;m.rates.wild_births=105;break;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Use the existing one-year 95/105 rate vocabulary. Severity is
+    // recorded, not converted into an unapproved mortality or multiplier.
+    case Effect::volcanic_production_down:
+        m.rates.food=95;m.rates.wood=95;m.rates.winter_forage=95;break;
+    case Effect::disrupted_seasons:
+        m.rates.food=95;m.rates.water=95;m.rates.wood=95;
+        m.rates.winter_forage=95;m.rates.summer_evaporation=105;break;
+    case Effect::famine_supply_down:
+        m.rates.food=95;m.rates.winter_forage=95;m.rates.livestock_births=95;break;
+    case Effect::ecological_recruitment_down:
+        m.rates.fish_births=95;m.rates.wild_births=95;m.rates.livestock_births=95;break;
+#endif
     }
     m.duration_years=1;return m;
 }

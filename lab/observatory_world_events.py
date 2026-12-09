@@ -69,8 +69,11 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
                                                           if face == 1 and severity in (1, 2) and family == 1
                                                           else ("reserved_no_effect", "mapped_disaster")
                                                           if face == 1 and severity == 3 and family == 1
+                                                          else ("reserved_no_effect", "mapped_rate")
+                                                          if version == 3 and face in (2, 6, 7, 9) and family == face
                                                           else ("reserved_no_effect",))))
-                    or (face > 10 and (severity != 0 or status in ("mapped_stock", "mapped_disaster")))):
+                    or (face > 10 and (severity != 0 or status in ("mapped_stock", "mapped_disaster")))
+                    or (face <= 10 and status == "mapped_rate" and duration != 1)):
                 raise ValueError("Invalid spectrum event")
             details = {"title": row["title"], "selected_candidate": None,
                        "effective_event": None, "enabled": None, "status": status,

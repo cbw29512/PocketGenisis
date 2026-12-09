@@ -519,6 +519,36 @@ static void check_expanded_asteroid_stock(){
               state->events==1&&state->food_lost==lost,"no repeat or stale visible receipt");
     }
 }
+static void check_catastrophic_rate_owners(){
+    namespace s=event_spectrum;
+    static_assert(s::rules_version==3);
+    for(const unsigned face:{2u,6u,7u,9u}){
+        std::uint64_t seed=1;
+        for(;seed<100000;++seed)if(s::schedule(seed,1).face==face)break;
+        check(seed<100000,"actual seeded catastrophic rate fixture");
+        const auto p=s::schedule(seed,1);
+        const auto expected=s::modifier(face);
+        s::RateCache cache{};
+        check(expected.duration_years==1&&
+              s::same_rates(cache.at(seed,p.tick-1),annual_world::Rates{})&&
+              s::same_rates(cache.at(seed,p.tick),expected.rates)&&
+              s::same_rates(annual_policy::rates_at(seed,p.tick),expected.rates),
+              "actual annual owner admits partial catastrophic rates");
+        regional_weather::Cache weather{seed};
+        check(s::same_rates(weather.annual_rates(p.tick),expected.rates),
+              "physical renewal and event owner share the same rate");
+        const auto end=p.tick+ticks_per_year;
+        check(s::same_rates(cache.at(seed,end),s::active_rates(s::schedule(seed,2),end)),
+              "expired catastrophe removed without discarding overlapping event");
+    }
+    check(s::modifier(6).rates.food==95&&s::modifier(6).rates.water==95&&
+          s::modifier(6).rates.summer_evaporation==105&&
+          s::modifier(9).rates.wild_births==95&&s::modifier(9).rates.fish_births==95,
+          "existing bounded rates affect actual producer inputs");
+    for(const unsigned face:{1u,3u,4u,5u,8u,10u,1000u})
+        check(s::modifier(face).effect==s::Effect::reserved,
+              "do not silently invent other catastrophic mechanisms");
+}
 static void check_asteroid_environment(){
     auto w=std::make_unique<World>();auto wild=std::make_unique<wildlife::Wildlife>();
     auto event=std::make_unique<exceptional::Event>();
@@ -780,6 +810,7 @@ int main(){
         check_spectrum_stock_impact();
         check_expanded_asteroid_stock();
         check_asteroid_environment();
+        check_catastrophic_rate_owners();
         check_world_shattering_disaster();
         check_disaster_extinction_recovery();
         check_disaster_personality();

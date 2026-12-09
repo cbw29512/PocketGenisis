@@ -142,6 +142,26 @@ class SpectrumAuditTest(unittest.TestCase):
                 self.assertEqual(bool(row["conditional_face"]),
                                  row["face"] <= 10 or row["face"] == 1000)
 
+    def test_partial_catastrophic_rate_contract(self):
+        from audit_spectrum_prefix import CATASTROPHIC_RATES
+        for face, changes in CATASTROPHIC_RATES.items():
+            expected = dict(year=1, tick=100, face=face, conditional_face=5,
+                            severity=3, family=face, band="catastrophic")
+            rates = {k: str(changes.get(k, 100)) for k in RATE_FIELDS}
+            definition = dict(band="catastrophic", title="fixture",
+                              proposal_status="mapped_candidate",
+                              candidate_duration_years="1", **rates)
+            row = dict({k: str(v) for k, v in expected.items()}, title="fixture",
+                       status="mapped_rate", effect_policy_version="3", duration_years="1",
+                       expires_tick=str(100+43200), **rates)
+            self.assertEqual(verify_event(row, expected, definition, 43200, policy="3"),
+                             "mapped_rate")
+            with self.assertRaisesRegex(ValueError, "rate contract"):
+                verify_event(row, expected, definition, 43200)
+            with self.assertRaisesRegex(ValueError, "rate contract"):
+                verify_event(dict(row, food_percent="0"), expected,
+                             dict(definition, food_percent="0"), 43200, policy="3")
+
     def test_reserved_receipt_rejects_fabricated_effects(self):
         # Find a real deterministic reserved catastrophe rather than guessing a die.
         expected = next(p for seed in range(1, 10000)
