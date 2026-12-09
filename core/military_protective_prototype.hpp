@@ -70,7 +70,7 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
     const auto exposure=technology_effects::signed_exposure(true,
         technology_effects::Die::d1000,policy.baseline,policy.signed_modifier);
     if(!exposure.effective_faces||exposure.effective_faces>=probability::faces||
-       !production_trial::replay(stock.last_protective,w.seed))return false;
+       !replay_production(stock,w.seed)||stock.protective_history.size()>=production::limit)return false;
     production_trial::Record decision{w.tick,worker.id,council.store,
         static_cast<std::uint16_t>(exposure.effective_faces),
         static_cast<std::uint16_t>(production_trial::draw(w.seed,w.tick,worker.id,council.store))};
@@ -82,6 +82,25 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
     const auto binding_scrap=production_trial::lost(policy.binding,loss);
     auto totals=stock.protective_trials;
     if(!production_trial::record(totals,decision))return false;
+    const auto role=unsigned(career::registry::Role::material_processor);
+    const auto paid=worker.career_time.ticks[career::work_time::index(role)];
+    if(paid==UINT64_MAX)return false;
+    production::Receipt receipt{};
+    receipt.trial=decision;
+    receipt.community=technology_effects::retained(knowledge,worker,discovery::sewing).community;
+    receipt.asset=success?stock.produced+1:0;
+    receipt.paid_before=paid;receipt.paid_after=paid+1;
+    receipt.tile=static_cast<std::uint16_t>(tile);receipt.condition=policy.condition;
+    receipt.planned_a=policy.prepared;receipt.planned_b=policy.binding;
+    receipt.before_a=inputs.prepared[p.hide].units;receipt.before_b=inputs.bindings.lots[p.binding].units;
+    receipt.after_a=static_cast<std::uint16_t>(receipt.before_a-(success?policy.prepared:hide_scrap));
+    receipt.after_b=static_cast<std::uint16_t>(receipt.before_b-(success?policy.binding:binding_scrap));
+    receipt.tool_before=inputs.tools.remaining[tile];receipt.tool_after=receipt.tool_before-1;
+    receipt.loss=policy.failure_loss;
+    if(!production::valid(receipt,w.tick,w.next_citizen_id))return false;
+    // Reserve before paid work so allocation cannot silently drop evidence.
+    try{stock.protective_history.reserve(stock.protective_history.size()+1);}
+    catch(...){return false;}
     // True means a paid attempt committed, not necessarily a finished item.
     // Failure spends labor and tool condition; only the D10-derived
     // discarded fraction leaves inventory. The remainder stays local.
@@ -105,6 +124,7 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
             }
             stock.last_protective=decision;
             stock.protective_trials=totals;
+            stock.protective_history.push_back(receipt);
             return true;
         });
 }

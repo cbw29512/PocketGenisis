@@ -355,6 +355,25 @@ static void check_council_jurisdiction(){
                   saved->military_stock.protective_trials.effective_ppm==
                       stock.protective_trials.effective_ppm,
                   "statistical production exposure round-trips");
+            const auto& history=saved->military_stock.protective_history;
+            check(history.size()==2&&!history[0].asset&&history[1].asset==1&&
+                  history[0].paid_after==history[1].paid_before&&
+                  history[0].tool_after==history[1].tool_before&&
+                  eq::replay_production(saved->military_stock,pw.seed),
+                  "every paid manufacturing attempt round-trips with actual work and asset");
+            auto missing=saved->military_stock;missing.protective_history.erase(missing.protective_history.begin());
+            check(!eq::reconciles_protective(missing,inputs),
+                  "missing failed manufacturing evidence rejected");
+            auto changed=saved->military_stock;++changed.protective_history.front().after_a;
+            check(!eq::reconciles_protective(changed,inputs),
+                  "manufacturing receipt cannot conceal a material debit");
+            auto wrong=saved->military_stock;++wrong.assets[0].initial_condition;
+            check(!eq::reconciles_protective(wrong,inputs),
+                  "manufactured asset must match recorded initial condition");
+            auto wrong_roll=saved->military_stock;
+            wrong_roll.protective_history.front().trial.loss_roll=2;
+            check(!eq::replay_production(wrong_roll,pw.seed),
+                  "older failure roll must replay, not only latest trial");
             ++saved->military_stock.protective_trials.attempts;
             check(!eq::reconciles_protective(saved->military_stock,inputs),
                   "unmatched paid attempts rejected by cross-owner reconciliation");

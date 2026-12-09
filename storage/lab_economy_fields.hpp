@@ -143,6 +143,19 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     auto& totals=stock.protective_trials;
     io.field(totals.attempts);io.field(totals.successes);io.field(totals.effective_ppm);
     for(auto& count:totals.failures_by_face)io.field(count);
+    std::size_t attempts=stock.protective_history.size();
+    io.count(attempts,military::production::limit);
+    if constexpr(std::is_same_v<IO,Reader>)stock.protective_history.resize(attempts);
+    for(auto& r:stock.protective_history){
+        auto& t=r.trial;
+        io.field(t.tick);io.field(t.actor);io.field(t.organization);
+        io.field(t.winning_faces);io.field(t.roll);io.field(t.loss_roll);
+        io.field(r.community);io.field(r.asset);io.field(r.paid_before);io.field(r.paid_after);
+        io.field(r.tile);io.field(r.condition);io.field(r.planned_a);io.field(r.planned_b);
+        io.field(r.before_a);io.field(r.before_b);io.field(r.after_a);io.field(r.after_b);
+        io.field(r.tool_before);io.field(r.tool_after);
+        for(auto& n:r.loss)io.field(n);
+    }
     if(stock.count>military::equipment::capacity)
         throw std::runtime_error("invalid military equipment stock count");
     for(unsigned i=0;i<stock.count;++i){

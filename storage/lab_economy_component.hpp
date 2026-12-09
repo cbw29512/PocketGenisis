@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=34,rules=2;
+inline constexpr std::uint16_t version=35,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -47,7 +47,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,military::mandate::version);h=identity_mix(h,military::mandate::domain);
     h=identity_mix(h,military::equipment::version);h=identity_mix(h,military::equipment::capacity);
     h=identity_mix(h,production_trial::version);h=identity_mix(h,production_trial::domain);
-    h=identity_mix(h,production_trial::loss_domain);
+    h=identity_mix(h,production_trial::loss_domain);h=identity_mix(h,military::production::version);
     h=identity_mix(h,military::strategic::version);h=identity_mix(h,military::strategic::domain);
     h=identity_mix(h,military::strategic::peace_domain);
     h=identity_mix(h,military::deployment::version);
@@ -111,7 +111,7 @@ template<class S> inline bool valid_fields(const World& w,const S& s,
        !military::political::valid(s.strategic_decisions,s.deployments,s.war_effects)||
        !s.war_effects.records.empty()||!s.deployments.records.empty()||s.strategic_decisions.decisions||
        !military::equipment::valid_custody(s.military_stock,w)||
-       !production_trial::replay(s.military_stock.last_protective,w.seed)||
+       !military::equipment::replay_production(s.military_stock,w.seed)||
        s.military_stock.produced||s.military_stock.last_protective.tick)return false; // producer remains fail-closed
     for(unsigned i=0;i<construction::store_count;++i)
         if(!military::mandate::replay(food_council::at(s.farms,i).military,w.seed))return false;

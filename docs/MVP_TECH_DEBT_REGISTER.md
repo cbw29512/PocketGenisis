@@ -340,3 +340,14 @@ transfer. Codec and cross-owner checks require actual applied conflict
 history. Acceptance odds and duration remain uncalibrated. Exact-head
 qualification pending. Manufacturing still needs D09 qualified local
 capabilities; no equipment is unlocked by political decisions.
+
+D05 manufacturing provenance: each controlled protective attempt now
+retains its actual worker, retained community, local input and tool
+debits, paid work counter, D1000 outcome and D10 failure table, plus
+finished asset identity on success. The append-only receipt ledger
+reconstructs statistical totals, material consumption/scrap and live
+or retired protective inventory. All recorded draws replay rather
+than just the most recent attempt. Capacity/allocation refusal occurs
+before paid work. No new capability or manufacturing coefficients
+selected; D09 local qualification, shared streaming evidence and
+canonical scheduler remain required. Exact-head qualification pending.

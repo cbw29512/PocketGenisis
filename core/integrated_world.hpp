@@ -306,7 +306,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
        !military::economy::reconciles_current(s.world,s.deployments,s.war_effects)||
        !military::political::valid(s.strategic_decisions,s.deployments,s.war_effects)||
        !s.war_effects.records.empty()||!s.deployments.records.empty()||s.strategic_decisions.decisions|| // actual consequences not admitted yet
-       !production_trial::replay(s.military_stock.last_protective,s.world.seed)||
+       !military::equipment::replay_production(s.military_stock,s.world.seed)||
        !military::equipment::reconciles_protective(s.military_stock,s.wild.raw_hides)||
        (s.military_stock.produced||s.military_stock.last_protective.tick||
         s.wild.raw_hides.protective_attempts)|| // prototype only; canonical admission closed

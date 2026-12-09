@@ -8,7 +8,8 @@
 #include "land_movement.hpp"
 #include "project_labor.hpp"
 #include "career_role_registry.hpp"
-#include "production_trial.hpp"
+#include "military_production_evidence.hpp"
+#include <bitset>
 #include <array>
 #include <cstdint>
 
@@ -16,7 +17,7 @@ namespace genesis::military::equipment {
 // Finished stock, not knowledge, recruits or a second population.
 // Only the primitive and protective stock classes are admitted here;
 // mounts, vehicles and other assets require their actual specialist owners.
-inline constexpr unsigned version=7,capacity=unsigned(descendant_capacity);
+inline constexpr unsigned version=8,capacity=unsigned(descendant_capacity);
 static_assert(capacity<=UINT16_MAX);
 enum class Kind : std::uint8_t { primitive=1,protective=2 };
 struct Asset {
@@ -31,8 +32,9 @@ struct Stock {
     std::uint64_t produced{},retired{},retired_protective{};
     production_trial::Record last_protective{};
     production_trial::Totals protective_trials{};
+    std::vector<production::Receipt> protective_history{};
 };
-inline constexpr std::size_t wire_limit=26+29+104+capacity*(6*8+3*2+1);
+inline constexpr std::size_t wire_limit=26+29+104+capacity*(6*8+3*2+1)+2+production::limit*production::wire_bytes;
 inline bool valid_kind(Kind k) noexcept {
     return k==Kind::primitive||k==Kind::protective;
 }
@@ -48,6 +50,11 @@ inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexc
         s.protective_trials.successes==s.protective_trials.attempts)||
        s.count>capacity||s.retired>s.produced||s.retired_protective>s.retired||
        s.produced-s.retired!=s.count)return false;
+    production::Totals proof{};
+    if(!production::summarize(s.protective_history,tick,next_id,proof)||
+       !production::matches(proof.trials,s.protective_trials)||
+       (!s.protective_history.empty()&&
+        !production::matches(s.protective_history.back().trial,s.last_protective)))return false;
     std::uint64_t prior=0,previous_tick=0;
     for(unsigned i=0;i<s.count;++i){
         const auto& a=s.assets[i];
@@ -64,15 +71,37 @@ inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexc
     }
     return true;
 }
+inline bool replay_production(const Stock& s,std::uint64_t seed) noexcept {
+    if(!production_trial::replay(s.last_protective,seed))return false;
+    for(const auto& r:s.protective_history)
+        if(!production_trial::replay(r.trial,seed))return false;
+    return true;
+}
 // Cross-owner conservation, including paid failures. All current
 // protective output must be traceable to the material and trial owners.
 template<class Materials>
 inline bool reconciles_protective(const Stock& s,const Materials& m) noexcept {
-    return production_trial::valid(s.protective_trials)&&
-        s.protective_trials.attempts==m.protective_attempts&&
-        s.protective_trials.successes==m.protective_assemblies&&
-        s.protective_trials.successes==s.produced&&
-        s.retired_protective==s.retired; // other production owners not admitted yet
+    production::Totals proof{};
+    if(!production::summarize(s.protective_history,UINT64_MAX,UINT64_MAX,proof)||
+       !production::matches(proof.trials,s.protective_trials)||
+       proof.used_a!=m.protective_hide||proof.used_b!=m.protective_binding||
+       proof.scrap_a!=m.protective_hide_scrap||proof.scrap_b!=m.protective_binding_scrap||
+       s.protective_trials.attempts!=m.protective_attempts||
+       s.protective_trials.successes!=m.protective_assemblies||
+       s.protective_trials.successes!=s.produced||
+       s.retired_protective!=s.retired||s.count>capacity)return false;
+    unsigned live=0;std::uint64_t completed=0,retired=0;
+    for(const auto& r:s.protective_history){
+        if(!r.asset)continue;
+        if(r.asset!=++completed)return false;
+        if(live<s.count&&s.assets[live].id==r.asset){
+            const auto& a=s.assets[live++];
+            if(a.kind!=Kind::protective||a.organization!=r.trial.organization||
+               a.producer!=r.trial.actor||a.completed!=r.trial.tick||
+               a.initial_condition!=r.condition)return false;
+        }else ++retired;
+    }
+    return live==s.count&&retired==s.retired; // other producers remain gated
 }
 // Stage the finished record and the shared paid-work credit before
 // invoking the material owner. The callback owns only the atomic input
