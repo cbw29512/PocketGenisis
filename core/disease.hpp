@@ -33,7 +33,7 @@ enum class DiseaseRollKind { introduction_gate, introduction_exposure, contact_e
 // must not throw, allocate or modify the world inside the disease phase.
 enum class DiseaseEventKind { introduction, transmission, recovery, fatal, immunity_expired
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    ,damage
+    ,damage,annual_candidate
 #endif
 };
 struct DiseaseEvent {
@@ -45,6 +45,8 @@ struct DiseaseEvent {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     std::uint64_t onset{};
     unsigned severity{},before{},hunger{},thirst{};
+    // Candidate-only snapshot of actual post-ordinary disease state.
+    unsigned candidate_illness{},candidate_resistance{};
 #endif
 };
 using DiseaseSink=void(*)(void*,const DiseaseEvent&) noexcept;
@@ -99,7 +101,7 @@ inline constexpr std::array<DiseaseRule,disease_count> disease_rules{{{6,720,8},
 // Stable, fictional MVP strain registry. Contact applies to both; the
 // environmental water route belongs only to the existing strain zero.
 // New families require their own qualified route and calibration.
-inline constexpr unsigned disease_episode_version=2;
+inline constexpr unsigned disease_episode_version=3;
 inline constexpr std::array<const char*,disease_count> disease_names{{"Water-associated strain","Contact-associated strain"}};
 static_assert(disease_count==2&&pollution_exposure::strain==0);
 #endif
@@ -329,6 +331,16 @@ inline bool advance_diseases(World& w,bool protect_watchers=false,
                 !founder_policy::protected_citizen(c,w.tick,protect_watchers)&&
                 !(sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y));
         };
+#ifdef PG_LAB_DISEASE_EVIDENCE
+        // Record the complete mortal roster before any new annual cases.
+        // Include dead/ineligible slots; replay derives eligibility from
+        // lifecycle, position, immunity, and existing illness history.
+        if(disease_sink)for(std::size_t i=0;i<w.descendant_count;++i){
+            const auto& c=w.descendants[i];const auto& state=c.diseases[k];
+            disease_sink(disease_sink_context,{w.tick,c.id,k,DiseaseEventKind::annual_candidate,
+                c.x,c.y,state.immunity,0,c.health,0,0,0,0,0,state.illness,state.resistance});
+        }
+#endif
         std::uint64_t selected=0,best=0;
         if(unsigned(outbreak.severity)==1){
             // One seeded susceptible candidate at minimum magnitude,

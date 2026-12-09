@@ -11,7 +11,7 @@ namespace genesis::lab {
 class DiseaseEvidence {
     static constexpr std::size_t capacity=disease_count*(descendant_capacity+3)
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        *2 // One damage receipt plus at most one terminal transition.
+        *2+2*descendant_capacity // Annual roster and at most one extra onset per mortal.
 #endif
         ;
     std::array<DiseaseEvent,capacity> pending_{};
@@ -79,6 +79,7 @@ class DiseaseEvidence {
         case DiseaseEventKind::immunity_expired:return "immunity_expired";
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         case DiseaseEventKind::damage:return "damage";
+        case DiseaseEventKind::annual_candidate:return "annual_candidate";
 #endif
         }
         throw std::runtime_error("unknown disease event");
@@ -103,7 +104,7 @@ public:
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,pixel_id,strain,event,x,y,immunity_pulses,infectious_contacts,health"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            ",onset_tick,severity,health_before,hunger,thirst"
+            ",onset_tick,severity,health_before,hunger,thirst,candidate_illness,candidate_resistance"
 #endif
             "\n";
         out_.flush();
@@ -134,6 +135,7 @@ public:
                 <<e.x<<','<<e.y<<','<<e.immunity<<','<<e.contacts<<','<<e.health
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                 <<','<<e.onset<<','<<e.severity<<','<<e.before<<','<<e.hunger<<','<<e.thirst
+                <<','<<e.candidate_illness<<','<<e.candidate_resistance
 #endif
                 <<'\n';
         }
