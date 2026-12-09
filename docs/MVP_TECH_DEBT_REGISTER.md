@@ -231,3 +231,14 @@ their existing authority gates. Biology codec and fixtures updated;
 corrected the death-fixture archive namespace reported by CI.
 Automatic departure cadence, equipment salvage policy and real command
 appointment/war scheduling remain open. Exact-head qualification pending.
+
+D05 command batch: a derived census of actual trained, supplied, equipped
+service members supports explicitly configured command-grade D100 reviews.
+Current appointment is stored separately from earned grade, tied to live
+mandate term/serial/chair and a real subordinate minimum; one vacancy per
+grade per polity is provisional. Finalization revokes an appointment on
+authority or readiness loss, while death/demobilization/desertion clear
+current appointment and preserve earned grade. Controlled roster and
+authority-loss fixtures and versioned citizen fields added. No command
+size, review coefficients or tactical strengths chosen. Canonical
+activation and actual war scheduling remain closed. Exact-head qualification pending.

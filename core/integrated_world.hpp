@@ -24,7 +24,7 @@
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "polity_membership.hpp"
-#include "military_equipment_custody.hpp"
+#include "military_command.hpp"
 #include "spectrum_disaster.hpp"
 #include "spectrum_environment.hpp"
 #endif
@@ -584,7 +584,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     if(!military::equipment::reconcile_deaths(s.military_stock,s.world,&s.garden.sanctuary)||
        !construction::reconcile_builders(s.world,s.sites)||
        !manure::reconcile_carrier(s.world,s.animals.organic)||
-       !food_council::reconcile(s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)){
+       !food_council::reconcile(s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)||
+       !military::command::reconcile(s.military_stock,s.world,s.knowledge,s.sites,
+           s.farms,s.residences,&s.garden.sanctuary)){
         sim.ready_=false;return false;
     }
 #endif

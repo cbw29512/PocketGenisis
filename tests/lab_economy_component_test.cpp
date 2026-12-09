@@ -10,6 +10,7 @@
 #include "../core/military_service_runtime.hpp"
 #include "../core/military_merit_review.hpp"
 #include "../core/military_exit_review.hpp"
+#include "../core/military_command.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -528,6 +529,72 @@ static void check_council_jurisdiction(){
                           rt::review(stock,pw,prototype->knowledge,prototype->sites,
                             prototype->farms,prototype->residences,person,1,merit,&eden)==rt::Review::ineligible,
                           "actual trained D100 merit review cannot reroll");
+                    // Separate controlled command fixture retains the
+                    // actual paid service and material custody owners.
+                    {
+                        namespace cmd=military::command;
+                        namespace svc=military::service;
+                        auto command=std::make_unique<integrated::State>(*prototype);
+                        auto& cw=command->world;auto& cs=command->military_stock;
+                        auto& officer=cw.descendants[4];
+                        officer.military_service.grade=svc::Grade::veteran;
+                        officer.military_service.last_promotion=officer.military_service.last_action;
+                        cs.assets[0].initial_condition=cs.assets[0].condition=10;
+                        cmd::Policy appointment{{1,0,1,5000,0},2};
+                        check(cmd::review(cs,cw,command->knowledge,command->sites,command->farms,
+                              command->residences,officer,1,svc::Grade::band_leader,appointment,&eden)
+                              ==rt::Review::ineligible,"one person cannot command an invented roster");
+                        check(cw.descendant_count<descendant_capacity,"controlled roster capacity");
+                        auto& subordinate=cw.descendants[cw.descendant_count++];
+                        subordinate=officer;subordinate.id=cw.next_citizen_id++;
+                        subordinate.military_service={};subordinate.carried={};
+                        subordinate.action=Action::idle;subordinate.hunger=6;subordinate.thirst=0;
+                        ++cw.tick;
+                        check(svc::enlist(subordinate.military_service,subordinate.id,subordinate.birth_tick,
+                              cw.tick,7,0,[]() noexcept{return true;}),"controlled subordinate service");
+                        cs.assets[1]={2,7,3,cw.tick,static_cast<std::uint16_t>(tile),10,10,
+                            eq::Kind::primitive,subordinate.id,cw.tick};
+                        ++cs.count;++cs.produced;
+                        auto waste=std::make_unique<genesis::pollution::Ledger>();
+                        {
+                            pollution_exposure::Scope ration{cw,*waste,nullptr};
+                            check(portable::gather(cw,subordinate),"actual subordinate water");
+                        }
+                        ++cw.tick;subordinate.action=Action::idle;
+                        {
+                            pollution_exposure::Scope ration{cw,*waste,nullptr};
+                            check(portable::gather(cw,subordinate),"actual subordinate food");
+                        }
+                        unsigned command_roll{};
+                        do{++cw.tick;command_roll=svc::review_draw(cw.seed,officer.id,7,
+                            second.since,cw.tick);}while(command_roll==99);
+                        officer.action=subordinate.action=Action::idle;
+                        {
+                            project_labor::Scope training;
+                            check(rt::duty(cs,cw,command->knowledge,command->sites,command->farms,
+                                  command->residences,officer,1,1,true,1,&eden)&&
+                                  rt::duty(cs,cw,command->knowledge,command->sites,command->farms,
+                                  command->residences,subordinate,1,2,true,1,&eden),
+                                  "actual trained two-person service roster");
+                            appointment.merit.baseline=100*(command_roll+1);
+                            check(cmd::review(cs,cw,command->knowledge,command->sites,command->farms,
+                                  command->residences,officer,1,svc::Grade::band_leader,appointment,&eden)
+                                  ==rt::Review::promoted&&officer.military_service.command_since==cw.tick&&
+                                  officer.military_service.grade==svc::Grade::band_leader&&
+                                  svc::review_replay(officer.military_service,cw.seed,officer.id),
+                                  "qualified command appointment uses actual roster");
+                        }
+                        check(cmd::reconcile(cs,cw,command->knowledge,command->sites,command->farms,
+                              command->residences,&eden)&&officer.military_service.command_since,
+                              "valid command persists");
+                        ++cw.tick;command->farms.roles[1].manager=0;
+                        check(food_council::reconcile(cw,command->knowledge,command->sites,
+                              command->farms,&eden)&&cmd::reconcile(cs,cw,command->knowledge,command->sites,
+                              command->farms,command->residences,&eden)&&
+                              !officer.military_service.command_since&&
+                              officer.military_service.grade==svc::Grade::band_leader,
+                              "authority loss revokes appointment without erasing earned rank");
+                    }
                     // A copy exercises actual shared mortality archive
                     // while retaining the original wear-out fixture.
                     auto dead=std::make_unique<integrated::State>(*prototype);

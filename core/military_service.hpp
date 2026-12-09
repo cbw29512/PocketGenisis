@@ -6,7 +6,7 @@
 namespace genesis::military::service {
 // Stable grades belong to regulated service, not civilian work, skills or
 // technology levels. Command grades require separately authorized appointments.
-inline constexpr unsigned version=5,grade_count=10;
+inline constexpr unsigned version=6,grade_count=10;
 inline constexpr std::uint64_t exit_domain=UINT64_C(0x4d494c4558495431);
 inline constexpr std::uint64_t review_domain=UINT64_C(0x4d494c5245565731);
 inline constexpr std::uint64_t consent_domain=UINT64_C(0x4d494c434f4e5331);
@@ -31,6 +31,9 @@ struct Book {
     std::uint8_t review_grade{},review_faces{},review_roll{};
     std::uint64_t exit_checked{},exit_organization{},exit_enlisted{};
     std::uint8_t exit_faces{},exit_roll{};
+    // Current command appointment, distinct from permanently earned grade.
+    std::uint64_t command_since{},command_term{},command_serial{},command_chair{};
+    std::uint32_t command_minimum{};
 };
 inline unsigned consent_draw(std::uint64_t seed,std::uint64_t id,
         std::uint64_t organization,std::uint64_t term) noexcept {
@@ -73,9 +76,16 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
         if(b.review_term||b.review_organization||b.review_grade||b.review_faces||b.review_roll)return false;
     }else if(id<3||!b.review_organization||b.review_term<b.review_organization||
        b.review_term>b.review_tick||b.review_tick>observed||b.review_tick>b.last_training||
-       !b.review_grade||b.review_grade>2||!b.review_faces||b.review_faces>=100||b.review_roll>=100||
+       !b.review_grade||b.review_grade>=grade_count||!b.review_faces||b.review_faces>=100||b.review_roll>=100||
        (probability::succeeds_on<100>(b.review_roll,b.review_faces)?
         unsigned(b.grade)<b.review_grade:unsigned(b.grade)+1<b.review_grade))return false;
+    if(!b.command_since){
+        if(b.command_term||b.command_serial||b.command_chair||b.command_minimum)return false;
+    }else if(b.status!=Status::active||unsigned(b.grade)<unsigned(Grade::band_leader)||
+        b.command_since<b.enlisted||b.command_since>observed||
+        b.command_term<b.organization||b.command_term>b.command_since||
+        !b.command_serial||b.command_chair<3||b.command_chair==id||
+        b.command_minimum<2||b.command_since<b.last_promotion)return false;
     if(!b.exit_checked){
         if(b.exit_organization||b.exit_enlisted||b.exit_faces||b.exit_roll)return false;
     }else if(id<3||!b.first_enlisted||!b.exit_organization||
@@ -157,11 +167,15 @@ inline bool promote(Book& b,std::uint64_t tick,Grade next,
        unsigned(next)>=grade_count||!verified_review())return false;
     b.grade=next;b.last_promotion=tick;return true;
 }
+inline void revoke_command(Book& b) noexcept {
+    b.command_since=b.command_term=b.command_serial=b.command_chair=0;
+    b.command_minimum=0;
+}
 inline bool end(Book& b,std::uint64_t tick,Status reason) noexcept {
     if(b.status!=Status::active||tick<b.enlisted||tick<b.last_action||
        (reason!=Status::demobilized&&reason!=Status::deserted&&reason!=Status::deceased))
         return false;
-    b.status=reason;b.ended=tick;return true;
+    revoke_command(b);b.status=reason;b.ended=tick;return true;
 }
 inline void archive(Book& b,std::uint64_t tick) noexcept {
     // The common death archive is the owner of the immutable final record.
