@@ -207,3 +207,15 @@ same-term retry, duty and exhausted-equipment fixtures added.
 No default odds or wear rates; primitive manufacturing, independent
 longitudinal consent evidence, death salvage and canonical scheduling
 remain open. Exact-head qualification pending.
+
+D05 Batch C: actual completed training now supports individual D100 merit
+reviews with explicit minimum training/duty and review interval, current
+authority, supplies and assigned equipment. Failed reviews are persisted
+and same-tick retries refused. Command grades remain blocked pending
+actual appointment/vacancy owners. Shared finalization now reconciles
+equipment after mortality: only a current-tick real archived service
+death can release missing custody; accessible equipment remains at its
+actual location and inaccessible stock retires. Controlled death and
+review fixtures and versioned biology fields added. No baseline odds
+or review cadence selected; canonical military activation remains closed.
+Exact-head qualification pending.

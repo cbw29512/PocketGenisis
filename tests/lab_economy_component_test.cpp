@@ -8,6 +8,7 @@
 #include "../core/military_protective_prototype.hpp"
 #include "../core/military_equipment_custody.hpp"
 #include "../core/military_service_runtime.hpp"
+#include "../core/military_merit_review.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -513,6 +514,31 @@ static void check_council_jurisdiction(){
                 check(person.military_service.training==i+1&&portable::valid_ledger(pw)&&
                       person.carried.food==1&&person.carried.water==1&&eq::valid_custody(stock,pw),
                       "shared labor and actual ration custody preserved");
+                if(i==0){
+                    const auto review_roll=military::service::review_draw(
+                        pw.seed,person.id,7,second.since,pw.tick);
+                    rt::MeritPolicy merit{1,0,1,5000,0};
+                    if(review_roll<99)merit.baseline=100*(review_roll+1);
+                    else merit.baseline=9900;
+                    const auto result=rt::review(stock,pw,prototype->knowledge,prototype->sites,
+                        prototype->farms,prototype->residences,person,1,merit,&eden);
+                    check(result==(review_roll<99?rt::Review::promoted:rt::Review::failed)&&
+                          military::service::review_replay(person.military_service,pw.seed,person.id)&&
+                          rt::review(stock,pw,prototype->knowledge,prototype->sites,
+                            prototype->farms,prototype->residences,person,1,merit,&eden)==rt::Review::ineligible,
+                          "actual trained D100 merit review cannot reroll");
+                    // A copy exercises actual shared mortality archive
+                    // while retaining the original wear-out fixture.
+                    auto dead=std::make_unique<integrated::State>(*prototype);
+                    auto& dw=dead->world;auto& casualty=dw.descendants[4];
+                    mortality::archive_death(dw,casualty,DeathCause::accident);
+                    --dw.descendant_count;
+                    check(eq::reconcile_deaths(dead->military_stock,dw,&eden)&&
+                          dead->military_stock.count==1&&!dead->military_stock.assets[0].holder&&
+                          dead->military_stock.assets[0].tile==tile&&
+                          eq::valid_custody(dead->military_stock,dw),
+                          "shared archive death releases conserved equipment at actual position");
+                }
             }
             check(!stock.count&&stock.retired==1&&stock.produced==1,
                   "exhausted equipment retires with conserved count");

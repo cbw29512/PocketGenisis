@@ -50,6 +50,62 @@ inline bool return_all(Stock& stock,const World& w,const Citizen& holder,
     }
     return true;
 }
+// Reconcile after ordinary and late mortality, before archive retirement.
+// Only the current tick's actual death records can release missing holders.
+// An item in an inaccessible location is retired rather than teleported.
+inline bool reconcile_deaths(Stock& stock,const World& w,
+        const founder_policy::Sanctuary* eden) noexcept {
+    if(!stock.count)return valid_custody(stock,w);
+    if(!eden||!founder_policy::valid(*eden)||!valid(stock,w.tick,w.next_citizen_id)||
+       w.archive_count>history_capacity)return false;
+    auto death=[&](const Asset& a) noexcept -> const DeathRecord* {
+        for(std::size_t n=w.archive_count;n>0;--n){
+            const auto& d=w.archive[n-1];
+            if(d.death_tick!=w.tick)break;
+            if(d.citizen.id==a.holder)return &d;
+        }
+        return nullptr;
+    };
+    // Preflight every missing holder before any custody mutation.
+    for(unsigned i=0;i<stock.count;++i){
+        const auto& a=stock.assets[i];
+        if(!a.holder)continue;
+        for(unsigned j=0;j<i;++j)
+            if(stock.assets[j].holder==a.holder&&stock.assets[j].kind==a.kind)return false;
+        if(const auto* c=live_citizen(w,a.holder)){
+            if(!c->health||c->military_service.status!=service::Status::active||
+               c->military_service.organization!=a.organization||
+               !valid_military_service(*c,w.tick)||a.assigned<c->military_service.enlisted)
+                return false;
+            continue;
+        }
+        const auto* d=death(a);
+        if(!d||d->citizen.military_service.status!=service::Status::deceased||
+           d->citizen.military_service.organization!=a.organization||
+           d->citizen.military_service.ended!=w.tick||
+           a.assigned<d->citizen.military_service.enlisted||
+           !valid_military_service(d->citizen,w.tick))return false;
+    }
+    unsigned write=0;
+    for(unsigned i=0;i<stock.count;++i){
+        auto a=stock.assets[i];
+        if(a.holder&&!live_citizen(w,a.holder)){
+            const auto& c=death(a)->citizen;
+            if(c.x>=width||c.y>=height||!land_walkable(w,c.x,c.y)||
+               founder_policy::contains(*eden,c.x,c.y)){
+                ++stock.retired;
+                if(a.kind==Kind::protective)++stock.retired_protective;
+                continue;
+            }
+            a.tile=static_cast<std::uint16_t>(unsigned(c.y)*width+c.x);
+            a.holder=a.assigned=0;
+        }
+        stock.assets[write++]=a;
+    }
+    for(unsigned i=write;i<stock.count;++i)stock.assets[i]={};
+    stock.count=static_cast<std::uint16_t>(write);
+    return valid_custody(stock,w);
+}
 // Demobilization stages the service mutation before returning every
 // physical asset. No time or rations are refunded; normal civilian
 // eligibility remains governed by the existing shared labor clock.

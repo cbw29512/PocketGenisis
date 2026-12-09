@@ -6,7 +6,8 @@
 namespace genesis::military::service {
 // Stable grades belong to regulated service, not civilian work, skills or
 // technology levels. Command grades require separately authorized appointments.
-inline constexpr unsigned version=3,grade_count=10;
+inline constexpr unsigned version=4,grade_count=10;
+inline constexpr std::uint64_t review_domain=UINT64_C(0x4d494c5245565731);
 inline constexpr std::uint64_t consent_domain=UINT64_C(0x4d494c434f4e5331);
 // Stable zero-based IDs align with a ten-entry catalog, not a promotion roll.
 enum class Grade : std::uint8_t {
@@ -25,6 +26,8 @@ struct Book {
     Status status{};
     std::uint64_t offered{},offer_organization{},offer_term{};
     std::uint16_t offer_faces{},offer_roll{};
+    std::uint64_t last_training{},review_tick{},review_term{},review_organization{};
+    std::uint8_t review_grade{},review_faces{},review_roll{};
 };
 inline unsigned consent_draw(std::uint64_t seed,std::uint64_t id,
         std::uint64_t organization,std::uint64_t term) noexcept {
@@ -35,6 +38,16 @@ inline unsigned consent_draw(std::uint64_t seed,std::uint64_t id,
 inline bool consent_replay(const Book& b,std::uint64_t seed,std::uint64_t id) noexcept {
     return !b.offered||b.offer_roll==consent_draw(seed,id,b.offer_organization,b.offer_term);
 }
+inline unsigned review_draw(std::uint64_t seed,std::uint64_t id,
+        std::uint64_t organization,std::uint64_t term,std::uint64_t tick) noexcept {
+    Rng root{seed^review_domain};Rng actor{root.next()^id};
+    Rng local{actor.next()^organization};Rng session{local.next()^term};
+    Rng rng{session.next()^tick};std::uint32_t roll{};rng.bounded(100,roll);return roll;
+}
+inline bool review_replay(const Book& b,std::uint64_t seed,std::uint64_t id) noexcept {
+    return !b.review_tick||b.review_roll==review_draw(seed,id,b.review_organization,
+                                                       b.review_term,b.review_tick);
+}
 inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
                   std::uint64_t observed) noexcept {
     if(!b.offered){
@@ -43,6 +56,15 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
         !b.offer_organization||b.offer_term<b.offer_organization||b.offer_term>b.offered||
         !b.offer_faces||b.offer_faces>=probability::faces||b.offer_roll>=probability::faces)
         return false;
+    if(!b.review_tick){
+        if(b.review_term||b.review_organization||b.review_grade||b.review_faces||b.review_roll)return false;
+    }else if(id<3||!b.review_organization||b.review_term<b.review_organization||
+       b.review_term>b.review_tick||b.review_tick>observed||b.review_tick>b.last_training||
+       !b.review_grade||b.review_grade>2||!b.review_faces||b.review_faces>=100||b.review_roll>=100||
+       (probability::succeeds_on<100>(b.review_roll,b.review_faces)?
+        unsigned(b.grade)<b.review_grade:unsigned(b.grade)+1<b.review_grade))return false;
+    if(bool(b.training)!=bool(b.last_training)||b.last_training>b.last_action||
+       (b.last_training&&b.last_training<b.first_enlisted))return false;
     if(unsigned(b.grade)>=grade_count||
        unsigned(b.status)>unsigned(Status::deceased))return false;
     if(b.status==Status::never)return !b.organization&&!b.first_enlisted&&!b.enlisted&&
@@ -67,7 +89,7 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
 // authority, equipment and labor owners can verify nonempty service.
 // Shared live, genealogy and archive validators all use this gate.
 inline bool runtime_admitted(const Book& b) noexcept {
-    return b.status==Status::never&&!b.offered;
+    return b.status==Status::never&&!b.offered&&!b.review_tick;
 }
 // The caller must reserve real organization membership, equipment, labor
 // and rations through their authoritative owners before publishing admission.
@@ -96,7 +118,9 @@ inline bool credit(Book& b,std::uint64_t tick,bool training,
     if(b.status!=Status::active||tick<b.enlisted||tick<=b.last_action||
        b.training>UINT64_MAX-b.duty||b.training+b.duty==UINT64_MAX)return false;
     if(!actual_duty())return false;
-    ++(training?b.training:b.duty);b.last_action=tick;return true;
+    ++(training?b.training:b.duty);b.last_action=tick;
+    if(training)b.last_training=tick;
+    return true;
 }
 // Only an actual qualified service review may advance a single grade.
 // Command eligibility is not inferred from time served or personal power.
