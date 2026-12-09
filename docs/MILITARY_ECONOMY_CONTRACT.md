@@ -142,3 +142,17 @@ D05 recruitment preflight now derives actual local resident membership and reval
 ## Military authorization owner
 
 D05 military authority transaction: one explicit, seeded D1000 decision per actual staffed council term. A configured threshold is required and certainty is rejected. Both outcomes persist; an approved mandate is revoked on jurisdiction or leadership change and cannot reactivate merely because the chair returns. The existing council record owns the last decision, with exact seeded replay and versioned economy serialization. No runtime automatic vote, soldier creation, consent by individual recruits, equipment, or military engagement is enabled. One-decision-per-term is a provisional governance constraint; no production probability was chosen. Controlled fixtures exercise actual local office, duplicate denial, revocation and field serialization. Full historical vote evidence and actual scheduling/enlistment remain open.
+
+
+### Source-reconciled production prerequisite audit
+
+The existing technology qualification report now includes deterministic
+military production gaps derived from the actual discovery rule mapping
+and each equipment profile's transitive design prerequisites. Primitive
+equipment lacks runtime hafting and military equipment rules; protective
+equipment lacks a protective armor rule. The mapped material-processing
+rules remain unqualified and are not finished inventory. These are
+implementation priorities, not new manufacturing recipes or authorization
+to admit assets. All equipment remains fail-closed until the local
+production, actual material custody, paid labor, unique asset and
+maintenance owners are integrated. Exact-head qualification pending.

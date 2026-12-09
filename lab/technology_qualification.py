@@ -86,9 +86,15 @@ def audit(catalog, manifest, source):
 
 
 def load_and_audit(root=ROOT):
-    return audit(json.loads((root / "lab/technology_catalog.json").read_text()),
-                 json.loads((root / "lab/technology_runtime_contract.json").read_text()),
-                 (root / "core/discovery.hpp").read_text())
+    from lab.military_equipment_contract import production_gap_report
+
+    catalog = json.loads((root / "lab/technology_catalog.json").read_text())
+    report = audit(catalog,
+                   json.loads((root / "lab/technology_runtime_contract.json").read_text()),
+                   (root / "core/discovery.hpp").read_text())
+    registry = json.loads((root / "lab/military_role_contract.json").read_text())
+    report["military_production_gaps"] = production_gap_report(catalog, registry, report)
+    return report
 
 
 if __name__ == "__main__":
