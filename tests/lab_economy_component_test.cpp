@@ -162,7 +162,8 @@ static void check_council_jurisdiction(){
             w.seed=seed;break;
         }
     }
-    check(civilization_collapse::admitted(p)&&unsigned(p.severity)==10,
+    check(civilization_collapse::admitted(p)&&unsigned(p.severity)==10&&
+          event_spectrum::same(p,event_spectrum::schedule(w.seed,21)),
           "actual global collapse seed");
     w.tick=p.tick-1;
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
