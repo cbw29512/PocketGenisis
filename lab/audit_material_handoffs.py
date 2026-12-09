@@ -2,6 +2,7 @@
 from heapq import merge
 from itertools import groupby
 from observatory_evidence import rows, uint
+from audit_equipment_production import receipts as equipment_receipts
 
 U64 = (1 << 64) - 1
 HANDOFF = ("tick", "actor_id", "community_id", "recipient_id", "kind",
@@ -78,7 +79,7 @@ class MaterialLocations:
         self.change(dest, int(k == 0), int(k == 1))
         self.transfers += 1
 
-    def segment(self, folder, prefix, start, end):
+    def segment(self, folder, prefix, start, end, equipment=False):
         def events(name, order):
             for row in rows(folder / f"{prefix}.{name}.csv", ("tick", "tile")):
                 yield uint(row["tick"], "work tick"), order, uint(row["tile"], "tile", 5999)
@@ -86,7 +87,8 @@ class MaterialLocations:
         sources = (events("material-work", 0), events("clothing-work", 1),
                    events("cordage-work", 2),
                    ((r[0], 3, r) for r in handoffs(folder, prefix, self.version)),
-                   ((uint(r["tick"], "stock tick"), 4, r)
+                   ((r[0], 4, r) for r in equipment_receipts(folder, prefix)) if equipment else iter(()),
+                   ((uint(r["tick"], "stock tick"), 5, r)
                     for r in rows(folder / f"{prefix}.material-locations.csv", LOCATION)))
         first = last = None
         for tick, group in groupby(merge(*sources, key=lambda x: (x[0], x[1])), key=lambda x: x[0]):
@@ -95,7 +97,7 @@ class MaterialLocations:
             boundary = False
             observed = {}
             for _, kind, value in group:
-                if kind < 4 and tick <= start:
+                if kind < 5 and tick <= start:
                     raise ValueError("Material work outside segment")
                 if kind == 0:
                     self.change(value, 1, 0)
@@ -105,6 +107,11 @@ class MaterialLocations:
                     self.change(value, 0, 1)
                 elif kind == 3:
                     self.transfer(value)
+                elif kind == 4:
+                    tile = value[6]
+                    if self.stock.get(tile, (0, 0)) != (value[7], value[8]):
+                        raise ValueError("Equipment input stock does not reconcile")
+                    self.change(tile, -1, -1)
                 else:
                     tile, h, b = (uint(value[k], k, 65535) for k in LOCATION[2:])
                     if value["kind"] == "boundary":
