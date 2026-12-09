@@ -50,3 +50,7 @@ No new balance tuning, new feature scope, or deployment until D01–D10 are reco
 ### Exact-head CI coverage
 
 MVP register and completed-ledger changes trigger every path-filtered workflow in the eleven-workflow integration gate. This repairs missing exact-head checks on narrow debt-repair PRs; tests, required conclusions and non-MVP path filters are unchanged. A new head is needed once for this coverage repair. No workflow is counted as passed merely because its path filter omitted it.
+
+### Unified qualification correction
+
+The existing A–L matched-seed workflow does not run the unified MVP flag. Preserve its legacy comparisons; use the separate opt-in `lab/run_unified_qualification.sh` for the actual unified profile after wiring is complete. It refuses missing conflict coefficients and existing output, records exact source/flags, resumes and reopens a fresh run, then invokes independent audits. It is not itself a readiness certificate. D08/D10: the pre-delivery disaster phase can kill a worker before occupational assessment; the shared accident runtime, writer and independent auditor now admit only the verified earlier archive cause 11 in this versioned profile, retaining the actual completed task. D09: actual construction tool transactions are separately reported as observed coverage, not a qualified technology. The other runtime technology entries and matched loss/recovery evidence remain open.

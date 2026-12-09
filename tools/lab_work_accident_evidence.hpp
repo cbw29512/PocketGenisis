@@ -41,7 +41,7 @@ public:
         const auto& e=r.work;
         const bool canceled=r.canceled_cause!=0;
         if(!e.tick||e.actor<3||!career::work_time::tracked(e.role)||
-           (canceled?(r.canceled_cause>7||r.roll!=work_accident::faces||
+           (canceled?(!work_accident::earlier_death(r.canceled_cause)||r.roll!=work_accident::faces||
              r.damage_roll!=work_accident::faces||r.before||r.after||r.damage):
              (r.roll>=work_accident::faces||!r.before||r.before>100||
               r.after>r.before||r.before-r.after!=r.damage)))

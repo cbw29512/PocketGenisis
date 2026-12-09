@@ -4,6 +4,16 @@ from audit_predator_prefix import next_word
 
 
 class AccidentReplayTest(unittest.TestCase):
+    def test_disaster_precedes_accident_only_in_new_profile(self):
+        from audit_work_accidents import earlier_death
+        for cause in range(1, 8):
+            self.assertTrue(earlier_death(cause, None))
+        self.assertTrue(earlier_death(11, "4"))
+        self.assertFalse(earlier_death(11, "3"))
+        self.assertFalse(earlier_death(8, "4"))
+        self.assertFalse(earlier_death(9, "4"))
+        self.assertFalse(earlier_death(10, "4"))
+
     def test_actual_roll_and_damage(self):
         actor,tick=3,600
         for seed in range(1,100000):

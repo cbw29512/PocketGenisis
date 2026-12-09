@@ -37,6 +37,10 @@ def replay(seed, row):
         raise ValueError("Work accident injury severity mismatch")
 
 
+def earlier_death(cause, impact_version):
+    return 1 <= cause <= 7 or (cause == 11 and impact_version == "4")
+
+
 def audit(info, segments, prefix, people):
     policy = info.get("work_accident_version")
     if policy not in ("1", "2", "3"):
@@ -95,7 +99,7 @@ def audit(info, segments, prefix, people):
                 if person is None or not person["birth"] <= tick <= person["last"]:
                     raise ValueError("Occupational actor outside lifetime")
                 cause = r["canceled_cause"]
-                earlier = person["dead"] and person["last"] == tick and 1 <= person["cause"] <= 7
+                earlier = person["dead"] and person["last"] == tick and earlier_death(person["cause"], info.get("spectrum_impact_version"))
                 if cause:
                     if (not earlier or cause != person["cause"] or
                             (r["winning_faces"], r["total_faces"], r["roll"], r["damage_roll"],
