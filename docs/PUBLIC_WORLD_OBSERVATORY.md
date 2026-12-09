@@ -26,3 +26,7 @@ Implement completed civilization-lab snapshots only: explicit stable caller-supp
 
 ## Official launch boundary — owner confirmed
 All laboratory, hardware and website development data are disposable experimental histories. The public launch must start with a newly created official world UUID at tick zero, two founders, empty historical achievements and fresh authoritative storage. Never import test populations, namesake relationships, technology discoveries or leaderboards as official history. Test previews must be explicitly labeled experimental and isolated from the official publisher. Launch only after persistence, hardware/runtime and publication qualification; this direction does not authorize public deployment today.
+
+## Detached authenticated resident projection
+
+`python3 lab/observatory_resident_export.py COLLECTOR_DATABASE SEPARATE_STAGE_DIRECTORY --world-id UUID --official --approve-projection` creates only approved resident telemetry JSON from the authenticated capture collector. Exact decimal-string checkpoint identity, bounded received history, missing-generation intervals and receipt times are included. Unsupported complete lifetime history, biographies, map and chronicle remain null; transport state is unknown, not falsely live. The collector database is never copied. This is staging only, not public hosting; official durable individual/event producer and publication remain outstanding.

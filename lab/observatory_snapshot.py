@@ -141,7 +141,7 @@ def _publish_locked(snapshot, output):
         current = snapshot["manifest"]
         if (previous["world_id"] != current["world_id"] or
                 previous["rules_revision"] != current["rules_revision"] or
-                previous["tick"] > current["tick"]):
+                int(previous["tick"]) > int(current["tick"])):
             raise ValueError("Refusing different world/revision or older tick")
         # A local live publisher may never replace a different source run,
         # or replace a completed snapshot with an incompatible schema.

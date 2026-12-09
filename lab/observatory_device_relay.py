@@ -1,8 +1,8 @@
 """Receive-only durable collector for the device's PG_METRICS_V1 serial lines.
 
 The operator supplies the expected UUID and experimental/official mode.
-No commands, serial writes, network listener or device authentication are
-provided here. Accept input only from an operator-controlled capture.
+No commands, serial writes or network listener. Unsigned ingress is
+experimental only. Official ingress uses observatory_capture_auth.
 """
 import argparse
 import json
@@ -75,7 +75,9 @@ def decode(line, expected, official):
     return obj
 
 
-def ingest(db, obj):
+def ingest(db, obj, *, authenticated=False):
+    if obj["official"] and not authenticated:
+        raise ValueError("Official ingress requires authenticated capture")
     # Fixed-width decimal keys preserve uint64 ordering without SQLite
     # signed-int truncation. All accepted snapshots are immutable.
     generation = obj["checkpoint_generation"].zfill(20)
@@ -86,6 +88,7 @@ def ingest(db, obj):
         conn.execute("PRAGMA synchronous=FULL")
         conn.execute("CREATE TABLE IF NOT EXISTS frames (generation TEXT PRIMARY KEY, "
                      "tick TEXT NOT NULL, body TEXT NOT NULL, received_at TEXT NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS authenticated_frames (generation TEXT PRIMARY KEY)")
         conn.execute("BEGIN IMMEDIATE")
         try:
             latest = conn.execute("SELECT generation,tick,body FROM frames ORDER BY generation DESC LIMIT 1").fetchone()
@@ -93,6 +96,10 @@ def ingest(db, obj):
                 prior = json.loads(latest[2])
                 if any(prior[k] != obj[k] for k in ("world_id", "official", "rules_version", "schema_version")):
                     raise ValueError("Collector belongs to another world or ruleset")
+                prior_authenticated = conn.execute(
+                    "SELECT 1 FROM authenticated_frames WHERE generation=?", (latest[0],)).fetchone()
+                if bool(prior_authenticated) != authenticated:
+                    raise ValueError("Cannot mix authenticated and unsigned capture histories")
                 duplicate = conn.execute("SELECT body FROM frames WHERE generation=?", (generation,)).fetchone()
                 if duplicate:
                     if duplicate[0] != body:
@@ -102,6 +109,8 @@ def ingest(db, obj):
                 if generation < latest[0] or tick < latest[1]:
                     raise ValueError("Regressive checkpoint delivery")
             conn.execute("INSERT INTO frames VALUES (?,?,?,?)", (generation, tick, body, stamp))
+            if authenticated:
+                conn.execute("INSERT INTO authenticated_frames VALUES (?)", (generation,))
             conn.commit()
             return "accepted"
         except Exception:
@@ -128,6 +137,8 @@ def main():
     parser.add_argument("--official", action="store_true")
     args = parser.parse_args()
     try:
+        if args.official:
+            raise ValueError("Use authenticated capture ingress for official telemetry")
         while (line := sys.stdin.buffer.readline(MAX_LINE + 1)):
             if len(line) > MAX_LINE:
                 raise ValueError("Oversized capture line")
