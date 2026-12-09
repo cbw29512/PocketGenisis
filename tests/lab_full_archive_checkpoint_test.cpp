@@ -63,6 +63,19 @@ int main() {
         auto damaged=stored.bytes;damaged.back()^=1;
         rejects([&]{(void)archive::inspect(damaged);},
                 "corrupt external archive checkpoint CRC accepted");
+        namespace budget=storage::lab_full_checkpoint;
+        const auto header=archive::inspect(stored.bytes);
+        check(header.payload_offset+4==budget::archive_envelope_bytes,
+              "archive header budget disagrees with actual wire format");
+        damaged=stored.bytes;
+        constexpr auto first_length=budget::archive_envelope_bytes-4-4*budget::component_count;
+        storage::Writer length;
+        length.field(static_cast<std::uint32_t>(budget::component_limits[0]+1));
+        std::copy(length.bytes.begin(),length.bytes.end(),damaged.begin()+first_length);
+        storage::Writer checksum;checksum.field(storage::crc32(damaged,damaged.size()-4));
+        std::copy(checksum.bytes.begin(),checksum.bytes.end(),damaged.end()-4);
+        rejects([&]{(void)archive::inspect(damaged);},
+                "oversized archive component declaration accepted");
         std::cout<<"PASS external-history checkpoint create, restore, step, repeat and identity checks\n";
         return 0;
     } catch(const std::exception& error) {

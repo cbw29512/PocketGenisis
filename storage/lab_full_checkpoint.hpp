@@ -37,14 +37,41 @@ inline constexpr std::uint8_t component_count=8;
 #else
 inline constexpr std::uint8_t component_count=7;
 #endif
-// Retain the legacy envelope budget and add only the derived recovery
-// component allowance for the disposable recovery-enabled host profile.
-inline constexpr std::size_t base_limit=16*1024*1024;
+// Both composite formats use the same component order. Derive the
+// maximum wire allocation from their authoritative codec contracts, not
+// a fixed megabyte estimate or the size of an early-life save.
+inline constexpr std::array<std::size_t,component_count> component_limits{
+    lab_biology::limit,lab_economy::limit,lab_ecology::size,
+    lab_infrastructure::size,lab_research_state::limit,
+    annual_event_component::size,lab_garden::limit
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
-inline constexpr std::size_t limit=base_limit+injury_registry::max_bytes+sizeof(std::uint32_t);
-#else
-inline constexpr std::size_t limit=base_limit;
+    ,injury_registry::max_bytes
 #endif
+};
+inline constexpr std::size_t normal_envelope_bytes=49+4*component_count+4;
+inline constexpr std::size_t archive_envelope_bytes=normal_envelope_bytes+40+8*death_cause_count;
+inline constexpr bool component_budget_valid() noexcept {
+    std::size_t total=archive_envelope_bytes;
+    for(const auto n:component_limits){
+        if(!n||n>UINT32_MAX||n>std::numeric_limits<std::size_t>::max()-total)return false;
+        total+=n;
+    }
+    return true;
+}
+static_assert(component_budget_valid(),"full checkpoint exceeds representable wire size");
+inline constexpr std::size_t payload_limit=[]() constexpr {
+    std::size_t total=0;
+    for(const auto n:component_limits)total+=n;
+    return total;
+}();
+inline constexpr std::size_t normal_limit=normal_envelope_bytes+payload_limit;
+// The shared host-file budget must accommodate the larger archive header.
+// External lifetime history is indexed separately and never enters this sum.
+inline constexpr std::size_t limit=archive_envelope_bytes+payload_limit;
+inline void require_component_length(std::size_t index,std::size_t length) {
+    if(index>=component_limits.size()||!length||length>component_limits[index])
+        throw std::runtime_error("full checkpoint component outside wire budget");
+}
 struct Context {std::uint64_t seed{},tick{},cadence{};};
 struct Snapshot {
     Context context{};
@@ -229,9 +256,10 @@ inline Bytes encode(const integrated::State& s) {
     out.field(static_cast<std::uint16_t>(history_capacity));out.field(component_count);
     out.field(seed);out.field(tick);out.field(cadence);out.field(profile_identity());
     std::size_t payload_size=0;
-    for(const auto* part:parts) {
-        payload_size=add_payload(payload_size,part->size());
-        append(out,*part);
+    for(std::size_t i=0;i<parts.size();++i) {
+        require_component_length(i,parts[i]->size());
+        payload_size=add_payload(payload_size,parts[i]->size());
+        append(out,*parts[i]);
     }
     out.bytes.reserve(checked_envelope_size(out.bytes.size(),payload_size));
     for(const auto* part:parts)out.bytes.insert(out.bytes.end(),part->begin(),part->end());
@@ -241,7 +269,8 @@ inline Bytes encode(const integrated::State& s) {
 }
 inline Bytes encode(const integrated::Simulation& sim){return encode(sim.state());}
 inline std::unique_ptr<Snapshot> decode(const Bytes& bytes) {
-    if(bytes.size()<77||bytes.size()>limit)throw std::runtime_error("invalid full checkpoint size");
+    if(bytes.size()<normal_envelope_bytes||bytes.size()>normal_limit)
+        throw std::runtime_error("invalid full checkpoint size");
     const auto end=bytes.size()-4;
     Reader tail{bytes,end,bytes.size()};std::uint32_t checksum{};tail.field(checksum);
     if(checksum!=crc32(bytes,end))throw std::runtime_error("full checkpoint CRC mismatch");
@@ -256,10 +285,10 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes) {
        identity!=profile_identity())throw std::runtime_error("unsupported full checkpoint profile");
     std::array<std::uint32_t,component_count> lengths{};
     std::size_t total=0;
-    for(auto& length:lengths){
-        in.field(length);
-        if(length>limit-total)throw std::runtime_error("full checkpoint component length overflow");
-        total+=length;
+    for(std::size_t i=0;i<lengths.size();++i){
+        in.field(lengths[i]);
+        require_component_length(i,lengths[i]);
+        total=add_payload(total,lengths[i]);
     }
     if(total!=end-in.pos)throw std::runtime_error("full checkpoint component lengths mismatch");
     std::array<Bytes,component_count> parts;

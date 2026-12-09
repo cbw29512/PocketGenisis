@@ -16,3 +16,7 @@ Decode is dependency ordered and scratch-only: restore the world first; validate
 The full checkpoint test covers round-trip equality, CRC/truncation rejection, fresh-simulation restore, and 240 continued ticks compared against uninterrupted execution. The golden-horizon world digest now hashes the exact PGLF bytes, so its fingerprint covers every field that can be restored rather than a hand-selected subset.
 
 **Remaining deployment work:** the codec and deterministic resume contract are implemented separately from the lab runner's command-line file I/O. The next integration step is an atomic checkpoint writer plus explicit resume/checkpoint options for the long-running NucBox lab process.
+
+## Composite wire budget
+
+Both resident and external-history envelopes now derive their conservative maximum from the existing component codec limits, with the exact length table, archive identity fields and CRC included. Individual lengths are checked before copying component buffers. The shared host read/publish cap accommodates the larger external envelope. No on-wire fields or simulation rules change. Boundary tests exercise all maxima and CRC-valid oversized length declarations; this does not establish measured peak RAM or long-run disk recovery. Those remain separate qualification requirements.

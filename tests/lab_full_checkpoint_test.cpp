@@ -102,6 +102,24 @@ static void pending_garden_checkpoint(){
 }
 int main(){
     try{
+        // Exercise all configured maxima without allocating a fictitious
+        // fully populated world or adding synthetic simulation history.
+        std::size_t sum=0;
+        for(std::size_t i=0;i<c::component_limits.size();++i){
+            const auto n=c::component_limits[i];
+            c::require_component_length(i,n);
+            rejects([&]{c::require_component_length(i,n+1);},"component maximum exceeded");
+            rejects([&]{c::require_component_length(i,0);},"empty component accepted");
+            sum=c::add_payload(sum,n);
+        }
+        check(sum==c::payload_limit&&
+              c::checked_envelope_size(c::normal_envelope_bytes-4,sum)==c::normal_limit&&
+              c::checked_envelope_size(c::archive_envelope_bytes-4,sum)==c::limit,
+              "derived component maxima do not fit both envelopes");
+        rejects([&]{(void)c::checked_envelope_size(c::archive_envelope_bytes-4,sum+1);},
+                "composite maximum exceeded");
+        std::cout<<"Checkpoint wire budget: normal="<<c::normal_limit
+                 <<" archive="<<c::limit<<" bytes\n";
         pending_garden_checkpoint();
         auto uninterrupted=std::make_unique<integrated::Simulation>();
         check(uninterrupted->create(47),"full checkpoint fixture founding rejected");
@@ -134,6 +152,16 @@ int main(){
         rejects([&]{(void)c::decode(damaged);},"full checkpoint CRC corruption accepted");
         damaged=bytes;damaged.pop_back();
         rejects([&]{(void)c::decode(damaged);},"truncated full checkpoint accepted");
+        // Recompute the outer CRC so the actual component budget must
+        // reject this oversized declaration, not the checksum gate.
+        damaged=bytes;
+        constexpr auto first_length=c::normal_envelope_bytes-4-4*c::component_count;
+        storage::Writer length;
+        length.field(static_cast<std::uint32_t>(c::component_limits[0]+1));
+        std::copy(length.bytes.begin(),length.bytes.end(),damaged.begin()+first_length);
+        storage::Writer checksum;checksum.field(storage::crc32(damaged,damaged.size()-4));
+        std::copy(checksum.bytes.begin(),checksum.bytes.end(),damaged.end()-4);
+        rejects([&]{(void)c::decode(damaged);},"oversized component declaration accepted");
         for(unsigned i=0;i<240;++i){
             check(uninterrupted->step(60),"uninterrupted continuation failed");
             check(resumed->step(60),"restored continuation failed");
