@@ -40,12 +40,16 @@ def verify(rows, seed, events, eden, width, height):
     return count, fatal
 
 
-def segment(path, prefix, seed, events, eden, width, height):
+def segment(path, prefix, seed, events, eden, width, height, year=None, start=0):
     with (path / f"{prefix}.disaster.csv").open(newline="", encoding="utf-8") as stream:
         reader = csv.DictReader(stream)
         if reader.fieldnames != FIELDS:
             raise ValueError("Invalid disaster evidence schema")
-        count, fatal = verify(reader, seed, events, eden, width, height)
+        receipts = list(reader)
+        count, fatal = verify(receipts, seed, events, eden, width, height)
+    if year is not None and events:
+        with (path / f"{prefix}.pixels.csv").open(newline="", encoding="utf-8") as stream:
+            cohort(csv.DictReader(stream), receipts, events, eden, width, height, year, start)
     actual = set()
     with (path / f"{prefix}.pixels.csv").open(newline="", encoding="utf-8") as stream:
         for row in csv.DictReader(stream):
@@ -57,3 +61,68 @@ def segment(path, prefix, seed, events, eden, width, height):
     if actual != fatal:
         raise ValueError("Disaster rolls and archive fatalities disagree")
     return count, len(fatal)
+
+
+def cohort(rows, receipts, events, eden, width, height, year, start):
+    """Replay the living set at the post-ordinary-mortality, pre-delivery boundary.
+
+    Use actual boundary samples and lifecycle rows, not a count from the
+    disaster producer. Late accident/conflict and parental deaths happen
+    after the disaster; newly born/reseeded identities do not yet exist.
+    """
+    from itertools import groupby
+    live = {}
+    early = {1, 2, 3, 5, 7}
+    pending = iter(groupby(rows, key=lambda r: int(r["tick"])))
+    group = next(pending, None)
+    by_tick = {}
+    for row in receipts:
+        by_tick.setdefault(int(row["tick"]), []).append(row)
+    # Merge scheduled event ticks with actual lifecycle ticks (including
+    # events with no lifecycle rows); retain only the current live roster.
+    def origin(row):
+        return tuple(int(row[k]) for k in ("birth_tick", "initial_age_years", "parent1", "parent2"))
+    previous = start
+    due = iter(sorted(events))
+    event = next(due, None)
+    while group is not None or event is not None:
+        tick = min(x for x in (group[0] if group else None, event) if x is not None)
+        if tick < previous:
+            raise ValueError("Nonchronological disaster census")
+        batch = list(group[1]) if group is not None and group[0] == tick else []
+        if group is not None and group[0] == tick:
+            group = next(pending, None)
+        deaths = {int(r["pixel_id"]): r for r in batch if r["event"] == "death"}
+        arrivals = {int(r["pixel_id"]): r for r in batch if r["event"] in ("birth", "creation")}
+        samples = {int(r["pixel_id"]): r for r in batch
+                   if r["event"] == "sample" and int(r["pixel_id"]) >= 3}
+        if tick == start:
+            if event == tick:
+                raise ValueError("Disaster on committed starting boundary")
+            live = {ident: origin(row) for ident, row in samples.items()}
+        else:
+            if event == tick:
+                expected = set(live) - {ident for ident, row in deaths.items()
+                                        if int(row["death_cause"]) in early}
+                actual = by_tick.pop(tick, [])
+                if {int(row["pixel_id"]) for row in actual} != expected:
+                    raise ValueError("Disaster exposed cohort incomplete or foreign")
+                for row in actual:
+                    ident = int(row["pixel_id"])
+                    born, initial, parent1, parent2 = live[ident]
+                    protected = (int(row["y"])*width+int(row["x"]) == eden or
+                                 (parent1 == 1 and parent2 == 2 and initial+(tick-born)//year < 18))
+                    if int(row["protected"]) != int(protected):
+                        raise ValueError("Disaster protection differs from living identity")
+                event = next(due, None)
+            for ident in deaths:
+                live.pop(ident, None)
+            for ident, row in arrivals.items():
+                if ident in live:
+                    raise ValueError("Duplicate living identity")
+                live[ident] = origin(row)
+            if samples and set(samples) != set(live):
+                raise ValueError("Disaster census differs from boundary sample")
+        previous = tick
+    if by_tick:
+        raise ValueError("Unmatched disaster receipts")

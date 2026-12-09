@@ -459,6 +459,18 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #endif
         const thermal::Scope thermal_scope{s.world,thermal_context};
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Resolve the annual proposal only on a due tick or year change.
+        // The same seeded calendar remains authoritative in exceptional::advance.
+        event_spectrum::Proposal disaster_proposal{};
+        if(s.world.tick==UINT64_MAX){sim.ready_=false;return false;}
+        const auto due=s.world.tick+1;
+        const auto year=annual_world::year_at(due);
+        if(s.falls.scheduled.year!=year||s.falls.scheduled.tick==due){
+            const auto p=event_spectrum::schedule(s.world.seed,year);
+            if(p.tick==due&&spectrum_disaster::admitted(p))disaster_proposal=p;
+        }
+#endif
         if(!livestock::step_with_renewal(s.world,s.knowledge,s.sites,s.reserve,s.cooked,
              s.sheltered,s.home,s.farms,s.water,s.wild,s.ecology,s.animals,
              sim.observation_.production,sim.observation_.discovery_event,sim.observation_.construction_event,
@@ -475,6 +487,9 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
              ,&s.wounds
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+             ,disaster_proposal.year?&disaster_proposal:nullptr,&sim.observation_.disaster
+#endif
              )) {
             sim.ready_=false;
             return false;
@@ -488,24 +503,6 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
                 )){
             sim.ready_=false;return false;
         }
-#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        if(s.falls.scheduled.tick==s.world.tick&&s.falls.evaluated_year==s.falls.scheduled.year){
-            const auto p=event_spectrum::schedule(s.world.seed,s.falls.scheduled.year);
-            if(spectrum_disaster::admitted(p)){
-                const auto before=s.world.descendant_count;
-                if(!spectrum_disaster::apply(s.world,p,s.garden.sanctuary,sim.observation_.disaster)){
-                    sim.ready_=false;return false;
-                }
-                if(s.world.descendant_count!=before){
-                    discovery::reconcile_holders(s.world,s.knowledge);
-                    discovery::mirror_experiment(s.knowledge);
-                    if(s.knowledge.research_storage_fault){sim.ready_=false;return false;}
-                }
-                // Normal downstream garden, wound, housing, career and
-                // council finalization observes this same mortality.
-            }
-        }
-#endif
 #endif
         #ifdef PG_SHELTER_CONDITION_PROBE
         if(!infrastructure::sync_shelters(s.shelter_conditions,s.sites,s.world.tick)){

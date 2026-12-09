@@ -123,11 +123,12 @@ def run(root, through):
     info = meta(root / "run.meta")
     ticks, seed = int(info["ticks_per_year"]), int(info["accepted_seed"])
     impact_version = info.get("spectrum_impact_version")
-    if impact_version not in (None, "1", "2", "3"):
+    if impact_version not in (None, "1", "2", "3", "4"):
         raise ValueError("Unsupported physical impact policy")
-    physical = impact_version in ("1", "2", "3")
-    tile_evidence = impact_version in ("2", "3")
-    disaster = impact_version == "3"
+    physical = impact_version in ("1", "2", "3", "4")
+    tile_evidence = impact_version in ("2", "3", "4")
+    disaster = impact_version in ("3", "4")
+    cohort_evidence = impact_version == "4"
     disaster_rows = disaster_deaths = 0
     width, height = int(info.get("map_width", "100")), int(info.get("map_height", "60"))
     impacts = 0
@@ -224,7 +225,8 @@ def run(root, through):
         if disaster:
             from audit_disaster import segment as disaster_segment
             n, deaths = disaster_segment(path, f"seed-{info['requested_seed']}", seed,
-                                           expected_disasters, eden, width, height)
+                                           expected_disasters, eden, width, height,
+                                           ticks if cohort_evidence else None, start)
             disaster_rows += n
             disaster_deaths += deaths
         previous = end

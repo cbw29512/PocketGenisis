@@ -7,6 +7,7 @@
 #include "clothing_runtime.hpp"
 #include "material_handoff.hpp"
 #include "material_work_claims.hpp"
+#include "spectrum_disaster.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
 #include "injury_runtime.hpp"
@@ -260,9 +261,20 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
                  ,injury::runtime::Registry* wounds=nullptr
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                 ,const event_spectrum::Proposal* disaster_proposal=nullptr
+                 ,spectrum_disaster::Batch* disaster_batch=nullptr
+#endif
                  ) noexcept {
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     if(!wounds)return false;
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto after_mortality=[&](World& world) noexcept {
+        if(!disaster_proposal)return true;
+        if(!disaster_batch||!sanctuary)return false;
+        return spectrum_disaster::apply(world,*disaster_proposal,*sanctuary,*disaster_batch);
+    };
 #endif
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     const SanctuaryMovementScope boundary{w,sanctuary};
@@ -339,6 +351,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
             ,injury::runtime::Ceiling{*wounds}
 #endif
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ,after_mortality
 #endif
             )) return false;
 #else

@@ -41,6 +41,22 @@ class SpectrumAuditTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "protection"):
             verify([row], seed, {60: 1}, 11, 10, 10)
 
+    def test_disaster_cohort_requires_survivor_receipts(self):
+        from audit_disaster import cohort
+        def person(actor, tick, kind, cause=0):
+            return dict(pixel_id=str(actor), tick=str(tick), event=kind, death_cause=str(cause),
+                        birth_tick="0", initial_age_years="18", parent1="1", parent2="2")
+        people = [person(3, 0, "sample"), person(4, 0, "sample"),
+                  person(3, 60, "death", 11), person(4, 100, "sample")]
+        receipts = [dict(pixel_id=str(i), tick="60", x="1", y="1", protected="0")
+                    for i in (3, 4)]
+        cohort(people, receipts, {60: 1}, 0, 10, 10, 100, 0)
+        with self.assertRaisesRegex(ValueError, "cohort incomplete"):
+            cohort(people, receipts[:1], {60: 1}, 0, 10, 10, 100, 0)
+        with self.assertRaisesRegex(ValueError, "protection"):
+            cohort(people, [dict(receipts[0], protected="1"), receipts[1]],
+                   {60: 1}, 0, 10, 10, 100, 0)
+
     def test_year_schedule_and_faces(self):
         for seed in (1, 2, 3, 42):
             for year in (1, 2, 100, 10000):

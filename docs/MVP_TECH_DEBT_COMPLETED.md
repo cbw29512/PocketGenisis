@@ -142,6 +142,8 @@ The source links identify completed coding increments, not a claim that the enti
 
 | D08.c-global-asteroid-mortality | D08/D10 | Owner-specified fictional 990/1000 independent eligible mortality at world-shattering asteroid proposal; shared late hazard attribution, archive, gestation cancellation, research reconciliation and existing downstream recovery. Required seeded outcome and exact archive fatality audit; controlled fixture. Full cohort completeness, personality and environmental effects remain open | This revision; qualification pending |
 
+| D08.d-phase-and-cohort | D08/D10 | Shared post-mortality/pre-delivery disaster phase, independent exposed roster completeness and protection replay, demographic attribution to seeded physical disaster records, current conflict versions admitted. Negative omission/protection fixture. No new probability inputs | This revision; qualification pending |
+
 ## Wired systems awaiting integrated qualification
 
 | ID | State | Remaining evidence |
