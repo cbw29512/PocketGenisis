@@ -62,11 +62,18 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
             status = row["status"]
             if version == 4:
                 special = face <= 100 or face >= 901
+                severity_face = uint(row.get("severity_face"), "catastrophic severity die", 10)
+                catastrophe = face <= 10
+                if (not 1 <= severity_face <= 10 if catastrophe and conditional == 10 else severity_face != 0):
+                    raise ValueError("Invalid catastrophic activation/severity gate")
+                expected_severity = severity_face if catastrophe else conditional
                 expected_family = (face if face <= 10 else 11 if face <= 100 else
                                    12 if face <= 900 else 13 if face <= 989 else
                                    14 if face < 1000 else 16 if conditional == 10 else 15)
                 allowed = ("reserved_no_effect",)
-                if face == 1:
+                if catastrophe and conditional != 10:
+                    allowed = ("catastrophic_show",)
+                elif face == 1:
                     allowed = ("mapped_disaster",) if severity == 10 else ("mapped_stock",)
                 elif face in (2, 6, 7, 9, 993, 997):
                     allowed = ("mapped_rate",)
@@ -76,7 +83,7 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
                     allowed = ("neutral",)
                 if (row["band"] != band(face) or family != expected_family or
                         (not 1 <= conditional <= 10 if special else conditional != 0) or
-                        severity != conditional or status not in allowed or
+                        severity != expected_severity or status not in allowed or
                         duration != (1 if status == "mapped_rate" else 0)):
                     raise ValueError("Invalid D10 spectrum event")
             else:
@@ -99,6 +106,9 @@ def read_world_events(path, world_id, final_tick, ticks_per_year):
                        "effective_event": None, "enabled": None, "status": status,
                        "band": row["band"], "conditional_face": conditional or None,
                        "severity": severity, "family": family, "effect_policy_version": version}
+            if version == 4:
+                details["severity_face"] = severity_face or None
+                details["activation_face"] = conditional if catastrophe else None
         if not details["title"] or (legacy and not all(
                 details[key] for key in ("selected_candidate", "effective_event"))):
             raise ValueError("Missing event identity")

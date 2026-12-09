@@ -41,7 +41,9 @@ def proposal(seed, year, ticks, policy="2"):
                    if special else 0)
     if face <= 10:
         band, family = "catastrophic", face
-        severity = conditional if d10 else 3 if conditional <= 10 else 2 if conditional <= 100 else 1
+        severity = (bounded(seed, 0x455854494e435431, year, 10)+1
+                    if conditional == 10 else 0) if d10 else (
+                    3 if conditional <= 10 else 2 if conditional <= 100 else 1)
     elif face == 1000:
         band, family, severity = "extraordinary", 16 if (conditional == 10 if d10 else conditional <= 10) else 15, conditional if d10 else 0
     else:
@@ -49,8 +51,11 @@ def proposal(seed, year, ticks, policy="2"):
                         ("neutral", 12) if face <= 900 else
                         ("favorable", 13) if face <= 989 else ("extraordinary", 14))
         severity = conditional if d10 else 0
-    return dict(year=year, tick=tick, face=face, conditional_face=conditional,
-                severity=severity, family=family, band=band)
+    result = dict(year=year, tick=tick, face=face, conditional_face=conditional,
+                  severity=severity, family=family, band=band)
+    if d10:
+        result["severity_face"] = severity if face <= 10 else 0
+    return result
 
 
 # Independent contract for the new partial catastrophic rate effects.
@@ -82,13 +87,18 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
     verify_catastrophic_catalog(definition, expected["face"], policy)
     status = STATUSES[definition["proposal_status"]]
     d10 = policy == "4"
-    if physical and expected["family"] == 1 and (d10 or expected["severity"] == 1 or
+    show = d10 and expected["face"] <= 10 and not expected["severity"]
+    if show:
+        status = "catastrophic_show"
+    if physical and expected["family"] == 1 and (d10 and not show or expected["severity"] == 1 or
                                                    expanded and expected["severity"] == 2):
         status = "mapped_stock"
     if disaster and expected["family"] == 1 and expected["severity"] == (10 if d10 else 3):
         status = "mapped_disaster"
-    duration = int(definition["candidate_duration_years"])
+    duration = 0 if show else int(definition["candidate_duration_years"])
     def rate(k):
+        if show:
+            return "100"
         base = int(definition[k])
         # Catalog midpoint deviations are exact multiples of five.
         return str(100+(base-100)*expected["severity"]//5) if d10 and expected["conditional_face"] else str(base)
@@ -98,7 +108,7 @@ def verify_event(row, expected, definition, ticks, physical=False, disaster=Fals
             or int(row["expires_tick"]) != (expected["tick"] + ticks * duration if duration else 0)
             or any(row[k] != rate(k) for k in RATE_FIELDS)):
         raise ValueError("event does not match versioned catalog")
-    if status in ("neutral", "reserved_no_effect", "mapped_stock", "mapped_disaster"):
+    if status in ("neutral", "reserved_no_effect", "mapped_stock", "mapped_disaster", "catastrophic_show"):
         if duration or any(int(row[k]) != 100 for k in RATE_FIELDS):
             raise ValueError("neutral or reserved event has physical modifier")
     elif duration != 1 or not any(int(row[k]) != 100 for k in RATE_FIELDS):

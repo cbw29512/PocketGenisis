@@ -142,6 +142,53 @@ class SpectrumAuditTest(unittest.TestCase):
                 self.assertEqual(bool(row["conditional_face"]),
                                  row["face"] <= 10 or row["face"] == 1000)
 
+    def test_d10_activation_and_magnitude(self):
+        from audit_spectrum_prefix import CATASTROPHIC_RATES, impact_percent, footprint_tiles
+        observed = set()
+        for year in range(1, 20000):
+            p = proposal(42, year, 43200, "4")
+            legacy = proposal(42, year, 43200)
+            self.assertEqual((p["face"], p["tick"]), (legacy["face"], legacy["tick"]))
+            if p["face"] <= 10:
+                if p["conditional_face"] == 10:
+                    self.assertIn(p["severity_face"], range(1, 11))
+                    self.assertEqual(p["severity"], p["severity_face"])
+                else:
+                    self.assertEqual((p["severity"], p["severity_face"]), (0, 0))
+            elif p["face"] <= 100 or p["face"] >= 901:
+                self.assertEqual(p["severity"], p["conditional_face"])
+                self.assertEqual(p["severity_face"], 0)
+                observed.add(p["severity"])
+            else:
+                self.assertEqual((p["severity"], p["conditional_face"], p["severity_face"]), (0, 0, 0))
+        self.assertEqual(observed, set(range(1, 11)))
+        for level in range(1, 11):
+            rates = {k: str(CATASTROPHIC_RATES[6].get(k, 100)) for k in RATE_FIELDS}
+            definition = dict(band="catastrophic", title="fixture", proposal_status="mapped_candidate",
+                              candidate_duration_years="1", **rates)
+            expected = dict(year=1, tick=100, face=6, conditional_face=10,
+                            severity=level, family=6, band="catastrophic", severity_face=level)
+            actual = {k: str(100+(int(v)-100)*level//5) for k, v in rates.items()}
+            row = dict({k: str(v) for k, v in expected.items()}, title="fixture",
+                       status="mapped_rate", effect_policy_version="4", duration_years="1",
+                       expires_tick=str(100+43200), **actual)
+            self.assertEqual(verify_event(row, expected, definition, 43200, policy="4"), "mapped_rate")
+            self.assertEqual(impact_percent(level, True), 5*level)
+            tiles = list(footprint_tiles(0, 20, 20, level, True))
+            self.assertEqual(len(tiles), 6 if level<5 else 100 if level<10 else 400)
+            with self.assertRaises(ValueError):
+                verify_event(dict(row, food_percent="0"), expected, definition, 43200, policy="4")
+        for gate in range(1, 10):
+            expected = dict(year=1, tick=100, face=6, conditional_face=gate,
+                            severity=0, family=6, band="catastrophic", severity_face=0)
+            row = dict({k: str(v) for k, v in expected.items()}, title="fixture",
+                       status="catastrophic_show", effect_policy_version="4", duration_years="0",
+                       expires_tick="0", **dict.fromkeys(RATE_FIELDS, "100"))
+            self.assertEqual(verify_event(row, expected, definition, 43200, policy="4"),
+                             "catastrophic_show")
+            with self.assertRaises(ValueError):
+                verify_event(dict(row, food_percent="95"), expected, definition, 43200, policy="4")
+
     def test_partial_catastrophic_rate_contract(self):
         from audit_spectrum_prefix import CATASTROPHIC_RATES
         for face, changes in CATASTROPHIC_RATES.items():
