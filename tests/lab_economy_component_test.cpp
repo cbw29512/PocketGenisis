@@ -1,9 +1,25 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_economy_component.hpp"
+#include "../storage/lab_citizen_fields.hpp"
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
+#include "../core/military_recruitment.hpp"
+#include "../core/military_authority.hpp"
+#include "../core/military_protective_prototype.hpp"
+#include "../core/military_manufacturing_scheduler.hpp"
+#include "../core/military_equipment_custody.hpp"
+#include "../core/military_service_runtime.hpp"
+#include "../core/military_merit_review.hpp"
+#include "../core/military_exit_review.hpp"
+#include "../core/military_command.hpp"
+#include "../core/military_logistics.hpp"
+#include "../core/military_service_scheduler.hpp"
+#include "../core/military_campaign_scheduler.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
+#include "../tools/lab_military_compaction.hpp"
+#include "../tools/lab_military_individual_history.hpp"
+#include <sstream>
 #endif
 #include <iostream>
 #include <memory>
@@ -18,7 +34,63 @@ template<class F>static void rejects(F f,const char* why){
     throw std::runtime_error(why);
 }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+static void check_equipment_stock(){
+    namespace equipment=military::equipment;
+    auto state=std::make_unique<integrated::State>();
+    auto& w=state->world;
+    w.tick=20*ticks_per_year;w.descendant_count=1;w.next_citizen_id=4;
+    auto& worker=w.descendants[0];
+    worker.id=3;worker.birth_tick=1;worker.health=100;worker.x=2;worker.y=1;
+    worker.personality.fill(50);
+    w.surface_rules=physical_surface_rules_id;
+    w.tiles[width+2].surface=Surface::land;
+    const founder_policy::Sanctuary eden{0,0,1,1};
+    auto& stock=state->military_stock;
+    project_labor::Scope labor;
+    work_accident::Capture exposures;
+    check(equipment::valid(stock,w.tick,w.next_citizen_id),"empty equipment stock");
+    unsigned calls=0;
+    check(!equipment::complete(stock,w,1,worker,equipment::Kind::protective,10,&eden,
+          [&]() noexcept {++calls;return false;})&&calls==1&&!stock.produced&&
+          !worker.career_time.last_tick&&exposures.pending().work.empty(),
+          "failed input transaction cannot mint stock or charge labor");
+    // Controlled input callback only; real material provenance and local
+    // authorization must be wired before canonical production can start.
+    check(equipment::complete(stock,w,1,worker,equipment::Kind::protective,10,&eden,
+          [&]() noexcept {++calls;return true;})&&stock.count==1&&stock.produced==1&&
+          equipment::find(stock,1)&&equipment::valid(stock,w.tick,w.next_citizen_id)&&
+          worker.career_time.last_tick==w.tick&&
+          worker.career_time.ticks[career::work_time::index(10)]==1&&
+          exposures.pending().work.size()==1&&
+          project_labor::blocked(w,worker.id),
+          "finished custody consumes one actual shared paid action");
+    worker.action=Action::idle;
+    check(!equipment::complete(stock,w,1,worker,equipment::Kind::primitive,10,&eden,
+          [&]() noexcept {++calls;return true;})&&calls==2&&stock.count==1,
+          "same-tick second production refused even if action reset");
+    ++w.tick;
+    check(!equipment::complete(stock,w,1,worker,equipment::Kind::primitive,0,&eden,
+          [&]() noexcept {++calls;return true;})&&calls==2,
+          "invalid condition rejected before producer");
+    storage::Writer out;c::fields(out,*state);
+    auto saved=std::make_unique<c::Snapshot>();
+    storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);
+    check(in.pos==out.bytes.size()&&saved->military_stock.produced==1&&
+          equipment::find(saved->military_stock,1)&&
+          equipment::valid(saved->military_stock,w.tick,w.next_citizen_id),
+          "finished equipment fields round-trip");
+    saved->military_stock.assets[0].condition=11;
+    check(!equipment::valid(saved->military_stock,w.tick,w.next_citizen_id),
+          "forged condition refused");
+    saved->military_stock.assets[0].condition=10;
+    saved->military_stock.produced=2;
+    check(!equipment::valid(saved->military_stock,w.tick,w.next_citizen_id),
+          "unreconciled stock refused");
+    // Test the canonical closure on a separately valid founded world
+    // below, rather than rely on this deliberately partial fixture.
+}
 static void check_council_jurisdiction(){
+    std::unique_ptr<integrated::State> effect_fixture;
     auto state=std::make_unique<integrated::State>();
     auto& w=state->world;auto& sites=state->sites;auto& farms=state->farms;
     w.tick=20*ticks_per_year;w.descendant_count=5;w.next_citizen_id=8;
@@ -123,6 +195,1413 @@ static void check_council_jurisdiction(){
           polity::authorizes(w,sites,farms,state->residences,w.descendants[3],7)&&
           !polity::authorizes(w,sites,farms,state->residences,w.descendants[3],1),
           "exclusive membership and local authority");
+    // Recruitment preflight uses a real housing admission, current
+    // staffed council and explicit test-only thresholds. No enlistment.
+    // A shelter completed at tick 12 would already be ruined by year
+    // twenty. The fixture needs a recently completed, serviceable hut.
+    place(construction::hut,width+6,w.tick-100);
+    auto& recruit=w.descendants[4];
+    recruit.combat_inclination=90;recruit.strength=90;
+    check(infrastructure::sync_shelters(state->shelter_conditions,sites,w.tick),
+          "recruit shelter condition initialized");
+    check(state->shelter_conditions[construction::hut].remaining==
+              infrastructure::maximum_condition,
+          "recent shelter has actual usable fabric");
+    check(housing::admit(w,sites,state->shelter_conditions,state->residences,
+                         construction::hut,recruit),"actual recruit residence");
+    const founder_policy::Sanctuary eden{0,0,1,1};
+    const military::recruitment::Policy policy{1,1,1};
+    const auto candidate=military::recruitment::strongest(w,state->knowledge,sites,farms,
+        state->residences,1,policy,&eden);
+    check(candidate.actor==7&&candidate.organization==7&&candidate.chair==6&&
+          !candidate.ration_ready&&military::service::runtime_admitted(recruit.military_service)&&
+          recruit.military_service.status==military::service::Status::never,
+          "actual affiliated resident assessed without creating service or rations");
+    const auto assess=[&]() noexcept {
+        return military::recruitment::assess(w,state->knowledge,sites,farms,
+            state->residences,recruit,1,policy,&eden);
+    };
+    recruit.combat_inclination=0;
+    check(!assess().actor,"strength does not substitute for inclination");
+    recruit.combat_inclination=90;
+    check(!military::recruitment::strongest(w,state->knowledge,sites,farms,
+              state->residences,1,{1,0,1},&eden).actor,
+          "no implicit default recruitment threshold");
+    check(!military::recruitment::assess(w,state->knowledge,sites,farms,
+              state->residences,recruit,0,policy,&eden).actor,
+          "unrelated authority cannot recruit resident");
+    const auto birth=recruit.birth_tick;recruit.birth_tick=w.tick;
+    check(!assess().actor,"minor cannot enter the candidate pool");recruit.birth_tick=birth;
+    {
+        project_labor::Scope scope;scope.reserve(w,recruit.id);
+        check(!assess().actor,"reserved civilian time cannot be recruited");
+    }
+    const auto retained_second=second;
+    const auto manager=farms.roles[1].manager;farms.roles[1].manager=0;
+    check(!assess().actor,"stale chair without actual staffed jurisdiction refused");
+    farms.roles[1].manager=manager;
+    // Actual authority decision uses the existing second council. A
+    // controlled seeded threshold tests approval without setting a
+    // production recruitment frequency or forcing a winning face.
+    namespace mandate=military::mandate;
+    auto& leader=w.descendants[3];
+    check(!mandate::authorized(w,state->knowledge,sites,farms,state->residences,leader,1,&eden)&&
+          !mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,0,500,&eden)&&
+          !mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,1000,&eden),
+          "no implied military authority or certain vote");
+    // Select a seed with an approving decision for this real term.
+    const auto previous_seed=w.seed;
+    unsigned winning=500;
+    for(std::uint64_t seed=1;seed<10000;++seed){
+        if(mandate::draw(seed,second.store,second.chair,second.since,second.formed)<winning&&
+           mandate::draw(seed,farms.council.store,farms.council.chair,
+                         farms.council.since,farms.council.formed)>0){
+            w.seed=seed;break;
+        }
+    }
+    {
+        auto scheduled=std::make_unique<integrated::State>(*state);
+        const mandate::Policy config{1,winning};
+        const auto run=[&](const mandate::Policy* p) noexcept {
+            return mandate::schedule(scheduled->world,scheduled->knowledge,scheduled->sites,
+                scheduled->farms,scheduled->residences,p,&eden);
+        };
+        check(!run(nullptr)&&!scheduled->military_stock.produced&&run(&config)==2&&
+              !run(&config)&&mandate::authorized(scheduled->world,scheduled->knowledge,
+                  scheduled->sites,scheduled->farms,scheduled->residences,
+                  scheduled->world.descendants[3],1,&eden),
+              "actual councils decide once without preexisting equipment");
+    }
+    check(mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,winning,&eden)&&
+          mandate::authorized(w,state->knowledge,sites,farms,state->residences,leader,1,&eden)&&
+          !mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,winning,&eden),
+          "recorded voluntary institutional decision only once per term");
+    {
+        namespace individual=genesis::lab::military_individual;
+        auto next=std::make_unique<integrated::State>(*state);
+        std::ostringstream journal;
+        individual::Recorder evidence(journal,*state);
+        ++next->world.tick;
+        auto& actor=next->world.descendants[4];
+        check(military::service::enlist(actor.military_service,actor.id,actor.birth_tick,
+            next->world.tick,7,0,[]() noexcept{return true;}),"controlled individual service fixture");
+        // Evidence must not assume that service equipment was produced locally.
+        // This controlled book exercises observation, not canonical admission.
+        check(!next->military_stock.produced,"individual evidence without local production");
+        evidence.step(*next);evidence.finish(*next);
+        individual::Proof proof{individual::capture(*state),0};
+        std::istringstream in(journal.str());
+        individual::read_segment(in,w.tick,next->world.tick,w.seed,next->world.next_citizen_id,
+            proof,[](std::uint64_t)->const DeathRecord*{return nullptr;});
+        check(proof.matches(*next)&&!proof.deaths&&proof.current.living.count(actor.id),
+              "individual service and mandate evidence reconstructs exact current books");
+        auto altered=journal.str();
+        const auto record=altered.find(",service,");
+        check(record!=std::string::npos,"individual military journal records real service change");
+        altered[altered.size()-3]=altered[altered.size()-3]=='0'?'1':'0';
+        rejects([&]{
+            individual::Proof bad{individual::capture(*state),0};
+            std::istringstream stream(altered);
+            individual::read_segment(stream,w.tick,next->world.tick,w.seed,next->world.next_citizen_id,
+                bad,[](std::uint64_t)->const DeathRecord*{return nullptr;});
+        },"forged individual military boundary rejected");
+    }
+    {
+        namespace eq=military::equipment;
+        auto prototype=std::make_unique<integrated::State>(*state);
+        auto& pw=prototype->world;
+        auto& worker=pw.descendants[4];
+        auto& inputs=prototype->wild.raw_hides;
+        auto& stock=prototype->military_stock;
+        const unsigned tile=unsigned(worker.y)*width+worker.x;
+        // Controlled abstract inventory, not historical cost or durability.
+        const production_trial::LossTable fixture_loss{{0,0,2,3,4,5,6,7,9,10}};
+        check(production_trial::valid(fixture_loss)&&
+              production_trial::lost(10,0)==0&&production_trial::lost(10,5)==5&&
+              production_trial::lost(10,10)==10,"controlled D10 loss policy endpoints");
+        eq::ProtectivePolicy fixture{2,2,10,5000,0,fixture_loss};
+        // Choose controlled test thresholds from an interior seeded face;
+        // these are not defaults or proposed balance coefficients.
+        auto roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);
+        while(!roll||roll==999||
+              production_trial::draw_loss(pw.seed,pw.tick,worker.id,7)!=1){
+            ++pw.tick;roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);
+        }
+        fixture.baseline=static_cast<probability::BasisPoints>(10*(roll+1));
+        inputs.produced=inputs.converted=inputs.water_used=inputs.stone_used=inputs.work_used=2;
+        inputs.prepared[0]={static_cast<std::uint16_t>(tile),2};inputs.prepared_count=1;
+        inputs.bindings.produced=2;inputs.bindings.count=1;
+        inputs.bindings.lots[0]={static_cast<std::uint16_t>(tile),2};
+        inputs.tools.crafted=1;
+        inputs.tools.remaining[tile]=construction::tools::durability;
+        auto produce=[&](unsigned office,const eq::ProtectivePolicy& policy) noexcept {
+            return eq::protective_prototype(stock,inputs,pw,prototype->knowledge,
+                prototype->sites,prototype->farms,prototype->residences,worker,office,&eden,policy);
+        };
+        {
+            project_labor::Scope scope;
+            work_accident::Capture exposure;
+            check(hides::valid(inputs,pw.tick)&&!produce(1,fixture)&&!stock.produced,
+                  "absent retained knowledge refuses production");
+        }
+        for(auto tech:{discovery::stone_tools,discovery::hide_processing,
+                       discovery::cordage,discovery::sewing}){
+            auto* record=discovery::reserve_annual(prototype->knowledge,0,tech);
+            check(record!=nullptr,"controlled prerequisite record");
+            record->level=record->historical_max=1;
+        }
+        {
+            project_labor::Scope scope;
+            work_accident::Capture exposure;
+            check(!produce(0,fixture)&&!produce(1,{3,2,10,5000,0,fixture_loss})&&
+                  !stock.produced&&!worker.career_time.last_tick&&inputs.prepared[0].units==2,
+                  "wrong jurisdiction or insufficient material cannot spend labor or stock");
+            auto failure=fixture;
+            failure.baseline=static_cast<probability::BasisPoints>(10*roll);
+            check(produce(1,failure)&&!stock.count&&!stock.produced&&
+                  inputs.protective_attempts==1&&!inputs.protective_assemblies&&
+                  inputs.prepared[0].units==2&&inputs.bindings.lots[0].units==2&&
+                  inputs.tools.used==1&&hides::valid(inputs,pw.tick)&&
+                  stock.last_protective.loss_roll==1&&
+                  stock.protective_trials.failures_by_face[0]==1&&
+                  !inputs.protective_hide_scrap&&!inputs.protective_binding_scrap&&
+                  eq::reconciles_protective(stock,inputs)&&
+                  stock.protective_trials.effective_ppm==std::uint64_t(roll)*1000&&
+                  !production_trial::succeeded(stock.last_protective)&&
+                  production_trial::replay(stock.last_protective,pw.seed)&&
+                  worker.career_time.last_tick==pw.tick&&exposure.pending().work.size()==1,
+                  "failed statistical attempt charges time and tool wear without minting inventory");
+            worker.action=Action::idle;
+            check(!produce(1,fixture)&&inputs.protective_attempts==1,
+                  "failed attempt cannot be rerolled in same tick");
+        }
+        struct ProtectiveCapture {
+            clothing::runtime::Sink prior{clothing::runtime::sink};
+            void* context{clothing::runtime::context};
+            unsigned count{};clothing::runtime::Receipt row{};
+            static void collect(void* self,const clothing::runtime::Receipt& receipt) noexcept {
+                auto& x=*static_cast<ProtectiveCapture*>(self);
+                ++x.count;x.row=receipt;
+            }
+            ProtectiveCapture(){clothing::runtime::sink=collect;clothing::runtime::context=this;}
+            ~ProtectiveCapture(){clothing::runtime::sink=prior;clothing::runtime::context=context;}
+        } captured;
+        const auto prior_exposure=stock.protective_trials.effective_ppm;
+        do{++pw.tick;roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);}while(roll==999);
+        fixture.baseline=static_cast<probability::BasisPoints>(10*(roll+1));
+        {
+            project_labor::Scope scope;
+            work_accident::Capture exposure;
+            check(produce(1,fixture)&&stock.count==1&&stock.produced==1&&
+                  stock.assets[0].organization==7&&inputs.protective_assemblies==1&&
+                  inputs.protective_attempts==2&&inputs.tools.used==2&&
+                  inputs.protective_hide==2&&inputs.protective_binding==2&&
+                  !inputs.prepared_count&&!inputs.bindings.count&&!inputs.garments_made&&
+                  hides::valid(inputs,pw.tick)&&worker.career_time.last_tick==pw.tick&&
+                  eq::reconciles_protective(stock,inputs)&&
+                  stock.protective_trials.attempts==2&&stock.protective_trials.successes==1&&
+                  stock.protective_trials.effective_ppm==prior_exposure+std::uint64_t(roll+1)*1000&&
+                  production_trial::succeeded(stock.last_protective)&&
+                  production_trial::replay(stock.last_protective,pw.seed)&&
+                  exposure.pending().work.size()==1,
+                  "one authorized controlled assembly conserves actual material and paid labor");
+            check(!produce(1,fixture)&&stock.count==1,"no duplicated equipment");
+            {
+                // Mixed stock is a controlled fixture, not qualified
+                // primitive production. Protective evidence remains exact.
+                auto mixed=stock;
+                mixed.assets[mixed.count++]={2,7,worker.id,pw.tick,
+                    static_cast<std::uint16_t>(tile),2,2,eq::Kind::primitive};
+                ++mixed.produced;
+                check(eq::reconciles_protective_subset(mixed,inputs)&&
+                      !eq::reconciles_protective(mixed,inputs),
+                      "independent protective proof cannot authorize primitive production");
+                mixed.assets[1].kind=eq::Kind::protective;
+                check(!eq::reconciles_protective_subset(mixed,inputs),
+                      "unproved protective asset rejected in mixed stock");
+            }
+            check(captured.count==1&&captured.row.protective&&
+                  captured.row.actor==worker.id&&captured.row.made==0&&
+                  captured.row.production.asset==1&&
+                  captured.row.tool_after==inputs.tools.remaining[tile]&&
+                  captured.row.production.paid_after==
+                    worker.career_time.ticks[career::work_time::index(10)],
+                  "protective assembly emits one shared tool receipt, not a garment");
+            auto forged=stock.last_protective;forged.roll=(forged.roll+1)%1000;
+            check(!production_trial::replay(forged,pw.seed),"forged manufacturing roll rejected");
+            storage::Writer out;c::fields(out,*prototype);
+            auto saved=std::make_unique<c::Snapshot>();
+            storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);
+            check(in.pos==out.bytes.size()&&
+                  eq::reconciles_protective(saved->military_stock,inputs)&&
+                  saved->military_stock.protective_trials.effective_ppm==
+                      stock.protective_trials.effective_ppm,
+                  "statistical production exposure round-trips");
+            const auto& history=saved->military_stock.protective_history;
+            check(history.size()==2&&!history[0].asset&&history[1].asset==1&&
+                  history[0].paid_after==history[1].paid_before&&
+                  history[0].tool_after==history[1].tool_before&&
+                  eq::replay_production(saved->military_stock,pw.seed),
+                  "every paid manufacturing attempt round-trips with actual work and asset");
+            {
+                // The old failed attempt can retire; the successful live
+                // asset's receipt and newest tick must remain available.
+                namespace history=genesis::lab::military_history;
+                const auto prefix=history::write(nullptr,*prototype);
+                std::ostringstream journal;
+                journal<<"tick,kind,event,index,hash,payload\n";
+                const history::Prefix empty{};
+                for(unsigned i=0;i<history::kinds;++i)
+                    journal<<0<<','<<history::names[i]<<",boundary,0,"<<empty[i].hash<<",\n";
+                (void)history::write(&journal,*prototype);
+                auto compacted=std::make_unique<integrated::State>(*prototype);
+                check(history::compact_production(*compacted,prefix)==1&&
+                      compacted->military_stock.protective_history.size()==1&&
+                      compacted->military_stock.protective_history.front().asset==1&&
+                      eq::reconciles_protective(compacted->military_stock,compacted->wild.raw_hides)&&
+                      history::equal(history::write(nullptr,*compacted),prefix)&&
+                      !history::compact_production(*compacted,prefix),
+                      "retire only closed manufacturing prefix without losing live provenance");
+                history::ProductionProof proof{1,pw.seed,pw.next_citizen_id,{}};
+                std::istringstream input(journal.str());
+                check(history::equal(history::read_segment(input,0,pw.tick,empty,&proof),prefix)&&
+                      military::production::matches(proof.prefix,compacted->military_stock.protective_archived),
+                      "actual archived bytes reconstruct compacted manufacturing totals");
+                storage::Writer compact_out;c::fields(compact_out,*compacted);
+                auto compact_saved=std::make_unique<c::Snapshot>();
+                storage::Reader compact_in{compact_out.bytes,0,compact_out.bytes.size()};
+                c::fields(compact_in,*compact_saved);
+                check(compact_in.pos==compact_out.bytes.size()&&
+                      military::production::matches(compact_saved->military_stock.protective_archived,proof.prefix)&&
+                      eq::reconciles_protective(compact_saved->military_stock,compacted->wild.raw_hides),
+                      "compacted manufacturing prefix survives checkpoint codec");
+            }
+            {
+                // Controlled proposal archive fixture. No deployment or
+                // ceasefire is fabricated. Absolute IDs and latest survive.
+                namespace mh=genesis::lab::military_history;
+                namespace st=military::strategic;
+                auto state=std::make_unique<integrated::State>(*prototype);
+                auto& book=state->strategic_decisions;
+                st::Decision proposal{pw.tick-1,1,1,2,worker.id,1,1,1,0,{1,1,0,1,1},{}};
+                proposal.roll=static_cast<std::uint16_t>(st::draw(pw.seed,proposal));
+                book.history.push_back({1,proposal});book.latest[1]=proposal;book.decisions=1;
+                const auto prefix=mh::write(nullptr,*state);
+                std::ostringstream journal;
+                journal<<"tick,kind,event,index,hash,payload\n";
+                const mh::Prefix empty{};
+                for(unsigned i=0;i<mh::kinds;++i)
+                    journal<<0<<','<<mh::names[i]<<",boundary,0,"<<empty[i].hash<<",\n";
+                (void)mh::write(&journal,*state);
+                check(mh::compact_proposals(*state,prefix)==1&&book.history.empty()&&
+                      book.decisions==1&&book.retired==1&&st::same(book.latest[1],proposal)&&
+                      !st::entry(book,1)&&mh::equal(mh::write(nullptr,*state),prefix),
+                      "closed strategic proposal retires without losing latest decision or lifetime ID");
+                mh::ProposalProof proof{};proof.target=1;proof.seed=pw.seed;
+                proof.next_id=pw.next_citizen_id;
+                std::istringstream input(journal.str());
+                check(mh::equal(mh::read_segment(input,0,pw.tick,empty,nullptr,&proof),prefix)&&
+                      proof.matches(book),"durable proposals reconstruct latest decision cache");
+                storage::Writer encoded;c::fields(encoded,*state);
+                auto decoded=std::make_unique<c::Snapshot>();
+                storage::Reader reader{encoded.bytes,0,encoded.bytes.size()};c::fields(reader,*decoded);
+                check(reader.pos==encoded.bytes.size()&&proof.matches(decoded->strategic_decisions),
+                      "retired strategic cursor survives checkpoint codec");
+                ++decoded->strategic_decisions.retired_hash;
+                check(!proof.matches(decoded->strategic_decisions),"forged archived proposal cursor rejected");
+            }
+            auto missing=saved->military_stock;missing.protective_history.erase(missing.protective_history.begin());
+            check(!eq::reconciles_protective(missing,inputs),
+                  "missing failed manufacturing evidence rejected");
+            auto changed=saved->military_stock;++changed.protective_history.front().after_a;
+            check(!eq::reconciles_protective(changed,inputs),
+                  "manufacturing receipt cannot conceal a material debit");
+            auto wrong=saved->military_stock;++wrong.assets[0].initial_condition;
+            check(!eq::reconciles_protective(wrong,inputs),
+                  "manufactured asset must match recorded initial condition");
+            auto wrong_roll=saved->military_stock;
+            wrong_roll.protective_history.front().trial.loss_roll=2;
+            check(!eq::replay_production(wrong_roll,pw.seed),
+                  "older failure roll must replay, not only latest trial");
+            ++saved->military_stock.protective_trials.attempts;
+            check(!eq::reconciles_protective(saved->military_stock,inputs),
+                  "unmatched paid attempts rejected by cross-owner reconciliation");
+            auto forged_loss=stock.last_protective;forged_loss.loss_roll=1;
+            check(!production_trial::replay(forged_loss,pw.seed),"success cannot claim a loss draw");
+            auto impossible=stock.protective_trials;impossible.effective_ppm=0;
+            check(!production_trial::valid(impossible),"impossible statistical exposure refused");
+            // Controlled active service fixture; actual enlistment consent
+            // and primitive equipment qualification remain separate gates.
+            ++pw.tick;worker.action=Action::idle;
+            check(military::service::enlist(worker.military_service,worker.id,
+                  worker.birth_tick,pw.tick,7,worker.career_time.occupation,
+                  []() noexcept{return true;}),"controlled service record");
+            const auto original_x=worker.x;
+            ++worker.x;
+            check(!eq::issue(stock,pw,prototype->knowledge,prototype->sites,
+                  prototype->farms,prototype->residences,worker,1,1,&eden),
+                  "equipment cannot teleport to the holder");
+            worker.x=original_x;
+            check(!eq::issue(stock,pw,prototype->knowledge,prototype->sites,
+                  prototype->farms,prototype->residences,worker,0,1,&eden)&&
+                  eq::issue(stock,pw,prototype->knowledge,prototype->sites,
+                  prototype->farms,prototype->residences,worker,1,1,&eden)&&
+                  eq::valid_custody(stock,pw)&&stock.assets[0].holder==worker.id&&
+                  !eq::issue(stock,pw,prototype->knowledge,prototype->sites,
+                  prototype->farms,prototype->residences,worker,1,1,&eden),
+                  "actual local exclusive issue under current authority");
+            storage::Writer custody_out;c::fields(custody_out,*prototype);
+            auto custody_saved=std::make_unique<c::Snapshot>();
+            storage::Reader custody_in{custody_out.bytes,0,custody_out.bytes.size()};
+            c::fields(custody_in,*custody_saved);
+            check(custody_in.pos==custody_out.bytes.size()&&
+                  eq::valid_custody(custody_saved->military_stock,pw)&&
+                  custody_saved->military_stock.assets[0].holder==worker.id,
+                  "assigned physical custody survives codec");
+            custody_saved->military_stock.assets[0].holder=999999;
+            check(!eq::valid_custody(custody_saved->military_stock,pw),
+                  "unknown custodian refused");
+            ++pw.tick;++worker.x;
+            pw.tiles[unsigned(worker.y)*width+worker.x].surface=Surface::land;
+            check(eq::demobilize(stock,pw,worker,&eden)&&
+                  worker.military_service.status==military::service::Status::demobilized&&
+                  !stock.assets[0].holder&&!stock.assets[0].assigned&&
+                  stock.assets[0].tile==unsigned(worker.y)*width+worker.x&&
+                  eq::valid_custody(stock,pw)&&stock.count==1&&stock.produced==1,
+                  "demobilization returns the same asset at actual location");
+        }
+    }
+    // Separate controlled cases for every D10 failure face. The fixture
+    // policy is not an approved runtime calibration.
+    for(unsigned face=1;face<=10;++face){
+        namespace eq=military::equipment;
+        auto prototype=std::make_unique<integrated::State>(*state);
+        auto& pw=prototype->world;auto& worker=pw.descendants[4];
+        auto& inputs=prototype->wild.raw_hides;auto& stock=prototype->military_stock;
+        const unsigned tile=unsigned(worker.y)*width+worker.x;
+        unsigned roll{};
+        do{++pw.tick;roll=production_trial::draw(pw.seed,pw.tick,worker.id,7);}
+        while(!roll||production_trial::draw_loss(pw.seed,pw.tick,worker.id,7)!=face);
+        const production_trial::LossTable losses{{0,1,2,3,4,5,6,7,8,10}};
+        const eq::ProtectivePolicy policy{10,10,10,
+            static_cast<probability::BasisPoints>(10*roll),0,losses};
+        inputs.produced=inputs.converted=inputs.water_used=inputs.stone_used=inputs.work_used=10;
+        inputs.prepared[0]={static_cast<std::uint16_t>(tile),10};inputs.prepared_count=1;
+        inputs.bindings.produced=10;inputs.bindings.count=1;
+        inputs.bindings.lots[0]={static_cast<std::uint16_t>(tile),10};
+        inputs.tools.crafted=1;inputs.tools.remaining[tile]=construction::tools::durability;
+        for(auto tech:{discovery::stone_tools,discovery::hide_processing,
+                       discovery::cordage,discovery::sewing}){
+            auto* record=discovery::reserve_annual(prototype->knowledge,0,tech);
+            check(record!=nullptr,"controlled failure prerequisite");
+            record->level=record->historical_max=1;
+        }
+        project_labor::Scope scope;work_accident::Capture exposure;
+        check(eq::protective_prototype(stock,inputs,pw,prototype->knowledge,
+            prototype->sites,prototype->farms,prototype->residences,worker,1,&eden,policy),
+            "actual paid D10 failure transaction");
+        const unsigned scrap=losses[face-1];
+        check(!stock.produced&&stock.last_protective.loss_roll==face&&
+              stock.protective_trials.failures_by_face[face-1]==1&&
+              inputs.protective_hide_scrap==scrap&&inputs.protective_binding_scrap==scrap&&
+              material_handoff::units(inputs.prepared,inputs.prepared_count,tile)==10-scrap&&
+              material_handoff::units(inputs.bindings.lots,inputs.bindings.count,tile)==10-scrap&&
+              inputs.tools.used==1&&hides::valid(inputs,pw.tick)&&
+              eq::reconciles_protective(stock,inputs)&&
+              production_trial::replay(stock.last_protective,pw.seed),
+              "all ten failure faces conserve recovered and discarded inputs");
+        auto forged=stock.last_protective;forged.loss_roll=face==10?1:face+1;
+        check(!production_trial::replay(forged,pw.seed),"wrong D10 face refused");
+    }
+    // Admission uses the existing actual ration owner and a controlled
+    // finished primitive asset. Primitive production is still closed.
+    {
+        namespace eq=military::equipment;
+        namespace rt=military::runtime;
+        auto prototype=std::make_unique<integrated::State>(*state);
+        auto& pw=prototype->world;auto& person=pw.descendants[4];
+        auto& stock=prototype->military_stock;
+        const auto tile=unsigned(person.y)*width+person.x;
+        pw.tiles[tile].surface=Surface::land;pw.tiles[tile].water_body_id=0;
+        pw.tiles[tile].food=40;pw.tiles[tile].water=40;
+        person.hunger=6;person.thirst=0;
+        stock.count=1;stock.produced=1;
+        stock.assets[0]={1,7,3,pw.tick,static_cast<std::uint16_t>(tile),2,2,eq::Kind::primitive};
+        auto policy=rt::ConsentPolicy{{1,1,1},5000,0};
+        const auto roll=military::service::consent_draw(pw.seed,person.id,7,second.since);
+        auto offer=[&]() noexcept {
+            return rt::offer(stock,pw,prototype->knowledge,prototype->sites,
+                prototype->farms,prototype->residences,person,1,1,policy,&eden);
+        };
+        {
+            project_labor::Scope scope;
+            check(offer()==rt::Admission::ineligible&&!person.military_service.offered,
+                  "no consent draw without actual ration readiness");
+        }
+        auto pollution=std::make_unique<genesis::pollution::Ledger>();
+        // Controlled existing waste deposit; collecting the actual portion
+        // preserves its provenance but does not cause an infection yet.
+        genesis::pollution::deposit_reserved(*pollution,tile,1);
+        {
+            pollution_exposure::Scope scope{pw,*pollution,nullptr};
+            check(portable::gather(pw,person)&&person.carried.water_source_burden==1&&
+                  !person.pending_water.tick&&!is_ill(person),"real recruitment water ration");
+        }
+        ++pw.tick;person.action=Action::idle;
+        {
+            pollution_exposure::Scope scope{pw,*pollution,nullptr};
+            check(portable::gather(pw,person),"real recruitment food ration");
+        }
+        ++pw.tick;person.action=Action::idle;
+        if(roll>0){
+            auto refused=std::make_unique<integrated::State>(*prototype);
+            auto& candidate=refused->world.descendants[4];
+            auto reject=policy;reject.baseline=static_cast<probability::BasisPoints>(roll*10);
+            project_labor::Scope scope;
+            check(rt::offer(refused->military_stock,refused->world,refused->knowledge,
+                  refused->sites,refused->farms,refused->residences,candidate,1,1,reject,&eden)
+                  ==rt::Admission::refused&&!refused->military_stock.assets[0].holder&&
+                  candidate.military_service.status==military::service::Status::never&&
+                  candidate.military_service.offered==refused->world.tick,
+                  "refusal persists without creating soldier or equipment assignment");
+            ++refused->world.tick;
+            project_labor::Scope later;
+            check(rt::offer(refused->military_stock,refused->world,refused->knowledge,
+                  refused->sites,refused->farms,refused->residences,candidate,1,1,policy,&eden)
+                  ==rt::Admission::ineligible,"same-term refusal cannot reroll");
+        }
+        if(roll<999){
+            policy.baseline=static_cast<probability::BasisPoints>((roll+1)*10);
+            {
+                project_labor::Scope scope;
+                check(offer()==rt::Admission::enlisted&&stock.assets[0].holder==person.id&&
+                      eq::valid_custody(stock,pw)&&!civilian_work_available(person,pw.tick)&&
+                      military::service::consent_replay(person.military_service,pw.seed,person.id),
+                      "actual consent atomically assigns existing equipment and service");
+                check(!rt::duty(stock,pw,prototype->knowledge,prototype->sites,
+                      prototype->farms,prototype->residences,person,1,1,true,1,&eden),
+                      "enlistment cannot also consume duty in same action");
+            }
+            {
+                // Test actual local service resupply without changing the
+                // main service fixture or manufacturing new portions.
+                auto supplied=std::make_unique<integrated::State>(*prototype);
+                auto& sw=supplied->world;
+                auto& donor=sw.descendants[3];auto& soldier=sw.descendants[4];
+                ++sw.tick;donor.x=soldier.x;donor.y=soldier.y;
+                donor.action=soldier.action=Action::idle;
+                donor.hunger=6;donor.thirst=0;
+                auto local_waste=std::make_unique<genesis::pollution::Ledger>();
+                local_waste->burden[tile]=9;
+                {
+                    pollution_exposure::Scope exposure{sw,*local_waste,&eden};
+                    check(portable::take(sw,soldier,soldier,true)==false,
+                          "no consumption without actual thirst");
+                    soldier.thirst=12;
+                    check(portable::take(sw,soldier,soldier,true),"ordinary ration consumption");
+                    satisfy_need(soldier,true);
+                    check(portable::gather(sw,donor),"civilian collects actual replacement portion");
+                }
+                ++sw.tick;donor.action=soldier.action=Action::idle;
+                auto deliver=[&](bool water) noexcept {
+                    return military::logistics::supply(sw,supplied->knowledge,supplied->sites,
+                        supplied->farms,supplied->residences,donor,soldier,1,water,&eden);
+                };
+                const auto gathered=sw.supplies.gathered_water,consumed=sw.supplies.consumed_water;
+                {
+                    auto scheduled=std::make_unique<integrated::State>(*supplied);
+                    auto& lw=scheduled->world;
+                    auto& chair=lw.descendants[3];auto& recipient=lw.descendants[4];
+                    auto& resident=lw.descendants[lw.descendant_count++];
+                    resident=Citizen{};resident.id=lw.next_citizen_id++;
+                    resident.birth_tick=1;resident.health=100;resident.personality.fill(50);
+                    resident.x=recipient.x;resident.y=recipient.y;
+                    // Use an actual newly admitted resident and collect
+                    // their own portion. The standing chair retains theirs.
+                    check(housing::admit(lw,scheduled->sites,scheduled->shelter_conditions,
+                          scheduled->residences,construction::hut,resident),
+                          "actual civilian donor residence");
+                    resident.thirst=0;resident.hunger=6;
+                    {
+                        pollution_exposure::Scope exposure{lw,*local_waste,&eden};
+                        check(portable::gather(lw,resident),"resident gathers actual water");
+                    }
+                    ++lw.tick;resident.action=recipient.action=chair.action=Action::idle;
+                    const auto before=lw.supplies.gathered_water;
+                    const auto run=[&]() noexcept {
+                        return military::logistics::schedule(scheduled->military_stock,lw,
+                            scheduled->knowledge,scheduled->sites,scheduled->farms,
+                            scheduled->residences,&eden);
+                    };
+                    pollution_exposure::Scope exposure{lw,*local_waste,&eden};
+                    {
+                        // A real donor one tile away must walk first.
+                        // The water stays in the original vessel until a
+                        // later co-located action, with no new exposure.
+                        const auto original_x=resident.x,original_y=resident.y;
+                        resident.x=static_cast<std::uint16_t>(original_x+1);
+                        const auto adjacent=unsigned(resident.y)*width+resident.x;
+                        lw.tiles[adjacent].surface=Surface::land;
+                        lw.tiles[adjacent].water_body_id=0;
+                        const auto consumed_before=lw.supplies.consumed_water;
+                        unsigned traveled=0;
+                        auto travel=[&]() noexcept {
+                            return military::logistics::schedule(scheduled->military_stock,lw,
+                                scheduled->knowledge,scheduled->sites,scheduled->farms,
+                                scheduled->residences,&eden,true,&traveled);
+                        };
+                        {
+                            project_labor::Scope claims;
+                            claims.reserve(lw,resident.id);
+                            check(!travel()&&!traveled&&resident.x==original_x+1,
+                                  "reserved donor cannot travel");
+                        }
+                        {
+                            project_labor::Scope claims;
+                            check(!travel()&&traveled==1&&resident.x==original_x&&
+                                  resident.y==original_y&&resident.action==Action::move&&
+                                  resident.carried.water==1&&!recipient.carried.water&&
+                                  recipient.action==Action::idle&&
+                                  lw.supplies.consumed_water==consumed_before&&
+                                  lw.supplies.gathered_water==before&&portable::valid_ledger(lw)&&
+                                  !travel()&&traveled==1,
+                                  "ordinary approach preserves custody and uses only one donor action");
+                        }
+                        // Restore the action to exercise the existing
+                        // local handoff fixture at a distinct tick.
+                        ++lw.tick;resident.action=Action::idle;
+                    }
+                    {
+                        project_labor::Scope claims;
+                        claims.reserve(lw,resident.id);
+                        check(!run()&&chair.carried.water==1&&resident.carried.water==1,
+                              "automatic resupply respects reservations and standing chairs");
+                    }
+                    {
+                        project_labor::Scope claims;
+                        check(run()==1&&!run()&&chair.carried.water==1&&!resident.carried.water&&
+                              recipient.carried.water==1&&recipient.carried.water_source_burden==9&&
+                              lw.supplies.gathered_water==before&&portable::valid_ledger(lw),
+                              "automatic local resupply uses actual civilian donor once");
+                    }
+                }
+                {
+                    pollution_exposure::Scope exposure{sw,*local_waste,&eden};
+                    project_labor::Scope scope;
+                    scope.reserve(sw,donor.id);
+                    check(!deliver(true)&&donor.carried.water==1&&!soldier.carried.water,
+                          "reserved civilian cannot spend another action");
+                }
+                {
+                    pollution_exposure::Scope exposure{sw,*local_waste,&eden};
+                    project_labor::Scope scope;
+                    check(deliver(true)&&!donor.carried.water&&soldier.carried.water==1&&
+                          soldier.carried.water_source_burden==9&&
+                          soldier.carried.water_source_plus_one==tile+1&&
+                          sw.supplies.gathered_water==gathered&&sw.supplies.consumed_water==consumed&&
+                          portable::valid_ledger(sw)&&!deliver(true)&&
+                          !military::labor::eligible(sw,soldier,&eden),
+                          "local supply changes actual custody and spends both actions");
+                }
+                ++sw.tick;donor.action=soldier.action=Action::idle;
+                // Supply is not a meal: consume ordinary food first.
+                soldier.hunger=12;
+                check(portable::take(sw,soldier,soldier,false),"ordinary food consumption");
+                satisfy_need(soldier,false);
+                {
+                    pollution_exposure::Scope exposure{sw,*local_waste,&eden};
+                    check(portable::gather(sw,donor),"donor gathers water first");
+                }
+                ++sw.tick;donor.action=soldier.action=Action::idle;
+                {
+                    pollution_exposure::Scope exposure{sw,*local_waste,&eden};
+                    check(portable::gather(sw,donor),"actual replacement food");
+                }
+                ++sw.tick;donor.action=soldier.action=Action::idle;
+                const auto expiry=donor.carried.food_until;
+                {
+                    project_labor::Scope scope;
+                    check(deliver(false)&&!donor.carried.food&&soldier.carried.food==1&&
+                          soldier.carried.food_until==expiry&&portable::valid_ledger(sw),
+                          "food handoff preserves original expiry");
+                }
+            }
+            {
+                auto scheduled=std::make_unique<integrated::State>(*prototype);
+                auto& lw=scheduled->world;
+                auto& recruit=lw.descendants[4];
+                auto& equipment=scheduled->military_stock;
+                const military::scheduler::Policy config{2,1,1,policy,
+                    {100,100,0},{1,0,1,5000,0}};
+                check(military::scheduler::valid(config),"explicit service schedule");
+                auto commands=config;
+                commands.command_reviews[3]={{1,1,1,5000,0},2};
+                commands.command_reviews[4]={{1,2,1,5000,0},3};
+                check(military::scheduler::valid(commands),"increasing command roster policy");
+                commands.command_reviews[4].minimum_roster=2;
+                check(!military::scheduler::valid(commands),"undersized higher command rejected");
+                military::service::Book later{};
+                later.last_training=1;later.last_action=2;later.duty=1;
+                check(military::scheduler::review_training(later,3,{1,1,1,5000,0})&&
+                      !military::scheduler::review_training(later,3,{1,2,1,5000,0}),
+                      "continued training requires actual intervening duty");
+                const auto run=[&](const military::scheduler::Policy* p) noexcept {
+                    return military::scheduler::advance(equipment,lw,scheduled->knowledge,
+                        scheduled->sites,scheduled->farms,scheduled->residences,p,&eden);
+                };
+                ++lw.tick;recruit.action=Action::idle;
+                {
+                    project_labor::Scope claims;
+                    check(!run(nullptr).training&&!run(&config).training&&
+                          equipment.assets[0].condition==2&&!recruit.military_service.training,
+                          "absent policy and early cadence cannot spend actual service");
+                }
+                ++lw.tick;
+                {
+                    project_labor::Scope claims;
+                    claims.reserve(lw,recruit.id);
+                    check(!run(&config).training&&equipment.assets[0].condition==2,
+                          "service dispatcher respects existing civilian claims");
+                }
+                {
+                    project_labor::Scope claims;
+                    const auto report=run(&config);
+                    check(report.training==1&&!report.duty&&
+                          recruit.military_service.training==1&&equipment.assets[0].condition==1&&
+                          !run(&config).training,"dispatcher trains exactly once");
+                }
+                lw.tick+=2;recruit.action=Action::idle;
+                {
+                    project_labor::Scope claims;
+                    const auto report=run(&config);
+                    check(report.duty==1&&!report.training&&
+                          recruit.military_service.duty==1&&equipment.count==0&&equipment.retired==1&&
+                          military::equipment::valid_custody(equipment,lw),
+                          "dispatcher uses real duty and retires exhausted equipment");
+                }
+                // A distinct finished item arrives in this controlled
+                // fixture; primitive manufacturing remains unqualified.
+                ++lw.tick;recruit.action=Action::idle;
+                const auto terms=recruit.military_service.terms;
+                const auto training=recruit.military_service.training;
+                const auto duty=recruit.military_service.duty;
+                equipment.assets[0]={2,7,3,lw.tick,
+                    static_cast<std::uint16_t>(unsigned(recruit.y)*width+recruit.x),
+                    3,3,eq::Kind::primitive};
+                ++equipment.produced;++equipment.count;
+                {
+                    project_labor::Scope claims;
+                    claims.reserve(lw,recruit.id);
+                    check(!run(&config).reissued&&!equipment.assets[0].holder,
+                          "reserved member cannot receive replacement");
+                }
+                {
+                    project_labor::Scope claims;
+                    const auto report=run(&config);
+                    check(report.reissued==1&&!report.enlisted&&!report.training&&!report.duty&&
+                          equipment.assets[0].id==2&&equipment.assets[0].holder==recruit.id&&
+                          equipment.retired==1&&equipment.produced==2&&
+                          recruit.military_service.terms==terms&&
+                          recruit.military_service.training==training&&
+                          recruit.military_service.duty==duty&&
+                          !run(&config).reissued&&eq::valid_custody(equipment,lw),
+                          "existing service resumes with real replacement, never free new term");
+                    military::service::Book staged{};
+                    check(!military::labor::prepare(lw,recruit,false,&eden,staged),
+                          "replacement spends existing action");
+                }
+            }
+            for(unsigned i=0;i<2;++i){
+                ++pw.tick;person.action=Action::idle;project_labor::Scope scope;
+                check(rt::duty(stock,pw,prototype->knowledge,prototype->sites,
+                      prototype->farms,prototype->residences,person,1,1,true,1,&eden),
+                      "actual trained service wears existing equipment");
+                check(person.military_service.training==i+1&&portable::valid_ledger(pw)&&
+                      person.carried.food==1&&person.carried.water==1&&eq::valid_custody(stock,pw),
+                      "shared labor and actual ration custody preserved");
+                if(i==0){
+                    const auto review_roll=military::service::review_draw(
+                        pw.seed,person.id,7,second.since,pw.tick);
+                    rt::MeritPolicy merit{1,0,1,5000,0};
+                    if(review_roll<99)merit.baseline=100*(review_roll+1);
+                    else merit.baseline=9900;
+                    const auto result=rt::review(stock,pw,prototype->knowledge,prototype->sites,
+                        prototype->farms,prototype->residences,person,1,merit,&eden);
+                    check(result==(review_roll<99?rt::Review::promoted:rt::Review::failed)&&
+                          military::service::review_replay(person.military_service,pw.seed,person.id)&&
+                          rt::review(stock,pw,prototype->knowledge,prototype->sites,
+                            prototype->farms,prototype->residences,person,1,merit,&eden)==rt::Review::ineligible,
+                          "actual trained D100 merit review cannot reroll");
+                    // Separate controlled command fixture retains the
+                    // actual paid service and material custody owners.
+                    {
+                        namespace cmd=military::command;
+                        namespace svc=military::service;
+                        auto command=std::make_unique<integrated::State>(*prototype);
+                        auto& cw=command->world;auto& cs=command->military_stock;
+                        auto& officer=cw.descendants[4];
+                        officer.military_service.grade=svc::Grade::veteran;
+                        officer.military_service.last_promotion=officer.military_service.last_action;
+                        cs.assets[0].initial_condition=cs.assets[0].condition=10;
+                        cmd::Policy appointment{{1,0,1,5000,0},2};
+                        check(cmd::minimum_supported_roster(unsigned(military::service::Grade::band_leader))==2&&
+                              cmd::minimum_supported_roster(military::service::grade_count-1)>2,
+                              "higher military ranks cannot use a two-person roster");
+                        check(cmd::review(cs,cw,command->knowledge,command->sites,command->farms,
+                              command->residences,officer,1,svc::Grade::band_leader,appointment,&eden)
+                              ==rt::Review::ineligible,"one person cannot command an invented roster");
+                        check(cw.descendant_count<descendant_capacity,"controlled roster capacity");
+                        auto& subordinate=cw.descendants[cw.descendant_count++];
+                        subordinate=officer;subordinate.id=cw.next_citizen_id++;
+                        subordinate.military_service={};subordinate.carried={};
+                        subordinate.action=Action::idle;subordinate.hunger=6;subordinate.thirst=0;
+                        ++cw.tick;
+                        check(svc::enlist(subordinate.military_service,subordinate.id,subordinate.birth_tick,
+                              cw.tick,7,0,[]() noexcept{return true;}),"controlled subordinate service");
+                        cs.assets[1]={2,7,3,cw.tick,static_cast<std::uint16_t>(tile),10,10,
+                            eq::Kind::primitive,subordinate.id,cw.tick};
+                        ++cs.count;++cs.produced;
+                        auto waste=std::make_unique<genesis::pollution::Ledger>();
+                        {
+                            pollution_exposure::Scope ration{cw,*waste,nullptr};
+                            check(portable::gather(cw,subordinate),"actual subordinate water");
+                        }
+                        ++cw.tick;subordinate.action=Action::idle;
+                        {
+                            pollution_exposure::Scope ration{cw,*waste,nullptr};
+                            check(portable::gather(cw,subordinate),"actual subordinate food");
+                        }
+                        unsigned command_roll{};
+                        do{++cw.tick;command_roll=svc::review_draw(cw.seed,officer.id,7,
+                            second.since,cw.tick);}while(command_roll==99);
+                        officer.action=subordinate.action=Action::idle;
+                        {
+                            project_labor::Scope training;
+                            check(rt::duty(cs,cw,command->knowledge,command->sites,command->farms,
+                                  command->residences,officer,1,1,true,1,&eden)&&
+                                  rt::duty(cs,cw,command->knowledge,command->sites,command->farms,
+                                  command->residences,subordinate,1,2,true,1,&eden),
+                                  "actual trained two-person service roster");
+                            appointment.merit.baseline=100*(command_roll+1);
+                            check(cmd::review(cs,cw,command->knowledge,command->sites,command->farms,
+                                  command->residences,officer,1,svc::Grade::band_leader,appointment,&eden)
+                                  ==rt::Review::promoted&&officer.military_service.command_since==cw.tick&&
+                                  officer.military_service.grade==svc::Grade::band_leader&&
+                                  svc::review_replay(officer.military_service,cw.seed,officer.id),
+                                  "qualified command appointment uses actual roster");
+                        }
+                        check(cmd::reconcile(cs,cw,command->knowledge,command->sites,command->farms,
+                              command->residences,&eden)&&officer.military_service.command_since,
+                              "valid command persists");
+                        namespace st=military::strategic;
+                        auto& ledger=command->strategic_decisions;
+                        const auto actual=st::snapshot(cs,cw,7,eden);
+                        check(actual.ready==2&&actual.food==2&&actual.water==2&&
+                              actual.condition==18&&!actual.protection,
+                              "actual readiness snapshot counts each physical member once");
+                        check(!st::decide(ledger,cs,cw,command->knowledge,command->sites,
+                              command->farms,command->residences,1,1,5000,0,&eden),
+                              "same polity cannot admit strategic decision");
+                        check(!st::decide(ledger,cs,cw,command->knowledge,command->sites,
+                              command->farms,command->residences,1,0,5000,0,&eden)&&
+                              !ledger.decisions,"actual trade compact prevents strategic proposal");
+                        // End the target's old term using its actual staffed
+                        // jurisdiction, not a fabricated deletion of trade.
+                        const auto target_manager=command->farms.roles[0].manager;
+                        ++cw.tick;command->farms.roles[0].manager=0;
+                        check(food_council::reconcile(cw,command->knowledge,command->sites,
+                              command->farms,&eden),"actual target vacancy");
+                        ++cw.tick;command->farms.roles[0].manager=target_manager;
+                        check(food_council::reconcile(cw,command->knowledge,command->sites,
+                              command->farms,&eden)&&
+                              !food_council::active_compact(cw,command->knowledge,command->sites,
+                                command->farms,1,0,&eden),"old compact does not survive a new chair term");
+                        st::Decision draw_fixture{};draw_fixture.initiator=7;draw_fixture.defender=1;
+                        draw_fixture.chair=second.chair;draw_fixture.term=second.since;draw_fixture.serial=second.formed;
+                        const auto proposal_roll=st::draw(cw.seed,draw_fixture);
+                        const auto proposal_bp=static_cast<probability::BasisPoints>(
+                            10*std::min(999u,proposal_roll+1));
+                        {
+                            namespace campaign=military::campaign;
+                            // This is an independent copied world. The
+                            // surrounding fixture has its own active scope.
+                            struct IsolatedClaims {
+                                project_labor::Claims* prior{project_labor::active};
+                                IsolatedClaims(){project_labor::active=nullptr;}
+                                ~IsolatedClaims(){project_labor::active=prior;}
+                            } isolated;
+                            auto scheduled=std::make_unique<integrated::State>(*command);
+                            auto& sw=scheduled->world;auto& stock=scheduled->military_stock;
+                            const auto from=scheduled->sites.sites[construction::store_slot(1)].tile;
+                            const auto to=scheduled->sites.sites[construction::store_slot(0)].tile;
+                            sw.tiles[from].food=0;sw.tiles[to].food=farm_distribution::target;
+                            campaign::Policy config{};
+                            config.interval=1;config.baseline=proposal_bp;
+                            config.deployment={1,1,1};
+                            config.consequences.winning_harm=1;config.consequences.losing_harm=1;
+                            config.consequences.damage.fill(100); // controlled fixture only
+                            config.peace={5000,5000,0,0,60};
+                            campaign::Phase phase{};
+                            check(campaign::valid(config)&&campaign::pressure(sw,scheduled->sites,
+                                  scheduled->reserve,scheduled->farms,1,0),
+                                  "actual local reserve imbalance required");
+                            {
+                                project_labor::Scope claims;
+                                claims.reserve(sw,subordinate.id);
+                                check(campaign::capture(phase,stock,sw,nullptr,&eden)&&!phase.tick&&
+                                      campaign::reserve_opportunity(phase,stock,sw,scheduled->sites,
+                                          scheduled->reserve,scheduled->farms,&config,&eden,claims)&&
+                                      phase.eligible.size()==1&&phase.eligible.front()==officer.id,
+                                      "capture real unclaimed stable service IDs");
+                                military::service::Book staged{};
+                                const auto officer_slot=live_slot(sw,officer.id);
+                                check(officer_slot>=2&&officer_slot<live_capacity&&
+                                      !military::labor::prepare(sw,sw.descendants[officer_slot-2],
+                                          false,&eden,staged),
+                                      "routine duty cannot consume reserved strategic availability");
+                                check(claims.close()&&!project_labor::active,
+                                      "close economic claims before late mortality");
+                            }
+                            check(campaign::finish(phase,&config,scheduled->strategic_decisions,
+                                  scheduled->deployments,scheduled->war_effects,stock,sw,
+                                  scheduled->knowledge,scheduled->sites,scheduled->reserve,
+                                  scheduled->farms,scheduled->residences,scheduled->wounds,&eden)&&
+                                  scheduled->strategic_decisions.history.size()==1&&
+                                  scheduled->deployments.records.size()==scheduled->war_effects.records.size(),
+                                  "controlled strategic dispatcher resolves every paid deployment");
+                            if(proposal_roll<999)
+                                check(scheduled->deployments.members.size()==1&&
+                                      scheduled->deployments.members.front().actor==officer.id&&
+                                      scheduled->war_effects.rows.size()==1,
+                                      "reserved stable ID excluded from strategic consequences");
+                        }
+                        check(st::decide(ledger,cs,cw,command->knowledge,command->sites,
+                              command->farms,command->residences,1,0,proposal_bp,0,&eden)&&
+                              ledger.decisions==1&&ledger.history.size()==1&&
+                              st::valid(ledger,cw.seed,cw.tick,cw.next_citizen_id),
+                              "authorized decision snapshots both real polities");
+                        const auto& decision=ledger.latest[st::offices];
+                        check(decision.attacking.ready==2&&!decision.defending.ready&&
+                              !st::decide(ledger,cs,cw,command->knowledge,command->sites,
+                              command->farms,command->residences,1,0,9990,0,&eden),
+                              "no fictitious defender or free repeat");
+                        if(st::approved(decision)){
+                            const auto preview=st::preview(decision,cw.seed);
+                            check(preview.outcome==military::contest::Outcome::uncontested&&
+                                  preview.winner==7,"controlled count-only uncontested preview");
+                            namespace dep=military::deployment;
+                            {
+                                auto protected_fixture=std::make_unique<integrated::State>(*command);
+                                auto& aw=protected_fixture->world;auto& as=protected_fixture->military_stock;
+                                auto& actor=aw.descendants[4];
+                                const auto item_tile=static_cast<std::uint16_t>(unsigned(actor.y)*width+actor.x);
+                                as.assets[as.count++]={as.produced+1,7,3,aw.tick,item_tile,2,2,eq::Kind::protective};
+                                ++as.produced;
+                                {
+                                    namespace manufacturing=military::manufacturing;
+                                    auto issuance=std::make_unique<integrated::State>(*protected_fixture);
+                                    auto& iw=issuance->world;auto& inventory=issuance->military_stock;
+                                    const auto needed=manufacturing::demand(inventory,7);
+                                    check(needed.missing==2&&needed.unassigned==1,
+                                          "actual outstanding protection demand");
+                                    auto run=[&]() noexcept {
+                                        return manufacturing::issue(inventory,iw,issuance->knowledge,
+                                            issuance->sites,issuance->farms,issuance->residences,&eden);
+                                    };
+                                    {
+                                        project_labor::Scope claims;
+                                        claims.reserve(iw,actor.id);claims.reserve(iw,subordinate.id);
+                                        check(!run(),"automatic issue respects existing reservations");
+                                    }
+                                    {
+                                        project_labor::Scope claims;
+                                        claims.reserve(iw,subordinate.id);
+                                        check(run()==1&&!run()&&inventory.assets[inventory.count-1].holder==actor.id&&
+                                              manufacturing::demand(inventory,7).missing==1&&
+                                              manufacturing::demand(inventory,7).unassigned==0,
+                                              "actual automatic local protective issue is exclusive");
+                                        military::service::Book staged{};
+                                        check(!military::labor::prepare(iw,iw.descendants[4],false,&eden,staged),
+                                              "protective issue spends the shared action");
+                                    }
+                                }
+                                check(eq::issue(as,aw,protected_fixture->knowledge,protected_fixture->sites,
+                                    protected_fixture->farms,protected_fixture->residences,actor,1,as.produced,&eden),
+                                    "actual protective item issued to existing service member");
+                                project_labor::Scope actions;
+                                actions.reserve(aw,subordinate.id);
+                                const dep::Policy coefficients{1,1,1,1,1,10,1};
+                                auto& paid=protected_fixture->deployments;
+                                check(dep::commit(paid,protected_fixture->strategic_decisions,as,aw,
+                                    protected_fixture->knowledge,protected_fixture->sites,
+                                    protected_fixture->farms,protected_fixture->residences,1,0,coefficients,&eden),
+                                    "actual paid protective deployment");
+                                const auto& m=paid.members.front();
+                                const auto& event=paid.records.front();
+                                check(m.training==actor.military_service.training&&
+                                      m.strength==effective_score(actor,actor.strength,aw.tick,Capability::strength)&&
+                                      m.endurance==effective_score(actor,actor.endurance,aw.tick,Capability::endurance)&&
+                                      m.protection_before==2&&m.protection_after==1&&
+                                      eq::find(as,m.protection_asset)&&eq::find(as,m.protection_asset)->condition==1&&
+                                      event.strength_a==1u+m.before+m.strength+m.endurance+
+                                        std::min(m.training,std::uint64_t(10))&&
+                                      dep::valid(paid,protected_fixture->strategic_decisions,aw.seed,aw.tick,aw.next_citizen_id),
+                                      "actual capability, training and protection condition contribute");
+                                military::consequences::Policy harm{};
+                                harm.winning_harm=harm.losing_harm=500;harm.damage.fill(1);
+                                const auto unmodified=military::consequences::outcome(aw.seed,event,m,actor.health,harm);
+                                harm.protection_bp=10000; // boundary fixture, not game balance
+                                const auto bounded=military::consequences::outcome(aw.seed,event,m,actor.health,harm);
+                                check(unmodified.harm_faces==500&&bounded.harm_faces==1,
+                                      "protection benefit cannot eliminate uncertain injury");
+                            }
+                            auto& deployed=command->deployments;
+                            const dep::Policy policy{1,1,1}; // fixture, not calibrated strength
+                            project_labor::Scope actions;
+                            const auto paid_before=officer.military_service.duty;
+                            actions.reserve(cw,subordinate.id);
+                            // One reserved member cannot be counted as deployed.
+                            check(dep::commit(deployed,ledger,cs,cw,command->knowledge,command->sites,
+                                  command->farms,command->residences,1,0,policy,&eden)&&
+                                  deployed.records.size()==1&&deployed.members.size()==1&&
+                                  deployed.members[0].actor==officer.id&&
+                                  officer.military_service.duty==paid_before+1&&
+                                  subordinate.military_service.duty==0&&
+                                  deployed.members[0].before==9&&deployed.members[0].after==8&&
+                                  dep::valid(deployed,ledger,cw.seed,cw.tick,cw.next_citizen_id)&&
+                                  !dep::commit(deployed,ledger,cs,cw,command->knowledge,command->sites,
+                                  command->farms,command->residences,1,0,policy,&eden),
+                                  "real deployment pays service and condition once; excludes reserved member");
+                            effect_fixture=std::make_unique<integrated::State>(*command);
+                        }
+                        storage::Writer decision_out;c::fields(decision_out,*command);
+                        auto decision_saved=std::make_unique<c::Snapshot>();
+                        storage::Reader decision_in{decision_out.bytes,0,decision_out.bytes.size()};
+                        c::fields(decision_in,*decision_saved);
+                        check(decision_in.pos==decision_out.bytes.size()&&
+                              st::valid(decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id)&&
+                              military::deployment::valid(decision_saved->deployments,
+                                decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id)&&
+                              decision_saved->deployments.members.size()==command->deployments.members.size(),
+                              "strategic decision and paid deployment fields round-trip");
+                        auto& forged=decision_saved->strategic_decisions.latest[st::offices];
+                        forged.roll=(forged.roll+1)%1000;
+                        check(!st::valid(decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id),
+                              "forged strategic decision roll rejected");
+                        forged=decision;
+                        decision_saved->strategic_decisions.history.clear();
+                        check(!st::valid(decision_saved->strategic_decisions,cw.seed,cw.tick,cw.next_citizen_id),
+                              "missing append-only proposal history rejected");
+                        ++cw.tick;command->farms.roles[1].manager=0;
+                        check(food_council::reconcile(cw,command->knowledge,command->sites,
+                              command->farms,&eden)&&cmd::reconcile(cs,cw,command->knowledge,command->sites,
+                              command->farms,command->residences,&eden)&&
+                              !officer.military_service.command_since&&
+                              officer.military_service.grade==svc::Grade::band_leader,
+                              "authority loss revokes appointment without erasing earned rank");
+                    }
+                    // A copy exercises actual shared mortality archive
+                    // while retaining the original wear-out fixture.
+                    auto dead=std::make_unique<integrated::State>(*prototype);
+                    auto& dw=dead->world;auto& casualty=dw.descendants[4];
+                    archive_death(dw,casualty,DeathCause::accident);
+                    --dw.descendant_count;
+                    check(eq::reconcile_deaths(dead->military_stock,dw,&eden)&&
+                          dead->military_stock.count==1&&!dead->military_stock.assets[0].holder&&
+                          dead->military_stock.assets[0].tile==tile&&
+                          eq::valid_custody(dead->military_stock,dw),
+                          "shared archive death releases conserved equipment at actual position");
+                    // Exercise a bounded voluntary departure without
+                    // altering the original service and wear fixture.
+                    auto leaving=std::make_unique<integrated::State>(*prototype);
+                    auto& lw=leaving->world;auto& lp=lw.descendants[4];
+                    auto& ls=leaving->military_stock;
+                    unsigned exit_roll{};
+                    do{++lw.tick;exit_roll=military::service::exit_draw(
+                        lw.seed,lp.id,lp.military_service.organization,
+                        lp.military_service.enlisted,lw.tick);}while(!exit_roll||exit_roll==99);
+                    lp.action=Action::idle;
+                    rt::ExitPolicy stay{1,static_cast<probability::BasisPoints>(100*exit_roll),0};
+                    {
+                        project_labor::Scope departure;
+                        check(rt::consider_exit(ls,lw,lp,stay,&eden)==rt::Departure::remained&&
+                              lp.military_service.status==military::service::Status::active&&
+                              ls.assets[0].holder==lp.id&&
+                              rt::consider_exit(ls,lw,lp,stay,&eden)==rt::Departure::ineligible,
+                              "failed departure review persists without free retry or loss");
+                    }
+                    do{++lw.tick;exit_roll=military::service::exit_draw(
+                        lw.seed,lp.id,lp.military_service.organization,
+                        lp.military_service.enlisted,lw.tick);}while(exit_roll==99);
+                    rt::ExitPolicy leave{1,static_cast<probability::BasisPoints>(100*(exit_roll+1)),0};
+                    {
+                        project_labor::Scope departure;
+                        check(rt::consider_exit(ls,lw,lp,leave,&eden)==rt::Departure::deserted&&
+                              lp.military_service.status==military::service::Status::deserted&&
+                              lp.military_service.training==1&&
+                              !ls.assets[0].holder&&ls.assets[0].tile==tile&&
+                              eq::valid_custody(ls,lw)&&
+                              !civilian_work_available(lp,lw.tick)&&
+                              civilian_work_available(lp,lw.tick+1)&&
+                              military::service::exit_replay(lp.military_service,lw.seed,lp.id),
+                              "actual desertion retains rank and releases local asset and future labor");
+                    }
+                }
+            }
+            check(!stock.count&&stock.retired==1&&stock.produced==1,
+                  "exhausted equipment retires with conserved count");
+            ++pw.tick;person.action=Action::idle;project_labor::Scope scope;
+            check(!rt::duty(stock,pw,prototype->knowledge,prototype->sites,
+                  prototype->farms,prototype->residences,person,1,1,true,1,&eden),
+                  "missing equipment stops further duty");
+        }
+    }
+    if(effect_fixture){
+        namespace effects=military::consequences;
+        auto& f=*effect_fixture;auto& ew=f.world;
+        const auto& d=f.deployments.records.front();
+        const auto& m=f.deployments.members.front();
+        const auto dice=effects::draw(ew.seed,d.decision,m.actor);
+        {
+            auto exposed=std::make_unique<integrated::State>(f);
+            auto& dw=exposed->world;
+            const auto slot=live_slot(dw,m.actor);
+            check(slot>=2&&slot<live_capacity&&m.water_burden==1&&
+                  m.water_source_plus_one==dw.descendants[slot-2].carried.water_source_plus_one,
+                  "deployment retains actual water source");
+            auto& soldier=dw.descendants[slot-2];
+            auto forged_supply=exposed->deployments;
+            ++forged_supply.members.front().water_burden;
+            check(!military::economy::reconciles_current(dw,forged_supply,exposed->war_effects),
+                  "invented carried pollution burden rejected");
+            // Ordinary disease pulses occur every sixty ticks. Move only
+            // the controlled fixture clock to just before its next pulse.
+            dw.tick+=59-dw.tick%60;
+            soldier.action=Action::idle;soldier.thirst=12;
+            auto waste=std::make_unique<genesis::pollution::Ledger>();
+            const auto used=dw.supplies.consumed_water;
+#ifdef PG_LAB_DISEASE_EVIDENCE
+            struct ExposureCapture {
+                DiseaseRollSink prior{disease_roll_sink};
+                void* context{disease_roll_sink_context};
+                unsigned count{};DiseaseRollEvidence row{};
+                static void record(void* self,const DiseaseRollEvidence& e) noexcept {
+                    if(e.kind==DiseaseRollKind::pollution_exposure){
+                        auto& x=*static_cast<ExposureCapture*>(self);++x.count;x.row=e;
+                    }
+                }
+                ExposureCapture(){disease_roll_sink=record;disease_roll_sink_context=this;}
+                ~ExposureCapture(){disease_roll_sink=prior;disease_roll_sink_context=context;}
+            } captured;
+#endif
+            {
+                pollution_exposure::Scope scope{dw,*waste,&eden};
+                check(consume_with_reserve(dw,soldier,soldier,true,NoReserveFood{})&&
+                      soldier.action==Action::drink&&!soldier.carried.water&&
+                      dw.supplies.consumed_water==used+1&&
+                      soldier.pending_water.tick==dw.tick+1&&
+                      soldier.pending_water.burden==m.water_burden,
+                      "ordinary care consumes real ration and admits its existing source");
+                ++dw.tick;DiseaseFatalities fatalities{};
+                check(advance_diseases(dw,true,&fatalities,&eden)&&
+                      !soldier.pending_water.tick&&!fatalities.any()&&portable::valid_ledger(dw),
+                      "ordinary disease owner consumes the single exposure window");
+            }
+#ifdef PG_LAB_DISEASE_EVIDENCE
+            check(captured.count==1&&captured.row.id==soldier.id&&
+                  captured.row.drink.burden==m.water_burden&&
+                  captured.row.drink.tile+1==m.water_source_plus_one&&
+                  captured.row.resistance==m.resistance[0]&&
+                  (!captured.row.success||soldier.diseases[0].illness==disease_rules[0].duration),
+                  "actual ration follows one existing environmental disease draw");
+#endif
+            // Direct labor adapter cannot bypass the disease gate even
+            // when an otherwise qualified actor has a real full ration.
+            auto illness=std::make_unique<integrated::State>(f);
+            auto& iw=illness->world;auto& patient=iw.descendants[slot-2];
+            ++iw.tick;patient.action=Action::idle;
+            check(military::labor::eligible(iw,patient,&eden),"healthy supplied service is eligible");
+            patient.diseases[0].illness=1;
+            check(!military::labor::eligible(iw,patient,&eden)&&
+                  !military::command::ready(iw,patient,eden),
+                  "actual illness blocks military labor and readiness");
+        }
+        effects::Policy policy{static_cast<std::uint16_t>(std::min(999u,dice.first+1)),
+                               500,0,{}};
+        if(dice.first<999){
+            auto injured=std::make_unique<integrated::State>(f);
+            auto& iw=injured->world;
+            const auto slot=live_slot(iw,m.actor);
+            check(slot>=2&&slot<live_capacity,"actual injured participant");
+            auto& actor=iw.descendants[slot-2];
+            const auto strength=effective_score(actor,actor.strength,iw.tick,Capability::strength);
+            const auto endurance=effective_score(actor,actor.endurance,iw.tick,Capability::endurance);
+            const auto intelligence=effective_score(actor,actor.intelligence,iw.tick,Capability::intelligence);
+            const auto birth_strength=actor.strength;
+            auto impairment_policy=policy;
+            impairment_policy.damage.fill(1);impairment_policy.impairment.fill(20);
+            struct Capture {
+                injury::runtime::Sink previous{injury::runtime::sink};
+                void* context{injury::runtime::context};
+                unsigned admissions{};
+                static bool record(void* p,const injury::runtime::Evidence& e) noexcept {
+                    if(e.kind==injury::runtime::Kind::admitted)
+                        ++static_cast<Capture*>(p)->admissions;
+                    return true;
+                }
+                Capture(){injury::runtime::sink=record;injury::runtime::context=this;}
+                ~Capture(){injury::runtime::sink=previous;injury::runtime::context=context;}
+            } capture;
+            check(effects::apply(injured->war_effects,injured->deployments,
+                  injured->strategic_decisions,iw,injured->military_stock,injured->wounds,
+                  impairment_policy,&eden)&&capture.admissions==1&&
+                  injured->war_effects.rows.front().effect==effects::Effect::impaired&&
+                  actor.impairment.percent==20&&actor.strength==birth_strength&&
+                  effective_score(actor,actor.strength,iw.tick,Capability::strength)==strength*80/100&&
+                  effective_score(actor,actor.endurance,iw.tick,Capability::endurance)==endurance*80/100&&
+                  effective_score(actor,actor.intelligence,iw.tick,Capability::intelligence)==intelligence&&
+                  injury::runtime::valid(injured->wounds,iw)&&
+                  effects::valid(injured->war_effects,injured->deployments,iw.seed),
+                  "actual wound and permanent physical penalty share one participant");
+            const auto hp=actor.health;actor.health=100;
+            check(effective_score(actor,actor.strength,iw.tick,Capability::strength)==strength*80/100,
+                  "ordinary health restoration cannot erase permanent impairment");
+            actor.health=hp;
+            storage::Writer person_out;storage::lab_biology::citizen_fields(person_out,actor);
+            Citizen decoded{};storage::Reader person_in{person_out.bytes,0,person_out.bytes.size()};
+            storage::lab_biology::citizen_fields(person_in,decoded);
+            check(person_in.pos==person_out.bytes.size()&&decoded.impairment.percent==20&&
+                  decoded.impairment.event==actor.impairment.event&&decoded.impairment.tick==iw.tick&&
+                  injury::valid_impairment(decoded.impairment,decoded.id,decoded.birth_tick,iw.tick)&&
+                  !injury::valid_impairment(decoded.impairment,decoded.id,decoded.birth_tick,iw.tick-1),
+                  "lasting impairment codec and chronology");
+        }
+        policy.damage.fill(100); // controlled archive test, not game balance
+        const auto living=ew.descendant_count,dead=ew.archive_count;
+        check(effects::apply(f.war_effects,f.deployments,f.strategic_decisions,ew,
+                  f.military_stock,f.wounds,policy,&eden)&&
+              effects::valid(f.war_effects,f.deployments,ew.seed)&&
+              !effects::apply(f.war_effects,f.deployments,f.strategic_decisions,ew,
+                  f.military_stock,f.wounds,policy,&eden),
+              "one actual consequence application for paid deployment");
+        if(dice.first<999){
+            check(ew.descendant_count==living-1&&ew.archive_count==dead+1&&
+                  ew.archive[dead].cause==DeathCause::warfare&&
+                  ew.archive[dead].citizen.id==m.actor&&
+                  ew.archive[dead].citizen.military_service.status==military::service::Status::deceased&&
+                  military::equipment::valid_custody(f.military_stock,ew),
+                  "actual warfare archive and equipment ownership reconciled");
+        }else check(ew.descendant_count==living,"fit outcome preserves population");
+        namespace economic=military::economy;
+        const auto costs=economic::summarize(f.strategic_decisions,f.deployments,
+            f.war_effects,ew.seed,ew.tick,ew.next_citizen_id,0);
+        check(costs.accepted&&costs.a.duty==1&&costs.a.condition==1&&
+              costs.a.food_held==m.food&&costs.a.water_held==m.water&&
+              costs.a.burdened_water_held==1&&
+              costs.a.deaths==(dice.first<999?1u:0u)&&
+              costs.a.inaccessible_food==(dice.first<999?m.food:0u)&&
+              costs.a.inaccessible_water==(dice.first<999?m.water:0u)&&
+              !costs.b.duty&&economic::reconciles_current(ew,f.deployments,f.war_effects),
+              "economic receipt matches actual paid service and archived supplies");
+        // Archive exact checkpoint receipt bytes, with no inferred
+        // history or rewrite of the already retained prefix.
+        {
+            namespace history=genesis::lab::military_history;
+            std::ostringstream journal;
+            const auto prefix=history::write(&journal,f);
+            check(prefix[1].count==f.strategic_decisions.history.size()&&
+                  prefix[3].count==1&&prefix[4].count==1&&
+                  prefix[5].count==1&&prefix[6].count==1&&
+                  journal.str().find(",member,record,1,")!=std::string::npos,
+                  "military archive contains the actual resolved event");
+            std::ostringstream unchanged;
+            const auto next=history::write(&unchanged,f,prefix);
+            check(next[4].hash==prefix[4].hash&&
+                  unchanged.str().find(",record,")==std::string::npos,
+                  "resumed archive exports only new records");
+            // Reconstruct the actual segment framing with an empty
+            // prior checkpoint, then replay against the resident owner.
+            check(ew.tick>0,"archive fixture has a completed tick");
+            std::ostringstream framed;
+            framed<<"tick,kind,event,index,hash,payload\n";
+            const history::Prefix empty{};
+            for(unsigned i=0;i<history::kinds;++i)
+                framed<<0<<','<<history::names[i]<<",boundary,0,"<<empty[i].hash<<",\n";
+            framed<<journal.str();
+            std::istringstream input(framed.str());
+            check(history::equal(history::read_segment(input,0,ew.tick,empty),prefix),
+                  "committed military history matches actual checkpoint prefix");
+            auto altered=framed.str();
+            const auto record=altered.find(",member,record,1,");
+            check(record!=std::string::npos,"actual archive member row");
+            const auto digest_end=altered.find(',',record+std::string(",member,record,1,").size());
+            check(digest_end!=std::string::npos&&digest_end+1<altered.size(),
+                  "actual archive member payload");
+            altered[digest_end+1]=altered[digest_end+1]=='0'?'1':'0';
+            rejects([&]{std::istringstream bad(altered);
+                (void)history::read_segment(bad,0,ew.tick,empty);},
+                "changed military archive payload cannot resume");
+            auto wrong_start=empty;wrong_start[4].count=1;
+            rejects([&]{std::istringstream bad(framed.str());
+                (void)history::read_segment(bad,0,ew.tick,wrong_start);},
+                "foreign military archive prefix cannot resume");
+            auto forged=prefix;forged[4].hash^=1;
+            rejects([&]{(void)history::write(nullptr,f,forged);},
+                    "changed archived prefix cannot be silently replaced");
+            forged=prefix;++forged[4].count;
+            rejects([&]{(void)history::write(nullptr,f,forged);},
+                    "truncated military history cannot be silently replaced");
+        }
+        auto forged_paid=f.deployments;
+        ++forged_paid.members.front().duty_before;
+        ++forged_paid.members.front().duty_after;
+        check(!economic::reconciles_current(ew,forged_paid,f.war_effects),
+              "internally consistent but invented paid labor rejected");
+        namespace diplomacy=military::political;
+        namespace strategic=military::strategic;
+        const auto& proposal=f.strategic_decisions.history[d.decision-1];
+        const auto source=proposal.pair/strategic::offices,target=proposal.pair%strategic::offices;
+        check(food_council::reconcile(ew,f.knowledge,f.sites,f.farms,&eden),
+              "actual governments reconciled after losses");
+        const auto& first=food_council::at(f.farms,source);
+        const auto& second=food_council::at(f.farms,target);
+        const strategic::Consent ca{first.chair,first.since,first.formed,1,0};
+        const strategic::Consent cb{second.chair,second.since,second.formed,1,0};
+        const auto ra=strategic::peace_draw(ew.seed,d.decision,first.store,ca);
+        const auto rb=strategic::peace_draw(ew.seed,d.decision,second.store,cb);
+        diplomacy::Policy peace{
+            static_cast<probability::BasisPoints>(10*std::min(999u,ra+1)),
+            static_cast<probability::BasisPoints>(10*std::min(999u,rb+1)),0,0,60};
+        military::consequences::Book missing{};
+        check(!diplomacy::review(f.strategic_decisions,f.deployments,missing,
+                  ew,f.knowledge,f.sites,f.farms,f.residences,0,peace,&eden),
+              "no settlement from unapplied deployment");
+        check(diplomacy::review(f.strategic_decisions,f.deployments,f.war_effects,
+                  ew,f.knowledge,f.sites,f.farms,f.residences,0,peace,&eden)&&
+              f.strategic_decisions.peace.size()==1&&
+              diplomacy::valid(f.strategic_decisions,f.deployments,f.war_effects)&&
+              strategic::valid(f.strategic_decisions,ew.seed,ew.tick,ew.next_citizen_id)&&
+              !diplomacy::review(f.strategic_decisions,f.deployments,f.war_effects,
+                  ew,f.knowledge,f.sites,f.farms,f.residences,0,peace,&eden),
+              "one recorded bilateral decision for actual conflict");
+        const bool agreed=ra<999&&rb<999;
+        check(strategic::ceasefire(f.strategic_decisions,first.store,second.store,ew.tick)==agreed&&
+              strategic::ceasefire(f.strategic_decisions,second.store,first.store,ew.tick)==agreed&&
+              !strategic::ceasefire(f.strategic_decisions,first.store,second.store,ew.tick+60),
+              "bilateral truce applies symmetrically and expires");
+        {
+            namespace mh=genesis::lab::military_history;
+            auto retired=std::make_unique<integrated::State>(f);
+            const auto prefix=mh::write(nullptr,*retired);
+            check(!mh::retireable_proposals(*retired),
+                  "same-tick strategic transaction cannot retire");
+            ++retired->world.tick;
+            if(agreed)check(!mh::retireable_proposals(*retired),
+                            "active bilateral agreement pins complete transaction");
+            retired->world.tick=ew.tick+60;
+            std::ostringstream journal;
+            journal<<"tick,kind,event,index,hash,payload\n";
+            const mh::Prefix empty{};
+            for(unsigned i=0;i<mh::kinds;++i)
+                journal<<0<<','<<mh::names[i]<<",boundary,0,"<<empty[i].hash<<",\n";
+            (void)mh::write(&journal,*retired);
+            const auto outcome=static_cast<unsigned>(retired->war_effects.rows.front().effect);
+            check(mh::compact_proposals(*retired,prefix)==1&&
+                  retired->strategic_decisions.history.empty()&&retired->strategic_decisions.peace.empty()&&
+                  retired->deployments.records.empty()&&retired->deployments.members.empty()&&
+                  retired->war_effects.records.empty()&&retired->war_effects.rows.empty()&&
+                  retired->war_effects.retired_outcomes[outcome]==1&&
+                  mh::equal(mh::write(nullptr,*retired),prefix),
+                  "complete expired strategic event retires all dependent series without digest loss");
+            auto proof=std::make_unique<mh::EventProof>();
+            proof->target=mh::retired_cursors(*retired);proof->seed=ew.seed;
+            proof->next_id=ew.next_citizen_id;proof->checkpoint_tick=retired->world.tick;
+            mh::ProposalProof proposals{};proposals.target=retired->strategic_decisions.retired;
+            proposals.seed=ew.seed;proposals.next_id=ew.next_citizen_id;
+            std::istringstream input(journal.str());
+            check(mh::equal(mh::read_segment(input,0,retired->world.tick,empty,nullptr,&proposals,proof.get()),prefix)&&
+                  proposals.matches(retired->strategic_decisions)&&proof->matches(*retired),
+                  "retired paid event, consent and outcomes replay from exact archived bytes");
+            storage::Writer encoded;c::fields(encoded,*retired);
+            auto decoded=std::make_unique<c::Snapshot>();
+            storage::Reader reader{encoded.bytes,0,encoded.bytes.size()};c::fields(reader,*decoded);
+            check(reader.pos==encoded.bytes.size()&&proof->matches(*decoded),
+                  "retired transaction cursors and outcome totals round-trip");
+            ++decoded->war_effects.retired_outcomes[outcome];
+            check(!proof->matches(*decoded),"forged lifetime outcome total rejected");
+        }
+        storage::Writer out;c::fields(out,f);
+        auto saved=std::make_unique<c::Snapshot>();
+        storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);
+        check(in.pos==out.bytes.size()&&effects::valid(saved->war_effects,saved->deployments,ew.seed),
+              "actual consequence records round-trip");
+        check(strategic::valid(saved->strategic_decisions,ew.seed,ew.tick,ew.next_citizen_id)&&
+              diplomacy::valid(saved->strategic_decisions,saved->deployments,saved->war_effects)&&
+              saved->strategic_decisions.peace.size()==1,"political settlement round-trip");
+        saved->strategic_decisions.peace.front().a.roll=
+            (saved->strategic_decisions.peace.front().a.roll+1)%1000;
+        check(!strategic::valid(saved->strategic_decisions,ew.seed,ew.tick,ew.next_citizen_id),
+              "forged political consent rejected");
+        saved->war_effects.rows.front().roll=(saved->war_effects.rows.front().roll+1)%1000;
+        check(!effects::valid(saved->war_effects,saved->deployments,ew.seed),"forged consequence rejected");
+    }
+    const auto retained_first=farms.council;
+    auto& first_leader=w.descendants[0];
+    check(mandate::decide(w,state->knowledge,sites,farms,state->residences,
+                         first_leader,0,1,&eden)&&
+          !mandate::authorized(w,state->knowledge,sites,farms,state->residences,
+                               first_leader,0,&eden)&&
+          !mandate::decide(w,state->knowledge,sites,farms,state->residences,
+                           first_leader,0,999,&eden),
+          "recorded refusal cannot reroll the same term");
+    // A structurally valid and seed-consistent refusal cannot claim a
+    // different chair in the current term, even though it grants no power.
+    auto forged_refusal=farms.council;
+    auto& forged_vote=forged_refusal.military;
+    for(std::uint64_t id=4;id<100;++id){
+        const auto roll=mandate::draw(w.seed,forged_vote.organization,id,
+                                      forged_vote.term,forged_vote.serial);
+        if(id!=farms.council.chair&&roll>=forged_vote.winning_faces){
+            forged_vote.chair=id;forged_vote.roll=roll;break;
+        }
+    }
+    check(forged_vote.chair!=farms.council.chair&&
+          mandate::replay(forged_vote,w.seed)&&
+          !mandate::approved(forged_vote)&&
+          !food_council::valid(forged_refusal,w.tick),
+          "seed-consistent refusal with forged current chair rejected");
+    farms.council=retained_first;
+    const auto issued=second.military;
+    // Round-trip the actual shared economy field codec without needing
+    // an unrelated artificial founding selection in this focused fixture.
+    storage::Writer out;c::fields(out,*state);
+    auto saved=std::make_unique<c::Snapshot>();
+    storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);
+    const auto& decoded=saved->farms.extra_councils[0].military;
+    check(in.pos==out.bytes.size()&&decoded.serial==issued.serial&&
+          decoded.roll==issued.roll&&decoded.decided==issued.decided&&
+          mandate::replay(decoded,w.seed),"actual mandate fields survive codec");
+    auto forged=decoded;forged.roll=(forged.roll+1)%1000;
+    check(!mandate::replay(forged,w.seed),"forged decision roll rejected");
+    // Remove and restore the actual staffed field. This ends the council
+    // term; its historical decision cannot authorize the new term.
+    ++w.tick;farms.roles[1].manager=0;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          !second.chair&&second.military.revoked==w.tick,"vacancy revokes military authority");
+    ++w.tick;farms.roles[1].manager=manager;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          second.chair==leader.id&&!mandate::authorized(w,state->knowledge,sites,farms,
+              state->residences,leader,1,&eden),"returning chair cannot revive old mandate");
+    // Return the controlled fixture to its prior institutional counters
+    // for the already existing unrelated trade/succession assertions.
+    second=retained_second;
+    w.seed=previous_seed;
+    // Release the temporary actual housing fixture before the existing
+    // succession and collapse fixture moves the councils.
+    state->residences.beds[construction::hut][0]={};
+    ++state->residences.departed;
+    sites.sites[construction::hut]={};
+    state->shelter_conditions[construction::hut]={};
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);
     place(construction::field_slot(1),width+40,5);
@@ -1187,6 +2666,7 @@ int main(){
         check_cargo_drop_batch();
         check_reserve_access();
         check_conflict_reserve_alternative();
+        check_equipment_stock();
         check_council_jurisdiction();
         check_polluted_drink_exposure();
         check_off_pulse_exposure();
@@ -1214,6 +2694,17 @@ int main(){
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(41),"economy fixture founding rejected");
         for(unsigned i=0;i<12;++i)check(sim->step(60),"economy fixture step failed");
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        auto unadmitted=std::make_unique<integrated::State>(sim->state());
+        check(c::valid(*unadmitted),"canonical baseline economy valid");
+        // A structurally conserved retired history without an actual
+        // producer must not cross the canonical checkpoint boundary.
+        unadmitted->military_stock.produced=unadmitted->military_stock.retired=1;
+        check(military::equipment::valid(unadmitted->military_stock,
+              unadmitted->world.tick,unadmitted->world.next_citizen_id)&&
+              !c::valid(*unadmitted),"unadmitted equipment history refused");
+        rejects([&]{(void)c::encode(*unadmitted);},"unadmitted stock encoded");
+#endif
         const auto bytes=c::encode(sim->state());
         auto snapshot=c::decode(bytes,sim->state().world);
         auto restored=std::make_unique<integrated::State>();

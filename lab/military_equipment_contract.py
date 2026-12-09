@@ -58,7 +58,44 @@ def missing_production_capabilities(catalog, registry, profile, qualified):
             if ident not in required:
                 required.add(ident)
                 pending.extend(nodes[ident]["requires"])
-        return required - set(qualified)
+        known = set(qualified)
+        if not known <= nodes.keys():
+            raise ValueError("Unknown qualified production capability")
+        return required - known
     except (KeyError, TypeError, ValueError):
         LOG.exception("Equipment prerequisite lookup rejected")
+        raise
+
+
+def production_gap_report(catalog, registry, technology_report):
+    """Derive planning gaps from the audited runtime, never grant equipment.
+
+    Mapped discovery rules are not qualified local production. Keep those
+    two categories separate so the next producer can target actual gaps.
+    """
+    try:
+        profiles = validate_equipment(catalog, registry)
+        nodes = {row["id"] for row in catalog["nodes"]}
+        coverage = technology_report["catalog_coverage"]
+        mapped = {row["id"]: row["status"] for row in coverage}
+        if (len(mapped) != len(coverage) or set(mapped) != nodes
+                or any(status not in {"mapped_unqualified", "not_implemented"}
+                       for status in mapped.values())
+                or technology_report["qualified"] != 0):
+            raise ValueError("Unsupported production qualification evidence")
+        rows = []
+        for ident in sorted(profiles):
+            required = missing_production_capabilities(catalog, registry, ident, set())
+            absent = sorted(dep for dep in required if mapped[dep] == "not_implemented")
+            unqualified = sorted(required - set(absent))
+            rows.append({
+                "profile": ident,
+                "missing_runtime_rules": absent,
+                "mapped_unqualified": unqualified,
+                "qualified_local_production": False,
+                "equipment_admitted": False,
+            })
+        return rows
+    except (KeyError, TypeError, ValueError):
+        LOG.exception("Military production gap report rejected")
         raise

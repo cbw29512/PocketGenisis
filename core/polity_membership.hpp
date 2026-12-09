@@ -108,4 +108,22 @@ inline bool authorizes(const World& w,const construction::State& sites,
     }
     return false;
 }
+// Decisions that need current authority must revalidate the actual staffed
+// jurisdiction against knowledge, not just the persisted chair ID. This
+// remains cooperative authority; it is not a military commission.
+template<class Farms>
+inline bool current_authority(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const Farms& farms,const housing::State& homes,
+        const Citizen& actor,std::uint64_t organization,
+        const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(!authorizes(w,sites,farms,homes,actor,organization)||
+       !food_council::valid_all(farms,w.tick))return false;
+    const auto live=food_council::jurisdictions(w,knowledge,sites,farms,sanctuary);
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto& council=food_council::at(farms,i);
+        if(council.store==organization&&council.chair==actor.id)
+            return food_council::matches(council,live[i]);
+    }
+    return false;
+}
 }

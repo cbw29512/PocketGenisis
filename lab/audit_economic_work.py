@@ -10,7 +10,9 @@ from collections import Counter
 from pathlib import Path
 
 from observatory_evidence import rows, uint, pixel_id
-from observatory_segment_prefix import committed_prefix
+from observatory_segment_prefix import committed_prefix, verify_selected_files
+from audit_personality_prefix import meta
+from audit_protective_work import COUNTERS as PROTECTIVE_COUNTERS
 from audit_food_council import initial as council_initial, boundary as council_boundary
 from audit_polity_membership import segment as polity_segment
 from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, initial as barter_initial, exchange as barter_exchange, boundary as barter_boundary
@@ -208,6 +210,13 @@ def audit(root, through):
     if clothing:
         material_previous["garments_made"] = 0
         cordage_previous["consumed_total"] = 0
+    protective_version = info.get("protective_work_version")
+    if protective_version not in (None, "1") or (protective_version and
+            (clothing != "4" or not material_version or not locations)):
+        raise ValueError("Unsupported protective work policy")
+    protective = protective_version == "1"
+    if protective:
+        material_previous.update(dict.fromkeys(PROTECTIVE_COUNTERS, 0))
     preservation = info.get("unified_preservation_version")
     if preservation not in (None, "1"):
         raise ValueError("Unsupported food preservation policy")
@@ -226,6 +235,12 @@ def audit(root, through):
     tools = ConstructionToolAudit() if tool_version else None
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
+        if protective:
+            required = {f"{prefix}.{table}.csv" for table in
+                        ("protective-work", "materials", "cordage", "material-tools",
+                         "material-tool-stocks", "clothing-work", "material-locations",
+                         "material-work", "cordage-work", "material-handoffs")}
+            verify_selected_files(folder, meta(folder / "segment.meta"), required, required)
         if material_market:
             material_market.segment(folder, prefix, start, end)
         if implements:
@@ -239,7 +254,7 @@ def audit(root, through):
         if enclosures:
             enclosures.segment(folder, prefix, start, end)
         if locations:
-            locations.segment(folder, prefix, start, end)
+            locations.segment(folder, prefix, start, end, protective=protective)
         if tools:
             tools.segment(folder, prefix, start, end)
         if food_sites:
@@ -330,23 +345,31 @@ def audit(root, through):
             polity_members = polity_segment(folder, prefix, start, end)
         if barter_version:
             barter_previous = barter_boundary(folder, prefix, start, end, barter_previous, barter_version)
+        prior_garments = material_previous.get("garments_made", 0)
+        prior_attempts = material_previous.get("protective_attempts", 0)
         if material_version:
             material_previous = material_boundary(folder, prefix, start, end, material_previous, clothing, multiple,
                                                   raw_slots, location_slots)
         if cordage_version:
-            old_consumed = cordage_previous.get("consumed_total", 0)
             old = cordage_previous["produced_total"]
             cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous, clothing, multiple,
-                                                 location_slots)
+                                                 location_slots, protective=protective,
+                                                 prior_garments=prior_garments)
             n = cordage_previous["produced_total"]-old
             activity["material-work/cordage"] += n
             role_counts["10"] += n
             if clothing:
-                if cordage_previous["consumed_total"] != material_previous["garments_made"]:
-                    raise ValueError("Garment input inventories disagree")
-                made = cordage_previous["consumed_total"]-old_consumed
+                if cordage_previous["consumed_total"] != (material_previous["garments_made"] +
+                        material_previous.get("protective_binding", 0) +
+                        material_previous.get("protective_binding_scrap", 0)):
+                    raise ValueError("Assembly input inventories disagree")
+                made = material_previous["garments_made"]-prior_garments
                 activity["material-work/clothing"] += made
                 role_counts["10"] += made
+                if protective:
+                    attempts = material_previous["protective_attempts"]-prior_attempts
+                    activity["material-work/protective"] += attempts
+                    role_counts["10"] += attempts
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),

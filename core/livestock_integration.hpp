@@ -7,6 +7,10 @@
 #include "clothing_runtime.hpp"
 #include "material_handoff.hpp"
 #include "material_work_claims.hpp"
+#include "military_logistics.hpp"
+#include "military_service_scheduler.hpp"
+#include "military_campaign_scheduler.hpp"
+#include "military_manufacturing_scheduler.hpp"
 #include "spectrum_disaster.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -264,12 +268,27 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                  ,const event_spectrum::Proposal* disaster_proposal=nullptr
                  ,spectrum_disaster::Batch* disaster_batch=nullptr
+                 ,military::equipment::Stock* military_stock=nullptr
+                 ,const military::scheduler::Policy* military_policy=nullptr
+                 ,const military::mandate::Policy* mandate_policy=nullptr
+                 ,const military::campaign::Policy* campaign_policy=nullptr
+                 ,military::strategic::Book* strategic_book=nullptr
+                 ,military::deployment::Book* deployment_book=nullptr
+                 ,military::consequences::Book* consequence_book=nullptr
+                 ,const military::manufacturing::Policy* manufacturing_policy=nullptr
 #endif
                  ) noexcept {
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     if(!wounds)return false;
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(mandate_policy&&(!military::mandate::valid(*mandate_policy)||!residences||!sanctuary))return false;
+    if(military_policy&&(!military::scheduler::valid(*military_policy)||!military_stock||!residences||!sanctuary))return false;
+    if(manufacturing_policy&&(!military::manufacturing::valid(*manufacturing_policy)||
+       !military_stock||!residences||!sanctuary))return false;
+    if(campaign_policy&&(!military::campaign::valid(*campaign_policy)||!military_stock||
+       !strategic_book||!deployment_book||!consequence_book||!residences||!sanctuary))return false;
+    military::campaign::Phase campaign_phase{};
     const personality_development::parenthood::PriorScope prior_experience{
         disaster_proposal?spectrum_disaster::prior_disaster:nullptr,disaster_batch};
     const auto after_mortality=[&](World& world) noexcept {
@@ -687,6 +706,25 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
             (void)material_handoff::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
     }
+    // Shared claims still cover civilian work; the pollution scope still
+    // owns source provenance. Late hazards have not compacted the roster.
+    if(mandate_policy&&w.tick%mandate_policy->interval==0){
+        if(!food_council::reconcile(w,research,sites,farms,sanctuary))return false;
+        (void)military::mandate::schedule(w,research,sites,farms,*residences,mandate_policy,sanctuary);
+    }
+    if(manufacturing_policy)
+        (void)military::manufacturing::schedule(*military_stock,wild.raw_hides,w,research,
+            sites,farms,*residences,manufacturing_policy,sanctuary);
+    if(military_stock&&military_policy&&residences&&sanctuary)
+        (void)military::manufacturing::issue(*military_stock,w,research,sites,farms,*residences,sanctuary);
+    if(military_stock&&military_stock->produced&&residences&&sanctuary)
+        (void)military::logistics::schedule(*military_stock,w,research,sites,farms,*residences,sanctuary,true);
+    if(campaign_policy&&!military::campaign::reserve_opportunity(campaign_phase,
+         *military_stock,w,sites,reserve,farms,campaign_policy,sanctuary,projects))return false;
+    if(military_stock&&military_policy&&residences&&sanctuary)
+        (void)military::scheduler::advance(*military_stock,w,research,sites,farms,*residences,
+                                          military_policy,sanctuary);
+    if(campaign_policy&&!projects.close())return false;
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     bool fatality=false;
@@ -716,6 +754,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     }
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(campaign_policy&&!military::campaign::finish(campaign_phase,campaign_policy,
+         *strategic_book,*deployment_book,*consequence_book,*military_stock,w,research,sites,
+         reserve,farms,*residences,*wounds,sanctuary))return false;
     if(research.research_storage_fault)return false;
 #endif
     phase_profile::mark(Phase::animal_ecology);

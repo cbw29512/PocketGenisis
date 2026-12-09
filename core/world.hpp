@@ -13,6 +13,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "military_inclination.hpp"
 #include "military_service.hpp"
+#include "physical_impairment.hpp"
 #include "clothing_policy.hpp"
 #endif
 #if defined(PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) && !defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
@@ -109,6 +110,7 @@ struct Citizen {
     // Natal willingness predisposition, not consent or a military rank.
     std::uint8_t combat_inclination{};
     military::service::Book military_service{};
+    injury::Impairment impairment{};
     clothing::Book garment{};
 #endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
@@ -331,7 +333,9 @@ inline bool valid_military_service(const Citizen& c,std::uint64_t observed) noex
 }
 inline bool civilian_work_available(const Citizen& c,std::uint64_t tick) noexcept {
     return c.military_service.status!=military::service::Status::active&&
-        (!c.military_service.last_action||c.military_service.last_action<tick);
+        (!c.military_service.last_action||c.military_service.last_action<tick)&&
+        (!c.military_service.offered||c.military_service.offered<tick)&&
+        (!c.military_service.exit_checked||c.military_service.exit_checked<tick);
 }
 #endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
@@ -396,7 +400,12 @@ inline unsigned capability_percent(const Citizen& c,std::uint64_t tick,Capabilit
 #endif
 }
 inline unsigned effective_score(const Citizen& c,unsigned raw,std::uint64_t tick,Capability kind) noexcept {
-    return adjusted_potential(c,raw,kind)*capability_percent(c,tick,kind)/100;
+    const auto score=adjusted_potential(c,raw,kind)*capability_percent(c,tick,kind)/100;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(kind==Capability::strength||kind==Capability::endurance)
+        return injury::physical_score(score,c.impairment);
+#endif
+    return score;
 }
 struct Pregnancy {
     std::uint64_t parent1{}, parent2{}, due_tick{};

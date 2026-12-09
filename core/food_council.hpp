@@ -2,12 +2,15 @@
 #include "farm_responsibility.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "civilization_collapse.hpp"
+#include "military_mandate_state.hpp"
 #endif
 
 namespace genesis::food_council {
 // Local cooperative institution, not sovereignty or a second population.
 // The actual storekeeper convenes at least one nearby staffed field.
 // No invented vote, recruitment, salary, new resources or military power.
+// Existing food-council evidence law is unchanged. The new military
+// record has its own version and is included in the economy identity.
 inline constexpr unsigned version=3;
 static_assert(construction::field_count<32,"bounded council field mask");
 inline constexpr unsigned field_mask=(1u<<construction::field_count)-1;
@@ -22,6 +25,9 @@ struct State {
     // Immutable physical store identity, not a claimed territory.
     std::uint64_t store{},last_store{};
     unsigned fields{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    military::mandate::Book military{};
+#endif
 };
 inline bool near(const Citizen& c,const construction::Site& site) noexcept {
     return workplace_responsibility::distance(c,site)<=workplace_responsibility::local_radius;
@@ -99,6 +105,18 @@ inline bool matches(const State& s,const Jurisdiction& j) noexcept {
     return s.chair==j.chair&&s.store==j.store&&s.fields==j.fields;
 }
 inline bool valid(const State& s,std::uint64_t tick) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto& b=s.military;
+    if(!military::mandate::valid(b,tick,s.formed,field_mask))return false;
+    // A current-term decision belongs to this actual office even when
+    // refused or revoked. Field changes may revoke approval without
+    // ending the chair term, so only active approval binds the field mask.
+    if(b.decided&&s.chair&&b.serial==s.formed&&
+       (b.organization!=s.store||b.chair!=s.chair||b.term!=s.since))return false;
+    if(military::mandate::approved(b)&&
+       (b.serial!=s.formed||b.organization!=s.store||b.chair!=s.chair||
+        b.term!=s.since||b.fields!=s.fields))return false;
+#endif
     if(s.ended>s.formed||s.formed-s.ended!=unsigned(bool(s.chair))||
        bool(s.chair)!=bool(s.since)||s.since>tick||s.last_tick>tick||
        (s.chair&&s.chair<3)||bool(s.chair)!=bool(s.store)||
@@ -137,6 +155,11 @@ inline bool transition(State& s,const Jurisdiction& next,std::uint64_t tick) noe
     if(!valid(s,tick))return false;
     if(matches(s,next))return true;
     auto candidate=s;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Even a same-chair jurisdiction change revokes old consent. A
+    // returning jurisdiction must never silently restore the old mandate.
+    if(military::mandate::approved(candidate.military))candidate.military.revoked=tick;
+#endif
     if(next.chair==s.chair&&next.store==s.store){
         candidate.fields=next.fields;
     }else{

@@ -134,3 +134,44 @@ Earlier prehistoric/ancient observations require separate archaeological evidenc
 ### Shared duty supply and authority connection
 
 The bounded away-from-supply duty adapter checks one existing edible, unexpired carried food portion and one actual sourced carried water portion before admitting a paid duty action. These are readiness holdings, not a new ration inventory or extra need relief. Ordinary survival/care remains the sole consumption owner. The current adapter applies this conservative bound to all duty until a physical local supply and delivery path is qualified; no additional capacity or depletion coefficient is assumed. Existing council succession is atomic and validates the complete exclusive set before publication, but cooperative office alone still does not grant military mandate. Canonical service admission remains fail-closed until actual mandate and operational equipment are wired.
+
+## Recruitment assessment integration
+
+D05 recruitment preflight now derives actual local resident membership and revalidates current staffed council authority, explicit health/strength/inclination thresholds, adulthood, Eden exclusion, service/career ledger validity, and unspent labor. Existing occupied civilian positions are conservatively excluded until a real replacement policy is implemented. Strength uses the existing age/condition capability; inclination stays separate. A bounded actual census supports strongest-first selection with inclination and stable-ID ties. Ration readiness is reported from the existing portable ledger, not granted. This read-only assessment is not consent, enlistment, military authority, equipment manufacture, or an operating military scheduler. Thresholds in the controlled fixture are not production coefficients. The current runtime admission stays closed. Exact-head qualification pending.
+
+## Military authorization owner
+
+D05 military authority transaction: one explicit, seeded D1000 decision per actual staffed council term. A configured threshold is required and certainty is rejected. Both outcomes persist; an approved mandate is revoked on jurisdiction or leadership change and cannot reactivate merely because the chair returns. The existing council record owns the last decision, with exact seeded replay and versioned economy serialization. No runtime automatic vote, soldier creation, consent by individual recruits, equipment, or military engagement is enabled. One-decision-per-term is a provisional governance constraint; no production probability was chosen. Controlled fixtures exercise actual local office, duplicate denial, revocation and field serialization. Full historical vote evidence and actual scheduling/enlistment remain open.
+
+
+### Source-reconciled production prerequisite audit
+
+The existing technology qualification report now includes deterministic
+military production gaps derived from the actual discovery rule mapping
+and each equipment profile's transitive design prerequisites. Primitive
+equipment lacks runtime hafting and military equipment rules; protective
+equipment lacks a protective armor rule. The mapped material-processing
+rules remain unqualified and are not finished inventory. These are
+implementation priorities, not new manufacturing recipes or authorization
+to admit assets. All equipment remains fail-closed until the local
+production, actual material custody, paid labor, unique asset and
+maintenance owners are integrated. Exact-head qualification pending.
+
+### Finished stock custody boundary
+
+The unified economy now owns a bounded finished-equipment stock with stable
+serial IDs, production organization/actor/tick, location, class and finite
+condition, separate from raw/prepared materials and garments. The storage
+component serializes the actual occupied prefix and validates conservation
+and record bounds. A controlled completion callback exercises the custody
+boundary; it is not a real producer. Canonical nonempty admission remains
+closed until the actual qualified local paid material producer is wired.
+No recipes, production probabilities, combat effects or condition values
+are selected by this change. Exact-head qualification pending.
+
+The custody boundary now consumes the existing material-processor paid
+action, project claim and occupational exposure, stages adult-time
+validation before the input callback, and rejects same-tick reuse,
+retired or unavailable workers and Eden. The input callback is still a
+controlled fixture, not a qualified material producer; no canonical
+activation. Exact-head qualification pending.

@@ -206,6 +206,9 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"raw_hide_slots="<<hides::slots<<"\n"
        <<"material_location_slots="<<hides::prepared_slots<<"\n"
        <<"clothing_work_version="<<clothing::version<<"\n"
+       <<"protective_work_version=1\n"
+       <<"military_history_version=1\n"
+       <<"military_individual_history_version=1\n"
        <<"cordage_work_version="<<cordage::version<<"\n"
        <<"manure_paid_work_version="<<manure::paid::version<<"\n"
        <<"enclosure_stock_version=1\n"
@@ -235,6 +238,10 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("material capacity mismatch");
     if(field(m,"material_batch_version")!=material_work::batch_version)
         throw std::runtime_error("material batch policy mismatch");
+    if(field(m,"military_history_version")!=1||field(m,"military_individual_history_version")!=1)
+        throw std::runtime_error("military history evidence policy mismatch");
+    if(field(m,"protective_work_version")!=1)
+        throw std::runtime_error("protective work evidence policy mismatch");
     if(field(m,"clothing_work_version")!=clothing::version)
         throw std::runtime_error("clothing work policy mismatch");
     if(field(m,"cordage_work_version")!=cordage::version)
@@ -271,6 +278,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     if(m.count("material_capacity_version")||m.count("raw_hide_slots")||m.count("material_location_slots"))
         throw std::runtime_error("unexpected material capacity policy");
     if(m.count("material_batch_version"))throw std::runtime_error("unexpected material batch policy");
+    if(m.count("military_history_version")||m.count("military_individual_history_version"))throw std::runtime_error("unexpected military history policy");
+    if(m.count("protective_work_version"))throw std::runtime_error("unexpected protective work policy");
     if(m.count("clothing_work_version"))throw std::runtime_error("unexpected clothing work policy");
     if(m.count("cordage_work_version"))throw std::runtime_error("unexpected cordage work policy");
     if(m.count("manure_paid_work_version"))throw std::runtime_error("unexpected manure paid work policy");

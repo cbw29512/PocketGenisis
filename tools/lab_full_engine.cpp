@@ -2,6 +2,9 @@
 #include "lab_spectrum_catalog.hpp"
 #include "lab_full_runner.hpp"
 #include "lab_full_archive_retirement.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "lab_full_military_retirement.hpp"
+#endif
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -84,8 +87,29 @@ int main(int argc,char** argv) {
         std::uint64_t peak=sim->state().world.descendant_count+2;
         std::size_t segment_count=0;
         if(request.resume) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const auto military_prefix=genesis::lab::military_history::write(nullptr,sim->state());
+            const auto& retired_production=sim->state().military_stock.protective_archived;
+            genesis::lab::military_history::ProductionProof production_proof{
+                retired_production.totals.trials.attempts,sim->state().world.seed,
+                sim->state().world.next_citizen_id,{}};
+            genesis::lab::military_history::ProposalProof proposal_proof{};
+            proposal_proof.target=sim->state().strategic_decisions.retired;
+            proposal_proof.seed=sim->state().world.seed;
+            proposal_proof.next_id=sim->state().world.next_citizen_id;
+            auto event_proof=std::make_unique<genesis::lab::military_history::EventProof>();
+            event_proof->target=genesis::lab::military_history::retired_cursors(sim->state());
+            event_proof->seed=sim->state().world.seed;
+            event_proof->next_id=sim->state().world.next_citizen_id;
+            event_proof->checkpoint_tick=sim->state().world.tick;
+#endif
             const auto ledger=run::reconcile_segments(segments_dir,sim->state().world.tick,
-                request.seed,sim->state().world.seed,request.cadence);
+                request.seed,sim->state().world.seed,request.cadence
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                ,&military_prefix,&production_proof,&retired_production,
+                &proposal_proof,&sim->state().strategic_decisions,event_proof.get(),&sim->state(),&*archive
+#endif
+                );
             peak=ledger.peak;segment_count=ledger.committed.size();
         } else run::reconcile_segments(segments_dir,0,request.seed,sim->state().world.seed,request.cadence);
         // Provenance and committed evidence must be verified before a resume
@@ -117,8 +141,35 @@ int main(int argc,char** argv) {
             const auto end=std::min(request.target,next_year);
             const auto paths=run::new_segment_paths(segments_dir,start,end);
             fs::create_directory(paths.first);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const auto military_before=genesis::lab::military_history::write(nullptr,sim->state());
+            auto individual_before=genesis::lab::military_individual::capture(sim->state());
+#endif
             const auto result=lab::run_segment(*sim,*archive,*lineage,request.seed,
                 request.cadence,end,request.target,peak,paths.first,lifetime);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const auto military_committed=[&](){
+                namespace military_history=genesis::lab::military_history;
+                std::ifstream in(paths.first/("seed-"+std::to_string(request.seed)+".military-history.csv"));
+                if(!in)throw std::runtime_error("cannot open new military evidence");
+                const auto verified=military_history::read_segment(in,start,result.end_tick,military_before);
+                if(!military_history::equal(verified,military_history::write(nullptr,sim->state())))
+                    throw std::runtime_error("new military evidence does not match resident checkpoint");
+                return verified;
+            }();
+            {
+                namespace individual=genesis::lab::military_individual;
+                individual::Proof proof{std::move(individual_before),0};
+                std::ifstream in(paths.first/("seed-"+std::to_string(request.seed)+".military-individual.csv"));
+                if(!in)throw std::runtime_error("cannot open individual military evidence");
+                individual::read_segment(in,start,result.end_tick,sim->state().world.seed,
+                    sim->state().world.next_citizen_id,proof,[&](std::uint64_t id){
+                        return individual::find_death(sim->state(),*archive,id);
+                    });
+                if(!proof.matches(sim->state())||proof.deaths!=individual::resident_deaths(sim->state(),start))
+                    throw std::runtime_error("individual military evidence differs from actual segment state");
+            }
+#endif
             const auto segment_meta=run::segment_meta(request.seed,sim->state().world.seed,
                 request.cadence,start,result.end_tick,result.peak,result.status,paths.first);
             run::write_atomic(paths.first/"segment.meta",segment_meta);
@@ -131,7 +182,11 @@ int main(int argc,char** argv) {
             // Commit the complete new-year state before publishing any history
             // retirement segment. A pending segment must always match the
             // resident archive in the last committed checkpoint.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            lab::commit_military_boundary(sim,*archive,*lineage,disk,military_committed);
+#else
             disk.save(sim->state(),*archive);
+#endif
             lab::retire_completed_year(sim,*archive,*lineage,disk);
             peak=result.peak;++segment_count;
             const auto room=genesis::admission_headroom(sim->state().world);

@@ -148,6 +148,38 @@ inline bool take(World& w,const Citizen& recipient,Citizen& provider,bool water)
     if(!provider.carried.food)provider.carried.food_until=0;
     return true;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Local donation changes custody, not total stock or need relief.
+// The shared action owner must authorize the participants before calling.
+inline bool handoff(World& w,Citizen& recipient,Citizen& provider,bool water) noexcept {
+    if(!w.tick||recipient.id<3||provider.id<3||recipient.id==provider.id||
+       !recipient.health||!provider.health||live_citizen(w,recipient.id)!=&recipient||
+       live_citizen(w,provider.id)!=&provider||recipient.action!=Action::idle||
+       provider.action!=Action::idle||recipient.x>=width||recipient.y>=height||
+       recipient.x!=provider.x||recipient.y!=provider.y||!valid(recipient)||!valid(provider))return false;
+    if(water){
+        if(!pollution_exposure::handoff_carried(w,recipient,provider))return false;
+        recipient.carried.water=1;
+        recipient.carried.water_source_plus_one=provider.carried.water_source_plus_one;
+        recipient.carried.water_source_burden=provider.carried.water_source_burden;
+        provider.carried.water=0;provider.carried.water_source_plus_one=0;
+        provider.carried.water_source_burden=0;
+    }else{
+        // Reject expired holdings; the ordinary expiration owner handles
+        // spoilage. A mixed batch retains its earliest expiration.
+        if(!provider.carried.food||provider.carried.food_until<=w.tick||
+           recipient.carried.food>=food_capacity(recipient,w.tick)||
+           (recipient.carried.food&&recipient.carried.food_until<=w.tick))return false;
+        const auto expiry=provider.carried.food_until;
+        if(!recipient.carried.food||expiry<recipient.carried.food_until)
+            recipient.carried.food_until=expiry;
+        ++recipient.carried.food;
+        if(!--provider.carried.food)provider.carried.food_until=0;
+    }
+    provider.action=recipient.action=Action::care;
+    return true;
+}
+#endif
 struct Holdings {std::uint64_t food{},water{},dead_food{},dead_water{};};
 inline Holdings holdings(const World& w) noexcept {
     Holdings h{};

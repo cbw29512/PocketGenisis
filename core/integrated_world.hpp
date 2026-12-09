@@ -24,6 +24,7 @@
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "polity_membership.hpp"
+#include "military_political.hpp"
 #include "spectrum_disaster.hpp"
 #include "spectrum_environment.hpp"
 #endif
@@ -147,6 +148,12 @@ struct State {
     housing::State residences{};
 #endif
     multi_field::State farms{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    military::equipment::Stock military_stock{};
+    military::strategic::Book strategic_decisions{};
+    military::deployment::Book deployments{};
+    military::consequences::Book war_effects{};
+#endif
     irrigation::State water{};
     livestock::State animals{};
     wildlife::Totals ecology{};
@@ -292,6 +299,17 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(!manure::valid_carrier(s.world,s.animals.organic)||
        !career_support::valid_windows(s.world,s.sites,s.farms,s.reserve)||
        !food_council::valid_all(s.farms,tick)||!food_barter::valid(s.farms.market,tick)||
+       !military::equipment::valid_custody(s.military_stock,s.world)||
+       !military::strategic::valid(s.strategic_decisions,s.world.seed,tick,s.world.next_citizen_id)||
+       !military::deployment::valid(s.deployments,s.strategic_decisions,s.world.seed,tick,s.world.next_citizen_id)||
+       !military::consequences::valid(s.war_effects,s.deployments,s.world.seed)||
+       !military::economy::reconciles_current(s.world,s.deployments,s.war_effects)||
+       !military::political::valid(s.strategic_decisions,s.deployments,s.war_effects)||
+       !s.war_effects.records.empty()||!s.deployments.records.empty()||s.strategic_decisions.decisions|| // actual consequences not admitted yet
+       !military::equipment::replay_production(s.military_stock,s.world.seed)||
+       !military::equipment::reconciles_protective(s.military_stock,s.wild.raw_hides)||
+       (s.military_stock.produced||s.military_stock.last_protective.tick||
+        s.wild.raw_hides.protective_attempts)|| // prototype only; canonical admission closed
        !food_council::matches_all(s.farms,food_council::jurisdictions(
            s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)))return false;
 #endif
@@ -491,7 +509,7 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
              ,&s.wounds
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-             ,disaster_proposal.year?&disaster_proposal:nullptr,&sim.observation_.disaster
+             ,disaster_proposal.year?&disaster_proposal:nullptr,&sim.observation_.disaster,&s.military_stock
 #endif
              )) {
             sim.ready_=false;
@@ -572,9 +590,12 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     if(!injury::runtime::finish(s.wounds,s.world)){sim.ready_=false;return false;}
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!construction::reconcile_builders(s.world,s.sites)||
+    if(!military::equipment::reconcile_deaths(s.military_stock,s.world,&s.garden.sanctuary)||
+       !construction::reconcile_builders(s.world,s.sites)||
        !manure::reconcile_carrier(s.world,s.animals.organic)||
-       !food_council::reconcile(s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)){
+       !food_council::reconcile(s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)||
+       !military::command::reconcile(s.military_stock,s.world,s.knowledge,s.sites,
+           s.farms,s.residences,&s.garden.sanctuary)){
         sim.ready_=false;return false;
     }
 #endif

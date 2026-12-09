@@ -88,8 +88,14 @@ inline void retire_completed_year(std::unique_ptr<integrated::Simulation>& sim,
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         // Evidence and the resident checkpoint have already been committed.
         // Flush the entire death tail through the existing durable owner.
-        if(!sim->state().world.archive_count)return;
-        const auto count=std::min(history_retirement_batch,sim->state().world.archive_count);
+        const auto& state=sim->state();
+        auto eligible=state.world.archive_count;
+        // The existing current-event validator needs the actual same-tick
+        // death records. Keep that suffix until the next committed tick.
+        if(!state.deployments.records.empty()&&state.deployments.records.back().tick==state.world.tick)
+            while(eligible&&state.world.archive[eligible-1].death_tick==state.world.tick)--eligible;
+        if(!eligible)return;
+        const auto count=std::min(history_retirement_batch,eligible);
 #else
         if(headroom.history_remaining>=descendant_capacity)return;
         if(!sim->state().world.archive_count)

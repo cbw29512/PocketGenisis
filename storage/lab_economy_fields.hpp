@@ -8,6 +8,9 @@
 #error "Laboratory economy persistence requires the complete full-engine economy profile"
 #endif
 #include "lab_ecology_fields.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "military_record_fields.hpp"
+#endif
 
 namespace genesis::storage::lab_economy {
 inline void flag(Writer& io,bool value){io.field(static_cast<std::uint8_t>(value));}
@@ -29,6 +32,12 @@ struct Context {std::uint64_t seed{},tick{},cadence{};};
 struct Snapshot {
     Context context{};
     multi_field::State farms{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    military::equipment::Stock military_stock{};
+    military::strategic::Book strategic_decisions{};
+    military::deployment::Book deployments{};
+    military::consequences::Book war_effects{};
+#endif
     irrigation::State water{};
     livestock::State animals{};
     world_admission::Selection founding{};
@@ -79,6 +88,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(council.coordinated);io.field(council.last_tick);io.field(council.last_actor);
         io.field(council.last_chair);io.field(council.last_field);io.field(council.last_task);
         io.field(council.store);io.field(council.fields);io.field(council.last_store);
+        military_wire::mandate(io,council.military);
     }
     auto& market=s.farms.market;
     io.field(market.exchanges);io.field(market.units);io.field(market.last_tick);
@@ -122,6 +132,71 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& load:s.animals.organic.cargoes.loads){io.field(load.actor);io.field(load.units);}
     io.field(s.animals.organic.pollution.recovered);
     for(auto& n:s.animals.organic.pollution.burden)io.field(n);
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    auto& stock=s.military_stock;
+    io.field(stock.count);io.field(stock.produced);io.field(stock.retired);
+    io.field(stock.retired_protective);
+    auto& trial=stock.last_protective;
+    io.field(trial.tick);io.field(trial.actor);io.field(trial.organization);
+    io.field(trial.winning_faces);io.field(trial.roll);io.field(trial.loss_roll);
+    auto& totals=stock.protective_trials;
+    io.field(totals.attempts);io.field(totals.successes);io.field(totals.effective_ppm);
+    for(auto& count:totals.failures_by_face)io.field(count);
+    auto& retired_prefix=stock.protective_archived;
+    auto& rt=retired_prefix.totals;
+    io.field(rt.trials.attempts);io.field(rt.trials.successes);io.field(rt.trials.effective_ppm);
+    for(auto& n:rt.trials.failures_by_face)io.field(n);
+    io.field(rt.used_a);io.field(rt.used_b);io.field(rt.scrap_a);io.field(rt.scrap_b);
+    io.field(retired_prefix.last_tick);io.field(retired_prefix.last_asset);io.field(retired_prefix.hash);
+    std::size_t attempts=stock.protective_history.size();
+    io.count(attempts,military::production::limit);
+    if constexpr(std::is_same_v<IO,Reader>)stock.protective_history.resize(attempts);
+    for(auto& r:stock.protective_history)military_wire::production(io,r);
+    if(stock.count>military::equipment::capacity)
+        throw std::runtime_error("invalid military equipment stock count");
+    for(unsigned i=0;i<stock.count;++i){
+        auto& a=stock.assets[i];
+        io.field(a.id);io.field(a.organization);io.field(a.producer);io.field(a.completed);
+        io.field(a.tile);io.field(a.condition);io.field(a.initial_condition);
+        io.field(a.kind);io.field(a.holder);io.field(a.assigned);
+    }
+    auto& decisions=s.strategic_decisions;
+    io.field(decisions.decisions);
+    io.field(decisions.retired);io.field(decisions.retired_tick);io.field(decisions.retired_hash);
+    const auto cursor=[&](auto& p){io.field(p.count);io.field(p.hash);};
+    cursor(decisions.retired_peace);
+
+    for(auto& d:decisions.latest)military_wire::decision(io,d);
+    std::size_t history_size=decisions.history.size();
+    io.count(history_size,military::strategic::history_limit);
+    if constexpr(std::is_same_v<IO,Reader>)decisions.history.resize(history_size);
+    for(auto& entry:decisions.history)military_wire::proposal(io,entry);
+    std::size_t peace_size=decisions.peace.size();
+    io.count(peace_size,military::strategic::history_limit);
+    if constexpr(std::is_same_v<IO,Reader>)decisions.peace.resize(peace_size);
+    for(auto& p:decisions.peace)military_wire::peace(io,p);
+    auto& deployment=s.deployments;
+    cursor(deployment.retired_records);cursor(deployment.retired_members);
+    io.field(deployment.retired_decision);io.field(deployment.retired_tick);
+    std::size_t records=deployment.records.size(),members=deployment.members.size();
+    io.count(records,military::deployment::limit);io.count(members,military::deployment::limit);
+    if constexpr(std::is_same_v<IO,Reader>){
+        deployment.records.resize(records);deployment.members.resize(members);
+    }
+    for(auto& d:deployment.records)military_wire::deployment(io,d);
+    for(auto& m:deployment.members)military_wire::member(io,m);
+    auto& effects=s.war_effects;
+    cursor(effects.retired_records);cursor(effects.retired_rows);
+    for(auto& n:effects.retired_outcomes)io.field(n);
+    std::size_t effect_records=effects.records.size(),effect_rows=effects.rows.size();
+    io.count(effect_records,military::deployment::limit);
+    io.count(effect_rows,military::deployment::limit);
+    if constexpr(std::is_same_v<IO,Reader>){
+        effects.records.resize(effect_records);effects.rows.resize(effect_rows);
+    }
+    for(auto& e:effects.records)military_wire::effect(io,e);
+    for(auto& row:effects.rows)military_wire::row(io,row);
 #endif
     selection_fields(io,s);
     io.field(s.cadence);

@@ -155,3 +155,22 @@ class MilitaryEquipmentContractTest(unittest.TestCase):
         policy["admission"].remove("paid_manufacturing_labor")
         with self.assertRaises(ValueError):
             validate_equipment(self.catalog, self.registry)
+
+
+    def test_equipment_gaps_use_audited_runtime_not_design_names(self):
+        report = load_and_audit()
+        gaps = {row["profile"]: row for row in report["military_production_gaps"]}
+        self.assertEqual(set(gaps["primitive_equipment"]["missing_runtime_rules"]),
+                         {"hafting", "military_equipment"})
+        self.assertEqual(set(gaps["protective_equipment"]["missing_runtime_rules"]),
+                         {"protective_armor"})
+        self.assertIn("hide_processing", gaps["protective_equipment"]["mapped_unqualified"])
+        self.assertTrue(all(not row["qualified_local_production"]
+                            and not row["equipment_admitted"] for row in gaps.values()))
+        from lab.military_equipment_contract import production_gap_report, missing_production_capabilities
+        report["qualified"] = 1
+        with self.assertRaises(ValueError):
+            production_gap_report(self.catalog, self.registry, report)
+        with self.assertRaises(ValueError):
+            missing_production_capabilities(self.catalog, self.registry,
+                                            "primitive_equipment", {"imaginary_technology"})

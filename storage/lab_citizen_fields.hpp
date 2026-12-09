@@ -6,6 +6,7 @@
 #endif
 #include "../core/population.hpp"
 #include "byte_codec.hpp"
+#include "military_record_fields.hpp"
 
 namespace genesis::storage::lab_biology {
 // Signed adjustment is encoded explicitly as 0..10. No host-dependent
@@ -24,11 +25,8 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     for(auto& trait:c.personality)io.field(trait);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     io.field(c.combat_inclination);io.field(c.garment.issued);io.field(c.garment.made);io.field(c.garment.received);
-    auto& service=c.military_service;
-    io.field(service.organization);io.field(service.first_enlisted);io.field(service.enlisted);
-    io.field(service.ended);io.field(service.terms);io.field(service.training);io.field(service.duty);
-    io.field(service.last_action);io.field(service.last_promotion);io.field(service.prior_occupation);
-    io.field(service.grade);io.field(service.status);
+    military_wire::service(io,c.military_service);
+    io.field(c.impairment.tick);io.field(c.impairment.event);io.field(c.impairment.percent);
 #endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     for(auto& trait:c.birth_personality)io.field(trait);
@@ -90,7 +88,7 @@ inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
     +career::work_time::wire_bytes
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +1+9*8+2+1+1+24+2+8+2*8+2*2+1
+    +1+25*8+2+1+1+10+4+24+2+8+2*8+2*2+1
 #endif
     ;
 }
