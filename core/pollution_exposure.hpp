@@ -85,6 +85,22 @@ inline bool gather_water(const World& w,Citizen& c,unsigned tile,unsigned stock,
     pollution::observe(waste,{pollution::Event::gather,tile,burden,burden,c.id,stock,stock-1,c.id});
     return true;
 }
+// The same existing provenance follows a collected portion to its new
+// holder. No contamination is resampled and no disease exposure occurs.
+inline bool handoff_carried(const World& w,const Citizen& recipient,const Citizen& provider) noexcept {
+    if(!active||active->world!=&w||
+       !(collecting(w)||(active->tick&&active->tick==w.tick))||
+       recipient.id<3||provider.id<3||recipient.id==provider.id||
+       recipient.carried.water||recipient.carried.water_source_plus_one||
+       recipient.carried.water_source_burden||provider.carried.water!=1||
+       !provider.carried.water_source_plus_one||
+       provider.carried.water_source_plus_one>w.tiles.size())return false;
+    const auto tile=unsigned(provider.carried.water_source_plus_one-1);
+    const auto burden=provider.carried.water_source_burden;
+    pollution::observe(*active->waste,{pollution::Event::carried_handoff,tile,
+        burden,burden,recipient.id,1,0,provider.id,false});
+    return true;
+}
 inline bool consume_carried(World& w,const Citizen& recipient,Citizen& provider) noexcept {
     if(!collecting(w)||provider.carried.water!=1||!provider.carried.water_source_plus_one||
        provider.carried.water_source_plus_one>w.tiles.size())return false;

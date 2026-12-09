@@ -101,7 +101,7 @@ class PollutionReplay:
                         uint(row[k], k, U64) for k in FIELDS)
                     provider = uint(row["provider_id"], "provider", U64) if provenance else 0
                     if (i != seq or tile >= self.tile_count or
-                            (event != 5 and before != self.burden.get(tile, 0))):
+                            (event not in (5, 6) and before != self.burden.get(tile, 0))):
                         raise ValueError("Pollution mutation lacks matching spatial stock")
                     seq += 1
                     selected = uint(row["exposure_selected"], "selected", 1) if continuous else 0
@@ -113,6 +113,16 @@ class PollutionReplay:
                             raise ValueError("Invalid carried water collection")
                         self.carried[actor] = (tile, before)
                         self.gathered += 1
+                        continue
+                    if continuous and event == 6:
+                        # A collected portion moves between actual holders;
+                        # no gathering, drinking or fresh pollution sample.
+                        if (actor < 3 or provider < 3 or actor == provider or
+                                actor in self.carried or before != after or
+                                (water_before, water_after) != (1, 0) or
+                                self.carried.get(provider) != (tile, before)):
+                            raise ValueError("Invalid local water custody handoff")
+                        self.carried[actor] = self.carried.pop(provider)
                         continue
                     if provenance and event == 5:
                         if (actor < 1 or provider < 1 or before != after or

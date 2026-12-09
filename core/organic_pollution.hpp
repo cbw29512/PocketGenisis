@@ -15,7 +15,7 @@ struct Ledger {
 // Optional host evidence hook. One sequence follows the actual owner,
 // including draws before late recovery or new organic deposits.
 inline constexpr unsigned evidence_version=3;
-enum class Event : unsigned { deposit=1,recovery=2,drink=3,gather=4,carried_drink=5 };
+enum class Event : unsigned { deposit=1,recovery=2,drink=3,gather=4,carried_drink=5,carried_handoff=6 };
 struct Receipt {
     Event event{};
     unsigned tile{};

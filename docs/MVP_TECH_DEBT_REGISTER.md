@@ -374,3 +374,14 @@ Legacy audit schemas remain supported. The existing material phase order
 must be retained when scheduling is admitted. Added mixed-work and missing
 receipt regression. Canonical production and D09 admission remain closed;
 exact-head CI pending.
+
+D05 local logistics: controlled same-tile supply donation uses the shared
+portable stock owner and exclusive action claims for both participants.
+Actual civilian affiliation, valid military service, current authorization,
+health, land access and donor survival needs gate the transfer. Food
+preserves earliest expiry, water retains its original source/burden;
+neither gathering nor consumption is fabricated. Existing spatial
+pollution evidence records custody handoffs and replay moves the actual
+portion between holders. No automatic logistics scheduling or geographic
+campaign movement; food donation history and complete long-run audit
+remain pending. Exact-head qualification pending.

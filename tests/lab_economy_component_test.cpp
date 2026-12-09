@@ -12,6 +12,7 @@
 #include "../core/military_merit_review.hpp"
 #include "../core/military_exit_review.hpp"
 #include "../core/military_command.hpp"
+#include "../core/military_logistics.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -550,6 +551,73 @@ static void check_council_jurisdiction(){
                 check(!rt::duty(stock,pw,prototype->knowledge,prototype->sites,
                       prototype->farms,prototype->residences,person,1,1,true,1,&eden),
                       "enlistment cannot also consume duty in same action");
+            }
+            {
+                // Test actual local service resupply without changing the
+                // main service fixture or manufacturing new portions.
+                auto supplied=std::make_unique<integrated::State>(*prototype);
+                auto& sw=supplied->world;
+                auto& donor=sw.descendants[3];auto& soldier=sw.descendants[4];
+                ++sw.tick;donor.x=soldier.x;donor.y=soldier.y;
+                donor.action=soldier.action=Action::idle;
+                donor.hunger=6;donor.thirst=0;
+                auto local_waste=std::make_unique<genesis::pollution::Ledger>();
+                local_waste->burden[tile]=9;
+                {
+                    pollution_exposure::Scope exposure{sw,*local_waste,&eden};
+                    check(portable::take(sw,soldier,soldier,true)==false,
+                          "no consumption without actual thirst");
+                    soldier.thirst=12;
+                    check(portable::take(sw,soldier,soldier,true),"ordinary ration consumption");
+                    satisfy_need(soldier,true);
+                    check(portable::gather(sw,donor),"civilian collects actual replacement portion");
+                }
+                ++sw.tick;donor.action=soldier.action=Action::idle;
+                auto deliver=[&](bool water) noexcept {
+                    return military::logistics::supply(sw,supplied->knowledge,supplied->sites,
+                        supplied->farms,supplied->residences,donor,soldier,1,water,&eden);
+                };
+                const auto gathered=sw.supplies.gathered_water,consumed=sw.supplies.consumed_water;
+                {
+                    pollution_exposure::Scope exposure{sw,*local_waste,&eden};
+                    project_labor::Scope scope;
+                    scope.reserve(sw,donor.id);
+                    check(!deliver(true)&&donor.carried.water==1&&!soldier.carried.water,
+                          "reserved civilian cannot spend another action");
+                }
+                {
+                    pollution_exposure::Scope exposure{sw,*local_waste,&eden};
+                    project_labor::Scope scope;
+                    check(deliver(true)&&!donor.carried.water&&soldier.carried.water==1&&
+                          soldier.carried.water_source_burden==9&&
+                          soldier.carried.water_source_plus_one==tile+1&&
+                          sw.supplies.gathered_water==gathered&&sw.supplies.consumed_water==consumed&&
+                          portable::valid_ledger(sw)&&!deliver(true)&&
+                          !military::labor::eligible(sw,soldier,&eden),
+                          "local supply changes actual custody and spends both actions");
+                }
+                ++sw.tick;donor.action=soldier.action=Action::idle;
+                // Supply is not a meal: consume ordinary food first.
+                soldier.hunger=12;
+                check(portable::take(sw,soldier,soldier,false),"ordinary food consumption");
+                satisfy_need(soldier,false);
+                {
+                    pollution_exposure::Scope exposure{sw,*local_waste,&eden};
+                    check(portable::gather(sw,donor),"donor gathers water first");
+                }
+                ++sw.tick;donor.action=soldier.action=Action::idle;
+                {
+                    pollution_exposure::Scope exposure{sw,*local_waste,&eden};
+                    check(portable::gather(sw,donor),"actual replacement food");
+                }
+                ++sw.tick;donor.action=soldier.action=Action::idle;
+                const auto expiry=donor.carried.food_until;
+                {
+                    project_labor::Scope scope;
+                    check(deliver(false)&&!donor.carried.food&&soldier.carried.food==1&&
+                          soldier.carried.food_until==expiry&&portable::valid_ledger(sw),
+                          "food handoff preserves original expiry");
+                }
             }
             for(unsigned i=0;i<2;++i){
                 ++pw.tick;person.action=Action::idle;project_labor::Scope scope;
