@@ -168,3 +168,10 @@ boundary; it is not a real producer. Canonical nonempty admission remains
 closed until the actual qualified local paid material producer is wired.
 No recipes, production probabilities, combat effects or condition values
 are selected by this change. Exact-head qualification pending.
+
+The custody boundary now consumes the existing material-processor paid
+action, project claim and occupational exposure, stages adult-time
+validation before the input callback, and rejects same-tick reuse,
+retired or unavailable workers and Eden. The input callback is still a
+controlled fixture, not a qualified material producer; no canonical
+activation. Exact-head qualification pending.

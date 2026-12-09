@@ -27,19 +27,35 @@ static void check_equipment_stock(){
     w.tick=20*ticks_per_year;w.descendant_count=1;w.next_citizen_id=4;
     auto& worker=w.descendants[0];
     worker.id=3;worker.birth_tick=1;worker.health=100;worker.x=2;worker.y=1;
+    worker.personality.fill(50);
+    w.surface_rules=physical_surface_rules_id;
+    w.tiles[width+2].surface=Surface::land;
+    const founder_policy::Sanctuary eden{0,0,1,1};
     auto& stock=state->military_stock;
+    project_labor::Scope labor;
+    work_accident::Capture exposures;
     check(equipment::valid(stock,w.tick,w.next_citizen_id),"empty equipment stock");
     unsigned calls=0;
-    check(!equipment::complete(stock,w,1,worker,equipment::Kind::protective,10,
-          [&]() noexcept {++calls;return false;})&&calls==1&&!stock.produced,
-          "failed producer cannot mint finished stock");
-    // A controlled completion callback exercises custody only. It is not
-    // an operational producer or a calibrated condition value.
-    check(equipment::complete(stock,w,1,worker,equipment::Kind::protective,10,
+    check(!equipment::complete(stock,w,1,worker,equipment::Kind::protective,10,&eden,
+          [&]() noexcept {++calls;return false;})&&calls==1&&!stock.produced&&
+          !worker.career_time.last_tick&&exposures.pending().work.empty(),
+          "failed input transaction cannot mint stock or charge labor");
+    // Controlled input callback only; real material provenance and local
+    // authorization must be wired before canonical production can start.
+    check(equipment::complete(stock,w,1,worker,equipment::Kind::protective,10,&eden,
           [&]() noexcept {++calls;return true;})&&stock.count==1&&stock.produced==1&&
-          equipment::find(stock,1)&&equipment::valid(stock,w.tick,w.next_citizen_id),
-          "successful custody transaction records unique finished asset");
-    check(!equipment::complete(stock,w,1,worker,equipment::Kind::primitive,0,
+          equipment::find(stock,1)&&equipment::valid(stock,w.tick,w.next_citizen_id)&&
+          worker.career_time.last_tick==w.tick&&
+          worker.career_time.ticks[career::work_time::index(10)]==1&&
+          exposures.pending().work.size()==1&&
+          project_labor::blocked(w,worker.id),
+          "finished custody consumes one actual shared paid action");
+    worker.action=Action::idle;
+    check(!equipment::complete(stock,w,1,worker,equipment::Kind::primitive,10,&eden,
+          [&]() noexcept {++calls;return true;})&&calls==2&&stock.count==1,
+          "same-tick second production refused even if action reset");
+    ++w.tick;
+    check(!equipment::complete(stock,w,1,worker,equipment::Kind::primitive,0,&eden,
           [&]() noexcept {++calls;return true;})&&calls==2,
           "invalid condition rejected before producer");
     storage::Writer out;c::fields(out,*state);
@@ -56,7 +72,8 @@ static void check_equipment_stock(){
     saved->military_stock.produced=2;
     check(!equipment::valid(saved->military_stock,w.tick,w.next_citizen_id),
           "unreconciled stock refused");
-    check(!c::valid(*state),"canonical admission stays closed until actual producer");
+    // Test the canonical closure on a separately valid founded world
+    // below, rather than rely on this deliberately partial fixture.
 }
 static void check_council_jurisdiction(){
     auto state=std::make_unique<integrated::State>();
@@ -1380,6 +1397,17 @@ int main(){
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(41),"economy fixture founding rejected");
         for(unsigned i=0;i<12;++i)check(sim->step(60),"economy fixture step failed");
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        auto unadmitted=std::make_unique<integrated::State>(sim->state());
+        check(c::valid(*unadmitted),"canonical baseline economy valid");
+        // A structurally conserved retired history without an actual
+        // producer must not cross the canonical checkpoint boundary.
+        unadmitted->military_stock.produced=unadmitted->military_stock.retired=1;
+        check(military::equipment::valid(unadmitted->military_stock,
+              unadmitted->world.tick,unadmitted->world.next_citizen_id)&&
+              !c::valid(*unadmitted),"unadmitted equipment history refused");
+        rejects([&]{(void)c::encode(*unadmitted);},"unadmitted stock encoded");
+#endif
         const auto bytes=c::encode(sim->state());
         auto snapshot=c::decode(bytes,sim->state().world);
         auto restored=std::make_unique<integrated::State>();

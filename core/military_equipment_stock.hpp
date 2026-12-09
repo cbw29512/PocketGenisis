@@ -3,6 +3,11 @@
 #error "Finished military equipment belongs to the unified laboratory profile"
 #endif
 #include "world.hpp"
+#include "live_population_lookup.hpp"
+#include "founder_policy.hpp"
+#include "land_movement.hpp"
+#include "project_labor.hpp"
+#include "career_role_registry.hpp"
 #include <array>
 #include <cstdint>
 
@@ -10,7 +15,7 @@ namespace genesis::military::equipment {
 // Finished stock, not knowledge, recruits or a second population.
 // Only the primitive and protective stock classes are admitted here;
 // mounts, vehicles and other assets require their actual specialist owners.
-inline constexpr unsigned version=1,capacity=unsigned(descendant_capacity);
+inline constexpr unsigned version=2,capacity=unsigned(descendant_capacity);
 static_assert(capacity<=UINT16_MAX);
 enum class Kind : std::uint8_t { primitive=1,protective=2 };
 struct Asset {
@@ -43,29 +48,47 @@ inline bool valid(const Stock& s,std::uint64_t tick,std::uint64_t next_id) noexc
     }
     return true;
 }
-// Stage the entire finished record before invoking a paid producer.
-// A failed callback must not mutate stock or spend resources. The future
-// actual producer owns the local retained knowledge, facility, input and
-// paid labor transaction; this boundary supplies no recipes or defaults.
-// Not called by the runtime scheduler until that producer is qualified.
+// Stage the finished record and the shared paid-work credit before
+// invoking the material owner. The callback owns only the atomic input
+// debit, not labor or asset creation. A failed callback must not mutate
+// any input. Actual authority, local knowledge and facility are still
+// required by the future production adapter; canonical admission is closed.
 template<class Commit>
-inline bool complete(Stock& s,const World& w,std::uint64_t organization,
-        const Citizen& worker,Kind kind,unsigned initial_condition,
-        const Commit& paid_production) noexcept {
-    static_assert(noexcept(paid_production()),"equipment producer must not throw");
+inline bool complete(Stock& s,World& w,std::uint64_t organization,
+        Citizen& worker,Kind kind,unsigned initial_condition,
+        const founder_policy::Sanctuary* sanctuary,
+        const Commit& consume_inputs) noexcept {
+    static_assert(noexcept(consume_inputs()),"equipment producer must not throw");
     if(!valid(s,w.tick,w.next_citizen_id)||s.count==capacity||
        s.produced==UINT64_MAX||!w.tick||!organization||organization>w.tick||
        worker.id<3||worker.id>=w.next_citizen_id||!worker.health||
        live_citizen(w,worker.id)!=&worker||worker.birth_tick>w.tick||
        biological_age_years(worker,w.tick)<18||worker.x>=width||worker.y>=height||
        !valid_kind(kind)||!initial_condition||initial_condition>UINT16_MAX||
-       (s.count&&s.assets[s.count-1].completed>w.tick))return false;
+       !sanctuary||!founder_policy::valid(*sanctuary)||
+       founder_policy::contains(*sanctuary,worker.x,worker.y)||
+       !land_walkable(w,worker.x,worker.y)||!founder_policy::may_work(worker,w.tick)||
+       worker.action!=Action::idle||!project_labor::active||
+       project_labor::blocked(w,worker.id)||!valid_career_time(worker,w.tick)||
+       !valid_military_service(worker,w.tick))return false;
+    // Reject corrupted or exhausted aggregate adult time before calling
+    // any resource owner. The registry alone checks only its own counter.
+    constexpr auto role=career::registry::Role::material_processor;
+    auto staged=worker;
+    if(!career::work_time::credit(staged.career_time,unsigned(role),w.tick)||
+       !valid_career_time(staged,w.tick)||!valid_military_service(staged,w.tick))return false;
     const Asset next{s.produced+1,organization,worker.id,w.tick,
         static_cast<std::uint16_t>(unsigned(worker.y)*width+worker.x),
         static_cast<std::uint16_t>(initial_condition),
         static_cast<std::uint16_t>(initial_condition),kind};
-    if(!paid_production())return false;
-    s.assets[s.count++]=next;++s.produced;
+    if(!career::registry::admit_paid_task(role,worker,w.tick,
+        [&]() noexcept {
+            if(!consume_inputs())return false;
+            s.assets[s.count++]=next;++s.produced;
+            worker.action=Action::process_material;
+            return true;
+        }))return false;
+    project_labor::used(w,worker.id);
     return true;
 }
 // Structural custody lookup does not imply military readiness or assignment.

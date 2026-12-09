@@ -136,3 +136,10 @@ corruption fixtures added. Nonempty canonical admission intentionally
 remains closed: actual qualified production and material/labor
 conservation, asset assignment, retirement and maintenance still require
 integration. No completed blocker or real equipment production claimed.
+
+D05 custody correction: equipment completion no longer trusts a callback
+to account for labor. Reuse the actual paid material-processor role and
+exclusive project claim, with preflight of the combined adult-time
+ledger and occupational exposure. Controlled rejection and same-tick
+reuse fixtures added; canonical admission remains closed pending real
+inputs, authority and capability owners. Exact-head qualification pending.
