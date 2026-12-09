@@ -57,6 +57,47 @@ class SpectrumAuditTest(unittest.TestCase):
             cohort(people, [dict(receipts[0], protected="1"), receipts[1]],
                    {60: 1}, 0, 10, 10, 100, 0)
 
+    def test_disaster_census_rejects_duplicate_lifecycle_rows(self):
+        from audit_disaster import cohort
+        def person(actor, tick, kind, cause=0):
+            return dict(pixel_id=str(actor), tick=str(tick), event=kind,
+                        death_cause=str(cause), birth_tick="0",
+                        initial_age_years="18", parent1="1", parent2="2")
+        starting = person(3, 0, "sample")
+        receipt = dict(pixel_id="3", tick="60", x="1", y="1", protected="0")
+        death = person(3, 60, "death", 11)
+        for people in ([starting, starting, death],
+                       [starting, death, death]):
+            with self.subTest(people=people), self.assertRaisesRegex(
+                    ValueError, "Duplicate disaster census"):
+                cohort(people, [receipt], {60: 1}, 0, 10, 10, 100, 0)
+
+    def test_disaster_segment_streams_archive_and_census_together(self):
+        import csv
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from audit_disaster import FIELDS, draw, segment
+
+        seed = 42
+        actor = next(i for i in range(3, 100) if draw(seed, 1, i) < 990)
+        receipt = dict(zip(FIELDS, (60, actor, 1, 1, 0, draw(seed, 1, actor), 80, 0)))
+        sample = dict(tick=0, pixel_id=actor, event="sample", death_cause=0,
+                      health=80, birth_tick=0, initial_age_years=18, parent1=1, parent2=2)
+        death = dict(sample, tick=60, event="death", death_cause=11, health=0)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            def write(name, fields, rows):
+                with (root / name).open("w", newline="", encoding="utf-8") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=fields)
+                    writer.writeheader()
+                    writer.writerows(rows)
+            write("seed.disaster.csv", FIELDS, [receipt])
+            write("seed.pixels.csv", list(sample), [sample, death])
+            self.assertEqual(segment(root, "seed", seed, {60: 1}, 0, 10, 10, 100), (1, 1))
+            write("seed.disaster.csv", FIELDS, [])
+            with self.assertRaisesRegex(ValueError, "archive fatalities disagree"):
+                segment(root, "seed", seed, {}, 0, 10, 10, 100)
+
     def test_year_schedule_and_faces(self):
         for seed in (1, 2, 3, 42):
             for year in (1, 2, 100, 10000):

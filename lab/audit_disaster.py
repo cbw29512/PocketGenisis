@@ -47,17 +47,26 @@ def segment(path, prefix, seed, events, eden, width, height, year=None, start=0)
             raise ValueError("Invalid disaster evidence schema")
         receipts = list(reader)
         count, fatal = verify(receipts, seed, events, eden, width, height)
-    if year is not None and events:
-        with (path / f"{prefix}.pixels.csv").open(newline="", encoding="utf-8") as stream:
-            cohort(csv.DictReader(stream), receipts, events, eden, width, height, year, start)
+    # Reconcile the archive while streaming the same rows into the cohort
+    # replay. No second full population-history scan on disaster segments.
     actual = set()
-    with (path / f"{prefix}.pixels.csv").open(newline="", encoding="utf-8") as stream:
-        for row in csv.DictReader(stream):
+    def observed(rows):
+        for row in rows:
             if row["event"] == "death" and row["death_cause"] == "11":
                 key = (int(row["tick"]), int(row["pixel_id"]))
                 if key in actual or row["health"] != "0":
                     raise ValueError("Invalid archived disaster fatality")
                 actual.add(key)
+            yield row
+
+    with (path / f"{prefix}.pixels.csv").open(newline="", encoding="utf-8") as stream:
+        rows = observed(csv.DictReader(stream))
+        if year is not None and events:
+            cohort(rows, receipts, events, eden, width, height, year, start)
+        else:
+            # Even without a scheduled event, reject unexplained archive deaths.
+            for _ in rows:
+                pass
     if actual != fatal:
         raise ValueError("Disaster rolls and archive fatalities disagree")
     return count, len(fatal)
@@ -92,10 +101,23 @@ def cohort(rows, receipts, events, eden, width, height, year, start):
         batch = list(group[1]) if group is not None and group[0] == tick else []
         if group is not None and group[0] == tick:
             group = next(pending, None)
-        deaths = {int(r["pixel_id"]): r for r in batch if r["event"] == "death"}
-        arrivals = {int(r["pixel_id"]): r for r in batch if r["event"] in ("birth", "creation")}
-        samples = {int(r["pixel_id"]): r for r in batch
-                   if r["event"] == "sample" and int(r["pixel_id"]) >= 3}
+        deaths, arrivals, samples = {}, {}, {}
+        # An arrival and a sample of the same actor are legal at one tick;
+        # two records in the same lifecycle category are not.
+        for row in batch:
+            ident = int(row["pixel_id"])
+            kind = row["event"]
+            if kind == "death":
+                target = deaths
+            elif kind in ("birth", "creation"):
+                target = arrivals
+            elif kind == "sample" and ident >= 3:
+                target = samples
+            else:
+                continue
+            if ident in target:
+                raise ValueError("Duplicate disaster census identity")
+            target[ident] = row
         if tick == start:
             if event == tick:
                 raise ValueError("Disaster on committed starting boundary")
