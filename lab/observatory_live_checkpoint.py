@@ -92,6 +92,7 @@ def committed_checkpoint(root, *, final_digest=False):
             "profile_identity": str(profile), "source_revision": info["source_revision"],
             "external_deaths": str(retired), "external_history_fingerprint": str(fingerprint),
             "resident_deaths": str(archived), "living_mortals": living,
+            "map_width": width, "map_height": height, "active_capacity": active,
             "next_pixel_id": str(next_id),
             "external_death_causes": [str(value) for value in external_causes],
             "digest": str(digest) if final_digest else None,
