@@ -9,7 +9,10 @@ namespace genesis::spectrum_impact {
 // severity determines physical scope, not another arbitrary loss rate.
 // Threat: old diamond; severe: existing climate region; world-shattering:
 // entire map. This is not an empirical impact or climate model.
-inline constexpr unsigned version=6,radius=2,loss_percent=50;
+inline constexpr unsigned version=7,radius=2,loss_percent=50;
+constexpr unsigned damage_percent(event_spectrum::Severity severity) noexcept {
+    return unsigned(severity)*loss_percent/10;
+}
 inline constexpr unsigned footprint_capacity=unsigned(width)*height;
 struct TileDebit {
     unsigned tile{},food_before{},food_after{},wood_before{},wood_after{};
@@ -23,9 +26,7 @@ struct Evidence {
 inline constexpr std::uint64_t domain=UINT64_C(0x53504543494d5043);
 constexpr bool admitted(const event_spectrum::Proposal& p) noexcept {
     return p.family==event_spectrum::Family::asteroid&&
-           (p.severity==event_spectrum::Severity::threat||
-            p.severity==event_spectrum::Severity::severe||
-            p.severity==event_spectrum::Severity::world_shattering);
+           unsigned(p.severity)>=1&&unsigned(p.severity)<=10;
 }
 inline unsigned center(std::uint64_t seed,std::uint64_t year) noexcept {
     Rng root{seed^domain}, draw{root.next()^year};
@@ -34,9 +35,10 @@ inline unsigned center(std::uint64_t seed,std::uint64_t year) noexcept {
 inline impact_stock::Footprint footprint(unsigned tile,event_spectrum::Severity severity) noexcept {
     using S=event_spectrum::Severity;
     using Shape=impact_stock::Shape;
-    if(severity==S::world_shattering)return {tile,0,loss_percent,Shape::world};
-    if(severity==S::severe)return {tile,regional_weather::region_size,loss_percent,Shape::region};
-    return {tile,radius,loss_percent,Shape::diamond};
+    const auto damage=damage_percent(severity);
+    if(severity==S::world_shattering)return {tile,0,damage,Shape::world};
+    if(unsigned(severity)>=unsigned(S::severe))return {tile,regional_weather::region_size,damage,Shape::region};
+    return {tile,radius,damage,Shape::diamond};
 }
 inline bool apply(World& w,const event_spectrum::Proposal& p,
         const founder_policy::Sanctuary* sanctuary,std::uint64_t& food_total,

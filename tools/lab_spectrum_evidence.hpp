@@ -28,7 +28,7 @@ inline bool write_spectrum_event(std::ostream& out,const World& world,
     if(!annual_world::matches_seed(event,world.seed,world.tick))
         throw std::runtime_error("spectrum event evidence has invalid schedule");
     const auto p=event_spectrum::schedule(world.seed,event.year);
-    const auto m=event_spectrum::modifier(p.face);
+    const auto m=event_spectrum::modifier(p);
     const auto duration=std::uint64_t(m.duration_years)*ticks_per_year;
     if(duration>std::numeric_limits<std::uint64_t>::max()-p.tick)
         throw std::runtime_error("spectrum event expiry overflow");

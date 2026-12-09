@@ -5,7 +5,7 @@ namespace genesis::event_spectrum {
 // Derived state only: exactly one-year modifiers mean only this year's
 // and last year's proposals can be active. No per-Pixel event timers.
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned rules_version=3;
+inline constexpr unsigned rules_version=4;
 #else
 inline constexpr unsigned rules_version=2;
 #endif
@@ -13,7 +13,7 @@ using Rates=annual_world::Rates;
 inline Rates combine(const Proposal& current,const Proposal& previous,
                      std::uint64_t tick) noexcept {
     const auto a=active_rates(current,tick),b=active_rates(previous,tick);
-    // Each qualified rate is between 95 and 105; subtract the shared
+    // Each unified D10 rate is between 90 and 110; subtract the shared
     // baseline once. Opposite modifiers cancel, equal modifiers stack.
     return {a.food+b.food-100,a.water+b.water-100,a.wood+b.wood-100,
             a.fish_births+b.fish_births-100,a.wild_births+b.wild_births-100,

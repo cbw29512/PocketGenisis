@@ -23,6 +23,9 @@ inline bool apply(const World& w,const construction::State& sites,
     if(batch.tick||batch.size||event.kind!=exceptional::Kind::spectrum_stock_impact||
        event.tick!=w.tick||!event.impact.size||event.impact.size>event.impact.rows.size()||
        !infrastructure::valid_shelters(conditions,sites,w.tick))return false;
+    const auto proposal=event_spectrum::schedule(w.seed,annual_world::year_at(w.tick));
+    if(!spectrum_impact::admitted(proposal)||proposal.tick!=w.tick)return false;
+    const auto damage=spectrum_impact::damage_percent(proposal.severity);
     const auto count=event.impact.size;
     std::uint64_t lost=0;
     // Check all physical rows and the cumulative budget before mutation.
@@ -32,7 +35,7 @@ inline bool apply(const World& w,const construction::State& sites,
         const auto stock=wild.tiles[row.tile].forage_stock;
         if(stock>wildlife::forage::limit)return false;
         row.forage_before=stock;
-        row.forage_after=stock-(row.protected_tile?0:impact_stock::debit(stock,spectrum_impact::loss_percent));
+        row.forage_after=stock-(row.protected_tile?0:impact_stock::debit(stock,damage));
         lost+=row.forage_before-row.forage_after;
     }
     if(lost>UINT64_MAX-wild.forage_cleared)return false;
@@ -49,7 +52,7 @@ inline bool apply(const World& w,const construction::State& sites,
         if(at==end||at->tile!=site.tile||at->protected_tile)continue;
         auto& next=staged[k];const auto& old=conditions[k];
         if(!site.started||site.tile>=w.tiles.size()||
-           !infrastructure::damage(next,site,impact_stock::debit(old.remaining,spectrum_impact::loss_percent)))
+           !infrastructure::damage(next,site,impact_stock::debit(old.remaining,damage)))
             return false;
         batch.rows[used++]={site.started,old.wear,next.wear,k,unsigned(site.tile),old.remaining,next.remaining};
     }

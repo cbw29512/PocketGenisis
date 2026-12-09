@@ -463,7 +463,7 @@ static void check_spectrum_stock_impact(){
     exceptional::Event e{};
     check(exceptional::advance(*w,*state,e,&sanctuary)&&
           e.kind==exceptional::Kind::spectrum_stock_impact&&state->events==1&&
-          e.food_lost==50*eligible&&e.wood_lost==40*eligible&&!e.delivered&&
+          e.food_lost==5*eligible&&e.wood_lost==4*eligible&&!e.delivered&&
           w->tiles[tile].food==100&&w->tiles[tile].wood==80&&
           exceptional::valid_for_seed(*state,w->seed,w->tick),
           "actual impact conserves stock and excludes Eden");
@@ -483,7 +483,8 @@ static void check_spectrum_stock_impact(){
 }
 static void check_expanded_asteroid_stock(){
     using S=event_spectrum::Severity;
-    for(const auto severity:{S::severe,S::world_shattering}){
+    for(unsigned level=1;level<=10;++level){
+        const auto severity=static_cast<S>(level);
         auto w=std::make_unique<World>();
         auto state=std::make_unique<exceptional::State>();
         auto event=std::make_unique<exceptional::Event>();
@@ -496,22 +497,24 @@ static void check_expanded_asteroid_stock(){
         w->tick=p.tick;const auto center=spectrum_impact::center(w->seed,1);
         founder_policy::Sanctuary eden{static_cast<std::uint16_t>(center%width),
             static_cast<std::uint16_t>(center/width),1,1};
-        for(auto& t:w->tiles){t.food=9;t.wood=7;}
-        const auto region=regional_weather::region(center);
+        for(auto& t:w->tiles){t.food=100;t.wood=80;}
+        const auto area=spectrum_impact::footprint(center,severity);
+        std::array<bool,std::size_t(width)*height> affected_tiles{};
         unsigned affected=0;
-        for(unsigned i=0;i<w->tiles.size();++i)
-            affected+=(severity==S::world_shattering||regional_weather::region(i)==region)&&i!=center;
+        impact_stock::each(area,[&](std::size_t i) noexcept {
+            if(i!=center){affected_tiles[i]=true;++affected;}
+        });
         auto invalid=eden;invalid.columns=2;
         impact_stock::Loss loss{};
         check(!spectrum_impact::apply(*w,p,&invalid,state->food_lost,state->wood_lost,loss,event->impact)&&
               !event->impact.size&&!state->food_lost,"expanded Eden refused before stock mutation");
         check(exceptional::advance(*w,*state,*event,&eden)&&event->impact.size==affected+1&&
-              event->food_lost==4*affected&&event->wood_lost==3*affected&&
+              event->food_lost==5*level*affected&&event->wood_lost==4*level*affected&&
               !event->delivered&&exceptional::valid_for_seed(*state,w->seed,w->tick),
               "actual expanded scope conserved");
         for(unsigned i=0;i<w->tiles.size();++i){
-            const bool debit=i!=center&&(severity==S::world_shattering||regional_weather::region(i)==region);
-            check(w->tiles[i].food==(debit?5:9)&&w->tiles[i].wood==(debit?4:7),
+            const bool debit=affected_tiles[i];
+            check(w->tiles[i].food==(debit?100-5*level:100)&&w->tiles[i].wood==(debit?80-4*level:80),
                   "actual map differs from selected footprint");
         }
         const auto lost=state->food_lost;
@@ -521,13 +524,27 @@ static void check_expanded_asteroid_stock(){
 }
 static void check_catastrophic_rate_owners(){
     namespace s=event_spectrum;
-    static_assert(s::rules_version==3);
-    for(const unsigned face:{2u,6u,7u,9u}){
+    static_assert(s::rules_version==4&&s::conditional_faces==10);
+    unsigned count=0;
+    for(unsigned face=1;face<=1000;++face){
+        const bool special=face<=100||face>=901;
+        check((s::classify(face).band!=s::Band::invalid)==!special,"zero magnitude only for neutral faces");
+        count+=!special;
+        for(unsigned level=1;level<=10;++level){
+            const auto p=s::classify(face,level);
+            check(special?(p.face==face&&unsigned(p.severity)==level&&p.conditional_face==level):
+                  p.band==s::Band::invalid,"all non-neutral D10 combinations are legal");
+            count+=special;
+        }
+        check(s::classify(face,11).band==s::Band::invalid,"reject out of range D10");
+    }
+    check(count==2800,"exact annual event outcome space");
+    for(const unsigned face:{2u,6u,7u,9u,12u,901u,993u,997u}){
         std::uint64_t seed=1;
         for(;seed<100000;++seed)if(s::schedule(seed,1).face==face)break;
         check(seed<100000,"actual seeded catastrophic rate fixture");
         const auto p=s::schedule(seed,1);
-        const auto expected=s::modifier(face);
+        const auto expected=s::modifier(p);
         s::RateCache cache{};
         check(expected.duration_years==1&&
               s::same_rates(cache.at(seed,p.tick-1),annual_world::Rates{})&&

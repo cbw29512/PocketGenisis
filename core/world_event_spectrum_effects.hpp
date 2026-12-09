@@ -98,12 +98,30 @@ constexpr Modifier modifier(unsigned face) noexcept {
     }
     m.duration_years=1;return m;
 }
+// Catalog rates are midpoint inputs. All non-neutral D10 magnitudes
+// scale existing signed deviations, not a second random draw.
+// Provisional game balance, not measured historical data.
+constexpr Modifier modifier(const Proposal& p) noexcept {
+    auto m=modifier(p.face);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(conditional_required(p.face)&&p.conditional_face>=1&&p.conditional_face<=10){
+        const auto scale=[&](unsigned rate) constexpr noexcept {
+            return unsigned(100+(int(rate)-100)*int(p.conditional_face)/5);
+        };
+        auto& r=m.rates;
+        r={scale(r.food),scale(r.water),scale(r.wood),scale(r.fish_births),
+           scale(r.wild_births),scale(r.disease_exposure),scale(r.winter_forage),
+           scale(r.summer_evaporation),scale(r.livestock_births)};
+    }
+#endif
+    return m;
+}
 inline annual_world::Rates active_rates(const Proposal& p,std::uint64_t tick) noexcept {
     const auto selected=classify(p.face,p.conditional_face);
     if(!p.year||!p.tick||annual_world::year_at(p.tick)!=p.year||
        p.band==Band::invalid||selected.band!=p.band||selected.family!=p.family||
        selected.severity!=p.severity||tick<p.tick)return {};
-    const auto m=modifier(p.face);
+    const auto m=modifier(p);
     return tick-p.tick<std::uint64_t(m.duration_years)*ticks_per_year?
         m.rates:annual_world::Rates{};
 }
