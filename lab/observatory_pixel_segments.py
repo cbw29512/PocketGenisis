@@ -31,6 +31,11 @@ TABLES = {
     "career-support": ("pixel_id", "storekeeper_id"),
     "food-withdrawals": ("recipient_id", "provider_id"),
     "pollution": ("actor_id", "provider_id"),
+    # Census frames are recorded memberships, not inferred continuous affiliation.
+    "polity-membership": ("pixel_id",),
+    # Historical chair/worker fields are explicit links, not new action credit.
+    "food-council": ("chair_id", "last_worker_id", "last_work_chair_id"),
+    "water-treatment": ("recipient_id", "provider_id"),
     "technology-tool-work": ("actor_id",),
     "material-work": ("actor_id",),
     "material-handoffs": ("actor_id", "recipient_id"),
