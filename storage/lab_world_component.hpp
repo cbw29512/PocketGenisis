@@ -11,7 +11,11 @@ namespace genesis::storage::lab_biology {
 inline constexpr std::uint32_t magic=0x424c4750; // PGLB
 #ifdef PG_PHYSICAL_SURFACE_PROBE
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
-#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+// Unified biology includes ten service grades, the material action and
+// the ten-counter paid-work ledger. Reject earlier interpretations.
+inline constexpr std::uint16_t version=24;
+#elif defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT)
 inline constexpr std::uint16_t version=7;
 #elif defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
 inline constexpr std::uint16_t version=6;

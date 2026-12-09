@@ -17,6 +17,12 @@ int main(){
         check(actions==33&&stone==4&&tool.crafted==1&&tool.assisted==8&&!tool.remaining,
               "forty work units cost thirty-three actions including crafting");
         check(t::valid(tool),"durability reconciliation");
+        const auto saved=t::labor(done,tool.crafted,tool.assisted);
+        check(saved.valid&&saved.manual_actions==40&&saved.paid_actions==33&&
+              saved.saved==7&&!saved.extra,"net labor replacement after paid crafting");
+        const auto setup=t::labor(3,1,0);
+        check(setup.valid&&setup.paid_actions==4&&setup.extra==1&&!setup.saved&&
+              !t::labor(1,0,1).valid,"setup cost and invalid assisted work");
         stone=0;
         check(t::work(tool,stone,3,20,true)==1,"no free replacement");
         stone=1;

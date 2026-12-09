@@ -40,7 +40,13 @@ inline bool valid_responsibilities(const World& w,const discovery::State& knowle
 }
 // Death, loss of qualification, ruin or sustained departure releases the
 // position. Temporary illness/urgent survival does not erase responsibility.
-inline void reconcile_roles(const World& w,const discovery::State& knowledge,
+inline void reconcile_roles(
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        World& w,
+#else
+        const World& w,
+#endif
+        const discovery::State& knowledge,
         const construction::State& sites,const Shelters& conditions,
         Responsibilities& roles) noexcept {
     constexpr std::uint64_t absence_grace=ticks_per_year/12;
@@ -55,6 +61,19 @@ inline void reconcile_roles(const World& w,const discovery::State& knowledge,
             release=d>8&&w.tick>=role.last_near&&w.tick-role.last_near>=absence_grace;
         }
         if(release){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            // Shelter responsibility may be supplemental. Only actual ruin
+            // of a primary maintenance workplace displaces the occupation.
+            const auto slot=live_slot(w,role.manager);
+            if(slot>=2&&slot<live_capacity&&w.descendants[slot-2].health&&
+               !conditions[k].remaining){
+                auto& book=w.descendants[slot-2].career_time;
+                const auto id=unsigned(career::registry::Role::shelter_maintainer);
+                if(book.occupation==id)
+                    (void)career::work_time::displace_on_closure(book,id,
+                        career::opportunity({true,false,false,false,false,true}));
+            }
+#endif
 #ifdef PG_LAB_CAREER_EVIDENCE
             // Classify only when a position actually releases. No additional
             // population scans during ordinary retained employment.
@@ -80,19 +99,29 @@ inline void reconcile_roles(const World& w,const discovery::State& knowledge,
 // an existing manager; a vacant role may be filled by an unassigned worker.
 inline bool accept_responsibility(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const Shelters& conditions,
-        Responsibilities& roles,unsigned k,const Citizen& worker) noexcept {
-    if(k>=roles.size()||!w.tick||roles[k].manager||
+        Responsibilities& roles,unsigned k,const Citizen& worker
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ,std::uint64_t service_tick=0
+#endif
+        ) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(service_tick&&(w.tick==UINT64_MAX||service_tick!=w.tick+1))return false;
+    const auto tick=service_tick?service_tick:w.tick;
+#else
+    const auto tick=w.tick;
+#endif
+    if(k>=roles.size()||!tick||roles[k].manager||
        roles[k].assignments==std::numeric_limits<std::uint64_t>::max()||
-       conditions[k].last_repair!=w.tick||worker.action!=Action::maintain||
+       conditions[k].last_repair!=tick||worker.action!=Action::maintain||
        live_citizen(w,worker.id)!=&worker||
        construction::location(worker)!=sites.sites[k].tile||
        !manager_eligible(w,knowledge,sites,conditions,k,worker.id))return false;
     for(const auto& role:roles)if(role.manager==worker.id)return false;
     auto& role=roles[k];
     const auto assign=[&]() noexcept {
-        role.manager=worker.id;role.since=w.tick;role.last_near=w.tick;++role.assignments;
+        role.manager=worker.id;role.since=tick;role.last_near=tick;++role.assignments;
 #ifdef PG_LAB_CAREER_EVIDENCE
-        career::position::record({w.tick,worker.id,sites.sites[k].started,
+        career::position::record({tick,worker.id,sites.sites[k].started,
             role.since,role.assignments,role.vacancies,k,
             unsigned(career::registry::Role::shelter_maintainer),career::position::Event::appointed});
 #endif
@@ -102,6 +131,9 @@ inline bool accept_responsibility(const World& w,const discovery::State& knowled
     // mortal shelter appointments now use the shared employment boundary.
     // No extra persisted state or RNG: the same manager record owns the role.
     if(worker.id<3)return assign();
-    return career::registry::admit_shelter_maintainer(worker,w.tick,assign);
+    const auto deployed=career::opportunity({true,qualified_repairer(w,knowledge,worker,k),
+        matches(conditions[k],sites.sites[k])&&conditions[k].remaining!=0,
+        construction::location(worker)==sites.sites[k].tile,false,false});
+    return career::registry::admit_shelter_maintainer(worker,tick,assign,deployed);
 }
 }

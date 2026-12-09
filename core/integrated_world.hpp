@@ -19,6 +19,12 @@
 #include "shelter_condition.hpp"
 #endif
 #include "world_step.hpp"
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+#include "workplace_review.hpp"
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "polity_membership.hpp"
+#endif
 #include "founder_policy.hpp"
 #ifdef PG_GARDEN_SANCTUARY_PROBE
 #include "garden_runtime.hpp"
@@ -84,6 +90,15 @@ inline Rules persistable_laws(std::uint64_t cadence) noexcept {
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     laws.mechanic_bits|=std::uint64_t{1}<<16;
 #endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<17;
+#endif
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<18;
+#endif
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    laws.mechanic_bits|=std::uint64_t{1}<<19;
+#endif
     return laws;
 }
 // Zero is the explicit legacy decoder sentinel. A populated record must
@@ -100,6 +115,9 @@ namespace genesis::integrated {
 // This is the disposable integration candidate, not a save format.
 struct State {
     World world{};
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    injury::runtime::Registry wounds{};
+#endif
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     garden::State garden{};
 #endif
@@ -149,6 +167,9 @@ template<class PopulationValidator>
 inline bool valid_with_population(const State& s,const PopulationValidator& population) {
     // Semantic validation precedes hydrology and all biome-indexed operations.
     if(!terrain_probe::valid(s.terrain)) return false;
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    if(!injury::runtime::valid(s.wounds,s.world))return false;
+#endif
     if(!s.founding.accepted||!s.founding.report.accepted||!s.founding.report.valid_data||
        !s.founding.attempts||s.founding.attempts>world_admission::max_attempts||
        s.founding.report.spawn_a>=s.world.tiles.size()||
@@ -172,7 +193,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     #ifdef PG_PORTABLE_SUPPLIES_PROBE
     if(!portable::valid_ledger(s.world))return false;
     #endif
-    if(!storage::valid(s.reserve)||!cooking::valid(s.cooked)||
+    if(!storage::valid_sites(s.reserve,s.sites)||!cooking::valid(s.cooked)||
        !settlement::valid(s.home)||!irrigation::valid(s.water)) return false;
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
     for(const auto& tool:s.sites.implements)if(!construction::tools::valid(tool))return false;
@@ -183,9 +204,10 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     std::uint64_t expected_hides=0;
     for(unsigned k=0;k<wildlife::species_count;++k)
         if(!hides::add_expected(expected_hides,s.ecology.by_species[k].hunted,hides::yield[k]))return false;
-    for(unsigned k=0;k<livestock::species.size();++k)
-        if(!hides::add_expected(expected_hides,s.animals.groups[k].harvested,
-                                hides::yield[livestock::species[k]]))return false;
+    for(unsigned i=0;i<construction::enclosure_count;++i)
+        for(unsigned k=0;k<livestock::species.size();++k)
+            if(!hides::add_expected(expected_hides,livestock::local_state(s.animals,i).groups[k].harvested,
+                                    hides::yield[livestock::species[k]]))return false;
     if(s.wild.raw_hides.produced!=expected_hides)return false;
 #endif
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
@@ -223,7 +245,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(k.job.owner>=2) return false;
     for(const auto& r:k.first) if(r.founder>2||r.tick>tick||bool(r.tick)!=bool(r.founder)) return false;
 #endif
-    unsigned building=0;
+    [[maybe_unused]] unsigned building=0;
     for(unsigned i=0;i<construction::site_count;++i) {
         const auto& site=s.sites.sites[i];
         if(unsigned(site.stage)>unsigned(construction::Stage::abandoned)||
@@ -245,21 +267,49 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
 #endif
 #endif
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!construction::distinct_projects(s.sites)||s.sites.pending_builder||
+       !livestock::valid_sites(s.world,s.sites,s.animals))return false;
+    if(s.water.last_transfer>tick||s.animals.last_pulse>tick||
+#else
     if(building>1||s.water.last_transfer>tick||s.animals.last_pulse>tick||
+#endif
        s.fish.last_pulse>tick) return false;
     std::uint64_t amended=0;
     for(const auto& crop:s.farms.crops) {
         if(crop.last_work>tick||crop.dry_since>tick||crop.nutrients.last_recovery>tick) return false;
         amended+=crop.nutrients.amended;
     }
-    if(amended!=s.animals.organic.applied*manure::nutrient_value) return false;
+    if(s.animals.organic.applied>UINT64_MAX/manure::nutrient_value||
+       amended!=s.animals.organic.applied*manure::nutrient_value) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!manure::valid_carrier(s.world,s.animals.organic)||
+       !career_support::valid_windows(s.world,s.sites,s.farms,s.reserve)||
+       !food_council::valid_all(s.farms,tick)||!food_barter::valid(s.farms.market,tick)||
+       !food_council::matches_all(s.farms,food_council::jurisdictions(
+           s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)))return false;
+#endif
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    for(unsigned i=1;i<construction::store_count;++i)
+        if(!workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::store_slot(i)],
+            multi_field::store_position(s.farms,i),career::registry::Role::storekeeper))return false;
+    for(unsigned i=1;i<construction::enclosure_count;++i)
+        if(!workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::enclosure_slot(i)],
+            multi_field::herder_position(s.farms,i),career::registry::Role::livestock_handler))return false;
+    if(!multi_field::unique_primary(s.farms)||
+       !farm_responsibility::valid(s.world,s.knowledge,s.sites,s.farms.roles)||
+       !workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::store],
+           s.farms.storekeeper,career::registry::Role::storekeeper)||
+       !workplace_responsibility::valid(s.world,s.knowledge,s.sites.sites[construction::enclosure],
+           s.farms.herder,career::registry::Role::livestock_handler))return false;
+#endif
     std::uint64_t meat=0;
     for(std::size_t i=0;i<s.world.tiles.size();++i) {
         meat+=s.wild.tiles[i].meat;
     }
     return s.initial_wild+s.ecology.births==wildlife::population(s.wild)+
                s.ecology.deaths+livestock::captures(s.animals)&&
-           s.ecology.meat_created+s.animals.meat_produced==
+           s.ecology.meat_created+livestock::meat_produced(s.animals)==
                meat+s.ecology.meals+s.ecology.spoiled;
 }
 // The existing checkpoint and simulation paths retain the strict legacy
@@ -312,7 +362,7 @@ public:
         if(attempted_) return false;
         attempted_=true;
         if(!world_step::compatible_persistable_laws(s.laws,s.cadence)||!valid(s)) return false;
-#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+#if defined(PG_LAB_SPARSE_RESEARCH_EXPERIMENT) || defined(PG_LAB_RECOVERY_RUNTIME_EXPERIMENT)
         try {state_=s;}catch(const std::exception&){return false;}
         observation_=o;
 #else
@@ -414,13 +464,20 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
 #ifdef PG_GARDEN_SANCTUARY_PROBE
              ,ExistingOldAge{},&s.garden.sanctuary
 #endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+             ,&s.wounds
+#endif
              )) {
             sim.ready_=false;
             return false;
         }
         phase_profile::mark(phase_profile::Phase::finalization);
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
-        if(!exceptional::advance(s.world,s.falls,sim.observation_.fall)){
+        if(!exceptional::advance(s.world,s.falls,sim.observation_.fall
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                ,&s.garden.sanctuary
+#endif
+                )){
             sim.ready_=false;return false;
         }
 #endif
@@ -437,6 +494,54 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
         #endif
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     if(!garden::complete_integrated_tick(s.world,s.garden,validate)){
+        sim.ready_=false;return false;
+    }
+#endif
+ #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    for(unsigned i=1;i<construction::store_count;++i)
+        if(!workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,multi_field::store_position(s.farms,i),
+              construction::store_slot(i),career::registry::Role::storekeeper)){
+            sim.ready_=false;return false;
+        }
+    for(unsigned i=1;i<construction::enclosure_count;++i)
+        if(!workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,multi_field::herder_position(s.farms,i),
+              construction::enclosure_slot(i),career::registry::Role::livestock_handler)){
+            sim.ready_=false;return false;
+        }
+    if(!farm_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.roles)||
+       !workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.storekeeper,
+           construction::store,career::registry::Role::storekeeper)||
+       !workplace_responsibility::reconcile(s.world,s.knowledge,s.sites,s.farms.herder,
+           construction::enclosure,career::registry::Role::livestock_handler)||
+       !workplace_review::finish(s.world,s.knowledge,s.sites,s.farms
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ,&s.reserve
+#endif
+            )){
+        sim.ready_=false;return false;
+    }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Succession may have changed a storekeeper during the annual review.
+    if(!career_support::observe(s.world,s.knowledge,s.sites,s.farms,s.reserve)||
+       !career_support::reconcile(s.world,s.knowledge,s.sites,s.farms,s.reserve)||
+       !career_support::review_independent(s.world,s.knowledge,s.sites,s.farms,s.reserve,
+#ifdef PG_BUILDING_UPKEEP_PROBE
+            &s.upkeep.roles,
+#else
+            nullptr,
+#endif
+            &s.garden.sanctuary)){
+        sim.ready_=false;return false;
+    }
+#endif
+#endif
+ #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    if(!injury::runtime::finish(s.wounds,s.world)){sim.ready_=false;return false;}
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!construction::reconcile_builders(s.world,s.sites)||
+       !manure::reconcile_carrier(s.world,s.animals.organic)||
+       !food_council::reconcile(s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)){
         sim.ready_=false;return false;
     }
 #endif

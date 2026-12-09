@@ -25,6 +25,14 @@ inline void capture_research(const integrated::State& state,YearRow& row,
     row.research_active=discovery::active_experiments(knowledge);
     row.research_active_max=active_max;row.research_active_sum=active_sum;
     const auto contributor_year=state.world.tick/discovery::normal_cadence+1;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    discovery::community_lifecycle::Totals all{};
+    if(!discovery::community_lifecycle::aggregate(knowledge,contributor_year,all))
+        throw std::runtime_error("unreconciled cumulative community research");
+    row.annual_attempts=all.attempts;row.annual_failures=all.failures;
+    row.annual_advances=all.advances;row.configured_ppm=all.configured_ppm;
+    row.effective_ppm=all.effective_ppm;row.research_contributors=all.contributors;
+#else
     for(std::uint32_t community=0;community<knowledge.community_count;++community) {
         const auto& community_state=knowledge.communities[community];
         if(community_state.contributors_year==contributor_year)
@@ -39,6 +47,7 @@ inline void capture_research(const integrated::State& state,YearRow& row,
             row.effective_ppm+=tech.effective_ppm;
         }
     }
+#endif
 }
 inline void capture_economy(const integrated::State& state,YearRow& row,std::uint64_t year,
                             std::uint64_t fresh_deposited,std::uint64_t dried_completed,
@@ -47,18 +56,18 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
     row.fresh_deposited=fresh_deposited;row.dried_completed=dried_completed;
     row.fresh_spoiled=fresh_spoiled;row.dried_spoiled=dried_spoiled;
     for(const auto& crop:state.farms.crops)row.crop_units+=crop.food;
-    row.dried_units=state.reserve.dried;row.drying_failed=state.reserve.drying_failed;
+    row.dried_units=storage::total(state.reserve,&storage::LocalState::dried);row.drying_failed=storage::total(state.reserve,&storage::LocalState::drying_failed);
     row.portable_consumed_food=world.supplies.consumed_food;
     row.portable_consumed_water=world.supplies.consumed_water;
     row.portable_spoiled_food=world.supplies.spoiled_food;
     row.meals=state.cooked.meals;row.cooking_wood=state.cooked.wood;
-    row.stored_food=state.reserve.balance;row.food_deposited=state.reserve.deposited;
-    row.food_withdrawn=state.reserve.withdrawn;row.food_spoiled=state.reserve.spoiled;
+    row.stored_food=storage::total(state.reserve,&storage::LocalState::balance);row.food_deposited=storage::total(state.reserve,&storage::LocalState::deposited);
+    row.food_withdrawn=storage::total(state.reserve,&storage::LocalState::withdrawn);row.food_spoiled=storage::total(state.reserve,&storage::LocalState::spoiled);
     row.ecology_food=state.ecology.food;row.ecology_water=state.ecology.water;
     row.ecology_meals=state.ecology.meals;row.ecology_hunted=state.ecology.hunted;
     row.ecology_predation=state.ecology.predation;
     row.fish_births=state.fish.births;row.fish_deaths=state.fish.deaths;
-    row.fish_caught=state.fish.caught;row.livestock_meat=state.animals.meat_produced;
+    row.fish_caught=state.fish.caught;row.livestock_meat=livestock::meat_produced(state.animals);
     row.crop_harvests=multi_field::harvests(state.farms);
     for(const auto& crop:state.farms.crops) {
         row.crop_drought_losses+=crop.drought_losses;
@@ -90,6 +99,12 @@ inline void capture_economy(const integrated::State& state,YearRow& row,std::uin
             m.effect==E::neutral?"neutral":row.world_event_evaluated?"mapped_rate":"scheduled_rate";
         row.world_event_category=spectrum_band_name(proposal.band);
         row.world_event_enabled=m.effect!=E::reserved;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(spectrum_impact::admitted(proposal)){
+            row.world_event_enabled=true;
+            row.world_event_outcome=row.world_event_evaluated?"mapped_stock":"scheduled_stock";
+        }
+#endif
 #else
         const auto& selected=annual_world::selected(event.roll);
         const auto& effective=annual_world::effective(event.roll);

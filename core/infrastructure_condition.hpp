@@ -71,11 +71,21 @@ inline bool qualified_repairer(const World& w,const discovery::State& knowledge,
 // Same-tile worker, learned blueprint, genuine materials and no duplicate
 // repair of this building on the same tick. No automatic reconstruction.
 inline bool repair(World& w,const discovery::State& knowledge,const construction::State& sites,
-                   unsigned slot,Citizen& worker,Condition& c) noexcept {
+                   unsigned slot,Citizen& worker,Condition& c
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                   ,std::uint64_t service_tick=0
+#endif
+                   ) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(service_tick&&(w.tick==UINT64_MAX||service_tick!=w.tick+1))return false;
+    const auto tick=service_tick?service_tick:w.tick;
+#else
+    const auto tick=w.tick;
+#endif
     if(!qualified_repairer(w,knowledge,worker,slot))return false;
     const auto& site=sites.sites[slot];
     if(!matches(c,site)||!c.remaining||c.remaining==maximum_condition||
-       w.tick<=c.last_repair||w.tick<c.last_wear||w.tick-c.last_wear>=wear_interval||
+       tick<=c.last_repair||tick<c.last_wear||tick-c.last_wear>=wear_interval||
        worker.x>=width||worker.y>=height||construction::location(worker)!=site.tile||
        !discovery::available(worker))return false;
     auto& stock=w.tiles[site.tile];
@@ -84,7 +94,7 @@ inline bool repair(World& w,const discovery::State& knowledge,const construction
     if(c.restored>std::numeric_limits<std::uint64_t>::max()-amount||
        c.wood==std::numeric_limits<std::uint64_t>::max())return false;
     --stock.wood;--stock.stone;++c.wood;++c.stone;
-    c.remaining+=amount;c.restored+=amount;c.last_repair=w.tick;
+    c.remaining+=amount;c.restored+=amount;c.last_repair=tick;
     return true;
 }
 }

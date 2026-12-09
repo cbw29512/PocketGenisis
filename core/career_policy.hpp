@@ -29,6 +29,17 @@ inline constexpr Rank rank(std::uint64_t earned_milli_fte_years) noexcept {
            earned_milli_fte_years>=10000?Rank::experienced:
            earned_milli_fte_years>=5000?Rank::qualified:Rank::apprentice;
 }
+// Conservative observed-work lower bound. One full simulation year of
+// credited action ticks is one equivalent year here; no assumed shift,
+// employment tenure, leisure time or unobserved labor is credited.
+// All existing rank thresholds are whole equivalent years, so division
+// before comparison is exact at each threshold and cannot overflow.
+inline constexpr unsigned paid_rank_version=1;
+constexpr Rank paid_rank(std::uint64_t paid_ticks,std::uint64_t year_ticks) noexcept {
+    if(!year_ticks)return Rank::apprentice;
+    const auto years=paid_ticks/year_ticks;
+    return rank(std::min<std::uint64_t>(years,20)*1000);
+}
 // A neutral qualified worker is 100%. This is a rate of labor, not
 // permission to generate extra output without consuming material.
 inline bool productivity_bps(Rank r,unsigned effective_score,unsigned& out) noexcept {

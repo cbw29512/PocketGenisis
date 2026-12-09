@@ -1,6 +1,9 @@
 #pragma once
 #include "food_store_state.hpp"
 #include "career_role_registry.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "land_movement.hpp"
+#endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "food_work_evidence.hpp"
 #include "technology_effects.hpp"
@@ -16,30 +19,40 @@ namespace genesis::storage {
 #if defined(PG_STORE_USE_PROBE) && !defined(PG_FOOD_BATCH_PROBE)
 #error "Store utilization requires age-aware edible stock"
 #endif
-inline bool can_deposit(const World& w,const construction::State& sites,const State& s,const Citizen& c) noexcept {
+// A transaction always operates on one explicitly selected physical store
+// and its own ledger. The singleton adapters preserve the old call sites.
+inline bool can_deposit_at(const World& w,const construction::Site& site,const LocalState& s,const Citizen& c) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.deposited==UINT64_MAX)return false;
+#endif
     return
 #ifdef PG_RESERVE_GOAL_PROBE
         s.refilling&&s.balance+pending(s)<s.target&&
 #endif
 #ifdef PG_D1000_RESEARCH_PROBE
-        founder_policy::may_work(c,w.tick)&&discovery::available(c)&&nearby(sites,c)&&s.balance+pending(s)<capacity&&
+        founder_policy::may_work(c,w.tick)&&discovery::available(c)&&reachable_at(w,site,c)&&s.balance+pending(s)<capacity&&
 #else
-        c.id>=1&&c.id<=2&&discovery::available(c)&&nearby(sites,c)&&s.balance+pending(s)<capacity&&
+        c.id>=1&&c.id<=2&&discovery::available(c)&&reachable_at(w,site,c)&&s.balance+pending(s)<capacity&&
 #endif
         w.tiles[construction::location(c)].food>local_surplus;
 }
-inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& c,
+inline bool can_deposit(const World& w,const construction::State& sites,const State& s,const Citizen& c) noexcept {
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(can_deposit_at(w,sites.sites[construction::store_slot(i)],local_state(s,i),c))return true;
+    return false;
+}
+inline bool deposit_at(World& w,const construction::Site& site,
+                    [[maybe_unused]] const construction::Site& fire,LocalState& s,Citizen& c,
                     const discovery::State* knowledge=nullptr) noexcept {
 #ifdef PG_FOOD_BATCH_PROBE
-    advance_batches(w.tick,s);
+    advance_local_batches(w.tick,s);
     if(!batches::room_in_time(w.tick,batches::fresh_life))return false;
 #endif
-    if(!can_deposit(w,sites,s,c)) return false;
+    if(!can_deposit_at(w,site,s,c)) return false;
 #ifdef PG_D1000_RESEARCH_PROBE
     if(!knowledge||!discovery::actor_knows(*knowledge,c,discovery::food_storage)) return false;
 #endif
 #ifdef PG_FOOD_DRYING_PROBE
-    const auto& fire=sites.sites[construction::campfire];
     const bool dry=knowledge&&!pending(s)&&
 #ifdef PG_D1000_RESEARCH_PROBE
         discovery::actor_knows(*knowledge,c,discovery::heat_drying)&&
@@ -47,15 +60,21 @@ inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& 
         (knowledge->known[c.id-1]&discovery::tech_bit(discovery::heat_drying))&&
 #endif
         fire.stage==construction::Stage::complete&&fire.tile<w.tiles.size()&&
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        farm_distribution::accessible(w,fire.tile)&&
+#endif
         std::abs(int(c.x)-int(fire.tile%width))+std::abs(int(c.y)-int(fire.tile/width))<=1&&
         w.tiles[fire.tile].wood&&batches::room_in_time(w.tick,batches::drying_time+batches::dried_life);
 #else
     constexpr bool dry=false;
 #endif
     const auto apply=[&]() noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(dry&&s.drying_fuel==UINT64_MAX)return false;
+#endif
 #ifdef PG_LAB_CAREER_EVIDENCE
         const auto source=construction::location(c);
-        const auto workplace=dry?sites.sites[construction::campfire].tile:sites.sites[construction::store].tile;
+        const auto workplace=dry?fire.tile:site.tile;
         const auto stocks=[&]() noexcept -> food_work::Stocks {
             return {w.tiles[source].food,s.balance,pending(s),dry?w.tiles[workplace].wood:0u,0};
         };
@@ -97,7 +116,8 @@ inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& 
 #endif
         food_work::record({w.tick,c.id,0,community,level,source,workplace,
             c.id>=3?unsigned(dry?career::registry::Role::food_preserver:career::registry::Role::storekeeper):0u,
-            dry?food_work::Task::start_drying:food_work::Task::deposit,before,stocks()});
+            dry?food_work::Task::start_drying:food_work::Task::deposit,before,stocks(),
+            dry?fire.started:site.started,site.started,site.tile});
 #endif
         return true;
     };
@@ -109,17 +129,28 @@ inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& 
 #endif
     return apply();
 }
-struct ReserveFood {
-    const construction::State& sites;
-    State& reserve;
-    bool operator()(World& w,Citizen& recipient,const Citizen& provider) const noexcept {
+inline bool deposit(World& w,const construction::State& sites,State& s,Citizen& c,
+                    const discovery::State* knowledge=nullptr) noexcept {
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(deposit_at(w,sites.sites[construction::store_slot(i)],sites.sites[construction::campfire],
+                      local_state(s,i),c,knowledge))return true;
+    return false;
+}
+inline bool withdraw_at(World& w,const construction::Site& site,LocalState& reserve,
+                        Citizen& recipient,const Citizen& provider) noexcept {
 #ifdef PG_FOOD_BATCH_PROBE
-        advance_batches(w.tick,reserve);
+        advance_local_batches(w.tick,reserve);
 #endif
         // Shared fallback: caller has already attempted natural food at provider's tile.
         // Caregiver must be local to store and recipient; no remote transfers.
         if(!reserve.balance||recipient.hunger<12||recipient.action!=Action::idle||
-           !nearby(sites,provider)||distance_between(recipient,provider)>1
+           !reachable_at(w,site,provider)||distance_between(recipient,provider)>1
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           ||recipient.x>=width||recipient.y>=height||
+           !farm_distribution::accessible(w,construction::location(recipient))||
+           w.tick==UINT64_MAX||reserve.withdrawn==UINT64_MAX||
+           (recipient.id!=provider.id&&reserve.assisted==UINT64_MAX)
+#endif
 #ifdef PG_STORE_USE_PROBE
            ) return false;
 #elif defined(PG_RESERVE_GOAL_PROBE)
@@ -134,7 +165,20 @@ struct ReserveFood {
 #endif
         --reserve.balance;++reserve.withdrawn;
         if(recipient.id!=provider.id) ++reserve.assisted;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        food_work::record(food_work::Withdrawal{w.tick+1,site.started,recipient.id,provider.id,
+            reserve.withdrawn,site.tile,construction::location(provider),construction::location(recipient),
+            reserve.balance+1,reserve.balance});
+#endif
         satisfy_need(recipient,false);return true;
+}
+struct ReserveFood {
+    const construction::State& sites;
+    State& reserve;
+    bool operator()(World& w,Citizen& recipient,const Citizen& provider) const noexcept {
+        for(unsigned i=0;i<construction::store_count;++i)
+            if(withdraw_at(w,sites.sites[construction::store_slot(i)],local_state(reserve,i),recipient,provider))return true;
+        return false;
     }
     void after_food(World&,Citizen&,const Citizen&) const noexcept {}
     bool operator()(World& w,Citizen& c) const noexcept {
@@ -142,10 +186,16 @@ struct ReserveFood {
     }
 };
 #ifdef PG_STORE_USE_PROBE
-inline bool allow_portable_food(const World& w,const Citizen& c,const ReserveFood& policy) noexcept {
-    const auto& s=policy.reserve;
+inline bool allow_portable_food_at(const World& w,const Citizen& c,
+                      const construction::Site& site,const LocalState& s) noexcept {
     // Read-only check: expired or unfinished stock is not a meal.
-    return !nearby(policy.sites,c)||!s.lots.count||s.lots.expiry[s.lots.count-1]<=w.tick;
+    return !reachable_at(w,site,c)||!s.lots.count||s.lots.expiry[s.lots.count-1]<=w.tick;
+}
+inline bool allow_portable_food(const World& w,const Citizen& c,const ReserveFood& policy) noexcept {
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(!allow_portable_food_at(w,c,policy.sites.sites[construction::store_slot(i)],
+                                   local_state(policy.reserve,i)))return false;
+    return true;
 }
 #endif
 struct ReserveWork {

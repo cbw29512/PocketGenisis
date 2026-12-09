@@ -1,9 +1,17 @@
 #pragma once
+#include <string_view>
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "lab_polity_history.hpp"
+#endif
 #include "../core/integrated_world.hpp"
 #include "lab_regional_statistics.hpp"
 #include "lab_ecology_evidence.hpp"
 #include "lab_hall.hpp"
 #include "lab_building_evidence.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "lab_food_stock_evidence.hpp"
+#include "lab_enclosure_stock_evidence.hpp"
+#endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "lab_career_position_evidence.hpp"
 #include "lab_livestock_work_evidence.hpp"
@@ -27,6 +35,9 @@
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
 #include "lab_work_accident_evidence.hpp"
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+#include "lab_recovery_evidence.hpp"
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
 #include "lab_conflict_evidence.hpp"
@@ -88,6 +99,20 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 
 class Evidence {
     std::ofstream people_,events_,land_,services_,hall_;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::ofstream council_events_,food_stocks_,enclosure_stocks_;
+    std::array<food_council::State,construction::store_count> previous_councils_{};
+    PolityHistory polity_history_;
+    void council_event(const integrated::State& s,const char* kind,unsigned slot){
+        const auto& c=food_council::at(s.farms,slot);
+        council_events_<<s.world.tick<<','<<kind<<','<<c.chair<<','<<c.since<<','
+            <<c.formed<<','<<c.ended<<','<<c.coordinated<<','<<c.last_tick<<','
+            <<c.last_actor<<','<<c.last_chair<<','<<c.last_field<<','<<c.last_task<<','
+            <<(c.last_tick?construction::field_slot(c.last_field):0)<<','
+            <<c.store<<','<<c.fields<<','<<c.last_store<<','<<slot<<'\n';
+        previous_councils_[slot]=c;
+    }
+#endif
     BuildingEvidence building_evidence_;
 #ifdef PG_LAB_CAREER_EVIDENCE
     CareerPositionEvidence career_positions_;
@@ -116,6 +141,9 @@ class Evidence {
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     WorkAccidentEvidence work_accidents_;
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    RecoveryEvidence recovery_;
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     ConflictEvidence conflicts_;
@@ -208,6 +236,12 @@ class Evidence {
 #endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         out<<','<<unsigned(c.carried.food)<<','<<unsigned(c.carried.water)<<','<<c.carried.food_until;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        out<<','<<c.carried.water_source_plus_one<<','<<c.carried.water_source_burden
+            <<','<<c.pending_water.tick<<','<<c.pending_water.burden
+            <<','<<c.pending_water.tile_plus_one<<','<<c.pending_water.water_before
+            <<','<<unsigned(c.pending_water.prevention_faces);
+#endif
 #endif
         #ifdef PG_SKILLS_PROBE
         const auto xp=skills::experience(c.skills,skills::Id::gathering);
@@ -218,6 +252,13 @@ class Evidence {
         out<<','<<c.genesis_generation_id<<','<<unsigned(c.initial_age_years);
 #endif
         pixel_audit::values(out,c);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Only sample rows describe current membership. Birth/death events
+        // precede final same-tick jurisdiction reconciliation.
+        const auto affiliation=std::string_view(kind)=="sample"?
+            polity::membership(s.world,s.sites,s.farms,s.residences,c):polity::Membership{};
+        out<<','<<affiliation.polity<<','<<affiliation.anchor<<','<<unsigned(affiliation.source);
+#endif
         out<<'\n';
     }
 public:
@@ -242,6 +283,9 @@ public:
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
         ,work_accidents_(prefix)
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        ,recovery_(prefix)
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
         ,conflicts_(prefix),conflict_pulses_(prefix),conflict_runtime_(&conflicts_,
@@ -275,6 +319,19 @@ public:
         world_events_<<"year,tick,event,roll,faces,natural_food_growth_percent,headline,selected_candidate,enabled,water_recharge_percent,wood_growth_percent,meteor_severity,fish_birth_request_percent,wildlife_birth_request_percent,duration_years,expires_tick,disease_exposure_percent,winter_forage_percent,summer_evaporation_percent,livestock_birth_request_percent\n";
 #endif
 #endif
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        food_stocks_.open(prefix+".food-stocks.csv");
+        food_stocks_.exceptions(std::ios::badbit|std::ios::failbit);
+        food_stock_header(food_stocks_);
+        enclosure_stocks_.open(prefix+".enclosure-stocks.csv");
+        enclosure_stocks_.exceptions(std::ios::badbit|std::ios::failbit);
+        enclosure_stock_header(enclosure_stocks_);
+        polity_history_.open(prefix);
+        council_events_.open(prefix+".food-council.csv");
+        council_events_.exceptions(std::ios::badbit|std::ios::failbit);
+        council_events_<<"tick,event,chair_id,since,formed,ended,coordinated,last_work_tick,last_worker_id,last_work_chair_id,field_index,task_id,site_slot,store_id,field_mask,last_work_store_id,council_slot\n";
+        // The constructor's existing snapshot writes the initial boundary.
 #endif
         if(bool(lifetime_names)!=bool(lifetime_completed))
             throw std::runtime_error("incomplete lifetime evidence owner");
@@ -323,6 +380,9 @@ public:
 #endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         people_<<",carried_food,carried_water,carried_food_expiry";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        people_<<",carried_water_source_plus_one,carried_water_source_burden,pending_water_tick,pending_water_burden,pending_water_tile_plus_one,pending_water_before,pending_water_prevention";
+#endif
 #endif
 #ifdef PG_SKILLS_PROBE
         people_<<",gathering_xp,gathering_level";
@@ -336,6 +396,9 @@ public:
         genesis_seen_=s.world.tick?s.garden.genesis_count:0;
 #endif
         pixel_audit::header(people_);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        people_<<",polity_id,polity_anchor_id,polity_source";
+#endif
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
         hall_<<hall::header;
@@ -354,6 +417,13 @@ public:
 #endif
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
         services_<<",seed_delivered";
+#endif
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        services_<<",manure_feed,manure_produced,manure_stored,manure_carried,manure_lost,pollution_recovered,pollution_burden,polluted_tiles,barter_exchanges,barter_units,barter_last_tick,trade_exchanges,trade_units,trade_last_tick,trade_last_source,trade_last_destination,trade_last_source_chair,trade_last_destination_chair,trade_last_source_slot,trade_last_destination_slot,trade_last_field_index";
+        for(unsigned i=0;i<food_barter::pair_count;++i)
+            services_<<",trade_pair_"<<i<<"_first,trade_pair_"<<i<<"_second,trade_pair_"<<i
+                <<"_exchanges,trade_pair_"<<i<<"_units,trade_pair_"<<i<<"_last_tick"
+                <<",trade_pair_"<<i<<"_first_chair,trade_pair_"<<i<<"_second_chair";
 #endif
         services_<<'\n';
         land_<<"x,y,elevation,moisture,biome,food,water,wood,stone,mineral,ore_units,founder_spawn\n";
@@ -389,6 +459,9 @@ public:
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
         work_accidents_.drain();
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        recovery_.drain();
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
         conflicts_.drain();
@@ -461,12 +534,29 @@ public:
         if(e.kind!=discovery::EventKind::none)
             events_<<w.tick<<','<<unsigned(e.kind)<<','<<unsigned(e.tech)<<','<<e.founder<<','<<names_.display(e.founder)<<','<<discovery::rules.at(e.tech).name<<'\n';
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        for(unsigned i=0;i<construction::store_count;++i){
+            const auto& council=food_council::at(s.farms,i);
+            const auto& previous=previous_councils_[i];
+            if(council.formed!=previous.formed||council.ended!=previous.ended||
+               council.coordinated!=previous.coordinated||
+               council.store!=previous.store||council.fields!=previous.fields)council_event(s,"change",i);
+        }
+        polity_history_.observe(s,false);
+#endif
         building_evidence_.step(sim);
 #ifdef PG_LAB_CAREER_EVIDENCE
         career_positions_.drain();livestock_work_.drain();food_work_.drain();
 #endif
     }
     void snapshot(const integrated::State& s){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        for(unsigned i=0;i<construction::store_count;++i)council_event(s,"boundary",i);
+        council_events_.flush();
+        polity_history_.observe(s,true);
+        food_stock_snapshot(food_stocks_,s);food_stocks_.flush();
+        enclosure_stock_snapshot(enclosure_stocks_,s);enclosure_stocks_.flush();
+#endif
         hall::snapshot(hall_,s.world,s.knowledge,names_,
                        lifetime_completed_?*lifetime_completed_:hall::Record{});hall_.flush();
         building_evidence_.snapshot(s);
@@ -485,11 +575,11 @@ public:
         services_<<s.world.tick<<','<<construction::completed(s.sites)<<','
                  <<construction::completed_huts(s.sites)<<','<<multi_field::completed(s.sites)<<','
                  <<s.cooked.meals<<','<<s.cooked.wood<<','<<s.cooked.relief<<','
-                 <<s.sheltered.extra_recovery<<','<<s.reserve.balance<<','<<s.reserve.deposited
-                 <<','<<s.reserve.withdrawn<<','<<s.reserve.spoiled<<','<<s.reserve.assisted
+                 <<s.sheltered.extra_recovery<<','<<storage::total(s.reserve,&storage::LocalState::balance)<<','<<storage::total(s.reserve,&storage::LocalState::deposited)
+                 <<','<<storage::total(s.reserve,&storage::LocalState::withdrawn)<<','<<storage::total(s.reserve,&storage::LocalState::spoiled)<<','<<storage::total(s.reserve,&storage::LocalState::assisted)
                  <<','<<multi_field::harvests(s.farms)<<','<<crop_food<<','<<crop_water<<','<<crop_distributed
-                 <<','<<s.water.water<<','<<livestock::population(s.animals)<<','<<s.animals.meat_produced
-                 <<','<<s.animals.fodder.balance<<','<<s.animals.organic.applied;
+                 <<','<<s.water.water<<','<<livestock::population(s.animals)<<','<<livestock::meat_produced(s.animals)
+                 <<','<<livestock::fodder_balance(s.animals)<<','<<s.animals.organic.applied;
 #ifdef PG_MORTAL_FARMING_PROBE
         std::uint64_t mortal_tasks=0,lessons=0;
         for(const auto& crop:s.farms.crops){mortal_tasks+=crop.mortal_tasks;lessons+=crop.observed_lessons;}
@@ -502,15 +592,42 @@ public:
                  <<','<<p.spoiled_food<<','<<h.dead_food<<','<<h.dead_water;
 #endif
 #ifdef PG_RESERVE_GOAL_PROBE
-        services_<<','<<s.reserve.target<<','<<s.reserve.refilling;
+        services_<<','<<storage::total(s.reserve,&storage::LocalState::target)<<','<<([&](){
+             for(unsigned i=0;i<construction::store_count;++i){
+                 if(storage::local_state(s.reserve,i).refilling)return true;
+             }
+             return false;
+         }());
 #endif
 #ifdef PG_FOOD_DRYING_PROBE
-        services_<<','<<storage::pending(s.reserve)<<','<<s.reserve.dried<<','<<s.reserve.drying_fuel<<','<<s.reserve.drying_failed;
+        services_<<','<<storage::total_pending(s.reserve)<<','<<storage::total(s.reserve,&storage::LocalState::dried)<<','<<storage::total(s.reserve,&storage::LocalState::drying_fuel)<<','<<storage::total(s.reserve,&storage::LocalState::drying_failed);
 #endif
 #ifdef PG_FARM_SEED_SUPPLY_PROBE
         std::uint64_t seed_delivered=0;
         for(const auto& crop:s.farms.crops)seed_delivered+=crop.seed_delivered;
         services_<<','<<seed_delivered;
+#endif
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto& organic=s.animals.organic;
+        services_<<','<<organic.feed<<','<<organic.produced<<','<<manure::stored(organic)
+                 <<','<<manure::cargo::total(organic.cargoes)
+                 <<','<<organic.lost;
+        if(!pollution::valid(organic.pollution,organic.lost))
+            throw std::runtime_error("invalid organic pollution stock");
+        std::size_t polluted=0;
+        for(auto n:organic.pollution.burden)polluted+=n!=0;
+        services_<<','<<organic.pollution.recovered
+                 <<','<<organic.lost-organic.pollution.recovered<<','<<polluted;
+        const auto& market=s.farms.market;
+        services_<<','<<market.exchanges<<','<<market.units<<','<<market.last_tick
+            <<','<<market.negotiated<<','<<market.negotiated_units<<','<<market.last_negotiated
+            <<','<<market.last_authority.source<<','<<market.last_authority.destination
+            <<','<<market.last_authority.source_chair<<','<<market.last_authority.destination_chair
+            <<','<<market.last_authority.source_slot<<','<<market.last_authority.destination_slot
+            <<','<<market.last_authority.field_slot;
+        for(const auto& pair:market.relations)
+            services_<<','<<pair.first<<','<<pair.second<<','<<pair.exchanges<<','<<pair.units<<','<<pair.last_tick
+                <<','<<pair.first_chair<<','<<pair.second_chair;
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();
@@ -528,6 +645,9 @@ public:
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
         work_accidents_.flush();
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        recovery_.flush();
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
         conflicts_.flush();

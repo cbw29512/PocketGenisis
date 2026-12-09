@@ -7,6 +7,9 @@
 #include "lab_research_state_component.hpp"
 #include "lab_garden_component.hpp"
 #include "annual_event_component.hpp"
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+#include "injury_registry_component.hpp"
+#endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
 #include "../core/personality_development.hpp"
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
@@ -29,8 +32,19 @@ inline constexpr std::uint16_t rules=2;
 #else
 inline constexpr std::uint16_t rules=1;
 #endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+inline constexpr std::uint8_t component_count=8;
+#else
 inline constexpr std::uint8_t component_count=7;
-inline constexpr std::size_t limit=16*1024*1024;
+#endif
+// Retain the legacy envelope budget and add only the derived recovery
+// component allowance for the disposable recovery-enabled host profile.
+inline constexpr std::size_t base_limit=16*1024*1024;
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+inline constexpr std::size_t limit=base_limit+injury_registry::max_bytes+sizeof(std::uint32_t);
+#else
+inline constexpr std::size_t limit=base_limit;
+#endif
 struct Context {std::uint64_t seed{},tick{},cadence{};};
 struct Snapshot {
     Context context{};
@@ -42,6 +56,30 @@ inline constexpr std::uint64_t mix(std::uint64_t h,std::uint64_t v) noexcept {
 inline constexpr std::uint64_t profile_identity() noexcept {
     std::uint64_t h=UINT64_C(14695981039346656037);
     h=mix(h,world_step::persistable_rules_id);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    h=mix(h,manure::cargo_lifecycle_version);
+    h=mix(h,manure::paid::version);
+    h=mix(h,pollution_exposure::version);
+    // Scheduling policy affects deterministic continuation even when the
+    // saved wire layout is unchanged. Bind it to standalone checkpoints,
+    // not only the run-directory metadata.
+    h=mix(h,hides::runtime::version);h=mix(h,material_handoff::version);
+    h=mix(h,cordage::version);
+    h=mix(h,clothing::version);h=mix(h,clothing::cold_relief);h=mix(h,ticks_per_year);
+    h=mix(h,career::work_time::version);h=mix(h,workplace_review::version);
+    for(auto role:career::work_time::roles)h=mix(h,role);
+    h=mix(h,military::inclination_version);
+    h=mix(h,military::service::version);
+    h=mix(h,military::service::grade_count);
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    h=mix(h,injury_registry::magic);h=mix(h,injury_registry::version);
+    h=mix(h,injury_component::version);h=mix(h,injury::runtime::version);
+    h=mix(h,injury::recovery_domain);h=mix(h,injury::runtime::rule);
+    for(const auto& row:injury::runtime::natural_row){h=mix(h,row.duration_ticks);h=mix(h,row.winning_faces);}
+    for(const auto& row:injury::runtime::first_aid_row){h=mix(h,row.duration_ticks);h=mix(h,row.winning_faces);}
+    h=mix(h,injury::runtime::first_aid_rule);h=mix(h,injury::runtime::treatment_wood);
+#endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     for(const auto value:local_conflict::runtime::identity_parameters)h=mix(h,value);
     h=mix(h,local_conflict::observation::version);
@@ -49,6 +87,9 @@ inline constexpr std::uint64_t profile_identity() noexcept {
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     h=mix(h,work_accident::domain);h=mix(h,work_accident::version);
     h=mix(h,work_accident::faces);h=mix(h,work_accident::winning_faces);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    h=mix(h,multi_field::scheduling_version);h=mix(h,project_labor::version);
+#endif
 #ifdef PG_LAB_COMBINED_HAZARD_EXPERIMENT
     h=mix(h,work_accident::event_namespace);
 #endif
@@ -68,6 +109,11 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,disease_introduction::winning_faces);
     h=mix(h,disease_introduction::interval);
     h=mix(h,disease_introduction::faces);
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    h=mix(h,water_treatment::version);h=mix(h,water_treatment::environmental_strain);
+    h=mix(h,water_treatment::fuel_cost);
+    for(unsigned level=0;level<=5;++level)h=mix(h,probability::ordinary_level(level).benefit);
+#endif
 #endif
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT
     h=mix(h,annual_policy::version);
@@ -132,6 +178,18 @@ inline void append(Writer& out,const Bytes& part) {
         throw std::runtime_error("full checkpoint component exceeds wire length");
     out.field(static_cast<std::uint32_t>(part.size()));
 }
+// Both envelope encoders must reject impossible sizes before concatenating
+// component buffers. Include the already-written header and outer CRC.
+inline std::size_t checked_envelope_size(std::size_t header,std::size_t payload) {
+    if(header>limit-4||payload>limit-header-4)
+        throw std::runtime_error("full checkpoint exceeds size limit");
+    return header+payload+4;
+}
+inline std::size_t add_payload(std::size_t total,std::size_t part) {
+    if(total>limit||part>limit-total)
+        throw std::runtime_error("full checkpoint payload too large");
+    return total+part;
+}
 inline Bytes take(Reader& in,std::uint32_t length) {
     if(in.pos>in.limit||length>in.limit-in.pos)
         throw std::runtime_error("truncated full checkpoint component");
@@ -145,13 +203,20 @@ inline Bytes encode(const integrated::State& s) {
     const auto seed=s.world.seed,tick=s.world.tick,cadence=s.cadence;
     const auto world=lab_biology::encode(s.world);
     const auto economy=lab_economy::encode(s);
-    const auto ecology=lab_ecology::encode(s,{seed,tick,livestock::captures(s.animals),s.animals.meat_produced});
+    const auto ecology=lab_ecology::encode(s,{seed,tick,livestock::captures(s.animals),livestock::meat_produced(s.animals)});
     const auto infrastructure=lab_infrastructure::encode(s);
     const auto research=lab_research_state::encode(s);
     const auto events=annual_event_component::encode(s.falls,seed,tick);
     const auto garden=lab_garden::encode(s.world,s.garden);
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    const auto wounds=injury_registry::encode(s.wounds,s.world);
+#endif
     const std::array<const Bytes*,component_count> parts={
-        &world,&economy,&ecology,&infrastructure,&research,&events,&garden};
+        &world,&economy,&ecology,&infrastructure,&research,&events,&garden
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        ,&wounds
+#endif
+    };
     Writer out;
     out.bytes.reserve(512*1024);
     out.field(magic);out.field(version);out.field(rules);
@@ -161,12 +226,10 @@ inline Bytes encode(const integrated::State& s) {
     out.field(seed);out.field(tick);out.field(cadence);out.field(profile_identity());
     std::size_t payload_size=0;
     for(const auto* part:parts) {
-        if(part->size()>limit-payload_size)throw std::runtime_error("full checkpoint payload too large");
-        payload_size+=part->size();
+        payload_size=add_payload(payload_size,part->size());
         append(out,*part);
     }
-    if(out.bytes.size()>limit-4||payload_size>limit-out.bytes.size()-4)
-        throw std::runtime_error("full checkpoint exceeds size limit");
+    out.bytes.reserve(checked_envelope_size(out.bytes.size(),payload_size));
     for(const auto* part:parts)out.bytes.insert(out.bytes.end(),part->begin(),part->end());
     out.field(crc32(out.bytes,out.bytes.size()));
     if(out.bytes.size()>limit)throw std::runtime_error("full checkpoint exceeds size limit");
@@ -204,7 +267,7 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes) {
     auto research=lab_research_state::decode(parts[4],*world,context.cadence);
     auto garden=lab_garden::decode(parts[6],*world);
     const lab_ecology::Context ecology_context{
-        context.seed,context.tick,livestock::captures(economy->animals),economy->animals.meat_produced};
+        context.seed,context.tick,livestock::captures(economy->animals),livestock::meat_produced(economy->animals)};
     auto ecology=lab_ecology::decode(parts[2],ecology_context);
     auto infrastructure=lab_infrastructure::decode(parts[3],*world,research->knowledge);
     auto state=std::make_unique<integrated::State>();
@@ -215,6 +278,9 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes) {
     lab_infrastructure::install(*state,*infrastructure);
     lab_garden::install(*state,*garden);
     annual_event_component::decode(parts[5],context.seed,context.tick,state->falls);
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    state->wounds=injury_registry::decode(parts[7],state->world);
+#endif
     auto result=std::make_unique<Snapshot>();
     result->context=context;result->state=std::move(state);
     if(!valid(*result))throw std::runtime_error("full checkpoint failed integrated validation");

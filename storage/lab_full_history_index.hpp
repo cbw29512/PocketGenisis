@@ -7,11 +7,7 @@
 
 namespace genesis::storage::lab_full_history {
 class DiskIndex {
-    struct PrefixState {
-        std::uint64_t count{},fingerprint{};
-        std::array<std::uint64_t,death_cause_count> causes{};
-    };
-    std::unique_ptr<Fd> fd_;
+    std::unique_ptr<Fd> fd_,prefix_fd_;
     std::string directory_;
     std::uint64_t seed_{},count_{},next_id_{},profile_identity_{};
     std::uint64_t fingerprint_{UINT64_C(14695981039346656037)};
@@ -19,9 +15,6 @@ class DiskIndex {
     mutable DeathRecord lookup_{};
     std::array<std::uint64_t,death_cause_count> causes_{};
     std::uint64_t dead_food_{},dead_water_{};
-    std::vector<PrefixState> prefixes_;
-    // Compact in-memory ID directory; complete Citizen records remain on disk.
-    std::vector<std::uint64_t> ids_;
     DiskIndex()=default;
 
     void hash_record(const DeathRecord& death) {
@@ -34,7 +27,7 @@ class DiskIndex {
         }
     }
     void save_prefix_state() {
-        prefixes_.push_back({count_,fingerprint_,causes_});
+        write_prefix(prefix_fd_->value,count_,fingerprint_,causes_);
     }
 public:
     DiskIndex(const DiskIndex&)=delete;
@@ -50,10 +43,7 @@ public:
             throw std::runtime_error("invalid full-lab history prefix bounds");
         require_scratch_space(directory,next_id);
         DiskIndex index;
-        if(prefix>std::numeric_limits<std::size_t>::max())
-            throw std::runtime_error("full-lab history ID directory exceeds host address space");
         index.directory_=directory;index.seed_=seed;index.next_id_=next_id;index.profile_identity_=profile_identity;
-        index.ids_.reserve(static_cast<std::size_t>(prefix));
         std::string temporary=directory+"/.lab-history-index-XXXXXX";
         index.fd_=std::make_unique<Fd>(-1);
         index.fd_->value=::mkstemp(temporary.data());
@@ -61,6 +51,11 @@ public:
         if(::unlink(temporary.c_str())!=0)throw io_error("unlink full-lab history scratch index");
         if(::ftruncate(index.fd_->value,static_cast<off_t>(scratch_bytes(next_id)))!=0)
             throw io_error("size full-lab history scratch index");
+        std::string prefix_path=directory+"/.lab-history-prefix-XXXXXX";
+        index.prefix_fd_=std::make_unique<Fd>(-1);
+        index.prefix_fd_->value=::mkstemp(prefix_path.data());
+        if(index.prefix_fd_->value<0)throw io_error("create full-lab prefix scratch index");
+        if(::unlink(prefix_path.c_str())!=0)throw io_error("unlink full-lab prefix scratch index");
         index.save_prefix_state();
         while(index.count_<prefix) {
             auto segment=load_segment(directory,seed,index.count_,profile_identity);
@@ -86,7 +81,7 @@ public:
 
     void append(const Segment& segment) {
         if(segment.seed!=seed_||segment.profile_identity!=profile_identity_||
-           segment.first!=count_||!valid_segment(segment)||ids_.size()!=count_)
+           segment.first!=count_||!valid_segment(segment))
             throw std::runtime_error("foreign or non-contiguous full-lab history append");
         auto previous=last_;
         auto food=dead_food_,water=dead_water_;
@@ -104,21 +99,6 @@ public:
                 throw std::runtime_error("duplicate full-lab historical identity");
             previous=death;
         }
-        if(segment.records.size()>ids_.max_size()-ids_.size())
-            throw std::runtime_error("full-lab history ID directory capacity exhausted");
-        // Geometric growth avoids copying the complete lifetime ID list
-        // on every 64-record append. Reserve metadata before disk writes.
-        const auto needed=ids_.size()+segment.records.size();
-        if(needed>ids_.capacity()) {
-            const auto growth=std::min(ids_.capacity(),ids_.max_size()-ids_.capacity());
-            ids_.reserve(std::max(needed,ids_.capacity()+growth));
-        }
-        if(prefixes_.size()==prefixes_.capacity()) {
-            const auto capacity=prefixes_.capacity();
-            const auto growth=std::min(capacity,prefixes_.max_size()-capacity);
-            if(!growth)throw std::runtime_error("full-lab history prefix directory capacity exhausted");
-            prefixes_.reserve(capacity+growth);
-        }
         for(const auto& death:segment.records)write_disk_row(fd_->value,death);
         for(const auto& death:segment.records) {
             const auto cause=static_cast<unsigned>(death.cause);
@@ -128,7 +108,6 @@ public:
                 throw std::runtime_error("full-lab history counter overflow");
             hash_record(death);
             ++causes_[cause-1];
-            ids_.push_back(death.citizen.id);
             last_=death;++count_;
         }
         dead_food_=food;dead_water_=water;
@@ -137,10 +116,11 @@ public:
 
     bool matches_prefix(std::uint64_t count,std::uint64_t fingerprint,
                         const std::array<std::uint64_t,death_cause_count>& causes) const noexcept {
-        const auto found=std::lower_bound(prefixes_.begin(),prefixes_.end(),count,
-            [](const PrefixState& row,std::uint64_t key){return row.count<key;});
-        return found!=prefixes_.end()&&found->count==count&&
-            found->fingerprint==fingerprint&&found->causes==causes;
+        if(count>count_||!prefix_fd_)return false;
+        // Existing checkpoint callers require noexcept: any unreadable or
+        // corrupt derived index must reject the checkpoint, not terminate.
+        try{return read_prefix(prefix_fd_->value,count,fingerprint,causes);}
+        catch(...){return false;}
     }
     std::uint64_t seed() const noexcept{return seed_;}
     std::uint64_t count() const noexcept{return count_;}
@@ -157,7 +137,7 @@ public:
         return read_disk_row(fd_->value,id,lookup_)?&lookup_:nullptr;
     }
     template<class Visit> bool visit(const Visit& visitor) const {
-        return visit_disk_rows(fd_->value,ids_,count_,visitor);
+        return visit_disk_rows(fd_->value,next_id_,count_,visitor);
     }
 };
 }

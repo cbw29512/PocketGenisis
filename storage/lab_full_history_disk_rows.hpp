@@ -69,17 +69,17 @@ inline bool read_disk_row(int fd,std::uint64_t id,DeathRecord& result) {
     return true;
 }
 template<class Visit> inline bool visit_disk_rows(int fd,
-        const std::vector<std::uint64_t>& ids,std::uint64_t count,const Visit& visitor) {
-    if(ids.size()!=count)throw std::runtime_error("full-lab history ID directory count mismatch");
-    auto ordered=ids;
-    std::sort(ordered.begin(),ordered.end());
-    if(std::adjacent_find(ordered.begin(),ordered.end())!=ordered.end())
-        throw std::runtime_error("duplicate full-lab history ID directory entry");
+        std::uint64_t next_id,std::uint64_t count,const Visit& visitor) {
+    if(next_id<3||count>next_id-3)
+        throw std::runtime_error("full-lab history ID range mismatch");
+    // Dense lifetime IDs already address the disk rows directly. Visit in
+    // increasing ID order, skipping bounded resident gaps, without sorting
+    // or allocating a second lifetime-sized directory.
     std::uint64_t visited=0;
-    for(const auto id:ordered) {
+    for(std::uint64_t id=3;id<next_id;++id) {
         DeathRecord row{};
-        if(!read_disk_row(fd,id,row))
-            throw std::runtime_error("full-lab history ID directory points to an empty row");
+        if(!read_disk_row(fd,id,row))continue;
+        if(visited==count)throw std::runtime_error("unexpected full-lab history scratch row");
         ++visited;
         if(!visitor(row))return false;
     }

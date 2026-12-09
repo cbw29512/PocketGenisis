@@ -1,5 +1,6 @@
 #pragma once
 #include "death_validation.hpp"
+#include "live_population_lookup.hpp"
 #include "genealogy.hpp"
 #ifdef PG_DEPRIVATION_CLOCK_PROBE
 #include "deprivation.hpp"
@@ -27,7 +28,11 @@ namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
     if(!valid_origin(c))return false;
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!valid_career_time(c,std::max(c.career_time.last_tick,c.career_time.retired_since)))return false;
+#else
     if(!valid_career_time(c,c.career_time.last_tick))return false;
+#endif
 #endif
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     if(c.last_conception_tick&&(c.id<3||c.last_conception_tick<c.birth_tick||
@@ -37,7 +42,9 @@ inline bool valid_agent(const Citizen& c) noexcept {
 #ifdef PG_FATIGUE_PROBE
        c.fatigue>100||c.rest_intent>1||
 #endif
-#ifdef PG_SKILLS_PROBE
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+       static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::process_material)||
+#elif defined(PG_SKILLS_PROBE)
        static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::learn_skill)||
 #elif defined(PG_BUILDING_UPKEEP_PROBE)
        static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::learn_maintenance)||
@@ -91,6 +98,10 @@ inline bool valid_agent(const Citizen& c) noexcept {
 #endif
     if(!valid_diseases(c)) return false;
     for(auto trait:c.personality) if(trait>100) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!military::valid_inclination(c.id,c.combat_inclination)||
+       !valid_military_service(c,UINT64_MAX)||!valid_clothing(c,UINT64_MAX))return false;
+#endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     for(auto trait:c.birth_personality)if(trait>100)return false;
     if(c.id<3){
@@ -103,24 +114,6 @@ inline bool valid_agent(const Citizen& c) noexcept {
 }
 inline bool valid_pair(std::uint64_t a,std::uint64_t b) noexcept {
     return (a==1 && b==2) || (a>=3 && a<b);
-}
-inline constexpr std::size_t live_capacity=descendant_capacity+2;
-// Slots are transient: valid only while the active array is not compacted.
-inline std::size_t live_slot(const World& w,std::uint64_t id) noexcept {
-    if(id==1||id==2) return static_cast<std::size_t>(id-1);
-    // Active array is ID sorted; binary lookup avoids scanning every agent.
-    std::size_t lo=0,hi=w.descendant_count;
-    while(lo<hi) {
-        const auto mid=lo+(hi-lo)/2;
-        if(w.descendants[mid].id<id) lo=mid+1;
-        else hi=mid;
-    }
-    return lo<w.descendant_count&&w.descendants[lo].id==id?lo+2:live_capacity;
-}
-inline const Citizen* live_citizen(const World& w,std::uint64_t id) noexcept {
-    const auto slot=live_slot(w,id);
-    if(slot==live_capacity) return nullptr;
-    return slot<2?&w.founders[slot]:&w.descendants[slot-2];
 }
 inline bool valid_founders(const World& w) noexcept {
     for(std::size_t i=0;i<w.founders.size();++i) {
@@ -205,6 +198,12 @@ inline bool valid_population(const World& w) noexcept {
         const auto& c=w.descendants[i];
         if(!identity(c,static_cast<std::uint16_t>(i+1))||c.id<=last_id||c.health==0||
            c.birth_outcome==BirthOutcome::fatal) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // No authorization/asset runtime exists yet. Do not admit a forged
+        // military career into the unified profile via a checkpoint.
+        if(!military::service::runtime_admitted(c.military_service)||
+           !pollution_exposure::valid_at(c,w.tick))return false;
+#endif
         if(life_stage(c,w.tick)<LifeStage::adult && c.purpose!=Purpose::none) return false;
         last_id=c.id;
     }

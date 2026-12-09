@@ -2,6 +2,7 @@
 #define PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
 #include "../tools/lab_full_profile.hpp"
 #include "../core/integrated_world.hpp"
+#include "../core/injury_episode_transaction.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -61,6 +62,39 @@ int main(){
         check(update_mortality(*w,NoRecoveryBonus{},ExistingOldAge{},false,nullptr,proof.get())&&
               w->archive_count==1&&w->archive[0].cause==DeathCause::wildlife,
               "shared mortality archives runtime encounter");
+        // New disposable fixture: find a real nonfatal encounter, then
+        // verify that the actual source face reaches the wound admission.
+        initialize(*w,42);w->descendant_count=1;w->next_citizen_id=4;
+        c.id=3;c.birth_tick=1;c.parent1=1;c.parent2=2;
+        c.x=10;c.y=10;c.health=100;c.personality.fill(50);
+        found=false;
+        for(unsigned seed=1;seed<100000&&!found;++seed){
+            w->seed=seed;
+            for(unsigned j=1;j<=runtime::slots;++j){
+                w->tick=20*ticks_per_year+j*runtime::interval;
+                if(!runtime::scheduled(seed,c.id,w->tick))continue;
+                auto rng=runtime::event_rng(seed,c.id,w->tick);
+                const auto r=runtime::resolve(c,wild->tiles[tile],w->tick,w->tick*descendant_capacity+1,rng);
+                found=r.applied_damage&&r.health_after;break;
+            }
+        }
+        check(found,"deterministic nonfatal encounter");
+        auto fresh=std::make_unique<hazard_death::WildlifeFatalities>();
+        injury::WoundLedger<2> ledger{};injury::RecoveryRow row{};row.fill({20,500});
+        unsigned admissions=0;
+        const auto reserve=[&](const injury::RecoveryEpisode& e) noexcept {
+            ++admissions;return e.severity==observed.receipt.severity();
+        };
+        const auto admit=[&](const World& world,const Citizen& patient,std::uint64_t id,
+                             const injury::Receipt& hit,unsigned raw) noexcept {
+            return injury::WoundAdmission<2,decltype(reserve)>{ledger,raw,0,1,row,reserve}
+                (world,patient,id,hit);
+        };
+        check(runtime::Wilderness{*wild,nullptr}(*w,*fresh,false,admit)&&
+              admissions==1&&ledger.count==1&&!fresh->has(0)&&
+              ledger.active[0].event==observed.receipt.event&&
+              ledger.active[0].wound_points==observed.receipt.applied_damage&&
+              c.health==observed.receipt.health_after,"real encounter feeds wound ledger");
         runtime::sink=nullptr;runtime::context=nullptr;
         std::cout<<"PASS annual local predator exposure, protected scopes, actual dice and fatality owner\n";
         return 0;

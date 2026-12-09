@@ -75,6 +75,9 @@ inline Proposal propose(const World& w,const founder_policy::Sanctuary& eden) no
     for(unsigned i=0;i<size;++i){
         auto& a=result.arrivals[i];auto& c=a.citizen;
         c.id=w.next_citizen_id+i;c.parent1=1;c.parent2=2;c.birth_tick=w.tick;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        c.combat_inclination=military::natal(w.seed,c.id);
+#endif
         a.generation_id=result.generation_id;a.creation_tick=w.tick;
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
         c.genesis_generation_id=result.generation_id;c.initial_age_years=starting_age;

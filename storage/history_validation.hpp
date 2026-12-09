@@ -37,6 +37,9 @@ inline bool validate_resident(const World& w,const Index& index,ResidentDeaths& 
     for(std::size_t i=0;i<w.descendant_count;++i){
         const auto& c=w.descendants[i];
         if(!mortal(c)||c.id<=previous||!c.health||c.birth_outcome==BirthOutcome::fatal||index.find(c.id))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!pollution_exposure::valid_at(c,w.tick))return false;
+#endif
         if(life_stage(c,w.tick)<LifeStage::adult&&c.purpose!=Purpose::none)return false;
         previous=c.id;
     }

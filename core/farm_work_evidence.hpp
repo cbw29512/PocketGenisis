@@ -1,5 +1,8 @@
 #pragma once
 #include <cstdint>
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "food_barter.hpp"
+#endif
 
 namespace genesis::farm_work {
 // Successful work only; field quantities are raw units, not earnings.
@@ -12,6 +15,9 @@ struct Receipt {
     unsigned retained_level{};
     bool actor_knows{};
     unsigned lesson_mask{},role_id{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    food_barter::Receipt barter{};
+#endif
 };
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink sink=nullptr;

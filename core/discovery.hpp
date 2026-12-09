@@ -8,6 +8,10 @@
 #error "Sparse research requires word knowledge and widened host IDs"
 #endif
 #include "sparse_annual_research.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "research_community_lifecycle.hpp"
+#include "project_labor.hpp"
+#endif
 #endif
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
 #if !defined(PG_D1000_RESEARCH_PROBE) || !defined(PG_DISPOSABLE_4096_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
@@ -42,6 +46,15 @@ enum Tech : TechId { fire,stone_tools,shelter,cooking,food_storage,
 #endif
 #ifdef PG_FOOD_DRYING_PROBE
     heat_drying,
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    wound_care,
+#endif
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    water_boiling,
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    hide_processing,cordage,sewing,clothing,
 #endif
     tech_count };
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
@@ -87,6 +100,19 @@ inline constexpr std::array<Rule,tech_count> rules{{
 #endif
 #ifdef PG_FOOD_DRYING_PROBE
     ,{"Heat-assisted drying",static_cast<Mask>(tech_bit(fire)|tech_bit(food_storage)),2,0,2,45}
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    ,{"Basic wound care",tech_bit(stone_tools),1,0,1,35}
+#endif
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    ,{"Water boiling",tech_bit(fire),1,1,0,35}
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Provisional existing simple-service research envelope; no balance claim.
+    ,{"Hide processing",tech_bit(stone_tools),1,0,1,35}
+    ,{"Cordage",tech_bit(stone_tools),1,0,1,35}
+    ,{"Sewing",tech_bit(hide_processing)|tech_bit(cordage),1,0,1,35}
+    ,{"Clothing",tech_bit(sewing),1,0,1,35}
 #endif
 }};
 inline constexpr unsigned work_required=30;
@@ -137,6 +163,9 @@ struct State {
     std::array<Holder,descendant_capacity> holders{};
     std::uint32_t community_count{},holder_count{};
     std::uint64_t next_community{1},seen_archive{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    community_lifecycle::Totals retired_communities{};
+#endif
     Mask founder_archive{};
     std::uint64_t rediscoveries{},losses{},teachings{};
     std::uint64_t material_wood{},material_stone{},material_food{},abandoned_labor{};
@@ -420,14 +449,36 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
     const bool dirty=s.seen_archive!=w.archive_count||missing;
     if(!dirty) return false;
     Mask lost{};Mask surviving{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Validate references before compaction, then accumulate each surviving
+    // community's knowledge exactly once. Scratch is bounded by live capacity.
+    if(s.holder_count>s.holders.size()||s.community_count>s.communities.size()){
+        s.research_storage_fault=true;return false;
+    }
+    for(std::uint32_t i=0;i<s.holder_count;++i){
+        const auto& h=s.holders[i];
+        if(h.community!=no_community&&h.community>=s.community_count){
+            s.research_storage_fault=true;return false;
+        }
+    }
+    std::array<Mask,descendant_capacity> retained{};
+#endif
     std::uint32_t write=0;
     for(std::uint32_t i=0;i<s.holder_count;++i) {
         if(find_mortal(w,s.holders[i].id)) {
             if(write!=i) s.holders[write]=s.holders[i];
             surviving=static_cast<Mask>(surviving|s.holders[write].known);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const auto& h=s.holders[write];
+            if(h.community!=no_community)retained[h.community]|=h.known;
+#endif
             ++write;
         } else lost=static_cast<Mask>(lost|s.holders[i].known);
     }
+    #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Dead holder IDs must not survive in unused resident slots.
+    for(auto i=write;i<s.holder_count;++i)s.holders[i]={};
+#endif
     s.holder_count=write;
     for(unsigned k=0;k<tech_count;++k) {
         const auto bit=tech_bit(static_cast<Tech>(k));
@@ -435,12 +486,16 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
         const bool held=bool(surviving&bit);
         if(!held) ++s.losses;
         for(std::uint32_t c=0;c<s.community_count;++c) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(retained[c]&bit)continue;
+#else
             if(held) {
                 bool still=false;
                 for(std::uint32_t i=0;i<s.holder_count;++i)
                     if(s.holders[i].community==c&&(s.holders[i].known&bit)) { still=true;break; }
                 if(still) continue;
             }
+#endif
             lose_annual_level(s.communities[c],k);
         }
     }
@@ -458,6 +513,10 @@ inline bool reconcile_holders(World& w,State& s) noexcept {
         ++s.abandoned;abandoned=true;
     }
     s.seen_archive=w.archive_count;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!community_lifecycle::compact(s,w.tick/normal_cadence+1,no_community))
+        s.research_storage_fault=true;
+#endif
     return abandoned;
 }
 inline bool records_valid(const World& w,const State& s) noexcept {
@@ -490,6 +549,24 @@ inline bool records_valid(const World& w,const State& s) noexcept {
         }
     }
     const auto current_contributor_year=w.tick/normal_cadence+1;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto& retired=s.retired_communities;
+    const auto issued=s.next_community?s.next_community-1:UINT64_MAX;
+    if(!community_lifecycle::valid(retired,current_contributor_year)||
+       retired.communities>issued||issued-retired.communities!=s.community_count||
+       retired.attempts>s.attempts)return false;
+    std::array<bool,descendant_capacity> occupied{};
+    // Retired archive batches are on disk, not resident capacity. Each
+    // issued mortal identity can contribute to at most one community in
+    // the current year under the existing permanent-holder assignment.
+    if(w.next_citizen_id<3)return false;
+    const auto lifetime_mortals=w.next_citizen_id-3;
+    auto available_contributors=lifetime_mortals;
+    if(retired.contributors_year==current_contributor_year){
+        if(retired.contributors>available_contributors)return false;
+        available_contributors-=retired.contributors;
+    }
+#endif
     std::uint64_t previous=0;
     for(std::uint32_t i=0;i<s.holder_count;++i) {
         const auto& holder=s.holders[i];
@@ -502,13 +579,27 @@ inline bool records_valid(const World& w,const State& s) noexcept {
            (holder.contributed_year&&
             s.communities[holder.community].contributors_year<holder.contributed_year)) return false;
         previous=holder.id;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(holder.community!=no_community)occupied[holder.community]=true;
+#endif
     }
     for(std::uint32_t c=0;c<s.community_count;++c) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!occupied[c])return false;
+#endif
         const auto& community=s.communities[c];
         if(!community.id||(c&&community.id<=s.communities[c-1].id)||
            community.contributors_year>current_contributor_year||
-           community.contributors>descendant_capacity+history_capacity||
            (community.contributors_year==0)!=(community.contributors==0)) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(community.contributors>lifetime_mortals)return false;
+        if(community.contributors_year==current_contributor_year){
+            if(community.contributors>available_contributors)return false;
+            available_contributors-=community.contributors;
+        }
+#else
+        if(community.contributors>descendant_capacity+history_capacity)return false;
+#endif
 #ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
         if(!community.annual.valid())return false;
 #endif
@@ -530,7 +621,11 @@ inline Event teach(const World& w,State& s,
     for(std::size_t i=0;i<w.descendant_count;++i) {
         const auto& learner_c=w.descendants[i];
         if(!founder_policy::may_work(learner_c,w.tick)||!available(learner_c)||
-           inside_sanctuary(learner_c,sanctuary)||is_researcher(s,learner_c.id))continue;
+           inside_sanctuary(learner_c,sanctuary)||is_researcher(s,learner_c.id)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           ||project_labor::blocked(w,learner_c.id)
+#endif
+           )continue;
         // Select an actual nearby archive custodian, not a fixed Founder ID.
         // Stable lowest ID breaks ties; the original contact admission is unchanged.
         std::uint64_t teacher_id=0;
@@ -568,6 +663,9 @@ inline Event teach(const World& w,State& s,
             receipt.teacher_id=teacher_id;
             observe_research(receipt);
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            project_labor::used(w,learner_c.id);
+#endif
             return {EventKind::taught,static_cast<TechId>(k),learner_c.id};
         }
     }
@@ -580,7 +678,11 @@ inline Event teach(const World& w,State& s,
     for(std::size_t i=0;i<w.descendant_count&&count<nodes.size();++i) {
         const auto& c=w.descendants[i];
         if(!founder_policy::may_work(c,w.tick)||!available(c)||
-           inside_sanctuary(c,sanctuary)||is_researcher(s,c.id)) continue;
+           inside_sanctuary(c,sanctuary)||is_researcher(s,c.id)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           ||project_labor::blocked(w,c.id)
+#endif
+           ) continue;
         const auto tile=std::size_t(c.y)*width+c.x;
         if(tile>=std::size_t(width)*height) continue;
         nodes[count++]={static_cast<std::uint16_t>(i),static_cast<std::uint16_t>(tile)};
@@ -629,6 +731,9 @@ inline Event teach(const World& w,State& s,
                         receipt.teacher_id=teacher_c.id;
                         observe_research(receipt);
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                        project_labor::used(w,teacher_c.id);project_labor::used(w,learner_c.id);
+#endif
                         return {EventKind::taught,static_cast<TechId>(k),learner_c.id};
                     }
                 }
@@ -657,6 +762,9 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
     if(s.experiment_count==0&&s.job.active&&!find_mortal(w,s.job.researcher))
         dead={EventKind::abandoned,s.job.tech,s.job.researcher};
     const bool dropped=reconcile_holders(w,s);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.research_storage_fault){mirror_experiment(s);return {};}
+#endif
     if(dropped&&s.experiment_count==0) { mirror_experiment(s);return dead; }
     Event notable=dropped?dead:Event{};
     std::uint32_t population=0;
@@ -664,12 +772,37 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
     // Update the unique contributor set for every experiment before resolving
     // any completion. This makes same-tick completions share one stable count.
     for(std::uint32_t i=0;i<s.experiment_count;++i) {
-        const auto& job=s.experiments[i];
+        auto& job=s.experiments[i];
         if(job.community==no_community||job.community>=s.community_count||
            job.researcher==s.excluded_worker||w.tick<=job.last_work_tick) continue;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        auto* citizen=find_mortal(w,job.researcher);
+#else
         const auto* citizen=find_mortal(w,job.researcher);
+#endif
         if(!citizen||inside_sanctuary(*citizen,sanctuary)||!available(*citizen)||
-           !founder_policy::may_work(*citizen,w.tick)) continue;
+           !founder_policy::may_work(*citizen,w.tick)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           ||project_labor::blocked(w,citizen->id)
+#endif
+           ) continue;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Commit actual research labor before any same-tick completion roll.
+        // A rejected paid action must not advance work or contributor counts.
+        if(job.work>=work_required||!career::registry::admit_paid_task(
+               career::registry::Role::researcher,*citizen,w.tick,[&]() noexcept {
+                   job.last_work_tick=w.tick;++job.work;
+                   project_labor::used(w,citizen->id);
+                   return true;
+               }))continue;
+#ifdef PG_LAB_TECHNOLOGY_EVIDENCE
+        // Kind none is a progress-only receipt, not a world event or roll.
+        // The terminal receipt records the last paid tick instead.
+        if(job.work<work_required)
+            observe_research({w.tick,job.researcher,evidence_community(s,job.community),
+                              EventKind::none,job.tech,job.work});
+#endif
+#endif
         const auto slot=holder_index(s,job.researcher);
         if(slot<s.holder_count&&s.holders[slot].id==job.researcher&&
            s.holders[slot].community==job.community)
@@ -695,11 +828,20 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
             ++i;
             continue;
         }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Progress was committed in the first pass, before contributor totals
+        // are consumed. Only newly completed work may resolve an experiment.
+        if(job.last_work_tick>w.tick||(job.last_work_tick==w.tick&&job.work!=work_required)){
+            ++i;continue;
+        }
+        if(job.last_work_tick<w.tick&&w.tick-job.last_work_tick>=stall_limit) {
+#else
         if(w.tick<=job.last_work_tick) { ++i; continue; }
         const bool working=job.researcher!=s.excluded_worker&&available(*c)&&
             founder_policy::may_work(*c,w.tick);
         if(working) { job.last_work_tick=w.tick;++job.work; }
         else if(w.tick-job.last_work_tick>=stall_limit) {
+#endif
             if(notable.kind==EventKind::none)
                 notable={EventKind::abandoned,job.tech,job.researcher};
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
@@ -709,7 +851,11 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
             add_sat(s.abandoned_labor,job.work);
             erase_experiment(s,i);++s.abandoned;continue;
         }
-        if(job.work!=work_required) { ++i; continue; }
+        if(job.work!=work_required
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           ||job.last_work_tick!=w.tick
+#endif
+           ) { ++i; continue; }
         const auto tech=static_cast<Tech>(job.tech);
         const auto id=job.researcher;
         const auto tech_id=job.tech;
@@ -789,7 +935,11 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
         auto& c=w.descendants[i];
         if(!founder_policy::may_work(c,w.tick)||!available(c)||
            inside_sanctuary(c,sanctuary)||is_researcher(s,c.id)||
-           c.id==s.excluded_worker) continue;
+           c.id==s.excluded_worker
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           ||project_labor::blocked(w,c.id)
+#endif
+           ) continue;
         const auto* holder=holder_at(s,c.id);
         const auto predicted=holder&&holder->community!=no_community?holder->community:community_on_tile(w,s,c);
         TechId options[tech_count];
@@ -828,7 +978,11 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
             auto& job=s.experiments[s.experiment_count++];
             job={};job.tech=k;job.active=true;job.last_work_tick=w.tick;job.researcher=c.id;
             job.community=row->community;
-            ++s.attempts;started=true;return true;
+            ++s.attempts;started=true;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            project_labor::used(w,c.id);
+#endif
+            return true;
         };
         if(!career::registry::admit_project(career::registry::Role::researcher,c,w.tick,assign)){
 #ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT

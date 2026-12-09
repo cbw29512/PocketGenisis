@@ -6,6 +6,9 @@
 #include "predator_encounter.hpp"
 #include "wildlife_fatality_owner.hpp"
 #include "personality_policy.hpp"
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+#include "injury_runtime.hpp"
+#endif
 
 namespace genesis::hazards::runtime {
 namespace encounter=wildlife::human_encounter;
@@ -75,8 +78,13 @@ inline Receipt resolve(const Citizen& c,const wildlife::WildlifeTile& tile,
 struct Wilderness {
     const wildlife::Wildlife& wild;
     const founder_policy::Sanctuary* sanctuary{};
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    injury::runtime::Registry* wounds{};
+#endif
     bool due(const World& w) const noexcept {return runtime::due(w.tick);}
-    bool operator()(World& w,hazard_death::WildlifeFatalities& fatalities,bool protect_watchers) const noexcept {
+    template<class Admit=hazard_death::NoRawWoundAdmission>
+    bool operator()(World& w,hazard_death::WildlifeFatalities& fatalities,
+                    bool protect_watchers,const Admit& admit={}) const noexcept {
         if(!due(w))return true;
         if(w.descendant_count>w.descendants.size())return false;
         // Low-half event IDs are unique by tick and stable pre-compaction slot.
@@ -99,7 +107,15 @@ struct Wilderness {
             auto rng=event_rng(w.seed,c.id,w.tick);
             const auto r=resolve(c,tile,w.tick,event,rng);
             if(!sink||!sink(context,r))return false; // Reserve evidence before mutation.
-            if(r.applied_damage&&!fatalities.apply(w,i,event,r.applied_damage,protect_watchers,sanctuary))
+            if(r.applied_damage&&!fatalities.apply(w,i,event,injury::Source::wildlife,
+                r.applied_damage,protect_watchers,sanctuary,
+                [&](const World& world,const Citizen& patient,std::uint64_t id,
+                    const injury::Receipt& hit) noexcept {
+                    #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+                    if(wounds)return injury::runtime::Admit{*wounds}(world,patient,id,hit,r.damage);
+                    #endif
+                    return admit(world,patient,id,hit,r.damage);
+                }))
                 return false;
             if(w.descendants[i].health!=r.health_after)return false;
         }

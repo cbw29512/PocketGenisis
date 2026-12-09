@@ -5,8 +5,20 @@
 
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+inline constexpr std::uint16_t version=19,rules=2;
+#elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
+inline constexpr std::uint16_t version=5,rules=1;
+#else
 inline constexpr std::uint16_t version=2,rules=1;
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Previous component allowance plus the maximum additional serialized
+// actor ID and unit byte for each cargo slot. Outer envelope is unchanged.
+inline constexpr std::size_t limit=64*1024+9*manure::cargo::slots+32*construction::store_count;
+#else
 inline constexpr std::size_t limit=64*1024;
+#endif
 inline constexpr std::uint64_t identity_mix(std::uint64_t h,std::uint64_t v) noexcept {
     return (h^v)*UINT64_C(1099511628211);
 }
@@ -27,6 +39,15 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,static_cast<unsigned>(livestock::species[1]));
     h=identity_mix(h,manure::capacity);h=identity_mix(h,manure::carry_capacity);
     h=identity_mix(h,manure::nutrient_value);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    h=identity_mix(h,pollution::version);h=identity_mix(h,manure::cargo::version);
+    h=identity_mix(h,manure::cargo::slots);h=identity_mix(h,manure::cargo_lifecycle_version);
+    h=identity_mix(h,food_council::version);h=identity_mix(h,polity::version);
+    h=identity_mix(h,career_support::version);h=identity_mix(h,storage::goal::survey_interval);
+    h=identity_mix(h,food_barter::version);
+    h=identity_mix(h,food_barter::water_target);
+    h=identity_mix(h,farm_distribution::logistics_version);
+#endif
     h=identity_mix(h,world_admission::max_attempts);
     h=identity_mix(h,world_admission::min_biome_tiles);
     h=identity_mix(h,world_admission::min_mineral_units);
@@ -39,6 +60,19 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,2); // founding region-grid dimension
     h=identity_mix(h,8); // minimum occupied tiles per founding region
     h=identity_mix(h,construction::field_count);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    h=identity_mix(h,construction::store_count);h=identity_mix(h,construction::enclosure_count);
+#endif
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    h=identity_mix(h,farm_responsibility::version);
+    h=identity_mix(h,farm_responsibility::local_radius);
+    h=identity_mix(h,farm_responsibility::absence_grace);
+    h=identity_mix(h,career::paid_rank_version);
+    h=identity_mix(h,workplace_review::version);
+    h=identity_mix(h,career::voluntary_baseline);
+    h=identity_mix(h,ticks_per_year);
+    for(auto years:{0u,5u,10u,20u})h=identity_mix(h,unsigned(career::rank(years*1000)));
+#endif
     h=identity_mix(h,wildlife::species_count);
     h=identity_mix(h,static_cast<unsigned>(terrain_resources::Mineral::count));
     return h;
@@ -62,7 +96,11 @@ template<class S> inline bool valid_fields(const World& w,const S& s,
     return s.cadence==cadence&&(!w.tick||cadence)&&
         world_step::compatible_persistable_laws(s.laws,cadence)&&
         multi_field::valid(s.farms)&&irrigation::valid(s.water)&&
-        livestock::valid(s.animals)&&f.accepted&&f.report.valid_data&&
+        livestock::valid(s.animals)&&
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        manure::valid_carrier(w,s.animals.organic)&&food_council::valid_all(s.farms,w.tick)&&food_barter::valid(s.farms.market,w.tick)&&
+#endif
+        f.accepted&&f.report.valid_data&&
         f.report.accepted&&f.attempts>0&&f.attempts<=world_admission::max_attempts&&
         f.accepted_seed==w.seed&&report_valid(f.report);
 }

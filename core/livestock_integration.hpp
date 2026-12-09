@@ -1,6 +1,17 @@
 #pragma once
 #include "livestock_planning.hpp"
 #include "tick_phase_profile.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "hide_work_runtime.hpp"
+#include "cordage_runtime.hpp"
+#include "clothing_runtime.hpp"
+#include "material_handoff.hpp"
+#include "material_work_claims.hpp"
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+#include "injury_runtime.hpp"
+#include "medical_work.hpp"
+#endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
 #include "local_conflict_runtime.hpp"
 #endif
@@ -25,6 +36,9 @@
 #endif
 #ifdef PG_MANURE_PROBE
 #include "manure_work.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "manure_paid_work.hpp"
+#endif
 #endif
 
 namespace genesis::livestock {
@@ -32,12 +46,43 @@ namespace genesis::livestock {
 template<class Renewal> inline wildlife::AnyHabitat habitat_for(const Renewal&) noexcept {return {};}
 #endif
 struct Work : multi_field::Work {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    wildlife::Wildlife& wild;
+#else
     const wildlife::Wildlife& wild;
+#endif
     const State& animals;
     mutable std::uint64_t handler{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // The pen and its four cardinal supply/capture tiles are real work sites.
+    mutable material_work::LocalClaims<5*construction::enclosure_count> herd_workers{};
+    mutable std::array<unsigned,5*construction::enclosure_count> herd_pen{};
+    mutable material_work::Claims material_workers{},cordage_workers{},clothing_workers{},handoff_workers{};
+    // Each deposit uses one actual vacant portion slot. One additional
+    // candidate allows the incumbent to join after earlier helper claims.
+    struct StoreClaims {
+        std::array<std::uint64_t,storage::capacity+1> actors{};
+        unsigned count{};
+    };
+    mutable std::array<StoreClaims,construction::store_count> store_workers{};
+    mutable clothing::runtime::Requests clothing_requests{};
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    injury::runtime::Registry* wounds{};
+#endif
 #ifdef PG_MANURE_PROBE
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    struct SoilClaim {std::uint64_t actor{};manure::Task task{};};
+    mutable std::array<SoilClaim,manure::cargo::slots> soil_workers{};
+    mutable unsigned soil_count{};
+    bool soil_reserved(std::uint64_t actor) const noexcept {
+        for(unsigned i=0;i<soil_count;++i)if(soil_workers[i].actor==actor)return true;
+        return false;
+    }
+#else
     mutable std::uint64_t soil_worker{};
     mutable manure::Task soil_task{};
+#endif
 #endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
     infrastructure::Shelters* conditions{};
@@ -57,36 +102,137 @@ struct Work : multi_field::Work {
 #endif
     }
     bool operator()(World& w,Citizen& c) const noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Only the actual incumbent is reserved; other workers continue.
+        const auto building=construction::project_for(sites,c.id);
+        if(building>=0){
+            (void)construction::return_to_project(w,sites,c);return true;
+        }
+        if(discovery::ReserveWork{research,cadence,sanctuary}(w,c))return true;
+        if(construction::ReserveWork{research,sites,cadence,sanctuary}(w,c))return true;
+        if(c.id>=3&&discovery::actor_knows(research,c,discovery::food_storage)){
+            for(unsigned pass=0;pass<2;++pass)
+                for(unsigned i=0;i<construction::store_count;++i){
+                    const auto& stock=storage::local_state(reserve,i);
+                    const auto& site=sites.sites[construction::store_slot(i)];
+                    const bool incumbent=c.id==multi_field::store_position(farms,i).manager;
+                    if(incumbent!=(pass==0)||!storage::can_deposit_at(w,site,stock,c))continue;
+                    auto& claims=store_workers[i];
+                    const auto occupied=stock.balance+storage::pending(stock);
+                    const auto limit=std::min(stock.target,storage::capacity);
+                    if(occupied<limit&&claims.count<claims.actors.size()&&
+                       (claims.count<limit-occupied||incumbent)){
+                        claims.actors[claims.count++]=c.id;return true;
+                    }
+                }
+        }
+#endif
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        if(wounds&&injury::medical::treat(*wounds,w,research,c,sanctuary))return true;
+#endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
-        if(conditions&&upkeep&&!research_paused(w)&&construction::active(sites)<0&&
+        if(conditions&&upkeep&&
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
+           !research_paused(w)&&construction::active(sites)<0&&
            !storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)&&
+#endif
            infrastructure::maintain(w,research,sites,*conditions,*upkeep,c))return true;
 #endif
 #ifdef PG_MANURE_PROBE
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
         if(soil_worker) return false;
+#endif
         // Keep storage, construction and research priority. A depleted
         // field can attract a fertilizer worker before another planting.
-        if(!soil_worker&&!handler&&!chosen&&
+        if(
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           soil_count<soil_workers.size()&&
+#else
+           !soil_worker&&
+           !handler&&!chosen&&
            !storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)&&
-           !research_paused(w)&&construction::active(sites)<0) {
+           !research_paused(w)&&construction::active(sites)<0&&
+#endif
+           true) {
             manure::Task task{};
             if(manure::seek(w,research,sites,farms,animals.organic,c,task)) {
-                if(task!=manure::Task::none) {soil_worker=c.id;soil_task=task;}
+                if(task!=manure::Task::none) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    soil_workers[soil_count++]={c.id,task};
+#else
+                    soil_worker=c.id;soil_task=task;
+#endif
+                }
                 return true;
             }
         }
 #endif
         if(productive(w,c)) return true;
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
         if(research_paused(w)||construction::active(sites)>=0) return false;
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(herd_workers.count<herd_workers.entries.size()){
+            const auto source=construction::location(c);
+            if(herd_workers.room(source)){
+                for(unsigned pass=0;pass<2;++pass)
+                    for(unsigned i=0;i<construction::enclosure_count;++i){
+                        const bool incumbent=multi_field::herder_position(farms,i).manager==c.id;
+                        if(incumbent!=(pass==0))continue;
+                        if(choose(w,research,sites,wild,local_state(animals,i),c,true,i).task!=Task::none&&
+                           herd_workers.add(source,c.id)){
+                            herd_pen[herd_workers.count-1]=i;return true;
+                        }
+                    }
+            }
+            // Select the nearest completed pen with an actual reachable task.
+            // Probe on a copy so only the chosen movement is committed.
+            int best=width+height;unsigned selected=construction::enclosure_count;
+            for(unsigned i=0;i<construction::enclosure_count;++i){
+                if(!ready_pen(w,sites,i))continue;
+                Citizen probe=c;
+                if(!seek_work(w,research,sites,wild,local_state(animals,i),probe,true,i))continue;
+                const auto tile=sites.sites[construction::enclosure_slot(i)].tile;
+                const int distance=std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width));
+                if(distance<best){best=distance;selected=i;}
+            }
+            if(selected<construction::enclosure_count&&
+               seek_work(w,research,sites,wild,local_state(animals,selected),c,true,selected))return true;
+        }
+#else
         if(!handler&&!chosen) {
             if(choose(w,research,sites,wild,animals,c,true).task!=Task::none) {
                 handler=c.id;return true;
             }
             if(seek_work(w,research,sites,wild,animals,c,true)) return true;
         }
+#endif
 #ifdef PG_SETTLED_FOUNDER_PROBE
         if(conditions&&residences&&settled_founder::prefer_home(w,sites,*conditions,*residences,c,home))
             return true;
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Reserve only; commit after higher-priority economy owners.
+        // The reservation cannot consume a paid action or preempt food.
+        const auto tile=unsigned(c.y)*width+c.x;
+        std::uint64_t worker=0,recipient=0;
+        if(clothing_workers.room(tile)&&
+           clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_requests,worker,recipient,
+                multi_field::material_market(w,research,sites,farms,c))&&
+           clothing_workers.add(tile,worker,recipient))return true;
+        if(handoff_workers.room(tile)&&clothing::runtime::eligible(w,research,c,sanctuary)&&
+           material_handoff::plan(wild.raw_hides,w,c,sanctuary).kind!=material_handoff::Kind::none&&
+           handoff_workers.add(tile,c.id))return true;
+        worker=0;
+        if(material_workers.room(tile)&&
+           hides::runtime::reserve_or_seek(wild.raw_hides,w,research,c,sanctuary,worker)){
+            if(!worker)return true; // Actual movement, never paid labor.
+            if(material_workers.add(tile,worker))return true;
+        }
+        worker=0;
+        if(cordage_workers.room(tile)&&
+           cordage::runtime::reserve(wild,w,research,c,sanctuary,worker)&&
+           cordage_workers.add(tile,worker))return true;
 #endif
         return locality(w,c);
     }
@@ -110,23 +256,33 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_GARDEN_SANCTUARY_PROBE
                  ,const founder_policy::Sanctuary* sanctuary=nullptr
 #endif
+                 
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+                 ,injury::runtime::Registry* wounds=nullptr
+#endif
                  ) noexcept {
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    if(!wounds)return false;
+#endif
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     const SanctuaryMovementScope boundary{w,sanctuary};
-    const auto research_paused_now=[&]() noexcept {
+    [[maybe_unused]] const auto research_paused_now=[&]() noexcept {
         return discovery::economy_paused(research,&w,sanctuary);
     };
 #else
-    const auto research_paused_now=[&]() noexcept {
+    [[maybe_unused]] const auto research_paused_now=[&]() noexcept {
         return discovery::economy_paused(research);
     };
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     work_accident::Capture accident_exposures;
 #endif
-    const bool busy=research_paused_now()||construction::active(sites)>=0;
-    const auto deposits=reserve.deposited;
+    [[maybe_unused]] const bool busy=research_paused_now()||construction::active(sites)>=0;
+    [[maybe_unused]] const auto deposits=reserve.deposited;
     Work policy{{research,sites,reserve,farms,home,cadence},wild,animals};
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    policy.wounds=wounds;
+#endif
 #ifdef PG_BUILDING_UPKEEP_PROBE
     policy.conditions=conditions;policy.upkeep=upkeep;
 #endif
@@ -137,6 +293,13 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     policy.sanctuary=sanctuary;
 #endif
     const wildlife::MealPolicy food{{research,sites,reserve,cooked},wild,ecology,fish};
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    if(w.tick==UINT64_MAX)return false;
+    water_treatment::Scope water_service{w.tick+1};
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    pollution_exposure::Scope pollution_service{w,animals.organic.pollution,sanctuary};
+#endif
     // One sequence. The previous chain was livestock -> multi_field ->
     // storage -> construction -> step_world_observed. Snapshots of busy,
     // deposits and the active project are taken before the world tick,
@@ -168,15 +331,46 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             policy,food,recovery,renewal,old_age,
             founder_policy::MortalParentAdmission{},true,sanctuary
 #ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
-            ,hazards::runtime::Wilderness{wild,sanctuary}
+            ,hazards::runtime::Wilderness{wild,sanctuary
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+                ,wounds
+#endif
+            }
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+            ,injury::runtime::Ceiling{*wounds}
+#endif
 #endif
             )) return false;
 #else
     if(!detail::step_world_observed(w,p,validate,observe,
             policy,food,recovery,renewal,old_age)) return false;
 #endif
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    if(!water_service.good())return false;
+#endif
 #ifdef PG_D1000_RESEARCH_PROBE
     research.excluded_worker=building?sites.sites[static_cast<unsigned>(construction::active(sites))].builder:sites.pending_builder;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    project_labor::Scope projects;
+    // Early paid repair and care already spent their action on this tick.
+    // They cannot be recruited for a new research or teaching assignment.
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    for(const auto& exposure:accident_exposures.pending().work)
+        projects.reserve(w,exposure.actor);
+#endif
+    projects.reserve(w,sites.pending_builder);
+    for(const auto& site:sites.sites)
+        if(site.stage==construction::Stage::building)projects.reserve(w,site.builder);
+    for(const auto& claims:policy.store_workers)
+        for(unsigned i=0;i<claims.count;++i)projects.reserve(w,claims.actors[i]);
+    for(unsigned i=0;i<policy.herd_workers.count;++i)projects.reserve(w,policy.herd_workers.entries[i].actor);
+    for(const auto* claims:{&policy.material_workers,&policy.cordage_workers,&policy.clothing_workers,&policy.handoff_workers})
+        for(unsigned i=0;i<claims->count;++i)projects.reserve(w,claims->entries[i].actor);
+#ifdef PG_MANURE_PROBE
+    for(unsigned i=0;i<policy.soil_count;++i)projects.reserve(w,policy.soil_workers[i].actor);
+#endif
+    for(auto id:policy.field_workers)projects.reserve(w,id);
+#endif
     #ifdef PG_GARDEN_SANCTUARY_PROBE
     re=discovery::advance(w,research,cadence,sanctuary);
 #else
@@ -186,8 +380,12 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
     if(research.research_storage_fault)return false;
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ce=construction::advance(w,research,sites);
+#else
     if(re.kind==discovery::EventKind::none) ce=construction::advance(w,research,sites);
     else construction::discard_pending(sites);
+#endif
 #else
     if(building) ce=construction::advance(w,research,sites);
     else {
@@ -203,12 +401,109 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     }
 #endif
     phase_profile::mark(Phase::economy);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(unsigned store_index=0;store_index<construction::store_count;++store_index){
+        const auto& claims=policy.store_workers[store_index];
+        if(!claims.count)continue;
+        const auto store_slot=construction::store_slot(store_index);
+        auto& store_stock=storage::local_state(reserve,store_index);
+        auto& storekeeper=multi_field::store_position(farms,store_index);
+#else
     if(!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none) {
+#endif
 #ifdef PG_D1000_RESEARCH_PROBE
+        const auto deposit=[&](Citizen& worker) noexcept {
+            if(discovery::is_researcher(research,worker.id))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            // Do not steal another worker's already reserved action.
+            if(policy.herd_workers.contains(worker.id)||policy.material_workers.contains(worker.id)||
+               policy.clothing_workers.contains(worker.id)||policy.cordage_workers.contains(worker.id)||
+               policy.handoff_workers.contains(worker.id)
+#ifdef PG_MANURE_PROBE
+               ||policy.soil_reserved(worker.id)
+#endif
+               )return false;
+            for(auto id:policy.field_workers)if(id==worker.id)return false;
+#endif
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            constexpr auto role=career::registry::Role::storekeeper;
+            constexpr auto index=unsigned(role)-career::work_time::first_role;
+            const auto before=worker.career_time.ticks[index];
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(!storage::deposit_at(w,sites.sites[store_slot],sites.sites[construction::campfire],
+                                    store_stock,worker,&research))return false;
+#else
+            if(!storage::deposit(w,sites,reserve,worker,&research))return false;
+#endif
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            // Drying is role 8 and cannot claim a role-7 position.
+            if(worker.career_time.ticks[index]>before&&!multi_field::has_primary(farms,worker.id))
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                (void)workplace_responsibility::appoint(w,research,sites,storekeeper,store_slot,role,worker,1);
+#else
+                (void)workplace_responsibility::appoint(w,research,sites,farms.storekeeper,
+                    construction::store,role,worker,1);
+#endif
+#endif
+            return true;
+        };
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Reuse the existing deposit transaction: every helper rechecks
+        // real surplus, current reserve demand and the age-aware lot ledger.
+        // Actual incumbent first; otherwise best experienced vacant-position
+        // candidate. Never claim experience for rejected or surplus helpers.
+        const auto candidate=[&](unsigned i) noexcept -> Citizen* {
+            const auto slot=live_slot(w,claims.actors[i]);
+            if(slot<2||slot>=live_capacity)return nullptr;
+            auto& worker=w.descendants[slot-2];
+            return storage::can_deposit_at(w,sites.sites[store_slot],store_stock,worker)&&
+                discovery::actor_knows(research,worker,discovery::food_storage)?&worker:nullptr;
+        };
+        unsigned preferred=claims.count;
+        auto best_rank=career::Rank::apprentice;
+        for(unsigned i=0;i<claims.count;++i){
+            auto* worker=candidate(i);
+            if(!worker)continue;
+            if(worker->id==storekeeper.manager){preferred=i;break;}
+            if(storekeeper.manager||multi_field::has_primary(farms,worker->id)||
+               !workplace_responsibility::qualified(w,research,*worker,career::registry::Role::storekeeper))continue;
+            const auto rank=workplace_responsibility::experience_rank(*worker,career::registry::Role::storekeeper);
+            if(preferred==claims.count||rank>best_rank){preferred=i;best_rank=rank;}
+        }
+        if(preferred<claims.count)
+            if(auto* worker=candidate(preferred))(void)deposit(*worker);
+        for(unsigned i=0;i<claims.count;++i){
+            if(i==preferred)continue;
+            if(auto* worker=candidate(i))(void)deposit(*worker);
+        }
+#else
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+        bool filled=false;
+        if(farms.storekeeper.manager){
+            const auto slot=live_slot(w,farms.storekeeper.manager);
+            if(slot>=2&&slot<live_capacity)filled=deposit(w.descendants[slot-2]);
+        }
+        // Only a vacant workplace can prefer experienced applicants.
+        // Existing incumbent priority and qualified helper fallback remain.
+        if(!filled&&!farms.storekeeper.manager&&sites.sites[construction::store].stage==construction::Stage::complete){
+            Citizen* best=nullptr;auto best_rank=career::Rank::apprentice;
+            for(std::size_t i=0;i<w.descendant_count;++i){
+                auto& worker=w.descendants[i];
+                if(discovery::is_researcher(research,worker.id)||
+                   !storage::can_deposit(w,sites,reserve,worker)||
+                   !workplace_responsibility::qualified(w,research,worker,career::registry::Role::storekeeper))continue;
+                const auto rank=workplace_responsibility::experience_rank(worker,career::registry::Role::storekeeper);
+                if(rank>best_rank){best=&worker;best_rank=rank;}
+            }
+            if(best)filled=deposit(*best);
+        }
+        if(!filled)
+#endif
         for(std::size_t i=0;i<w.descendant_count;++i)
-            if(!discovery::is_researcher(research,w.descendants[i].id)&&
-               storage::deposit(w,sites,reserve,w.descendants[i],&research)) break;
+            if(deposit(w.descendants[i]))break;
+#endif
 #else
         for(auto& founder:w.founders) if(storage::deposit(w,sites,reserve,founder,&research)) break;
 #endif
@@ -217,41 +512,172 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_RESERVE_GOAL_PROBE
     storage::refresh_goal(w,sites,reserve);
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(unsigned field=0;field<construction::field_count;++field){
+        if(!policy.field_workers[field])continue;
+        const auto before=farms.crops[field].food;
+        const auto slot=live_slot(w,policy.field_workers[field]);
+#else
     if(policy.chosen&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
        re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
        deposits==reserve.deposited) {
         const auto field=policy.selected;
         const auto before=farms.crops[field].food;
         const auto slot=live_slot(w,policy.chosen);
+#endif
         if(slot<live_capacity) {
             auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
-            if(agriculture::work(w,research,sites,farms.crops[field],worker,
-               construction::field_slot(field))==agriculture::Task::harvest)
-                p.food+=farms.crops[field].food-before;
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(discovery::is_researcher(research,worker.id))continue;
+            const auto proposed=agriculture::task(w,sites,farms.crops[field],w.tick,
+                construction::field_slot(field));
+            // Each independent council may coordinate one real paid field
+            // action per tick. The existing barter limit remains unchanged.
+            const auto owner=food_council::owner(farms,field);
+            auto* council=owner<construction::store_count?&food_council::at(farms,owner):nullptr;
+            const bool coordinated=policy.field_council[field]&&council&&council->last_tick<w.tick&&
+                food_council::matches(*council,
+                    food_council::jurisdictions(w,research,sites,farms,sanctuary)[owner])&&
+                food_council::priority(w,sites,reserve,farms,worker,field,proposed);
+            if(coordinated&&council->coordinated==UINT64_MAX)return false;
+#endif
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            food_barter::Receipt offer{};
+            if(proposed==agriculture::Task::distribute&&farms.market.last_tick<w.tick){
+                const auto field_slot=construction::field_slot(field);
+                const auto dest=farm_distribution::destination(w,sites,sites.sites[field_slot].tile);
+                if(dest>=0)for(unsigned i=0;i<construction::store_count;++i){
+                    const auto slot=construction::store_slot(i);
+                    const auto& site=sites.sites[slot];
+                    if(site.stage!=construction::Stage::complete||site.tile!=unsigned(dest))continue;
+                    const auto authority=food_council::trade_authority(
+                        w,research,sites,farms,field,i,sanctuary);
+                    // An ordinary individual exchange is not a diplomatic
+                    // treaty. Established opposing councils must both authorize.
+                    if(owner<construction::store_count&&owner!=i&&
+                       food_council::at(farms,i).formed&&!authority.source)break;
+                    offer=food_barter::plan(w,research,sites,worker,field_slot,
+                        farms.roles[field].manager,multi_field::store_position(farms,i).manager,
+                        sanctuary,slot,authority);
+                    break;
+                }
+            }
+#endif
+            const auto action=agriculture::work(w,research,sites,farms.crops[field],worker,
+               construction::field_slot(field)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+               ,&farms.market,offer
+#endif
+               );
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(coordinated&&action!=agriculture::Task::none&&
+               (action!=proposed||!food_council::record(*council,w.tick,worker.id,field,action)))return false;
+#endif
+            if(action==agriculture::Task::harvest)p.food+=farms.crops[field].food-before;
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            if(!multi_field::has_primary(farms,worker.id))
+                (void)farm_responsibility::appoint(w,research,sites,farms.roles,field,worker,action);
+#endif
         }
     }
     irrigation::transfer(w,sites,water);
     for(unsigned field=0;field<construction::field_count;++field)
         agriculture::recover_soil(w,sites,farms.crops[field],construction::field_slot(field));
     mark_development(w,sites,wild);
-    if(policy.handler&&!policy.chosen&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
-       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(unsigned i=0;i<policy.herd_workers.count;++i){
+        const auto& claim=policy.herd_workers.entries[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot<2||slot>=live_capacity||construction::location(w.descendants[slot-2])!=claim.tile)continue;
+        auto& handler=w.descendants[slot-2];
+#else
+    if(policy.handler&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
+       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
+       !policy.chosen&&deposits==reserve.deposited)
         if(const auto slot=live_slot(w,policy.handler);slot<live_capacity) {
             auto& handler=slot<2?w.founders[slot]:w.descendants[slot-2];
-            work(w,research,sites,wild,animals,handler,true);
+#endif
+            const auto completed=
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                discovery::is_researcher(research,handler.id)?Task::none:
+#endif
+                work(w,research,sites,wild,animals,handler,true
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    ,policy.herd_pen[i]
+#endif
+                );
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            if(completed!=Task::none&&!multi_field::has_primary(farms,handler.id))
+                (void)workplace_responsibility::appoint(w,research,sites,
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    multi_field::herder_position(farms,policy.herd_pen[i]),
+                    construction::enclosure_slot(policy.herd_pen[i]),
+#else
+                    farms.herder,construction::enclosure,
+#endif
+                    career::registry::Role::livestock_handler,handler,1);
+#else
+            (void)completed;
+#endif
         }
 #ifdef PG_MANURE_PROBE
-    if(policy.soil_worker&&!policy.handler&&!policy.chosen&&!busy&&
-       !research_paused_now()&&construction::active(sites)<0&&
-       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&deposits==reserve.deposited)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(unsigned i=0;i<policy.soil_count&&work_accident::available();++i){
+        const auto& claim=policy.soil_workers[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot>=2&&slot<live_capacity)
+            (void)manure::paid::commit(w,research,sites,farms,animals.organic,w.descendants[slot-2],claim.task);
+    }
+#else
+    if(policy.soil_worker&&!busy&&!research_paused_now()&&construction::active(sites)<0&&
+       re.kind==discovery::EventKind::none&&ce.kind==construction::EventKind::none&&
+       !policy.handler&&!policy.chosen&&deposits==reserve.deposited)
         if(const auto slot=live_slot(w,policy.soil_worker);slot<live_capacity) {
             auto& worker=slot<2?w.founders[slot]:w.descendants[slot-2];
             manure::work(w,research,sites,farms,animals.organic,worker,policy.soil_task);
         }
 #endif
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // The clock has advanced and ordinary mortality is complete. Expire
+    // stock before admitting any material conversion for this tick.
+    hides::expire(wild.raw_hides,w.tick);
+    if(wild.raw_hides.fault)return false;
+    // Retain deterministic category order; workers within each category
+    // follow stable reservation order. Re-resolve IDs after ordinary deaths.
+    for(unsigned i=0;i<policy.material_workers.count&&work_accident::available();++i){
+        const auto& claim=policy.material_workers.entries[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
+            (void)hides::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
+    }
+    for(unsigned i=0;i<policy.clothing_workers.count&&work_accident::available();++i){
+        const auto& claim=policy.clothing_workers.entries[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
+            (void)clothing::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary,claim.recipient,
+                multi_field::material_market(w,research,sites,farms,w.descendants[slot-2]));
+    }
+    for(unsigned i=0;i<policy.cordage_workers.count&&work_accident::available();++i){
+        const auto& claim=policy.cordage_workers.entries[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
+            (void)cordage::runtime::commit(wild,w,research,w.descendants[slot-2],sanctuary);
+    }
+    for(unsigned i=0;i<policy.handoff_workers.count&&work_accident::available();++i){
+        const auto& claim=policy.handoff_workers.entries[i];
+        const auto slot=live_slot(w,claim.actor);
+        if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
+            (void)material_handoff::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
+    }
+#endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     bool fatality=false;
-    if(!work_accident::finish(w,accident_exposures.pending(),sanctuary,fatality))return false;
+    if(!work_accident::finish(w,accident_exposures.pending(),sanctuary,fatality
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        ,injury::runtime::Admit{*wounds}
+#endif
+        ))return false;
     if(fatality){
         discovery::reconcile_holders(w,research);
         discovery::mirror_experiment(research);
@@ -259,14 +685,24 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     bool conflict_fatality=false;
-    if(!local_conflict::runtime::finish(w,sanctuary,conflict_fatality))return false;
+    if(!local_conflict::runtime::finish(w,sanctuary,conflict_fatality
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        ,injury::runtime::Admit{*wounds}
+#endif
+        ))return false;
     if(conflict_fatality){
         discovery::reconcile_holders(w,research);
         discovery::mirror_experiment(research);
     }
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(research.research_storage_fault)return false;
+#endif
     phase_profile::mark(Phase::animal_ecology);
     pulse(w,sites,animals,wildlife::sustainable_candidate,true);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(animals.organic.pollution_fault)return false;
+#endif
     wildlife::advance(w,wild,ecology,wildlife::predator_candidate,false
 #ifdef PG_HABITAT_ECOLOGY_PROBE
                       ,habitat_for(renewal)

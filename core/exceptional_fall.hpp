@@ -3,6 +3,9 @@
 #include "impact_stock.hpp"
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
 #include "annual_world_policy.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "spectrum_impact.hpp"
+#endif
 #endif
 #include <algorithm>
 #include <cstdlib>
@@ -10,7 +13,11 @@
 namespace genesis::exceptional {
 // Isolated first candidate: local fall and stock damage, not an impact
 // physics or extinction model. Annual world-wide opportunities, not per Pixel.
-enum class Kind : std::uint8_t { none, fragment, damaging_fall };
+enum class Kind : std::uint8_t { none, fragment, damaging_fall
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,spectrum_stock_impact
+#endif
+};
 struct Event {
     Kind kind{};
     std::uint64_t tick{};
@@ -48,16 +55,22 @@ inline bool valid(const State& state,std::uint64_t tick) noexcept {
 #else
     const auto expected=tick/ticks_per_year;
 #endif
-    if(state.evaluated_year!=expected||state.events>state.evaluated_year||
-       state.delivered<state.events||(state.delivered/8>state.events||
+    if(state.evaluated_year!=expected||state.events>state.evaluated_year)return false;
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(state.delivered<state.events||(state.delivered/8>state.events||
         (state.delivered/8==state.events&&state.delivered%8)))return false;
+#endif
     std::uint64_t total=0;
     for(auto amount:state.meteoritic_iron)total+=amount;
     // No extraction yet. Require complete conservation of externally delivered stock.
     if(total!=state.delivered)return false;
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT
     // Face 1000 is a reserved discovery proposal, never a legacy meteor.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(state.delivered||(!state.events&&(state.food_lost||state.wood_lost)))return false;
+#else
     if(state.events||state.delivered||state.food_lost||state.wood_lost)return false;
+#endif
 #endif
     return true;
 }
@@ -68,7 +81,11 @@ inline bool valid_for_seed(const State& state,std::uint64_t seed,std::uint64_t t
     return valid(state,tick)&&annual_world::matches_seed(state.scheduled,seed,tick);
 }
 #endif
-inline bool advance(World& world,State& state,Event& event) noexcept {
+inline bool advance(World& world,State& state,Event& event
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ,const founder_policy::Sanctuary* sanctuary=nullptr
+#endif
+        ) noexcept {
     event={};
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
     const auto year=annual_world::year_at(world.tick);
@@ -83,6 +100,18 @@ inline bool advance(World& world,State& state,Event& event) noexcept {
     if(world.tick!=state.scheduled.tick||
        !annual_world::matches_seed(state.scheduled,world.seed,world.tick))return false;
     const auto& selected=state.scheduled;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto proposal=event_spectrum::schedule(world.seed,year);
+    if(spectrum_impact::admitted(proposal)){
+        impact_stock::Loss loss{};
+        if(state.events==UINT64_MAX||!spectrum_impact::apply(world,proposal,sanctuary,
+                state.food_lost,state.wood_lost,loss))return false;
+        ++state.events;state.evaluated_year=year;
+        event={Kind::spectrum_stock_impact,world.tick,
+               static_cast<std::uint16_t>(spectrum_impact::center(world.seed,year)),0,loss.food,loss.wood};
+        return true;
+    }
+#endif
     Event candidate{};
     if(annual_policy::legacy_meteor_enabled&&
        (selected.kind==annual_world::Kind::fragment||selected.kind==annual_world::Kind::damaging_fall))

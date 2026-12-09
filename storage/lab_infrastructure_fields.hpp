@@ -34,11 +34,13 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     }
     for(auto& t:s.sites.implements)tool_fields(io,t);
     io.field(s.sites.pending_builder);io.field(s.sites.pending_slot);
-    auto& f=s.reserve;
-    io.field(f.balance);io.field(f.target);boolean(io,f.refilling);
+    for(unsigned i=0;i<construction::store_count;++i){
+        auto& f=storage::local_state(s.reserve,i);
+        io.field(f.balance);io.field(f.target);boolean(io,f.refilling);
     io.field(f.deposited);io.field(f.withdrawn);io.field(f.spoiled);io.field(f.assisted);
     io.field(f.lots.count);for(auto& e:f.lots.expiry)io.field(e);
-    io.field(f.drying_ready);io.field(f.dried);io.field(f.drying_fuel);io.field(f.drying_failed);
+        io.field(f.drying_ready);io.field(f.dried);io.field(f.drying_fuel);io.field(f.drying_failed);
+    }
     io.field(s.cooked.meals);io.field(s.cooked.wood);io.field(s.cooked.relief);
     io.field(s.sheltered.extra_recovery);
     for(auto& c:s.shelter_conditions){

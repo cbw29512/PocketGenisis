@@ -91,11 +91,50 @@
 #define PG_D1000_RESEARCH_PROBE
 #define PG_GARDEN_SANCTUARY_PROBE
 
+// A single explicit integration candidate, not a qualified or default
+// runner. Require the caller to choose the existing conflict parameters;
+// never silently use the stress-fixture coefficients as balance values.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#if !defined(PG_CONFLICT_GATE_FACES) || !defined(PG_CONFLICT_ESCALATION_FACES) || !defined(PG_CONFLICT_MAX_DAMAGE)
+#error "MVP wiring requires explicit existing conflict policy coefficients"
+#endif
+#define PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+#define PG_LAB_FAMILY_WINDOW_EXPERIMENT
+#define PG_LAB_HIGHER_FERTILITY_EXPERIMENT
+#define PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
+#define PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
+#define PG_LAB_FOOD_MOISTURE_EXPERIMENT
+#define PG_LAB_CAREER_TIME_EXPERIMENT
+#define PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
+#define PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+#define PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT
+#define PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
+#define PG_LAB_SHARED_HAZARD_EXPERIMENT
+#define PG_LAB_WORK_ACCIDENT_EXPERIMENT
+#define PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
+#define PG_LAB_COMBINED_HAZARD_EXPERIMENT
+#define PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
+#define PG_LAB_COMBINED_CONFLICT_EXPERIMENT
+#define PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+#define PG_LAB_WATER_TREATMENT_EXPERIMENT
+#define PG_LAB_FARM_POSITION_EXPERIMENT
+#define PG_LAB_HARVEST_EVIDENCE
+#define PG_LAB_RAW_HIDE_EXPERIMENT
+// Reuse the existing versioned environmental and annual-event owners.
+// Reserved catastrophe proposals remain explicitly non-executing.
+#ifndef PG_LAB_SPECTRUM_EXPERIMENT
+#define PG_LAB_SPECTRUM_EXPERIMENT
+#endif
+#ifndef PG_LAB_THERMAL_EXPERIMENT
+#define PG_LAB_THERMAL_EXPERIMENT
+#endif
+#endif
+
 // PG_LAB_FAMILY_WINDOW_EXPERIMENT is an opt-in host calibration profile.
 // Its persistent conception stamp changes checkpoint and history identity.
 // PG_LAB_SPECTRUM_EXPERIMENT is a separate host-only candidate. Its
 // checkpoint identity differs; catastrophic/reserved faces remain no-effect.
-// It is deliberately not enabled by default.
+// Selected by the unified development candidate above, never by default.
 
 // Opt-in only: build with -DPG_LAB_FOOD_MOISTURE_EXPERIMENT to compare
 // actual full-world behavior. Ordinary lab and firmware rules stay intact.

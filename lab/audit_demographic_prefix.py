@@ -64,16 +64,19 @@ def run(root, through):
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
     for key in ('predator_runtime_version', 'work_accident_version', 'conflict_runtime_version'):
-        if key in info and info[key] != '1':
+        if key in info and info[key] not in (('1', '2') if key == 'work_accident_version' else ('1',)):
             raise ValueError(f'Unsupported hazard policy version: {key}')
     predator = info.get('predator_runtime_version') == '1'
     cause_names = dict(DEATH_CAUSES)
-    accident = info.get('work_accident_version') == '1'
+    accident = info.get('work_accident_version') in ('1', '2')
     conflict = info.get('conflict_runtime_version') == '1'
     combined = info.get('combined_hazard_version') == '1'
+    triple = info.get('combined_conflict_version') == '1'
     if (('combined_hazard_version' in info and not combined) or
+            ('combined_conflict_version' in info and not triple) or
             combined != (predator and accident) or
-            (conflict and (predator or accident))):
+            triple != (combined and conflict) or
+            (conflict and (predator or accident) and not triple)):
         raise ValueError('Combined hazard profiles not qualified')
     if predator or accident or conflict:
         cause_names[7] = 'wildlife_deaths'
@@ -123,7 +126,9 @@ def run(root, through):
         from audit_predator_prefix import audit
         wildlife["wildlife_evidence"] = audit(info, segments, prefix, people)
     if accident:
-        inactive = ("violence_deaths", "warfare_deaths", "disaster_deaths")
+        inactive = ("warfare_deaths", "disaster_deaths")
+        if not conflict:
+            inactive += ("violence_deaths",)
         if not predator:
             inactive += ("wildlife_deaths",)
         if any(causes[k] for k in inactive):
@@ -133,7 +138,12 @@ def run(root, through):
     if conflict:
         if info.get('conflict_observation_version') != '1':
             raise ValueError('Missing or unsupported conflict observation policy')
-        if any(causes[k] for k in ("wildlife_deaths","accident_deaths","warfare_deaths","disaster_deaths")):
+        inactive = ("warfare_deaths", "disaster_deaths")
+        if not predator:
+            inactive += ("wildlife_deaths",)
+        if not accident:
+            inactive += ("accident_deaths",)
+        if any(causes[k] for k in inactive):
             raise ValueError("Inactive hazard caused death")
         from audit_conflict_prefix import audit
         wildlife["conflict_evidence"] = audit(info, segments, prefix, people)

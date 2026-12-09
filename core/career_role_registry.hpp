@@ -8,11 +8,24 @@
 namespace genesis::career::registry {
 // Stable IDs for existing executable role owners. A temporary project
 // reservation is not a permanent full-time employment record.
-enum class Role : std::uint16_t { shelter_maintainer=1, builder=2, researcher=3, farmer=4, farm_logistics=5, livestock_handler=6, storekeeper=7, food_preserver=8 };
+enum class Role : std::uint16_t { shelter_maintainer=1, builder=2, researcher=3, farmer=4, farm_logistics=5, livestock_handler=6, storekeeper=7, food_preserver=8
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    ,wound_caregiver=9
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,material_processor=10
+#endif
+};
 
 inline personality_policy::Intent intent(Role role) noexcept {
     switch(role){
     case Role::shelter_maintainer:return personality_policy::Intent::maintain;
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    case Role::wound_caregiver:return personality_policy::Intent::work;
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    case Role::material_processor:return personality_policy::Intent::work;
+#endif
     case Role::builder:return personality_policy::Intent::work;
     case Role::researcher:return personality_policy::Intent::research;
     case Role::farmer:case Role::farm_logistics:case Role::livestock_handler:
@@ -27,12 +40,15 @@ inline personality_policy::Intent intent(Role role) noexcept {
 // the authoritative reservation and its own completion/release semantics.
 template<class Commit>
 inline bool admit_project(Role role,const Citizen& worker,std::uint64_t tick,
-                          Commit&& commit) noexcept {
+                          Commit&& commit,Opportunity opportunity=Opportunity::operational) noexcept {
     static_assert(noexcept(commit()),"role owner commit must be noexcept");
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(worker.career_time.retired_since)return false;
+#endif
     const auto id=static_cast<std::uint16_t>(role);
     const auto preference=intent(role);
     if(preference==personality_policy::Intent::count)return false;
-    std::array<employment::Slot,1> slots{{{id,{1,0},0,0,true}}};
+    std::array<employment::Slot,1> slots{{{id,{1,0},0,0,true,opportunity}}};
     const std::array<selection::Option,1> offers{{
         {id,preference,{},50,true,true,false}
     }};
@@ -56,7 +72,7 @@ inline bool admit_paid_task(Role role,Citizen& worker,std::uint64_t tick,Commit&
     static_assert(unsigned(Role::farmer)==work_time::first_role&&unsigned(Role::food_preserver)==work_time::last_role);
     if(!work_time::can_credit(worker.career_time,unsigned(role),tick))return false;
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
-    if(!work_accident::available())return false;
+    if(!work_accident::prepare())return false;
 #endif
     return admit_project(role,worker,tick,[&]() noexcept {
         if(!commit())return false;
@@ -72,7 +88,7 @@ inline bool admit_paid_task(Role role,Citizen& worker,std::uint64_t tick,Commit&
 }
 template<class Commit>
 inline bool admit_shelter_maintainer(const Citizen& worker,std::uint64_t tick,
-                                    Commit&& commit) noexcept {
-    return admit_project(Role::shelter_maintainer,worker,tick,commit);
+                                    Commit&& commit,Opportunity opportunity=Opportunity::operational) noexcept {
+    return admit_project(Role::shelter_maintainer,worker,tick,commit,opportunity);
 }
 }

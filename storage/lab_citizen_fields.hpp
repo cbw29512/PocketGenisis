@@ -22,6 +22,14 @@ inline void aptitude_field(Reader& io,std::int8_t& value){
 template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     io.field(c.id);io.field(c.x);io.field(c.y);
     for(auto& trait:c.personality)io.field(trait);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(c.combat_inclination);io.field(c.garment.issued);io.field(c.garment.made);io.field(c.garment.received);
+    auto& service=c.military_service;
+    io.field(service.organization);io.field(service.first_enlisted);io.field(service.enlisted);
+    io.field(service.ended);io.field(service.terms);io.field(service.training);io.field(service.duty);
+    io.field(service.last_action);io.field(service.last_promotion);io.field(service.prior_occupation);
+    io.field(service.grade);io.field(service.status);
+#endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     for(auto& trait:c.birth_personality)io.field(trait);
     io.field(c.personality_sequence);io.field(c.personality_tick);
@@ -37,10 +45,17 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
     for(auto& count:c.career_time.ticks)io.field(count);
     io.field(c.career_time.last_tick);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(c.career_time.occupation);io.field(c.career_time.occupation_since);io.field(c.career_time.last_role);
+    io.field(c.career_time.retired_since);io.field(c.career_time.support_site);
+#endif
 #endif
     io.field(c.hunger);io.field(c.thirst);
     io.field(c.remembered.food);io.field(c.remembered.water);
     io.field(c.carried.food_until);io.field(c.carried.food);io.field(c.carried.water);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(c.carried.water_source_plus_one);io.field(c.carried.water_source_burden);
+#endif
     io.field(c.fatigue);io.field(c.rest_intent);io.field(c.reproductive_drive);
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     io.field(c.last_conception_tick);
@@ -54,6 +69,11 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     io.field(c.purpose);io.field(c.health);io.field(c.lifespan_years);
     io.field(c.birth_outcome);
     for(auto& d:c.diseases){io.field(d.illness);io.field(d.immunity);io.field(d.resistance);}
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(c.pending_water.tick);io.field(c.pending_water.burden);
+    io.field(c.pending_water.tile_plus_one);io.field(c.pending_water.water_before);
+    io.field(c.pending_water.prevention_faces);
+#endif
 }
 inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
     skills::capacity*5+2+4+10+3+2+1+5*8+4+disease_count*5
@@ -68,6 +88,9 @@ inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
 #endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
     +career::work_time::wire_bytes
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    +1+9*8+2+1+1+24+2+8+2*8+2*2+1
 #endif
     ;
 }

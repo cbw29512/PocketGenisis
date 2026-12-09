@@ -5,6 +5,14 @@ namespace genesis {
 // Shared death provenance checks for RAM, archive segments and disk views.
 inline bool valid_death_outcome(const DeathRecord& d) noexcept {
     const auto& c=d.citizen;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto& service=c.military_service;
+    if(!valid_clothing(c,d.death_tick)||!valid_military_service(c,d.death_tick)||
+       !pollution_exposure::valid_at(c,d.death_tick)||
+       !military::service::runtime_admitted(service)||
+       service.status==military::service::Status::active||
+       (service.status==military::service::Status::deceased&&service.ended!=d.death_tick))return false;
+#endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
     if(!valid_career_time(c,d.death_tick))return false;
 #endif

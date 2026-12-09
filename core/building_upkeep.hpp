@@ -52,8 +52,14 @@ inline bool learn_maintenance(World& w,const construction::State& sites,
     if(learner.id<3||learner.maintenance_learned||
        life_stage(learner,w.tick)<LifeStage::adult||!discovery::available(learner)||
        live_citizen(w,learner.id)!=&learner)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(w.tick==UINT64_MAX)return false;
+    const auto action_tick=w.tick+1;
+#else
+    const auto action_tick=w.tick;
+#endif
     for(unsigned k=0;k<conditions.size();++k){
-        if(!w.tick||conditions[k].last_repair!=w.tick||
+        if(!action_tick||conditions[k].last_repair!=action_tick||
            !matches(conditions[k],sites.sites[k])||
            construction::location(learner)!=sites.sites[k].tile)continue;
         const auto* teacher=live_citizen(w,upkeep.last_worker[k]);
@@ -70,6 +76,15 @@ inline bool learn_maintenance(World& w,const construction::State& sites,
 // defer rather than repair against a future condition timestamp.
 inline bool maintain(World& w,const discovery::State& knowledge,
         const construction::State& sites,Shelters& conditions,Upkeep& upkeep,Citizen& worker) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // The survival phase acts before clock advance, just like wound care.
+    // Retirees, founders and sanctuary residents cannot enter paid repair.
+    if(w.tick==UINT64_MAX||!founder_policy::may_work(worker,w.tick)||
+       discovery::inside_sanctuary(worker,w.movement_sanctuary))return false;
+    const auto service_tick=w.tick+1;
+    if(!career::work_time::can_credit(worker.career_time,
+        unsigned(career::registry::Role::shelter_maintainer),service_tick))return false;
+#endif
     if(learn_maintenance(w,sites,conditions,upkeep,worker))return true;
     const auto k=maintenance_target(w,knowledge,sites,conditions,worker);
     if(k<0)return false;
@@ -79,13 +94,24 @@ inline bool maintain(World& w,const discovery::State& knowledge,
         if(worker.hunger>8||worker.thirst>8)return false;
         move_toward(w,worker,tile%width,tile/width);return true;
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!career::registry::admit_paid_task(career::registry::Role::shelter_maintainer,
+        worker,service_tick,[&]() noexcept {
+            return repair(w,knowledge,sites,slot,worker,conditions[slot],service_tick);
+        }))return false;
+#else
     if(!repair(w,knowledge,sites,slot,worker,conditions[slot]))return false;
+#endif
     upkeep.last_worker[slot]=worker.id;
 #ifdef PG_D1000_RESEARCH_PROBE
     if(worker.id>=3) worker.maintenance_learned=1;
 #endif
     worker.action=Action::maintain;
-    accept_responsibility(w,knowledge,sites,conditions,upkeep.roles,slot,worker);
+    accept_responsibility(w,knowledge,sites,conditions,upkeep.roles,slot,worker
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ,service_tick
+#endif
+        );
     return true;
 }
 }

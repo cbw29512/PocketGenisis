@@ -7,3 +7,7 @@ Verification: unit tests for prerequisite, resources, single tile occupancy, act
 Physical seed42 pass at 2ee9132: 3/3 structures complete at ticks343/413/618, five discoveries, two healthy-surviving births observed, four living and no deaths after43200 ticks, construction state96 bytes. Host CI passed. Multi-seed smoke test added separately. Three one-tile records are prototype only; no actual storage, shelter protection or cooking effects yet.
 
 Next functional increment: food store only, see STORAGE_CONTRACT.md. Campfire/shelter benefits remain pending. Existing construction probe unchanged.
+
+## Common building effects — owner direction 2026-12-08
+
+Every operational building has an explicit benefit and corresponding cost or penalty. Benefits must arise from its actual completed local function, while capital costs, material/resource consumption, maintenance, labor displacement, habitat changes and other applicable consequences are paid or recorded by their existing owners. Do not create a second universal effect ledger or treat every building effect as a probability roll. Actual inventory/capacity/resource changes are deterministic; uncertain outcomes use existing D10/D100/D1000 rules and signed modifiers where appropriate. No invented rates or generic free bonuses. Livestock is governed by the same rule; see LIVESTOCK_CONTRACT.md for its concrete benefit/cost pairs.

@@ -38,7 +38,11 @@ public:
     explicit FarmWorkEvidence(const std::string& prefix):out_(prefix+".farm-work.csv"){
         if(farm_work::sink)throw std::runtime_error("farm work observer already installed");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
-        out_<<"tick,actor_id,learner_id,site_slot,tile,task,stage_before,stage_after,food_before,food_after,water_before,water_after,community_id,retained_level,actor_knows,lesson_mask,role_id\n";
+        out_<<"tick,actor_id,learner_id,site_slot,tile,task,stage_before,stage_after,food_before,food_after,water_before,water_after,community_id,retained_level,actor_knows,lesson_mask,role_id";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        out_<<",barter_partner_id,barter_partner_community,barter_destination,barter_food_before,barter_food_after,barter_water_before,barter_water_after,barter_units,trade_source_polity,trade_destination_polity,trade_source_chair,trade_destination_chair,trade_source_slot,trade_destination_slot,trade_field_index";
+#endif
+        out_<<'\n';
         farm_work::context=this;farm_work::sink=collect;
     }
     FarmWorkEvidence(const FarmWorkEvidence&)=delete;
@@ -60,7 +64,15 @@ public:
             out_<<r.tick<<','<<r.actor_id<<','<<r.learner_id<<','<<r.site_slot<<','<<r.tile<<','
                 <<task_name(r.task)<<','<<r.stage_before<<','<<r.stage_after<<','<<r.food_before
                 <<','<<r.food_after<<','<<r.water_before<<','<<r.water_after<<','<<r.community<<','<<r.retained_level
-                <<','<<(r.actor_knows?1:0)<<','<<r.lesson_mask<<','<<r.role_id<<'\n';
+                <<','<<(r.actor_knows?1:0)<<','<<r.lesson_mask<<','<<r.role_id;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const auto& b=r.barter;
+            out_<<','<<b.partner<<','<<b.partner_community<<','<<b.destination<<','<<b.food_before
+                <<','<<b.food_after<<','<<b.water_before<<','<<b.water_after<<','<<b.units<<','<<b.authority.source
+                <<','<<b.authority.destination<<','<<b.authority.source_chair<<','<<b.authority.destination_chair
+                <<','<<b.authority.source_slot<<','<<b.authority.destination_slot<<','<<b.authority.field_slot;
+#endif
+            out_<<'\n';
         }
         count_=0;
     }

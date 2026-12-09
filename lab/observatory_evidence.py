@@ -5,6 +5,8 @@ MAX_SAFE = (1 << 53) - 1
 SPECIES = ("deer", "rabbit", "boar", "cattle", "chicken", "wolf", "bear", "fish")
 DEATH_CAUSES = {1: "starvation", 2: "dehydration", 3: "old_age",
                 4: "childbirth", 5: "disease", 6: "parental_childbirth"}
+HAZARD_CAUSES = {7: "wildlife_deaths", 8: "accident_deaths", 9: "violence_deaths",
+                 10: "warfare_deaths", 11: "disaster_deaths"}
 
 
 def uint(value, field, maximum=MAX_SAFE):
@@ -58,6 +60,9 @@ def biological_age_ticks(person, tick, ticks_per_year=43200):
 
 def directory(path, tick, world):
     people = {}
+    # Only admit a hazard cause when its authoritative total is present in
+    # this profile. Old directory schemas retain their strict six causes.
+    causes = {**DEATH_CAUSES, **{k: v for k, v in HAZARD_CAUSES.items() if v in world}}
     genesis = "created" in world
     if genesis != ("genesis_count" in world):
         raise ValueError("Incomplete Genesis population accounting")
@@ -96,7 +101,7 @@ def directory(path, tick, world):
             if event == "creation":
                 creations.add(ident)
         cause = uint(row["death_cause"], "death_cause")
-        if (event == "death" and cause not in DEATH_CAUSES or
+        if (event == "death" and cause not in causes or
                 event != "death" and cause != 0):
             raise ValueError("Invalid Pixel death cause")
         old = people.get(ident)
@@ -114,10 +119,10 @@ def directory(path, tick, world):
             not {"1", "2"} <= people.keys() or
             any(p["last_observed_tick"] != tick for p in living)):
         raise ValueError("Incomplete Pixel directory")
-    counts = dict.fromkeys(DEATH_CAUSES.values(), 0)
+    counts = dict.fromkeys(causes.values(), 0)
     for p in people.values():
         if p["death_cause"] is not None:
-            counts[DEATH_CAUSES[p["death_cause"]]] += 1
+            counts[causes[p["death_cause"]]] += 1
     if any(world.get(key) != value for key, value in counts.items()):
         raise ValueError("Individual death causes do not reconcile with world totals")
     for p in people.values():

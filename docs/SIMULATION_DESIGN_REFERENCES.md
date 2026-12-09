@@ -50,3 +50,18 @@ statistics remain read-only. Game abstractions are inspiration; historical
 and physical calibration must use suitable real-world evidence. No activation
 in persistent Elecrow worlds until schema, replay, capacity and hardware
 gates pass.
+
+
+## Preservation and logistics reference check — 2026-12-08
+
+Owner reaffirmed reference-first design, with existing MVP scope frozen. Before repairing an outstanding mechanic, inspect the current engine owner and a relevant documented simulation where available. Record the specific transferable mechanism, the PocketGenesis owner, limitations and acceptance evidence. Prefer published historical/physical evidence for calibration. Do not import proprietary code, assets, numerical game balance or player-controlled behavior.
+
+| Documented reference | Reusable concept | Existing PocketGenesis owner / boundary |
+| --- | --- | --- |
+| [Vintage Story food preservation](https://wiki.vintagestory.at/Food_preservation) and [cellars](https://wiki.vintagestory.at/Cellar) | Food-specific decay, environment and paid container sealing | food_store_state, food_store, technology_effects; typed food and operational container/cooling support remain D09 dependencies |
+| [RimWorld food production](https://rimworldwiki.com/wiki/Food_production) and [preserved meals](https://rimworldwiki.com/wiki/Packaged_survival_meal) | Multiple preservation paths, temperature-dependent storage, power dependence and travel provisions | Shared expiry, material conversion, transport and operating-cost owners; no indefinite shelf life assumption or imported recipe |
+| [Songs of Syx logistics](https://songsofsyx.wiki.gg/wiki/Logistics) and [warehouse](https://songsofsyx.com/wiki/index.php/Warehouse) | Staffed physical storage, crates, goods movement and slower decay | Existing local store capacity, paid work, demand and logistics; no duplicate warehouse engine |
+| [Dwarf Fortress storage](https://dwarffortresswiki.org/Storage) | Material-specific stock and container suitability | Shared inventory and material manufacturing; no automatic immunity to spoilage in stockpiles |
+| [Banished storage barn](https://banished-wiki.com/wiki/Storage_Barn) | Storage placement influences worker travel and productivity | Existing movement, labor scheduling and local demand; no free long-distance delivery |
+
+These references inform already approved D01/D02/D09 obligations, not new release requirements. See FOOD_PRESERVATION_CONTRACT.md for the historical pathways. Use the established D10/D100/D1000 rules only for uncertain outcomes; conserve actual resources deterministically. Any new feature outside the approved MVP must remain deferred. Continue retiring active blockers using their existing exit criteria.

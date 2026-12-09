@@ -14,6 +14,16 @@ class FoodWorkEvidence {
     std::size_t size_{};
     bool overflow_{};
     std::ofstream out_;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::unique_ptr<food_work::Withdrawal[]> withdrawals_=std::make_unique<food_work::Withdrawal[]>(capacity);
+    std::size_t withdrawals_count_{};
+    std::ofstream withdrawals_out_;
+    static void collect_withdrawal(void* context,const food_work::Withdrawal& r) noexcept {
+        auto& self=*static_cast<FoodWorkEvidence*>(context);
+        if(self.withdrawals_count_>=capacity){self.overflow_=true;return;}
+        self.withdrawals_[self.withdrawals_count_++]=r;
+    }
+#endif
     static void collect(void* context,const food_work::Receipt& receipt) noexcept {
         auto& self=*static_cast<FoodWorkEvidence*>(context);
         if(self.size_==capacity){self.overflow_=true;return;}
@@ -43,22 +53,62 @@ class FoodWorkEvidence {
         }
         throw std::runtime_error("invalid food work conservation");
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    static bool local(unsigned a,unsigned b) noexcept {
+        return a<std::size_t(width)*height&&b<std::size_t(width)*height&&
+            std::abs(int(a%width)-int(b%width))+std::abs(int(a/width)-int(b/width))<=1;
+    }
+    static void validate_sites(const food_work::Receipt& r){
+        using T=food_work::Task;
+        if(!r.workplace_building||r.workplace_building>r.tick||
+           !local(r.source_tile,r.workplace_tile))
+            throw std::runtime_error("invalid food workplace identity");
+        if(r.task==T::cook){
+            if(r.reserve_building||r.reserve_tile)
+                throw std::runtime_error("cooking receipt has a reserve destination");
+            return;
+        }
+        if(!r.reserve_building||r.reserve_building>r.tick||
+           !local(r.source_tile,r.reserve_tile)||
+           (r.task==T::deposit&&(r.reserve_building!=r.workplace_building||
+                               r.reserve_tile!=r.workplace_tile))||
+           (r.task==T::start_drying&&r.reserve_building==r.workplace_building))
+            throw std::runtime_error("invalid food reserve destination");
+    }
+#endif
     void stocks(const food_work::Stocks& s){
         out_<<','<<s.food<<','<<s.balance<<','<<s.pending<<','<<s.fuel<<','<<s.hunger;
     }
 public:
-    explicit FoodWorkEvidence(const std::string& prefix):out_(prefix+".food-work.csv"){
+    explicit FoodWorkEvidence(const std::string& prefix):out_(prefix+".food-work.csv")
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        ,withdrawals_out_(prefix+".food-withdrawals.csv")
+#endif
+        {
         if(food_work::sink)throw std::runtime_error("food work observer already installed");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,actor_id,recipient_id,community_id,retained_level,source_tile,workplace_tile,role_id,task";
         for(const char* label:{"before","after"})
             for(const char* field:{"food","balance","pending","fuel","hunger"})out_<<','<<field<<'_'<<label;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        out_<<",workplace_building_id,reserve_building_id,reserve_tile";
+#endif
         out_<<'\n';
         food_work::context=this;food_work::sink=collect;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(food_work::withdrawal_sink)throw std::runtime_error("duplicate withdrawal observer");
+        withdrawals_out_.exceptions(std::ios::badbit|std::ios::failbit);
+        withdrawals_out_<<"tick,store_id,recipient_id,provider_id,withdrawn_total,store_tile,source_tile,recipient_tile,balance_before,balance_after\n";
+        food_work::withdrawal_context=this;food_work::withdrawal_sink=collect_withdrawal;
+#endif
     }
     FoodWorkEvidence(const FoodWorkEvidence&)=delete;
     FoodWorkEvidence& operator=(const FoodWorkEvidence&)=delete;
-    ~FoodWorkEvidence(){food_work::context=nullptr;food_work::sink=nullptr;}
+    ~FoodWorkEvidence(){food_work::context=nullptr;food_work::sink=nullptr;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        food_work::withdrawal_context=nullptr;food_work::withdrawal_sink=nullptr;
+#endif
+    }
     void drain(){
         if(overflow_)throw std::runtime_error("food work evidence overflow");
         for(std::size_t i=0;i<size_;++i){
@@ -66,12 +116,35 @@ public:
             if(!r.actor||r.level>5||(r.level&&!r.community)||
                r.source_tile>=std::size_t(width)*height||r.workplace_tile>=std::size_t(width)*height)
                 throw std::runtime_error("invalid food work identity");
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            validate_sites(r);
+#endif
             out_<<r.tick<<','<<r.actor<<','<<r.recipient<<','<<r.community<<','<<r.level
                 <<','<<r.source_tile<<','<<r.workplace_tile<<','<<r.role<<','<<validate(r);
-            stocks(r.before);stocks(r.after);out_<<'\n';
+            stocks(r.before);stocks(r.after);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            out_<<','<<r.workplace_building<<','<<r.reserve_building<<','<<r.reserve_tile;
+#endif
+            out_<<'\n';
         }
         size_=0;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        for(std::size_t i=0;i<withdrawals_count_;++i){
+            const auto& r=withdrawals_[i];
+            if(!r.tick||!r.store||r.store>=r.tick||!r.recipient||!r.provider||!r.total||
+               r.before>storage::capacity||r.before!=r.after+1||
+               !local(r.store_tile,r.source_tile)||!local(r.source_tile,r.recipient_tile))
+                throw std::runtime_error("invalid actual reserve withdrawal");
+            withdrawals_out_<<r.tick<<','<<r.store<<','<<r.recipient<<','<<r.provider<<','<<r.total
+                <<','<<r.store_tile<<','<<r.source_tile<<','<<r.recipient_tile<<','<<r.before<<','<<r.after<<'\n';
+        }
+        withdrawals_count_=0;
+#endif
     }
-    void flush(){drain();out_.flush();}
+    void flush(){drain();out_.flush();
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        withdrawals_out_.flush();
+#endif
+    }
 };
 }

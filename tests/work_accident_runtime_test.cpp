@@ -4,6 +4,7 @@
 #define PG_LAB_WORK_ACCIDENT_EXPERIMENT
 #include "../tools/lab_full_profile.hpp"
 #include "../core/integrated_world.hpp"
+#include "work_accident_recovery_cases.hpp"
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -127,6 +128,7 @@ int main(){
               "preserve paid work and no second healing or aging");
         check(!w->pregnancy_count&&w->lost_gestations==1&&w->tiles[tile].food==49,
               "lost gestation and completed resources reconcile");
+        work_accident_recovery_cases::run(check);
         work_accident::sink=nullptr;work_accident::context=nullptr;
         std::cout<<"PASS actual work accident, shared archive and lifecycle conservation\n";return 0;
     }catch(const std::exception& e){work_accident::sink=nullptr;work_accident::context=nullptr;

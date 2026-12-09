@@ -3,6 +3,12 @@
 #error "Multi-field farming requires its isolated profile"
 #endif
 #include "irrigation.hpp"
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+#include "farm_responsibility.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "food_council.hpp"
+#endif
+#endif
 #ifdef PG_FARM_APPRENTICE_PROBE
 #ifndef PG_MORTAL_FARMING_PROBE
 #error "Apprenticeship requires existing mortal farming"
@@ -11,10 +17,87 @@
 #endif
 
 namespace genesis::multi_field {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned scheduling_version=12;
+// Continuous observed support from an existing staffed food store.
+struct SupportWindow {std::uint64_t site{},manager{},since{},withdrawn_at_start{};};
+#endif
 struct State {
     std::array<agriculture::State,construction::field_count> crops{};
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    farm_responsibility::Positions roles{};
+    workplace_responsibility::Position storekeeper{},herder{};
+    std::array<workplace_responsibility::Position,construction::extra_stores> extra_storekeepers{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::array<workplace_responsibility::Position,construction::extra_enclosures> extra_herders{};
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    food_council::State council{};
+    std::array<food_council::State,construction::extra_stores> extra_councils{};
+    food_barter::State market{};
+    std::array<SupportWindow,construction::store_count> support_windows{};
+#endif
+#endif
 };
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+template<class S> inline auto& store_position(S& s,unsigned i) noexcept {
+    return i?s.extra_storekeepers[i-1]:s.storekeeper;
+}
+template<class S> inline auto& herder_position(S& s,unsigned i) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    return i?s.extra_herders[i-1]:s.herder;
+#else
+    (void)i;return s.herder;
+#endif
+}
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Actual existing storekeeper, working at the completed physical site.
+inline std::uint64_t material_market(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const State& s,const Citizen& worker) noexcept {
+    if(worker.x>=width||worker.y>=height)return 0;
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto slot=construction::store_slot(i);
+        const auto& site=sites.sites[slot];const auto& p=store_position(s,i);
+        if(p.manager==worker.id&&site.stage==construction::Stage::complete&&site.started&&
+           site.tile==construction::location(worker)&&
+           workplace_responsibility::valid(w,knowledge,site,p,career::registry::Role::storekeeper))
+            return site.started;
+    }
+    return 0;
+}
+#endif
+inline bool has_primary(const State& s,std::uint64_t id) noexcept {
+    if(!id)return false;
+    for(unsigned i=0;i<construction::enclosure_count;++i)if(herder_position(s,i).manager==id)return true;
+    for(unsigned i=0;i<construction::store_count;++i)if(store_position(s,i).manager==id)return true;
+    for(const auto& r:s.roles)if(r.manager==id)return true;
+    return false;
+}
+inline bool unique_primary(const State& s) noexcept {
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto id=store_position(s,i).manager;
+        if(!id)continue;
+        for(unsigned j=0;j<construction::enclosure_count;++j)if(id==herder_position(s,j).manager)return false;
+        for(unsigned j=0;j<i;++j)if(store_position(s,j).manager==id)return false;
+        for(const auto& r:s.roles)if(r.manager==id)return false;
+    }
+    for(unsigned i=0;i<construction::enclosure_count;++i){
+        const auto id=herder_position(s,i).manager;
+        if(!id)continue;
+        for(unsigned j=0;j<i;++j)if(id==herder_position(s,j).manager)return false;
+        for(const auto& r:s.roles)if(id==r.manager)return false;
+    }
+    return true;
+}
+#endif
 inline bool valid(const State& s) noexcept {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(const auto& window:s.support_windows){
+        if(bool(window.site)!=bool(window.manager)||bool(window.site)!=bool(window.since)||
+           (!window.site&&window.withdrawn_at_start)||
+           (window.site&&(window.manager<3||window.site>window.since)))return false;
+    }
+#endif
     for(const auto& c:s.crops) if(!agriculture::valid(c)) return false;
     return true;
 }
@@ -40,7 +123,14 @@ struct Work {
     mutable std::uint64_t apprentice{};
 #endif
     const founder_policy::Sanctuary* sanctuary{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    mutable bool council_selected{};
+    // One exclusive reservation per physical field, not per world.
+    mutable std::array<std::uint64_t,construction::field_count> field_workers{};
+    mutable std::array<bool,construction::field_count> field_council{};
+#endif
     bool productive(const World& w,Citizen& c) const noexcept {
+#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
         if(storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)) return true;
         if(discovery::economy_paused(research,&w,sanctuary)||construction::active(sites)>=0) {
 #ifdef PG_IRRIGATION_PROBE
@@ -49,10 +139,15 @@ struct Work {
             return false;
 #endif
         }
+#endif
 #ifdef PG_IRRIGATION_PROBE
         if(farm_planning::seek(w,research,sites,c)) return true;
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!discovery::is_researcher(research,c.id)&&agriculture::eligible_worker(w,research,c)) {
+#else
         if(!chosen&&agriculture::eligible_worker(w,research,c)) {
+#endif
 #ifdef PG_LIVESTOCK_PROBE
             // A known completed workplace is a bounded catalog lookup,
             // not a local exploration search. Walk back even from far away.
@@ -60,15 +155,41 @@ struct Work {
 #else
             int best=settlement::home_radius+1,ready=-1;
 #endif
+ #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            bool preferred=false;
+#endif
             for(unsigned i=0;i<construction::field_count;++i) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                if(field_workers[i])continue;
+#endif
                 const auto slot=construction::field_slot(i);
-                if(agriculture::task(w,sites,farms.crops[i],w.tick+1,slot)==agriculture::Task::none) continue;
+                const auto task=agriculture::task(w,sites,farms.crops[i],w.tick+1,slot);
+                if(task==agriculture::Task::none) continue;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                const bool priority=food_council::priority(w,sites,reserve,farms,c,i,task);
+                if(preferred&&!priority)continue;
+                if(priority&&!preferred){best=width+height;preferred=true;}
+#endif
                 const auto tile=sites.sites[slot].tile;
                 const int d=std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width));
-                if(d<best) {best=d;ready=int(i);}
+                if(d<best
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+                   ||(d==best&&farms.roles[i].manager==c.id)
+#endif
+                   ) {best=d;ready=int(i);}
             }
             if(ready>=0) {
-                if(!best) {chosen=c.id;selected=unsigned(ready);return true;}
+                if(!best) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    field_workers[unsigned(ready)]=c.id;
+                    field_council[unsigned(ready)]=preferred;
+                    // Keep the original representative for the existing
+                    // apprentice observer. Only actual work grants lessons.
+                    if(!chosen){chosen=c.id;selected=unsigned(ready);council_selected=preferred;}
+#else
+                    chosen=c.id;selected=unsigned(ready);
+#endif
+                    return true;}
                 if(c.hunger<=8&&c.thirst<=8) {
                     const auto tile=sites.sites[construction::field_slot(unsigned(ready))].tile;
                     move_toward(w,c,tile%width,tile/width);return true;

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
 
-from observatory_evidence import SPECIES, directory, final_row, hall_of_fame, metrics, uint
+from observatory_evidence import SPECIES, HAZARD_CAUSES, directory, final_row, hall_of_fame, metrics, uint
 from observatory_buildings import building_history
 from observatory_world_events import read_world_events
 
@@ -43,6 +43,10 @@ def build_snapshot(folder, world_id, revision=None):
         raise ValueError("Only completed civilization runs are supported")
     tick = uint(final["tick"], "tick")
     summary = metrics(final, WORLD)
+    # Hazard totals are optional by compiled profile, distinct from stock.
+    hazard_fields = tuple(k for k in HAZARD_CAUSES.values() if k in final)
+    if hazard_fields:
+        summary.update(metrics(final, hazard_fields))
     if "created" in final or "genesis_count" in final:
         if not {"created", "genesis_count"} <= final.keys():
             raise ValueError("Incomplete Genesis population accounting")

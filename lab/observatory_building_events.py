@@ -64,7 +64,13 @@ def read_building_events(event_path, world_id, final_tick):
         else:
             if not old or (old["kind"], old["slot"], old["tile"], old["x"], old["y"], old["started"]) != (kind, slot, tile, x, y, started):
                 raise ValueError("Building event references an unknown or changed identity")
-            if tick <= old["last_event"] or work < old["work"] or required != old["required"]:
+            # A late death can abandon an admission on its very first tick.
+            # This is the only legal same-tick transition on one building.
+            late_death = (tick == old["last_event"] and action == "abandoned" and
+                          old.get("last_action") in ("started", "resumed") and
+                          builder is None and work == old["work"])
+            if ((tick <= old["last_event"] and not late_death) or
+                    work < old["work"] or required != old["required"]):
                 raise ValueError("Building event chronology or work regressed")
             allowed = {"resumed": old["stage"] == "abandoned",
                        "completed": old["stage"] == "building" and work == required,
@@ -98,6 +104,7 @@ def read_building_events(event_path, world_id, final_tick):
         if actor:
             old["contributors"].add(str(actor))
         old["last_event"] = tick
+        old["last_action"] = action
         event_id = f"{world_id}:building:{local}:{tick}:{action}"
         if event_id in event_ids:
             raise ValueError("Duplicate building event identity")

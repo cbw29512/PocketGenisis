@@ -32,7 +32,12 @@ inline bool write_spectrum_event(std::ostream& out,const World& world,
     out<<p.year<<','<<p.tick<<','<<p.face<<',';
     spectrum_csv_text(out,event_spectrum::title(p.face));
     out<<','<<spectrum_band_name(p.band)<<','<<p.conditional_face<<','
-       <<unsigned(p.severity)<<','<<unsigned(p.family)<<','<<spectrum_event_status(m.effect)
+       <<unsigned(p.severity)<<','<<unsigned(p.family)<<','
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+       <<(spectrum_impact::admitted(p)?"mapped_stock":spectrum_event_status(m.effect))
+#else
+       <<spectrum_event_status(m.effect)
+#endif
        <<','<<event_spectrum::rules_version<<','<<m.duration_years<<','
        <<(duration?p.tick+duration:0)<<','<<m.rates.food<<','<<m.rates.water<<','
        <<m.rates.wood<<','<<m.rates.fish_births<<','<<m.rates.wild_births<<','

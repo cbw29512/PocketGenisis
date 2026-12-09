@@ -10,9 +10,38 @@ EVENTS = ("introduction", "transmission", "recovery", "fatal", "immunity_expired
 def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=None):
     info = info or {}
     evidence_version = info.get("disease_roll_evidence_version")
-    if evidence_version not in (None, "2"):
+    if evidence_version not in (None, "2", "3", "4"):
         raise ValueError("Unsupported disease roll evidence version")
-    strict = evidence_version == "2"
+    strict = evidence_version in ("2", "3", "4")
+    treated = evidence_version in ("3", "4")
+    polluted = evidence_version == "4"
+    if polluted != (info.get("pollution_exposure_version") in ("1", "2", "3")):
+        raise ValueError("Pollution exposure policy identity mismatch")
+    ledger_version = info.get("pollution_ledger_evidence_version")
+    if ledger_version not in (None, "1", "2", "3") or (ledger_version and not polluted) or (
+            ledger_version in ("2", "3") and ledger_version != info.get("pollution_exposure_version")) or (
+            info.get("pollution_exposure_version") in ("2", "3") and ledger_version != info.get("pollution_exposure_version")):
+        raise ValueError("Unsupported spatial pollution evidence")
+    spatial = None
+    if ledger_version:
+        from audit_pollution import PollutionReplay
+        spatial = PollutionReplay(int(info["map_width"])*int(info["map_height"]), ledger_version)
+    kinds = KINDS + (("pollution_exposure",) if polluted else ())
+    pollution_fields = ("water_tile", "organic_burden", "water_before", "water_after", "resistance")
+    continuous = ledger_version == "3"
+    if continuous:
+        pollution_fields += ("water_source_tick",)
+    polluted_draws = set()
+    if treated != (info.get("water_treatment_version") == "1"):
+        raise ValueError("Water treatment policy identity mismatch")
+    episode_version = info.get("disease_episode_version")
+    if episode_version not in (None, "1") or (episode_version and not continuous):
+        raise ValueError("Unsupported disease episode policy")
+    episodes = None
+    if episode_version:
+        from disease_episode_replay import EpisodeReplay
+        episodes = EpisodeReplay()
+    prevention = Counter()
     gate_faces = uint(info.get("disease_introduction_winning_faces", "5"),
                       "configured gate faces", 10000)
     gate_interval = uint(info.get("disease_introduction_interval", "3600"),
@@ -27,6 +56,10 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     # Match each observed case/recovery to its actual draw receipt, keyed
     # by tick, strain and identity, rather than just comparing totals.
     for start, end, folder in segments:
+        if spatial:
+            spatial.segment(folder, prefix, start, end)
+        if episodes:
+            episodes.segment(folder, prefix, start, end)
         events = folder / f"{prefix}.disease.csv"
         rolls = folder / f"{prefix}.disease-rolls.csv"
         events_due = Counter()
@@ -48,10 +81,68 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                     "total_faces", "skip_reason", "strain", "pixel_id")
         if strict:
             required += ("roll", "base_winning_faces", "exposure_modifier_percent")
+        if treated:
+            required += ("prevention_faces",)
+            # Stream the paid-treatment ledger by tick, retaining only one tick.
+            services = iter(rows(folder / f"{prefix}.water-treatment.csv",
+                ("tick", "recipient_id", "provider_id", "community_id", "hearth",
+                 "level", "wood_before", "wood_after")))
+            current = next(services, None)
+            service_tick = 0
+            service_levels = {}
+            def advance_service(target):
+                nonlocal current, service_tick, service_levels
+                while current is not None:
+                    at = uint(current["tick"], "treatment tick")
+                    if at > target:
+                        break
+                    if not start < at <= end or at < service_tick:
+                        raise ValueError("Invalid water treatment chronology")
+                    if at != service_tick:
+                        service_levels = {}
+                        service_tick = at
+                    recipient = uint(current["recipient_id"], "recipient")
+                    provider = uint(current["provider_id"], "provider")
+                    level = uint(current["level"], "level", 5)
+                    before = uint(current["wood_before"], "fuel before")
+                    after = uint(current["wood_after"], "fuel after")
+                    if (recipient < 3 or provider < 3 or not level or recipient in service_levels
+                            or not uint(current["community_id"], "community") or before != after + 1
+                            or uint(current["hearth"], "hearth") >= int(info["map_width"])*int(info["map_height"])):
+                        raise ValueError("Invalid paid water treatment")
+                    service_levels[recipient] = level
+                    prevention["paid_drinks"] += 1
+                    prevention["fuel_units"] += 1
+                    current = next(services, None)
+        if polluted:
+            required += pollution_fields
+        polluted_draws.clear()
+        pollution_tick = 0
         for row in rows(rolls, required):
             tick, kind = uint(row["tick"], "tick"), row["roll_kind"]
-            if not start < tick <= end or kind not in KINDS:
+            if not start < tick <= end or kind not in kinds:
                 raise ValueError("Invalid disease roll")
+            if polluted:
+                if tick != pollution_tick:
+                    pollution_tick = tick
+                    polluted_draws.clear()
+                if kind == "pollution_exposure":
+                    actor = uint(row["pixel_id"], "polluted drink recipient")
+                    tile = uint(row["water_tile"], "water tile")
+                    burden = uint(row["organic_burden"], "organic burden", (1 << 64)-1)
+                    before = uint(row["water_before"], "water before", 65535)
+                    after = uint(row["water_after"], "water after", 65535)
+                    resistance = uint(row["resistance"], "resistance", 100)
+                    if (actor < 3 or actor in polluted_draws or row["strain"] != "0" or tick % 60 or
+                            tile >= int(info["map_width"])*int(info["map_height"]) or not burden or
+                            not before or after != before-1 or row["drawn"] != "1" or
+                            uint(row["base_winning_faces"], "base risk", 10000) != 2000*(200-resistance)//200):
+                        raise ValueError("Pollution exposure lacks a real local water debit")
+                    if continuous and not 0 <= tick-uint(row["water_source_tick"], "source tick") < 60:
+                        raise ValueError("Pollution draw outside actual exposure window")
+                    polluted_draws.add(actor)
+                elif any(row[k] for k in pollution_fields):
+                    raise ValueError("Unexpected polluted drink provenance")
             record = draws[kind]
             group = (tick, row["strain"])
             if kind == "introduction_exposure":
@@ -61,7 +152,8 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                         ("protected_citizen", "dead", "immune", "already_ill") or
                         any(row[k] for k in ("success", "winning_faces", "total_faces")) or
                         (strict and any(row[k] for k in ("roll", "base_winning_faces",
-                                                         "exposure_modifier_percent")))):
+                                                         "exposure_modifier_percent")))
+                        or (treated and row["prevention_faces"])):
                     raise ValueError("Invalid skipped disease opportunity")
                 record["skipped"] += 1
                 continue
@@ -75,7 +167,19 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                 raw = uint(row["roll"], "actual disease roll", 9999)
                 base = uint(row["base_winning_faces"], "base disease chance", 10000)
                 modifier = uint(row["exposure_modifier_percent"], "exposure modifier")
-                if faces != min(10000, base * modifier // 100) or (raw < faces) != (row["success"] == "1"):
+                reduction = 0
+                if treated:
+                    advance_service(tick)
+                    reduction = uint(row["prevention_faces"], "prevention faces", 50)
+                    expected = (10 * service_levels.get(int(row["pixel_id"]), 0)
+                                if kind in ("introduction_exposure", "pollution_exposure") and row["strain"] == "0" and service_tick == tick else 0)
+                    # Continuous pollution draws match the selected drink's
+                    # actual earlier treatment through independent spatial replay.
+                    if not (continuous and kind == "pollution_exposure") and reduction != expected:
+                        raise ValueError("Disease prevention lacks matching paid treatment")
+                    prevention["exposures_modified"] += int(reduction > 0)
+                    prevention["winning_faces_removed"] += min(reduction, min(10000, base * modifier // 100))
+                if faces != max(0, min(10000, base * modifier // 100)-reduction) or (raw < faces) != (row["success"] == "1"):
                     raise ValueError("Disease draw disagrees with threshold or modifier")
                 if kind == "introduction_gate" and (
                         base != gate_faces or modifier != 100 or tick % gate_interval
@@ -88,18 +192,35 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
             if kind == "introduction_gate" and row["success"] == "1":
                 gates[group] += 1
             outcome = {"introduction_exposure": "introduction",
+                       "pollution_exposure": "introduction",
                        "contact_exposure": "transmission",
                        "recovery_immunity": "recovery"}.get(kind)
             if outcome and (kind == "recovery_immunity" or row["success"] == "1"):
                 rolls_due[(tick, row["strain"], row["pixel_id"], outcome)] += 1
+        if treated:
+            advance_service(end)
+            if current is not None:
+                raise ValueError("Water treatment outside segment")
         if gates != selections or events_due != rolls_due:
             raise ValueError("Disease opportunity and event receipts do not reconcile")
     if expected_fatalities is not None and fatal != Counter(expected_fatalities):
         raise ValueError("Disease fatality identities do not match mortality ledger")
     if counts["fatal"] != disease_deaths:
         raise ValueError("Disease fatality ledger mismatch")
-    for kind in KINDS:
+    for kind in kinds:
         draws[kind]["expected_successes"] = expected_faces[kind] / 10000
     return dict(events={kind: counts[kind] for kind in EVENTS},
                 opportunities=dict(draws), raw_dice_faces_recorded=strict,
-                verified_draws=verified_draws)
+                verified_draws=verified_draws,
+                **({"episode_replay": dict(infections=episodes.infections,
+                    recoveries=episodes.recoveries, fatal_episodes=episodes.deaths,
+                    active_illness=sum(v[0] == "ill" for v in episodes.active.values()),
+                    active_immunity=sum(v[0] == "immune" for v in episodes.active.values()))}
+                   if episodes else {}),
+                **({"pollution": dict(deposited=spatial.deposited, recovered=spatial.recovered,
+                    contaminated_drinks=spatial.drinks, matched_draws=spatial.draws,
+                    polluted_tiles=len(spatial.burden),
+                    **(dict(carried_water_gathered=spatial.gathered, carried_water_consumed=spatial.consumed)
+                       if spatial.version in ("2", "3") else {}))} if spatial else {}),
+                **({"water_treatment": {k: prevention[k] for k in ("paid_drinks", "fuel_units",
+                    "exposures_modified", "winning_faces_removed")}} if treated else {}))

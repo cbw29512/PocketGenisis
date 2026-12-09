@@ -13,8 +13,14 @@ inline bool seek(World const& w,const discovery::State& research,
     if(!is_founder(c)||!discovery::available(c)||c.hunger>8||c.thirst>8) return false;
     const auto owner=unsigned(c.id-1);
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(construction::project_for(sites,c.id)>=0)return construction::return_to_project(w,sites,c);
+    // One new site admission per tick, but no global active-project veto.
+    if(sites.pending_builder)return false;
+#else
     const auto active=construction::active(sites);
     if(active>=0) return construction::return_to_project(w,sites,c);
+#endif
     if(discovery::economy_paused(research)) return false;
 #ifdef PG_LIVESTOCK_PROBE
     // Resume a known paid structure before surveying new land. Scan only

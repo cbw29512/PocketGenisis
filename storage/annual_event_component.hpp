@@ -12,7 +12,11 @@ inline constexpr std::uint32_t magic=0x45414750; // PGAE
 inline constexpr std::uint16_t version=1;
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT
 // Bind the standalone component to the same effect policy revision.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr std::uint16_t rules=100+annual_policy::version+spectrum_impact::version;
+#else
 inline constexpr std::uint16_t rules=1+annual_policy::version;
+#endif
 #else
 inline constexpr std::uint16_t rules=1;
 #endif

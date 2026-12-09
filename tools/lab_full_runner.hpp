@@ -9,6 +9,14 @@
 #include "lab_full_archive_pressure.hpp"
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
 #include "lab_material_evidence.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "lab_manure_work_evidence.hpp"
+#include "lab_pollution_evidence.hpp"
+#include "lab_cordage_evidence.hpp"
+#include "lab_clothing_evidence.hpp"
+#include "lab_material_handoff_evidence.hpp"
+#include "lab_career_support_evidence.hpp"
+#endif
 #endif
 #include "../storage/lab_full_history_index.hpp"
 #include "../storage/replay_lineage.hpp"
@@ -39,24 +47,42 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     std::ofstream material_csv(prefix+".materials.csv");
     material_csv.exceptions(std::ios::badbit|std::ios::failbit);
     materials::header(material_csv);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    materials::ProcessingEvidence material_work(prefix,sim.state().wild.raw_hides,sim.state().world.tick);
+    ManureWorkEvidence manure_work(prefix);
+    PollutionEvidence pollution_evidence(prefix,sim.state().animals.organic.pollution);
+    CordageEvidence cordage_work(prefix,sim.state().wild.raw_hides.bindings);
+    ClothingEvidence clothing_work(prefix,sim.state().wild.raw_hides);
+    MaterialHandoffEvidence material_handoffs(prefix);
+    CareerSupportEvidence career_supports(prefix);
+#endif
 #endif
     std::ostringstream catalog,gaps;write_event_catalog(catalog);write_accounting_gaps(gaps);
     run_storage::immutable_text(directory/"event_catalog.csv",catalog.str());
     run_storage::immutable_text(directory/"accounting_gaps.csv",gaps.str());
     const HistorySummary history_summary{history.count(),history.causes()};
-    bool first=true;FoodWatch food;std::uint64_t active_max=0,active_sum=0;
+    bool first=true;std::array<FoodWatch,construction::store_count> food{};
+    const auto food_total=[&](std::uint64_t FoodWatch::*field){
+        std::uint64_t n=0;for(const auto& watch:food)n+=watch.*field;return n;
+    };
+    std::uint64_t active_max=0,active_sum=0;
     const auto began=std::chrono::steady_clock::now();auto year_began=began;
     std::uint64_t elapsed=0;
     auto emit=[&](const char* status) {
         const auto& state=sim.state();const auto year=state.world.tick/ticks_per_year;
         peak=std::max(peak,state.world.descendant_count+2);
         const auto row=capture(state,requested_seed,year,peak,cadence,status,active_max,active_sum,
-            food.fresh_deposited,food.dried_completed,food.fresh_spoiled,food.dried_spoiled,
+            food_total(&FoodWatch::fresh_deposited),food_total(&FoodWatch::dried_completed),food_total(&FoodWatch::fresh_spoiled),food_total(&FoodWatch::dried_spoiled),
             &history_summary);
         write_csv_row(csv,row);if(!first)json<<',';first=false;write_json_row(json,row);
         write_research_rows(research,state,year);csv.flush();json.flush();research.flush();
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
         materials::snapshot(material_csv,state.wild.raw_hides,state.world.tick);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        cordage_work.snapshot(state.wild.raw_hides.bindings,state.world.tick);
+        material_handoffs.snapshot(state.wild.raw_hides,state.world.tick);
+        clothing_work.snapshot(state.wild.raw_hides,state.world.tick);
+#endif
         material_csv.flush();
 #endif
         std::cerr<<"seed="<<requested_seed<<" accepted="<<row.accepted_seed<<" year="<<row.year
@@ -79,7 +105,9 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     SegmentTiming timing;
     phase_profile::Timing phases;
     while(sim.state().world.tick<segment_end) {
-        const auto lots_before=sim.state().reserve.lots;
+        std::array<storage::batches::Ledger,construction::store_count> lots_before{};
+        for(unsigned i=0;i<construction::store_count;++i)
+            lots_before[i]=storage::local_state(sim.state().reserve,i).lots;
         timing.begin();
         phases.begin();
         if(!sim.step_with_population(cadence,trusted_tick))
@@ -87,8 +115,19 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
                                      std::to_string(sim.state().world.tick));
         phases.finish();
         timing.engine();
-        evidence.step(sim);timing.evidence();const auto& state=sim.state();
-        food.account(lots_before,state.reserve.lots,state.world.tick);
+        evidence.step(sim);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        material_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
+        manure_work.drain(sim.state().world.tick);
+        pollution_evidence.drain(sim.state().world.tick);
+        cordage_work.drain(sim.state().wild.raw_hides.bindings,sim.state().world.tick);
+        clothing_work.drain(sim.state().wild.raw_hides,sim.state().world.tick);
+        material_handoffs.drain(sim.state().world.tick);
+        career_supports.drain(sim.state().world.tick);
+#endif
+        timing.evidence();const auto& state=sim.state();
+        for(unsigned i=0;i<construction::store_count;++i)
+            food[i].account(lots_before[i],storage::local_state(state.reserve,i).lots,state.world.tick);
         const auto active=discovery::active_experiments(state.knowledge);
         active_sum+=active;active_max=std::max<std::uint64_t>(active_max,active);
         peak=std::max(peak,state.world.descendant_count+2);
@@ -114,6 +153,9 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         emit(status.c_str());break;
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    material_work.flush();manure_work.flush();pollution_evidence.flush();cordage_work.flush();clothing_work.flush();material_handoffs.flush();career_supports.flush();
+#endif
     timing.report(std::cerr,requested_seed,sim.state().world.tick);
     phases.report(std::cerr,requested_seed,sim.state().world.tick);
     return {sim.state().world.tick,peak,status};

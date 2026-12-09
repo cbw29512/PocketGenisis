@@ -3,6 +3,7 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_full_archive_checkpoint.hpp"
 #include "../core/late_hazard_mortality.hpp"
+#include "injury_transaction_cases.hpp"
 #include "../tools/lab_full_statistics_population.hpp"
 #include <filesystem>
 #include <iostream>
@@ -45,6 +46,7 @@ static void late_hazard_fixture(){
 int main(){
     try{
         late_hazard_fixture();
+        injury_transaction_cases::run(check);
         auto sim=std::make_unique<integrated::State>();auto& w=sim->world;
         initialize(w,42);w.tick=20*ticks_per_year;w.descendant_count=5;w.next_citizen_id=8;
         for(unsigned i=0;i<5;++i){

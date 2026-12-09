@@ -12,8 +12,401 @@ template<class F>static void rejects(F f,const char* why){
     try{f();}catch(const std::exception&){return;}
     throw std::runtime_error(why);
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+static void check_council_jurisdiction(){
+    auto state=std::make_unique<integrated::State>();
+    auto& w=state->world;auto& sites=state->sites;auto& farms=state->farms;
+    w.tick=20*ticks_per_year;w.descendant_count=5;w.next_citizen_id=8;
+    w.surface_rules=physical_surface_rules_id;
+    for(unsigned i=0;i<5;++i){
+        auto& worker=w.descendants[i];
+        worker.id=3+i;worker.birth_tick=1;worker.x=2+i;worker.y=1;
+        worker.health=100;worker.personality.fill(50);
+        auto* holder=discovery::insert_holder(state->knowledge,worker.id);
+        check(holder!=nullptr,"council member holder");holder->community=0;
+    }
+    state->knowledge.community_count=1;state->knowledge.communities[0].id=7;
+    auto* tech=discovery::reserve_annual(state->knowledge,0,discovery::food_storage);
+    check(tech!=nullptr,"store knowledge");tech->level=1;tech->historical_max=1;
+    auto place=[&](unsigned slot,unsigned tile,std::uint64_t id){
+        auto& s=sites.sites[slot];s.stage=construction::Stage::complete;
+        s.tile=tile;s.started=id;s.finished=id+1;w.tiles[tile].surface=Surface::land;
+    };
+    place(construction::store,width+2,1);
+    place(construction::field_slot(0),width+3,3);
+    place(construction::field_slot(1),width+40,5);
+    farms.storekeeper.manager=3;farms.roles[0].manager=4;farms.roles[1].manager=5;
+    w.descendants[1].farming_lessons=7;w.descendants[2].farming_lessons=7;
+    w.descendants[2].x=40;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.chair==3&&farms.council.store==1&&farms.council.fields==1,
+          "authority limited to actual nearby staffed field");
+    check(!food_council::record(farms.council,w.tick,5,1,agriculture::Task::harvest),
+          "remote field not governed");
+    check(food_council::record(farms.council,w.tick,4,0,agriculture::Task::harvest)&&
+          farms.council.last_store==1,"actual local authority receipt");
+    ++w.tick;
+    place(construction::store_slot(1),width+41,7);
+    farms.extra_storekeepers[0].manager=6;w.descendants[3].x=41;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.fields==1&&farms.extra_councils[0].chair==6&&
+          farms.extra_councils[0].store==7&&farms.extra_councils[0].fields==2,
+          "two simultaneous independent local councils");
+    check(food_council::record(farms.council,w.tick,4,0,agriculture::Task::harvest)&&
+          food_council::record(farms.extra_councils[0],w.tick,5,1,agriculture::Task::harvest)&&
+          !food_council::record(farms.extra_councils[0],w.tick,5,1,agriculture::Task::harvest),
+          "independent service budgets, one action per local council");
+    auto& second=farms.extra_councils[0];
+    second.fields=3;
+    check(!food_council::valid_all(farms,w.tick),"overlapping field authority rejected");
+    second.fields=2;
+    const auto bilateral=food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr);
+    check(bilateral.source==1&&bilateral.destination==7&&bilateral.source_chair==3&&
+          bilateral.destination_chair==6&&
+          !food_council::trade_authority(w,state->knowledge,sites,farms,0,0,nullptr).source,
+          "two independent standing trade authorities");
+    // Separate remote settlements were verified above. For an adjacent
+    // fixture, move the second store and its field into a real border
+    // arrangement. The equidistant first field belongs to the first store.
+    place(construction::store_slot(1),width+4,7);
+    place(construction::field_slot(1),width+5,5);
+    w.descendants[2].x=5;w.descendants[3].x=4;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.fields==1&&second.fields==2,"adjacent independent councils");
+    const auto source=width+3,destination=width+4;
+    w.tiles[source].food=50;w.tiles[source].water=4;
+    w.tiles[width+2].food=80;
+    w.tiles[3].food=80;w.tiles[2*width+3].food=80;
+    w.tiles[destination].food=20;w.tiles[destination].water=50;
+    food_barter::State market{};
+    const auto offer=food_barter::plan(w,state->knowledge,sites,w.descendants[1],
+        construction::field_slot(0),4,6,nullptr,construction::store_slot(1),
+        food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr));
+    check(offer.units==4&&offer.authority.source==1&&offer.authority.destination==7,
+          "actual adjacent stock and both current chair terms authorize exchange");
+    check(food_barter::exchange(w,market,source,offer)==4&&
+          w.tiles[source].food==46&&w.tiles[source].water==8&&
+          w.tiles[destination].food==24&&w.tiles[destination].water==46&&
+          market.negotiated==1&&market.negotiated_units==4&&
+          market.relations[food_barter::pair_index(0,1)].exchanges==1&&
+          market.relations[food_barter::pair_index(0,1)].second==7&&food_barter::valid(market,w.tick)&&
+          !food_barter::exchange(w,market,source,offer),
+          "one conserved exchange with actual bilateral receipt");
+    farms.market=market;
+    check(food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
+          "real accepted reciprocal compact active under both chair terms");
+    const auto census=polity::census(w,sites,farms,state->residences);
+    check(census[0].id==3&&census[1].id==4&&census[2].id==5&&census[3].id==6&&
+          !census[4].id,"bounded census includes only actual affiliated people");
+    // Membership uses existing staffed workplaces and residence claims.
+    check(polity::membership(w,sites,farms,state->residences,w.descendants[0]).polity==1&&
+          polity::membership(w,sites,farms,state->residences,w.descendants[2]).polity==7&&
+          polity::authorizes(w,sites,farms,state->residences,w.descendants[3],7)&&
+          !polity::authorizes(w,sites,farms,state->residences,w.descendants[3],1),
+          "exclusive membership and local authority");
+    // Restore the remote fixture before testing independent dissolution.
+    place(construction::store_slot(1),width+41,7);
+    place(construction::field_slot(1),width+40,5);
+    w.descendants[2].x=40;w.descendants[3].x=41;
+    ++w.tick;w.descendants[0].x=60;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          !farms.council.chair&&!farms.council.store&&!farms.council.fields&&
+          farms.council.ended==1&&farms.council.last_store==1&&
+          second.chair==6&&second.coordinated==1&&second.ended==0,
+          "one council dissolves without disturbing another");
+    check(polity::identity(sites,farms,0)==1&&
+          !polity::authorizes(w,sites,farms,state->residences,w.descendants[0],1)&&
+          polity::authorizes(w,sites,farms,state->residences,w.descendants[3],7),
+          "vacant leadership preserves settlement identity but not authority");
+    check(!food_council::trade_authority(w,state->knowledge,sites,farms,0,1,nullptr).source,
+          "vacancy cannot authorize bilateral exchange");
+    check(!food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr)&&
+          farms.market.relations[food_barter::pair_index(0,1)].exchanges==1,
+          "vacancy ends consent but preserves trade history");
+    // A real qualified replacement at the same workplace inherits only
+    // that office, never the previous chair's personal trade consent.
+    ++w.tick;w.descendants[4].x=2;w.descendants[4].y=1;
+    farms.storekeeper.manager=7;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          farms.council.chair==7&&farms.council.store==1&&
+          farms.council.formed==2&&farms.council.ended==1&&
+          polity::authorizes(w,sites,farms,state->residences,w.descendants[4],1)&&
+          !food_council::active_compact(w,state->knowledge,sites,farms,0,1,nullptr),
+          "successor inherits stable settlement not expired personal agreement");
+}
+static void check_polluted_drink_exposure(){
+    auto w=std::make_unique<World>();
+    auto waste=std::make_unique<pollution::Ledger>();
+    w->tick=59;w->descendant_count=1;w->next_citizen_id=4;
+    w->surface_rules=physical_surface_rules_id;
+    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;
+    c.thirst=20;c.diseases[0].resistance=0;
+    const unsigned tile=width+1;
+    auto& source=w->tiles[tile];source.surface=Surface::land;source.water_body_id=0;
+    source.water=4;
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};
+        check(consume_resource(*w,c,1,1,true),"clean drink debit");
+        ++w->tick;
+        check(!pollution_exposure::present(*w),"clean water must not create pollution exposure");
+    }
+    w->tick=59;waste->burden[tile]=3;
+    {
+        founder_policy::Sanctuary sanctuary{};
+        sanctuary.x=1;sanctuary.y=1;sanctuary.columns=1;sanctuary.rows=1;
+        pollution_exposure::Scope scope{*w,*waste,&sanctuary};
+        check(consume_resource(*w,c,1,1,true),"sanctuary fixture debit");
+        ++w->tick;
+        check(!pollution_exposure::present(*w),"sanctuary exposure rejected");
+    }
+    w->tick=59;
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};
+        check(consume_resource(*w,c,1,1,true),"actual polluted water debit");
+        ++w->tick;
+        const auto observed=pollution_exposure::get(*w,2,c);
+        check(observed.actor==3&&observed.tile==tile&&observed.burden==3&&
+              observed.before==2&&observed.after==1,"exact polluted drink provenance");
+        bool seeded=false;
+        for(std::uint64_t seed=0;seed<100000;++seed){
+            Rng rng{seed};std::uint32_t roll{};
+            rng.bounded(disease_introduction::faces,roll);
+            if(roll<100){w->streams[disease_events].state=seed;seeded=true;break;}
+        }
+        check(seeded,"deterministic disease fixture roll");
+        advance_diseases(*w,true);
+        check(c.diseases[0].illness==disease_rules[0].duration&&
+              !c.diseases[1].illness&&waste->burden[tile]==3&&source.water==1,
+              "shared fictional water strain exposure without stock mutation");
+    }
+    check(!pollution_exposure::present(*w),"transient exposure cannot leak across ticks");
+}
+static void check_spectrum_stock_impact(){
+    auto w=std::make_unique<World>();
+    auto state=std::make_unique<exceptional::State>();
+    event_spectrum::Proposal p{};
+    for(std::uint64_t seed=1;seed<100000;++seed){
+        p=event_spectrum::schedule(seed,1);
+        if(spectrum_impact::admitted(p)){w->seed=seed;break;}
+    }
+    check(w->seed&&spectrum_impact::admitted(p),"seeded asteroid threat fixture");
+    w->tick=p.tick;
+    const auto tile=spectrum_impact::center(w->seed,1);
+    founder_policy::Sanctuary sanctuary{};
+    sanctuary.x=tile%width;sanctuary.y=tile/width;sanctuary.columns=1;sanctuary.rows=1;
+    for(auto& t:w->tiles){t.food=100;t.wood=80;}
+    unsigned eligible=0;
+    impact_stock::each({tile,2,50},[&](std::size_t i) noexcept{eligible+=i!=tile;});
+    exceptional::Event e{};
+    check(exceptional::advance(*w,*state,e,&sanctuary)&&
+          e.kind==exceptional::Kind::spectrum_stock_impact&&state->events==1&&
+          e.food_lost==50*eligible&&e.wood_lost==40*eligible&&!e.delivered&&
+          w->tiles[tile].food==100&&w->tiles[tile].wood==80&&
+          exceptional::valid_for_seed(*state,w->seed,w->tick),
+          "actual impact conserves stock and excludes Eden");
+    const auto food=state->food_lost;
+    check(exceptional::advance(*w,*state,e,&sanctuary)&&e.kind==exceptional::Kind::none&&
+          state->events==1&&state->food_lost==food,"impact executes once");
+}
+static void check_off_pulse_exposure(){
+    auto w=std::make_unique<World>();
+    auto waste=std::make_unique<pollution::Ledger>();
+    w->tick=17;w->descendant_count=1;w->next_citizen_id=4;
+    w->surface_rules=physical_surface_rules_id;
+    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;
+    c.thirst=20;
+    const unsigned tile=width+1;
+    auto& source=w->tiles[tile];source.surface=Surface::land;source.water_body_id=0;
+    source.water=4;waste->burden[tile]=5;
+    {
+        pollution_exposure::Scope scope{*w,*waste,nullptr};
+        check(consume_resource(*w,c,1,1,true)&&c.pending_water.tick==18,
+              "nonpulse drink persisted after actual debit");
+        ++w->tick;
+        check(!pollution_exposure::present(*w)&&pollution_exposure::valid_at(c,w->tick),
+              "wait for scheduled pulse");
+    }
+    // Copy actual canonical Citizen state as the checkpoint decoder will.
+    // Wire-byte round trips are covered by the biology component suite.
+    auto restored=std::make_unique<World>(*w);
+    auto& resumed=restored->descendants[0];
+    waste->burden[tile]=0;
+    restored->tick=59;
+    {
+        pollution_exposure::Scope scope{*restored,*waste,nullptr};
+        ++restored->tick;
+        const auto exposure=pollution_exposure::get(*restored,2,resumed);
+        check(exposure.actor==3&&exposure.source_tick==18&&exposure.burden==5&&
+              exposure.before==4&&exposure.after==3,"saved exposure ignores later cleanup");
+        check(!pollution_exposure::valid_at(resumed,60),"stale boundary exposure rejected");
+        pollution_exposure::finish(*restored);
+        check(pollution_exposure::valid_at(resumed,60)&&!resumed.pending_water.tick&&
+              !pollution_exposure::present(*restored),"pulse clears pending state once");
+    }
+}
+static void check_reserve_access(){
+    auto w=std::make_unique<World>();
+    construction::State sites{};
+    storage::State reserve{};
+    auto& site=sites.sites[construction::store];
+    site.stage=construction::Stage::complete;site.tile=width+1;
+    w->surface_rules=physical_surface_rules_id;
+    Citizen provider{},recipient{};
+    provider.id=3;provider.x=1;provider.y=1;
+    recipient.id=4;recipient.x=2;recipient.y=1;
+    recipient.hunger=20;recipient.action=Action::idle;
+    w->tiles[site.tile].surface=Surface::land;
+    w->tiles[width+2].surface=Surface::river;
+    reserve.balance=1;reserve.deposited=1;
+    check(storage::batches::add(reserve.lots,100),"reserve fixture lot");
+    const storage::ReserveFood policy{sites,reserve};
+    check(!policy(*w,recipient,provider)&&reserve.balance==1,
+          "water endpoint received reserve food");
+    w->tiles[width+2].surface=Surface::land;
+    founder_policy::Sanctuary sanctuary{};
+    sanctuary.x=2;sanctuary.y=1;sanctuary.columns=1;sanctuary.rows=1;
+    w->movement_sanctuary=&sanctuary;
+    check(!policy(*w,recipient,provider)&&reserve.balance==1,
+          "Eden endpoint received communal reserve food");
+    w->movement_sanctuary=nullptr;
+    w->tiles[site.tile].surface=Surface::river;
+    check(!policy(*w,recipient,provider)&&storage::allow_portable_food(*w,provider,policy),
+          "inaccessible reserve suppressed local gathering");
+    w->tiles[site.tile].surface=Surface::land;
+    check(policy(*w,recipient,provider)&&reserve.balance==0&&
+          reserve.withdrawn==1&&reserve.assisted==1&&storage::valid(reserve),
+          "accessible assisted meal did not reconcile");
+}
+static void check_enclosure_operating_effects(){
+    auto w=std::make_unique<World>();
+    auto animals=std::make_unique<livestock::State>();
+    construction::State sites{};
+    auto& pen=sites.sites[construction::enclosure];
+    pen.tile=width+1;pen.stage=construction::Stage::building;
+    w->surface_rules=physical_surface_rules_id;
+    auto& stock=w->tiles[pen.tile];
+    stock.surface=Surface::land;stock.water_body_id=0;
+    stock.food=80;stock.water=80;
+    animals->groups[0].count=1;animals->groups[0].captured=1;
+    w->tick=wildlife::original_cadence.feeding;
+    livestock::pulse(*w,sites,*animals);
+    check(!animals->last_pulse&&stock.food==80&&stock.water==80,
+          "unfinished enclosure cannot operate");
+    pen.stage=construction::Stage::complete;stock.surface=Surface::river;
+    livestock::pulse(*w,sites,*animals);
+    check(!animals->last_pulse&&stock.food==80&&stock.water==80,
+          "inaccessible enclosure cannot operate");
+    stock.surface=Surface::land;
+    founder_policy::Sanctuary sanctuary{};
+    sanctuary.x=1;sanctuary.y=1;sanctuary.columns=1;sanctuary.rows=1;
+    w->movement_sanctuary=&sanctuary;
+    livestock::pulse(*w,sites,*animals);
+    check(!animals->last_pulse&&stock.food==80&&stock.water==80,
+          "Eden enclosure cannot operate");
+    w->movement_sanctuary=nullptr;
+    livestock::pulse(*w,sites,*animals);
+    check(animals->last_pulse==w->tick&&animals->groups[0].count==1&&
+          stock.food==79&&stock.water==79&&animals->organic.feed==1&&
+          livestock::valid(*animals),"completed enclosure pays actual feed cost");
+    w->tick+=wildlife::original_cadence.feeding;
+    stock.food=0;stock.water=0;
+    livestock::pulse(*w,sites,*animals);
+    check(!animals->groups[0].count&&animals->groups[0].deaths==1&&
+          livestock::valid(*animals),"enclosure does not prevent starvation");
+}
+static void check_independent_enclosures(){
+    auto w=std::make_unique<World>();
+    auto animals=std::make_unique<livestock::State>();
+    construction::State sites{};
+    w->surface_rules=physical_surface_rules_id;
+    for(unsigned i=0;i<construction::enclosure_count;++i){
+        auto& pen=sites.sites[construction::enclosure_slot(i)];
+        pen.stage=construction::Stage::complete;
+        pen.tile=static_cast<std::uint16_t>(width+1+10*i);
+        auto& stock=w->tiles[pen.tile];
+        stock.surface=Surface::land;stock.water_body_id=0;
+        stock.food=80;stock.water=80;
+        auto& local=livestock::local_state(*animals,i);
+        local.groups[0].count=1;local.groups[0].captured=1;
+    }
+    w->tick=wildlife::original_cadence.feeding;
+    livestock::pulse(*w,sites,*animals);
+    check(livestock::population(*animals)==construction::enclosure_count&&
+          animals->organic.feed==construction::enclosure_count&&
+          !animals->organic.produced&&!manure::stored(animals->organic),
+          "separate odd feed remainders cannot teleport manure");
+    w->tick+=wildlife::original_cadence.feeding;
+    livestock::pulse(*w,sites,*animals);
+    for(unsigned i=0;i<construction::enclosure_count;++i)
+        check(manure::local_balance(animals->organic,i)==1&&
+              manure::local_feed(animals->organic,i)==2,"independent manure ownership");
+    const auto second=construction::enclosure_slot(1);
+    auto& dry=w->tiles[sites.sites[second].tile];
+    dry.food=0;dry.water=0;
+    w->tick+=wildlife::original_cadence.feeding;
+    livestock::pulse(*w,sites,*animals);
+    check(!livestock::local_state(*animals,1).groups[0].count&&
+          animals->groups[0].count==1&&
+          livestock::population(*animals)==construction::enclosure_count-1&&
+          livestock::valid(*animals)&&livestock::valid_sites(*w,sites,*animals),
+          "one local shortage does not consume another herd or reserve");
+    sites.sites[second].stage=construction::Stage::building;
+    check(!livestock::valid_sites(*w,sites,*animals),"uncompleted pen cannot retain history");
+}
+static void check_full_cargo_capacity(){
+    auto book=std::make_unique<manure::cargo::Book>();
+    for(unsigned i=0;i<manure::cargo::slots;++i)
+        check(manure::cargo::add(*book,3+i,manure::carry_capacity,manure::carry_capacity),
+              "live population capacity must support individual cargo");
+    check(manure::cargo::valid(*book,manure::carry_capacity)&&
+          manure::cargo::total(*book)==manure::cargo::slots*manure::carry_capacity&&
+          !manure::cargo::add(*book,3+manure::cargo::slots,1,manure::carry_capacity),
+          "full cargo capacity and overflow");
+    check(manure::cargo::spend(*book,3+manure::cargo::slots-1)&&
+          manure::cargo::held(*book,3+manure::cargo::slots-1)==manure::carry_capacity-1,
+          "binary search reaches final owner");
+}
+static void check_cargo_drop_batch(){
+    auto w=std::make_unique<World>();
+    w->tick=10;
+    auto s=std::make_unique<manure::Store>();
+    s->feed=8;s->produced=4;
+    check(manure::cargo::add(s->cargoes,3,2,manure::carry_capacity)&&
+          manure::cargo::add(s->cargoes,4,2,manure::carry_capacity),
+          "cargo fixture admission");
+    w->archive_count=1;
+    auto& first=w->archive[0];
+    first.citizen.id=3;first.citizen.x=1;first.citizen.y=1;first.death_tick=w->tick;
+    const auto tile=construction::location(first.citizen);
+    check(!manure::reconcile_carrier(*w,*s),"missing second death accepted");
+    check(s->lost==0&&s->pollution.burden[tile]==0&&s->cargoes.count==2&&
+          manure::valid(*s),"failed batch changed inventory");
+    w->archive_count=2;
+    w->archive[1]=first;w->archive[1].citizen.id=4;
+    check(manure::reconcile_carrier(*w,*s)&&s->lost==4&&
+          s->pollution.burden[tile]==4&&s->cargoes.count==0&&manure::valid(*s),
+          "same-tile death batch did not conserve cargo");
+    check(manure::reconcile_carrier(*w,*s)&&s->lost==4,
+          "repeat reconciliation duplicated cargo loss");
+}
+#endif
 int main(){
     try{
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        check_enclosure_operating_effects();
+        check_independent_enclosures();
+        check_full_cargo_capacity();
+        check_cargo_drop_batch();
+        check_reserve_access();
+        check_council_jurisdiction();
+        check_polluted_drink_exposure();
+        check_off_pulse_exposure();
+        check_spectrum_stock_impact();
+#ifdef PG_CARGO_FIXTURE_ONLY
+        std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";
+        return 0;
+#endif
+#endif
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(41),"economy fixture founding rejected");
         for(unsigned i=0;i<12;++i)check(sim->step(60),"economy fixture step failed");

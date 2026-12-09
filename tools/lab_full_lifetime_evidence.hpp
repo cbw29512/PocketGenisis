@@ -9,7 +9,8 @@ namespace genesis::lab::full_engine {
 struct LifetimeEvidence {
     identity::Registry names;
     hall::Record completed{};
-    template<class Index> LifetimeEvidence(const World& world,const Index& history):names(world.seed) {
+    template<class Index> LifetimeEvidence(const World& world,const Index& history,
+            const std::string& directory={}):names(world.seed,directory) {
         if(world.seed!=history.seed()||world.next_citizen_id<3||
            history.count()>world.next_citizen_id-3||
            world.next_citizen_id-3-history.count()!=world.descendant_count+world.archive_count)

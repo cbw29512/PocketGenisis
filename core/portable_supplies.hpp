@@ -1,5 +1,8 @@
 #pragma once
 #include "world.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "pollution_exposure.hpp"
+#endif
 #ifdef PG_SKILLS_PROBE
 #include "skill_lesson.hpp"
 #endif
@@ -32,7 +35,13 @@ inline unsigned food_capacity(const Citizen& c,std::uint64_t tick) noexcept {
 // existing stock but cannot collect above their current capacity.
 inline bool valid(const Citizen& c) noexcept {
     return c.carried.food<=food_capacity(c)&&c.carried.water<=carried_water_capacity&&
-           bool(c.carried.food)==bool(c.carried.food_until);
+           bool(c.carried.food)==bool(c.carried.food_until)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+           &&bool(c.carried.water)==bool(c.carried.water_source_plus_one)
+           &&c.carried.water_source_plus_one<=std::size_t(width)*height
+           &&(c.carried.water||!c.carried.water_source_burden)
+#endif
+           ;
 }
 inline void expire(World& w,Citizen& c) noexcept {
     if(c.carried.food&&w.tick>=c.carried.food_until){
@@ -48,6 +57,10 @@ inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
     // One debit and one action. Leave a small local reserve for others.
     if(c.carried.water<carried_water_capacity&&t.water>local_surplus&&
        w.supplies.gathered_water<std::numeric_limits<std::uint64_t>::max()){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // The integrated step owns source context even outside disease pulses.
+        if(!pollution_exposure::gather_water(w,c,unsigned(c.y)*width+c.x,t.water))return false;
+#endif
         --t.water;++c.carried.water;++w.supplies.gathered_water;
     }else if(allow_food&&
 #ifdef PG_PORTABLE_USE_FIRST_PROBE
@@ -90,6 +103,9 @@ inline bool take(World& w,const Citizen& recipient,Citizen& provider,bool water)
     expire(w,provider);
     auto& stock=water?provider.carried.water:provider.carried.food;
     if(!stock)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(water&&!pollution_exposure::consume_carried(w,recipient,provider))return false;
+#endif
     --stock;
     auto& consumed=water?w.supplies.consumed_water:w.supplies.consumed_food;
     ++consumed;

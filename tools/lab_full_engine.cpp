@@ -109,7 +109,7 @@ int main(int argc,char** argv) {
         }
         // Reconstruct names and record longevity once from the verified
         // lifetime history, not once per year or from the resident tail alone.
-        lab::LifetimeEvidence lifetime(sim->state().world,*archive);
+        lab::LifetimeEvidence lifetime(sim->state().world,*archive,run_dir.string());
         const auto began=std::chrono::steady_clock::now();
         while(sim->state().world.tick<request.target) {
             const auto start=sim->state().world.tick;

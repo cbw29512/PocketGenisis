@@ -1,5 +1,8 @@
 #pragma once
 #include "../core/world.hpp"
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+#include "../core/career_policy.hpp"
+#endif
 #include <ostream>
 
 namespace genesis::lab::pixel_audit {
@@ -8,6 +11,9 @@ namespace genesis::lab::pixel_audit {
 // No RNG, new state, hidden observer feedback, or inferred diagnosis.
 inline void header(std::ostream& out) {
     out<<",guardian_since_tick,birth_outcome";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<",clothing_issued_tick,clothing_made,clothing_received,combat_inclination_natal,military_organization,military_first_enlisted,military_enlisted,military_ended,military_terms,military_training_ticks,military_duty_ticks,military_last_action,military_last_promotion,military_prior_occupation,military_grade,military_status";
+#endif
 #ifdef PG_FATIGUE_PROBE
     out<<",rest_intent";
 #endif
@@ -24,9 +30,16 @@ inline void header(std::ostream& out) {
     out<<",gathering_yield_remainder";
 #endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
-    for(unsigned role=career::work_time::first_role;role<=career::work_time::last_role;++role)
+    for(auto role:career::work_time::roles)
         out<<",career_role_"<<role<<"_paid_ticks";
     out<<",career_last_paid_tick";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<",career_occupation,career_occupation_since,career_last_paid_role,career_retired_since,career_support_site";
+#endif
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    for(auto role:career::work_time::roles)
+        out<<",career_role_"<<role<<"_paid_rank";
+#endif
 #endif
     for(std::size_t i=0;i<disease_count;++i)
         out<<",disease_"<<i<<"_illness_pulses,disease_"<<i
@@ -34,6 +47,14 @@ inline void header(std::ostream& out) {
 }
 inline void values(std::ostream& out,const Citizen& c) {
     out<<','<<c.guardian_since_tick<<','<<unsigned(c.birth_outcome);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<','<<c.garment.issued<<','<<c.garment.made<<','<<c.garment.received<<','<<unsigned(c.combat_inclination);
+    const auto& service=c.military_service;
+    out<<','<<service.organization<<','<<service.first_enlisted<<','<<service.enlisted
+       <<','<<service.ended<<','<<service.terms<<','<<service.training<<','<<service.duty
+       <<','<<service.last_action<<','<<service.last_promotion<<','<<service.prior_occupation
+       <<','<<unsigned(service.grade)<<','<<unsigned(service.status);
+#endif
 #ifdef PG_FATIGUE_PROBE
     out<<','<<unsigned(c.rest_intent);
 #endif
@@ -53,6 +74,13 @@ inline void values(std::ostream& out,const Citizen& c) {
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
     for(auto count:c.career_time.ticks)out<<','<<count;
     out<<','<<c.career_time.last_tick;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<','<<c.career_time.occupation<<','<<c.career_time.occupation_since<<','<<c.career_time.last_role<<','<<c.career_time.retired_since<<','<<c.career_time.support_site;
+#endif
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    for(auto count:c.career_time.ticks)
+        out<<','<<unsigned(career::paid_rank(count,ticks_per_year));
+#endif
 #endif
     for(const auto& d:c.diseases)
         out<<','<<d.illness<<','<<d.immunity<<','<<unsigned(d.resistance);

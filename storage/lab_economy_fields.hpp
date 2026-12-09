@@ -63,21 +63,66 @@ template<class IO,class S> inline void selection_fields(IO& io,S& s){
 }
 template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& crop:s.farms.crops)agriculture_fields(io,crop);
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    const auto position=[&](auto& role){
+        io.field(role.manager);io.field(role.since);io.field(role.last_near);
+        io.field(role.assignments);io.field(role.vacancies);io.field(role.review.last_age);
+    };
+    for(auto& role:s.farms.roles)position(role);
+    position(s.farms.storekeeper);position(s.farms.herder);
+    for(auto& role:s.farms.extra_storekeepers)position(role);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(auto& role:s.farms.extra_herders)position(role);
+    for(unsigned i=0;i<construction::store_count;++i){
+        auto& council=food_council::at(s.farms,i);
+        io.field(council.chair);io.field(council.since);io.field(council.formed);io.field(council.ended);
+        io.field(council.coordinated);io.field(council.last_tick);io.field(council.last_actor);
+        io.field(council.last_chair);io.field(council.last_field);io.field(council.last_task);
+        io.field(council.store);io.field(council.fields);io.field(council.last_store);
+    }
+    auto& market=s.farms.market;
+    io.field(market.exchanges);io.field(market.units);io.field(market.last_tick);
+    io.field(market.negotiated);io.field(market.negotiated_units);io.field(market.last_negotiated);
+    io.field(market.last_authority.source);io.field(market.last_authority.destination);
+    io.field(market.last_authority.source_chair);io.field(market.last_authority.destination_chair);
+    io.field(market.last_authority.source_slot);io.field(market.last_authority.destination_slot);
+    io.field(market.last_authority.field_slot);
+    for(auto& pair:market.relations){
+        io.field(pair.first);io.field(pair.second);io.field(pair.exchanges);
+        io.field(pair.units);io.field(pair.last_tick);
+        io.field(pair.first_chair);io.field(pair.second_chair);
+    }
+    for(auto& window:s.farms.support_windows){
+        io.field(window.site);io.field(window.manager);io.field(window.since);io.field(window.withdrawn_at_start);
+    }
+#endif
+#endif
     io.field(s.water.last_transfer);io.field(s.water.transfers);io.field(s.water.water);
-    for(auto& group:s.animals.groups){
+    for(unsigned i=0;i<construction::enclosure_count;++i){
+    auto& local=livestock::local_state(s.animals,i);
+    for(auto& group:local.groups){
         io.field(group.count);io.field(group.captured);io.field(group.births);
         io.field(group.deaths);io.field(group.harvested);
     }
-    lab_ecology::totals_fields(io,s.animals.resources);
-    io.field(s.animals.meat_produced);io.field(s.animals.last_pulse);
-    io.field(s.animals.supplied_food);io.field(s.animals.supplied_water);
-    io.field(s.animals.fodder.balance);io.field(s.animals.fodder.deposited);
-    io.field(s.animals.fodder.released);
+    lab_ecology::totals_fields(io,local.resources);
+    io.field(local.meat_produced);io.field(local.last_pulse);
+    io.field(local.supplied_food);io.field(local.supplied_water);
+    io.field(local.fodder.balance);io.field(local.fodder.deposited);
+    io.field(local.fodder.released);
+    }
     io.field(s.animals.organic.balance);
     for(auto& carried:s.animals.organic.carried)io.field(carried);
     io.field(s.animals.organic.mortal_carried);io.field(s.animals.organic.carrier);
     io.field(s.animals.organic.feed);io.field(s.animals.organic.produced);
     io.field(s.animals.organic.applied);io.field(s.animals.organic.lost);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(auto& n:s.animals.organic.extra_balance)io.field(n);
+    for(auto& n:s.animals.organic.extra_feed)io.field(n);
+    io.field(s.animals.organic.cargoes.count);
+    for(auto& load:s.animals.organic.cargoes.loads){io.field(load.actor);io.field(load.units);}
+    io.field(s.animals.organic.pollution.recovered);
+    for(auto& n:s.animals.organic.pollution.burden)io.field(n);
+#endif
     selection_fields(io,s);
     io.field(s.cadence);
     io.field(s.laws.id);io.field(s.laws.mechanic_bits);io.field(s.laws.cadence);

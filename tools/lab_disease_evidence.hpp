@@ -19,6 +19,16 @@ class DiseaseEvidence {
     std::array<DiseaseRollEvidence,roll_capacity> rolls_{};
     std::size_t roll_count_{};
     std::ofstream roll_out_;
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+    std::array<water_treatment::Receipt,live_capacity> treated_{};
+    std::size_t treated_count_{};
+    std::ofstream treated_out_;
+    static bool collect_treatment(void* context,const water_treatment::Receipt& r) noexcept {
+        auto& self=*static_cast<DiseaseEvidence*>(context);
+        if(self.treated_count_==self.treated_.size())return false;
+        self.treated_[self.treated_count_++]=r;return true;
+    }
+#endif
     static void collect_roll(void* context,const DiseaseRollEvidence& roll) noexcept {
         auto& self=*static_cast<DiseaseEvidence*>(context);
         if(self.roll_count_==roll_capacity){self.overflow_=true;return;}
@@ -30,6 +40,7 @@ class DiseaseEvidence {
         case DiseaseRollKind::introduction_exposure:return "introduction_exposure";
         case DiseaseRollKind::contact_exposure:return "contact_exposure";
         case DiseaseRollKind::recovery_immunity:return "recovery_immunity";
+        case DiseaseRollKind::pollution_exposure:return "pollution_exposure";
         }
         throw std::runtime_error("unknown disease roll");
     }
@@ -60,9 +71,20 @@ class DiseaseEvidence {
     }
 public:
     explicit DiseaseEvidence(const std::string& prefix):out_(prefix+".disease.csv"),
-        roll_out_(prefix+".disease-rolls.csv"){
+        roll_out_(prefix+".disease-rolls.csv")
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+        ,treated_out_(prefix+".water-treatment.csv")
+#endif
+        {
         roll_out_.exceptions(std::ios::badbit|std::ios::failbit);
-        roll_out_<<"tick,pixel_id,strain,roll_kind,winning_faces,total_faces,success,drawn,skip_reason,base_winning_faces,exposure_modifier_percent,roll\n";
+        roll_out_<<"tick,pixel_id,strain,roll_kind,winning_faces,total_faces,success,drawn,skip_reason,base_winning_faces,exposure_modifier_percent,roll"
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+                 <<",prevention_faces"
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                 <<",water_tile,organic_burden,water_before,water_after,resistance,water_source_tick"
+#endif
+                 <<'\n';
         roll_out_.flush();
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,pixel_id,strain,event,x,y,immunity_pulses,infectious_contacts,health\n";
@@ -70,12 +92,21 @@ public:
         if(disease_sink||disease_roll_sink)throw std::runtime_error("disease observer already installed");
         disease_sink_context=this;disease_sink=collect;
         disease_roll_sink_context=this;disease_roll_sink=collect_roll;
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+        if(water_treatment::sink)throw std::runtime_error("duplicate water treatment observer");
+        treated_out_.exceptions(std::ios::badbit|std::ios::failbit);
+        treated_out_<<"tick,recipient_id,provider_id,community_id,hearth,level,wood_before,wood_after\n";
+        water_treatment::context=this;water_treatment::sink=collect_treatment;
+#endif
     }
     DiseaseEvidence(const DiseaseEvidence&)=delete;
     DiseaseEvidence& operator=(const DiseaseEvidence&)=delete;
     ~DiseaseEvidence(){
         disease_sink=nullptr;disease_sink_context=nullptr;
         disease_roll_sink=nullptr;disease_roll_sink_context=nullptr;
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+        water_treatment::sink=nullptr;water_treatment::context=nullptr;
+#endif
     }
     void drain(){
         if(overflow_)throw std::runtime_error("disease evidence overflow");
@@ -89,11 +120,40 @@ public:
             const auto& r=rolls_[i];
             roll_out_<<r.tick<<','<<r.id<<','<<r.strain<<','<<roll_name(r.kind)<<',';
             if(r.skip==DiseaseSkipReason::none)
-                roll_out_<<r.chance<<",10000,"<<(r.success?1:0)<<",1,,"<<r.base_chance<<','<<r.modifier_percent<<','<<r.roll<<'\n';
-            else roll_out_<<",,,0,"<<skip_name(r.skip)<<",,,\n";
+                roll_out_<<r.chance<<",10000,"<<(r.success?1:0)<<",1,,"<<r.base_chance<<','<<r.modifier_percent<<','<<r.roll;
+            else roll_out_<<",,,0,"<<skip_name(r.skip)<<",,,";
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+            if(r.skip==DiseaseSkipReason::none)roll_out_<<','<<r.prevention_faces;
+            else roll_out_<<',';
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(r.kind==DiseaseRollKind::pollution_exposure){
+                if(r.skip!=DiseaseSkipReason::none||r.strain!=pollution_exposure::strain||
+                   r.drink.actor!=r.id||!r.drink.burden||r.drink.tile>=std::size_t(width)*height||
+                   !r.drink.before||r.drink.after!=r.drink.before-1||r.resistance>100||
+                   !r.drink.source_tick||r.drink.source_tick>r.tick||
+                   r.tick-r.drink.source_tick>=pollution_exposure::interval||
+                   r.prevention_faces!=r.drink.prevention)
+                    throw std::runtime_error("invalid polluted drink evidence");
+                roll_out_<<','<<r.drink.tile<<','<<r.drink.burden<<','<<r.drink.before<<','<<r.drink.after<<','<<r.resistance<<','<<r.drink.source_tick;
+            }else roll_out_<<",,,,,,";
+#endif
+            roll_out_<<'\n';
         }
         roll_count_=0;
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+        for(std::size_t i=0;i<treated_count_;++i){
+            const auto& r=treated_[i];
+            treated_out_<<r.tick<<','<<r.recipient<<','<<r.provider<<','<<r.community<<','<<r.hearth
+                <<','<<r.level<<','<<r.wood_before<<','<<r.wood_after<<'\n';
+        }
+        treated_count_=0;
+#endif
     }
-    void flush(){drain();out_.flush();roll_out_.flush();}
+    void flush(){drain();out_.flush();roll_out_.flush();
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+        treated_out_.flush();
+#endif
+    }
 };
 } // namespace genesis::lab

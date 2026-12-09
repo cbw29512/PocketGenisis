@@ -23,10 +23,14 @@ inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& 
         throw std::runtime_error("Genesis receipt disagrees with lifetime history");
     const std::array<Bytes,lab_full_checkpoint::component_count> parts={
         std::move(biology),lab_economy::encode(state),
-        lab_ecology::encode(state,{seed,tick,livestock::captures(state.animals),state.animals.meat_produced}),
+        lab_ecology::encode(state,{seed,tick,livestock::captures(state.animals),livestock::meat_produced(state.animals)}),
         lab_infrastructure::encode_external(state),lab_research_state::encode(state),
         annual_event_component::encode(state.falls,seed,tick),
-        lab_garden::encode(state.world,state.garden)};
+        lab_garden::encode(state.world,state.garden)
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+        ,injury_registry::encode(state.wounds,state.world)
+#endif
+    };
     Writer out;out.bytes.reserve(512*1024);
     out.field(lab_full_checkpoint::magic);out.field(version);out.field(lab_full_checkpoint::rules);
     out.field(static_cast<std::uint16_t>(width));out.field(static_cast<std::uint16_t>(height));
@@ -37,7 +41,12 @@ inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& 
     out.field(history.requested_seed);out.field(history.count);out.field(history.fingerprint);
     out.field(history.next_id);out.field(history.descendants);out.field(history.archive);
     for(const auto cause:history.causes)out.field(cause);
-    for(const auto& part:parts)lab_full_checkpoint::append(out,part);
+    std::size_t payload_size=0;
+    for(const auto& part:parts){
+        payload_size=lab_full_checkpoint::add_payload(payload_size,part.size());
+        lab_full_checkpoint::append(out,part);
+    }
+    out.bytes.reserve(lab_full_checkpoint::checked_envelope_size(out.bytes.size(),payload_size));
     for(const auto& part:parts)out.bytes.insert(out.bytes.end(),part.begin(),part.end());
     out.field(crc32(out.bytes,out.bytes.size()));
     if(out.bytes.size()>lab_full_checkpoint::limit)
@@ -73,7 +82,7 @@ template<class Index> inline std::unique_ptr<Snapshot> decode(const Bytes& bytes
     auto research=lab_research_state::decode(parts[4],*world,header.context.cadence);
     auto garden=lab_garden::decode(parts[6],*world);
     const lab_ecology::Context ecology_context{header.context.seed,header.context.tick,
-        livestock::captures(economy->animals),economy->animals.meat_produced};
+        livestock::captures(economy->animals),livestock::meat_produced(economy->animals)};
     auto ecology=lab_ecology::decode(parts[2],ecology_context);
     auto infrastructure=lab_infrastructure::decode(parts[3],*world,research->knowledge);
     auto state=std::make_unique<integrated::State>();state->world=*world;
@@ -81,6 +90,9 @@ template<class Index> inline std::unique_ptr<Snapshot> decode(const Bytes& bytes
     lab_ecology::install(*state,*ecology);lab_infrastructure::install(*state,*infrastructure);
     lab_garden::install(*state,*garden);
     annual_event_component::decode(parts[5],header.context.seed,header.context.tick,state->falls);
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    state->wounds=injury_registry::decode(parts[7],state->world);
+#endif
     // Biology has already validated the complete history of this exact
     // decoded World. Remaining component installation cannot change identities.
     if(!genesis_receipt_matches(*state,chronology))

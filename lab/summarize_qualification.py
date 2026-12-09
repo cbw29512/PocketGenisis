@@ -20,7 +20,7 @@ def summarize(root, arm, out, years=25):
     tick = years * int(info["ticks_per_year"])
     if (arm in ("H", "J", "L")) != (info.get("predator_runtime_version") == "1"):
         raise ValueError("Predator treatment identity mismatch")
-    if (arm in ("I", "K", "L")) != (info.get("work_accident_version") == "1"):
+    if (arm in ("I", "K", "L")) != (info.get("work_accident_version") in ("1", "2")):
         raise ValueError("Work accident treatment identity mismatch")
     if (arm == "L") != (info.get("combined_hazard_version") == "1"):
         raise ValueError("Combined hazard treatment identity mismatch")

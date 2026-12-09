@@ -22,6 +22,16 @@ int main(){
         check(a.health==98,"no instant healing");
         deprivation::update(a,false,adult+11,false);
         check(a.health==99&&a.recovery_ticks==0,"elapsed recovery");
+        // Twenty reserved wound points: heal unrelated loss, not the wound.
+        Citizen wounded{};wounded.id=3;wounded.birth_tick=1;wounded.health=79;
+        for(unsigned i=0;i<24;++i)deprivation::update(wounded,false,adult+i,false,80);
+        check(wounded.health==80&&!wounded.recovery_ticks,"ordinary recovery stops at wound ceiling");
+        wounded.health=90;
+        deprivation::update(wounded,false,adult,false,80);
+        check(wounded.health==90,"ceiling never causes damage");
+        wounded.health=1;wounded.thirst=100;wounded.water_exposure=500;
+        check(deprivation::update(wounded,false,adult,false,80)==DeathCause::dehydration&&
+              !wounded.health,"wound ceiling never suppresses lethal deprivation");
         a.hunger=100;a.food_exposure=5900;a.health=1;
         check(deprivation::update(a,false,adult,false)==DeathCause::starvation&&!a.health,"mortal injury lethal");
         a.id=1;a.health=1;a.food_exposure=5900;
@@ -39,6 +49,19 @@ int main(){
         w->descendant_count=1;w->next_citizen_id=4;
         update_mortality(*w);
         check(w->archive_count==1&&w->descendant_count==0&&w->archive[0].cause==DeathCause::dehydration,"actual lethal pulse attribution");
+        // The real mortality owner must also stop the shelter recovery callback.
+        auto probe=std::make_unique<World>();initialize(*probe,42);
+        probe->tick=adult;probe->descendant_count=1;probe->next_citizen_id=4;
+        auto& patient=probe->descendants[0];patient.id=3;patient.parent1=1;patient.parent2=2;
+        patient.birth_tick=1;patient.health=79;patient.recovery_ticks=11;
+        unsigned bonuses=0;
+        const auto bonus=[&](Citizen& c) noexcept {++bonuses;++c.health;};
+        const auto ceiling=[](const Citizen&) noexcept {return 80u;};
+        check(update_mortality(*probe,bonus,ExistingOldAge{},true,nullptr,ceiling)&&
+              patient.health==80&&!bonuses,"no bonus beyond wound ceiling");
+        patient.health=77;patient.recovery_ticks=11;
+        check(update_mortality(*probe,bonus,ExistingOldAge{},true,nullptr,ceiling)&&
+              patient.health==79&&bonuses==1,"shelter can heal unrelated damage");
         auto& p=w->founders[0];auto& q=w->founders[1];
         p.constitution=80;q.constitution=60;deliver(*w,p,q);
         const auto& born=w->descendant_count?w->descendants[0]:w->archive[w->archive_count-1].citizen;

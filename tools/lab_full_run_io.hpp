@@ -1,5 +1,8 @@
 #pragma once
 #include "lab_full_profile.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "lab_food_stock_evidence.hpp"
+#endif
 #include "../storage/lab_full_host_archive_checkpoint.hpp"
 #include <cerrno>
 #include <cstdint>
@@ -8,7 +11,6 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
-#include <sys/stat.h>
 #include <sys/stat.h>
 #include <algorithm>
 #include <filesystem>
@@ -113,14 +115,34 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\nrules_id="<<laws.id<<"\nmechanic_bits="<<laws.mechanic_bits
        <<"\nticks_per_year="<<ticks_per_year<<"\nmap_width="<<width<<"\nmap_height="<<height
        <<"\nactive_capacity="<<descendant_capacity<<"\nhistory_capacity="<<history_capacity<<"\n"
-       <<"disease_roll_evidence_version=2\n";
+       <<
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+       "disease_roll_evidence_version=4\n";
+    out<<"pollution_exposure_version="<<pollution_exposure::version<<"\n"
+       <<"pollution_ledger_evidence_version="<<pollution::evidence_version<<"\n"
+       <<"disease_episode_version="<<disease_episode_version<<"\n"
+       <<"spectrum_impact_version="<<spectrum_impact::version<<"\n";
+#else
+       "disease_roll_evidence_version=3\n";
+#endif
+    out<<"water_treatment_version="<<water_treatment::version<<"\n";
+#else
+       "disease_roll_evidence_version=2\n";
+#endif
  #if defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT) || defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT)
     out<<"injury_severity_evidence_version=1\n";
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    out<<"recovery_runtime_version="<<injury::runtime::version<<"\n";
+#endif
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
     out<<"work_accident_version="<<work_accident::version<<"\n";
 #ifdef PG_LAB_COMBINED_HAZARD_EXPERIMENT
     out<<"combined_hazard_version=1\n";
+#ifdef PG_LAB_COMBINED_CONFLICT_EXPERIMENT
+    out<<"combined_conflict_version=1\n";
+#endif
 #endif
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
@@ -163,6 +185,11 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
 #endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
     out<<"career_work_time_version="<<career::work_time::version<<"\n";
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    out<<"farm_position_version="<<farm_responsibility::version<<"\n"
+       <<"career_paid_rank_version="<<career::paid_rank_version<<"\n"
+       <<"workplace_review_version="<<workplace_review::version<<"\n";
+#endif
 #endif
     #ifdef PG_LAB_DISEASE_INTRODUCTION_EXPERIMENT
     out<<"disease_introduction_version="<<disease_introduction::version
@@ -170,10 +197,93 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\ndisease_introduction_total_faces="<<disease_introduction::faces
        <<"\ndisease_introduction_interval="<<disease_introduction::interval<<"\n";
     #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<"material_batch_version="<<material_work::batch_version<<"\n"
+       <<"material_handoff_version="<<material_handoff::version<<"\n"
+       <<"material_capacity_version=1\n"
+       <<"raw_hide_slots="<<hides::slots<<"\n"
+       <<"material_location_slots="<<hides::prepared_slots<<"\n"
+       <<"clothing_work_version="<<clothing::version<<"\n"
+       <<"cordage_work_version="<<cordage::version<<"\n"
+       <<"manure_paid_work_version="<<manure::paid::version<<"\n"
+       <<"enclosure_stock_version=1\n"
+       <<"enclosure_count="<<construction::enclosure_count<<"\n"
+       <<"manure_cargo_lifecycle_version="<<manure::cargo_lifecycle_version<<"\n"
+       <<"manure_cargo_slots="<<manure::cargo::slots<<"\n"
+       <<"construction_tool_audit_version=1\n"
+       <<"food_site_evidence_version="<<food_work::site_evidence_version<<"\n"
+       <<"food_stock_evidence_version="<<lab::food_stock_evidence_version<<"\n"
+       <<"food_store_count="<<construction::store_count<<"\n"
+       <<"food_council_version="<<food_council::version<<"\n"
+       <<"polity_membership_version="<<polity::version<<"\n"
+       <<"food_barter_version="<<food_barter::version<<"\n"
+       <<"material_work_version="<<hides::runtime::version<<"\n";
+#endif
     return out.str();
 }
 inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
     const auto m=read_meta(path);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(field(m,"material_handoff_version")!=material_handoff::version)
+        throw std::runtime_error("material handoff policy mismatch");
+    if(field(m,"material_capacity_version")!=1||
+       field(m,"raw_hide_slots")!=hides::slots||
+       field(m,"material_location_slots")!=hides::prepared_slots)
+        throw std::runtime_error("material capacity mismatch");
+    if(field(m,"material_batch_version")!=material_work::batch_version)
+        throw std::runtime_error("material batch policy mismatch");
+    if(field(m,"clothing_work_version")!=clothing::version)
+        throw std::runtime_error("clothing work policy mismatch");
+    if(field(m,"cordage_work_version")!=cordage::version)
+        throw std::runtime_error("cordage work policy mismatch");
+    if(field(m,"manure_paid_work_version")!=manure::paid::version)
+        throw std::runtime_error("manure paid work policy mismatch");
+    if(field(m,"material_work_version")!=hides::runtime::version)
+        throw std::runtime_error("material work policy mismatch");
+    if(field(m,"food_barter_version")!=food_barter::version)
+        throw std::runtime_error("food barter policy mismatch");
+    if(field(m,"construction_tool_audit_version")!=1)
+        throw std::runtime_error("construction tool evidence policy mismatch");
+    if(field(m,"food_stock_evidence_version")!=lab::food_stock_evidence_version||
+       field(m,"food_store_count")!=construction::store_count)
+        throw std::runtime_error("food stock evidence policy mismatch");
+    if(field(m,"food_site_evidence_version")!=food_work::site_evidence_version)
+        throw std::runtime_error("food site evidence policy mismatch");
+    if(field(m,"food_council_version")!=food_council::version)
+        throw std::runtime_error("food council policy mismatch");
+    if(field(m,"polity_membership_version")!=polity::version)
+        throw std::runtime_error("polity membership policy mismatch");
+    if(field(m,"enclosure_stock_version")!=1||
+       field(m,"enclosure_count")!=construction::enclosure_count)
+        throw std::runtime_error("enclosure stock policy mismatch");
+    if(field(m,"manure_cargo_slots")!=manure::cargo::slots)
+        throw std::runtime_error("manure cargo capacity mismatch");
+    if(field(m,"manure_cargo_lifecycle_version")!=manure::cargo_lifecycle_version)
+        throw std::runtime_error("manure cargo lifecycle policy mismatch");
+#else
+    if(m.count("material_handoff_version"))
+        throw std::runtime_error("unexpected material handoff policy");
+    if(m.count("material_capacity_version")||m.count("raw_hide_slots")||m.count("material_location_slots"))
+        throw std::runtime_error("unexpected material capacity policy");
+    if(m.count("material_batch_version"))throw std::runtime_error("unexpected material batch policy");
+    if(m.count("clothing_work_version"))throw std::runtime_error("unexpected clothing work policy");
+    if(m.count("cordage_work_version"))throw std::runtime_error("unexpected cordage work policy");
+    if(m.count("manure_paid_work_version"))throw std::runtime_error("unexpected manure paid work policy");
+    if(m.count("material_work_version"))throw std::runtime_error("unexpected material work policy");
+    if(m.count("food_barter_version"))throw std::runtime_error("unexpected food barter policy");
+    if(m.count("construction_tool_audit_version"))
+        throw std::runtime_error("unexpected construction tool evidence policy");
+    if(m.count("food_stock_evidence_version")||m.count("food_store_count"))
+        throw std::runtime_error("unexpected food stock evidence policy");
+    if(m.count("food_site_evidence_version"))throw std::runtime_error("unexpected food site evidence policy");
+    if(m.count("food_council_version")||m.count("polity_membership_version"))
+        throw std::runtime_error("unexpected food council policy");
+    if(m.count("enclosure_stock_version")||m.count("enclosure_count"))
+        throw std::runtime_error("unexpected enclosure policy");
+    if(m.count("manure_cargo_slots"))throw std::runtime_error("unexpected manure cargo capacity");
+    if(m.count("manure_cargo_lifecycle_version"))
+        throw std::runtime_error("unexpected manure cargo lifecycle policy");
+#endif
     if(field(m,"schema")!=1||field(m,"requested_seed")!=seed||field(m,"accepted_seed")!=accepted||
        field(m,"cadence")!=cadence||m.at("source_revision")!=source_revision()||
        field(m,"profile_identity")!=storage::lab_full_archive_checkpoint::profile_identity()||
@@ -189,6 +299,12 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     #endif
     const auto laws=world_step::persistable_laws(cadence);
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
+    #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+    if(field(m,"farm_position_version")!=farm_responsibility::version||
+       field(m,"career_paid_rank_version")!=career::paid_rank_version||
+       field(m,"workplace_review_version")!=workplace_review::version)
+        throw std::runtime_error("workplace responsibility policy mismatch");
+    #endif
     if(field(m,"career_work_time_version")!=career::work_time::version)
         throw std::runtime_error("career work time policy mismatch");
 #endif
@@ -199,6 +315,10 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
 #if defined(PG_LAB_WORK_ACCIDENT_EXPERIMENT) || defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT)
     if(field(m,"injury_severity_evidence_version")!=1)
         throw std::runtime_error("injury severity evidence mismatch");
+#ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
+    if(field(m,"recovery_runtime_version")!=injury::runtime::version)
+        throw std::runtime_error("recovery runtime identity mismatch");
+#endif
 #endif
 #ifdef PG_LAB_PREDATOR_RUNTIME_EXPERIMENT
     if(field(m,"predator_runtime_version")!=hazards::runtime::version)
@@ -210,6 +330,11 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
 #ifdef PG_LAB_COMBINED_HAZARD_EXPERIMENT
     if(field(m,"combined_hazard_version")!=1)
         throw std::runtime_error("combined hazard policy mismatch");
+#ifdef PG_LAB_COMBINED_CONFLICT_EXPERIMENT
+    if(field(m,"combined_conflict_version")!=1)throw std::runtime_error("combined conflict policy mismatch");
+#else
+    if(m.count("combined_conflict_version"))throw std::runtime_error("unexpected combined conflict policy");
+#endif
 #else
     if(m.count("combined_hazard_version"))
         throw std::runtime_error("unexpected combined hazard policy");
@@ -224,7 +349,21 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
        field(m,"conflict_max_damage")!=c::rules.maximum_damage)
         throw std::runtime_error("conflict runtime policy mismatch");
 #endif
-    if(field(m,"disease_roll_evidence_version")!=2)
+    if(field(m,"disease_roll_evidence_version")!=
+#ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+       4||field(m,"pollution_exposure_version")!=pollution_exposure::version||
+       field(m,"pollution_ledger_evidence_version")!=pollution::evidence_version||
+       field(m,"disease_episode_version")!=disease_episode_version||
+       field(m,"spectrum_impact_version")!=spectrum_impact::version||
+#else
+       3||
+#endif
+       field(m,"water_treatment_version")!=water_treatment::version
+#else
+       2
+#endif
+       )
         throw std::runtime_error("disease roll evidence schema mismatch");
     if(field(m,"rules_id")!=laws.id||field(m,"mechanic_bits")!=laws.mechanic_bits)
         throw std::runtime_error("run rules identity mismatch");

@@ -11,10 +11,26 @@ from pathlib import Path
 
 from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
+from audit_food_council import initial as council_initial, boundary as council_boundary
+from audit_polity_membership import segment as polity_segment
+from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, initial as barter_initial, exchange as barter_exchange, boundary as barter_boundary
+from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary, capacities
+from audit_manure_work import receipts as manure_receipts, death_drops, cargo_slots
+from audit_cordage_work import FIELDS as CORDAGE_FIELDS, boundary as cordage_boundary
+from audit_food_sites import FoodSites, SITE_FIELDS
+from audit_food_stocks import FoodStockAudit
+from audit_construction_tools import ConstructionToolAudit
+from audit_material_handoffs import MaterialLocations
+from audit_material_tools import MaterialTools
+from audit_material_market import MaterialMarket
+from audit_enclosure_stocks import EnclosureStocks
 
 LOG = logging.getLogger(__name__)
 METRICS = ("crop_harvests", "crop_units", "livestock_meat",
            "food_deposited", "meals", "cooking_wood")
+MANURE_FIELDS = ("manure_feed", "manure_produced", "manure_stored",
+                 "manure_carried", "manure_applied", "manure_lost")
+MANURE_COUNTERS = ("manure_feed", "manure_produced", "manure_applied", "manure_lost")
 STOCKS = {
     "farm-work": ("food", "water", "stage"),
     "livestock-work": ("herd", "wild", "meat", "source_food", "source_water",
@@ -52,6 +68,7 @@ def transaction(table, row):
         learned = uint(row["lesson_mask"], "lesson mask", 7)
         if not known and learned != 7:
             raise ValueError("Unqualified farm work")
+        traded = barter_exchange(row, d["food"], d["water"], d["stage"])
         if task == "plant":
             valid = a["stage"] == 0 and d == {"stage": 1, "food": -2, "water": -1}
         elif task == "tend":
@@ -60,7 +77,7 @@ def transaction(table, row):
             valid = a["stage"] == 4 and b["stage"] == 0 and 2 <= d["food"] <= 8 and not d["water"]
             totals.update(crop_harvests=1, crop_units=d["food"])
         else:
-            valid = not d["stage"] and not d["water"] and (
+            valid = not d["stage"] and d["water"] == traded and (
                 d["food"] > 0 if task == "supply_seed" else d["food"] < 0)
     elif table == "livestock-work":
         if task == "capture":
@@ -98,39 +115,242 @@ def transaction(table, row):
     return actor, role, totals
 
 
+def manure_boundary(folder, prefix, start, end, previous, version, slots=64, pens=1):
+    """Stream conserved physical stocks; no inferred health exposure."""
+    fields = MANURE_FIELDS + (("pollution_recovered", "pollution_burden", "polluted_tiles")
+                              if version in ("2", "3", "4", "5", "6") else ())
+    first = last = None
+    last_tick = None
+    for row in rows(folder / f"{prefix}.services.csv", ("tick", *fields)):
+        tick = uint(row["tick"], "manure tick")
+        observed = {key: uint(row[key], key, (1 << 64)-1) for key in fields}
+        recovered = observed.get("pollution_recovered", 0)
+        if version in ("2", "3", "4", "5", "6") and (recovered > observed["manure_lost"] or
+                observed["pollution_burden"] != observed["manure_lost"] - recovered or
+                observed["polluted_tiles"] > min(6000, observed["pollution_burden"]) or
+                bool(observed["polluted_tiles"]) != bool(observed["pollution_burden"])):
+            raise ValueError("Invalid organic pollution inventory")
+        if (not start <= tick <= end or (last_tick is not None and tick <= last_tick) or
+                (version != "6" and observed["manure_produced"] != observed["manure_feed"] // 2) or
+                observed["manure_stored"] > 64*pens or observed["manure_carried"] > (4*slots if version in ("3", "4", "5", "6") else 12) or
+                observed["manure_produced"] + recovered != sum(observed[k] for k in MANURE_FIELDS[2:])):
+            raise ValueError("Invalid conserved manure inventory")
+        if first is None:
+            if tick != start or observed != previous:
+                raise ValueError("Missing or inconsistent manure segment origin")
+            first = observed
+        elif (any(observed[k] < last[k] for k in MANURE_COUNTERS) or
+              recovered < last.get("pollution_recovered", 0)):
+            raise ValueError("Manure cumulative counter regressed")
+        last, last_tick = observed, tick
+    if last_tick != end:
+        raise ValueError("Missing manure segment boundary")
+    return last
+
+
 def audit(root, through):
     info, segments = committed_prefix(root, through)
     prefix = f"seed-{info['requested_seed']}"
     previous = dict.fromkeys(METRICS, 0)
+    manure_version = info.get("manure_cargo_lifecycle_version")
+    if manure_version not in (None, "1", "2", "3", "4", "5", "6"):
+        raise ValueError("Unsupported manure cargo lifecycle policy")
+    slots = cargo_slots(info)
+    pen_version = info.get("enclosure_stock_version")
+    if pen_version not in (None, "1") or bool(pen_version) != (manure_version == "6"):
+        raise ValueError("Unsupported enclosure stock policy")
+    pens = uint(info["enclosure_count"], "enclosure count", 8) if pen_version else 1
+    enclosures = EnclosureStocks(pens) if pen_version else None
+    manure_previous = dict.fromkeys(MANURE_FIELDS, 0)
+    if manure_version in ("2", "3", "4", "5", "6"):
+        manure_previous.update(pollution_recovered=0, pollution_burden=0, polluted_tiles=0)
+    council_version = info.get("food_council_version")
+    if council_version not in (None, "1", "2", "3"):
+        raise ValueError("Unsupported food council policy")
+    council_previous = council_initial(council_version)
+    polity_version = info.get("polity_membership_version")
+    if polity_version not in (None, "1", "2") or (polity_version and council_version != "3"):
+        raise ValueError("Unsupported polity membership policy")
+    polity_members = 0
+    polity_previous = {}
+    polity_transitions = 0
+    barter_version = info.get("food_barter_version")
+    if barter_version not in (None, "1", "2", "3", "4") or (barter_version in ("2", "3", "4") and council_version != "3"):
+        raise ValueError("Unsupported food barter policy")
+    barter_previous = barter_initial(barter_version)
+    batch = info.get("material_batch_version")
+    if batch not in (None, "1") or (batch and info.get("work_accident_version") != "3"):
+        raise ValueError("Unsupported material batch policy")
+    multiple = batch == "1"
+    material_version = info.get("material_work_version")
+    if material_version not in (None, "1", "2", "3"):
+        raise ValueError("Unsupported material work policy")
+    raw_slots, location_slots = capacities(info)
+    handoff_version = info.get("material_handoff_version")
+    if handoff_version not in (None, "1", "2") or (handoff_version and info.get("clothing_work_version") not in ("2", "3", "4")):
+        raise ValueError("Unsupported material handoff evidence")
+    locations = MaterialLocations(handoff_version) if handoff_version else None
+    material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
+    manure_paid = info.get("manure_paid_work_version")
+    if (manure_paid not in (None, "1", "2") or
+            (manure_paid == "1" and manure_version != "2") or
+            (manure_paid == "2" and (manure_version not in ("3", "4", "5", "6") or info.get("work_accident_version") != "3"))):
+        raise ValueError("Unsupported manure work policy")
+    cordage_version = info.get("cordage_work_version")
+    if cordage_version not in (None, "1", "2") or (cordage_version and not material_version):
+        raise ValueError("Unsupported cordage work policy")
+    cordage_previous = dict.fromkeys(CORDAGE_FIELDS, 0)
+    clothing = info.get("clothing_work_version")
+    if clothing not in (None, "1", "2", "3", "4") or bool(clothing) != (cordage_version == "2"):
+        raise ValueError("Unsupported clothing policy")
+    implements = MaterialTools(clothing) if clothing in ("3", "4") else None
+    material_market = MaterialMarket() if clothing == "4" else None
+    if clothing:
+        material_previous["garments_made"] = 0
+        cordage_previous["consumed_total"] = 0
+    site_version = info.get("food_site_evidence_version")
+    if site_version not in (None, "1"):
+        raise ValueError("Unsupported food site evidence policy")
+    food_sites = FoodSites() if site_version else None
+    stock_version = info.get("food_stock_evidence_version")
+    if stock_version not in (None, "1", "2") or (stock_version and not food_sites) or (
+            not stock_version and "food_store_count" in info):
+        raise ValueError("Unsupported food stock evidence policy")
+    food_stocks = FoodStockAudit(uint(info["food_store_count"], "food store count", 8), stock_version == "2") if stock_version else None
+    tool_version = info.get("construction_tool_audit_version")
+    if tool_version not in (None, "1"):
+        raise ValueError("Unsupported construction tool evidence policy")
+    tools = ConstructionToolAudit() if tool_version else None
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
+        if material_market:
+            material_market.segment(folder, prefix, start, end)
+        if implements:
+            old_crafted, old_repairs = implements.crafted, implements.repairs
+            implements.segment(folder, prefix, start, end)
+            crafts = implements.crafted-old_crafted
+            repairs = implements.repairs-old_repairs
+            activity["material-work/tool-craft"] += crafts
+            activity["material-work/tool-repair"] += repairs
+            role_counts["10"] += crafts+repairs
+        if enclosures:
+            enclosures.segment(folder, prefix, start, end)
+        if locations:
+            locations.segment(folder, prefix, start, end)
+        if tools:
+            tools.segment(folder, prefix, start, end)
+        if food_sites:
+            food_sites.segment(folder, prefix, start, end)
         totals = Counter()
         for table, stock in STOCKS.items():
             required = ("tick", "actor_id", "role_id", "task", "retained_level", "community_id")
             required += tuple(f"{key}_{side}" for key in stock for side in ("before", "after"))
             required += ("actor_knows", "lesson_mask") if table == "farm-work" else ()
+            if barter_version and table == "farm-work":
+                required += BARTER_FIELDS
             required += ("recipient_id",) if table == "food-work" else ()
+            if food_sites and table == "food-work":
+                required += SITE_FIELDS
             for row in rows(folder / f"{prefix}.{table}.csv", required):
                 if not start <= uint(row["tick"], "tick") <= end:
                     raise ValueError("Work receipt outside segment")
                 _, role, delta = transaction(table, row)
+                if food_sites and table == "food-work":
+                    food_sites.verify(row)
                 totals.update(delta)
                 activity[f"{table}/{row['task']}"] += 1
                 if role:
                     role_counts[str(role)] += 1
-        snapshots = list(rows(folder / f"{prefix}.years.csv", ("tick", *METRICS)))
-        if not snapshots or int(snapshots[0]["tick"]) != start or int(snapshots[-1]["tick"]) != end:
+        # Stream the committed segment. Never retain a list of all years.
+        first = last = None
+        prior_tick = None
+        prior_metrics = None
+        for row in rows(folder / f"{prefix}.years.csv", ("tick", *METRICS)):
+            tick = uint(row["tick"], "year snapshot tick")
+            current = {k: uint(row[k], k) for k in METRICS}
+            if not start <= tick <= end or (prior_tick is not None and tick <= prior_tick):
+                raise ValueError("Invalid economic snapshot chronology")
+            if prior_metrics is not None and any(current[k] < prior_metrics[k] for k in METRICS):
+                raise ValueError("Economic lifetime counter regressed")
+            if first is None:
+                first = (tick, current)
+            last = (tick, current)
+            prior_tick, prior_metrics = tick, current
+        if first is None or first[0] != start or last[0] != end:
             raise ValueError("Missing work accounting boundary")
-        initial, final = ({k: uint(row[k], k) for k in METRICS}
-                          for row in (snapshots[0], snapshots[-1]))
+        initial, final = first[1], last[1]
         if initial != previous or any(final[k]-initial[k] != totals[k] for k in METRICS):
             raise ValueError(f"Economic receipts do not reconcile at tick {end}: "
                              f"expected {totals}, observed {dict((k, final[k]-initial[k]) for k in METRICS)}")
         previous = final
+        if food_stocks:
+            food_stocks.boundary(folder, prefix, start, end, food_sites)
+        if manure_version:
+            old = manure_previous
+            manure_previous = manure_boundary(folder, prefix, start, end, old, manure_version, slots, pens)
+            if manure_version in ("4", "5", "6"):
+                dropped = 0
+                for tick, _, _, units in death_drops(folder, prefix, slots):
+                    if not start < tick <= end:
+                        raise ValueError("Death drop outside committed segment")
+                    dropped += units
+                if dropped > manure_previous["manure_lost"]-old["manure_lost"]:
+                    raise ValueError("Death drops exceed actual lifetime losses")
+            if manure_paid:
+                applied = recovered = 0
+                for tick, _, role, task, a, rec in manure_receipts(folder, prefix, manure_paid, slots=slots):
+                    if not start < tick <= end:
+                        raise ValueError("Manure work outside committed segment")
+                    activity[f"manure-work/{task}"] += 1
+                    role_counts[str(role)] += 1
+                    applied += a
+                    recovered += rec
+                if (applied != manure_previous["manure_applied"]-old["manure_applied"] or
+                        recovered != manure_previous["pollution_recovered"]-old["pollution_recovered"]):
+                    raise ValueError("Manure work does not reconcile to inventory")
+        if council_version:
+            council_previous = council_boundary(folder, prefix, start, end, council_previous, council_version)
+        if polity_version == "2":
+            polity_members, polity_previous, changed = polity_segment(
+                folder, prefix, start, end, polity_previous)
+            polity_transitions += changed
+        elif polity_version:
+            polity_members = polity_segment(folder, prefix, start, end)
+        if barter_version:
+            barter_previous = barter_boundary(folder, prefix, start, end, barter_previous, barter_version)
+        if material_version:
+            material_previous = material_boundary(folder, prefix, start, end, material_previous, clothing, multiple,
+                                                  raw_slots, location_slots)
+        if cordage_version:
+            old_consumed = cordage_previous.get("consumed_total", 0)
+            old = cordage_previous["produced_total"]
+            cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous, clothing, multiple,
+                                                 location_slots)
+            n = cordage_previous["produced_total"]-old
+            activity["material-work/cordage"] += n
+            role_counts["10"] += n
+            if clothing:
+                if cordage_previous["consumed_total"] != material_previous["garments_made"]:
+                    raise ValueError("Garment input inventories disagree")
+                made = cordage_previous["consumed_total"]-old_consumed
+                activity["material-work/clothing"] += made
+                role_counts["10"] += made
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),
-                reconciled_engine_totals=previous)
+                reconciled_engine_totals=previous,
+                **({"material_handoffs": locations.transfers} if locations else {}),
+                **({"construction_tools": dict(tools.totals)} if tools else {}),
+                **({"food_council": council_previous} if council_version else {}),
+                **({"polity_members": polity_members} if polity_version else {}),
+                **({"polity_membership_changes": polity_transitions} if polity_version == "2" else {}),
+                **({"food_barter": barter_previous} if barter_version else {}),
+                **({"material_inventory": material_previous} if material_version else {}),
+                **({"cordage_inventory": cordage_previous} if cordage_version else {}),
+                **({"manure_inventory": manure_previous,
+                    "manure_scope": ("local_organic_burden_and_recovery_not_health_exposure"
+                                     if manure_version in ("2", "3", "4", "5", "6") else "physical_stock_and_loss_not_pollution_exposure")}
+                   if manure_version else {}))
 
 
 def main():

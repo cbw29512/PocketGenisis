@@ -49,7 +49,27 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
                 const auto& role=s.upkeep.roles[i];
                 if(role.manager)samples<<role.manager;
                 samples<<','<<role.since<<','<<role.last_near<<','<<role.assignments<<','<<role.vacancies;
-            } else samples<<",,,,";
+            }
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            else if((kind==construction::store||kind==construction::enclosure)&&
+                    site.stage==construction::Stage::complete){
+                const auto& role=kind==construction::store?
+                    multi_field::store_position(s.farms,construction::store_index(i)):
+                    multi_field::herder_position(s.farms,construction::enclosure_index(i));
+                if(role.manager)samples<<role.manager;
+                samples<<','<<role.since<<','<<role.last_near<<','<<role.assignments<<','<<role.vacancies;
+            }
+            else if(kind==construction::field&&site.stage==construction::Stage::complete){
+                for(unsigned field=0;field<construction::field_count;++field){
+                    if(construction::field_slot(field)!=i)continue;
+                    const auto& role=s.farms.roles[field];
+                    if(role.manager)samples<<role.manager;
+                    samples<<','<<role.since<<','<<role.last_near<<','<<role.assignments<<','<<role.vacancies;
+                    break;
+                }
+            }
+#endif
+            else samples<<",,,,";
 #else
             samples<<",,,,";
 #endif
@@ -59,6 +79,31 @@ inline void write_building_snapshot(std::ostream& samples,std::ostream& counts,
             } else samples<<",,";
 #else
             samples<<",,";
+#endif
+#ifdef PG_LAB_FARM_POSITION_EXPERIMENT
+            samples<<',';
+            if(kind==construction::store)samples<<multi_field::store_position(s.farms,construction::store_index(i)).review.last_age;
+            else if(kind==construction::enclosure)samples<<multi_field::herder_position(s.farms,construction::enclosure_index(i)).review.last_age;
+            else if(kind==construction::field){
+                for(unsigned j=0;j<construction::field_count;++j)
+                    if(construction::field_slot(j)==i)samples<<s.farms.roles[j].review.last_age;
+            }
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            if(!construction::tools::valid(site.implement))
+                throw std::runtime_error("invalid construction tool ledger");
+            samples<<','<<unsigned(site.implement.remaining)<<','<<site.implement.crafted
+                   <<','<<site.implement.assisted;
+            // Expose the actual persisted housing and workplace anchors
+            // for independent citizenship replay, not inferred residents.
+            samples<<','<<(kind==construction::store?construction::store_index(i)+1:0);
+            unsigned field_index=0;
+            if(kind==construction::field)
+                for(unsigned j=0;j<construction::field_count;++j)
+                    if(construction::field_slot(j)==i)field_index=j+1;
+            samples<<','<<field_index;
+            for(unsigned bed=0;bed<housing::beds_per_hut;++bed)
+                samples<<','<<(kind==construction::hut?s.residences.beds[i][bed].id:0);
 #endif
             samples<<'\n';
         }

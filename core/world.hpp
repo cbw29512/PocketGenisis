@@ -10,6 +10,11 @@
 #include "career_work_time.hpp"
 #endif
 #include "season_calendar.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "military_inclination.hpp"
+#include "military_service.hpp"
+#include "clothing_policy.hpp"
+#endif
 #if defined(PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) && !defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
 #error "Parenthood personality requires the versioned personality state profile"
 #endif
@@ -58,6 +63,9 @@ enum class Action : std::uint8_t { idle, move, eat, drink, care
 #ifdef PG_SKILLS_PROBE
     ,teach_skill,learn_skill
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    ,process_material
+#endif
 };
 enum class Purpose : std::uint8_t { none, gatherer, builder, inventor };
 enum class LifeStage : std::uint8_t { infant, child, adolescent, adult, elder };
@@ -77,6 +85,11 @@ inline constexpr unsigned carried_food_capacity=2,carried_water_capacity=1;
 struct PortableSupplies {
     std::uint64_t food_until{};
     std::uint8_t food{},water{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Historical source of the one carried portion, not current tile stock.
+    std::uint16_t water_source_plus_one{};
+    std::uint64_t water_source_burden{};
+#endif
 };
 struct SupplyLedger {
     std::uint64_t gathered_food{},gathered_water{},consumed_food{},consumed_water{};
@@ -92,6 +105,12 @@ struct Citizen {
     std::uint64_t id{};
     std::uint16_t x{}, y{};
     std::array<std::uint8_t, 6> personality{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Natal willingness predisposition, not consent or a military rank.
+    std::uint8_t combat_inclination{};
+    military::service::Book military_service{};
+    clothing::Book garment{};
+#endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     // Immutable natal predisposition; personality remains the active behavioral array.
     std::array<std::uint8_t, 6> birth_personality{};
@@ -169,6 +188,14 @@ struct Citizen {
     std::uint8_t health{100}, lifespan_years{70};
     BirthOutcome birth_outcome{BirthOutcome::normal};
     std::array<DiseaseState,disease_count> diseases{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // First contaminated drink in the current scheduled disease window.
+    struct PendingWaterExposure {
+        std::uint64_t tick{},burden{};
+        std::uint16_t tile_plus_one{},water_before{};
+        std::uint8_t prevention_faces{};
+    } pending_water{};
+#endif
 };
 using Founder = Citizen;
 // Alternate capacities are only for isolated, disposable CPU benchmark builds.
@@ -270,6 +297,22 @@ inline std::uint64_t biological_age_years(const Citizen& c,std::uint64_t tick) n
     return elapsed;
 #endif
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline bool valid_clothing(const Citizen& c,std::uint64_t observed) noexcept {
+    const auto& b=c.garment;
+    if(c.id<3)return !b.made&&!b.received&&!b.issued;
+    if(b.made>c.career_time.ticks[career::work_time::index(10)])return false;
+    if(!b.received)return !b.issued;
+    return b.issued&&b.issued<=observed&&b.issued>=c.birth_tick&&
+        b.received-1<=(b.issued-c.birth_tick)/ticks_per_year;
+}
+inline bool valid_military_service(const Citizen& c,std::uint64_t observed) noexcept {
+    const auto& b=c.military_service;
+    return military::service::valid(b,c.id,c.birth_tick,observed)&&
+        (b.status==military::service::Status::never||
+         biological_age_years(c,b.first_enlisted)>=18);
+}
+#endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
 inline bool valid_career_time(const Citizen& c,std::uint64_t observed) noexcept {
     unsigned initial_age=0;
