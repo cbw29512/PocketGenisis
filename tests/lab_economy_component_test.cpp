@@ -343,6 +343,41 @@ static void check_council_jurisdiction(){
                   stock,gear,chair,applicant,7,nullptr,receipt)&&gear.count==1&&
               stock.equipment_made==1,"duplicate paid production refused");
     }
+    // Same stock and work owner; different catalog capability and output.
+    ++w.tick;applicant.action=Action::idle;
+    {
+        project_labor::Scope projects;
+        work_accident::Capture capture;
+        const auto basic=military::equipment::Kind::basic;
+        auto* tech=discovery::reserve_annual(state->knowledge,0,discovery::military_equipment);
+        check(tech!=nullptr,"basic equipment retained level");
+        tech->level=tech->historical_max=1;
+        maker->known=maker->known|discovery::tech_bit(discovery::military_equipment);
+        check(!military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  stock,gear,chair,applicant,7,nullptr,receipt,basic)&&gear.count==1&&
+              stock.equipment_made==1,"missing intermediate capability refuses basic output");
+        auto* haft=discovery::reserve_annual(state->knowledge,0,discovery::hafting);
+        check(haft!=nullptr,"retained intermediate capability");
+        haft->level=haft->historical_max=1;
+        maker->known=maker->known|discovery::tech_bit(discovery::hafting);
+        check(military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  stock,gear,chair,applicant,7,nullptr,receipt,basic)&&receipt.asset==2&&
+              receipt.kind==basic&&gear.count==2&&gear.assets[1].kind==basic&&
+              stock.equipment_made==2&&gear.manufactured==2&&
+              !stock.prepared_count&&!stock.bindings.count&&stock.tools.used==2&&
+              hides::valid(stock,w.tick)&&military::equipment::valid(w,gear),
+              "distinct conserved basic service load produced with retained prerequisites");
+        storage::Writer mixed_bytes;
+        c::fields(mixed_bytes,*state);
+        auto mixed=std::make_unique<c::Snapshot>();
+        storage::Reader mixed_reader{mixed_bytes.bytes,0,mixed_bytes.bytes.size()};
+        c::fields(mixed_reader,*mixed);
+        check(mixed_reader.pos==mixed_bytes.bytes.size()&&
+              mixed->military_equipment.count==2&&
+              mixed->military_equipment.assets[0].kind==military::equipment::Kind::protective&&
+              mixed->military_equipment.assets[1].kind==basic&&mixed->military_equipment.manufactured==2,
+              "mixed output kind survives actual economy codec");
+    }
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);
     place(construction::field_slot(1),width+40,5);

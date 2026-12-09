@@ -87,7 +87,7 @@ class MaterialLocations:
         sources = (events("material-work", 0), events("clothing-work", 1),
                    events("cordage-work", 2),
                    ((r[0], 3, r) for r in handoffs(folder, prefix, self.version)),
-                   ((r[0], 4, r) for r in equipment_receipts(folder, prefix)) if equipment else iter(()),
+                   ((r[0], 4, r) for r in equipment_receipts(folder, prefix, equipment)) if equipment else iter(()),
                    ((uint(r["tick"], "stock tick"), 5, r)
                     for r in rows(folder / f"{prefix}.material-locations.csv", LOCATION)))
         first = last = None

@@ -77,7 +77,7 @@ def conversions(folder, prefix, start, end, multiple=False):
 
 
 def boundary(folder, prefix, start, end, previous, clothing_version=None, multiple=False,
-             raw_slots=64, location_slots=64):
+             raw_slots=64, location_slots=64, equipment_version="1"):
     """Check every snapshot against the receipts since the prior boundary.
 
     Two forward-only readers and one stock snapshot bound audit memory,
@@ -92,7 +92,7 @@ def boundary(folder, prefix, start, end, previous, clothing_version=None, multip
     garment = "garments_made" in previous
     equipment = "equipment_made" in previous
     fields = FIELDS + (("garments_made",) if garment else ()) + (("equipment_made",) if equipment else ())
-    output = iter(equipment_receipts(folder, prefix)) if equipment else iter(())
+    output = iter(equipment_receipts(folder, prefix, equipment_version)) if equipment else iter(())
     gear = next(output, None)
     equipment_made = previous.get("equipment_made", 0)
     if garment != bool(clothing_version):

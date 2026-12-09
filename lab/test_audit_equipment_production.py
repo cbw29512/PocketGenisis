@@ -50,6 +50,14 @@ class ProtectiveReceiptTest(unittest.TestCase):
             write(FIELDS,[record,record],path.name)
             with self.assertRaises(ValueError):
                 list(receipts(root,"seed"))
+            mixed = FIELDS + ("equipment_kind",)
+            write(mixed,[record+(1,)],path.name)
+            self.assertEqual(list(receipts(root,"seed","2")), [record+(1,)])
+            with self.assertRaises(ValueError):
+                list(receipts(root,"seed","1"))
+            write(mixed,[record+(3,)],path.name)
+            with self.assertRaises(ValueError):
+                list(receipts(root,"seed","2"))
 
 
 if __name__ == "__main__":

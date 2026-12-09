@@ -67,7 +67,7 @@ class MaterialTools:
                 yield record[0], 1, record[1:]
 
         sources = (((r[0], 0, r) for r in tool_receipts(folder, prefix, self.version)), garments(),
-                   ((r[0], 2, r) for r in equipment_receipts(folder, prefix)) if equipment else iter(()),
+                   ((r[0], 2, r) for r in equipment_receipts(folder, prefix, equipment)) if equipment else iter(()),
                    ((uint(r["tick"], "tick", U64), 3, r)
                     for r in rows(folder / f"{prefix}.material-tool-stocks.csv", self.fields)))
         first = last = previous = None
@@ -90,7 +90,7 @@ class MaterialTools:
                         raise ValueError("Duplicate garment receipt")
                     assembled.add(record)
                 elif kind == 2:
-                    tick_, actor, community, _, _, _, tile, _, _, old, new = record
+                    tick_, actor, community, _, _, _, tile, _, _, old, new = record[:11]
                     if (actor, tile, community) in used:
                         raise ValueError("Duplicate implement use")
                     self.apply((tick_, actor, tile, "use", old, new, community))

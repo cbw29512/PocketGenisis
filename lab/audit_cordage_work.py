@@ -31,7 +31,7 @@ def boundary(folder, prefix, start, end, previous, clothing_version=None, multip
         raise ValueError("Clothing evidence policy and stock schema disagree")
     clothes = iter(garment_receipts(folder, prefix, clothing_version, multiple)) if garment else iter(())
     garment_work = next(clothes, None)
-    output = iter(equipment_receipts(folder, prefix)) if equipment else iter(())
+    output = iter(equipment_receipts(folder, prefix, equipment)) if equipment else iter(())
     # Both outputs share conserved input stock, but not output IDs.
     gear = next(output, None)
     consumed = previous.get("consumed_total", 0)

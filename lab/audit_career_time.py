@@ -169,10 +169,10 @@ def paid_work_rows(info, folder, prefix):
     if handoff_version:
         sources.append((tick, actor, 10) for tick, actor, *_ in handoffs(folder, prefix, handoff_version))
     equipment = info.get("equipment_production_evidence_version")
-    if equipment not in (None, "1") or (equipment and (not multiple or 10 not in roles)):
+    if equipment not in (None, "1", "2") or (equipment and (not multiple or 10 not in roles)):
         raise ValueError("Unsupported equipment production evidence")
     if equipment:
-        sources.append((r[0], r[1], 10) for r in equipment_receipts(folder, prefix))
+        sources.append((r[0], r[1], 10) for r in equipment_receipts(folder, prefix, equipment))
     merged = heapq.merge(*sources, key=lambda row: row[0])
     if info.get("work_accident_version") not in ("3", "4"):
         return merged
