@@ -523,6 +523,41 @@ static void check_expanded_asteroid_stock(){
               state->events==1&&state->food_lost==lost,"no repeat or stale visible receipt");
     }
 }
+static void check_disease_magnitude(){
+    using namespace disease_magnitude;
+    for(const auto& rule:disease_rules){
+        unsigned sum=0,previous=0;
+        for(unsigned level=1;level<=10;++level){
+            const auto damage=pulse_damage(rule.damage,level);
+            check(damage>previous,"distinct ten disease pulse damage levels");
+            sum+=damage;previous=damage;
+        }
+        check(sum==10*rule.damage,"mean fictional base damage preserved");
+        for(unsigned remaining=rule.duration;remaining;--remaining){
+            std::uint64_t onset{};
+            const auto pulse=600+std::uint64_t(rule.duration-remaining+1)*interval;
+            check(onset_at(pulse,rule.duration,remaining,onset)&&onset==600,
+                  "recover the same episode identity from persisted countdown");
+        }
+    }
+    auto w=std::make_unique<World>();initialize(*w,42);
+    w->descendant_count=1;w->next_citizen_id=4;
+    auto& c=w->descendants[0];c.id=3;c.birth_tick=1;c.health=100;
+    c.x=10;c.y=10;c.hunger=0;c.thirst=0;
+    w->tick=600;c.diseases[0].illness=disease_rules[0].duration;
+    const auto level=severity(w->seed,c.id,0,600);
+    const auto damage=pulse_damage(disease_rules[0].damage,level);
+    const auto stream=w->streams[disease_events].state;
+    w->tick+=60;
+    check(advance_diseases(*w,true)&&c.health==100-damage&&
+          c.diseases[0].illness==disease_rules[0].duration-1&&
+          w->streams[disease_events].state==stream,
+          "actual disease pulse uses episode magnitude without shifting infection RNG");
+    w->tick+=60;
+    check(advance_diseases(*w,true)&&c.health==100-2*damage&&
+          c.diseases[0].illness==disease_rules[0].duration-2,
+          "second pulse retains exact same severity");
+}
 static void check_conditional_conflict_magnitude(){
     namespace lc=local_conflict;
     auto w=std::make_unique<World>();initialize(*w,42);
@@ -973,6 +1008,7 @@ int main(){
         check_spectrum_stock_impact();
         check_expanded_asteroid_stock();
         check_asteroid_environment();
+        check_disease_magnitude();
         check_conditional_conflict_magnitude();
         check_conditional_predator_magnitude();
         check_conditional_accident_magnitude();

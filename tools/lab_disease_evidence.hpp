@@ -9,7 +9,11 @@ namespace genesis::lab {
 // One evidence writer per isolated lab process. No memory allocation or
 // file writes in the authoritative noexcept disease phase.
 class DiseaseEvidence {
-    static constexpr std::size_t capacity=disease_count*(descendant_capacity+3);
+    static constexpr std::size_t capacity=disease_count*(descendant_capacity+3)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        *2 // One damage receipt plus at most one terminal transition.
+#endif
+        ;
     std::array<DiseaseEvent,capacity> pending_{};
     std::size_t count_{};
     bool overflow_{};
@@ -66,6 +70,9 @@ class DiseaseEvidence {
         case DiseaseEventKind::recovery:return "recovery";
         case DiseaseEventKind::fatal:return "fatal";
         case DiseaseEventKind::immunity_expired:return "immunity_expired";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        case DiseaseEventKind::damage:return "damage";
+#endif
         }
         throw std::runtime_error("unknown disease event");
     }
@@ -87,7 +94,11 @@ public:
                  <<'\n';
         roll_out_.flush();
         out_.exceptions(std::ios::badbit|std::ios::failbit);
-        out_<<"tick,pixel_id,strain,event,x,y,immunity_pulses,infectious_contacts,health\n";
+        out_<<"tick,pixel_id,strain,event,x,y,immunity_pulses,infectious_contacts,health"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ",onset_tick,severity,health_before,hunger,thirst"
+#endif
+            "\n";
         out_.flush();
         if(disease_sink||disease_roll_sink)throw std::runtime_error("disease observer already installed");
         disease_sink_context=this;disease_sink=collect;
@@ -113,7 +124,11 @@ public:
         for(std::size_t i=0;i<count_;++i){
             const auto& e=pending_[i];
             out_<<e.tick<<','<<e.id<<','<<e.strain<<','<<name(e.kind)<<','
-                <<e.x<<','<<e.y<<','<<e.immunity<<','<<e.contacts<<','<<e.health<<'\n';
+                <<e.x<<','<<e.y<<','<<e.immunity<<','<<e.contacts<<','<<e.health
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                <<','<<e.onset<<','<<e.severity<<','<<e.before<<','<<e.hunger<<','<<e.thirst
+#endif
+                <<'\n';
         }
         count_=0;
         for(std::size_t i=0;i<roll_count_;++i){

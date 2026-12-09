@@ -90,7 +90,7 @@ inline bool step_world_observed(World& w,Production& produced,const Validate& va
     if(!step_survival_checked(w,validate,work,reserve_food,protect_watchers,sanctuary)) return false;
     observe(TickPhase::survival);
     DiseaseFatalities disease_fatalities;
-    advance_diseases(w,protect_watchers,&disease_fatalities);
+    if(!advance_diseases(w,protect_watchers,&disease_fatalities))return false;
     observe(TickPhase::disease);
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
     if(hazard.due(w)){
