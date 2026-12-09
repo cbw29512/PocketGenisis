@@ -32,12 +32,17 @@ def run(root, through, revision):
             raise ValueError(f"Foreign final checkpoint: {key}")
     # Validate every declared receipt before independent semantic replay.
     # The terminal evidence must belong to the actual published checkpoint.
-    checkpoint = committed_checkpoint(root)
+    checkpoint = committed_checkpoint(root, final_digest=True)
     if checkpoint["tick"] != through:
         raise ValueError("Unified final tick differs from published checkpoint")
-    for key in ("external_deaths", "external_history_fingerprint"):
+    if final.get("schema") != "3":
+        raise ValueError("Unsupported final evidence schema")
+    for key in ("external_deaths", "external_history_fingerprint", "resident_deaths", "digest"):
         if final[key] != checkpoint[key]:
             raise ValueError(f"Unified checkpoint history mismatch: {key}")
+    for code, value in enumerate(checkpoint["external_death_causes"], 1):
+        if final[f"external_death_cause_{code}"] != value:
+            raise ValueError("Unified checkpoint external cause mismatch")
     _, segments = committed_prefix(root, through, verify_all=True)
     if len(segments) != int(final["segments"]):
         raise ValueError("Unified segment count mismatch")
@@ -51,8 +56,11 @@ def run(root, through, revision):
         if report.get("checkpoint_tick") != through or report.get("source_revision") != revision:
             raise ValueError(f"Foreign audit result: {name}")
     people = reports["demographic"]
-    if reports["career_time"]["living_mortals"] != people["living"] - 2:
-        raise ValueError("Career and demographic census disagree")
+    if (reports["career_time"]["living_mortals"] != people["living"] - 2
+            or people["living"] != checkpoint["living_mortals"] + 2
+            or people["deaths"] != int(checkpoint["external_deaths"]) + int(checkpoint["resident_deaths"])
+            or people["births"] + people["created"] != int(checkpoint["next_pixel_id"]) - 3):
+        raise ValueError("Checkpoint, career and demographic census disagree")
     # Stone-tool evidence is already independently reconciled by the
     # economic auditor. Report real coverage without promoting a catalog
     # node or implying a completed occupation was eliminated.

@@ -8,7 +8,8 @@ from pathlib import Path
 
 from observatory_pixel_segments import query
 from audit_personality_prefix import meta
-from observatory_live_checkpoint import BASE, HISTORY, MAGIC, live_pixel
+from observatory_live_checkpoint import BASE, HISTORY, MAGIC, live_pixel, committed_checkpoint, fnv1a
+from observatory_live_world import live_world, FIELDS
 
 
 class SegmentedPixelTest(unittest.TestCase):
@@ -306,6 +307,23 @@ class SegmentedPixelTest(unittest.TestCase):
         self.assertEqual(result["death_tick"], 170)
         self.assertEqual(result["checkpoint_envelope"]["scope"],
                          "published_archive_envelope_crc_not_semantic_restore")
+        # Bind the final runner digest, not just the envelope checksum.
+        self.assertEqual(fnv1a(b"hello"), 11831194018420276491)
+        self.assertEqual(committed_checkpoint(self.root, final_digest=True)["digest"],
+                         str(fnv1a(path.read_bytes())))
+        from observatory_evidence import DEATH_CAUSES
+        fields = FIELDS + tuple(DEATH_CAUSES.values())
+        stats = dict.fromkeys(fields, 0)
+        stats.update(requested_seed=1, accepted_seed=42, cadence=43200,
+                     rules_id=2, living=2, peak=3, births=1, deaths=1, dehydration=1)
+        self.write(self.second / "seed-1.years.csv", ("tick", *fields),
+                   [(200, *(stats[k] for k in fields))])
+        self.assertEqual(live_world(self.root)["metrics"]["deaths"], "1")
+        stats["living"] = 3
+        self.write(self.second / "seed-1.years.csv", ("tick", *fields),
+                   [(200, *(stats[k] for k in fields))])
+        with self.assertRaisesRegex(ValueError, "census"):
+            live_world(self.root)
         damaged = bytearray(path.read_bytes())
         damaged[-5] ^= 1
         path.write_bytes(damaged)
@@ -316,6 +334,39 @@ class SegmentedPixelTest(unittest.TestCase):
         path.write_bytes(foreign + struct.pack("<I", zlib.crc32(foreign)))
         with self.assertRaisesRegex(ValueError, "identity"):
             live_pixel(self.root, 3)
+
+    def test_current_map_rejects_missing_and_duplicate_live_samples(self):
+        from observatory_live_map import live_map, PIXEL_FIELDS, SITE_FIELDS
+
+        data = meta(self.root / "run.meta")
+        data.update(schema="1", map_width="100", map_height="60",
+                    active_capacity="4096", history_capacity="8192")
+        self.metadata(self.root / "run.meta", data)
+        folder = self.root / "checkpoint"
+        folder.mkdir()
+        base = BASE.pack(MAGIC, 5, 2, 100, 60, 4096, 8192, 8,
+                         42, 200, 43200, 123)
+        history = HISTORY.pack(1, 0, 0, 4, 1, 0)
+        wire = base + history + bytes(88) + struct.pack("<8I", *([1] * 8)) + bytes(8)
+        (folder / "full-world.pglf").write_bytes(wire + struct.pack("<I", zlib.crc32(wire)))
+        people = [(200, "sample", n, f"Pixel #{n}", 0, n, 0, 100, 0)
+                  for n in (1, 2, 3)]
+        path = self.second / "seed-1.pixels.csv"
+        self.write(path, PIXEL_FIELDS, people)
+        self.write(self.second / "seed-1.building-samples.csv", SITE_FIELDS,
+                   [(200, 100, "Shelter", 1, 10, 10, 0, 100, 150, 150,
+                     "complete", 40, 40, "", 3, 90, 1, 2)])
+        self.write(self.second / "seed-1.building-counts.csv", ("tick", "site_count"), [(200, 1)])
+        result = live_map(self.root)
+        self.assertEqual(len(result["pixels"]), 3)
+        self.assertEqual(result["buildings"][0]["manager_id"], "3")
+        self.assertIsNone(result["terrain"])
+        self.write(path, PIXEL_FIELDS, people[:-1])
+        with self.assertRaisesRegex(ValueError, "census"):
+            live_map(self.root)
+        self.write(path, PIXEL_FIELDS, people + [people[-1]])
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            live_map(self.root)
 
     def test_full_receipt_gate_rejects_missing_or_modified_producers(self):
         from observatory_segment_prefix import committed_prefix, UNIFIED_FULL_REQUIRED

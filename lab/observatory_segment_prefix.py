@@ -23,6 +23,7 @@ UNIFIED_REQUIRED = frozenset((
     "building-samples", "disease", "disease-rolls", "pollution", "food-council",
     "polity-membership", "animal-harvests", "material-work", "material-handoffs",
     "material-tools", "manure-work", "manure-drops", "cordage-work", "clothing-work",
+    "years",
 ))
 # Full qualification covers the other mandatory runner tables as well.
 # Keep individual queries selective; full audits must not omit aggregates.
@@ -99,7 +100,9 @@ def verify_selected_files(folder, data, names, required=()):
             raise ValueError("Selected evidence file checksum or length mismatch")
 
 
-def committed_prefix(root, through, evidence=(), *, verify_all=False):
+def committed_prefix(root, through, evidence=(), *, verify_all=False, terminal_only=False):
+    if verify_all and terminal_only:
+        raise ValueError("Full manifest verification cannot be terminal-only")
     if through <= 0:
         raise ValueError("A positive verified checkpoint tick is required")
     info = meta(root / "run.meta")
@@ -116,7 +119,7 @@ def committed_prefix(root, through, evidence=(), *, verify_all=False):
                 or data["status"] not in ("year", "complete", "capacity_stop", "archive_boundary")
                 or any(data[key] != info[key] for key in PROVENANCE)):
             raise ValueError("Foreign or invalid committed segment")
-        if evidence or verify_all:
+        if verify_all or (evidence and (not terminal_only or end == through)):
             prefix = f"seed-{info['requested_seed']}"
             if not re.fullmatch(r"seed-[0-9]+", prefix):
                 raise ValueError("Invalid requested seed in evidence metadata")
@@ -125,7 +128,8 @@ def committed_prefix(root, through, evidence=(), *, verify_all=False):
             selected = ((UNIFIED_FULL_REQUIRED | set(PROFILE_REQUIRED) | set(HAZARD_TABLES))
                         if verify_all else evidence)
             required = {f"{prefix}.{table}.csv" for table in selected
-                        if (table in (UNIFIED_FULL_REQUIRED if verify_all else UNIFIED_REQUIRED)
+                        if terminal_only
+                        or (table in (UNIFIED_FULL_REQUIRED if verify_all else UNIFIED_REQUIRED)
                             and "food_stock_evidence_version" in info)
                         or PROFILE_REQUIRED.get(table) in info
                         or HAZARD_TABLES.get(table) in active}
