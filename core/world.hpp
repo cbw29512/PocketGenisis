@@ -13,6 +13,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "military_inclination.hpp"
 #include "military_service.hpp"
+#include "physical_impairment.hpp"
 #include "clothing_policy.hpp"
 #endif
 #if defined(PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT) && !defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
@@ -109,6 +110,7 @@ struct Citizen {
     // Natal willingness predisposition, not consent or a military rank.
     std::uint8_t combat_inclination{};
     military::service::Book military_service{};
+    injury::Impairment impairment{};
     clothing::Book garment{};
 #endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
@@ -398,7 +400,12 @@ inline unsigned capability_percent(const Citizen& c,std::uint64_t tick,Capabilit
 #endif
 }
 inline unsigned effective_score(const Citizen& c,unsigned raw,std::uint64_t tick,Capability kind) noexcept {
-    return adjusted_potential(c,raw,kind)*capability_percent(c,tick,kind)/100;
+    const auto score=adjusted_potential(c,raw,kind)*capability_percent(c,tick,kind)/100;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(kind==Capability::strength||kind==Capability::endurance)
+        return injury::physical_score(score,c.impairment);
+#endif
+    return score;
 }
 struct Pregnancy {
     std::uint64_t parent1{}, parent2{}, due_tick{};

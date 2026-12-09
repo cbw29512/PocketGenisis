@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=30,rules=2;
+inline constexpr std::uint16_t version=31,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -51,6 +51,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,military::strategic::version);h=identity_mix(h,military::strategic::domain);
     h=identity_mix(h,military::deployment::version);
     h=identity_mix(h,military::consequences::version);h=identity_mix(h,military::consequences::domain);
+    h=identity_mix(h,injury::version_impairment);
     h=identity_mix(h,career_support::version);h=identity_mix(h,storage::goal::survey_interval);
     h=identity_mix(h,food_barter::version);
     h=identity_mix(h,food_barter::water_target);

@@ -194,10 +194,12 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& e:effects.records){
         io.field(e.decision);io.field(e.policy.winning_harm);io.field(e.policy.losing_harm);
         io.field(e.policy.departure);for(auto& n:e.policy.damage)io.field(n);
+        for(auto& n:e.policy.impairment)io.field(n);
     }
     for(auto& row:effects.rows){
         io.field(row.actor);io.field(row.roll);io.field(row.raw);
         io.field(row.before);io.field(row.after);io.field(row.effect);
+        io.field(row.impairment_before);io.field(row.impairment_after);
     }
 #endif
     selection_fields(io,s);

@@ -10,31 +10,33 @@
 namespace genesis::military::consequences {
 // Fictional simulation effects only. No historical casualty rates,
 // physical weapon effects or defaults are inferred by the runtime.
-inline constexpr unsigned version=1;
+inline constexpr unsigned version=2;
 inline constexpr std::uint64_t domain=UINT64_C(0x5741524546464543);
 inline constexpr std::uint64_t event_tag=UINT64_C(1)<<61;
 struct Policy {
     std::uint16_t winning_harm{},losing_harm{},departure{};
-    std::array<std::uint8_t,10> damage{};
+    std::array<std::uint8_t,10> damage{},impairment{};
 };
 inline bool valid(const Policy& p) noexcept {
     if(!p.winning_harm||!p.losing_harm||
        unsigned(p.winning_harm)+p.departure>=1000||
        unsigned(p.losing_harm)+p.departure>=1000||!p.damage.front())return false;
     for(unsigned i=0;i<p.damage.size();++i)
-        if(p.damage[i]>100||(i&&p.damage[i]<p.damage[i-1]))return false;
+        if(p.damage[i]>100||p.impairment[i]>injury::maximum_impairment||
+           (i&&(p.damage[i]<p.damage[i-1]||p.impairment[i]<p.impairment[i-1])))return false;
     return true;
 }
-enum class Effect : std::uint8_t { fit,wounded,deceased,departed };
+enum class Effect : std::uint8_t { fit,wounded,deceased,departed,impaired };
 struct Row {
     std::uint64_t actor{};
     std::uint16_t roll{},raw{};
     std::uint8_t before{},after{};
     Effect effect{};
+    std::uint8_t impairment_before{},impairment_after{};
 };
 struct Record {std::uint64_t decision{};Policy policy{};};
 struct Book {std::vector<Record> records;std::vector<Row> rows;};
-inline constexpr std::size_t wire_limit=4+deployment::limit*(8+6+10+8+4+3);
+inline constexpr std::size_t wire_limit=4+deployment::limit*(8+6+20+8+4+5);
 inline std::pair<unsigned,unsigned> draw(std::uint64_t seed,std::uint64_t decision,
         std::uint64_t actor) noexcept {
     Rng root{seed^domain};Rng event{root.next()^decision};Rng rng{event.next()^actor};
@@ -42,10 +44,11 @@ inline std::pair<unsigned,unsigned> draw(std::uint64_t seed,std::uint64_t decisi
     return {roll,raw};
 }
 inline Row outcome(std::uint64_t seed,const deployment::Record& d,
-        const deployment::Member& m,unsigned health,const Policy& p) noexcept {
+        const deployment::Member& m,unsigned health,const Policy& p,unsigned prior_impairment=0) noexcept {
     const auto dice=draw(seed,d.decision,m.actor);
     Row row{m.actor,static_cast<std::uint16_t>(dice.first),0,
         static_cast<std::uint8_t>(health),static_cast<std::uint8_t>(health),Effect::fit};
+    row.impairment_before=row.impairment_after=static_cast<std::uint8_t>(prior_impairment);
     const auto harm=m.organization==d.winner?p.winning_harm:p.losing_harm;
     if(dice.first<harm){
         row.raw=static_cast<std::uint16_t>(dice.second);
@@ -53,6 +56,11 @@ inline Row outcome(std::uint64_t seed,const deployment::Record& d,
             p.damage[dice.second/100],false,false});
         row.after=static_cast<std::uint8_t>(hit.health_after);
         row.effect=row.after?Effect::wounded:Effect::deceased;
+        if(row.after&&p.impairment[dice.second/100]){
+            row.effect=Effect::impaired;
+            row.impairment_after=static_cast<std::uint8_t>(
+                injury::accumulate_impairment(prior_impairment,p.impairment[dice.second/100]));
+        }
     }else if(dice.first<unsigned(harm)+p.departure)row.effect=Effect::departed;
     return row;
 }
@@ -66,10 +74,11 @@ inline bool valid(const Book& b,const deployment::Book& deployed,std::uint64_t s
            offset>deployed.members.size()||d.count>deployed.members.size()-offset)return false;
         for(unsigned j=0;j<d.count;++j){
             const auto& row=b.rows[offset+j];const auto& m=deployed.members[offset+j];
-            if(!row.before||row.before>100)return false;
-            const auto e=outcome(seed,d,m,row.before,r.policy);
+            if(!row.before||row.before>100||row.impairment_before>injury::maximum_impairment)return false;
+            const auto e=outcome(seed,d,m,row.before,r.policy,row.impairment_before);
             if(row.actor!=e.actor||row.roll!=e.roll||row.raw!=e.raw||
-               row.after!=e.after||row.effect!=e.effect)return false;
+               row.after!=e.after||row.effect!=e.effect||
+               row.impairment_after!=e.impairment_after)return false;
         }
         offset+=d.count;
     }
@@ -120,7 +129,8 @@ inline bool apply(Book& b,const deployment::Book& deployed,const strategic::Book
             auto& c=next->descendants[slot-2];
             if(c.military_service.organization!=m.organization||
                c.military_service.last_action!=w.tick||!command::ready(*next,c,*eden))return false;
-            const auto row=outcome(w.seed,d,m,c.health,p);
+            if(!injury::valid_impairment(c.impairment,c.id,c.birth_tick,w.tick))return false;
+            const auto row=outcome(w.seed,d,m,c.health,p,c.impairment.percent);
             if(row.effect==Effect::departed){
                 auto service=c.military_service;
                 if(!military::service::end(service,w.tick,military::service::Status::deserted)||
@@ -130,7 +140,8 @@ inline bool apply(Book& b,const deployment::Book& deployed,const strategic::Book
         }
         // Finish living departures before any lethal health mutation.
         for(const auto& row:rows){
-            if(row.effect!=Effect::wounded&&row.effect!=Effect::deceased)continue;
+            if(row.effect!=Effect::wounded&&row.effect!=Effect::deceased&&
+               row.effect!=Effect::impaired)continue;
             const auto slot=live_slot(*next,row.actor);
             const auto admit=[&](const World& world,const Citizen& c,std::uint64_t event,
                     const injury::Receipt& hit) noexcept {
@@ -138,6 +149,12 @@ inline bool apply(Book& b,const deployment::Book& deployed,const strategic::Book
             };
             if(!proof->apply(*next,slot-2,event_tag|d.decision,injury::Source::warfare,
                     unsigned(row.before-row.after),true,eden,admit))return false;
+            if(row.effect==Effect::impaired){
+                auto& c=next->descendants[slot-2];
+                if(!injury::commit_impairment(c.impairment,c.id,c.birth_tick,w.tick,
+                        event_tag|d.decision,p.impairment[row.raw/100])||
+                   c.impairment.percent!=row.impairment_after)return false;
+            }
             fatal|=row.effect==Effect::deceased;
         }
         if(fatal&&!hazard_death::finalize_late(*next,*proof))return false;

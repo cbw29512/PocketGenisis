@@ -291,3 +291,15 @@ application is refused. No historical loss or damage calibration selected.
 Automatic scheduling, permanent impairment semantics, economic/political
 effects and long-run archive rotation remain open. Canonical admission
 remains closed. Exact-head qualification pending.
+
+D05 lasting impairment: a shared physical-function record belongs to
+the actual Citizen, not military rank or natal potential. An explicitly
+configured severity row may admit lasting loss only on a surviving
+attributed injury; the same wound owner controls temporary health
+and recovery. Physical strength/endurance consumers use the shared
+effective-score modifier while intelligence, original potential and
+service history remain intact. Stable event identity, observed-tick
+validation, Citizen codec and consequence replay added. Loss rows
+and additive capped percentage law are provisional, not historical
+calibration. Canonical admission remains closed until history provenance
+and scheduling are completed. Exact-head qualification pending.

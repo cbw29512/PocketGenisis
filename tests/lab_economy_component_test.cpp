@@ -740,6 +740,54 @@ static void check_council_jurisdiction(){
         const auto dice=effects::draw(ew.seed,d.decision,m.actor);
         effects::Policy policy{static_cast<std::uint16_t>(std::min(999u,dice.first+1)),
                                500,0,{}};
+        if(dice.first<999){
+            auto injured=std::make_unique<integrated::State>(f);
+            auto& iw=injured->world;
+            const auto slot=live_slot(iw,m.actor);
+            check(slot>=2&&slot<live_capacity,"actual injured participant");
+            auto& actor=iw.descendants[slot-2];
+            const auto strength=effective_score(actor,actor.strength,iw.tick,Capability::strength);
+            const auto endurance=effective_score(actor,actor.endurance,iw.tick,Capability::endurance);
+            const auto intelligence=effective_score(actor,actor.intelligence,iw.tick,Capability::intelligence);
+            const auto birth_strength=actor.strength;
+            auto impairment_policy=policy;
+            impairment_policy.damage.fill(1);impairment_policy.impairment.fill(20);
+            struct Capture {
+                injury::runtime::Sink previous{injury::runtime::sink};
+                void* context{injury::runtime::context};
+                unsigned admissions{};
+                static bool record(void* p,const injury::runtime::Evidence& e) noexcept {
+                    if(e.kind==injury::runtime::Kind::admitted)
+                        ++static_cast<Capture*>(p)->admissions;
+                    return true;
+                }
+                Capture(){injury::runtime::sink=record;injury::runtime::context=this;}
+                ~Capture(){injury::runtime::sink=previous;injury::runtime::context=context;}
+            } capture;
+            check(effects::apply(injured->war_effects,injured->deployments,
+                  injured->strategic_decisions,iw,injured->military_stock,injured->wounds,
+                  impairment_policy,&eden)&&capture.admissions==1&&
+                  injured->war_effects.rows.front().effect==effects::Effect::impaired&&
+                  actor.impairment.percent==20&&actor.strength==birth_strength&&
+                  effective_score(actor,actor.strength,iw.tick,Capability::strength)==strength*80/100&&
+                  effective_score(actor,actor.endurance,iw.tick,Capability::endurance)==endurance*80/100&&
+                  effective_score(actor,actor.intelligence,iw.tick,Capability::intelligence)==intelligence&&
+                  injury::runtime::valid(injured->wounds,iw)&&
+                  effects::valid(injured->war_effects,injured->deployments,iw.seed),
+                  "actual wound and permanent physical penalty share one participant");
+            const auto hp=actor.health;actor.health=100;
+            check(effective_score(actor,actor.strength,iw.tick,Capability::strength)==strength*80/100,
+                  "ordinary health restoration cannot erase permanent impairment");
+            actor.health=hp;
+            storage::Writer person_out;storage::lab_biology::citizen_fields(person_out,actor);
+            Citizen decoded{};storage::Reader person_in{person_out.bytes,0,person_out.bytes.size()};
+            storage::lab_biology::citizen_fields(person_in,decoded);
+            check(person_in.pos==person_out.bytes.size()&&decoded.impairment.percent==20&&
+                  decoded.impairment.event==actor.impairment.event&&decoded.impairment.tick==iw.tick&&
+                  injury::valid_impairment(decoded.impairment,decoded.id,decoded.birth_tick,iw.tick)&&
+                  !injury::valid_impairment(decoded.impairment,decoded.id,decoded.birth_tick,iw.tick-1),
+                  "lasting impairment codec and chronology");
+        }
         policy.damage.fill(100); // controlled archive test, not game balance
         const auto living=ew.descendant_count,dead=ew.archive_count;
         check(effects::apply(f.war_effects,f.deployments,f.strategic_decisions,ew,
