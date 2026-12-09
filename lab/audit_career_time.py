@@ -141,12 +141,12 @@ def paid_work_rows(info, folder, prefix):
     if 9 in roles:
         sources.append(care_rows(folder, prefix))
     version = info.get("manure_paid_work_version")
-    if version not in (None, "1", "2") or (version == "2" and info.get("work_accident_version") != "3"):
+    if version not in (None, "1", "2") or (version == "2" and info.get("work_accident_version") not in ("3", "4")):
         raise ValueError("Unsupported manure work policy")
     if version:
         sources.append((tick, actor, role) for tick, actor, role, *_ in manure_receipts(folder, prefix, version, slots=cargo_slots(info)))
     batch = info.get("material_batch_version")
-    if batch not in (None, "1") or (batch and info.get("work_accident_version") != "3"):
+    if batch not in (None, "1") or (batch and info.get("work_accident_version") not in ("3", "4")):
         raise ValueError("Unsupported material batch policy")
     multiple = batch == "1"
     cordage = info.get("cordage_work_version")
@@ -168,7 +168,7 @@ def paid_work_rows(info, folder, prefix):
     if handoff_version:
         sources.append((tick, actor, 10) for tick, actor, *_ in handoffs(folder, prefix, handoff_version))
     merged = heapq.merge(*sources, key=lambda row: row[0])
-    if info.get("work_accident_version") != "3":
+    if info.get("work_accident_version") not in ("3", "4"):
         return merged
     def ordered():
         for _, group in itertools.groupby(merged, key=lambda row: row[0]):

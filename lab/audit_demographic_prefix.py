@@ -63,7 +63,7 @@ def run(root, through):
     if not year:
         raise ValueError("Invalid calendar")
     prefix = f"seed-{info['requested_seed']}"
-    versions = {'predator_runtime_version': ('1',), 'work_accident_version': ('1', '2', '3'),
+    versions = {'predator_runtime_version': ('1',), 'work_accident_version': ('1', '2', '3', '4'),
                 'conflict_runtime_version': ('1', '2', '3')}
     for key, allowed in versions.items():
         if key in info and info[key] not in allowed:
@@ -71,7 +71,7 @@ def run(root, through):
     disaster = info.get("spectrum_impact_version") in ("3", "4", "5", "6", "7")
     predator = info.get('predator_runtime_version') == '1'
     cause_names = dict(DEATH_CAUSES)
-    accident = info.get('work_accident_version') in ('1', '2', '3')
+    accident = info.get('work_accident_version') in ('1', '2', '3', '4')
     conflict = info.get('conflict_runtime_version') in ('1', '2', '3')
     combined = info.get('combined_hazard_version') == '1'
     triple = info.get('combined_conflict_version') == '1'

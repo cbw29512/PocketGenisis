@@ -15,7 +15,7 @@ LOG = logging.getLogger(__name__)
 # a benefit from discovery or an aggregate population change alone.
 def run(root, through, revision):
     info = meta(root / "run.meta")
-    required = {"source_revision": revision, "work_accident_version": "3",
+    required = {"source_revision": revision, "work_accident_version": "4",
                 "conflict_runtime_version": "3", "conflict_observation_version": "2",
                 "construction_tool_audit_version": "1", "spectrum_impact_version": "7", "spectrum_rate_policy_version": "5",
                 "disaster_personality_version": "1", "unified_preservation_version": "1",
