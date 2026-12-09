@@ -4,6 +4,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
 #include "../core/military_recruitment.hpp"
+#include "../core/military_authority.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -165,9 +166,56 @@ static void check_council_jurisdiction(){
         project_labor::Scope scope;scope.reserve(w,recruit.id);
         check(!assess().actor,"reserved civilian time cannot be recruited");
     }
+    const auto retained_second=second;
     const auto manager=farms.roles[1].manager;farms.roles[1].manager=0;
     check(!assess().actor,"stale chair without actual staffed jurisdiction refused");
     farms.roles[1].manager=manager;
+    // Actual authority decision uses the existing second council. A
+    // controlled seeded threshold tests approval without setting a
+    // production recruitment frequency or forcing a winning face.
+    namespace mandate=military::mandate;
+    auto& leader=w.descendants[3];
+    check(!mandate::authorized(w,state->knowledge,sites,farms,state->residences,leader,1,&eden)&&
+          !mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,0,500,&eden)&&
+          !mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,1000,&eden),
+          "no implied military authority or certain vote");
+    // Select a seed with an approving decision for this real term.
+    const auto previous_seed=w.seed;
+    unsigned winning=500;
+    for(std::uint64_t seed=1;seed<10000;++seed){
+        if(mandate::draw(seed,second.store,second.chair,second.since,second.formed)<winning){
+            w.seed=seed;break;
+        }
+    }
+    check(mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,winning,&eden)&&
+          mandate::authorized(w,state->knowledge,sites,farms,state->residences,leader,1,&eden)&&
+          !mandate::decide(w,state->knowledge,sites,farms,state->residences,leader,1,winning,&eden),
+          "recorded voluntary institutional decision only once per term");
+    const auto issued=second.military;
+    // Round-trip the actual shared economy field codec without needing
+    // an unrelated artificial founding selection in this focused fixture.
+    storage::Writer out;c::fields(out,*state);
+    auto saved=std::make_unique<c::Snapshot>();
+    storage::Reader in{out.bytes,0,out.bytes.size()};c::fields(in,*saved);
+    const auto& decoded=saved->farms.extra_councils[0].military;
+    check(in.pos==out.bytes.size()&&decoded.serial==issued.serial&&
+          decoded.roll==issued.roll&&decoded.decided==issued.decided&&
+          mandate::replay(decoded,w.seed),"actual mandate fields survive codec");
+    auto forged=decoded;forged.roll=(forged.roll+1)%1000;
+    check(!mandate::replay(forged,w.seed),"forged decision roll rejected");
+    // Remove and restore the actual staffed field. This ends the council
+    // term; its historical decision cannot authorize the new term.
+    ++w.tick;farms.roles[1].manager=0;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          !second.chair&&second.military.revoked==w.tick,"vacancy revokes military authority");
+    ++w.tick;farms.roles[1].manager=manager;
+    check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
+          second.chair==leader.id&&!mandate::authorized(w,state->knowledge,sites,farms,
+              state->residences,leader,1,&eden),"returning chair cannot revive old mandate");
+    // Return the controlled fixture to its prior institutional counters
+    // for the already existing unrelated trade/succession assertions.
+    second=retained_second;
+    w.seed=previous_seed;
     // Release the temporary actual housing fixture before the existing
     // succession and collapse fixture moves the councils.
     state->residences.beds[construction::hut][0]={};

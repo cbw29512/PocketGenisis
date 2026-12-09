@@ -79,6 +79,10 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(council.coordinated);io.field(council.last_tick);io.field(council.last_actor);
         io.field(council.last_chair);io.field(council.last_field);io.field(council.last_task);
         io.field(council.store);io.field(council.fields);io.field(council.last_store);
+        auto& mandate=council.military;
+        io.field(mandate.organization);io.field(mandate.chair);io.field(mandate.term);
+        io.field(mandate.serial);io.field(mandate.decided);io.field(mandate.revoked);
+        io.field(mandate.fields);io.field(mandate.winning_faces);io.field(mandate.roll);
     }
     auto& market=s.farms.market;
     io.field(market.exchanges);io.field(market.units);io.field(market.last_tick);
