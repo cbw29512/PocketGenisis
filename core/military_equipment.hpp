@@ -1,12 +1,14 @@
 #pragma once
 #include "world.hpp"
+#include "live_population_lookup.hpp"
 #include <array>
+#include <bitset>
 
 namespace genesis::military::equipment {
 // Fictional finished assets only. No manufacture recipe, weapon stats,
 // discovery unlock, or automatic supply. Delivery owner must consume a
 // real, verified finished asset before the receiver publishes custody.
-inline constexpr unsigned version=1,capacity=descendant_capacity;
+inline constexpr unsigned version=2,capacity=descendant_capacity;
 inline constexpr std::uint16_t carried_tile=width*height;
 static_assert(capacity<65536&&width*height<65536);
 enum class Kind:std::uint8_t {basic=1,protective,industrial,mounted,specialist,mechanized};
@@ -15,16 +17,20 @@ struct Asset {
     std::uint16_t tile{};
     Kind kind{};
     std::uint8_t condition{};
+    // The most recent actual transport, not fabricated production evidence.
+    std::uint64_t transport_tick{},carrier{};
+    std::uint16_t transport_from{},transport_to{};
 };
 struct Book {
-    std::uint64_t received{},retired{};
+    std::uint64_t received{},retired{},transported{};
     std::uint16_t count{};
     std::array<Asset,capacity> assets{};
 };
-inline constexpr std::size_t wire_max=18+capacity*44;
+inline constexpr std::size_t wire_max=26+capacity*64;
 inline bool valid(const World& w,const Book& b) noexcept {
     if(b.count>b.assets.size()||b.retired>b.received||b.received-b.retired!=b.count)return false;
     std::uint64_t previous=0;
+    std::bitset<live_capacity> occupied;
     for(unsigned i=0;i<b.count;++i){
         const auto& a=b.assets[i];
         if(a.id<=previous||a.id>b.received||!a.organization||
@@ -32,12 +38,19 @@ inline bool valid(const World& w,const Book& b) noexcept {
            unsigned(a.kind)<unsigned(Kind::basic)||unsigned(a.kind)>unsigned(Kind::mechanized)||
            !a.condition||a.condition>100)return false;
         if(a.holder){
-            const auto* c=live_citizen(w,a.holder);
-            if(a.holder<3||!c||!c->health||a.tile!=carried_tile)return false;
-            // One basic service load per person in this initial bounded
-            // inventory. Other equipment classes are not auto combined.
-            for(unsigned j=0;j<i;++j)if(b.assets[j].holder==a.holder)return false;
+            const auto slot=live_slot(w,a.holder);
+            if(a.holder<3||slot<2||slot>=live_capacity||!w.descendants[slot-2].health||
+               a.tile!=carried_tile||occupied.test(slot))return false;
+            occupied.set(slot);
         }else if(a.tile>=w.tiles.size())return false;
+        if(a.transport_tick){
+            if(!b.transported||a.transport_tick<=a.received_tick||a.transport_tick>a.changed_tick||
+               a.carrier<3||a.carrier>=w.next_citizen_id||a.transport_from>=w.tiles.size()||
+               a.transport_to>=w.tiles.size())return false;
+            const auto dx=int(a.transport_from%width)-int(a.transport_to%width);
+            const auto dy=int(a.transport_from/width)-int(a.transport_to/width);
+            if((dx<0?-dx:dx)+(dy<0?-dy:dy)!=1)return false;
+        }else if(a.carrier||a.transport_from||a.transport_to)return false;
         previous=a.id;
     }
     return true;
@@ -58,7 +71,7 @@ inline bool receive(Book& b,const World& w,std::uint64_t delivery,
        unsigned(kind)<unsigned(Kind::basic)||unsigned(kind)>unsigned(Kind::mechanized))return false;
     if(!consume_finished_asset())return false;
     b.assets[b.count++]={delivery,organization,0,w.tick,w.tick,
-        static_cast<std::uint16_t>(tile),kind,static_cast<std::uint8_t>(condition)};
+        static_cast<std::uint16_t>(tile),kind,static_cast<std::uint8_t>(condition),0,0,0,0};
     ++b.received;return true;
 }
 // Physical issue from real local stock. Authority and exclusive action
@@ -73,6 +86,27 @@ inline bool issue(Book& b,const World& w,std::uint64_t asset,
        a->tile!=unsigned(c.y)*width+c.x||a->changed_tick>=w.tick)return false;
     for(unsigned i=0;i<b.count;++i)if(b.assets[i].holder==c.id)return false;
     a->holder=c.id;a->tile=carried_tile;a->changed_tick=w.tick;return true;
+}
+// Called after the paid movement owner verifies a single legal step.
+// No asset creation, wear, rank or ration changes. All failure paths
+// leave the existing stock unchanged.
+inline bool transport(Book& b,const World& w,std::uint64_t id,std::uint64_t organization,
+        const Citizen& worker,unsigned destination) noexcept {
+    if(!valid(w,b)||b.transported==UINT64_MAX||worker.id<3||
+       live_citizen(w,worker.id)!=&worker||!worker.health||worker.x>=width||
+       worker.y>=height||destination>=w.tiles.size())return false;
+    const auto source=unsigned(worker.y)*width+worker.x;
+    const auto dx=int(source%width)-int(destination%width);
+    const auto dy=int(source/width)-int(destination/width);
+    if((dx<0?-dx:dx)+(dy<0?-dy:dy)!=1)return false;
+    auto* a=find(b,id);
+    if(!a||a->organization!=organization||a->holder||a->tile!=source||
+       a->changed_tick>=w.tick)return false;
+    a->tile=static_cast<std::uint16_t>(destination);a->changed_tick=w.tick;
+    a->transport_tick=w.tick;a->carrier=worker.id;
+    a->transport_from=static_cast<std::uint16_t>(source);
+    a->transport_to=static_cast<std::uint16_t>(destination);
+    ++b.transported;return true;
 }
 inline bool return_item(Book& b,const World& w,std::uint64_t asset,const Citizen& c) noexcept {
     if(!valid(w,b)||live_citizen(w,c.id)!=&c||!c.health||c.x>=width||c.y>=height)return false;

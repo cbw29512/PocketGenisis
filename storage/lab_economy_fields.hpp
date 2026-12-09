@@ -97,11 +97,12 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(pair.first_chair);io.field(pair.second_chair);
     }
     auto& gear=s.military_equipment;
-    io.field(gear.received);io.field(gear.retired);io.field(gear.count);
+    io.field(gear.received);io.field(gear.retired);io.field(gear.transported);io.field(gear.count);
     if(gear.count>gear.assets.size())throw std::runtime_error("equipment count exceeds capacity");
     for(unsigned i=0;i<gear.count;++i){
         auto& a=gear.assets[i];io.field(a.id);io.field(a.organization);io.field(a.holder);
         io.field(a.received_tick);io.field(a.changed_tick);io.field(a.tile);io.field(a.kind);io.field(a.condition);
+        io.field(a.transport_tick);io.field(a.carrier);io.field(a.transport_from);io.field(a.transport_to);
     }
     for(auto& window:s.farms.support_windows){
         io.field(window.site);io.field(window.manager);io.field(window.since);io.field(window.withdrawn_at_start);

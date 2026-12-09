@@ -1298,6 +1298,15 @@ static void check_equipment_custody(){
           !e::receive(*b,*w,1,7,tile,e::Kind::basic,100,consume)&&b->count==1,
           "one delivered asset; replay cannot create a second");
     ++w->tick;
+    check(!e::transport(*b,*w,1,8,c,tile+1)&&
+          !e::transport(*b,*w,1,7,c,tile+2)&&
+          e::transport(*b,*w,1,7,c,tile+1)&&
+          !e::transport(*b,*w,1,7,c,tile+1)&&b->transported==1&&
+          b->assets[0].tile==tile+1&&b->assets[0].carrier==c.id&&
+          b->assets[0].transport_from==tile&&b->assets[0].transport_to==tile+1,
+          "real item moved exactly once; wrong polity and nonlocal move refused");
+    c.x=2;
+    ++w->tick;
     check(!e::issue(*b,*w,1,8,c)&&e::issue(*b,*w,1,7,c)&&
           !e::issue(*b,*w,1,7,c)&&e::valid(*w,*b),"exclusive local custody");
     auto state=std::make_unique<integrated::State>();state->military_equipment=*b;
@@ -1305,13 +1314,15 @@ static void check_equipment_custody(){
     auto restored=std::make_unique<c::Snapshot>();
     storage::Reader reader{bytes.bytes,0,bytes.bytes.size()};c::fields(reader,*restored);
     check(reader.pos==reader.limit&&restored->military_equipment.assets[0].holder==3&&
-          restored->military_equipment.received==1,"nonempty inventory codec roundtrip");
+          restored->military_equipment.received==1&&restored->military_equipment.transported==1&&
+          restored->military_equipment.assets[0].transport_to==tile+1,
+          "nonempty inventory and transport provenance codec roundtrip");
     ++w->tick;
     check(e::wear(*b,*w,1,c,1)&&b->assets[0].condition==99&&!e::wear(*b,*w,1,c,1),
           "one actual wear transaction per tick");
     ++w->tick;w->archive_count=1;w->archive[0]={c,w->tick,DeathCause::dehydration};
     w->descendant_count=0;
-    check(e::reconcile_deaths(*b,*w)&&b->assets[0].holder==0&&b->assets[0].tile==tile&&
+    check(e::reconcile_deaths(*b,*w)&&b->assets[0].holder==0&&b->assets[0].tile==tile+1&&
           b->assets[0].condition==99&&e::reconcile_deaths(*b,*w),"death drops actual item without duplication");
 }
 static void check_full_cargo_capacity(){
