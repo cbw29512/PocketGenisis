@@ -117,7 +117,7 @@ constexpr Modifier modifier(const Proposal& p) noexcept {
     return m;
 }
 inline annual_world::Rates active_rates(const Proposal& p,std::uint64_t tick) noexcept {
-    const auto selected=classify(p.face,p.conditional_face);
+    const auto selected=classify(p.face,p.conditional_face,p.extinction_face);
     if(!p.year||!p.tick||annual_world::year_at(p.tick)!=p.year||
        p.band==Band::invalid||selected.band!=p.band||selected.family!=p.family||
        selected.severity!=p.severity||tick<p.tick)return {};

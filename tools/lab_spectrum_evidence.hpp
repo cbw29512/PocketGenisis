@@ -13,7 +13,11 @@ inline void write_spectrum_event_header(std::ostream& out) {
          "effect_policy_version,duration_years,expires_tick,food_percent,"
          "water_percent,wood_percent,fish_births_percent,wild_births_percent,"
          "disease_exposure_percent,winter_forage_percent,summer_evaporation_percent,"
-         "livestock_births_percent\n";
+         "livestock_births_percent"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+         ",extinction_face"
+#endif
+         "\n";
 }
 inline const char* spectrum_event_status(event_spectrum::Effect effect) noexcept {
     using E=event_spectrum::Effect;
@@ -46,7 +50,11 @@ inline bool write_spectrum_event(std::ostream& out,const World& world,
        <<(duration?p.tick+duration:0)<<','<<m.rates.food<<','<<m.rates.water<<','
        <<m.rates.wood<<','<<m.rates.fish_births<<','<<m.rates.wild_births<<','
        <<m.rates.disease_exposure<<','<<m.rates.winter_forage<<','
-       <<m.rates.summer_evaporation<<','<<m.rates.livestock_births<<'\n';
+       <<m.rates.summer_evaporation<<','<<m.rates.livestock_births
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+       <<','<<p.extinction_face
+#endif
+       <<'\n';
     return true;
 }
 }

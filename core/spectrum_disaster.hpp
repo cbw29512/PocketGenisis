@@ -44,7 +44,7 @@ inline bool prior_disaster(const void* context,const Citizen& c,std::uint64_t ti
 }
 constexpr bool admitted(const event_spectrum::Proposal& p) noexcept {
     return p.family==event_spectrum::Family::asteroid&&
-           p.severity==event_spectrum::Severity::world_shattering;
+           p.severity==event_spectrum::Severity::world_shattering&&p.extinction_face==10;
 }
 inline unsigned draw(std::uint64_t seed,std::uint64_t year,std::uint64_t id) noexcept {
     Rng root{seed^domain}, event{root.next()^year}, actor{event.next()^id};

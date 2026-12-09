@@ -531,14 +531,28 @@ static void check_catastrophic_rate_owners(){
         check((s::classify(face).band!=s::Band::invalid)==!special,"zero magnitude only for neutral faces");
         count+=!special;
         for(unsigned level=1;level<=10;++level){
-            const auto p=s::classify(face,level);
+            const auto p=s::classify(face,level,s::extinction_required(face,level)?1:0);
             check(special?(p.face==face&&unsigned(p.severity)==level&&p.conditional_face==level):
                   p.band==s::Band::invalid,"all non-neutral D10 combinations are legal");
             count+=special;
         }
         check(s::classify(face,11).band==s::Band::invalid,"reject out of range D10");
     }
-    check(count==2800,"exact annual event outcome space");
+    check(count==2800,"exact primary face/magnitude outcome space");
+    for(unsigned face=1;face<=10;++face){
+        check(s::classify(face,10).band==s::Band::invalid,
+              "maximum catastrophe requires the extra die");
+        for(unsigned gate=1;gate<=10;++gate){
+            const auto p=s::classify(face,10,gate);
+            check(p.face==face&&p.extinction_face==gate&&unsigned(p.severity)==10,
+                  "all ten extinction gate outcomes remain valid");
+            check(spectrum_disaster::admitted(p)==(face==1&&gate==10),
+                  "no extinction-level asteroid without both tens");
+        }
+        check(s::classify(face,9,10).band==s::Band::invalid&&
+              s::classify(face,10,11).band==s::Band::invalid,
+              "ineligible or invalid extinction gate refused");
+    }
     for(const unsigned face:{2u,6u,7u,9u,12u,901u,993u,997u}){
         std::uint64_t seed=1;
         for(;seed<100000;++seed)if(s::schedule(seed,1).face==face)break;
