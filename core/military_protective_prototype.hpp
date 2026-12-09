@@ -66,7 +66,7 @@ inline bool protective_prototype(Stock& stock,hides::Store& inputs,World& w,
            !technology_effects::retained(knowledge,worker,tech).level)return false;
     const unsigned tile=unsigned(worker.y)*width+worker.x;
     const auto p=plan(inputs,tile,policy,w.tick);
-    if(!p.ready||!reconciles_protective(stock,inputs))return false;
+    if(!p.ready||!reconciles_protective_subset(stock,inputs))return false;
     const auto exposure=technology_effects::signed_exposure(true,
         technology_effects::Die::d1000,policy.baseline,policy.signed_modifier);
     if(!exposure.effective_faces||exposure.effective_faces>=probability::faces||

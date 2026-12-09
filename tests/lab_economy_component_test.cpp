@@ -7,6 +7,7 @@
 #include "../core/military_recruitment.hpp"
 #include "../core/military_authority.hpp"
 #include "../core/military_protective_prototype.hpp"
+#include "../core/military_manufacturing_scheduler.hpp"
 #include "../core/military_equipment_custody.hpp"
 #include "../core/military_service_runtime.hpp"
 #include "../core/military_merit_review.hpp"
@@ -372,6 +373,20 @@ static void check_council_jurisdiction(){
                   exposure.pending().work.size()==1,
                   "one authorized controlled assembly conserves actual material and paid labor");
             check(!produce(1,fixture)&&stock.count==1,"no duplicated equipment");
+            {
+                // Mixed stock is a controlled fixture, not qualified
+                // primitive production. Protective evidence remains exact.
+                auto mixed=stock;
+                mixed.assets[mixed.count++]={2,7,worker.id,pw.tick,
+                    static_cast<std::uint16_t>(tile),2,2,eq::Kind::primitive};
+                ++mixed.produced;
+                check(eq::reconciles_protective_subset(mixed,inputs)&&
+                      !eq::reconciles_protective(mixed,inputs),
+                      "independent protective proof cannot authorize primitive production");
+                mixed.assets[1].kind=eq::Kind::protective;
+                check(!eq::reconciles_protective_subset(mixed,inputs),
+                      "unproved protective asset rejected in mixed stock");
+            }
             check(captured.count==1&&captured.row.protective&&
                   captured.row.actor==worker.id&&captured.row.made==0&&
                   captured.row.production.asset==1&&
@@ -951,6 +966,34 @@ static void check_council_jurisdiction(){
                                 const auto item_tile=static_cast<std::uint16_t>(unsigned(actor.y)*width+actor.x);
                                 as.assets[as.count++]={as.produced+1,7,3,aw.tick,item_tile,2,2,eq::Kind::protective};
                                 ++as.produced;
+                                {
+                                    namespace manufacturing=military::manufacturing;
+                                    auto issuance=std::make_unique<integrated::State>(*protected_fixture);
+                                    auto& iw=issuance->world;auto& inventory=issuance->military_stock;
+                                    const auto needed=manufacturing::demand(inventory,7);
+                                    check(needed.missing==2&&needed.unassigned==1,
+                                          "actual outstanding protection demand");
+                                    auto run=[&]() noexcept {
+                                        return manufacturing::issue(inventory,iw,issuance->knowledge,
+                                            issuance->sites,issuance->farms,issuance->residences,&eden);
+                                    };
+                                    {
+                                        project_labor::Scope claims;
+                                        claims.reserve(iw,actor.id);claims.reserve(iw,subordinate.id);
+                                        check(!run(),"automatic issue respects existing reservations");
+                                    }
+                                    {
+                                        project_labor::Scope claims;
+                                        claims.reserve(iw,subordinate.id);
+                                        check(run()==1&&!run()&&inventory.assets[inventory.count-1].holder==actor.id&&
+                                              manufacturing::demand(inventory,7).missing==1&&
+                                              manufacturing::demand(inventory,7).unassigned==0,
+                                              "actual automatic local protective issue is exclusive");
+                                        military::service::Book staged{};
+                                        check(!military::labor::prepare(iw,iw.descendants[4],false,&eden,staged),
+                                              "protective issue spends the shared action");
+                                    }
+                                }
                                 check(eq::issue(as,aw,protected_fixture->knowledge,protected_fixture->sites,
                                     protected_fixture->farms,protected_fixture->residences,actor,1,as.produced,&eden),
                                     "actual protective item issued to existing service member");

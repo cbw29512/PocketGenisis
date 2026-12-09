@@ -488,3 +488,18 @@ campaign test's outer claim scope assumption. Coefficients are optional
 explicit abstract game settings, not selected production values. D09,
 production admission and long-term evidence still gate activation.
 Exact-head qualification pending.
+
+D05 controlled manufacturing dispatch: protective receipt reconciliation
+can now independently verify its subset of a mixed equipment inventory
+without claiming primitive provenance. Full admission still rejects
+any primitive output pending its actual qualified producer. Explicit
+controlled lab policy dispatches paid protective attempts only for
+actual issued service inventory with missing protection, subtracting
+unassigned stock and preserving existing civilian material reservations.
+Local issuance to an eligible real holder spends the existing action
+claim; no implied transport. No default production costs or rates.
+D09 catalog/actual runtime audit confirms hafting, military_equipment
+and protective_armor remain unimplemented/unqualified with null
+research baselines. Canonical policy and primitive producer remain
+blocked; controlled lab dispatch is not activation. Prior unified
+qualification passed, latest exact-head qualification pending.

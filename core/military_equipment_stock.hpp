@@ -80,7 +80,7 @@ inline bool replay_production(const Stock& s,std::uint64_t seed) noexcept {
 // Cross-owner conservation, including paid failures. All current
 // protective output must be traceable to the material and trial owners.
 template<class Materials>
-inline bool reconciles_protective(const Stock& s,const Materials& m) noexcept {
+inline bool reconciles_protective_subset(const Stock& s,const Materials& m) noexcept {
     production::Totals proof{};
     if(!production::summarize(s.protective_history,UINT64_MAX,UINT64_MAX,proof)||
        !production::matches(proof.trials,s.protective_trials)||
@@ -88,20 +88,32 @@ inline bool reconciles_protective(const Stock& s,const Materials& m) noexcept {
        proof.scrap_a!=m.protective_hide_scrap||proof.scrap_b!=m.protective_binding_scrap||
        s.protective_trials.attempts!=m.protective_attempts||
        s.protective_trials.successes!=m.protective_assemblies||
-       s.protective_trials.successes!=s.produced||
-       s.retired_protective!=s.retired||s.count>capacity)return false;
-    unsigned live=0;std::uint64_t completed=0,retired=0;
+       s.protective_trials.successes>s.produced||s.retired_protective>s.retired||
+       s.retired>s.produced||s.produced-s.retired!=s.count||s.count>capacity)return false;
+    unsigned live=0,expected_live=0;std::uint64_t retired=0;
+    for(unsigned i=0;i<s.count;++i)
+        if(s.assets[i].kind==Kind::protective)++expected_live;
     for(const auto& r:s.protective_history){
         if(!r.asset)continue;
-        if(r.asset!=++completed)return false;
+        if(r.asset>s.produced)return false;
+        while(live<s.count&&s.assets[live].id<r.asset)++live;
         if(live<s.count&&s.assets[live].id==r.asset){
             const auto& a=s.assets[live++];
             if(a.kind!=Kind::protective||a.organization!=r.trial.organization||
                a.producer!=r.trial.actor||a.completed!=r.trial.tick||
                a.initial_condition!=r.condition)return false;
+            --expected_live;
         }else ++retired;
     }
-    return live==s.count&&retired==s.retired; // other producers remain gated
+    return !expected_live&&retired==s.retired_protective;
+}
+// Full canonical proof still rejects all primitive output until its own
+// qualified producer and independent input evidence exist. Subset
+// verification cannot be substituted for this admission boundary.
+template<class Materials>
+inline bool reconciles_protective(const Stock& s,const Materials& m) noexcept {
+    return s.protective_trials.successes==s.produced&&
+        s.retired_protective==s.retired&&reconciles_protective_subset(s,m);
 }
 // Stage the finished record and the shared paid-work credit before
 // invoking the material owner. The callback owns only the atomic input

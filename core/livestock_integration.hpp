@@ -10,6 +10,7 @@
 #include "military_logistics.hpp"
 #include "military_service_scheduler.hpp"
 #include "military_campaign_scheduler.hpp"
+#include "military_manufacturing_scheduler.hpp"
 #include "spectrum_disaster.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -274,6 +275,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                  ,military::strategic::Book* strategic_book=nullptr
                  ,military::deployment::Book* deployment_book=nullptr
                  ,military::consequences::Book* consequence_book=nullptr
+                 ,const military::manufacturing::Policy* manufacturing_policy=nullptr
 #endif
                  ) noexcept {
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -282,6 +284,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(mandate_policy&&(!military::mandate::valid(*mandate_policy)||!residences||!sanctuary))return false;
     if(military_policy&&(!military::scheduler::valid(*military_policy)||!military_stock||!residences||!sanctuary))return false;
+    if(manufacturing_policy&&(!military::manufacturing::valid(*manufacturing_policy)||
+       !military_stock||!residences||!sanctuary))return false;
     if(campaign_policy&&(!military::campaign::valid(*campaign_policy)||!military_stock||
        !strategic_book||!deployment_book||!consequence_book||!residences||!sanctuary))return false;
     military::campaign::Phase campaign_phase{};
@@ -708,6 +712,11 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         if(!food_council::reconcile(w,research,sites,farms,sanctuary))return false;
         (void)military::mandate::schedule(w,research,sites,farms,*residences,mandate_policy,sanctuary);
     }
+    if(manufacturing_policy)
+        (void)military::manufacturing::schedule(*military_stock,wild.raw_hides,w,research,
+            sites,farms,*residences,manufacturing_policy,sanctuary);
+    if(military_stock&&military_policy&&residences&&sanctuary)
+        (void)military::manufacturing::issue(*military_stock,w,research,sites,farms,*residences,sanctuary);
     if(military_stock&&military_stock->count&&residences&&sanctuary)
         (void)military::logistics::schedule(*military_stock,w,research,sites,farms,*residences,sanctuary,true);
     if(campaign_policy&&!military::campaign::reserve_opportunity(campaign_phase,
