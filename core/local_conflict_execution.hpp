@@ -6,6 +6,7 @@
 #include "late_hazard_mortality.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "care.hpp"
+#include "local_conflict_peace_preflight.hpp"
 #endif
 #include <utility>
 
@@ -48,7 +49,19 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
                            available(view,pair,pair.other),sanctuary,row))return false;
         ++phase.size;return true;
     },water_only))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // A failed handoff must not strand the yielding person after a paid
+    // move. Check all disjoint physical outcomes before evidence reservation.
+    if(!peaceful_precommit_ready(w,phase.receipts.data(),phase.size,sanctuary))
+        return false;
+#endif
     if(phase.size&&!reserve(phase.receipts.data(),phase.size))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // The evidence sink may reject or invalidate its observed snapshot.
+    // Refuse any changed receipt before applying the first physical action.
+    if(!peaceful_precommit_ready(w,phase.receipts.data(),phase.size,sanctuary))
+        return false;
+#endif
     phase.last_tick=w.tick;
     hazard_death::HazardFatalities proof{};
     for(std::size_t i=0;i<phase.size;++i){
