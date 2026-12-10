@@ -666,6 +666,28 @@ static void check_council_jurisdiction(){
               restored.military_service.admission.roll==expected.face&&
               military::service::runtime_admitted(restored.military_service),
               "admission proof survives actual citizen/archive codec");
+        // The same actual admitted soldier can practice only on a later
+        // shared labor tick, spending a real unit of issued condition.
+        const auto practice=[&]() noexcept {
+            return military::practice::advance(jw,jgear,joined->knowledge,
+                joined->sites,joined->farms,joined->residences,nullptr);
+        };
+        check(!practice(),"new enlistment cannot also train on its admission tick");
+        ++jw.tick;
+        project_labor::Scope training_tick;
+        const auto before_condition=jgear.assets[1].condition;
+        check(practice()&&recruit.military_service.training==1&&
+              recruit.military_service.duty==0&&
+              jgear.assets[1].condition+1==before_condition&&
+              recruit.carried.food==1&&recruit.carried.water==1&&
+              enlistment::valid_custody(jw,jgear)&&!practice(),
+              "actual practice conserves issued condition and exclusive action");
+        ++jw.tick;
+        jgear.assets[1].condition=1;
+        project_labor::Scope exhausted_tick;
+        check(!practice()&&recruit.military_service.training==1&&
+              jgear.assets[1].condition==1&&enlistment::valid_custody(jw,jgear),
+              "practice cannot invalidate mandatory active equipment custody");
     }
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);
