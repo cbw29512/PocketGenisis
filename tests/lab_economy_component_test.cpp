@@ -675,6 +675,15 @@ static void check_council_jurisdiction(){
         check(!practice(),"new enlistment cannot also train on its admission tick");
         ++jw.tick;
         project_labor::Scope training_tick;
+        // Choose an accepting seed for this controlled transaction only.
+        // Production never rerolls a refusal within the same tick.
+        for(std::uint64_t seed=1;seed<1000;++seed){
+            jw.seed=seed;
+            if(military::practice::willing(jw,recruit))break;
+        }
+        check(military::practice::willing(jw,recruit)&&
+              military::practice::willing(jw,recruit),
+              "practice willingness uses stable personal D100 decision");
         const auto before_condition=jgear.assets[1].condition;
         check(practice()&&recruit.military_service.training==1&&
               recruit.military_service.duty==0&&
