@@ -58,7 +58,10 @@ inline bool plan_member(const World& w,const readiness::Member& m,
        (m.organization!=a.aggressor&&m.organization!=a.defender)||
        founder_policy::protected_citizen(*c,w.tick,true)||
        !personality_policy::valid(c->personality))return false;
-    if(m.condition<=1||m.condition>100||c->military_service.duty==UINT64_MAX)return false;
+    if(m.condition<=1||m.condition>100||c->military_service.duty==UINT64_MAX||
+       !portable::ration_ready(*c,w.tick)||m.food!=c->carried.food||m.water!=c->carried.water||
+       m.food_until!=c->carried.food_until||m.water_source!=c->carried.water_source_plus_one||
+       m.water_burden!=c->carried.water_source_burden)return false;
     row.member=m;row.grade=c->military_service.grade;
     row.condition_after=m.condition-1;
     row.duty_before=c->military_service.duty;row.duty_after=row.duty_before+1;

@@ -25,7 +25,7 @@ public:
         wars_.exceptions(std::ios::badbit|std::ios::failbit);
         people_.exceptions(std::ios::badbit|std::ios::failbit);
         wars_<<"tick,event_id,incident_id,aggressor,defender,chair_id,compact,willingness_faces,willingness_roll,gate_faces,gate_roll,side_a,strength_a,side_b,strength_b,roll_a,roll_b,tie_roll,winner,severity,participants,wounded,dead,survived,deserted\n";
-        people_<<"tick,event_id,pixel_id,organization,term,asset_id,grade,strength,condition,condition_after,duty_before,duty_after,desertion_faces,desertion_roll,deserted,winning_faces,roll,severity,health_before,health_after,damage,outcome,personality_sequence,personality_tick,personality_impact,personality_significance,personality_roll,personality_trait,requested_delta,applied_delta";
+        people_<<"tick,event_id,pixel_id,organization,term,asset_id,grade,strength,condition,condition_after,duty_before,duty_after,ration_food,ration_water,ration_food_until,ration_water_source_plus_one,ration_water_burden,desertion_faces,desertion_roll,deserted,winning_faces,roll,severity,health_before,health_after,damage,outcome,personality_sequence,personality_tick,personality_impact,personality_significance,personality_roll,personality_trait,requested_delta,applied_delta";
         constexpr const char* names[]={"curiosity","diligence","compassion","creativity","sociability","risk_tolerance"};
         for(const auto* n:names)people_<<",before_"<<n;
         for(const auto* n:names)people_<<",after_"<<n;
@@ -47,6 +47,8 @@ public:
         for(std::size_t i=0;i<b.size;++i){
             const auto& r=b.rows[i];const auto& m=r.member;
             if(!m.pixel||!m.strength||m.health!=r.hit.health_before||
+               !m.food||m.food>3||m.water!=1||m.food_until<=tick||
+               !m.water_source||m.water_source>width*height||
                m.condition<=1||r.condition_after!=m.condition-1||
                r.duty_before==UINT64_MAX||r.duty_after!=r.duty_before+1||
                r.desertion_faces>99||r.desertion_roll>100||
@@ -80,6 +82,7 @@ public:
             people_<<tick<<','<<b.event<<','<<m.pixel<<','<<m.organization<<','<<m.term
                 <<','<<m.asset<<','<<unsigned(r.grade)<<','<<m.strength<<','<<m.condition
                 <<','<<r.condition_after<<','<<r.duty_before<<','<<r.duty_after
+                <<','<<m.food<<','<<m.water<<','<<m.food_until<<','<<m.water_source<<','<<m.water_burden
                 <<','<<r.desertion_faces<<','<<r.desertion_roll<<','<<r.deserted
                 <<','<<r.winning_faces<<','<<r.roll<<','<<r.severity<<','<<r.hit.health_before
                 <<','<<r.hit.health_after<<','<<r.hit.damage<<','<<unsigned(r.hit.outcome);

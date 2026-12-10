@@ -11,7 +11,8 @@ EXPERIENCE_FIELDS = {"personality_sequence", "personality_tick", "personality_im
                          p + t for p in ("before_", "after_") for t in TRAITS}
 PARTICIPANT_FIELDS = {"tick", "event_id", "pixel_id", "organization", "term", "asset_id",
                       "grade", "strength", "condition", "condition_after", "duty_before", "duty_after",
-                      "desertion_faces", "desertion_roll", "deserted", "winning_faces", "roll", "severity",
+                      "ration_food", "ration_water", "ration_food_until", "ration_water_source_plus_one",
+                      "ration_water_burden", "desertion_faces", "desertion_roll", "deserted", "winning_faces", "roll", "severity",
                       "health_before", "health_after", "damage", "outcome"} | EXPERIENCE_FIELDS
 WAR_BIT = 1 << 61
 LOCAL_TAG = 3 << 62
@@ -101,6 +102,9 @@ def replay(seed, tick, summaries, participants, live, late):
                 and 0 <= x["duty_before"] < (1 << 64)-1
                 and x["duty_after"] == x["duty_before"]+1,
                 "war equipment or paid duty mismatch")
+        require(1 <= x["ration_food"] <= 3 and x["ration_water"] == 1
+                and x["ration_food_until"] > tick and x["ration_water_source_plus_one"] > 0
+                and x["ration_water_burden"] >= 0, "missing or expired strategic ration")
         seen.add(ident)
         assets.add(x["asset_id"])
         strength[side] += x["strength"]

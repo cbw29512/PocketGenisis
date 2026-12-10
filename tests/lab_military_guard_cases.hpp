@@ -16,8 +16,9 @@ inline void verify(const integrated::State& original,std::uint64_t id){
             history::context=this;
             history::sink=[](void* ctx,const history::Receipt& r) noexcept {
                 auto& self=*static_cast<Capture*>(ctx);
-                self.valid=self.valid&&history::valid(r)&&r.kind==history::Kind::promoted;
-                ++self.promotions;self.pixel=r.pixel;self.tick=r.tick;
+                self.valid=self.valid&&history::valid(r);
+                if(r.kind==history::Kind::promoted){++self.promotions;self.pixel=r.pixel;self.tick=r.tick;}
+                else if(r.kind!=history::Kind::exited)self.valid=false;
             };
         }
         ~Capture(){history::sink=nullptr;history::context=nullptr;}
@@ -100,7 +101,9 @@ inline void verify(const integrated::State& original,std::uint64_t id){
         c.carried.food_until=saved;
         const auto old=copy->farms.extra_councils[0].mandate_since;
         copy->farms.extra_councils[0].mandate_since=0;
-        check(!watch()&&!b.duty,"revoked permission refuses guard duty");
+        const auto training=b.training;
+        check(!watch()&&!b.duty&&!train()&&b.training==training,
+              "revoked permission refuses both guard duty and training");
         copy->farms.extra_councils[0].mandate_since=old;
         // Actual path from an adjacent-to-station route one step away.
         check(workplace_responsibility::distance(c,station)==2,"guard travel fixture distance");
@@ -157,6 +160,9 @@ inline void verify(const integrated::State& original,std::uint64_t id){
     const auto before_duty=b.duty;
     const auto before_condition=military::equipment::find(gear,paid.member.asset)->condition;
     auto forged=paid;++forged.condition_after;
+    auto missing=paid;missing.member.water=0;
+    check(!war::charge(w,c,gear,missing,nullptr)&&b.duty==before_duty,
+          "forged ration receipt cannot charge strategic duty");
     check(!war::charge(w,c,gear,forged,nullptr)&&b.duty==before_duty&&
           military::equipment::find(gear,paid.member.asset)->condition==before_condition,
           "incorrect reserved condition refuses without paying duty");

@@ -198,7 +198,9 @@ class LifetimeAuditTest(unittest.TestCase):
         after, trait, delta, applied = war_resolve(before, die, 50, False)
         row = dict(tick=tick, event_id=event, pixel_id=3, organization=1, term=1,
                    asset_id=7, grade=1, strength=10, condition=80, condition_after=79,
-                   duty_before=5, duty_after=6, desertion_faces=0, desertion_roll=0,
+                   duty_before=5, duty_after=6, ration_food=1, ration_water=1,
+                   ration_food_until=tick+10, ration_water_source_plus_one=1,
+                   ration_water_burden=0, desertion_faces=0, desertion_roll=0,
                    deserted=0, winning_faces=0,
                    roll=0, severity=0, health_before=100, health_after=100, damage=0,
                    outcome=3, personality_sequence=1, personality_tick=tick,
@@ -212,7 +214,8 @@ class LifetimeAuditTest(unittest.TestCase):
             return {3: Person(before, before, 1, (1, 2))}
         for corrupt in (dict(row, personality_roll=(die+1)%100),
                         dict(row, damage=10), dict(row, organization=99),
-                        dict(row, condition_after=80), dict(row, duty_after=5), dict(row, deserted=1)):
+                        dict(row, condition_after=80), dict(row, duty_after=5), dict(row, deserted=1),
+                        dict(row, ration_food_until=tick), dict(row, ration_water=0)):
             people = fresh()
             with self.assertRaises(ValueError):
                 replay(self.seed, tick, [summary], [corrupt], people, {})

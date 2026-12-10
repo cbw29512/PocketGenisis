@@ -11,7 +11,9 @@ inline bool charge(World& w,Citizen& c,equipment::Book& stock,const Row& row,
     if(m.pixel!=c.id||m.term!=c.military_service.terms||
        m.organization!=c.military_service.organization||
        m.asset!=service::current_asset(c.military_service)||
-       m.health!=c.health||!labor::eligible(w,c,sanctuary)||
+       m.health!=c.health||m.food!=c.carried.food||m.water!=c.carried.water||
+       m.food_until!=c.carried.food_until||m.water_source!=c.carried.water_source_plus_one||
+       m.water_burden!=c.carried.water_source_burden||!labor::eligible(w,c,sanctuary)||
        !admission::valid_custody(w,stock))return false;
     auto* asset=equipment::find(stock,m.asset);
     if(!asset||asset->condition!=m.condition||asset->holder!=c.id||

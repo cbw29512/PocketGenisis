@@ -23,6 +23,8 @@ struct Snapshot {
 struct Member {
     std::uint64_t pixel{},asset{},organization{},term{};
     unsigned strength{},health{},condition{};
+    unsigned food{},water{},water_source{},water_burden{};
+    std::uint64_t food_until{};
 };
 struct Roster {
     std::array<Member,descendant_capacity> members{};
@@ -85,7 +87,8 @@ inline Snapshot capture(const World& w,const discovery::State& knowledge,
         if(roster){
             if(out.ready>=roster->members.size())return {};
             roster->members[out.ready]={c->id,asset.id,organization,b.terms,
-                strength,c->health,asset.condition};
+                strength,c->health,asset.condition,c->carried.food,c->carried.water,
+                c->carried.water_source_plus_one,c->carried.water_source_burden,c->carried.food_until};
         }
         out.strength+=strength;++out.ready;++out.grades[unsigned(b.grade)];
         if(requested_member&&c->id==requested_member)out.requested_ready=true;
