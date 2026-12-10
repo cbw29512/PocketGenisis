@@ -956,6 +956,37 @@ static void check_council_jurisdiction(){
                       "same tick manufacture cannot replace service load");
             }
             ++rw.tick;worker.action=Action::idle;
+            // Separate remote delivery fixture uses the very same paid
+            // manufactured replacement. Zero recruitment quota must not
+            // suppress sustainment of an existing active term.
+            {
+                auto remote=std::make_unique<integrated::State>(*replacement);
+                auto& dw=remote->world;auto& dg=remote->military_equipment;
+                auto& carrier=dw.descendants[4];auto& active=dw.descendants[5];
+                const auto from=dg.assets[2].tile,to=from+1;
+                dw.tiles[to].surface=Surface::land;
+                active.x=to%width;active.y=to/width;
+                carrier.x=from%width;carrier.y=from/width;
+                carrier.action=Action::idle;active.action=Action::idle;
+                project_labor::Scope delivery_tick;work_accident::Capture exposure;
+                check(portable::prepare_service_ration(dw,active,true)&&
+                      active.action==Action::idle,"supplied active soldier retains duty action");
+                check(military::supply::advance(dw,remote->knowledge,remote->sites,remote->farms,
+                      remote->residences,remote->upkeep.roles,dg,nullptr,{0})&&
+                      dg.assets[2].tile==to&&dg.assets[2].carrier==carrier.id&&
+                      exposure.pending().work.size()==1&&!dg.assets[2].holder,
+                      "paid replacement transport independent of recruitment vacancy");
+                check(!military::replacement::advance(dw,remote->knowledge,remote->sites,
+                      remote->farms,remote->residences,dg,remote->wild.raw_hides,nullptr),
+                      "delivered replacement cannot be issued on transport tick");
+                ++dw.tick;
+                project_labor::Scope issue_tick;
+                check(military::replacement::advance(dw,remote->knowledge,remote->sites,
+                      remote->farms,remote->residences,dg,remote->wild.raw_hides,nullptr)&&
+                      military::service::current_asset(active.military_service)==3&&
+                      active.military_service.admission.asset==2&&
+                      enlistment::valid_custody(dw,dg),"remote replacement completes existing service term");
+            }
             project_labor::Scope exchange_tick;
             const auto exchange=[&]() noexcept {
                 return military::replacement::advance(rw,replacement->knowledge,replacement->sites,
