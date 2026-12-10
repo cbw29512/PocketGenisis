@@ -128,7 +128,10 @@ inline bool reconcile_custodians(Book& b,const World& w) noexcept {
         const auto id=b.custodian[tile];
         if(!id)continue;
         const auto* person=live_citizen(w,id);
-        if(person&&person->health)continue;
+        // Checkout is local custody, never a portable item. Movement off
+        // the workshop tile also frees the physically retained implement.
+        if(person&&person->health&&person->x<width&&person->y<height&&
+           unsigned(person->y)*width+person->x==tile)continue;
         b.custodian[tile]=0;--b.active_custodies;
     }
     return true;
