@@ -7,6 +7,7 @@
 #include "../core/military_production_schedule.hpp"
 #include "../core/military_training_equipment.hpp"
 #include "../core/military_service_reconciliation.hpp"
+#include "../core/military_supply_schedule.hpp"
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "lab_military_demobilization_cases.hpp"
@@ -822,6 +823,44 @@ static void check_council_jurisdiction(){
         // Actual additional housed residents establish emergency capacity.
         populate_force_fixture(*joined);
         check_force_parity();
+        // Real paid delivery to a consenting recruit at a different land
+        // tile. A copied fixture keeps the direct admission case unchanged.
+        {
+            auto supply=std::make_unique<integrated::State>(*joined);
+            auto& sw=supply->world;auto& sg=supply->military_equipment;
+            auto& candidate=sw.descendants[5];
+            auto& carrier=sw.descendants[4];
+            check(candidate.id==recruit.id&&carrier.id==applicant.id,
+                  "delivery fixture uses actual distinct residents");
+            const auto from=sg.assets[1].tile;
+            const auto to=from+1;
+            sw.tiles[to].surface=Surface::land;
+            candidate.x=to%width;candidate.y=to/width;
+            carrier.x=from%width;carrier.y=from/width;
+            carrier.action=Action::idle;
+            const auto before=sg.transported,received=sg.received;
+            project_labor::Scope supply_tick;
+            work_accident::Capture supply_exposure;
+            const auto deliver=[&]() noexcept {
+                return military::supply::advance(sw,supply->knowledge,supply->sites,
+                    supply->farms,supply->residences,supply->upkeep.roles,sg,nullptr,{1500});
+            };
+            check(deliver()&&sg.assets[1].tile==to&&sg.assets[1].carrier==carrier.id&&
+                  sg.transported==before+1&&sg.received==received&&!sg.assets[1].holder&&
+                  carrier.x==candidate.x&&carrier.y==candidate.y&&
+                  supply_exposure.pending().work.size()==1&&
+                  project_labor::blocked(sw,carrier.id)&&!deliver(),
+                  "paid delivery physically moves the same stock once");
+            ++sw.tick;candidate.action=Action::idle;
+            project_labor::Scope supplied_tick;
+            enlistment::Decision admitted{};
+            check(enlistment::advance(sw,supply->knowledge,supply->sites,supply->farms,
+                    supply->residences,supply->upkeep.roles,sg,supply->wild.raw_hides,
+                    nullptr,admitted,{1500})&&admitted.pixel==candidate.id&&
+                  sg.assets[1].holder==candidate.id&&enlistment::valid_custody(sw,sg),
+                  "actual delivered equipment enables later local admission");
+        }
+
         const auto autonomous=[&]() noexcept {
             return enlistment::advance(jw,joined->knowledge,joined->sites,joined->farms,
                 joined->residences,joined->upkeep.roles,jgear,joined->wild.raw_hides,
