@@ -572,6 +572,11 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     if(!injury::runtime::finish(s.wounds,s.world)){sim.ready_=false;return false;}
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // No resurrected or phantom equipment after mortality/archive compaction.
+    // Zero active checkouts avoid a full tile scan on ordinary world ticks.
+    if(!material_tools::reconcile_custodians(s.wild.raw_hides.tools,s.world)){
+        sim.ready_=false;return false;
+    }
     if(!construction::reconcile_builders(s.world,s.sites)||
        !manure::reconcile_carrier(s.world,s.animals.organic)||
        !food_council::reconcile(s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)){
