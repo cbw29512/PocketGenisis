@@ -100,6 +100,10 @@ inline bool assign(Book& b,unsigned tile,std::uint64_t mortal) noexcept {
     if(tile>=slots||mortal<3||!b.remaining[tile]||b.custodian[tile]||
        b.active_custodies>=slots||
        b.remaining[tile]>construction::tools::durability||!valid(b))return false;
+    // One mortal cannot lock multiple independent workshop inventories.
+    // Skip this scan entirely when no tool is checked out.
+    if(b.active_custodies)
+        for(const auto owner:b.custodian)if(owner==mortal)return false;
     b.custodian[tile]=mortal;++b.active_custodies;
     return true;
 }
@@ -130,7 +134,12 @@ inline bool reconcile_custodians(Book& b,const World& w) noexcept {
         const auto* person=live_citizen(w,id);
         // Checkout is local custody, never a portable item. Movement off
         // the workshop tile also frees the physically retained implement.
-        if(person&&person->health&&person->x<width&&person->y<height&&
+        // A pre-enlistment candidate has only *staged* custody; unless
+        // the canonical service owner actually admitted them, release the
+        // reservation instead of locking civilian tools indefinitely.
+        if(person&&person->health&&
+           person->military_service.status==military::service::Status::active&&
+           person->x<width&&person->y<height&&
            unsigned(person->y)*width+person->x==tile)continue;
         b.custodian[tile]=0;--b.active_custodies;
     }
