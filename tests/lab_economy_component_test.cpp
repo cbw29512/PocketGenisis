@@ -3,6 +3,7 @@
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
+#include "lab_military_consent_fixture.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -22,6 +23,7 @@ static void check_council_jurisdiction(){
     auto state=std::make_unique<integrated::State>();
     auto& w=state->world;auto& sites=state->sites;auto& farms=state->farms;
     w.tick=20*ticks_per_year;w.descendant_count=5;w.next_citizen_id=8;
+    lab::military_consent_fixture::verify(w);
     w.surface_rules=physical_surface_rules_id;
     for(unsigned i=0;i<5;++i){
         auto& worker=w.descendants[i];
@@ -171,8 +173,8 @@ static void check_council_jurisdiction(){
     // Actual affiliation, current chair, exclusive action and conserved
     // portions are all necessary to stage a service candidate.
     // The existing field manager is not spare labor, even with a mandate.
-    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,5)&&
-          !military::labor::civilian_release_ready(state->knowledge,sites,farms,6),
+    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,5)&&
+          !military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,6),
           "staffed agricultural or storage responsibility cannot be abandoned");
     // A different adult is actually housed in this polity and has no
     // primary workplace. Use the existing residence admission transaction.
@@ -183,23 +185,33 @@ static void check_council_jurisdiction(){
           housing::admit(w,sites,state->shelter_conditions,state->residences,
                          construction::hut,applicant)&&
           polity::membership(w,sites,farms,state->residences,applicant).polity==7&&
-          military::labor::civilian_release_ready(state->knowledge,sites,farms,applicant.id),
+          military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,applicant.id),
           "actual housed applicant with uncommitted civilian responsibility");
     // The same authoritative construction owner blocks an active project.
     auto& pending=sites.sites[construction::field_slot(2)];
     const auto original=pending;
     pending.stage=construction::Stage::building;pending.builder=applicant.id;
-    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,applicant.id),
+    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,applicant.id),
           "funded construction responsibility cannot be abandoned");
     pending=original;
     const auto prior_job=state->knowledge.job;
     state->knowledge.job.active=true;state->knowledge.job.researcher=applicant.id;
-    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,applicant.id),
+    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,applicant.id),
           "active research responsibility cannot be abandoned");
     state->knowledge.job=prior_job;
+    // A real shelter caretaker responsibility is also exclusive with
+    // military recruitment until a genuine replacement is committed.
+    auto& hut_caretaker=state->upkeep.roles[construction::hut];
+    const auto saved_caretaker=hut_caretaker;
+    hut_caretaker.manager=applicant.id;
+    check(!military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,applicant.id),
+          "assigned shelter caretaker was admitted to militia");
+    hut_caretaker=saved_caretaker;
+    check(military::labor::civilian_release_ready(state->knowledge,sites,farms,state->upkeep.roles,applicant.id),
+          "released shelter caretaker remained incorrectly blocked");
     const auto prepare=[&]() noexcept {
         return military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
-            state->residences,chair,applicant,7,nullptr);
+            state->residences,state->upkeep.roles,chair,applicant,7,nullptr);
     };
     {
         project_labor::Scope scope;
@@ -237,7 +249,7 @@ static void check_council_jurisdiction(){
               !military::service::runtime_admitted(proposal.service_book),
               "real qualified candidate is staged but not admitted");
         check(!military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
-                  state->residences,w.descendants[0],applicant,1,nullptr).authority.organization,
+                  state->residences,state->upkeep.roles,w.descendants[0],applicant,1,nullptr).authority.organization,
               "chair cannot enlist another polity's member");
         scope.reserve(w,applicant.id);
         check(!prepare().authority.organization,"reserved action denies candidate");

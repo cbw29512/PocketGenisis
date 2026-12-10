@@ -8,6 +8,8 @@
 #include "portable_supplies.hpp"
 #include "military_mandate.hpp"
 #include "multi_field.hpp"
+#include "building_responsibility.hpp"
+#include "military_recruitment.hpp"
 
 namespace genesis::military::labor {
 // Reuse the actual late project claim; never create another paid clock.
@@ -23,27 +25,40 @@ struct EnlistmentCandidate {
 // Voluntary recruitment must not vacate a sole staffed workplace or
 // abandon funded construction/research. Reuse existing responsibility
 // owners; a future paid succession can release the worker first.
+// A named shelter caretaker must first receive an actual paid replacement
+// or release under the existing responsibility owner; enlistment is not
+// permission to abandon the hut or clone its labor capacity.
+inline bool shelter_release_ready(const infrastructure::Responsibilities& shelters,
+        std::uint64_t pixel) noexcept {
+    if(pixel<3)return false;
+    for(const auto& role:shelters)if(role.manager==pixel)return false;
+    return true;
+}
 inline bool civilian_release_ready(const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
-        std::uint64_t pixel) noexcept {
+        const infrastructure::Responsibilities& shelters,std::uint64_t pixel) noexcept {
     return pixel>=3&&!multi_field::has_primary(farms,pixel)&&
-        construction::project_for(sites,pixel)<0&&!discovery::is_researcher(knowledge,pixel);
+        construction::project_for(sites,pixel)<0&&!discovery::is_researcher(knowledge,pixel)&&
+        shelter_release_ready(shelters,pixel);
 }
 inline EnlistmentCandidate prepare_enlistment(const World& w,
         const discovery::State& knowledge,const construction::State& sites,
-        const multi_field::State& farms,const housing::State& homes,const Citizen& chair,
+        const multi_field::State& farms,const housing::State& homes,
+        const infrastructure::Responsibilities& shelters,const Citizen& chair,
         const Citizen& applicant,std::uint64_t organization,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     if(!project_labor::active||chair.id==applicant.id||
        applicant.id<3||live_citizen(w,applicant.id)!=&applicant||
        applicant.x>=width||applicant.y>=height||
        !founder_policy::may_work(applicant,w.tick)||
+       // Military adulthood is fixed at 18, independent of civilian life-stage policy.
+       applicant.health>100||biological_age_years(applicant,w.tick)<18||
        applicant.action!=Action::idle||
        !valid_military_service(applicant,w.tick)||!valid_career_time(applicant,w.tick)||
        !civilian_work_available(applicant,w.tick)||
        applicant.career_time.last_tick>=w.tick||
        project_labor::blocked(w,applicant.id)||
-       !civilian_release_ready(knowledge,sites,farms,applicant.id)||
+       !civilian_release_ready(knowledge,sites,farms,shelters,applicant.id)||
        !portable::ration_ready(applicant,w.tick)||
        (sanctuary&&(!founder_policy::valid(*sanctuary)||
         founder_policy::contains(*sanctuary,applicant.x,applicant.y))))return {};
@@ -61,6 +76,32 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
             []() noexcept{return true;})||
        !valid_military_service(staged,w.tick))return {};
     return {term,staged.military_service,permission,applicant.id,w.tick};
+}
+// The government may nominate a staged candidate, but the individual still
+// must accept a distinct D100 voluntary decision. Absent an approved chance,
+// recruitment remains fail-closed. Equipment and final service publication
+// remain separate conserved transactions not performed by this probe.
+struct VoluntaryCandidate {
+    EnlistmentCandidate candidate{};
+    recruitment::Consent consent{};
+};
+inline VoluntaryCandidate prepare_voluntary_enlistment(const World& w,
+        const discovery::State& knowledge,const construction::State& sites,
+        const multi_field::State& farms,const housing::State& homes,
+        const infrastructure::Responsibilities& shelters,const Citizen& chair,
+        const Citizen& applicant,std::uint64_t organization,
+        const founder_policy::Sanctuary* sanctuary,
+        recruitment::Policy policy) noexcept {
+    if(!policy.configured)return {};
+    const auto candidate=prepare_enlistment(w,knowledge,sites,farms,homes,
+        shelters,chair,applicant,organization,sanctuary);
+    if(!candidate.pixel||candidate.tick!=w.tick)return {};
+    const auto consent=recruitment::decide(w,applicant,candidate.authority,policy);
+    if(!consent.assessed||!consent.accepted||
+       consent.pixel!=candidate.pixel||consent.organization!=organization||
+       consent.term_since!=candidate.authority.since||consent.tick!=candidate.tick)
+        return {};
+    return {candidate,consent};
 }
 inline bool eligible(const World& w,const Citizen& c,
         const founder_policy::Sanctuary* sanctuary) noexcept {
