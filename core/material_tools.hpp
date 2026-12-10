@@ -115,9 +115,11 @@ inline bool release(Book& b,unsigned tile,std::uint64_t mortal) noexcept {
 // One real durability unit is worn by the named custodian. The existing
 // global crafted + repaired - used conservation ledger remains authoritative.
 inline bool use_assigned(Book& b,unsigned tile,std::uint64_t mortal) noexcept {
+    // A live custodian ID is not proof that the stocked item was manufactured.
+    // Refuse corrupt or fabricated ledgers before any irreversible wear debit.
     if(tile>=slots||mortal<3||b.custodian[tile]!=mortal||!b.remaining[tile]||
        b.remaining[tile]>construction::tools::durability||b.used==UINT64_MAX||
-       !b.active_custodies)return false;
+       !b.active_custodies||!valid(b))return false;
     if(!construction::tools::use(b.remaining[tile],b.used))return false;
     if(!b.remaining[tile]){b.custodian[tile]=0;--b.active_custodies;}
     return true;
