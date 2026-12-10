@@ -51,6 +51,16 @@ template<class Check> inline void run(const Check& check){
     check(commit_assessment(ledger,c,w.seed,11,start+20,evidence)&&results==1&&
           c.health==(raw<500?100:80)&&w.streams[health_events].state==stream,
           "scheduled actual assessment uses isolated deterministic face");
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    check(c.permanent_wound_points==(raw<500?0:20),
+          "only an actual failed recovery permanently limits capabilities");
+    auto healthy=c;healthy.permanent_wound_points=0;
+    check(effective_score(c,80,start+20,Capability::strength)==
+          effective_score(healthy,80,start+20,Capability::strength)*(raw<500?100:80)/100&&
+          effective_score(c,80,start+20,Capability::intelligence)==
+          effective_score(healthy,80,start+20,Capability::intelligence),
+          "permanent injury modifies physical capability without changing intelligence");
+#endif
     check(!commit_assessment(ledger,c,w.seed,11,start+21,evidence)&&results==1,
           "no assessment replay after commit");
 }

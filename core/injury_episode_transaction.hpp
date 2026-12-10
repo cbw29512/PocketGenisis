@@ -30,9 +30,24 @@ inline bool commit_assessment(WoundLedger<N>& ledger,Citizen& c,std::uint64_t se
     const auto raw=assessment_face(seed,*episode);
     auto staged=ledger;unsigned hp=c.health;
     const auto result=assess_wound(staged,hp,c.id,event,tick,raw);
-    if(!result.result.valid||!reserve(result))return false;
+    if(!result.result.valid)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // The episode ledger is authoritative. This bounded derived value
+    // travels with the citizen into every immutable death archive.
+    unsigned permanent=0,previous=0;
+    for(std::size_t i=0;i<ledger.count;++i)
+        if(ledger.active[i].status==EpisodeStatus::failed)previous+=ledger.active[i].wound_points;
+    for(std::size_t i=0;i<staged.count;++i)
+        if(staged.active[i].status==EpisodeStatus::failed)permanent+=staged.active[i].wound_points;
+    if(previous!=c.permanent_wound_points||permanent>99||permanent>100-hp)return false;
+#endif
+    if(!reserve(result))return false;
     // Reserve complete evidence before the nonfallible state/health commit.
-    ledger=staged;c.health=static_cast<std::uint8_t>(hp);return true;
+    ledger=staged;c.health=static_cast<std::uint8_t>(hp);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    c.permanent_wound_points=static_cast<std::uint8_t>(permanent);
+#endif
+    return true;
 }
 // Passed to the existing hazard owner at a real nonfatal damage boundary.
 // The source supplies its actual raw damage draw and the selected care row;

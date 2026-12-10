@@ -283,6 +283,7 @@ class Evidence {
         if(death&&death->event_id)
             out<<','<<death->event_id<<','<<death_event_name(death->event_kind);
         else out<<",,";
+        out<<','<<unsigned(c.permanent_wound_points);
 #endif
         out<<'\n';
     }
@@ -437,7 +438,7 @@ public:
 #endif
         pixel_audit::header(people_);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        people_<<",polity_id,polity_anchor_id,polity_source,observer_status,observer_rgb565,observer_condition_flags,death_event_id,death_event_kind";
+        people_<<",polity_id,polity_anchor_id,polity_source,observer_status,observer_rgb565,observer_condition_flags,death_event_id,death_event_kind,permanent_wound_points";
 #endif
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";

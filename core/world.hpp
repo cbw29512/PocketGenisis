@@ -108,6 +108,8 @@ struct Citizen {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // Natal willingness predisposition, not consent or a military rank.
     std::uint8_t combat_inclination{};
+    // Derived from actual failed recovery episodes; retained at death.
+    std::uint8_t permanent_wound_points{};
     military::service::Book military_service{};
     clothing::Book garment{};
 #endif
@@ -428,7 +430,14 @@ inline unsigned capability_percent(const Citizen& c,std::uint64_t tick,Capabilit
 #endif
 }
 inline unsigned effective_score(const Citizen& c,unsigned raw,std::uint64_t tick,Capability kind) noexcept {
-    return adjusted_potential(c,raw,kind)*capability_percent(c,tick,kind)/100;
+    auto score=adjusted_potential(c,raw,kind)*capability_percent(c,tick,kind)/100;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Failed recovery reduces physical capability without rewriting natal
+    // attributes, personality or intelligence. No extra random draw.
+    if(kind==Capability::endurance||kind==Capability::strength)
+        score=score*(100u-std::min<unsigned>(99,c.permanent_wound_points))/100;
+#endif
+    return score;
 }
 struct Pregnancy {
     std::uint64_t parent1{}, parent2{}, due_tick{};

@@ -65,8 +65,23 @@ inline bool valid(const Registry& r,const World& w) noexcept {
                e.due-begun!=policy.duration_ticks||e.winning_faces!=policy.winning_faces||
                (e.status==EpisodeStatus::failed&&e.assessment_roll!=assessment_face(w.seed,e)))return false;
         }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        unsigned permanent=0;
+        for(const auto& e:l.active)if(e.status==EpisodeStatus::failed)permanent+=e.wound_points;
+        if(permanent!=c->permanent_wound_points)return false;
+#endif
         previous=l.pixel;
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // A nonzero permanent summary must have a matching living episode
+    // owner. Reject forged or detached summaries on save/restore.
+    for(std::size_t i=0;i<w.descendant_count;++i){
+        const auto& c=w.descendants[i];
+        if(!c.permanent_wound_points)continue;
+        const auto at=find(r,c.id);
+        if(at==r.patients.end()||at->pixel!=c.id)return false;
+    }
+#endif
     return true;
 }
 struct Admit {
