@@ -12,6 +12,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "lab_food_stock_evidence.hpp"
 #include "lab_enclosure_stock_evidence.hpp"
+#include "lab_military_service_evidence.hpp"
 #endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "lab_career_position_evidence.hpp"
@@ -104,6 +105,7 @@ class Evidence {
     std::ofstream council_events_,food_stocks_,enclosure_stocks_;
     std::array<food_council::State,construction::store_count> previous_councils_{};
     PolityHistory polity_history_;
+    MilitaryServiceEvidence military_history_;
     void council_event(const integrated::State& s,const char* kind,unsigned slot){
         const auto& c=food_council::at(s.farms,slot);
         council_events_<<s.world.tick<<','<<kind<<','<<c.chair<<','<<c.since<<','
@@ -189,7 +191,11 @@ class Evidence {
 #endif
     std::uint64_t next_id_{3};
     void person(std::ostream& out,const integrated::State& s,const Citizen& c,
-                       const char* kind,unsigned cause=0){
+                       const char* kind,unsigned cause=0
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                       ,const DeathRecord* death=nullptr
+#endif
+                       ){
         const auto i=std::size_t(c.y)*width+c.x;
         const auto& cell=s.terrain.cells[i];
         out<<s.world.tick<<','<<kind<<','<<c.id<<','<<c.parent1<<','<<c.parent2<<','
@@ -270,6 +276,11 @@ class Evidence {
                <<observer::pixel_status_color(status)<<','
                <<unsigned(observer::pixel_conditions(c));
         }else out<<",,,";
+        // A committed fatal event belongs only to its actual death row;
+        // samples and births never inherit a previous person's event.
+        if(death&&death->event_id)
+            out<<','<<death->event_id<<','<<death_event_name(death->event_kind);
+        else out<<",,";
 #endif
         out<<'\n';
     }
@@ -277,7 +288,11 @@ public:
     Evidence(const std::string& prefix,const integrated::State& s,const std::string& site,
              identity::Registry* lifetime_names=nullptr,hall::Record* lifetime_completed=nullptr):
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
-        services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),building_evidence_(prefix,s),
+        services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        military_history_(prefix),
+#endif
+        building_evidence_(prefix,s),
 #ifdef PG_LAB_CAREER_EVIDENCE
         career_positions_(prefix),livestock_work_(prefix),food_work_(prefix),
 #endif
@@ -420,7 +435,7 @@ public:
 #endif
         pixel_audit::header(people_);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        people_<<",polity_id,polity_anchor_id,polity_source,observer_status,observer_rgb565,observer_condition_flags";
+        people_<<",polity_id,polity_anchor_id,polity_source,observer_status,observer_rgb565,observer_condition_flags,death_event_id,death_event_kind";
 #endif
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
@@ -479,6 +494,9 @@ public:
         snapshot(s);
     }
     void step(const integrated::Simulation& sim){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        military_history_.drain();
+#endif
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
         personality_events_.reconcile(sim.state().world,next_id_
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -534,7 +552,11 @@ public:
         }
         for(std::size_t i=deaths_;i<w.archive_count;++i){
             const auto& d=w.archive[i];
-            person(people_,s,d.citizen,"death",unsigned(d.cause));
+            person(people_,s,d.citizen,"death",unsigned(d.cause)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                ,&d
+#endif
+                );
             if(lifetime_completed_)hall::consider(*lifetime_completed_,d.citizen,d.death_tick);
         }
         next_id_=w.next_citizen_id;deaths_=w.archive_count;
@@ -702,6 +724,9 @@ public:
 #endif
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        military_history_.flush();
+#endif
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
         genesis_events_.flush();
 #endif

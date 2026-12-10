@@ -6,12 +6,14 @@ from pathlib import Path
 
 from observatory_evidence import rows, uint, pixel_id, DEATH_CAUSES, active_hazard_causes
 from observatory_segment_prefix import committed_prefix
+from observatory_pixel_timeline import SOURCES, timeline_page
 
 LOG = logging.getLogger(__name__)
 MAX_PAGE = 1000
 MAX_ID = (1 << 64) - 1
 # These fields are explicit attribution links, not inferred causal credit.
 TABLES = {
+    "timeline": (),  # Special chronological projection of source receipts.
     "pixels": ("pixel_id",),
     "family": ("parent1", "parent2"),
     "events": ("pixel_id",),
@@ -39,6 +41,7 @@ TABLES = {
     "technology-tool-work": ("actor_id",),
     "material-work": ("actor_id",),
     "equipment-production": ("actor_id",),
+    "military-service-events": ("pixel_id",),
     "material-handoffs": ("actor_id", "recipient_id"),
     "material-tools": ("actor_id",),
     "clothing-work": ("actor_id", "recipient_id"),
@@ -59,10 +62,32 @@ def profile_death_causes(info):
     return {**DEATH_CAUSES, **active_hazard_causes(info)}
 
 
+def fatal_event(row, kind, cause):
+    """Validate optional versioned source attribution; never infer a cause."""
+    has_id = "death_event_id" in row
+    has_kind = "death_event_kind" in row
+    if has_id != has_kind:
+        raise ValueError("Incomplete death event schema")
+    if not has_id:
+        return None, None
+    event_id, event_kind = row["death_event_id"], row["death_event_kind"]
+    if not event_id and not event_kind:
+        return None, None
+    if (kind != "death" or not event_id or not event_kind
+            or not uint(event_id, "death event ID", MAX_ID)):
+        raise ValueError("Invalid death event attribution")
+    allowed = {"hazard": range(7, 12), "asteroid": (11,), "nuclear_warfare": (10,)}
+    if event_kind not in allowed or cause not in allowed[event_kind]:
+        raise ValueError("Death event and cause disagree")
+    # Keep the unsigned ID as text for lossless JavaScript clients.
+    return str(int(event_id)), event_kind
+
+
 def life_rows(segments, prefix, target, genesis, causes):
     identity = None
     death = None
     death_cause = None
+    death_event_id, death_event_kind = None, None
     latest = None
     count = 0
     born_kind = None
@@ -80,6 +105,7 @@ def life_rows(segments, prefix, target, genesis, causes):
                     or (kind == "death" and cause not in causes)
                     or (kind != "death" and cause != 0)):
                 raise ValueError("Invalid Pixel lifetime record")
+            event_id, event_kind = fatal_event(row, kind, cause)
             current = {key: row[key] for key in IDENTITY + (ORIGIN if genesis else ())}
             if identity is None:
                 identity = current
@@ -124,6 +150,7 @@ def life_rows(segments, prefix, target, genesis, causes):
                     raise ValueError("Founder death")
                 death = at
                 death_cause = cause
+                death_event_id, death_event_kind = event_id, event_kind
             latest = at
             count += 1
     if identity is None:
@@ -132,6 +159,7 @@ def life_rows(segments, prefix, target, genesis, causes):
         raise ValueError("Missing living Pixel final observation")
     return dict(identity=identity, origin_event=born_kind, death_tick=death,
                 death_cause_code=death_cause, death_cause=causes.get(death_cause),
+                death_event_id=death_event_id, death_event_kind=death_event_kind,
                 last_observed_tick=latest, observation_rows=count)
 
 
@@ -173,12 +201,16 @@ def query(root, through, ident, table="pixels", start_tick=0, end_tick=None,
     if not 0 <= start_tick <= end_tick <= through or offset < 0 or not 1 <= limit <= MAX_PAGE:
         raise ValueError("Invalid query range or page")
     selected = "pixels" if table == "family" else table
-    evidence = ("pixels",) if selected == "pixels" else ("pixels", selected)
+    evidence = tuple(SOURCES) if table == "timeline" else (
+        ("pixels",) if selected == "pixels" else ("pixels", selected))
     info, segments = committed_prefix(root, through, evidence)
     target, prefix = str(ident), f"seed-{info['requested_seed']}"
     result = life_rows(segments, prefix, target, "genesis_policy_version" in info,
                        profile_death_causes(info))
-    result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
+    if table == "timeline":
+        result.update(timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit))
+    else:
+        result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
     result.update(checkpoint_tick=through, accepted_seed=info["accepted_seed"],
                   source_revision=info["source_revision"], profile_identity=info["profile_identity"],
                   ticks_per_year=int(info["ticks_per_year"]),

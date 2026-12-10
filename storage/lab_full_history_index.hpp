@@ -19,8 +19,7 @@ class DiskIndex {
 
     void hash_record(const DeathRecord& death) {
         Writer row;
-        lab_biology::citizen_fields(row,death.citizen);
-        row.field(death.death_tick);row.field(death.cause);
+        lab_biology::death_fields(row,death);
         for(const auto byte:row.bytes) {
             fingerprint_^=byte;
             fingerprint_*=UINT64_C(1099511628211);

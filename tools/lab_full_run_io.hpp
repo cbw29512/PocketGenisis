@@ -221,6 +221,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"military_mandate_version="<<food_council::mandate_version<<"\n"
        <<"military_equipment_version="<<military::equipment::version<<"\n"
        <<"equipment_production_evidence_version=2\n"
+       <<"military_service_history_version="<<military::service_history::version<<"\n"
        <<"observer_map_evidence_version=1\n"
        <<"polity_membership_version="<<polity::version<<"\n"
        <<"food_barter_version="<<food_barter::version<<"\n"
@@ -262,6 +263,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("food council policy mismatch");
     if(field(m,"observer_map_evidence_version")!=1)
         throw std::runtime_error("observer map evidence policy mismatch");
+    if(field(m,"military_service_history_version")!=military::service_history::version)
+        throw std::runtime_error("military service history version mismatch");
     if(field(m,"equipment_production_evidence_version")!=2)
         throw std::runtime_error("equipment production evidence mismatch");
     if(field(m,"military_equipment_version")!=military::equipment::version)

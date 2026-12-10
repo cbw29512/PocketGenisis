@@ -79,6 +79,20 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     io.field(c.pending_water.prevention_faces);
 #endif
 }
+// Shared suffix for resident archives, immutable segments, disk lookup
+// and history fingerprints. Never let retirement drop event provenance.
+template<class IO,class Death> inline void death_fields(IO& io,Death& death){
+    citizen_fields(io,death.citizen);
+    io.field(death.death_tick);io.field(death.cause);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(death.event_id);io.field(death.event_kind);
+#endif
+}
+inline constexpr std::size_t death_suffix_bytes=9
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    +9
+#endif
+    ;
 inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
     skills::capacity*5+2+4+10+3+2+1+5*8+4+disease_count*5
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT

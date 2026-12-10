@@ -6,7 +6,7 @@ import zlib
 import struct
 from pathlib import Path
 
-from observatory_pixel_segments import query
+from observatory_pixel_segments import query, fatal_event
 from audit_personality_prefix import meta
 from observatory_live_checkpoint import BASE, HISTORY, MAGIC, live_pixel, committed_checkpoint, fnv1a
 from observatory_live_world import live_world, FIELDS
@@ -73,6 +73,70 @@ class SegmentedPixelTest(unittest.TestCase):
         self.assertIn("Next evidence offset: 2", page)
         self.assertIn("&lt;script&gt;", page)
         self.assertNotIn("<script>", page)
+
+    def test_fatal_event_identity_survives_segment_query(self):
+        self.hazard_profile("spectrum_impact_version", "8")
+        header = ("tick", "event", "pixel_id", "birth_tick", "death_cause",
+                  "health", "name_v1", "parent1", "parent2",
+                  "death_event_id", "death_event_kind")
+        event = str((1 << 64) - 1)
+        self.write(self.second / "seed-1.pixels.csv", header,
+                   [(100, "sample", 3, 5, 0, 80, "Pixel #3", 1, 2, "", ""),
+                    (170, "death", 3, 5, 11, 0, "Pixel #3", 1, 2, event, "asteroid")])
+        result = query(self.root, 200, 3)
+        self.assertEqual((result["death_event_id"], result["death_event_kind"]),
+                         (event, "asteroid"))
+        from observatory_live_history_html import render_history
+        self.assertIn("asteroid", render_history(result))
+        self.assertEqual(fatal_event({}, "death", 11), (None, None))
+        for row, kind, cause in (
+                ({"death_event_id": "7"}, "death", 11),
+                ({"death_event_id": "7", "death_event_kind": "asteroid"}, "sample", 0),
+                ({"death_event_id": "7", "death_event_kind": "nuclear_warfare"}, "death", 11),
+                ({"death_event_id": "0", "death_event_kind": "hazard"}, "death", 9)):
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                fatal_event(row, kind, cause)
+
+    def test_chronological_timeline_merges_sources_and_keeps_same_tick_facets(self):
+        self.write(self.first / "seed-1.disease.csv",
+                   ("tick", "pixel_id", "event"),
+                   [(60, 3, "transmission"), (61, 3, "damage"),
+                    (80, 3, "recovery"), (90, 4, "fatal")])
+        self.write(self.first / "seed-1.events.csv",
+                   ("tick", "pixel_id", "event_kind"), [(80, 3, 1)])
+        self.write(self.second / "seed-1.career-positions.csv",
+                   ("tick", "pixel_id", "event"), [(120, 3, "assigned")])
+        result = query(self.root, 200, 3, "timeline", limit=3)
+        self.assertEqual([(r["row"]["tick"], r["source_table"]) for r in result["records"]],
+                         [("5", "pixels"), ("60", "disease"), ("80", "disease")])
+        self.assertEqual(result["next_offset"], 3)
+        final = query(self.root, 200, 3, "timeline", offset=3, limit=3)
+        self.assertEqual([(r["row"]["tick"], r["source_table"]) for r in final["records"]],
+                         [("80", "events"), ("120", "career-positions"), ("170", "pixels")])
+        self.assertIsNone(final["next_offset"])
+        self.assertEqual(final["matched_rows"], 6)
+        self.assertEqual(final["source_coverage"]["disease"],
+                         {"segments_present": 1, "segments_missing": 1})
+        self.assertEqual(final["coverage"], "partial")
+        self.assertEqual(query(self.root, 200, 3, "timeline", start_tick=80,
+                               end_tick=80)["matched_rows"], 2)
+        from observatory_live_history_html import render_history
+        self.assertIn("multiple receipts may describe one event", render_history(final))
+
+    def test_military_service_receipts_are_in_timeline(self):
+        header = ("tick", "pixel_id", "event", "grade_after")
+        self.hazard_profile("military_service_history_version", "1")
+        self.write(self.first / "seed-1.military-service-events.csv", header,
+                   [(70, 3, "enlisted", 0), (90, 4, "promoted", 1)])
+        with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+            query(self.root, 200, 3, "timeline")
+        self.write(self.second / "seed-1.military-service-events.csv", header,
+                   [(120, 3, "promoted", 1)])
+        result = query(self.root, 200, 3, "timeline")
+        military = [r for r in result["records"] if r["source_table"] == "military-service-events"]
+        self.assertEqual([r["row"]["event"] for r in military], ["enlisted", "promoted"])
+        self.assertEqual(result["source_coverage"]["military-service-events"],
+                         {"segments_present": 2, "segments_missing": 0})
 
     def test_life_and_paging(self):
         result = query(self.root, 200, 3, limit=2)

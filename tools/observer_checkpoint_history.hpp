@@ -28,6 +28,14 @@ inline void pixel(std::ostream& out,const Citizen& c,const DeathRecord* dead,
     if(dead)out<<'"'<<dead->death_tick<<'"';else out<<"null";
     out<<",\"death_cause_code\":";
     if(dead)out<<unsigned(dead->cause);else out<<"null";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    out<<",\"death_event_id\":";
+    if(dead&&dead->event_id)out<<'"'<<dead->event_id<<'"';else out<<"null";
+    out<<",\"death_event_kind\":";
+    if(dead&&dead->event_id){
+        out<<std::quoted(death_event_name(dead->event_kind));
+    }else out<<"null";
+#endif
     out<<",\"x\":"<<unsigned(c.x)<<",\"y\":"<<unsigned(c.y)
        <<",\"health\":"<<unsigned(c.health)<<",\"founder\":"<<(c.id<=2?"true":"false")<<'}';
 }

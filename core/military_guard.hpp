@@ -16,7 +16,9 @@ inline bool review(Citizen& soldier,std::uint64_t tick) noexcept {
     if(!required||b.training<required||b.duty<required)return false;
     if(!service::promote(b,tick,static_cast<service::Grade>(unsigned(b.grade)+1),
             []() noexcept{return true;})||!valid_military_service(next,tick))return false;
+    const auto before_service=soldier.military_service;
     soldier.military_service=b;
+    service_history::publish(tick,soldier.id,service_history::Kind::promoted,before_service,b);
     return true;
 }
 // A guard watches a real local reserve, not an invented military building.

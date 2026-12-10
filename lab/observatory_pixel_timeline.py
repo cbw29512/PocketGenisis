@@ -1,0 +1,103 @@
+"""Bounded chronological view of existing committed Pixel event evidence.
+
+Source records remain authoritative. Different receipts for one shared event
+are evidence facets, not extra life events or inferred causal credit.
+"""
+import heapq
+
+from observatory_evidence import rows, uint, pixel_id
+
+# Each entry uses the actual writer's attribution fields. No periodic
+# samples, unsuccessful research dice or routine work counters are added.
+SOURCES = {
+    "pixels": ("pixel_id", "parent1", "parent2"),
+    "events": ("pixel_id",),
+    "career-positions": ("pixel_id",),
+    "military-service-events": ("pixel_id",),
+    "disease": ("pixel_id",),
+    "personality-events": ("pixel_id", "child_id"),
+    "recovery": ("pixel_id", "provider_id"),
+    "wildlife-encounters": ("pixel_id",),
+    "work-accidents": ("actor_id",),
+    "conflicts": ("actor_id", "other_id"),
+    "disaster": ("pixel_id",),
+}
+
+
+def significant(source, row, target):
+    if source == "pixels":
+        kind = row["event"]
+        return (kind in ("birth", "creation", "death") if row["pixel_id"] == target
+                else kind in ("birth", "creation") or
+                kind == "death" and row["birth_tick"] == row["tick"])
+    if source == "disease":
+        # Actual onset, recovery and fatal episodes, not candidate rolls
+        # or repetitive damage pulses. Full detail remains in disease query.
+        return row["event"] in ("introduction", "transmission", "recovery", "fatal")
+    if source in ("wildlife-encounters", "work-accidents", "conflicts"):
+        return uint(row["damage"], "damage") > 0
+    if source == "disaster":
+        return uint(row["protected"], "protected", 1) == 0
+    return True
+
+
+def stream(path, source, start, end, target, lower, upper):
+    links = SOURCES[source]
+    extra = {
+        "pixels": ("event", "birth_tick"),
+        "disease": ("event",),
+        "wildlife-encounters": ("damage",),
+        "work-accidents": ("damage",),
+        "conflicts": ("damage",),
+        "disaster": ("protected",),
+    }.get(source, ())
+    # Ordinal is the immutable source-row position, not a new causal event ID.
+    for ordinal, row in enumerate(rows(path, ("tick", *links, *extra)), 1):
+        tick = uint(row["tick"], "tick")
+        if not start <= tick <= end:
+            raise ValueError(f"Timeline evidence outside segment: {source}")
+        if not lower <= tick <= upper:
+            continue
+        matched = [link for link in links if row[link] and pixel_id(row[link]) == target]
+        if not matched or not significant(source, row, target):
+            continue
+        if source == "pixels" and row["pixel_id"] == target:
+            matched = ["pixel_id"]
+        yield (tick, source, ordinal, {
+            "source_table": source, "source_row": ordinal,
+            "segment_start_tick": start, "matched_as": matched, "row": row,
+        })
+
+
+def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit):
+    """Merge sorted streams per segment; memory O(number of sources + page)."""
+    coverage = {source: 0 for source in SOURCES}
+    total, records = 0, []
+    present_segments = 0
+    for start, end, folder in segments:
+        streams = []
+        for source in SOURCES:
+            path = folder / f"{prefix}.{source}.csv"
+            if not path.exists():
+                continue
+            coverage[source] += 1
+            streams.append(stream(path, source, start, end, target, start_tick, end_tick))
+        if streams:
+            present_segments += 1
+        # Ties use source name and row position for stable pagination, not
+        # a claim about within-tick causality. Segment order is preserved.
+        for _, _, _, record in heapq.merge(*streams, key=lambda item: item[:3]):
+            if offset <= total < offset + limit:
+                records.append(record)
+            total += 1
+    counts = {source: {"segments_present": count,
+                       "segments_missing": len(segments)-count}
+              for source, count in coverage.items()}
+    return dict(table="timeline", segments_present=present_segments,
+                segments_missing=len(segments)-present_segments,
+                matched_rows=total, records=records,
+                next_offset=offset+limit if offset+limit < total else None,
+                coverage="recorded" if all(n == len(segments) for n in coverage.values()) else "partial",
+                source_coverage=counts,
+                timeline_scope="selected_significant_source_receipts_not_unique_event_count",
+                same_tick_order="segment_then_source_then_row_not_causal")

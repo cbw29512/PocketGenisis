@@ -88,7 +88,11 @@ inline bool apply(World& w,const event_spectrum::Proposal& p,
         if(row.after)continue;
         // Commit the staged lethal outcome through the existing archive
         // owner. No second draw, lifecycle, healing or conception.
-        if(!proof.apply(w,i,p.year,injury::Source::disaster,row.before,true,&sanctuary))return false;
+        if(!proof.apply(w,i,p.year,injury::Source::disaster,row.before,true,&sanctuary
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                ,hazard_death::NoWoundAdmission{},DeathEventKind::asteroid
+#endif
+                ))return false;
         fatal=true;
     }
     if(fatal&&!hazard_death::finalize_late(w,proof))return false;

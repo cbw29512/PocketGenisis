@@ -7,6 +7,20 @@
 namespace genesis::lab::military_guard_cases {
 inline void verify(const integrated::State& original,std::uint64_t id){
     const auto check=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
+    namespace history=military::service_history;
+    struct Capture {
+        unsigned promotions{};bool valid{true};std::uint64_t pixel{},tick{};
+        Capture(){
+            if(history::sink)throw std::runtime_error("duplicate service fixture observer");
+            history::context=this;
+            history::sink=[](void* ctx,const history::Receipt& r) noexcept {
+                auto& self=*static_cast<Capture*>(ctx);
+                self.valid=self.valid&&history::valid(r)&&r.kind==history::Kind::promoted;
+                ++self.promotions;self.pixel=r.pixel;self.tick=r.tick;
+            };
+        }
+        ~Capture(){history::sink=nullptr;history::context=nullptr;}
+    } captured;
     auto copy=std::make_unique<integrated::State>(original);
     auto& w=copy->world;auto& gear=copy->military_equipment;
     const auto slot=live_slot(w,id);
@@ -87,5 +101,7 @@ inline void verify(const integrated::State& original,std::uint64_t id){
           b.last_promotion==w.tick&&valid_military_service(c,w.tick)&&
           military::admission::valid_custody(w,gear)&&portable::valid_ledger(w),
           "earned individual grade preserves real custody and ration conservation");
+    check(captured.valid&&captured.promotions==1&&captured.pixel==id&&captured.tick==w.tick,
+          "actual earned promotion emits one committed lifetime transition");
 }
 }

@@ -7,10 +7,14 @@
 
 namespace genesis::storage::lab_full_history {
 inline constexpr std::uint32_t magic=0x484c4750; // PGLH
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr std::uint16_t version=2;
+#else
 inline constexpr std::uint16_t version=1;
+#endif
 inline constexpr std::size_t segment_capacity=64;
 inline constexpr std::size_t header_bytes=4+2+2+2+2+8+8+8+2;
-inline constexpr std::size_t record_bytes=lab_biology::citizen_bytes+9;
+inline constexpr std::size_t record_bytes=lab_biology::citizen_bytes+lab_biology::death_suffix_bytes;
 inline constexpr std::size_t segment_limit=header_bytes+segment_capacity*record_bytes+4;
 
 struct Segment {
@@ -55,8 +59,7 @@ inline Bytes encode(const Segment& segment) {
     out.field(segment.profile_identity);out.field(segment.seed);out.field(segment.first);
     out.field(static_cast<std::uint16_t>(segment.records.size()));
     for(const auto& death:segment.records) {
-        lab_biology::citizen_fields(out,death.citizen);
-        out.field(death.death_tick);out.field(death.cause);
+        lab_biology::death_fields(out,death);
     }
     out.field(crc32(out.bytes,out.bytes.size()));
     if(out.bytes.size()>segment_limit)throw std::runtime_error("full-lab history segment too large");
@@ -82,8 +85,7 @@ inline Segment decode(const Bytes& bytes,std::uint64_t expected_profile) {
         throw std::runtime_error("unsupported full-lab history profile or length");
     segment.records.resize(count);
     for(auto& death:segment.records) {
-        lab_biology::citizen_fields(in,death.citizen);
-        in.field(death.death_tick);in.field(death.cause);
+        lab_biology::death_fields(in,death);
     }
     if(in.pos!=end||!valid_segment(segment))
         throw std::runtime_error("invalid full-lab history payload");

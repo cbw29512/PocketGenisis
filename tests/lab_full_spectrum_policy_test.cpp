@@ -3,6 +3,7 @@
 #include "../tools/lab_spectrum_evidence.hpp"
 #include "../core/annual_world_policy.hpp"
 #include "../core/wartime_escalation_magnitude.hpp"
+#include "../core/personal_event_opportunity.hpp"
 #include "../storage/lab_full_checkpoint.hpp"
 #include <iostream>
 #include <memory>
@@ -53,6 +54,21 @@ int main(){
                   a.local_face==b.local_face&&a.global_face==b.global_face,
                   "same world-year cannot reroll through another war or tick");
         }
+        namespace personal=personal_event_opportunity;
+        unsigned personal_wins=0;
+        for(unsigned face=1;face<=personal::faces;++face)
+            personal_wins+=personal::classify(true,face).accepted;
+        check(personal_wins==10,"provisional one optional opportunity per ten eligible Pixel-years");
+        check(!personal::evaluate(47,3,1,false).eligible&&
+              !personal::evaluate(47,2,1,true).eligible&&
+              !personal::evaluate(47,3,0,true).eligible&&
+              !personal::classify(true,1,100).eligible&&
+              !personal::classify(true,1,0).accepted,
+              "ineligible and guaranteed opportunities refused");
+        const auto pa=personal::evaluate(47,3,1,true);
+        const auto pb=personal::evaluate(47,3,1,true);
+        check(pa.eligible&&pa.roll==pb.roll&&pa.accepted==pb.accepted,
+              "optional personal opportunity replays without reroll");
         // The production weather cache and ecology consumers use the same
         // policy as the statistics, including starts and expiry boundaries.
         const auto seed=seed_for(993);

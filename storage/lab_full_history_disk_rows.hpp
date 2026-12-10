@@ -13,8 +13,7 @@ inline Bytes disk_row(const DeathRecord& death) {
     if(!valid_record(death))throw std::runtime_error("invalid full-lab disk history row");
     Writer out;
     out.bytes.reserve(record_bytes+4);
-    lab_biology::citizen_fields(out,death.citizen);
-    out.field(death.death_tick);out.field(death.cause);
+    lab_biology::death_fields(out,death);
     out.field(crc32(out.bytes,out.bytes.size()));
     if(out.bytes.size()!=record_bytes+4)
         throw std::runtime_error("full-lab disk history wire size mismatch");
@@ -61,8 +60,7 @@ inline bool read_disk_row(int fd,std::uint64_t id,DeathRecord& result) {
     Reader tail{bytes,end,bytes.size()};std::uint32_t checksum{};tail.field(checksum);
     if(checksum!=crc32(bytes,end))throw std::runtime_error("full-lab history scratch CRC mismatch");
     Reader in{bytes,0,end};DeathRecord candidate{};
-    lab_biology::citizen_fields(in,candidate.citizen);
-    in.field(candidate.death_tick);in.field(candidate.cause);
+    lab_biology::death_fields(in,candidate);
     if(in.pos!=end||candidate.citizen.id!=id||!valid_record(candidate))
         throw std::runtime_error("invalid full-lab history scratch identity");
     result=candidate;

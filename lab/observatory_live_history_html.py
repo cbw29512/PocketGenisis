@@ -29,6 +29,9 @@ def render_history(result, *, navigation=None):
                 "coverage", "matched_rows"):
         value = result[key]
         parts.append(f'<dt>{text(key)}</dt><dd>{text("Unavailable / not recorded" if value is None else value)}</dd>')
+    for key in ("death_event_id", "death_event_kind"):
+        value = result.get(key)
+        parts.append(f'<dt>{text(key)}</dt><dd>{text("Unavailable / not recorded" if value is None else value)}</dd>')
     parts += ['</dl>']
     if navigation is not None:
         # Every link keeps the same publication horizon. A checkpoint
@@ -55,8 +58,14 @@ def render_history(result, *, navigation=None):
                          (' · '.join(link(child, id=child) for child in children) or 'None recorded') + '</p>')
     parts += [f'<h2>{text(result["table"])}</h2>',
               '<p>Recorded evidence, not continuous biography or inferred causal credit.</p>']
+    if result["table"] == "timeline":
+        parts.append('<p>Selected significant source receipts; multiple receipts may describe one event. Same-tick order is not causal.</p><dl>')
+        for source, coverage in result["source_coverage"].items():
+            parts.append(f'<dt>{text(source)}</dt><dd>{text(coverage["segments_present"])} segments present; {text(coverage["segments_missing"])} missing</dd>')
+        parts.append('</dl>')
     for record in rows:
-        parts.append('<details><summary>' + text(record["row"]["tick"]) + " · " +
+        source = text(record.get("source_table", result["table"]))
+        parts.append('<details><summary>' + text(record["row"]["tick"]) + " · " + source + " · " +
                      text(", ".join(record["matched_as"])) + '</summary><dl>')
         for key, value in record["row"].items():
             parts.append(f'<dt>{text(key)}</dt><dd>{text(value)}</dd>')

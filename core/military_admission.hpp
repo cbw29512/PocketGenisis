@@ -4,6 +4,7 @@
 #include "raw_hide_store.hpp"
 #include "material_tool_custody_validation.hpp"
 #include "military_training_equipment.hpp"
+#include "military_service_history.hpp"
 
 namespace genesis::military::admission {
 // One shared individual D100 consent primitive. Service admission must not
@@ -54,7 +55,9 @@ inline bool enlist(World& w,const discovery::State& knowledge,const construction
         static_cast<std::uint8_t>(consent.face)};
     if(!valid_military_service(staged,w.tick)||!service::runtime_admitted(b)||
        !equipment::issue(stock,w,asset,organization,applicant))return false;
+    const auto before_service=applicant.military_service;
     applicant.military_service=b;
+    service_history::publish(w.tick,applicant.id,service_history::Kind::enlisted,before_service,b);
     project_labor::used(w,applicant.id);
     decision=consent;
     return true;
@@ -118,6 +121,7 @@ inline bool end_service(const World& w,Citizen& soldier,equipment::Book& stock,
     auto* item=equipment::find(stock,service::current_asset(soldier.military_service));
     if(!item||item->holder!=soldier.id||item->changed_tick>=w.tick)return false;
     const auto before=*item;
+    const auto before_service=soldier.military_service;
     // The existing exit owner stages service, verifies the exit, releases
     // local workshop custody and publishes the terminal service book.
     // Return the physical issued load within its verified callback; restore
@@ -128,6 +132,8 @@ inline bool end_service(const World& w,Citizen& soldier,equipment::Book& stock,
         *item=before;
         return false;
     }
+    service_history::publish(w.tick,soldier.id,service_history::Kind::exited,
+        before_service,soldier.military_service);
     return true;
 }
 // Bounded late recruitment: one actual admission per tick, only from

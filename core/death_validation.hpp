@@ -6,6 +6,7 @@ namespace genesis {
 inline bool valid_death_outcome(const DeathRecord& d) noexcept {
     const auto& c=d.citizen;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!valid_death_event(d.cause,d.event_kind,d.event_id))return false;
     const auto& service=c.military_service;
     if(!valid_clothing(c,d.death_tick)||!valid_military_service(c,d.death_tick)||
        !pollution_exposure::valid_at(c,d.death_tick)||
