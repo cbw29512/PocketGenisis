@@ -61,7 +61,8 @@ inline bool advance(World& w,const discovery::State& knowledge,
                !item.production_community||item.organization!=term.organization||
                item.holder||item.tile>=w.tiles.size()||
                item.tile==goal||item.changed_tick>=w.tick)continue;
-            const auto source=item.tile,asset=item.id;
+            const unsigned source=item.tile;
+            const std::uint64_t asset=item.id;
             for(std::size_t k=0;k<w.descendant_count;++k){
                 auto& worker=w.descendants[k];
                 if(worker.id==target->id||worker.id==chair->id||
