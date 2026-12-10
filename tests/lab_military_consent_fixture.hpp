@@ -84,6 +84,9 @@ inline void verify(const World& w) {
           "dead candidate received voluntary recruitment chance");
     volunteer.health=100;
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+    // The component fixture's world is already in year 20: a simulated
+    // 17-year-old must have arrived this tick, not at founding.
+    volunteer.birth_tick=w.tick;
     volunteer.initial_age_years=17;
     check(!genesis::military::recruitment::decide(
           w,volunteer,nomination,Policy{true,30}).assessed,
