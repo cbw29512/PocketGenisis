@@ -27,6 +27,7 @@ public:
         for(const auto* n:names)people_<<",after_"<<n;
         people_<<'\n';
     }
+    const Batch* pending() const noexcept{return pending_->size?pending_.get():nullptr;}
     bool reserve(const Batch& b) noexcept {
         if(pending_->size||!b.assessment.accepted||!b.event||!b.size||
            b.size>b.rows.size()||b.assessment.tick<=last_tick_)return false;

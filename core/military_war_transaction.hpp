@@ -36,7 +36,11 @@ inline Status execute(World& w,const discovery::State& knowledge,
     if(!batch.event||w.archive_count>w.archive.size()||
        w.descendant_count>w.archive.size()-w.archive_count||
        w.pregnancy_count>w.pregnancies.size()||
-       !injury::runtime::valid(wounds,w))return Status::failed;
+       wounds.service_fault)return Status::failed;
+    // Earlier hazard phases can have killed other ledger owners this
+    // tick. Their death-close receipts belong to the common finish()
+    // phase; validate each living participant's wound ledger below,
+    // without requiring that earlier deaths have already been closed.
     scratch.participants.reset();
     for(const auto side:{a.proposed.a,a.proposed.b}){
         const auto current=readiness::capture(w,knowledge,sites,farms,homes,stock,

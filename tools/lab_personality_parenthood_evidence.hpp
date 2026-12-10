@@ -69,10 +69,15 @@ public:
     void reconcile(const World& world,std::uint64_t first_birth
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                    ,const spectrum_disaster::Batch* disaster=nullptr
+                   ,const military::war::Batch* war=nullptr
 #endif
                    ){
         namespace p=personality_development::parenthood;
-        if(p::failed||!parenthood_audit::complete(world,first_birth,pending_.get(),count_)){
+        if(p::failed||!parenthood_audit::complete(world,first_birth,pending_.get(),count_
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                ,war
+#endif
+                )){
             p::failed=true;
             throw std::runtime_error("incomplete or inconsistent parenthood tick evidence");
         }
