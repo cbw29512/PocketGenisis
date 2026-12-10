@@ -20,9 +20,9 @@ inline void verify(){
     auto materials=std::make_unique<hides::Store>();
     auto& stone=w->tiles[tile].stone;
     stone=1;
-    check(service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
+    check(military::service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
                           []() noexcept{return true;})&&
-          !service::runtime_admitted(c.military_service)&&
+          !military::service::runtime_admitted(c.military_service)&&
           material_tools::craft(materials->tools,tile,stone)&&!stone&&
           material_tools::assign(materials->tools,tile,c.id)&&
           hides::valid(*materials,w->tick)&&
@@ -41,7 +41,7 @@ inline void verify(){
     check(!hides::valid(*invalid,w->tick)&&
           !military::training_equipment::desert(*w,c,*invalid,
               []() noexcept{return true;})&&
-          c.military_service.status==service::Status::active&&
+          c.military_service.status==military::service::Status::active&&
           invalid->tools.custodian[tile]==c.id,
           "invalid manufactured stock allowed desertion with lost custody");
     invalid->tools.crafted=1;
@@ -51,21 +51,21 @@ inline void verify(){
           !military::training_equipment::desert(*w,c,*invalid,
               []() noexcept{return true;})&&
           invalid->tools.custodian[tile]==4&&
-          c.military_service.status==service::Status::active,
+          c.military_service.status==military::service::Status::active,
           "unowned equipment passed the world custody validation");
     invalid.reset();
     check(!military::training_equipment::end_service(
-              *w,c,*materials,service::Status::deceased,
+              *w,c,*materials,military::service::Status::deceased,
               []() noexcept{return true;})&&
           !military::training_equipment::end_service(
-              *w,c,*materials,service::Status::active,
+              *w,c,*materials,military::service::Status::active,
               []() noexcept{return true;})&&
-          c.military_service.status==service::Status::active&&
+          c.military_service.status==military::service::Status::active&&
           materials->tools.custodian[tile]==c.id,
           "generic exit bypassed the death archive or active service gate");
     check(military::training_equipment::desert(*w,c,*materials,
               []() noexcept{return true;})&&
-          c.military_service.status==service::Status::deserted&&
+          c.military_service.status==military::service::Status::deserted&&
           c.military_service.ended==w->tick&&c.military_service.terms==1&&
           !materials->tools.active_custodies&&!materials->tools.custodian[tile]&&
           materials->tools.remaining[tile]==remaining&&
@@ -75,12 +75,12 @@ inline void verify(){
           "verified desertion failed to preserve service history and real stock");
     check(!military::training_equipment::desert(*w,c,*materials,
               []() noexcept{return true;})&&
-          !service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
+          !military::service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
               []() noexcept{return true;})&&
           c.military_service.terms==1,
           "same-tick reentry or repeated desertion bypassed service finality");
     ++w->tick;
-    check(service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
+    check(military::service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
               []() noexcept{return true;})&&
           c.military_service.terms==2&&
           material_tools::assign(materials->tools,tile,c.id)&&
