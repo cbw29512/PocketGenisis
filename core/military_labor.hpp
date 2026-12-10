@@ -9,6 +9,7 @@
 #include "military_mandate.hpp"
 #include "multi_field.hpp"
 #include "building_responsibility.hpp"
+#include "military_recruitment.hpp"
 
 namespace genesis::military::labor {
 // Reuse the actual late project claim; never create another paid clock.
@@ -75,6 +76,32 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
             []() noexcept{return true;})||
        !valid_military_service(staged,w.tick))return {};
     return {term,staged.military_service,permission,applicant.id,w.tick};
+}
+// The government may nominate a staged candidate, but the individual still
+// must accept a distinct D100 voluntary decision. Absent an approved chance,
+// recruitment remains fail-closed. Equipment and final service publication
+// remain separate conserved transactions not performed by this probe.
+struct VoluntaryCandidate {
+    EnlistmentCandidate candidate{};
+    recruitment::Consent consent{};
+};
+inline VoluntaryCandidate prepare_voluntary_enlistment(const World& w,
+        const discovery::State& knowledge,const construction::State& sites,
+        const multi_field::State& farms,const housing::State& homes,
+        const infrastructure::Responsibilities& shelters,const Citizen& chair,
+        const Citizen& applicant,std::uint64_t organization,
+        const founder_policy::Sanctuary* sanctuary,
+        recruitment::Policy policy) noexcept {
+    if(!policy.configured)return {};
+    const auto candidate=prepare_enlistment(w,knowledge,sites,farms,homes,
+        shelters,chair,applicant,organization,sanctuary);
+    if(!candidate.pixel||candidate.tick!=w.tick)return {};
+    const auto consent=recruitment::decide(w,applicant,candidate.authority,policy);
+    if(!consent.assessed||!consent.accepted||
+       consent.pixel!=candidate.pixel||consent.organization!=organization||
+       consent.term_since!=candidate.authority.since||consent.tick!=candidate.tick)
+        return {};
+    return {candidate,consent};
 }
 inline bool eligible(const World& w,const Citizen& c,
         const founder_policy::Sanctuary* sanctuary) noexcept {
