@@ -3,6 +3,7 @@
 #include "career_role_registry.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "land_movement.hpp"
+#include "portable_supplies.hpp"
 #include "technology_effects.hpp"
 #endif
 #ifdef PG_LAB_CAREER_EVIDENCE
@@ -188,6 +189,37 @@ inline bool withdraw_at(World& w,const construction::Site& site,LocalState& rese
 #endif
         satisfy_need(recipient,false);return true;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline bool issue_ration_at(World& w,const construction::Site& site,LocalState& reserve,
+        Citizen& c) noexcept {
+    if(c.id<3||!c.health||c.health<50||c.hunger>=12||c.thirst>=12||
+       c.action!=Action::idle||c.carried.food||!portable::valid(c)||
+       !portable::food_capacity(c,w.tick)||!valid_military_service(c,w.tick)||
+       c.military_service.status!=military::service::Status::active||
+       c.military_service.organization!=site.started||!site.started||
+       !reachable_at(w,site,c)||w.tick==UINT64_MAX||
+       w.supplies.gathered_food==UINT64_MAX||reserve.withdrawn==UINT64_MAX||
+       !valid_local(reserve))return false;
+    // Stage expiry and the actual withdrawal; refused issues do not alter
+    // the store. Keep at least the existing reserve policy's half target.
+    auto next=reserve;
+    advance_local_batches(w.tick,next);
+    if(!next.balance||next.balance<=next.target/2||!next.lots.count||
+       next.lots.expiry[0]<=w.tick+1)return false;
+    const auto deadline=next.lots.expiry[0];
+    if(!batches::take(next.lots))return false;
+    --next.balance;++next.withdrawn;
+    next.refilling=goal::refill(next.refilling,next.balance,next.target);
+    if(!valid_local(next))return false;
+    reserve=next;
+    ++w.supplies.gathered_food;
+    c.carried.food=1;c.carried.food_until=deadline;c.action=Action::gather;
+    food_work::record(food_work::Withdrawal{w.tick+1,site.started,c.id,c.id,
+        reserve.withdrawn,site.tile,construction::location(c),construction::location(c),
+        reserve.balance+1,reserve.balance,deadline});
+    return true;
+}
+#endif
 struct ReserveFood {
     const construction::State& sites;
     State& reserve;
@@ -201,6 +233,14 @@ struct ReserveFood {
         return (*this)(w,c,c);
     }
 };
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline bool issue_service_ration(World& w,Citizen& c,const ReserveFood& policy) noexcept {
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(issue_ration_at(w,policy.sites.sites[construction::store_slot(i)],
+                           local_state(policy.reserve,i),c))return true;
+    return false;
+}
+#endif
 #ifdef PG_STORE_USE_PROBE
 inline bool allow_portable_food_at(const World& w,const Citizen& c,
                       const construction::Site& site,const LocalState& s) noexcept {

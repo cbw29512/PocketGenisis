@@ -103,7 +103,7 @@ public:
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         if(food_work::withdrawal_sink)throw std::runtime_error("duplicate withdrawal observer");
         withdrawals_out_.exceptions(std::ios::badbit|std::ios::failbit);
-        withdrawals_out_<<"tick,store_id,recipient_id,provider_id,withdrawn_total,store_tile,source_tile,recipient_tile,balance_before,balance_after\n";
+        withdrawals_out_<<"tick,store_id,recipient_id,provider_id,withdrawn_total,store_tile,source_tile,recipient_tile,balance_before,balance_after,ration_expiry\n";
         food_work::withdrawal_context=this;food_work::withdrawal_sink=collect_withdrawal;
 #endif
     }
@@ -138,10 +138,12 @@ public:
             const auto& r=withdrawals_[i];
             if(!r.tick||!r.store||r.store>=r.tick||!r.recipient||!r.provider||!r.total||
                r.before>storage::capacity||r.before!=r.after+1||
-               !local(r.store_tile,r.source_tile)||!local(r.source_tile,r.recipient_tile))
+               !local(r.store_tile,r.source_tile)||!local(r.source_tile,r.recipient_tile)||
+               (r.ration_expiry&&(r.recipient<3||r.recipient!=r.provider||
+                r.ration_expiry<=r.tick||r.source_tile!=r.recipient_tile)))
                 throw std::runtime_error("invalid actual reserve withdrawal");
             withdrawals_out_<<r.tick<<','<<r.store<<','<<r.recipient<<','<<r.provider<<','<<r.total
-                <<','<<r.store_tile<<','<<r.source_tile<<','<<r.recipient_tile<<','<<r.before<<','<<r.after<<'\n';
+                <<','<<r.store_tile<<','<<r.source_tile<<','<<r.recipient_tile<<','<<r.before<<','<<r.after<<','<<r.ration_expiry<<'\n';
         }
         withdrawals_count_=0;
 #endif

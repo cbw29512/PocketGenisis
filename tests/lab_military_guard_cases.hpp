@@ -30,6 +30,30 @@ inline void verify(const integrated::State& original,std::uint64_t id){
     auto& c=w.descendants[slot-2];auto& b=c.military_service;
     const auto& station=copy->sites.sites[construction::store_slot(1)];
     const auto food=c.carried.food,water=c.carried.water;
+    {
+        auto ration_state=std::make_unique<integrated::State>(original);
+        auto& rw=ration_state->world;
+        auto& soldier=rw.descendants[slot-2];
+        const auto& store=ration_state->sites.sites[construction::store_slot(1)];
+        auto& reserve=storage::local_state(ration_state->reserve,1);
+        // Controlled conserved inventory fixture: record previously eaten
+        // carried stock and seed one actual stored portion for transfer.
+        rw.supplies.consumed_food+=soldier.carried.food;
+        soldier.carried.food=0;soldier.carried.food_until=0;
+        soldier.x=store.tile%width;soldier.y=store.tile/width;
+        soldier.action=Action::idle;soldier.hunger=6;soldier.thirst=0;
+        reserve={};const auto deadline=rw.tick+100;
+        reserve.balance=reserve.deposited=1;
+        check(storage::batches::add(reserve.lots,deadline),"actual ration lot fixture");
+        const auto gathered=rw.supplies.gathered_food;
+        check(storage::issue_ration_at(rw,store,reserve,soldier)&&
+              soldier.carried.food==1&&soldier.carried.food_until==deadline&&
+              soldier.hunger==6&&soldier.action==Action::gather&&
+              !reserve.balance&&reserve.withdrawn==1&&
+              rw.supplies.gathered_food==gathered+1&&storage::valid_local(reserve)&&
+              portable::valid_ledger(rw)&&!storage::issue_ration_at(rw,store,reserve,soldier),
+              "store ration transfers one existing portion without meal relief or duplicate debit");
+    }
     const auto watch=[&]() noexcept {
         return military::guard::watch(w,c,gear,copy->knowledge,copy->sites,
                     copy->farms,copy->residences,nullptr);

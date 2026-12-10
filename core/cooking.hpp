@@ -81,6 +81,11 @@ inline void after_water(World& w,Citizen& recipient,const Citizen& provider,cons
     policy.treat_water(w,recipient,provider);
 }
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline bool issue_service_ration(World& w,Citizen& c,const MealPolicy& policy) noexcept {
+    return storage::issue_service_ration(w,c,storage::ReserveFood{policy.sites,policy.reserve});
+}
+#endif
 #ifdef PG_STORE_USE_PROBE
 inline bool allow_portable_food(const World& w,const Citizen& c,const MealPolicy& policy) noexcept {
     return storage::allow_portable_food(w,c,storage::ReserveFood{policy.sites,policy.reserve});

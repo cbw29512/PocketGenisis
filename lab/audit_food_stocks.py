@@ -32,6 +32,9 @@ def withdrawal_rows(folder, prefix, start, end, sites):
                 before != after + 1 or max(store, source, target) > MAX_TILE or
                 not local(store, source) or not local(source, target)):
             raise ValueError("Invalid actual reserve withdrawal receipt")
+        expiry = uint(row.get("ration_expiry", "0"), "ration expiry", MAX_U64)
+        if expiry and (recipient < 3 or recipient != provider or source != target or expiry <= tick):
+            raise ValueError("Invalid reserve ration transfer")
         # Survival uses the store before advancing the clock; a store
         # completed in finalization at the effective tick is not eligible.
         sites.require(ident, "Food store", store, tick-1)
