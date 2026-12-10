@@ -208,6 +208,11 @@ def audit(root, through):
         raise ValueError("Unsupported clothing policy")
     implements = MaterialTools(clothing) if clothing in ("3", "4") else None
     material_market = MaterialMarket() if clothing == "4" else None
+    equipment = info.get("equipment_production_evidence_version")
+    if equipment not in (None, "1", "2") or (equipment and clothing != "4"):
+        raise ValueError("Unsupported equipment production policy")
+    if equipment:
+        material_previous["equipment_made"] = 0
     if clothing:
         material_previous["garments_made"] = 0
         cordage_previous["consumed_total"] = 0
@@ -234,7 +239,7 @@ def audit(root, through):
             material_market.segment(folder, prefix, start, end)
         if implements:
             old_crafted, old_repairs = implements.crafted, implements.repairs
-            implements.segment(folder, prefix, start, end)
+            implements.segment(folder, prefix, start, end, equipment)
             crafts = implements.crafted-old_crafted
             repairs = implements.repairs-old_repairs
             activity["material-work/tool-craft"] += crafts
@@ -243,7 +248,7 @@ def audit(root, through):
         if enclosures:
             enclosures.segment(folder, prefix, start, end)
         if locations:
-            locations.segment(folder, prefix, start, end)
+            locations.segment(folder, prefix, start, end, equipment)
         if tools:
             tools.segment(folder, prefix, start, end)
         if food_sites:
@@ -335,23 +340,31 @@ def audit(root, through):
             polity_members = polity_segment(folder, prefix, start, end)
         if barter_version:
             barter_previous = barter_boundary(folder, prefix, start, end, barter_previous, barter_version)
+        old_equipment = material_previous.get("equipment_made", 0)
         if material_version:
             material_previous = material_boundary(folder, prefix, start, end, material_previous, clothing, multiple,
-                                                  raw_slots, location_slots)
+                                                  raw_slots, location_slots, equipment or "1")
         if cordage_version:
             old_consumed = cordage_previous.get("consumed_total", 0)
             old = cordage_previous["produced_total"]
             cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous, clothing, multiple,
-                                                 location_slots)
+                                                 location_slots, equipment)
             n = cordage_previous["produced_total"]-old
             activity["material-work/cordage"] += n
             role_counts["10"] += n
             if clothing:
-                if cordage_previous["consumed_total"] != material_previous["garments_made"]:
-                    raise ValueError("Garment input inventories disagree")
-                made = cordage_previous["consumed_total"]-old_consumed
+                equipment_total = material_previous.get("equipment_made", 0)
+                if cordage_previous["consumed_total"] != material_previous["garments_made"] + equipment_total:
+                    raise ValueError("Assembly input inventories disagree")
+                manufactured = equipment_total-old_equipment
+                made = cordage_previous["consumed_total"]-old_consumed-manufactured
+                if made < 0 or manufactured < 0:
+                    raise ValueError("Assembly output regressed")
                 activity["material-work/clothing"] += made
                 role_counts["10"] += made
+                if equipment:
+                    activity["material-work/equipment"] += manufactured
+                    role_counts["10"] += manufactured
     return dict(checkpoint_tick=through, source_revision=info["source_revision"],
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),

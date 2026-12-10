@@ -24,6 +24,8 @@
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "polity_membership.hpp"
+#include "military_equipment.hpp"
+#include "military_admission.hpp"
 #include "spectrum_disaster.hpp"
 #include "spectrum_environment.hpp"
 #include "material_tool_custody_validation.hpp"
@@ -148,6 +150,9 @@ struct State {
     housing::State residences{};
 #endif
     multi_field::State farms{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    military::equipment::Book military_equipment{};
+#endif
     irrigation::State water{};
     livestock::State animals{};
     wildlife::Totals ecology{};
@@ -206,6 +211,10 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     for(const auto& tool:s.sites.implements)if(!construction::tools::valid(tool))return false;
 #endif
     const auto tick=s.world.tick;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!military::admission::valid_custody(s.world,s.military_equipment)||
+       s.military_equipment.manufactured!=s.wild.raw_hides.equipment_made)return false;
+#endif
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
     if(!hides::valid(s.wild.raw_hides,tick))return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -498,7 +507,7 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
              ,&s.wounds
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-             ,disaster_proposal.year?&disaster_proposal:nullptr,&sim.observation_.disaster
+             ,disaster_proposal.year?&disaster_proposal:nullptr,&sim.observation_.disaster,&s.military_equipment
 #endif
              )) {
             sim.ready_=false;
@@ -586,6 +595,7 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     }
     if(!construction::reconcile_builders(s.world,s.sites)||
        !manure::reconcile_carrier(s.world,s.animals.organic)||
+       !military::equipment::reconcile_deaths(s.military_equipment,s.world)||
        !food_council::reconcile(s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)){
         sim.ready_=false;return false;
     }

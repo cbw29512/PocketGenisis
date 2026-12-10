@@ -290,6 +290,62 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "protective_armor",
+      "name": "Protective armor",
+      "catalog_id": "protective_armor",
+      "requires": [
+        "hide_processing",
+        "sewing"
+      ],
+      "activation": "Current local mandate and actual personally known retained prerequisites; shared abstract paid material assembly creates an independently identified protective asset",
+      "metric": "Conserved finished asset and paid production action",
+      "counterweight": "Shared abstract prepared material and binding stock, finite implement wear and exclusive labor; condition effects and automatic scheduling not activated",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "hafting",
+      "name": "Hafting",
+      "catalog_id": "hafting",
+      "requires": [
+        "stone_tools",
+        "cordage"
+      ],
+      "activation": "Retained knowledge prerequisite for abstract basic equipment production",
+      "metric": "Actual qualified production output",
+      "counterweight": "Shared research expenditure and paid operating action; distinct civilian tool effect not implemented",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "military_equipment",
+      "name": "Military equipment production",
+      "catalog_id": "military_equipment",
+      "requires": [
+        "hafting"
+      ],
+      "activation": "Actual conserved basic service load produced by authorized paid labor",
+      "metric": "Unique output and producer receipt",
+      "counterweight": "Provisional existing abstract assembly expenditure and implement wear; no real fabrication recipe or combat effect",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

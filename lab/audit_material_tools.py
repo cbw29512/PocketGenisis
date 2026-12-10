@@ -2,6 +2,7 @@
 from heapq import merge
 from itertools import groupby
 from observatory_evidence import rows, uint
+from audit_equipment_production import receipts as equipment_receipts
 
 U64 = (1 << 64)-1
 FIELDS = ("tick", "actor_id", "community_id", "tile", "kind", "stone_before",
@@ -54,7 +55,7 @@ class MaterialTools:
             self.repairs += 1
             self.restored += new-old
 
-    def segment(self, folder, prefix, start, end):
+    def segment(self, folder, prefix, start, end, equipment=False):
         def garments():
             previous = 0
             for row in rows(folder / f"{prefix}.clothing-work.csv",
@@ -66,7 +67,8 @@ class MaterialTools:
                 yield record[0], 1, record[1:]
 
         sources = (((r[0], 0, r) for r in tool_receipts(folder, prefix, self.version)), garments(),
-                   ((uint(r["tick"], "tick", U64), 2, r)
+                   ((r[0], 2, r) for r in equipment_receipts(folder, prefix, equipment)) if equipment else iter(()),
+                   ((uint(r["tick"], "tick", U64), 3, r)
                     for r in rows(folder / f"{prefix}.material-tool-stocks.csv", self.fields)))
         first = last = previous = None
         for tick, group in groupby(merge(*sources, key=lambda x: (x[0], x[1])), key=lambda x: x[0]):
@@ -77,7 +79,7 @@ class MaterialTools:
             boundary = False
             observed = {}
             for _, kind, record in group:
-                if kind < 2 and tick <= start:
+                if kind < 3 and tick <= start:
                     raise ValueError("Implement work at segment origin")
                 if kind == 0:
                     self.apply(record)
@@ -87,6 +89,11 @@ class MaterialTools:
                     if record in assembled:
                         raise ValueError("Duplicate garment receipt")
                     assembled.add(record)
+                elif kind == 2:
+                    tick_, actor, community, _, _, _, tile, _, _, old, new = record[:11]
+                    if (actor, tile, community) in used:
+                        raise ValueError("Duplicate implement use")
+                    self.apply((tick_, actor, tile, "use", old, new, community))
                 else:
                     tile, remaining, crafted, count = (uint(record[k], k, U64) for k in STOCK[2:])
                     repairs = uint(record["repairs"], "repairs", U64) if self.version == "4" else 0
