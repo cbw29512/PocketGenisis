@@ -39,6 +39,8 @@ PROFILE_REQUIRED = {
     "food-council": "food_council_version",
     "equipment-production": "equipment_production_evidence_version",
     "military-service-events": "military_service_history_version",
+    "war-participants": "strategic_war_evidence_version",
+    "wars": "strategic_war_evidence_version",
     "water-treatment": "water_treatment_version",
     "recovery": "recovery_runtime_version",
     "conflicts": "conflict_runtime_version",

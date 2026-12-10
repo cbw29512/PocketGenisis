@@ -14,6 +14,7 @@ SOURCES = {
     "events": ("pixel_id",),
     "career-positions": ("pixel_id",),
     "military-service-events": ("pixel_id",),
+    "war-participants": ("pixel_id",),
     "disease": ("pixel_id",),
     "personality-events": ("pixel_id", "child_id"),
     "recovery": ("pixel_id", "provider_id"),
