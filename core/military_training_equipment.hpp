@@ -56,4 +56,38 @@ inline bool credit_training(World& w,Citizen& recruit,hides::Store& materials,
         return true;
     });
 }
+// A service exit must not leave a paid, physically retained workshop tool
+// locked to a civilian. The military service book and conserved custody share
+// one synchronous transaction; neither authorization nor ending service
+// manufactures another implement, refunds labor, or credits a ration.
+//
+// The caller supplies an already-verified service discharge decision. This
+// helper is deliberately not an autonomous enlistment/discharge scheduler.
+template<class Authorized>
+inline bool demobilize(const World& w,Citizen& soldier,hides::Store& materials,
+        const Authorized& authorized_discharge) noexcept {
+    static_assert(noexcept(authorized_discharge()),
+                  "discharge authorization must not throw");
+    if(soldier.id<3||!soldier.health||soldier.x>=width||soldier.y>=height||
+       live_citizen(w,soldier.id)!=&soldier||
+       soldier.military_service.status!=service::Status::active||
+       !valid_military_service(soldier,w.tick)||
+       !hides::valid(materials,w.tick)||
+       !material_tools::custodians_match_world(materials.tools,w))return false;
+    // Stage all changes to the small service record before any physical debit.
+    // The shared service owner rejects invalid dates and non-active records.
+    auto next=soldier.military_service;
+    if(!service::end(next,w.tick,service::Status::demobilized)||
+       !service::valid(next,soldier.id,soldier.birth_tick,w.tick)||
+       !authorized_discharge())return false;
+    const auto tile=unsigned(soldier.y)*width+soldier.x;
+    // The validated world predicate guarantees that any current named
+    // checkout is on the soldier's own tile. Release is guarded by the same
+    // production/custody conservation ledger and cannot modify a bad book.
+    if(materials.tools.custodian[tile]==soldier.id&&
+       !material_tools::release(materials.tools,tile,soldier.id))return false;
+    // No subsequent failure path exists after the actual stock release.
+    soldier.military_service=next;
+    return true;
+}
 } // namespace genesis::military::training_equipment

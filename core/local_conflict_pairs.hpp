@@ -22,6 +22,26 @@ struct PairScratch {
     std::array<Claim,descendant_capacity> claims{};
     std::size_t size{};
 };
+// An admitted encounter must still be the first two ranked claimants for
+// its physical tile/resource. Check the original bounded sorted claim
+// snapshot rather than trusting an evidence sink's mutable pair metadata.
+// The lookup is logarithmic plus the claimants at this one site.
+inline bool selected_pair(const PairScratch& scratch,const Pair& pair) noexcept {
+    if(scratch.size>scratch.claims.size()||pair.x>=width||pair.y>=height||
+       unsigned(pair.resource)>unsigned(Resource::water))return false;
+    const auto key=2*(std::size_t(pair.y)*width+pair.x)+unsigned(pair.resource);
+    const auto first=scratch.claims.begin();
+    const auto last=first+scratch.size;
+    const auto i=std::lower_bound(first,last,key,
+        [](const Claim& claim,std::size_t value) noexcept {
+            return claim.key<value;
+        });
+    if(i==last||i->key!=key||last-i<2)return false;
+    auto end=i+1;
+    while(end!=last&&end->key==key)++end;
+    return std::size_t(end-i)==pair.claimant_count&&
+           i->pixel==pair.actor&&(i+1)->pixel==pair.other;
+}
 // Seed/tick prefix is invariant across all claimants in one snapshot.
 // Preserve the exact original three SplitMix64 words and their domains.
 inline std::uint64_t pair_rank_prefix(const World& w) noexcept {

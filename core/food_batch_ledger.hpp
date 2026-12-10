@@ -42,11 +42,15 @@ inline bool add(Ledger& l,std::uint64_t deadline) noexcept {
     l.expiry[i]=deadline;return true;
 }
 inline bool take(Ledger& l) noexcept {
-    if(!l.count)return false;
+    // A corrupt persisted count must never shift beyond the fixed table.
+    if(!l.count||l.count>slots)return false;
     for(unsigned i=1;i<l.count;++i)l.expiry[i-1]=l.expiry[i];
     l.expiry[--l.count]=0;return true;
 }
 inline unsigned expire(Ledger& l,std::uint64_t tick) noexcept {
+    // Bound the direct primitive as well as the enclosing stock validator:
+    // malformed counts must never read or compact beyond fixed storage.
+    if(l.count>slots)return 0;
     // Deadlines are sorted. Drop the expired prefix with one compaction,
     // not one full array shift per expired portion.
     unsigned n=0;
