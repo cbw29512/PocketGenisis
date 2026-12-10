@@ -58,6 +58,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     io.field(hides.garments_made);io.field(hides.military_practice_uses);
     for(auto& remaining:hides.tools.remaining)io.field(remaining);
     for(auto& custodian:hides.tools.custodian)io.field(custodian);
+    io.field(hides.tools.active_custodies);
     io.field(hides.tools.crafted);io.field(hides.tools.used);
     io.field(hides.tools.repairs);io.field(hides.tools.restored);
 #endif
