@@ -51,7 +51,22 @@ inline bool peaceful_precommit_ready(const World& w,
            expected.tick!=r.tick||expected.event!=r.event||
            expected.disposition!=r.disposition||
            expected.damage!=r.damage||expected.before!=r.before||
-           expected.after!=r.after||expected.peace.kind!=p.kind||
+           expected.after!=r.after||
+           expected.actor_traits!=r.actor_traits||
+           expected.other_traits!=r.other_traits||
+           expected.actor_need!=r.actor_need||
+           expected.other_need!=r.other_need||
+           expected.actor_health!=r.actor_health||
+           expected.actor.choice!=r.actor.choice||
+           expected.actor.gate_roll!=r.actor.gate_roll||
+           expected.actor.choice_roll!=r.actor.choice_roll||
+           expected.other_choice!=r.other_choice||
+           expected.other_roll!=r.other_roll||
+           expected.escalation_roll!=r.escalation_roll||
+           expected.damage_roll!=r.damage_roll||
+           expected.severity_roll!=r.severity_roll||
+           expected.detail_roll!=r.detail_roll||
+           expected.peace.kind!=p.kind||
            expected.peace.mover!=p.mover||
            expected.peace.destination_plus_one!=p.destination_plus_one||
            expected.peace.food_recipient!=p.food_recipient||
