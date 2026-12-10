@@ -628,7 +628,21 @@ static void check_council_jurisdiction(){
               !jgear.assets[1].holder&&jgear.manufactured==2,
               "counterfeit source stock entered real military service");
         counterfeit.reset();
-        check(invoke(2,policy)&&decision.face==expected.face&&
+        check(!military::recruitment::provisional_policy(101).configured&&
+              military::recruitment::provisional_policy(0).acceptance_faces==0&&
+              military::recruitment::provisional_policy(50).acceptance_faces==50&&
+              military::recruitment::provisional_policy(100).acceptance_faces==99,
+              "provisional inclination policy preserves D100 failure boundary");
+        const auto autonomous=[&]() noexcept {
+            return enlistment::advance(jw,joined->knowledge,joined->sites,joined->farms,
+                joined->residences,joined->upkeep.roles,jgear,joined->wild.raw_hides,
+                nullptr,decision);
+        };
+        recruit.combat_inclination=0;
+        check(!autonomous()&&!jgear.assets[1].holder,
+              "autonomous recruitment cannot override zero willingness");
+        recruit.combat_inclination=100;
+        check(autonomous()&&decision.face==expected.face&&
               recruit.military_service.status==military::service::Status::active&&
               recruit.military_service.grade==military::service::Grade::recruit&&
               recruit.military_service.admission.asset==2&&jgear.assets[1].holder==recruit.id&&
