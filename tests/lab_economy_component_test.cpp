@@ -641,11 +641,15 @@ static void check_military_labor(){
     forged_tool->crafted=0;
     const auto forged_wear=forged_tool->remaining[local];
     const auto forged_debits=forged_tool->used;
+    std::uint16_t impossible_stone=1;
+    const auto spare_tile=(local+1)%material_tools::slots;
     check(!material_tools::valid(*forged_tool)&&
           !material_tools::use_assigned(*forged_tool,local,c.id)&&
+          !material_tools::craft(*forged_tool,spare_tile,impossible_stone)&&
+          impossible_stone==1&&forged_tool->crafted==0&&
           forged_tool->remaining[local]==forged_wear&&
           forged_tool->used==forged_debits,
-          "forged production ledger spent a military training tool");
+          "forged production ledger spent a tool or charged raw stone");
     forged_tool.reset();
     {
         project_labor::Scope scope;
@@ -660,6 +664,20 @@ static void check_military_labor(){
               material->military_practice_uses==1,
               "repeated same-tick service duplicated tool wear");
     }
+    // Even an otherwise plausible, repairable worn item must not absorb
+    // stone when the cumulative production/use receipt is inconsistent.
+    auto invalid_repair=std::make_unique<material_tools::Book>(material->tools);
+    check(material_tools::release(*invalid_repair,local,c.id),
+          "test requires an existing released-but-worn workshop implement");
+    invalid_repair->used=0;
+    std::uint16_t repair_stone=1;
+    check(!material_tools::valid(*invalid_repair)&&
+          material_tools::can_repair(*invalid_repair,local,repair_stone)&&
+          !material_tools::repair(*invalid_repair,local,repair_stone)&&
+          repair_stone==1&&invalid_repair->repairs==0&&
+          invalid_repair->remaining[local]==construction::tools::durability-1,
+          "forged tool-use history admitted a material-consuming repair");
+    invalid_repair.reset();
     // A genuinely active service book retains a local training assignment,
     // unlike a staged civilian who never received service admission.
     check(material_tools::reconcile_custodians(material->tools,*w)&&
