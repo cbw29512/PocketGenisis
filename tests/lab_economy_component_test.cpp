@@ -1,5 +1,6 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_economy_component.hpp"
+#include "../storage/lab_citizen_fields.hpp" // Explicit owner of lab_biology::citizen_fields.
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
