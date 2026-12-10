@@ -95,6 +95,19 @@ int main(int argc,char** argv){
               peaceful_world->descendants[1].hunger==26,
               "late changed food stock must fail before any yielding move");
         peaceful_world->tiles[source_tile].food=1;
+        // A reservation callback cannot swap the permitted personality
+        // responses after planning. Both the mover and food must remain
+        // untouched on this exact-tick refusal.
+        check(!conflict::execute_phase(*peaceful_world,*phase,policy,nullptr,only_negotiate,
+              [&](const auto*,std::size_t n) noexcept {
+                  if(n)phase->receipts[0].actor_available=confront;
+                  return true;
+              },peaceful_fatality)&&!phase->last_tick&&
+              peaceful_world->descendants[0].action==Action::idle&&
+              peaceful_world->descendants[1].action==Action::idle&&
+              peaceful_world->tiles[source_tile].food==1&&
+              peaceful_world->descendants[1].hunger==26,
+              "forged availability from evidence reservation mutated the real encounter");
         check(conflict::execute_phase(*peaceful_world,*phase,policy,nullptr,only_negotiate,
               [](const auto*,std::size_t) noexcept{return true;},peaceful_fatality)&&!peaceful_fatality&&
               peaceful_world->descendants[1].hunger==14&&peaceful_world->descendants[1].action==Action::eat&&
