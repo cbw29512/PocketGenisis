@@ -206,6 +206,15 @@ inline void verify(const integrated::State& original,std::uint64_t id){
           "plan cost for actual ready participant");
     const auto before_duty=b.duty;
     const auto before_condition=military::equipment::find(gear,paid.member.asset)->condition;
+    // Matching an expired ration receipt is not sufficient: the debit
+    // must independently consult the same live readiness predicate.
+    const auto original_deadline=c.carried.food_until;
+    c.carried.food_until=w.tick;
+    auto expired=paid;expired.member.food_until=w.tick;
+    check(!war::charge(w,c,gear,expired,nullptr)&&b.duty==before_duty&&
+          military::equipment::find(gear,paid.member.asset)->condition==before_condition,
+          "matching expired ration refuses strategic duty without wear");
+    c.carried.food_until=original_deadline;
     auto forged=paid;++forged.condition_after;
     auto missing=paid;missing.member.water=0;
     check(!war::charge(w,c,gear,missing,nullptr)&&b.duty==before_duty,
