@@ -140,6 +140,26 @@ inline Proposal schedule(std::uint64_t seed,std::uint64_t year) noexcept {
     auto p=classify(face,conditional,severity_roll);p.year=legacy.year;p.tick=legacy.tick;
     return p;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Nuclear catastrophe is a strictly narrower opportunity within the
+// existing annual civilization family. Reuse all three canonical draws;
+// never add a per-polity, per-soldier or per-war lottery. A candidate is
+// not an actual event, and this predicate grants no technology, stock,
+// authorization or physical consequences.
+inline constexpr unsigned nuclear_opportunity_face=10;
+constexpr bool nuclear_opportunity(const Proposal& p) noexcept {
+    return p.face==nuclear_opportunity_face&&p.band==Band::catastrophic&&
+        p.family==Family::civilization&&p.conditional_face==10&&
+        p.severity_face==10&&p.severity==Severity::world_shattering;
+}
+// The eventual consequence owner must query the current canonical annual
+// boundary; a saved proposal or a later tick cannot give another chance.
+inline bool nuclear_opportunity_at(std::uint64_t seed,std::uint64_t tick) noexcept {
+    if(!tick)return false;
+    const auto p=schedule(seed,annual_world::year_at(tick));
+    return p.year&&p.tick==tick&&nuclear_opportunity(p);
+}
+#endif
 constexpr bool same(const Proposal& a,const Proposal& b) noexcept {
     return a.year==b.year&&a.tick==b.tick&&a.face==b.face&&
         a.conditional_face==b.conditional_face&&a.band==b.band&&

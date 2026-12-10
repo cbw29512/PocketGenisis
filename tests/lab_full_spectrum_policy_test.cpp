@@ -24,6 +24,30 @@ int main(){
         static_assert(!annual_policy::legacy_meteor_enabled);
         static_assert(storage::annual_event_component::rules==1+annual_policy::version);
         static_assert(annual_policy::version==spectrum::rules_version);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // All 100,000 possible triples: one designated world face, two
+        // independent tens. Invalid conditional triples cannot qualify.
+        unsigned nuclear_windows=0;
+        for(unsigned face=1;face<=1000;++face)
+            for(unsigned activation=1;activation<=10;++activation)
+                for(unsigned severity=1;severity<=10;++severity){
+                    const auto proposal=spectrum::classify(face,activation,severity);
+                    nuclear_windows+=spectrum::nuclear_opportunity(proposal);
+                }
+        check(nuclear_windows==1,"exact one-in-100000 nuclear dice opportunity");
+        check(spectrum::nuclear_opportunity(spectrum::classify(10,10,10))&&
+              !spectrum::nuclear_opportunity(spectrum::classify(1,10,10))&&
+              !spectrum::nuclear_opportunity(spectrum::classify(10,9,0))&&
+              !spectrum::nuclear_opportunity(spectrum::classify(10,10,9)),
+              "nuclear gate never displaces asteroid or ordinary civilization events");
+        const auto candidate_seed=seed_for(10);
+        const auto candidate=spectrum::schedule(candidate_seed,1);
+        check(spectrum::nuclear_opportunity_at(candidate_seed,candidate.tick)==
+                  spectrum::nuclear_opportunity(candidate)&&
+              !spectrum::nuclear_opportunity_at(candidate_seed,candidate.tick+1)&&
+              !spectrum::nuclear_opportunity_at(candidate_seed,0),
+              "only the canonical annual boundary can supply the nuclear opportunity");
+#endif
         // The production weather cache and ecology consumers use the same
         // policy as the statistics, including starts and expiry boundaries.
         const auto seed=seed_for(993);
