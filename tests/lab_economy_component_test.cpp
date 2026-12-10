@@ -580,9 +580,14 @@ static void check_council_jurisdiction(){
         }
         project_labor::Scope actions;
         enlistment::Decision decision{};
-        const auto invoke=[&](std::uint64_t id,const enlistment::Policy& p) noexcept {
+        const auto invokeWithMaterial=[&](const hides::Store& material,
+                                          std::uint64_t id,const enlistment::Policy& p) noexcept {
             return enlistment::enlist(jw,joined->knowledge,joined->sites,joined->farms,
-                joined->residences,joined->upkeep.roles,jgear,*leader,recruit,7,id,nullptr,p,decision);
+                joined->residences,joined->upkeep.roles,jgear,material,
+                *leader,recruit,7,id,nullptr,p,decision);
+        };
+        const auto invoke=[&](std::uint64_t id,const enlistment::Policy& p) noexcept {
+            return invokeWithMaterial(joined->wild.raw_hides,id,p);
         };
         check(!invoke(1,policy)&&!invoke(2,{true,100})&&
               recruit.military_service.status==military::service::Status::never&&!jgear.assets[1].holder,
