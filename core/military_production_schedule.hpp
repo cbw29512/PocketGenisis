@@ -26,23 +26,34 @@ inline bool advance(World& w,const discovery::State& knowledge,
             *chair,office.store,sanctuary);
         if(!term.organization||!mandate::for_term(farms,term))continue;
         if(!counted){totals=population::regional_counts(w,sites,farms,homes,sanctuary);counted=true;}
-        if(!population::vacancy(totals.for_organization(term.organization),population_policy))continue;
+        const bool vacancy=population::vacancy(totals.for_organization(term.organization),population_policy);
         bool basic_supplied=false,protective_supplied=false;
+        std::uint64_t replacement=0;
         std::bitset<live_capacity> equipped;
         for(unsigned n=0;n<gear.count;++n){
             const auto& a=gear.assets[n];
             if(a.organization!=term.organization)continue;
             if(!a.holder){
-                if(a.kind==equipment::Kind::basic)basic_supplied=true;
+                if(a.kind==equipment::Kind::basic&&a.condition>1)basic_supplied=true;
                 if(a.kind==equipment::Kind::protective)protective_supplied=true;
                 continue;
             }
             const auto slot=live_slot(w,a.holder);
             if(slot<live_capacity)equipped.set(slot);
+            if(a.kind==equipment::Kind::basic&&a.condition==1&&slot>=2&&slot<live_capacity){
+                const auto& soldier=w.descendants[slot-2];
+                if(soldier.health&&soldier.military_service.status==service::Status::active&&
+                   service::current_asset(soldier.military_service)==a.id&&
+                   polity::membership(w,sites,farms,homes,soldier).polity==term.organization)
+                    replacement=soldier.id;
+            }
         }
         if(basic_supplied&&protective_supplied)continue;
-        std::uint64_t demand=0;
-        for(unsigned n=0;n<w.descendant_count;++n){
+        // Existing soldiers need replacement even at the force ceiling.
+        const bool replace_only=replacement&&!basic_supplied;
+        if(!replace_only&&!vacancy)continue;
+        std::uint64_t demand=replace_only?replacement:0;
+        for(unsigned n=0;!demand&&n<w.descendant_count;++n){
             const auto& candidate=w.descendants[n];
             if(equipped.test(n+2)||!discovery::available(candidate)||
                !portable::ration_ready(candidate,w.tick))continue;
@@ -52,6 +63,7 @@ inline bool advance(World& w,const discovery::State& knowledge,
             }
         }
         if(!demand)continue;
+        if(replace_only)protective_supplied=true; // Only basic replacement satisfies this need.
         for(unsigned n=0;n<w.descendant_count;++n){
             auto& worker=w.descendants[n];
             if(worker.id==demand||worker.id==chair->id||!discovery::available(worker)||

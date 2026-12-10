@@ -25,7 +25,7 @@ inline bool train(World& w,Citizen& soldier,equipment::Book& stock,
     if(!labor::eligible(w,soldier,sanctuary)||
        !service::runtime_admitted(soldier.military_service)||is_ill(soldier))return false;
     const auto& book=soldier.military_service;
-    const auto* item=equipment::find(stock,book.admission.asset);
+    const auto* item=equipment::find(stock,service::current_asset(book));
     if(!item||item->holder!=soldier.id||item->organization!=book.organization||
        item->kind!=equipment::Kind::basic||!item->producer||!item->production_community||
        item->condition<=1||item->changed_tick>=w.tick)return false;
@@ -45,7 +45,7 @@ inline bool train(World& w,Citizen& soldier,equipment::Book& stock,
     }
     if(!authorized||!willing(w,soldier))return false;
     return labor::credit(w,soldier,true,sanctuary,[&]() noexcept {
-        return equipment::wear(stock,w,book.admission.asset,soldier,1);
+        return equipment::wear(stock,w,service::current_asset(book),soldier,1);
     });
 }
 // Bounded initial practice scheduler. Use the existing shared action
