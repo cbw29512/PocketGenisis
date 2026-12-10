@@ -57,6 +57,10 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
        !valid_military_service(applicant,w.tick)||!valid_career_time(applicant,w.tick)||
        !civilian_work_available(applicant,w.tick)||
        applicant.career_time.last_tick>=w.tick||
+       // A named primary job still claims civilian capacity on idle days.
+       // Only its real owner may close/transfer that role before enlistment.
+       // Supplemental paid tasks are recorded separately, not an extra job.
+       applicant.career_time.occupation||
        project_labor::blocked(w,applicant.id)||
        !civilian_release_ready(knowledge,sites,farms,shelters,applicant.id)||
        !portable::ration_ready(applicant,w.tick)||
