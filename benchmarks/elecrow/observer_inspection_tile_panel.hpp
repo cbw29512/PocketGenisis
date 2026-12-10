@@ -12,7 +12,7 @@ inline void draw_status_key(GenesisPanel& lcd,int x,int y,PixelStatus status,
 }
 
 inline void draw_tile_inspection_panel(GenesisPanel& lcd,
-        const integrated::State& s,std::size_t i) noexcept {
+        const integrated::State& s,const PixelLayout& layout,std::size_t i) noexcept {
     constexpr int panel_width=300,panel_height=250;
     const auto& t=s.terrain.cells[i];
     const auto& stocks=s.world.tiles[i];
@@ -94,15 +94,8 @@ inline void draw_tile_inspection_panel(GenesisPanel& lcd,
         lcd.setCursor(8,178);lcd.print("Condition: not applicable");
     }
 
-    unsigned residents=0;
-    for(const auto& founder:s.world.founders)
-        residents+=founder.x==i%width&&founder.y==i/width;
-    for(std::size_t n=0;n<s.world.descendant_count;++n) {
-        const auto& resident=s.world.descendants[n];
-        residents+=resident.x==i%width&&resident.y==i/width;
-    }
-    lcd.setCursor(8,194);lcd.printf("Pixels: %u  visible: %u",residents,
-        std::min(residents,PixelLayout::pixels_per_tile));
+    const auto residents=tile_residents(s.world,layout,i);
+    lcd.setCursor(8,194);lcd.printf("Pixels: %u  visible: %u",residents.actual,residents.visible);
 
     // The temporary tile panel contains the key; the full world stays visible.
     draw_status_key(lcd,8,210,PixelStatus::healthy,"Healthy");
