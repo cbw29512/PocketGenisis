@@ -1,5 +1,6 @@
 #pragma once
 #include "../core/military_guard.hpp"
+#include "../core/military_war_transaction.hpp"
 #include "../core/integrated_world.hpp"
 #include <memory>
 #include <stdexcept>
@@ -46,6 +47,38 @@ inline void verify(const integrated::State& original,std::uint64_t id){
           named->members[0].organization==b.organization&&named->members[0].term==b.terms&&
           named->members[0].strength==supplied.strength&&named->members[0].health==c.health,
           "named strategic participant is the exact actual readiness contribution");
+    namespace war=military::war;
+    static_assert(war::casualty_faces(10,true,50)==10&&
+                  war::casualty_faces(10,false,50)==20&&
+                  war::casualty_faces(1,true,0)==1&&
+                  war::raw_damage(10)==900&&war::raw_damage(0)==1000);
+    // Controlled proposal fixture only; the live transaction independently
+    // requires a real accepted government assessment and complete receipt.
+    military::escalation::Assessment proposed{};
+    proposed.accepted=true;proposed.tick=w.tick;
+    proposed.incident=local_conflict::event_namespace|1;
+    proposed.aggressor=b.organization;proposed.defender=1;
+    proposed.severity=10;proposed.proposed.outcome=military::contest::Outcome::contested;
+    proposed.proposed.winner=1;
+    const auto event=war::event_id(proposed.incident);
+    check(event>proposed.incident&&!war::event_id(event)&&!war::event_id(1),
+          "strategic war event identity is distinct and cannot be relabeled");
+    const auto seed=w.seed;
+    bool injured=false,unharmed=false;
+    for(std::uint64_t n=1;n<=1000&&!(injured&&unharmed);++n){
+        w.seed=n;war::Row row{},again{};
+        check(war::plan_member(w,named->members[0],proposed,event,row)&&
+              war::plan_member(w,named->members[0],proposed,event,again)&&
+              row.roll==again.roll&&row.severity==again.severity&&
+              row.hit.health_after==again.hit.health_after&&c.health==named->members[0].health,
+              "individual war planning replays without changing health");
+        check(row.roll>=1&&row.roll<=100&&
+              event_magnitude::valid(row.severity,row.roll<=row.winning_faces),
+              "D100 casualty followed only on admission by local D10");
+        injured|=row.hit.damage!=0;unharmed|=row.hit.damage==0;
+    }
+    w.seed=seed;
+    check(injured&&unharmed,"actual roster member can suffer or avoid casualties");
     const auto freshness=c.carried.food_until;c.carried.food_until=w.tick;
     const auto shortfall=readiness();c.carried.food_until=freshness;
     check(shortfall.valid&&shortfall.active==1&&!shortfall.ready&&!shortfall.strength&&!shortfall.requested_ready&&!named->size,

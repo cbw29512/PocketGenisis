@@ -31,7 +31,12 @@ inline constexpr std::uint64_t tile_groups=2*std::uint64_t(width)*height;
 // Early wilderness: low half. Late work: 10 prefix. Final conflict: 11.
 // These ordered namespaces also preserve same-tick wound admission order.
 inline constexpr std::uint64_t event_namespace=UINT64_C(3)<<62;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Reserve upper half of this payload for later strategic war identities.
+inline constexpr std::uint64_t event_payload_max=(UINT64_C(1)<<61)-1;
+#else
 inline constexpr std::uint64_t event_payload_max=(UINT64_C(1)<<62)-1;
+#endif
 #else
 inline constexpr std::uint64_t event_namespace=0,event_payload_max=UINT64_MAX;
 #endif

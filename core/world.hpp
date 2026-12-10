@@ -238,13 +238,14 @@ inline constexpr unsigned death_cause_count=6;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 // Source-specific event identity is separate from the broad death cause.
 // Nuclear warfare is a reserved history type, not an enabled mechanic.
-enum class DeathEventKind : std::uint8_t { none,hazard,asteroid,nuclear_warfare };
+enum class DeathEventKind : std::uint8_t { none,hazard,asteroid,nuclear_warfare,strategic_warfare };
 inline constexpr const char* death_event_name(DeathEventKind kind) noexcept {
     switch(kind){
     case DeathEventKind::none:return "none";
     case DeathEventKind::hazard:return "hazard";
     case DeathEventKind::asteroid:return "asteroid";
     case DeathEventKind::nuclear_warfare:return "nuclear_warfare";
+    case DeathEventKind::strategic_warfare:return "strategic_warfare";
     }
     return "invalid";
 }
@@ -254,7 +255,8 @@ inline constexpr bool valid_death_event(DeathCause cause,DeathEventKind kind,
     case DeathEventKind::none:return !event;
     case DeathEventKind::hazard:return event&&unsigned(cause)>=7&&unsigned(cause)<=11;
     case DeathEventKind::asteroid:return event&&cause==DeathCause::disaster;
-    case DeathEventKind::nuclear_warfare:return event&&cause==DeathCause::warfare;
+    case DeathEventKind::nuclear_warfare:
+    case DeathEventKind::strategic_warfare:return event&&cause==DeathCause::warfare;
     }
     return false;
 }

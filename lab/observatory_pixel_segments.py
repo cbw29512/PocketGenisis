@@ -76,7 +76,8 @@ def fatal_event(row, kind, cause):
     if (kind != "death" or not event_id or not event_kind
             or not uint(event_id, "death event ID", MAX_ID)):
         raise ValueError("Invalid death event attribution")
-    allowed = {"hazard": range(7, 12), "asteroid": (11,), "nuclear_warfare": (10,)}
+    allowed = {"hazard": range(7, 12), "asteroid": (11,), "nuclear_warfare": (10,),
+               "strategic_warfare": (10,)}
     if event_kind not in allowed or cause not in allowed[event_kind]:
         raise ValueError("Death event and cause disagree")
     # Keep the unsigned ID as text for lossless JavaScript clients.
