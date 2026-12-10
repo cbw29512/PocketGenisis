@@ -52,14 +52,14 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // A failed handoff must not strand the yielding person after a paid
     // move. Check all disjoint physical outcomes before evidence reservation.
-    if(!peaceful_precommit_ready(w,phase.receipts.data(),phase.size,sanctuary))
+    if(!peaceful_precommit_ready(w,phase.receipts.data(),phase.size,rules,sanctuary))
         return false;
 #endif
     if(phase.size&&!reserve(phase.receipts.data(),phase.size))return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // The evidence sink may reject or invalidate its observed snapshot.
     // Refuse any changed receipt before applying the first physical action.
-    if(!peaceful_precommit_ready(w,phase.receipts.data(),phase.size,sanctuary))
+    if(!peaceful_precommit_ready(w,phase.receipts.data(),phase.size,rules,sanctuary))
         return false;
 #endif
     phase.last_tick=w.tick;
