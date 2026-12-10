@@ -130,6 +130,7 @@ int main() {
         volunteer.initial_age_years=18;
 #endif
         const genesis::polity::AuthorityTerm nomination{7,2,1,1};
+        const auto consent_streams_before=w.streams;
         using genesis::military::recruitment::Policy;
         const auto consent=genesis::military::recruitment::decide(
             w,volunteer,nomination,Policy{true,30});
@@ -159,10 +160,25 @@ int main() {
         check(!genesis::military::recruitment::decide(
               w,volunteer,nomination,Policy{true,101}).assessed,
               "out-of-range consent probability was accepted");
+        for(unsigned stream=0;stream<w.streams.size();++stream)
+            check(w.streams[stream].state==consent_streams_before[stream].state,
+                  "D100 consent consumed an existing world RNG stream");
         volunteer.combat_inclination=101;
         check(!genesis::military::recruitment::decide(
               w,volunteer,nomination,Policy{true,30}).assessed,
               "invalid inherited military inclination was admitted");
+        volunteer.combat_inclination=75;
+        volunteer.health=0;
+        check(!genesis::military::recruitment::decide(
+              w,volunteer,nomination,Policy{true,30}).assessed,
+              "dead candidate received voluntary recruitment chance");
+        volunteer.health=100;
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        volunteer.initial_age_years=17;
+        check(!genesis::military::recruitment::decide(
+              w,volunteer,nomination,Policy{true,30}).assessed,
+              "underage candidate received military consent roll");
+#endif
         check(volunteer.military_service.status==genesis::military::service::Status::never,
               "read-only consent created an unqualified soldier");
         const auto& knowledge=sim->state().knowledge;
