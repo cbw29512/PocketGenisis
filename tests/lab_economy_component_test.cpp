@@ -10,6 +10,7 @@
 #include "../core/military_supply_schedule.hpp"
 #include "../core/military_replacement.hpp"
 #include "lab_military_guard_cases.hpp"
+#include "lab_polity_hostility_cases.hpp"
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "lab_military_demobilization_cases.hpp"
@@ -140,6 +141,7 @@ static void check_council_jurisdiction(){
         state->residences,w.descendants[3],7,nullptr);
     check(term.organization==7&&term.chair==6&&term.since==second.since&&
           term.formed==second.formed,"actual office term bound to current chair");
+    lab::polity_hostility_cases::verify(*state);
     // Lose a staffed field before the normal council reconciliation.
     // The cached office still exists but must not authorize anything.
     const auto manager=farms.roles[1].manager;

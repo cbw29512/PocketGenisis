@@ -59,7 +59,9 @@ inline bool record(State& state,const Context& c,
     if(!first||!second||first==second)return false;
     auto& e=state[index];
     if(e.tick>=c.tick)return false;
-    const auto previous=e.first==first&&e.second==second?e.pulses:0;
+    // A long peaceful interval breaks the current escalation window.
+    const auto previous=e.first==first&&e.second==second&&
+        c.tick-e.tick<=ticks_per_year?e.pulses:0;
     if(previous==UINT64_MAX)return false;
     e={first,second,previous+1,c.tick,row.event,row.pair.actor,row.pair.other,c.organizations[a]};
     return true;
