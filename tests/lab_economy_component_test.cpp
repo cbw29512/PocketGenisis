@@ -320,11 +320,13 @@ static void check_council_jurisdiction(){
               !materials.tools.custodian[local_tile]&&
               !materials.tools.active_custodies&&hides::valid(materials,w.tick),
               "equipment custody release destroyed or duplicated physical stock");
-                check(!military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
+        check(!military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
                   state->residences,state->upkeep.roles,w.descendants[0],applicant,1,nullptr).authority.organization,
               "chair cannot enlist another polity's member");
         scope.reserve(w,applicant.id);
-        check(!prepare().authority.organization,"reserved action denies candidate");
+        check(!prepare().authority.organization&&
+              !decide_candidate({true,100}).candidate.pixel,
+              "a voluntary decision cannot bypass the reserved civilian labor slot");
     }
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);
