@@ -16,7 +16,8 @@ inline bool review(World& w,Citizen& soldier,const equipment::Book& stock,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     const auto& b=soldier.military_service;
     // Review only after completed service milestones, not elapsed time.
-    if(b.status!=service::Status::active||b.command_since||b.last_action!=w.tick||
+    if(live_citizen(w,soldier.id)!=&soldier||
+       b.status!=service::Status::active||b.command_since||b.last_action!=w.tick||
        b.duty<review_interval||b.duty%review_interval||
        b.training<review_interval||
        (b.grade!=service::Grade::veteran&&b.grade!=service::Grade::band_leader)||
@@ -33,8 +34,10 @@ inline bool review(World& w,Citizen& soldier,const equipment::Book& stock,
         authorized=term.organization==b.organization&&mandate::for_term(farms,term);
         break;
     }
-    if(!authorized||!vacancy(readiness::capture(w,knowledge,sites,farms,homes,
-            stock,b.organization,sanctuary)))return false;
+    if(!authorized)return false;
+    const auto roster=readiness::capture(w,knowledge,sites,farms,homes,
+        stock,b.organization,sanctuary,soldier.id);
+    if(!vacancy(roster)||!roster.requested_ready)return false;
     auto staged=soldier;auto& next=staged.military_service;
     if(next.grade==service::Grade::veteran&&
        !service::promote(next,w.tick,service::Grade::band_leader,
@@ -54,10 +57,23 @@ inline void reconcile(World& w,const equipment::Book& stock,
         const auto& a=stock.assets[i];if(!a.holder)continue;
         const auto slot=live_slot(w,a.holder);
         if(slot<2||slot>=live_capacity||slot-2>=w.descendant_count)continue;
-        auto& b=w.descendants[slot-2].military_service;
+        auto& person=w.descendants[slot-2];auto& b=person.military_service;
         if(!b.command_since)continue;
-        const auto roster=readiness::capture(w,knowledge,sites,farms,homes,stock,b.organization,sanctuary);
-        if(!roster.valid||roster.ready<band_minimum||roster.appointed!=1)b.command_since=0;
+        bool authorized=false;
+        for(unsigned j=0;j<construction::store_count;++j){
+            const auto& office=food_council::at(farms,j);
+            if(office.store!=b.organization||!office.chair)continue;
+            const auto* chair=live_citizen(w,office.chair);
+            if(!chair)continue;
+            const auto term=polity::authority_term(w,knowledge,sites,farms,homes,
+                *chair,office.store,sanctuary);
+            authorized=term.organization==b.organization&&mandate::for_term(farms,term);
+            break;
+        }
+        const auto roster=readiness::capture(w,knowledge,sites,farms,homes,stock,
+            b.organization,sanctuary,person.id);
+        if(!authorized||!roster.valid||!roster.requested_ready||
+           roster.ready<band_minimum||roster.appointed!=1)b.command_since=0;
     }
 }
 }

@@ -12,6 +12,7 @@ struct Snapshot {
     std::uint64_t training{},duty{},condition{},food{},water{};
     std::array<std::uint64_t,service::grade_count> grades{};
     std::uint64_t appointed{};
+    bool requested_ready{}; // Derived from this exact roster, never inferred from count.
     contest::Side side() const noexcept {
         return valid?contest::Side{organization,strength}:contest::Side{};
     }
@@ -19,7 +20,8 @@ struct Snapshot {
 inline Snapshot capture(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
         const housing::State& homes,const equipment::Book& stock,
-        std::uint64_t organization,const founder_policy::Sanctuary* sanctuary) noexcept {
+        std::uint64_t organization,const founder_policy::Sanctuary* sanctuary,
+        std::uint64_t requested_member=0) noexcept {
     if(!organization||!w.tick||w.descendant_count>descendant_capacity||
        (sanctuary&&!founder_policy::valid(*sanctuary))||
        !admission::valid_custody(w,stock))return {};
@@ -67,6 +69,7 @@ inline Snapshot capture(const World& w,const discovery::State& knowledge,
            !add(out.condition,asset.condition)||!add(out.food,c->carried.food)||
            !add(out.water,c->carried.water))return {};
         out.strength+=strength;++out.ready;++out.grades[unsigned(b.grade)];
+        if(requested_member&&c->id==requested_member)out.requested_ready=true;
     }
     out.valid=true;return out;
 }

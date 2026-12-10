@@ -76,8 +76,18 @@ inline bool valid_custody(const World& w,const equipment::Book& stock) noexcept 
            service::current_asset(holder->military_service)!=item.id||
            holder->military_service.organization!=item.organization)return false;
     }
+    // An appointment is exclusive to its physical organization. Reject
+    // duplicated persisted command authority even when both loads are valid.
+    std::array<std::uint64_t,construction::store_count> appointed{};
+    unsigned appointed_count=0;
     for(unsigned n=0;n<w.descendant_count;++n){
         const auto& c=w.descendants[n];const auto& b=c.military_service;
+        if(b.command_since){
+            if(b.status!=service::Status::active||b.grade!=service::Grade::band_leader||
+               appointed_count>=appointed.size())return false;
+            for(unsigned i=0;i<appointed_count;++i)if(appointed[i]==b.organization)return false;
+            appointed[appointed_count++]=b.organization;
+        }
         if(b.status==service::Status::never)continue;
         if(!service::runtime_admitted(b)||b.admission.asset>stock.received||b.replacement_asset>stock.received||
            b.admission.chair>=w.next_citizen_id)return false;

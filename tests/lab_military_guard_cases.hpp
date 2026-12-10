@@ -20,15 +20,15 @@ inline void verify(const integrated::State& original,std::uint64_t id){
     };
     const auto readiness=[&]() noexcept {
         return military::readiness::capture(w,copy->knowledge,copy->sites,
-            copy->farms,copy->residences,gear,c.military_service.organization,nullptr);
+            copy->farms,copy->residences,gear,c.military_service.organization,nullptr,c.id);
     };
     const auto supplied=readiness();
-    check(supplied.valid&&supplied.active==1&&supplied.ready==1&&supplied.strength&&
+    check(supplied.valid&&supplied.active==1&&supplied.ready==1&&supplied.strength&&supplied.requested_ready&&
           !military::command::vacancy(supplied)&&supplied.side().strength==supplied.strength,
           "actual supplied force, no appointment in one-person militia");
     const auto freshness=c.carried.food_until;c.carried.food_until=w.tick;
     const auto shortfall=readiness();c.carried.food_until=freshness;
-    check(shortfall.valid&&shortfall.active==1&&!shortfall.ready&&!shortfall.strength,
+    check(shortfall.valid&&shortfall.active==1&&!shortfall.ready&&!shortfall.strength&&!shortfall.requested_ready,
           "ration shortage removes readiness without removing the soldier");
     military::readiness::Snapshot roster{};
     roster.valid=true;roster.ready=military::command::band_minimum;
