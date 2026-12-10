@@ -115,6 +115,56 @@ int main() {
         check(contributor_rows.str().find(",1,3\n")!=std::string::npos,
               "community contributor total missing from per-technology research output");
         const auto& w=sim->state().world;
+        // D05: configured D100 consent is separate from authority, innate
+        // inclination, and the conserved equipment/service commit. This probe
+        // cannot enlist or consume a shared simulation RNG stream.
+        genesis::Citizen volunteer{};
+        volunteer.id=3;
+        volunteer.birth_tick=1;
+        volunteer.health=100;
+        volunteer.combat_inclination=75;
+#ifdef PG_INHERITED_STRENGTH_PROBE
+        volunteer.strength=80;
+#endif
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        volunteer.initial_age_years=18;
+#endif
+        const genesis::polity::AuthorityTerm nomination{7,2,1,1};
+        using genesis::military::recruitment::Policy;
+        const auto consent=genesis::military::recruitment::decide(
+            w,volunteer,nomination,Policy{true,30});
+#ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
+        check(consent.assessed&&consent.pixel==volunteer.id&&consent.organization==7&&
+              consent.term_since==1&&consent.tick==w.tick&&
+              consent.face>=1&&consent.face<=100&&
+              consent.acceptance_faces==30&&consent.inclination==75,
+              "configured voluntary D100 receipt missing or malformed");
+        check(consent.accepted==(consent.face<=30),
+              "individual consent does not match its recorded D100 threshold");
+        const auto repeated=genesis::military::recruitment::decide(
+            w,volunteer,nomination,Policy{true,30});
+        check(repeated.face==consent.face&&repeated.accepted==consent.accepted,
+              "same candidate and term can reroll a voluntary refusal");
+        check(!genesis::military::recruitment::decide(
+              w,volunteer,nomination,Policy{true,0}).accepted,
+              "zero approved consent faces admitted a candidate");
+        const auto all_faces=genesis::military::recruitment::decide(
+            w,volunteer,nomination,Policy{true,100});
+        check(all_faces.assessed&&all_faces.accepted,
+              "D100 boundary rejected a full-face fixture");
+#endif
+        check(!genesis::military::recruitment::decide(
+              w,volunteer,nomination,Policy{}).assessed,
+              "unconfigured recruitment policy granted consent");
+        check(!genesis::military::recruitment::decide(
+              w,volunteer,nomination,Policy{true,101}).assessed,
+              "out-of-range consent probability was accepted");
+        volunteer.combat_inclination=101;
+        check(!genesis::military::recruitment::decide(
+              w,volunteer,nomination,Policy{true,30}).assessed,
+              "invalid inherited military inclination was admitted");
+        check(volunteer.military_service.status==genesis::military::service::Status::never,
+              "read-only consent created an unqualified soldier");
         const auto& knowledge=sim->state().knowledge;
         check(row.accepted_seed==w.seed,"accepted seed drifted");
         check(row.births==w.next_citizen_id-3,"births are not identities issued");
