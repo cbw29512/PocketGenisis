@@ -3,6 +3,7 @@
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
+#include "../core/military_training_equipment.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
@@ -277,6 +278,45 @@ static void check_council_jurisdiction(){
         check(consent_repeat.consent.face==voluntary.consent.face&&
               consent_repeat.candidate.pixel==voluntary.candidate.pixel,
               "repeated live staged candidate was permitted to reroll");
+        // Reuse an already physically crafted local stone implement, not an
+        // invented military weapon. A named custody lock excludes garment
+        // assembly from borrowing the same finite implement.
+        const auto local_tile=unsigned(applicant.y)*width+applicant.x;
+        auto& materials=state->wild.raw_hides;
+        auto& local_stone=w.tiles[local_tile].stone;
+        local_stone=2;
+        const auto assign=[&](military::recruitment::Policy policy) noexcept {
+            return military::training_equipment::assign_for_volunteer(
+                w,materials,state->knowledge,sites,farms,state->residences,
+                state->upkeep.roles,chair,applicant,7,nullptr,policy);
+        };
+        check(!assign({true,100})&&!materials.tools.custodian[local_tile],
+              "military equipment was issued without manufactured stock");
+        check(material_tools::craft(materials.tools,local_tile,local_stone)&&
+              local_stone==1&&materials.tools.crafted==1&&hides::valid(materials,w.tick),
+              "existing stone-tool production failed finite material accounting");
+        check(!assign({})&&!assign({true,0})&&!assign({true,101}),
+              "invalid/unconfigured/refused consent claimed physical equipment");
+        check(assign({true,100})&&materials.tools.custodian[local_tile]==applicant.id&&
+              !assign({true,100})&&!material_tools::use(materials.tools,local_tile)&&
+              !material_tools::can_repair(materials.tools,local_tile,local_stone)&&
+              hides::valid(materials,w.tick),
+              "duplicate/civilian use of a named local training implement");
+        storage::Writer equipment_bytes;
+        storage::lab_ecology::fields(equipment_bytes,*state);
+        auto equipment_snapshot=std::make_unique<storage::lab_ecology::Snapshot>();
+        storage::Reader equipment_reader{equipment_bytes.bytes,0,equipment_bytes.bytes.size()};
+        storage::lab_ecology::fields(equipment_reader,*equipment_snapshot);
+        check(equipment_reader.pos==equipment_bytes.bytes.size()&&
+              equipment_snapshot->wild.raw_hides.tools.custodian[local_tile]==applicant.id&&
+              equipment_snapshot->wild.raw_hides.tools.remaining[local_tile]==
+                  materials.tools.remaining[local_tile]&&
+              hides::valid(equipment_snapshot->wild.raw_hides,w.tick),
+              "named equipment custody did not survive the real ecology codec");
+        check(material_tools::release(materials.tools,local_tile,applicant.id)&&
+              material_tools::available(materials.tools,local_tile,local_stone)&&
+              !materials.tools.custodian[local_tile]&&hides::valid(materials,w.tick),
+              "equipment custody release destroyed or duplicated physical stock");
                 check(!military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
                   state->residences,state->upkeep.roles,w.descendants[0],applicant,1,nullptr).authority.organization,
               "chair cannot enlist another polity's member");
