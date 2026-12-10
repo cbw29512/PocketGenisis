@@ -59,10 +59,32 @@ def profile_death_causes(info):
     return {**DEATH_CAUSES, **active_hazard_causes(info)}
 
 
+def fatal_event(row, kind, cause):
+    """Validate optional versioned source attribution; never infer a cause."""
+    has_id = "death_event_id" in row
+    has_kind = "death_event_kind" in row
+    if has_id != has_kind:
+        raise ValueError("Incomplete death event schema")
+    if not has_id:
+        return None, None
+    event_id, event_kind = row["death_event_id"], row["death_event_kind"]
+    if not event_id and not event_kind:
+        return None, None
+    if (kind != "death" or not event_id or not event_kind
+            or not uint(event_id, "death event ID", MAX_ID)):
+        raise ValueError("Invalid death event attribution")
+    allowed = {"hazard": range(7, 12), "asteroid": (11,), "nuclear_warfare": (10,)}
+    if event_kind not in allowed or cause not in allowed[event_kind]:
+        raise ValueError("Death event and cause disagree")
+    # Keep the unsigned ID as text for lossless JavaScript clients.
+    return str(int(event_id)), event_kind
+
+
 def life_rows(segments, prefix, target, genesis, causes):
     identity = None
     death = None
     death_cause = None
+    death_event_id, death_event_kind = None, None
     latest = None
     count = 0
     born_kind = None
@@ -80,6 +102,7 @@ def life_rows(segments, prefix, target, genesis, causes):
                     or (kind == "death" and cause not in causes)
                     or (kind != "death" and cause != 0)):
                 raise ValueError("Invalid Pixel lifetime record")
+            event_id, event_kind = fatal_event(row, kind, cause)
             current = {key: row[key] for key in IDENTITY + (ORIGIN if genesis else ())}
             if identity is None:
                 identity = current
@@ -124,6 +147,7 @@ def life_rows(segments, prefix, target, genesis, causes):
                     raise ValueError("Founder death")
                 death = at
                 death_cause = cause
+                death_event_id, death_event_kind = event_id, event_kind
             latest = at
             count += 1
     if identity is None:
@@ -132,6 +156,7 @@ def life_rows(segments, prefix, target, genesis, causes):
         raise ValueError("Missing living Pixel final observation")
     return dict(identity=identity, origin_event=born_kind, death_tick=death,
                 death_cause_code=death_cause, death_cause=causes.get(death_cause),
+                death_event_id=death_event_id, death_event_kind=death_event_kind,
                 last_observed_tick=latest, observation_rows=count)
 
 

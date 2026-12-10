@@ -6,7 +6,7 @@ import zlib
 import struct
 from pathlib import Path
 
-from observatory_pixel_segments import query
+from observatory_pixel_segments import query, fatal_event
 from audit_personality_prefix import meta
 from observatory_live_checkpoint import BASE, HISTORY, MAGIC, live_pixel, committed_checkpoint, fnv1a
 from observatory_live_world import live_world, FIELDS
@@ -73,6 +73,29 @@ class SegmentedPixelTest(unittest.TestCase):
         self.assertIn("Next evidence offset: 2", page)
         self.assertIn("&lt;script&gt;", page)
         self.assertNotIn("<script>", page)
+
+    def test_fatal_event_identity_survives_segment_query(self):
+        self.hazard_profile("spectrum_impact_version", "8")
+        header = ("tick", "event", "pixel_id", "birth_tick", "death_cause",
+                  "health", "name_v1", "parent1", "parent2",
+                  "death_event_id", "death_event_kind")
+        event = str((1 << 64) - 1)
+        self.write(self.second / "seed-1.pixels.csv", header,
+                   [(100, "sample", 3, 5, 0, 80, "Pixel #3", 1, 2, "", ""),
+                    (170, "death", 3, 5, 11, 0, "Pixel #3", 1, 2, event, "asteroid")])
+        result = query(self.root, 200, 3)
+        self.assertEqual((result["death_event_id"], result["death_event_kind"]),
+                         (event, "asteroid"))
+        from observatory_live_history_html import render_history
+        self.assertIn("asteroid", render_history(result))
+        self.assertEqual(fatal_event({}, "death", 11), (None, None))
+        for row, kind, cause in (
+                ({"death_event_id": "7"}, "death", 11),
+                ({"death_event_id": "7", "death_event_kind": "asteroid"}, "sample", 0),
+                ({"death_event_id": "7", "death_event_kind": "nuclear_warfare"}, "death", 11),
+                ({"death_event_id": "0", "death_event_kind": "hazard"}, "death", 9)):
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                fatal_event(row, kind, cause)
 
     def test_life_and_paging(self):
         result = query(self.root, 200, 3, limit=2)

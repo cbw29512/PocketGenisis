@@ -29,6 +29,9 @@ def render_history(result, *, navigation=None):
                 "coverage", "matched_rows"):
         value = result[key]
         parts.append(f'<dt>{text(key)}</dt><dd>{text("Unavailable / not recorded" if value is None else value)}</dd>')
+    for key in ("death_event_id", "death_event_kind"):
+        value = result.get(key)
+        parts.append(f'<dt>{text(key)}</dt><dd>{text("Unavailable / not recorded" if value is None else value)}</dd>')
     parts += ['</dl>']
     if navigation is not None:
         # Every link keeps the same publication horizon. A checkpoint
