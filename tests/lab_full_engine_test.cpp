@@ -153,6 +153,23 @@ int main() {
             w,volunteer,nomination,Policy{true,100});
         check(all_faces.assessed&&all_faces.accepted,
               "D100 boundary rejected a full-face fixture");
+        auto strong=all_faces;
+        strong.pixel=10;strong.effective_strength=80;strong.inclination=30;
+        auto weaker=strong;
+        weaker.pixel=11;weaker.effective_strength=70;weaker.inclination=100;
+        check(genesis::military::recruitment::preferred(strong,weaker)&&
+              !genesis::military::recruitment::preferred(weaker,strong),
+              "recruitment strength precedence did not select qualified strength");
+        weaker.effective_strength=80;weaker.inclination=20;
+        check(genesis::military::recruitment::preferred(strong,weaker),
+              "recruitment inclination did not resolve equal strength");
+        weaker.inclination=30;
+        check(genesis::military::recruitment::preferred(strong,weaker)&&
+              !genesis::military::recruitment::preferred(strong,strong),
+              "recruitment identity tie or duplicate became ambiguous");
+        weaker.organization=8;
+        check(!genesis::military::recruitment::preferred(strong,weaker),
+              "recruitment compared candidates from different councils");
 #endif
         check(!genesis::military::recruitment::decide(
               w,volunteer,nomination,Policy{}).assessed,
