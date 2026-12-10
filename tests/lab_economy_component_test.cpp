@@ -248,11 +248,42 @@ static void check_council_jurisdiction(){
               applicant.military_service.status==military::service::Status::never&&
               !military::service::runtime_admitted(proposal.service_book),
               "real qualified candidate is staged but not admitted");
+        // The same authoritative, physically eligible candidate must still
+        // accept a separate D100 decision. These controlled boundary
+        // policies are fixtures, not approved live recruitment coefficients.
+        const auto decide_candidate=[&](military::recruitment::Policy policy) noexcept {
+            return military::labor::prepare_voluntary_enlistment(
+                w,state->knowledge,sites,farms,state->residences,
+                state->upkeep.roles,chair,applicant,7,nullptr,policy);
+        };
+        check(!decide_candidate({}).candidate.pixel&&
+              !decide_candidate({true,0}).candidate.pixel&&
+              !decide_candidate({true,101}).candidate.pixel,
+              "unconfigured, refused or malformed D100 policy staged a soldier");
+        const auto voluntary=decide_candidate({true,100});
+        check(voluntary.candidate.pixel==applicant.id&&
+              voluntary.candidate.authority.chair==chair.id&&
+              voluntary.candidate.mandate_since==w.tick&&
+              voluntary.consent.assessed&&voluntary.consent.accepted&&
+              military::recruitment::valid(voluntary.consent)&&
+              voluntary.consent.organization==voluntary.candidate.authority.organization&&
+              voluntary.consent.term_since==voluntary.candidate.authority.since&&
+              voluntary.consent.chair==voluntary.candidate.authority.chair&&
+              voluntary.consent.term_formed==voluntary.candidate.authority.formed&&
+              applicant.military_service.status==military::service::Status::never&&
+              !military::service::runtime_admitted(voluntary.candidate.service_book),
+              "actual authorized adult failed read-only voluntary D100 staging");
+        const auto consent_repeat=decide_candidate({true,100});
+        check(consent_repeat.consent.face==voluntary.consent.face&&
+              consent_repeat.candidate.pixel==voluntary.candidate.pixel,
+              "repeated live staged candidate was permitted to reroll");
         check(!military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
                   state->residences,state->upkeep.roles,w.descendants[0],applicant,1,nullptr).authority.organization,
               "chair cannot enlist another polity's member");
         scope.reserve(w,applicant.id);
-        check(!prepare().authority.organization,"reserved action denies candidate");
+        check(!prepare().authority.organization&&
+              !decide_candidate({true,100}).candidate.pixel,
+              "a voluntary decision cannot bypass the reserved civilian labor slot");
     }
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);
