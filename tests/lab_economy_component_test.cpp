@@ -1,8 +1,10 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_economy_component.hpp"
+#include "../storage/lab_citizen_fields.hpp" // Explicit owner of lab_biology::citizen_fields.
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
+#include "../core/military_production_schedule.hpp"
 #include "../core/military_training_equipment.hpp"
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
@@ -363,10 +365,226 @@ static void check_council_jurisdiction(){
         check(!military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
                   state->residences,state->upkeep.roles,w.descendants[0],applicant,1,nullptr).authority.organization,
               "chair cannot enlist another polity's member");
+        // Controlled standing-duty fixture: current role, not a past repair.
+        auto& shelter=state->upkeep.roles[construction::hut];
+        const auto saved_shelter=shelter;
+        shelter.manager=applicant.id;
+        shelter.since=shelter.last_near=w.tick;
+        ++shelter.assignments;
+        check(infrastructure::has_responsibility(state->upkeep.roles,applicant.id)&&
+              !military::labor::civilian_release_ready(state->knowledge,sites,farms,
+                  state->upkeep.roles,applicant.id)&&!prepare().authority.organization&&
+              applicant.military_service.status==military::service::Status::never&&
+              shelter.manager==applicant.id,
+              "standing shelter duty cannot be vacated by recruitment preflight");
+        shelter=saved_shelter;
+        check(prepare().authority.organization==7,"release guard reads current responsibility");
+        // Controlled previously paid independent occupation. The shared book
+        // owns the employment identity; an idle action is not release evidence.
+        const auto saved_jobs=applicant.career_time;
+        check(career::work_time::credit(applicant.career_time,
+                  unsigned(career::registry::Role::material_processor),w.tick-1)&&
+              valid_career_time(applicant,w.tick)&&applicant.career_time.occupation&&
+              !prepare().authority.organization,
+              "independent primary occupation cannot be silently withdrawn");
+        applicant.career_time=saved_jobs;
+        check(prepare().authority.organization==7,"unoccupied candidate remains eligible");
         scope.reserve(w,applicant.id);
         check(!prepare().authority.organization&&
               !decide_candidate({true,100}).candidate.pixel,
               "a voluntary decision cannot bypass the reserved civilian labor slot");
+    }
+    // Controlled existing abstract material stocks; never grant equipment
+    // merely from knowledge. Exercise the actual paid producer transaction.
+    ++w.tick;applicant.action=Action::idle;
+    auto& stock=state->wild.raw_hides;
+    auto& gear=state->military_equipment;
+    const auto tile=unsigned(applicant.y)*width+applicant.x;
+    stock.produced=stock.converted=stock.water_used=stock.stone_used=stock.work_used=2;
+    stock.prepared_count=1;stock.prepared[0]={static_cast<std::uint16_t>(tile),2};
+    stock.bindings.count=1;stock.bindings.produced=2;
+    stock.bindings.lots[0]={static_cast<std::uint16_t>(tile),2};
+    w.tiles[tile].stone=2;
+    check(material_tools::craft(stock.tools,tile,w.tiles[tile].stone)&&
+          hides::valid(stock,w.tick),"valid existing material and implement fixture");
+    auto* maker=discovery::insert_holder(state->knowledge,applicant.id);
+    check(maker!=nullptr,"actual worker holder");
+    military::production::Receipt receipt{};
+    {
+        project_labor::Scope projects;
+        work_accident::Capture capture;
+        check(!military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  stock,gear,chair,applicant,7,nullptr,receipt)&&!gear.count&&!receipt.asset,
+              "missing technology cannot manufacture");
+        for(const auto tech:{discovery::stone_tools,discovery::cordage,discovery::hide_processing,
+                             discovery::sewing,discovery::protective_armor}){
+            maker->known=maker->known|discovery::tech_bit(tech);
+            auto* level=discovery::reserve_annual(state->knowledge,0,tech);
+            check(level!=nullptr,"retain required production capability");
+            level->level=level->historical_max=1;
+        }
+        // A separate qualified adult fulfills actual candidate demand.
+        // Copy the controlled state so the original authority regression
+        // keeps its original population and inventory.
+        {
+            auto scheduled=std::make_unique<integrated::State>(*state);
+            auto& sw=scheduled->world;
+            auto& producer=sw.descendants[sw.descendant_count++];
+            producer=Citizen{};producer.id=sw.next_citizen_id++;producer.birth_tick=1;
+            producer.health=100;producer.x=applicant.x;producer.y=applicant.y;
+            producer.personality.fill(50);producer.birth_personality=producer.personality;
+            auto* holder=discovery::insert_holder(scheduled->knowledge,producer.id);
+            check(holder!=nullptr,"scheduled producer holder");
+            holder->community=0;holder->known=maker->known;
+            check(housing::admit(sw,scheduled->sites,scheduled->shelter_conditions,
+                      scheduled->residences,construction::hut,producer),
+                  "separate actual resident producer");
+            auto& sg=scheduled->military_equipment;
+            auto& ss=scheduled->wild.raw_hides;
+            military::production::Receipt scheduled_receipt{};
+            project_labor::Scope scheduled_projects;
+            work_accident::Capture scheduled_exposure;
+            check(military::production::advance(sw,scheduled->knowledge,scheduled->sites,
+                      scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
+                      nullptr,scheduled_receipt)&&scheduled_receipt.actor==producer.id&&
+                  sg.count==1&&sg.manufactured==1&&ss.equipment_made==1&&
+                  scheduled_exposure.pending().work.size()==1,
+                  "actual demand schedules one separate paid producer");
+            ++sw.tick;producer.action=Action::idle;
+            check(!military::production::advance(sw,scheduled->knowledge,scheduled->sites,
+                      scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
+                      nullptr,scheduled_receipt)&&sg.count==1&&ss.equipment_made==1,
+                  "existing unissued item suppresses surplus procurement");
+        }
+        const auto role=career::work_time::index(unsigned(career::registry::Role::material_processor));
+        const auto prior_paid=applicant.career_time.ticks[role];
+        check(military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  stock,gear,chair,applicant,7,nullptr,receipt)&&receipt.asset==1&&
+              receipt.actor==applicant.id&&gear.assets[0].producer==applicant.id&&
+              gear.assets[0].kind==military::equipment::Kind::protective&&
+              stock.prepared[0].units==1&&stock.bindings.lots[0].units==1&&
+              stock.tools.used==1&&stock.equipment_made==1&&gear.manufactured==1&&
+              applicant.career_time.ticks[role]==prior_paid+1&&hides::valid(stock,w.tick)&&
+              military::equipment::valid(w,gear),"real conserved paid protective output");
+        check(!military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  stock,gear,chair,applicant,7,nullptr,receipt)&&gear.count==1&&
+              stock.equipment_made==1,"duplicate paid production refused");
+    }
+    // Same stock and work owner; different catalog capability and output.
+    ++w.tick;applicant.action=Action::idle;
+    {
+        project_labor::Scope projects;
+        work_accident::Capture capture;
+        const auto basic=military::equipment::Kind::basic;
+        auto* tech=discovery::reserve_annual(state->knowledge,0,discovery::military_equipment);
+        check(tech!=nullptr,"basic equipment retained level");
+        tech->level=tech->historical_max=1;
+        maker->known=maker->known|discovery::tech_bit(discovery::military_equipment);
+        check(!military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  stock,gear,chair,applicant,7,nullptr,receipt,basic)&&gear.count==1&&
+              stock.equipment_made==1,"missing intermediate capability refuses basic output");
+        auto* haft=discovery::reserve_annual(state->knowledge,0,discovery::hafting);
+        check(haft!=nullptr,"retained intermediate capability");
+        haft->level=haft->historical_max=1;
+        maker->known=maker->known|discovery::tech_bit(discovery::hafting);
+        check(military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  stock,gear,chair,applicant,7,nullptr,receipt,basic)&&receipt.asset==2&&
+              receipt.kind==basic&&gear.count==2&&gear.assets[1].kind==basic&&
+              stock.equipment_made==2&&gear.manufactured==2&&
+              !stock.prepared_count&&!stock.bindings.count&&stock.tools.used==2&&
+              hides::valid(stock,w.tick)&&military::equipment::valid(w,gear),
+              "distinct conserved basic service load produced with retained prerequisites");
+        storage::Writer mixed_bytes;
+        c::fields(mixed_bytes,*state);
+        auto mixed=std::make_unique<c::Snapshot>();
+        storage::Reader mixed_reader{mixed_bytes.bytes,0,mixed_bytes.bytes.size()};
+        c::fields(mixed_reader,*mixed);
+        check(mixed_reader.pos==mixed_bytes.bytes.size()&&
+              mixed->military_equipment.count==2&&
+              mixed->military_equipment.assets[0].kind==military::equipment::Kind::protective&&
+              mixed->military_equipment.assets[1].kind==basic&&mixed->military_equipment.manufactured==2,
+              "mixed output kind survives actual economy codec");
+    }
+    // A separate, controlled recruit obtains real portable rations and
+    // the previously manufactured basic asset. Do not modify the original
+    // polity regression fixture or grant resources to the normal engine.
+    {
+        auto joined=std::make_unique<integrated::State>(*state);
+        auto& jw=joined->world;
+        auto& recruit=jw.descendants[jw.descendant_count++];
+        recruit=Citizen{};recruit.id=jw.next_citizen_id++;recruit.birth_tick=1;
+        recruit.health=100;recruit.strength=100;recruit.combat_inclination=100;
+        recruit.x=applicant.x;recruit.y=applicant.y;
+        recruit.personality.fill(50);recruit.birth_personality=recruit.personality;
+        auto& jgear=joined->military_equipment;
+        const auto* leader=live_citizen(jw,chair.id);
+        check(leader&&housing::admit(jw,joined->sites,joined->shelter_conditions,
+              joined->residences,construction::hut,recruit),"actual local adult recruit");
+        auto& source=jw.tiles[unsigned(recruit.y)*width+recruit.x];
+        source.food=40;source.water=40;recruit.hunger=6;
+        ++jw.tick;recruit.action=Action::idle;
+        {
+            pollution_exposure::Scope exposure{jw,joined->animals.organic.pollution,nullptr};
+            check(portable::gather(jw,recruit)&&recruit.carried.water==1,
+                  "recruit receives actual potable portion");
+        }
+        ++jw.tick;recruit.action=Action::idle;
+        {
+            pollution_exposure::Scope exposure{jw,joined->animals.organic.pollution,nullptr};
+            check(portable::gather(jw,recruit)&&recruit.carried.food==1,
+                  "recruit receives actual edible portion");
+        }
+        ++jw.tick;recruit.action=Action::idle;
+        namespace enlistment=military::admission;
+        const enlistment::Policy policy{1,1,99}; // controlled fixture, not a balance default
+        const auto permit=food_council::at(joined->farms,1).mandate_since;
+        // Choose an accepting deterministic fixture seed. No retry inside
+        // the engine; repeat evaluations of one mandate must agree.
+        for(std::uint64_t seed=1;seed<1000;++seed){
+            jw.seed=seed;
+            const auto d=enlistment::decide(jw,recruit,7,permit,policy);
+            if(d.roll&&d.roll<=d.faces)break;
+        }
+        project_labor::Scope actions;
+        enlistment::Decision decision{};
+        const auto invoke=[&](std::uint64_t id,const enlistment::Policy& p) noexcept {
+            return enlistment::enlist(jw,joined->knowledge,joined->sites,joined->farms,
+                joined->residences,joined->upkeep.roles,jgear,*leader,recruit,7,id,nullptr,p,decision);
+        };
+        check(!invoke(1,policy)&&!invoke(2,{0,0,100})&&
+              recruit.military_service.status==military::service::Status::never&&!jgear.assets[1].holder,
+              "wrong equipment or unapproved decision policy cannot partially enlist");
+        recruit.combat_inclination=0;
+        check(!invoke(2,policy)&&!jgear.assets[1].holder,"unwilling recruit refused");
+        recruit.combat_inclination=100;
+        const auto expected=enlistment::decide(jw,recruit,7,permit,policy);
+        ++jw.tick;
+        check(enlistment::decide(jw,recruit,7,permit,policy).roll==expected.roll,
+              "no fresh consent reroll within mandate");
+        check(invoke(2,policy)&&decision.roll==expected.roll&&
+              recruit.military_service.status==military::service::Status::active&&
+              recruit.military_service.grade==military::service::Grade::recruit&&
+              recruit.military_service.admission.asset==2&&jgear.assets[1].holder==recruit.id&&
+              recruit.carried.food==1&&recruit.carried.water==1&&
+              !founder_policy::may_work(recruit,jw.tick)&&
+              enlistment::valid_custody(jw,jgear)&&valid_military_service(recruit,jw.tick),
+              "atomic consent, real issue and civilian release with no duplicate ration debit");
+        check(!invoke(2,policy)&&recruit.military_service.terms==1,
+              "duplicate admission refused");
+        jgear.assets[1].holder=0;jgear.assets[1].tile=unsigned(recruit.y)*width+recruit.x;
+        check(!enlistment::valid_custody(jw,jgear),"forged missing active custody rejected");
+        jgear.assets[1].holder=recruit.id;jgear.assets[1].tile=military::equipment::carried_tile;
+        storage::Writer person_bytes;
+        storage::lab_biology::citizen_fields(person_bytes,recruit);
+        Citizen restored{};
+        storage::Reader person_reader{person_bytes.bytes,0,person_bytes.bytes.size()};
+        storage::lab_biology::citizen_fields(person_reader,restored);
+        check(person_bytes.bytes.size()==storage::lab_biology::citizen_bytes&&
+              person_reader.pos==person_bytes.bytes.size()&&
+              restored.military_service.admission.asset==2&&
+              restored.military_service.admission.roll==expected.roll&&
+              military::service::runtime_admitted(restored.military_service),
+              "admission proof survives actual citizen/archive codec");
     }
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);
@@ -1561,6 +1779,46 @@ static void check_independent_enclosures(){
     sites.sites[second].stage=construction::Stage::building;
     check(!livestock::valid_sites(*w,sites,*animals),"uncompleted pen cannot retain history");
 }
+static void check_equipment_custody(){
+    auto w=std::make_unique<World>();
+    auto b=std::make_unique<military::equipment::Book>();
+    namespace e=military::equipment;
+    w->tick=20*ticks_per_year;w->next_citizen_id=4;w->descendant_count=1;
+    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;c.birth_tick=0;
+    unsigned delivered=1; // Controlled external finished-asset fixture.
+    auto consume=[&]() noexcept {if(!delivered)return false;--delivered;return true;};
+    const auto tile=width+1;
+    check(e::receive(*b,*w,1,7,tile,e::Kind::basic,100,consume)&&!delivered&&
+          !e::receive(*b,*w,1,7,tile,e::Kind::basic,100,consume)&&b->count==1,
+          "one delivered asset; replay cannot create a second");
+    ++w->tick;
+    check(!e::transport(*b,*w,1,8,c,tile+1)&&
+          !e::transport(*b,*w,1,7,c,tile+2)&&
+          e::transport(*b,*w,1,7,c,tile+1)&&
+          !e::transport(*b,*w,1,7,c,tile+1)&&b->transported==1&&
+          b->assets[0].tile==tile+1&&b->assets[0].carrier==c.id&&
+          b->assets[0].transport_from==tile&&b->assets[0].transport_to==tile+1,
+          "real item moved exactly once; wrong polity and nonlocal move refused");
+    c.x=2;
+    ++w->tick;
+    check(!e::issue(*b,*w,1,8,c)&&e::issue(*b,*w,1,7,c)&&
+          !e::issue(*b,*w,1,7,c)&&e::valid(*w,*b),"exclusive local custody");
+    auto state=std::make_unique<integrated::State>();state->military_equipment=*b;
+    storage::Writer bytes;c::fields(bytes,*state);
+    auto restored=std::make_unique<c::Snapshot>();
+    storage::Reader reader{bytes.bytes,0,bytes.bytes.size()};c::fields(reader,*restored);
+    check(reader.pos==reader.limit&&restored->military_equipment.assets[0].holder==3&&
+          restored->military_equipment.received==1&&restored->military_equipment.transported==1&&
+          restored->military_equipment.assets[0].transport_to==tile+1,
+          "nonempty inventory and transport provenance codec roundtrip");
+    ++w->tick;
+    check(e::wear(*b,*w,1,c,1)&&b->assets[0].condition==99&&!e::wear(*b,*w,1,c,1),
+          "one actual wear transaction per tick");
+    ++w->tick;w->archive_count=1;w->archive[0]={c,w->tick,DeathCause::dehydration};
+    w->descendant_count=0;
+    check(e::reconcile_deaths(*b,*w)&&b->assets[0].holder==0&&b->assets[0].tile==tile+1&&
+          b->assets[0].condition==99&&e::reconcile_deaths(*b,*w),"death drops actual item without duplication");
+}
 static void check_full_cargo_capacity(){
     auto book=std::make_unique<manure::cargo::Book>();
     for(unsigned i=0;i<manure::cargo::slots;++i)
@@ -1625,6 +1883,7 @@ int main(){
         check_disaster_personality();
         check_late_parenthood_archive();
         check_military_labor();
+        check_equipment_custody();
         lab::military_demobilization_cases::verify();
         check_unified_food_preservation();
 #ifdef PG_CARGO_FIXTURE_ONLY
