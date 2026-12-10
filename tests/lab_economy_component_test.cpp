@@ -953,6 +953,9 @@ static void check_military_labor(){
           forged_unassigned->remaining[local]==pre_wear,
           "ordinary workshop use debited invalid physical inventory");
     forged_unassigned.reset();
+    // Real service admission spends the current action opportunity.
+    // A just-enlisted soldier cannot also train in the same tick.
+    ++w->tick;c.action=Action::idle;
     {
         project_labor::Scope scope;
         check(military::training_equipment::credit_training(*w,c,*material,nullptr)&&
