@@ -4,6 +4,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
 #include "../core/military_training_equipment.hpp"
+#include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
@@ -614,8 +615,26 @@ static void check_military_labor(){
           "military training manufactured free equipment");
     check(material_tools::craft(material->tools,local,source.stone)&&
           !source.stone&&material_tools::assign(material->tools,local,c.id)&&
-          hides::valid(*material,w->tick),
+          hides::valid(*material,w->tick)&&
+          material_tools::custodians_match_world(material->tools,*w),
           "existing stone craft and exclusive tool custody invalid");
+    // Quantities alone cannot prove that a named custodian exists or owns
+    // only one physically local tool. Reject forged checkpoint ownership.
+    auto foreign=std::make_unique<material_tools::Book>(material->tools);
+    foreign->custodian[local]=4; // never admitted into this live World
+    check(material_tools::valid(*foreign)&&
+          !material_tools::custodians_match_world(*foreign,*w),
+          "nonexistent equipment custodian passed full-world validation");
+    foreign=std::make_unique<material_tools::Book>(material->tools);
+    const auto adjacent=(local+1)%material_tools::slots;
+    foreign->remaining[adjacent]=construction::tools::durability;
+    foreign->custodian[adjacent]=c.id; // duplicate owner, distinct workshop
+    ++foreign->crafted;
+    ++foreign->active_custodies;
+    check(material_tools::valid(*foreign)&&
+          !material_tools::custodians_match_world(*foreign,*w),
+          "one Pixel forged simultaneous custody of two local tools");
+    foreign.reset();
     // A forged custodian and positive durability do not prove manufactured
     // inventory. A rejected practice action must not alter either counter.
     auto forged_tool=std::make_unique<material_tools::Book>(material->tools);
