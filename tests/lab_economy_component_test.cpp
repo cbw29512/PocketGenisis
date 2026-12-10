@@ -493,10 +493,32 @@ static void check_council_jurisdiction(){
                   scheduled_exposure.pending().work.size()==1,
                   "actual demand schedules one separate paid producer");
             ++sw.tick;producer.action=Action::idle;
-            check(!military::production::advance(sw,scheduled->knowledge,scheduled->sites,
-                      scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
-                      nullptr,scheduled_receipt,{1500})&&sg.count==1&&ss.equipment_made==1,
-                  "existing unissued item suppresses surplus procurement");
+            {
+                project_labor::Scope next_tick;
+                check(!military::production::advance(sw,scheduled->knowledge,scheduled->sites,
+                          scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
+                          nullptr,scheduled_receipt,{1500})&&sg.count==1&&ss.equipment_made==1,
+                      "existing unissued protective item suppresses same-kind surplus");
+            }
+            // Newly available basic service production must not be blocked
+            // forever by an unissued protective item of a different kind.
+            for(const auto tech:{discovery::hafting,discovery::military_equipment}){
+                holder->known=holder->known|discovery::tech_bit(tech);
+                auto* level=discovery::reserve_annual(scheduled->knowledge,0,tech);
+                check(level!=nullptr,"retain newly available basic equipment capability");
+                level->level=level->historical_max=1;
+            }
+            {
+                project_labor::Scope next_tick;
+                check(military::production::advance(sw,scheduled->knowledge,scheduled->sites,
+                          scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
+                          nullptr,scheduled_receipt,{1500})&&scheduled_receipt.kind==military::equipment::Kind::basic&&
+                      sg.count==2&&ss.equipment_made==2&&
+                      sg.assets[0].kind==military::equipment::Kind::protective&&
+                      sg.assets[1].kind==military::equipment::Kind::basic&&
+                      hides::valid(ss,sw.tick)&&military::equipment::valid(sw,sg),
+                      "unissued protective stock cannot starve basic service procurement");
+            }
         }
         // The material totals can balance even if another physical
         // workshop holds a completely fabricated custodian. Manufacture
@@ -725,6 +747,9 @@ static void check_council_jurisdiction(){
                 joined->sites,joined->farms,joined->residences,nullptr);
         };
         check(!practice(),"new enlistment cannot also train on its admission tick");
+        check(!enlistment::end_service(jw,recruit,jgear,joined->wild.raw_hides,
+            military::service::Status::deserted,[]() noexcept{return true;})&&
+            jgear.assets[1].holder==recruit.id,"same-tick exit refuses without losing equipment");
         ++jw.tick;
         project_labor::Scope training_tick;
         // Choose an accepting seed for this controlled transaction only.
@@ -749,6 +774,25 @@ static void check_council_jurisdiction(){
         check(!practice()&&recruit.military_service.training==1&&
               jgear.assets[1].condition==1&&enlistment::valid_custody(jw,jgear),
               "practice cannot invalidate mandatory active equipment custody");
+        const auto release=[&](military::service::Status reason,bool approved) noexcept {
+            return enlistment::end_service(jw,recruit,jgear,joined->wild.raw_hides,
+                reason,[&]() noexcept{return approved;});
+        };
+        ++jw.tick;
+        const auto received=jgear.received,retired=jgear.retired;
+        const auto exit_condition=jgear.assets[1].condition;
+        check(!release(military::service::Status::deserted,false)&&
+              enlistment::valid_custody(jw,jgear)&&
+              recruit.military_service.status==military::service::Status::active,
+              "unverified admitted exit preserves service and equipment");
+        check(release(military::service::Status::deserted,true)&&
+              recruit.military_service.status==military::service::Status::deserted&&
+              recruit.military_service.admission.asset==2&&
+              !jgear.assets[1].holder&&jgear.assets[1].tile==item_tile&&
+              jgear.assets[1].condition==exit_condition&&jgear.received==received&&
+              jgear.retired==retired&&enlistment::valid_custody(jw,jgear)&&
+              !release(military::service::Status::deserted,true),
+              "verified admitted exit returns conserved physical equipment once");
     }
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);

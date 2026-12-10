@@ -4,7 +4,7 @@
 
 namespace genesis::military::production {
 // Conservative laboratory procurement policy: at most one paid output
-// across the world per tick and one unissued service load per polity.
+// across the world per tick and one unissued item of each supported kind per polity.
 // An explicit current mandate and a real candidate are necessary, but
 // neither is consent or service admission. Civilian work goes first.
 inline bool advance(World& w,const discovery::State& knowledge,
@@ -26,16 +26,20 @@ inline bool advance(World& w,const discovery::State& knowledge,
         if(!term.organization||!mandate::for_term(farms,term)||
            !population::vacancy(population::count(w,sites,farms,homes,
                term.organization),population_policy))continue;
-        bool supplied=false;
+        bool basic_supplied=false,protective_supplied=false;
         std::bitset<live_capacity> equipped;
         for(unsigned n=0;n<gear.count;++n){
             const auto& a=gear.assets[n];
             if(a.organization!=term.organization)continue;
-            if(!a.holder){supplied=true;break;}
+            if(!a.holder){
+                if(a.kind==equipment::Kind::basic)basic_supplied=true;
+                if(a.kind==equipment::Kind::protective)protective_supplied=true;
+                continue;
+            }
             const auto slot=live_slot(w,a.holder);
             if(slot<live_capacity)equipped.set(slot);
         }
-        if(supplied)continue;
+        if(basic_supplied&&protective_supplied)continue;
         std::uint64_t demand=0;
         for(unsigned n=0;n<w.descendant_count;++n){
             const auto& candidate=w.descendants[n];
@@ -54,8 +58,8 @@ inline bool advance(World& w,const discovery::State& knowledge,
                !labor::civilian_release_ready(knowledge,sites,farms,shelters,worker.id)||
                (worker.career_time.occupation&&worker.career_time.occupation!=
                 unsigned(career::registry::Role::material_processor))||
-               (!capability(knowledge,worker,equipment::Kind::basic).level&&
-                !capability(knowledge,worker,equipment::Kind::protective).level)||
+               ((basic_supplied||!capability(knowledge,worker,equipment::Kind::basic).level)&&
+                (protective_supplied||!capability(knowledge,worker,equipment::Kind::protective).level))||
                worker.x>=width||worker.y>=height)continue;
             const auto tile=unsigned(worker.y)*width+worker.x;
             if(!stock.tools.remaining[tile]||
@@ -63,7 +67,7 @@ inline bool advance(World& w,const discovery::State& knowledge,
             // All physical, authority, material and labor gates are checked
             // again by the transaction; no speculative inventory reservation.
             // Stable initial procurement preference, not a combat bonus.
-            const auto kind=capability(knowledge,worker,equipment::Kind::basic).level?
+            const auto kind=!basic_supplied&&capability(knowledge,worker,equipment::Kind::basic).level?
                 equipment::Kind::basic:equipment::Kind::protective;
             if(commit(w,knowledge,sites,farms,homes,stock,gear,*chair,worker,
                       term.organization,sanctuary,receipt,kind))return true;
