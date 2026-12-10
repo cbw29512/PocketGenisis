@@ -653,6 +653,20 @@ static void check_military_labor(){
           forged_tool->used==forged_debits,
           "forged production ledger spent a tool or charged raw stone");
     forged_tool.reset();
+    // The civilian/public tool debit must independently refuse invalid
+    // production provenance even when no custodian currently holds it.
+    auto forged_unassigned=std::make_unique<material_tools::Book>(material->tools);
+    check(material_tools::release(*forged_unassigned,local,c.id),
+          "tool debit fixture requires a legitimately released local item");
+    forged_unassigned->crafted=0;
+    const auto pre_use=forged_unassigned->used;
+    const auto pre_wear=forged_unassigned->remaining[local];
+    check(!material_tools::valid(*forged_unassigned)&&
+          !material_tools::use(*forged_unassigned,local)&&
+          forged_unassigned->used==pre_use&&
+          forged_unassigned->remaining[local]==pre_wear,
+          "ordinary workshop use debited invalid physical inventory");
+    forged_unassigned.reset();
     {
         project_labor::Scope scope;
         check(military::training_equipment::credit_training(*w,c,*material,nullptr)&&
