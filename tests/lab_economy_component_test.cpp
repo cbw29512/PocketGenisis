@@ -8,6 +8,7 @@
 #include "../core/military_training_equipment.hpp"
 #include "../core/military_service_reconciliation.hpp"
 #include "../core/military_supply_schedule.hpp"
+#include "../core/military_replacement.hpp"
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "lab_military_demobilization_cases.hpp"
@@ -929,6 +930,52 @@ static void check_council_jurisdiction(){
         check(!practice()&&recruit.military_service.training==1&&
               jgear.assets[1].condition==1&&enlistment::valid_custody(jw,jgear),
               "practice cannot invalidate mandatory active equipment custody");
+        // Controlled additional real assembly inputs on a copy. The
+        // ordinary force cap must not block a replacement for an existing
+        // soldier. Original admission evidence survives the actual codec.
+        {
+            auto replacement=std::make_unique<integrated::State>(*joined);
+            auto& rw=replacement->world;auto& rg=replacement->military_equipment;
+            auto& rm=replacement->wild.raw_hides;
+            auto& worker=rw.descendants[4];auto& soldier=rw.descendants[5];
+            ++rw.tick;worker.action=Action::idle;soldier.action=Action::idle;
+            ++rm.produced;++rm.converted;++rm.water_used;++rm.stone_used;++rm.work_used;
+            rm.prepared_count=1;rm.prepared[0]={static_cast<std::uint16_t>(item_tile),1};
+            ++rm.bindings.produced;rm.bindings.count=1;
+            rm.bindings.lots[0]={static_cast<std::uint16_t>(item_tile),1};
+            military::production::Receipt made{};
+            {
+                project_labor::Scope make_tick;work_accident::Capture exposure;
+                check(hides::valid(rm,rw.tick)&&military::production::advance(rw,
+                      replacement->knowledge,replacement->sites,replacement->farms,
+                      replacement->residences,replacement->upkeep.roles,rm,rg,nullptr,made,{0})&&
+                      made.kind==military::equipment::Kind::basic&&rg.count==3&&rg.manufactured==3,
+                      "real replacement manufacture independent of new recruitment quota");
+                check(!military::replacement::advance(rw,replacement->knowledge,
+                      replacement->sites,replacement->farms,replacement->residences,rg,rm,nullptr),
+                      "same tick manufacture cannot replace service load");
+            }
+            ++rw.tick;worker.action=Action::idle;
+            project_labor::Scope exchange_tick;
+            const auto exchange=[&]() noexcept {
+                return military::replacement::advance(rw,replacement->knowledge,replacement->sites,
+                    replacement->farms,replacement->residences,rg,rm,nullptr);
+            };
+            check(exchange()&&rg.count==2&&rg.retired==1&&rg.received==3&&
+                  !military::equipment::find(rg,2)&&rg.assets[1].id==3&&
+                  rg.assets[1].holder==soldier.id&&soldier.military_service.admission.asset==2&&
+                  soldier.military_service.replacement_asset==3&&
+                  soldier.military_service.replacement_tick==rw.tick&&
+                  soldier.military_service.training==1&&enlistment::valid_custody(rw,rg)&&
+                  !exchange(),"retire spent load and issue real replacement once");
+            storage::Writer bytes;storage::lab_biology::citizen_fields(bytes,soldier);
+            Citizen loaded{};storage::Reader reader{bytes.bytes,0,bytes.bytes.size()};
+            storage::lab_biology::citizen_fields(reader,loaded);
+            check(reader.pos==bytes.bytes.size()&&bytes.bytes.size()==storage::lab_biology::citizen_bytes&&
+                  loaded.military_service.admission.asset==2&&
+                  military::service::current_asset(loaded.military_service)==3&&
+                  valid_military_service(loaded,rw.tick),"replacement proof and admission history round trip");
+        }
         // A physically lost organization must not leave permanent active
         // labor exclusion. Copy the admitted, trained world so the
         // separate manual exit cases below retain their original state.

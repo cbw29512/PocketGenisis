@@ -40,7 +40,7 @@ inline bool enlist(World& w,const discovery::State& knowledge,const construction
        consent.acceptance_faces>=decision_probability::faces)return false;
     const auto* item=equipment::find(stock,asset);
     if(!item||item->kind!=equipment::Kind::basic||!item->producer||
-       !item->production_community||item->holder||item->organization!=organization||
+       !item->production_community||item->holder||item->condition<=1||item->organization!=organization||
        item->tile!=unsigned(applicant.y)*width+applicant.x||item->changed_tick>=w.tick)return false;
     // Stage the full source-specific term in the same resident book before
     // a physical checkout. All checks are side-effect-free up to issue().
@@ -73,16 +73,16 @@ inline bool valid_custody(const World& w,const equipment::Book& stock) noexcept 
         const auto* holder=live_citizen(w,item.holder);
         if(!holder||holder->military_service.status!=service::Status::active||
            !service::runtime_admitted(holder->military_service)||
-           holder->military_service.admission.asset!=item.id||
+           service::current_asset(holder->military_service)!=item.id||
            holder->military_service.organization!=item.organization)return false;
     }
     for(unsigned n=0;n<w.descendant_count;++n){
         const auto& c=w.descendants[n];const auto& b=c.military_service;
         if(b.status==service::Status::never)continue;
-        if(!service::runtime_admitted(b)||b.admission.asset>stock.received||
+        if(!service::runtime_admitted(b)||b.admission.asset>stock.received||b.replacement_asset>stock.received||
            b.admission.chair>=w.next_citizen_id)return false;
         if(b.status!=service::Status::active)continue;
-        const auto id=b.admission.asset;
+        const auto id=service::current_asset(b);
         unsigned lo=0,hi=stock.count;
         while(lo<hi){const auto mid=lo+(hi-lo)/2;
             if(stock.assets[mid].id<id)lo=mid+1;else hi=mid;}
@@ -90,7 +90,7 @@ inline bool valid_custody(const World& w,const equipment::Book& stock) noexcept 
         const auto& a=stock.assets[lo];
         if(a.id!=id||a.holder!=c.id||a.organization!=b.organization||
            a.kind!=equipment::Kind::basic||!a.producer||
-           a.received_tick>=b.enlisted||a.changed_tick<b.enlisted)return false;
+           a.received_tick>=service::current_issue_tick(b)||a.changed_tick<service::current_issue_tick(b))return false;
     }
     return true;
 }
@@ -105,7 +105,7 @@ inline bool end_service(const World& w,Citizen& soldier,equipment::Book& stock,
     if(!valid_custody(w,stock)||stock.manufactured!=materials.equipment_made||
        soldier.military_service.status!=service::Status::active||
        live_citizen(w,soldier.id)!=&soldier)return false;
-    auto* item=equipment::find(stock,soldier.military_service.admission.asset);
+    auto* item=equipment::find(stock,service::current_asset(soldier.military_service));
     if(!item||item->holder!=soldier.id||item->changed_tick>=w.tick)return false;
     const auto before=*item;
     // The existing exit owner stages service, verifies the exit, releases
@@ -149,7 +149,7 @@ inline bool advance(World& w,const discovery::State& knowledge,
             const auto& item=stock.assets[j];
             if(item.organization!=term.organization||item.holder||
                item.kind!=equipment::Kind::basic||!item.producer||
-               !item.production_community||item.changed_tick>=w.tick||
+               !item.production_community||item.condition<=1||item.changed_tick>=w.tick||
                item.tile>=local_stock.size())continue;
             if(!local_stock[item.tile])
                 local_stock[item.tile]=static_cast<std::uint16_t>(j+1);

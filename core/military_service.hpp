@@ -4,7 +4,7 @@
 namespace genesis::military::service {
 // Stable grades belong to regulated service, not civilian work, skills or
 // technology levels. Command grades require separately authorized appointments.
-inline constexpr unsigned version=3,grade_count=10;
+inline constexpr unsigned version=4,grade_count=10;
 // Stable zero-based IDs align with a ten-entry catalog, not a promotion roll.
 enum class Grade : std::uint8_t {
     recruit=0,warrior=1,veteran=2,band_leader=3,war_leader=4,
@@ -35,14 +35,23 @@ struct Book {
     Grade grade{};
     Status status{};
     Admission admission{};
+    // Latest physical replacement, independent of immutable admission proof.
+    std::uint64_t replacement_asset{},replacement_tick{};
 };
+inline std::uint64_t current_asset(const Book& b) noexcept {
+    return b.replacement_asset?b.replacement_asset:b.admission.asset;
+}
+inline std::uint64_t current_issue_tick(const Book& b) noexcept {
+    return b.replacement_tick?b.replacement_tick:b.enlisted;
+}
 inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
                   std::uint64_t observed) noexcept {
     if(unsigned(b.grade)>=grade_count||
        unsigned(b.status)>unsigned(Status::deceased))return false;
     if(b.status==Status::never)return !b.organization&&!b.first_enlisted&&!b.enlisted&&
         !b.ended&&!b.terms&&!b.training&&!b.duty&&!b.last_action&&!b.last_promotion&&
-        !b.prior_occupation&&b.grade==Grade::recruit&&empty(b.admission);
+        !b.prior_occupation&&b.grade==Grade::recruit&&empty(b.admission)&&
+        !b.replacement_asset&&!b.replacement_tick;
     if(id<3||!b.organization||!b.terms||!b.first_enlisted||
        b.first_enlisted<arrival||b.first_enlisted>b.enlisted||
        b.enlisted>observed||b.terms>b.enlisted-b.first_enlisted+1||
@@ -50,6 +59,10 @@ inline bool valid(const Book& b,std::uint64_t id,std::uint64_t arrival,
         return false;
     if(!empty(b.admission)&&!admitted(b.admission,b.enlisted))return false;
     const auto limit=b.status==Status::active?observed:b.ended;
+    if(bool(b.replacement_asset)!=bool(b.replacement_tick)||
+       (b.replacement_asset&&(!admitted(b.admission,b.enlisted)||
+        b.replacement_asset==b.admission.asset||b.replacement_tick<=b.enlisted||
+        b.replacement_tick>limit)))return false;
     if(b.training>UINT64_MAX-b.duty)return false;
     const auto actions=b.training+b.duty;
     if(bool(actions)!=bool(b.last_action)||b.last_action>limit||
@@ -80,6 +93,7 @@ inline bool enlist(Book& b,std::uint64_t id,std::uint64_t arrival,std::uint64_t 
     if(!next.first_enlisted)next.first_enlisted=tick;
     ++next.terms;next.prior_occupation=prior_occupation;next.status=Status::active;
     next.admission={}; // A new term cannot inherit an old admission proof.
+    next.replacement_asset=next.replacement_tick=0;
     if(!valid(next,id,arrival,tick)||!verified_admission())return false;
     b=next;return true;
 }
