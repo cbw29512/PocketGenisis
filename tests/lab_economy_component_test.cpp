@@ -462,6 +462,29 @@ static void check_council_jurisdiction(){
                       nullptr,scheduled_receipt)&&sg.count==1&&ss.equipment_made==1,
                   "existing unissued item suppresses surplus procurement");
         }
+        // The material totals can balance even if another physical
+        // workshop holds a completely fabricated custodian. Manufacture
+        // must refuse that world before spending actual assembly materials.
+        auto forged_stock=std::make_unique<hides::Store>(stock);
+        const auto false_tile=(tile+2)%material_tools::slots;
+        constexpr std::uint64_t false_owner=UINT64_C(999999);
+        check(!forged_stock->tools.remaining[false_tile],
+              "ghost workshop fixture requires an initially vacant tile");
+        forged_stock->tools.remaining[false_tile]=construction::tools::durability;
+        ++forged_stock->tools.crafted;
+        forged_stock->tools.custodian[false_tile]=false_owner;
+        ++forged_stock->tools.active_custodies;
+        check(hides::valid(*forged_stock,w.tick)&&
+              !material_tools::custodians_match_world(forged_stock->tools,w)&&
+              !military::production::commit(w,state->knowledge,sites,farms,state->residences,
+                  *forged_stock,gear,chair,applicant,7,nullptr,receipt)&&
+              !gear.count&&!receipt.asset&&
+              forged_stock->tools.custodian[false_tile]==false_owner&&
+              forged_stock->equipment_made==0&&
+              forged_stock->prepared[0].units==2&&
+              forged_stock->bindings.lots[0].units==2,
+              "forged global custodian spent real equipment inputs");
+        forged_stock.reset();
         const auto role=career::work_time::index(unsigned(career::registry::Role::material_processor));
         const auto prior_paid=applicant.career_time.ticks[role];
         check(military::production::commit(w,state->knowledge,sites,farms,state->residences,
