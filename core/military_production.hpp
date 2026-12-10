@@ -1,6 +1,7 @@
 #pragma once
 #include "military_labor.hpp"
 #include "clothing_runtime.hpp"
+#include "material_tool_custody_validation.hpp"
 
 namespace genesis::military::production {
 // A real abstract production transaction; no physical fabrication recipe.
@@ -48,7 +49,9 @@ inline bool commit(World& w,const discovery::State& knowledge,
        !land_walkable(w,worker.x,worker.y)||
        (sanctuary&&(!founder_policy::valid(*sanctuary)||
         founder_policy::contains(*sanctuary,worker.x,worker.y)))||
-       !hides::valid(materials,w.tick)||!equipment::valid(w,gear)||
+       !hides::valid(materials,w.tick)||
+       !material_tools::custodians_match_world(materials.tools,w)||
+       !equipment::valid(w,gear)||
        gear.manufactured!=materials.equipment_made||gear.manufactured==UINT64_MAX||
        gear.received==UINT64_MAX||gear.count==gear.assets.size())return false;
     const auto term=polity::authority_term(w,knowledge,sites,farms,homes,
