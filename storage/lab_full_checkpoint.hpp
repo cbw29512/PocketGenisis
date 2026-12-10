@@ -99,6 +99,8 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,military::inclination_version);
     h=mix(h,military::service::version);
     h=mix(h,military::guard::version);
+    h=mix(h,military::command::version);h=mix(h,military::readiness::version);
+    h=mix(h,military::command::band_minimum);h=mix(h,military::command::review_interval);
     h=mix(h,military::guard::warrior_actions);h=mix(h,military::guard::veteran_actions);
     h=mix(h,batches::unified_preservation_version);
     h=mix(h,spectrum_disaster::personality_version);

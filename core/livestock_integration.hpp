@@ -710,6 +710,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         military::admission::Decision admitted{};
         (void)military::admission::advance(w,research,sites,farms,*residences,upkeep->roles,
             *military_gear,wild.raw_hides,sanctuary,admitted);
+        military::command::reconcile(w,*military_gear,research,sites,farms,*residences,sanctuary);
         (void)military::guard::schedule(w,*military_gear,research,sites,farms,
             *residences,sanctuary);
     }

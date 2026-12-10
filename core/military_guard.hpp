@@ -1,5 +1,6 @@
 #pragma once
 #include "military_practice.hpp"
+#include "military_command.hpp"
 
 namespace genesis::military::guard {
 inline constexpr unsigned version=1;
@@ -64,7 +65,8 @@ inline bool watch(World& w,Citizen& soldier,const equipment::Book& stock,
             return workplace_responsibility::distance(soldier,station)<=1;
         }))return false;
         // Review only after actual credited duty under current authority.
-        (void)review(soldier,w.tick);
+        if(!review(soldier,w.tick))
+            (void)command::review(w,soldier,stock,knowledge,sites,farms,homes,sanctuary);
         return true;
     }
     return false;

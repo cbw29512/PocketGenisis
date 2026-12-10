@@ -18,6 +18,23 @@ inline void verify(const integrated::State& original,std::uint64_t id){
         return military::guard::watch(w,c,gear,copy->knowledge,copy->sites,
                     copy->farms,copy->residences,nullptr);
     };
+    const auto readiness=[&]() noexcept {
+        return military::readiness::capture(w,copy->knowledge,copy->sites,
+            copy->farms,copy->residences,gear,c.military_service.organization,nullptr);
+    };
+    const auto supplied=readiness();
+    check(supplied.valid&&supplied.active==1&&supplied.ready==1&&supplied.strength&&
+          !military::command::vacancy(supplied)&&supplied.side().strength==supplied.strength,
+          "actual supplied force, no appointment in one-person militia");
+    const auto freshness=c.carried.food_until;c.carried.food_until=w.tick;
+    const auto shortfall=readiness();c.carried.food_until=freshness;
+    check(shortfall.valid&&shortfall.active==1&&!shortfall.ready&&!shortfall.strength,
+          "ration shortage removes readiness without removing the soldier");
+    military::readiness::Snapshot roster{};
+    roster.valid=true;roster.ready=military::command::band_minimum;
+    check(military::command::vacancy(roster),"bounded band vacancy");
+    roster.appointed=1;
+    check(!military::command::vacancy(roster),"no duplicate band vacancy");
     const auto train=[&]() noexcept {
         return military::practice::train(w,c,gear,copy->knowledge,copy->sites,
                     copy->farms,copy->residences,nullptr);
