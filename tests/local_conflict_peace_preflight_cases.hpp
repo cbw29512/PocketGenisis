@@ -28,6 +28,14 @@ inline void verify_precommit(World& w,const EncounterReceipt& valid_row) {
     check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "a forged encounter event authorized a physical handoff");
     corrupted=valid_row;
+    corrupted.damage_roll^=1;
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
+          "forged encounter damage-roll evidence survived seeded replay");
+    corrupted=valid_row;
+    corrupted.actor_traits[0]^=1;
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
+          "forged personality snapshot survived encounter replay");
+    corrupted=valid_row;
     ++corrupted.policy.decisions.winning_faces;
     check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "forged probabilities bypassed the actual conflict policy");
