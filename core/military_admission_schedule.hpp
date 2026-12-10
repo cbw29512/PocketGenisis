@@ -69,13 +69,17 @@ inline bool advance(World& w,const discovery::State& knowledge,
             }
         }
         if(!best_asset)continue;
-        auto* candidate=live_citizen(w,best.pixel);
+        // The shared ID lookup is read-only by design. Resolve the stable
+        // slot only at the final commit boundary to obtain the live owner.
+        const auto live=live_slot(w,best.pixel);
+        if(live<2||live>=live_capacity)return false;
+        auto& candidate=w.descendants[live-2];
         recruitment::Consent committed{};
-        if(!candidate||!admission::enlist(w,knowledge,sites,farms,homes,
-              shelters,stock,materials,*chair,*candidate,term.organization,
+        if(!admission::enlist(w,knowledge,sites,farms,homes,
+              shelters,stock,materials,*chair,candidate,term.organization,
               best_asset,sanctuary,policy,committed))return false;
         // No mutation after this point except returning the verified receipt.
-        result={w.tick,term.organization,chair->id,candidate->id,best_asset,committed};
+        result={w.tick,term.organization,chair->id,candidate.id,best_asset,committed};
         return true;
     }
     return false;
