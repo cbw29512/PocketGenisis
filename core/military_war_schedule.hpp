@@ -11,7 +11,7 @@ inline Status schedule(World& w,const discovery::State& knowledge,
         const construction::State& sites,multi_field::State& farms,
         const housing::State& homes,equipment::Book& stock,
         injury::runtime::Registry& wounds,const founder_policy::Sanctuary* sanctuary,
-        Scratch& scratch,const Reserve& reserve) noexcept {
+        Scratch* scratch,const Reserve& reserve) noexcept {
     if(!w.tick||w.tick%ticks_per_year)return Status::no_war;
     unsigned first=construction::store_count,second=first;
     std::uint64_t oldest=UINT64_MAX;
@@ -25,6 +25,7 @@ inline Status schedule(World& w,const discovery::State& knowledge,
             oldest=incident.event;first=a;second=b;
         }
     if(first==construction::store_count)return Status::no_war;
-    return execute(w,knowledge,sites,farms,homes,stock,wounds,first,second,sanctuary,scratch,reserve);
+    if(!scratch)return Status::failed;
+    return execute(w,knowledge,sites,farms,homes,stock,wounds,first,second,sanctuary,*scratch,reserve);
 }
 }

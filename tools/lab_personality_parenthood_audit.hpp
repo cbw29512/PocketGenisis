@@ -52,7 +52,7 @@ inline bool matches_final(const World& w,const Citizen& parent,const d::Receipt&
         next.source.tick==w.tick&&next.source.experience==d::Experience::warfare_survival&&
         next.source.sequence==prior.source.sequence+1&&next.before==prior.after&&
         next.source.sequence==parent.personality_sequence&&next.after==parent.personality&&
-        parent.personality_tick==w.tick&&found->hit.health_after==parent.health&&
+        parent.personality_tick==w.tick&&found->hit.health_after&&parent.health&&
         storage::personality_evidence::valid(next,w.seed);
 }
 #endif

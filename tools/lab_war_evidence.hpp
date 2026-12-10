@@ -1,5 +1,5 @@
 #pragma once
-#include "../core/military_war_schedule.hpp"
+#include "../core/military_war_runtime.hpp"
 #include "../storage/personality_evidence.hpp"
 #include <fstream>
 #include <memory>
@@ -14,10 +14,14 @@ class WarEvidence {
     std::unique_ptr<Batch> pending_;
     std::ofstream wars_,people_;
     std::uint64_t last_tick_{};
+    military::war::runtime::Binding binding_;
 public:
     explicit WarEvidence(const std::string& prefix):
         pending_(std::make_unique<Batch>()),wars_(prefix+".wars.csv"),
-        people_(prefix+".war-participants.csv"){
+        people_(prefix+".war-participants.csv"),
+        binding_(this,[](void* ctx,const Batch& b) noexcept {
+            return static_cast<WarEvidence*>(ctx)->reserve(b);
+        }){
         wars_.exceptions(std::ios::badbit|std::ios::failbit);
         people_.exceptions(std::ios::badbit|std::ios::failbit);
         wars_<<"tick,event_id,incident_id,aggressor,defender,chair_id,compact,willingness_faces,willingness_roll,gate_faces,gate_roll,side_a,strength_a,side_b,strength_b,roll_a,roll_b,tie_roll,winner,severity,participants,wounded,dead,survived\n";

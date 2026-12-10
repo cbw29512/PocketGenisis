@@ -26,6 +26,7 @@
 #include "polity_membership.hpp"
 #include "military_equipment.hpp"
 #include "military_admission.hpp"
+#include "military_war_runtime.hpp"
 #include "spectrum_disaster.hpp"
 #include "spectrum_environment.hpp"
 #include "material_tool_custody_validation.hpp"
@@ -514,6 +515,24 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
             sim.ready_=false;
             return false;
         }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        // Late strategic events follow local conflict and delivery, but
+        // precede the shared garden, jobs, recovery and custody finalizers.
+        if(s.world.tick&&s.world.tick%ticks_per_year==0){
+            // Earlier hazards may have killed a service member this tick.
+            // Return the actual issued equipment before force aggregation.
+            if(!military::equipment::reconcile_deaths(s.military_equipment,s.world)){
+                sim.ready_=false;return false;
+            }
+            const auto war=military::war::runtime::finish(s.world,s.knowledge,s.sites,
+                s.farms,s.residences,s.military_equipment,s.wounds,&s.garden.sanctuary);
+            if(war==military::war::Status::failed){sim.ready_=false;return false;}
+            if(war==military::war::Status::applied){
+                discovery::reconcile_holders(s.world,s.knowledge);
+                discovery::mirror_experiment(s.knowledge);
+            }
+        }
+#endif
         phase_profile::mark(phase_profile::Phase::finalization);
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
         if(!exceptional::advance(s.world,s.falls,sim.observation_.fall
