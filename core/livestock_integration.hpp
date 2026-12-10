@@ -10,6 +10,7 @@
 #include "military_production_schedule.hpp"
 #include "military_admission.hpp"
 #include "military_practice.hpp"
+#include "military_service_reconciliation.hpp"
 #include "spectrum_disaster.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -694,6 +695,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     // Procure only after civilian material work and before the shared
     // occupational hazard owner closes this tick's paid-action receipts.
     if(military_gear&&residences&&upkeep){
+        (void)military::service_reconciliation::advance(w,sites,*military_gear,wild.raw_hides);
         (void)military::mandate::advance(w,research,sites,farms,*residences,sanctuary);
         military::production::Receipt produced{};
         (void)military::production::advance(w,research,sites,farms,*residences,upkeep->roles,

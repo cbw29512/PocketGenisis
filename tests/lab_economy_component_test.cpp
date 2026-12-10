@@ -6,6 +6,7 @@
 #include "../core/military_labor.hpp"
 #include "../core/military_production_schedule.hpp"
 #include "../core/military_training_equipment.hpp"
+#include "../core/military_service_reconciliation.hpp"
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "lab_military_demobilization_cases.hpp"
@@ -889,6 +890,48 @@ static void check_council_jurisdiction(){
         check(!practice()&&recruit.military_service.training==1&&
               jgear.assets[1].condition==1&&enlistment::valid_custody(jw,jgear),
               "practice cannot invalidate mandatory active equipment custody");
+        // A physically lost organization must not leave permanent active
+        // labor exclusion. Copy the admitted, trained world so the
+        // separate manual exit cases below retain their original state.
+        {
+            auto orphan=std::make_unique<integrated::State>(*joined);
+            auto& ow=orphan->world;
+            auto& og=orphan->military_equipment;
+            auto* person=live_citizen(ow,recruit.id);
+            check(person!=nullptr,"actual orphan service identity");
+            auto& store=orphan->sites.sites[construction::store_slot(1)];
+            const auto original_store=store;
+            const auto count=og.received,retired=og.retired;
+            const auto condition=og.assets[1].condition;
+            const auto reconcile=[&]() noexcept {
+                return military::service_reconciliation::advance(ow,orphan->sites,
+                    og,orphan->wild.raw_hides);
+            };
+            ++ow.tick;
+            project_labor::Scope orphan_tick;
+            // Vacancy is not disappearance, and a resumable abandoned
+            // building still owns the same physical institution identity.
+            food_council::at(orphan->farms,1)={};
+            check(!reconcile(),"vacant office is not orphaned service");
+            store.stage=construction::Stage::abandoned;
+            check(!reconcile(),"retained structure identity prevents premature discharge");
+            store=original_store;
+            store.started=ow.tick-1;store.finished=ow.tick;
+            check(reconcile()&&
+                  person->military_service.status==military::service::Status::demobilized&&
+                  person->military_service.training==1&&
+                  person->military_service.admission.asset==2&&
+                  !og.assets[1].holder&&og.assets[1].condition==condition&&
+                  og.received==count&&og.retired==retired&&
+                  enlistment::valid_custody(ow,og)&&
+                  project_labor::blocked(ow,person->id)&&!reconcile(),
+                  "lost organization releases real equipment and service exactly once");
+            ++ow.tick;
+            project_labor::Scope next_orphan_tick;
+            check(founder_policy::may_work(*person,ow.tick)&&
+                  !project_labor::blocked(ow,person->id),
+                  "demobilized citizen can return to civilian labor next tick");
+        }
         const auto release=[&](military::service::Status reason,bool approved) noexcept {
             return enlistment::end_service(jw,recruit,jgear,joined->wild.raw_hides,
                 reason,[&]() noexcept{return approved;});
