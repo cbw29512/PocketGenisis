@@ -37,8 +37,11 @@ def run(root, through):
     disaster = info.get("disaster_personality_version")
     if disaster not in (None, "1") or (disaster and not genesis):
         raise ValueError("unsupported disaster personality policy")
+    war = info.get("strategic_war_evidence_version")
+    if war not in (None, "1") or (war and not genesis):
+        raise ValueError("unsupported strategic war evidence policy")
     audit = Audit(int(info["accepted_seed"]), genesis=genesis, disaster=disaster == "1",
-                  spectrum_policy=info.get("spectrum_rate_policy_version", "2"))
+                  spectrum_policy=info.get("spectrum_rate_policy_version", "2"), war=war == "1")
     segments = []
     for path in (root / "segments").glob("*.segment"):
         data = meta(path / "segment.meta")

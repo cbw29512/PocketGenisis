@@ -15,6 +15,7 @@ HAZARD_POLICIES = (
     (7, "wildlife", "predator_runtime_version", ("1", "2"), ("1", "2")),
     (8, "accident", "work_accident_version", ("1", "2", "3", "4"), ("1", "2", "3", "4")),
     (9, "violence", "conflict_runtime_version", ("1", "2", "3", "4", "5"), ("1", "2", "3", "4", "5")),
+    (10, "warfare", "strategic_war_evidence_version", ("1",), ("1",)),
     (11, "disaster", "spectrum_impact_version", ("1", "2", "3", "4", "5", "6", "7", "8"),
      ("3", "4", "5", "6", "7", "8")),
 )
