@@ -10,6 +10,9 @@
 #include "multi_field.hpp"
 #include "building_responsibility.hpp"
 #include "military_recruitment.hpp"
+#include "military_equipment.hpp"
+#include "land_movement.hpp"
+#include "career_role_registry.hpp"
 
 namespace genesis::military::labor {
 // Reuse the actual late project claim; never create another paid clock.
@@ -57,6 +60,8 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
        !valid_military_service(applicant,w.tick)||!valid_career_time(applicant,w.tick)||
        !civilian_work_available(applicant,w.tick)||
        applicant.career_time.last_tick>=w.tick||
+       // A retained primary civilian job is not spare military labor.
+       applicant.career_time.occupation||
        project_labor::blocked(w,applicant.id)||
        !civilian_release_ready(knowledge,sites,farms,shelters,applicant.id)||
        !portable::ration_ready(applicant,w.tick)||
@@ -114,7 +119,7 @@ inline bool eligible(const World& w,const Citizen& c,
         c.military_service.status==service::Status::active&&
         !c.career_time.retired_since&&portable::ration_ready(c,w.tick)&&
         c.career_time.last_tick<w.tick&&
-        c.military_service.last_action<w.tick&&
+        c.military_service.last_action<w.tick&&c.military_service.enlisted<w.tick&&
         !(sanctuary&&founder_policy::contains(*sanctuary,c.x,c.y));
 }
 // Actual portable rations are a mandatory readiness gate. The future
@@ -140,3 +145,4 @@ inline bool credit(World& w,Citizen& c,bool training,
     return true;
 }
 }
+#include "military_equipment_delivery.hpp"
