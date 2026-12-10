@@ -123,6 +123,21 @@ class SegmentedPixelTest(unittest.TestCase):
         from observatory_live_history_html import render_history
         self.assertIn("multiple receipts may describe one event", render_history(final))
 
+    def test_military_service_receipts_are_in_timeline(self):
+        header = ("tick", "pixel_id", "event", "grade_after")
+        self.hazard_profile("military_service_history_version", "1")
+        self.write(self.first / "seed-1.military-service-events.csv", header,
+                   [(70, 3, "enlisted", 0), (90, 4, "promoted", 1)])
+        with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+            query(self.root, 200, 3, "timeline")
+        self.write(self.second / "seed-1.military-service-events.csv", header,
+                   [(120, 3, "promoted", 1)])
+        result = query(self.root, 200, 3, "timeline")
+        military = [r for r in result["records"] if r["source_table"] == "military-service-events"]
+        self.assertEqual([r["row"]["event"] for r in military], ["enlisted", "promoted"])
+        self.assertEqual(result["source_coverage"]["military-service-events"],
+                         {"segments_present": 2, "segments_missing": 0})
+
     def test_life_and_paging(self):
         result = query(self.root, 200, 3, limit=2)
         self.assertEqual(result["death_tick"], 170)

@@ -968,7 +968,7 @@ static void check_council_jurisdiction(){
                 auto remote=std::make_unique<integrated::State>(*replacement);
                 auto& dw=remote->world;auto& dg=remote->military_equipment;
                 auto& carrier=dw.descendants[4];auto& active=dw.descendants[5];
-                const auto from=dg.assets[2].tile,to=from+1;
+                const unsigned from=dg.assets[2].tile,to=from+1;
                 dw.tiles[to].surface=Surface::land;
                 active.x=to%width;active.y=to/width;
                 carrier.x=from%width;carrier.y=from/width;
