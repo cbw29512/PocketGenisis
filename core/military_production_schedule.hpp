@@ -1,5 +1,6 @@
 #pragma once
 #include "military_production.hpp"
+#include "military_population.hpp"
 
 namespace genesis::military::production {
 // Conservative laboratory procurement policy: at most one paid output
@@ -10,7 +11,8 @@ inline bool advance(World& w,const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
         const housing::State& homes,const infrastructure::Responsibilities& shelters,
         hides::Store& stock,equipment::Book& gear,
-        const founder_policy::Sanctuary* sanctuary,Receipt& receipt) noexcept {
+        const founder_policy::Sanctuary* sanctuary,Receipt& receipt,
+        population::Policy population_policy={}) noexcept {
     receipt={};
     if(!project_labor::active||!work_accident::available()||
        !stock.prepared_count||!stock.bindings.count||gear.count>=gear.assets.size())return false;
@@ -21,7 +23,9 @@ inline bool advance(World& w,const discovery::State& knowledge,
         if(!chair)continue;
         const auto term=polity::authority_term(w,knowledge,sites,farms,homes,
             *chair,office.store,sanctuary);
-        if(!term.organization||!mandate::for_term(farms,term))continue;
+        if(!term.organization||!mandate::for_term(farms,term)||
+           !population::vacancy(population::count(w,sites,farms,homes,
+               term.organization),population_policy))continue;
         bool basic_supplied=false,protective_supplied=false;
         std::bitset<live_capacity> equipped;
         for(unsigned n=0;n<gear.count;++n){

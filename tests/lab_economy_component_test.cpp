@@ -397,6 +397,34 @@ static void check_council_jurisdiction(){
               !decide_candidate({true,100}).candidate.pixel,
               "a voluntary decision cannot bypass the reserved civilian labor slot");
     }
+    // Expand only copied test worlds to seven actual affiliated people,
+    // the minimum at the explicitly selected 15% emergency ceiling.
+    // Additional residents have no rations or combat inclination.
+    const auto populate_force_fixture=[](integrated::State& copy){
+        auto& world=copy.world;
+        unsigned added=0;
+        for(unsigned k=0;k<construction::site_count&&added<3;++k){
+            auto& hut=copy.sites.sites[k];
+            if(construction::kind_at(k)!=construction::hut||hut.stage!=construction::Stage{})continue;
+            hut.stage=construction::Stage::complete;hut.tile=width+6;
+            hut.started=100+k*2;hut.finished=hut.started+1;
+            check(infrastructure::initialize(copy.shelter_conditions[k],hut),"force fixture shelter");
+            for(unsigned bed=0;bed<housing::beds_per_hut&&added<3;++bed){
+                auto& resident=world.descendants[world.descendant_count++];
+                resident=Citizen{};resident.id=world.next_citizen_id++;
+                resident.birth_tick=1;resident.health=100;resident.x=6;resident.y=1;
+                resident.personality.fill(50);resident.birth_personality=resident.personality;
+                check(housing::admit(world,copy.sites,copy.shelter_conditions,copy.residences,k,resident),
+                      "actual force fixture resident");
+                // Keep the housing claim real while excluding this adult
+                // from recruitment via no carried rations and zero inclination.
+                resident.combat_inclination=0;
+                ++added;
+            }
+        }
+        check(added==3&&military::population::count(world,copy.sites,copy.farms,
+              copy.residences,7).living==7,"seven actual affiliated residents");
+    };
     // Controlled existing abstract material stocks; never grant equipment
     // merely from knowledge. Exercise the actual paid producer transaction.
     ++w.tick;applicant.action=Action::idle;
@@ -452,9 +480,15 @@ static void check_council_jurisdiction(){
             military::production::Receipt scheduled_receipt{};
             project_labor::Scope scheduled_projects;
             work_accident::Capture scheduled_exposure;
+            check(!military::production::advance(sw,scheduled->knowledge,scheduled->sites,
+                      scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
+                      nullptr,scheduled_receipt)&&!sg.count&&!ss.equipment_made&&
+                  ss.prepared[0].units==2&&ss.bindings.lots[0].units==2,
+                  "population ceiling prevents surplus manufacture and material debit");
+            populate_force_fixture(*scheduled);
             check(military::production::advance(sw,scheduled->knowledge,scheduled->sites,
                       scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
-                      nullptr,scheduled_receipt)&&scheduled_receipt.actor==producer.id&&
+                      nullptr,scheduled_receipt,{1500})&&scheduled_receipt.actor==producer.id&&
                   sg.count==1&&sg.manufactured==1&&ss.equipment_made==1&&
                   scheduled_exposure.pending().work.size()==1,
                   "actual demand schedules one separate paid producer");
@@ -463,7 +497,7 @@ static void check_council_jurisdiction(){
                 project_labor::Scope next_tick;
                 check(!military::production::advance(sw,scheduled->knowledge,scheduled->sites,
                           scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
-                          nullptr,scheduled_receipt)&&sg.count==1&&ss.equipment_made==1,
+                          nullptr,scheduled_receipt,{1500})&&sg.count==1&&ss.equipment_made==1,
                       "existing unissued protective item suppresses same-kind surplus");
             }
             // Newly available basic service production must not be blocked
@@ -478,7 +512,7 @@ static void check_council_jurisdiction(){
                 project_labor::Scope next_tick;
                 check(military::production::advance(sw,scheduled->knowledge,scheduled->sites,
                           scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
-                          nullptr,scheduled_receipt)&&scheduled_receipt.kind==military::equipment::Kind::basic&&
+                          nullptr,scheduled_receipt,{1500})&&scheduled_receipt.kind==military::equipment::Kind::basic&&
                       sg.count==2&&ss.equipment_made==2&&
                       sg.assets[0].kind==military::equipment::Kind::protective&&
                       sg.assets[1].kind==military::equipment::Kind::basic&&
@@ -650,7 +684,39 @@ static void check_council_jurisdiction(){
               !jgear.assets[1].holder&&jgear.manufactured==2,
               "counterfeit source stock entered real military service");
         counterfeit.reset();
-        check(invoke(2,policy)&&decision.face==expected.face&&
+        check(!military::recruitment::provisional_policy(101).configured&&
+              military::recruitment::provisional_policy(0).acceptance_faces==0&&
+              military::recruitment::provisional_policy(50).acceptance_faces==50&&
+              military::recruitment::provisional_policy(100).acceptance_faces==99,
+              "provisional inclination policy preserves D100 failure boundary");
+        namespace force=military::population;
+        static_assert(force::target(49)==0&&force::target(50)==1&&
+            force::target(1000)==20&&force::target(1000000)==20000);
+        static_assert(!force::vacancy({1000,20})&&force::vacancy({1000,19}));
+        static_assert(force::target(1000,{1501})==0&&force::target(1000,{0})==0);
+        const auto actual_count=force::count(jw,joined->sites,joined->farms,
+            joined->residences,7);
+        check(actual_count.living>0&&actual_count.active==0,
+              "force target derives from actual affiliated residents");
+        // This intentionally tiny fixture cannot meet a strict 2% target.
+        // Check the real scheduler refuses an otherwise ready candidate.
+        check(!force::vacancy(actual_count)&&
+              !enlistment::advance(jw,joined->knowledge,joined->sites,joined->farms,
+                joined->residences,joined->upkeep.roles,jgear,joined->wild.raw_hides,
+                nullptr,decision)&&!jgear.assets[1].holder,
+              "ordinary recruitment ceiling blocks tiny polity");
+        // Actual additional housed residents establish emergency capacity.
+        populate_force_fixture(*joined);
+        const auto autonomous=[&]() noexcept {
+            return enlistment::advance(jw,joined->knowledge,joined->sites,joined->farms,
+                joined->residences,joined->upkeep.roles,jgear,joined->wild.raw_hides,
+                nullptr,decision,{1500});
+        };
+        recruit.combat_inclination=0;
+        check(!autonomous()&&!jgear.assets[1].holder,
+              "autonomous recruitment cannot override zero willingness");
+        recruit.combat_inclination=100;
+        check(autonomous()&&decision.face==expected.face&&
               recruit.military_service.status==military::service::Status::active&&
               recruit.military_service.grade==military::service::Grade::recruit&&
               recruit.military_service.admission.asset==2&&jgear.assets[1].holder==recruit.id&&
@@ -674,17 +740,47 @@ static void check_council_jurisdiction(){
               restored.military_service.admission.roll==expected.face&&
               military::service::runtime_admitted(restored.military_service),
               "admission proof survives actual citizen/archive codec");
-        // A real admitted soldier cannot exit on the equipment issue tick.
+        // The same actual admitted soldier can practice only on a later
+        // shared labor tick, spending a real unit of issued condition.
+        const auto practice=[&]() noexcept {
+            return military::practice::advance(jw,jgear,joined->knowledge,
+                joined->sites,joined->farms,joined->residences,nullptr);
+        };
+        check(!practice(),"new enlistment cannot also train on its admission tick");
+        check(!enlistment::end_service(jw,recruit,jgear,joined->wild.raw_hides,
+            military::service::Status::deserted,[]() noexcept{return true;})&&
+            jgear.assets[1].holder==recruit.id,"same-tick exit refuses without losing equipment");
+        ++jw.tick;
+        project_labor::Scope training_tick;
+        // Choose an accepting seed for this controlled transaction only.
+        // Production never rerolls a refusal within the same tick.
+        for(std::uint64_t seed=1;seed<1000;++seed){
+            jw.seed=seed;
+            if(military::practice::willing(jw,recruit))break;
+        }
+        check(military::practice::willing(jw,recruit)&&
+              military::practice::willing(jw,recruit),
+              "practice willingness uses stable personal D100 decision");
+        const auto before_condition=jgear.assets[1].condition;
+        check(practice()&&recruit.military_service.training==1&&
+              recruit.military_service.duty==0&&
+              jgear.assets[1].condition+1==before_condition&&
+              recruit.carried.food==1&&recruit.carried.water==1&&
+              enlistment::valid_custody(jw,jgear)&&!practice(),
+              "actual practice conserves issued condition and exclusive action");
+        ++jw.tick;
+        jgear.assets[1].condition=1;
+        project_labor::Scope exhausted_tick;
+        check(!practice()&&recruit.military_service.training==1&&
+              jgear.assets[1].condition==1&&enlistment::valid_custody(jw,jgear),
+              "practice cannot invalidate mandatory active equipment custody");
         const auto release=[&](military::service::Status reason,bool approved) noexcept {
             return enlistment::end_service(jw,recruit,jgear,joined->wild.raw_hides,
                 reason,[&]() noexcept{return approved;});
         };
-        check(!release(military::service::Status::deserted,true)&&
-              jgear.assets[1].holder==recruit.id,
-              "same-tick admitted service exit refuses without losing equipment");
         ++jw.tick;
         const auto received=jgear.received,retired=jgear.retired;
-        const auto condition=jgear.assets[1].condition;
+        const auto exit_condition=jgear.assets[1].condition;
         check(!release(military::service::Status::deserted,false)&&
               enlistment::valid_custody(jw,jgear)&&
               recruit.military_service.status==military::service::Status::active,
@@ -693,7 +789,7 @@ static void check_council_jurisdiction(){
               recruit.military_service.status==military::service::Status::deserted&&
               recruit.military_service.admission.asset==2&&
               !jgear.assets[1].holder&&jgear.assets[1].tile==item_tile&&
-              jgear.assets[1].condition==condition&&jgear.received==received&&
+              jgear.assets[1].condition==exit_condition&&jgear.received==received&&
               jgear.retired==retired&&enlistment::valid_custody(jw,jgear)&&
               !release(military::service::Status::deserted,true),
               "verified admitted exit returns conserved physical equipment once");
