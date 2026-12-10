@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=20,rules=2;
+inline constexpr std::uint16_t version=24,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -15,7 +15,7 @@ inline constexpr std::uint16_t version=2,rules=1;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 // Previous component allowance plus the maximum additional serialized
 // actor ID and unit byte for each cargo slot. Outer envelope is unchanged.
-inline constexpr std::size_t limit=64*1024+9*manure::cargo::slots+48*construction::store_count;
+inline constexpr std::size_t limit=64*1024+9*manure::cargo::slots+48*construction::store_count+military::equipment::wire_max;
 #else
 inline constexpr std::size_t limit=64*1024;
 #endif
@@ -44,6 +44,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,manure::cargo::slots);h=identity_mix(h,manure::cargo_lifecycle_version);
     h=identity_mix(h,food_council::version);h=identity_mix(h,polity::version);
     h=identity_mix(h,food_council::mandate_version);
+    h=identity_mix(h,military::equipment::version);h=identity_mix(h,military::equipment::capacity);
     h=identity_mix(h,career_support::version);h=identity_mix(h,storage::goal::survey_interval);
     h=identity_mix(h,food_barter::version);
     h=identity_mix(h,food_barter::water_target);
@@ -99,6 +100,7 @@ template<class S> inline bool valid_fields(const World& w,const S& s,
         multi_field::valid(s.farms)&&irrigation::valid(s.water)&&
         livestock::valid(s.animals)&&
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        military::equipment::valid(w,s.military_equipment)&&
         manure::valid_carrier(w,s.animals.organic)&&food_council::valid_all(s.farms,w.tick)&&food_barter::valid(s.farms.market,w.tick)&&
 #endif
         f.accepted&&f.report.valid_data&&
@@ -155,6 +157,9 @@ inline std::unique_ptr<Snapshot> decode(const Bytes& bytes,const World& w) {
 inline void install(integrated::State& s,const Snapshot& x) {
     if(!valid(s.world,x,x.cadence))throw std::runtime_error("laboratory economy install context mismatch");
     s.farms=x.farms;s.water=x.water;s.animals=x.animals;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    s.military_equipment=x.military_equipment;
+#endif
     s.founding=x.founding;s.cadence=x.cadence;s.laws=x.laws;
 }
 }
