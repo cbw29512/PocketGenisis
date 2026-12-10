@@ -298,6 +298,7 @@ static void check_council_jurisdiction(){
         check(!assign({})&&!assign({true,0})&&!assign({true,101}),
               "invalid/unconfigured/refused consent claimed physical equipment");
         check(assign({true,100})&&materials.tools.custodian[local_tile]==applicant.id&&
+              materials.tools.active_custodies==1&&
               !assign({true,100})&&!material_tools::use(materials.tools,local_tile)&&
               !material_tools::can_repair(materials.tools,local_tile,local_stone)&&
               hides::valid(materials,w.tick),
@@ -309,13 +310,15 @@ static void check_council_jurisdiction(){
         storage::lab_ecology::fields(equipment_reader,*equipment_snapshot);
         check(equipment_reader.pos==equipment_bytes.bytes.size()&&
               equipment_snapshot->wild.raw_hides.tools.custodian[local_tile]==applicant.id&&
+              equipment_snapshot->wild.raw_hides.tools.active_custodies==1&&
               equipment_snapshot->wild.raw_hides.tools.remaining[local_tile]==
                   materials.tools.remaining[local_tile]&&
               hides::valid(equipment_snapshot->wild.raw_hides,w.tick),
               "named equipment custody did not survive the real ecology codec");
         check(material_tools::release(materials.tools,local_tile,applicant.id)&&
               material_tools::available(materials.tools,local_tile,local_stone)&&
-              !materials.tools.custodian[local_tile]&&hides::valid(materials,w.tick),
+              !materials.tools.custodian[local_tile]&&
+              !materials.tools.active_custodies&&hides::valid(materials,w.tick),
               "equipment custody release destroyed or duplicated physical stock");
                 check(!military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
                   state->residences,state->upkeep.roles,w.descendants[0],applicant,1,nullptr).authority.organization,
@@ -607,6 +610,19 @@ static void check_military_labor(){
               material->military_practice_uses==1,
               "repeated same-tick service duplicated tool wear");
     }
+    // Death returns custodianship to the existing tile. It does not create
+    // a new stone implement or cancel the wear already paid for.
+    const auto remaining=material->tools.remaining[local];
+    c.health=0;
+    check(material_tools::reconcile_custodians(material->tools,*w)&&
+          !material->tools.active_custodies&&!material->tools.custodian[local]&&
+          material->tools.remaining[local]==remaining&&
+          hides::valid(*material,w->tick),
+          "deceased military custodian left phantom equipment or lost stock");
+    material->tools.custodian[local]=3;
+    check(!material_tools::valid(material->tools),
+          "forged custody without conserved counter was admitted");
+    material->tools.custodian[local]=0;
 }
 static void check_world_shattering_disaster(){
     auto w=std::make_unique<World>();
