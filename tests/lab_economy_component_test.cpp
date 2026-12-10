@@ -674,6 +674,29 @@ static void check_council_jurisdiction(){
               restored.military_service.admission.roll==expected.face&&
               military::service::runtime_admitted(restored.military_service),
               "admission proof survives actual citizen/archive codec");
+        // A real admitted soldier cannot exit on the equipment issue tick.
+        const auto release=[&](military::service::Status reason,bool approved) noexcept {
+            return enlistment::end_service(jw,recruit,jgear,joined->wild.raw_hides,
+                reason,[&]() noexcept{return approved;});
+        };
+        check(!release(military::service::Status::deserted,true)&&
+              jgear.assets[1].holder==recruit.id,
+              "same-tick admitted service exit refuses without losing equipment");
+        ++jw.tick;
+        const auto received=jgear.received,retired=jgear.retired;
+        const auto condition=jgear.assets[1].condition;
+        check(!release(military::service::Status::deserted,false)&&
+              enlistment::valid_custody(jw,jgear)&&
+              recruit.military_service.status==military::service::Status::active,
+              "unverified admitted exit preserves service and equipment");
+        check(release(military::service::Status::deserted,true)&&
+              recruit.military_service.status==military::service::Status::deserted&&
+              recruit.military_service.admission.asset==2&&
+              !jgear.assets[1].holder&&jgear.assets[1].tile==item_tile&&
+              jgear.assets[1].condition==condition&&jgear.received==received&&
+              jgear.retired==retired&&enlistment::valid_custody(jw,jgear)&&
+              !release(military::service::Status::deserted,true),
+              "verified admitted exit returns conserved physical equipment once");
     }
     // Restore the remote fixture before testing independent dissolution.
     place(construction::store_slot(1),width+41,7);
