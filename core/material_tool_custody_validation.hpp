@@ -22,8 +22,12 @@ inline bool custodians_match_world(const Book& book,const World& world) noexcept
         const auto slot=live_slot(world,id);
         if(slot<2||slot>=live_capacity||claimed.test(slot))return false;
         const auto* citizen=live_citizen(world,id);
-        if(!citizen||!citizen->health||citizen->x>=width||
-           citizen->y>=height||unsigned(citizen->y)*width+citizen->x!=tile)
+        // A staged volunteer never became a soldier. Such a reservation
+        // is ephemeral and must not enter a durable world checkpoint.
+        if(!citizen||!citizen->health||
+           citizen->military_service.status!=military::service::Status::active||
+           citizen->x>=width||citizen->y>=height||
+           unsigned(citizen->y)*width+citizen->x!=tile)
             return false;
         claimed.set(slot);
         ++count;
