@@ -10,7 +10,7 @@ namespace genesis::military::recruitment {
 // This explicit input is deliberately absent from the production scheduler.
 // Individual consent is a D100 decision, not a deduction from risk tolerance
 // or a government mandate; 0..100 faces is a caller-supplied policy, not a rate.
-inline constexpr unsigned version=1;
+inline constexpr unsigned version=2;
 inline constexpr std::uint64_t domain=UINT64_C(0x4D494C5245434431);
 struct Policy {
     bool configured{};
@@ -18,9 +18,22 @@ struct Policy {
 };
 struct Consent {
     bool assessed{},accepted{};
-    std::uint64_t pixel{},organization{},term_since{},tick{};
+    std::uint64_t pixel{},organization{},chair{},term_formed{},term_since{},tick{};
     unsigned face{},acceptance_faces{},effective_strength{},inclination{};
 };
+// A rejected or forged receipt must never become a ranked, consenting
+// military candidate. This is an in-memory preflight, not a save-schema.
+inline constexpr bool valid(const Consent& c) noexcept {
+    if(!c.assessed)return !c.accepted&&!c.pixel&&!c.organization&&!c.chair&&
+        !c.term_formed&&!c.term_since&&!c.tick&&!c.face&&
+        !c.acceptance_faces&&!c.effective_strength&&!c.inclination;
+    return c.pixel>=3&&c.organization&&c.chair&&c.term_formed&&
+        c.term_formed<=c.term_since&&c.term_since<=c.tick&&
+        c.face>=1&&c.face<=decision_probability::faces&&
+        c.acceptance_faces<=decision_probability::faces&&
+        c.effective_strength<=100&&c.inclination<=100&&
+        c.accepted==(c.face<=c.acceptance_faces);
+}
 // A deterministic, side-effect-free consent probe. The current individual
 // and actual chair term are the only sources of identity; using a separate
 // domain preserves every pre-existing world and personality RNG stream.
@@ -28,7 +41,8 @@ struct Consent {
 inline Consent decide(const World& w,const Citizen& applicant,
         const polity::AuthorityTerm& term,Policy policy) noexcept {
     if(!policy.configured||policy.acceptance_faces>decision_probability::faces||
-       !term.organization||!term.chair||!term.since||term.since>w.tick||
+       !term.organization||!term.chair||!term.formed||!term.since||
+       term.formed>term.since||term.since>w.tick||
        !w.tick||applicant.id<3||!applicant.health||applicant.health>100||
        applicant.birth_tick>w.tick||biological_age_years(applicant,w.tick)<18||
        !valid_inclination(applicant.id,applicant.combat_inclination))return {};
@@ -47,7 +61,8 @@ inline Consent decide(const World& w,const Citizen& applicant,
     if(!decision.bounded(decision_probability::faces,face))return {};
     return {true,probability::succeeds_on<decision_probability::faces>(
                face,policy.acceptance_faces),
-            applicant.id,term.organization,term.since,w.tick,face+1,
+            applicant.id,term.organization,term.chair,term.formed,term.since,
+            w.tick,face+1,
             policy.acceptance_faces,strength,applicant.combat_inclination};
 }
 // Select among already consenting, separately qualified candidates without
@@ -55,9 +70,10 @@ inline Consent decide(const World& w,const Citizen& applicant,
 // One stable comparison is enough for a bounded resident scan. An existing
 // chair term may never compare candidates from different organizations/ticks.
 inline bool preferred(const Consent& candidate,const Consent& incumbent) noexcept {
-    if(!candidate.assessed||!candidate.accepted)return false;
+    if(!valid(candidate)||!candidate.accepted||!valid(incumbent))return false;
     if(!incumbent.assessed)return true;
     if(!incumbent.accepted||candidate.organization!=incumbent.organization||
+       candidate.chair!=incumbent.chair||candidate.term_formed!=incumbent.term_formed||
        candidate.term_since!=incumbent.term_since||
        candidate.tick!=incumbent.tick||candidate.pixel==incumbent.pixel)return false;
     if(candidate.effective_strength!=incumbent.effective_strength)
