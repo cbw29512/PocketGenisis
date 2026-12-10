@@ -7,6 +7,7 @@
 #include "farm_responsibility.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "food_council.hpp"
+#include "polity_hostility_state.hpp"
 #endif
 #endif
 #ifdef PG_FARM_APPRENTICE_PROBE
@@ -35,6 +36,7 @@ struct State {
     food_council::State council{};
     std::array<food_council::State,construction::extra_stores> extra_councils{};
     food_barter::State market{};
+    polity_hostility::State hostility{};
     std::array<SupportWindow,construction::store_count> support_windows{};
 #endif
 #endif
