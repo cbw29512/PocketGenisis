@@ -633,10 +633,28 @@ static void check_council_jurisdiction(){
               military::recruitment::provisional_policy(50).acceptance_faces==50&&
               military::recruitment::provisional_policy(100).acceptance_faces==99,
               "provisional inclination policy preserves D100 failure boundary");
+        namespace force=military::population;
+        static_assert(force::target(49)==0&&force::target(50)==1&&
+            force::target(1000)==20&&force::target(1000000)==20000);
+        static_assert(!force::vacancy({1000,20})&&force::vacancy({1000,19}));
+        static_assert(force::target(1000,{1501})==0&&force::target(1000,{0})==0);
+        const auto actual_count=force::count(jw,joined->sites,joined->farms,
+            joined->residences,7);
+        check(actual_count.living>0&&actual_count.active==0,
+              "force target derives from actual affiliated residents");
+        // This intentionally tiny fixture cannot meet a strict 2% target.
+        // Check the real scheduler refuses an otherwise ready candidate.
+        check(!force::vacancy(actual_count)&&
+              !enlistment::advance(jw,joined->knowledge,joined->sites,joined->farms,
+                joined->residences,joined->upkeep.roles,jgear,joined->wild.raw_hides,
+                nullptr,decision)&&!jgear.assets[1].holder,
+              "ordinary recruitment ceiling blocks tiny polity");
+        // A separate synthetic test-only ceiling permits the existing
+        // physical admission test if the real fixture has seven members.
         const auto autonomous=[&]() noexcept {
             return enlistment::advance(jw,joined->knowledge,joined->sites,joined->farms,
                 joined->residences,joined->upkeep.roles,jgear,joined->wild.raw_hides,
-                nullptr,decision);
+                nullptr,decision,{1500});
         };
         recruit.combat_inclination=0;
         check(!autonomous()&&!jgear.assets[1].holder,
