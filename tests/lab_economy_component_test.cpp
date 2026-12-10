@@ -599,6 +599,33 @@ static void check_council_jurisdiction(){
         ++jw.tick;
         check(military::recruitment::decide(jw,recruit,term,policy).face==expected.face,
               "no fresh consent reroll within mandate");
+        // An internally conserved materials book can still falsely assert
+        // fewer manufactured goods than the finished-item ledger. Neither
+        // local item issue nor a new active service term may trust that gap.
+        auto counterfeit=std::make_unique<hides::Store>(joined->wild.raw_hides);
+        const auto item_tile=unsigned(recruit.y)*width+recruit.x;
+        check(counterfeit->equipment_made==2&&!counterfeit->prepared_count&&
+              !counterfeit->bindings.count&&counterfeit->bindings.consumed==2&&
+              counterfeit->tools.used==2&&
+              counterfeit->tools.remaining[item_tile]<construction::tools::durability,
+              "real manufactured source mismatch preflight fixture");
+        --counterfeit->equipment_made;
+        counterfeit->prepared_count=1;
+        counterfeit->prepared[0]={static_cast<std::uint16_t>(item_tile),1};
+        --counterfeit->bindings.consumed;
+        counterfeit->bindings.count=1;
+        counterfeit->bindings.lots[0]={static_cast<std::uint16_t>(item_tile),1};
+        --counterfeit->tools.used;
+        ++counterfeit->tools.remaining[item_tile];
+        check(hides::valid(*counterfeit,jw.tick)&&
+              material_tools::custodians_match_world(counterfeit->tools,jw)&&
+              military::equipment::valid(jw,jgear)&&
+              jgear.manufactured!=counterfeit->equipment_made&&
+              !invokeWithMaterial(*counterfeit,2,policy)&&
+              recruit.military_service.status==military::service::Status::never&&
+              !jgear.assets[1].holder&&jgear.manufactured==2,
+              "counterfeit source stock entered real military service");
+        counterfeit.reset();
         check(invoke(2,policy)&&decision.face==expected.face&&
               recruit.military_service.status==military::service::Status::active&&
               recruit.military_service.grade==military::service::Grade::recruit&&
