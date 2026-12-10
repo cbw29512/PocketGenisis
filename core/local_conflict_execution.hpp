@@ -63,7 +63,8 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
     const auto& current=static_cast<const World&>(w);
     for(std::size_t i=0;i<phase.size;++i){
         const auto& row=phase.receipts[i];
-        if(available(current,row.pair,row.pair.actor)!=row.actor_available||
+        if(!selected_pair(phase.pairs,row.pair)||
+           available(current,row.pair,row.pair.actor)!=row.actor_available||
            available(current,row.pair,row.pair.other)!=row.other_available)
             return false;
     }
