@@ -33,13 +33,14 @@ inline bool peaceful_precommit_ready(const World& w,
         claimed.set(second);
         const auto& r=rows[i];
         const auto& p=r.peace;
-        if(p.kind==Peace::none)continue;
+        // The absence of an action is itself part of the immutable result:
+        // a forged "none" must not evade replay of an actual peaceful move.
         // Replay the authoritative seeded decision against the CURRENT
         // physical world. A pending evidence sink may mutate its own receipt
         // or the shared stock between scheduling and the physical commit.
         // Reject both stale and fabricated peaceful actions, without
         // introducing new dice, coefficients, or mutable RNG state.
-        if(r.tick!=w.tick||r.disposition!=Disposition::non_escalating||
+        if(r.tick!=w.tick||
            r.policy.decisions.winning_faces!=authority.decisions.winning_faces||
            r.policy.decisions.baseline!=authority.decisions.baseline||
            r.policy.escalation_faces!=authority.escalation_faces||
@@ -49,7 +50,8 @@ inline bool peaceful_precommit_ready(const World& w,
                            sanctuary,expected)||
            expected.tick!=r.tick||expected.event!=r.event||
            expected.disposition!=r.disposition||
-           expected.peace.kind!=p.kind||
+           expected.damage!=r.damage||expected.before!=r.before||
+           expected.after!=r.after||expected.peace.kind!=p.kind||
            expected.peace.mover!=p.mover||
            expected.peace.destination_plus_one!=p.destination_plus_one||
            expected.peace.food_recipient!=p.food_recipient||
@@ -62,7 +64,9 @@ inline bool peaceful_precommit_ready(const World& w,
            expected.peace.water_after!=p.water_after||
            expected.peace.carried_before!=p.carried_before||
            expected.peace.carried_after!=p.carried_after)return false;
-        if((p.kind!=Peace::retreat&&p.kind!=Peace::negotiated_yield)||
+        if(p.kind==Peace::none)continue;
+        if(r.disposition!=Disposition::non_escalating||
+           (p.kind!=Peace::retreat&&p.kind!=Peace::negotiated_yield)||
            r.damage||r.pair.x>=width||r.pair.y>=height||
            p.mover<3||(p.mover!=r.pair.actor&&p.mover!=r.pair.other)||
            !p.destination_plus_one||p.destination_plus_one>w.tiles.size()||
