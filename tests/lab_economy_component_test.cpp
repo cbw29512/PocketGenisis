@@ -7,6 +7,7 @@
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "lab_military_demobilization_cases.hpp"
+#include "lab_military_occupation_cases.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -245,6 +246,7 @@ static void check_council_jurisdiction(){
         ++w.tick;
         check(mandate(true),"new explicit mandate grant");
         const auto proposal=prepare();
+        lab::military_occupation_cases::verify(w,applicant,prepare);
         check(proposal.authority.organization==7&&proposal.authority.chair==6&&
               proposal.mandate_since==w.tick&&proposal.pixel==applicant.id&&proposal.tick==w.tick&&
               proposal.service_book.status==military::service::Status::active&&
