@@ -4,6 +4,7 @@
 #endif
 #include "military_labor.hpp"
 #include "raw_hide_store.hpp"
+#include "material_tool_custody_validation.hpp"
 
 namespace genesis::military::training_equipment {
 inline constexpr unsigned version=1;
@@ -18,8 +19,12 @@ inline bool assign_for_volunteer(const World& w,hides::Store& materials,
         const Citizen& candidate,std::uint64_t organization,
         const founder_policy::Sanctuary* sanctuary,
         recruitment::Policy policy) noexcept {
-    if(!hides::valid(materials,w.tick)||candidate.x>=width||candidate.y>=height)
-        return false;
+    // Numeric conservation does not prove that existing held tools belong to
+    // living, colocated active soldiers. Reject forged prior custody before
+    // granting another candidate any otherwise valid local equipment.
+    if(!hides::valid(materials,w.tick)||
+       !material_tools::custodians_match_world(materials.tools,w)||
+       candidate.x>=width||candidate.y>=height)return false;
     const auto p=labor::prepare_voluntary_enlistment(w,knowledge,sites,farms,homes,
         shelters,chair,candidate,organization,sanctuary,policy);
     if(p.candidate.pixel!=candidate.id||!recruitment::valid(p.consent)||
@@ -35,8 +40,11 @@ inline bool assign_for_volunteer(const World& w,hides::Store& materials,
 // owner; a service book cannot be published through this helper.
 inline bool credit_training(World& w,Citizen& recruit,hides::Store& materials,
         const founder_policy::Sanctuary* sanctuary) noexcept {
+    // A valid local stock total cannot excuse another phantom, duplicated
+    // or misplaced military custodian. Refuse before paid service/tool debit.
     if(recruit.x>=width||recruit.y>=height||
        !hides::valid(materials,w.tick)||
+       !material_tools::custodians_match_world(materials.tools,w)||
        materials.military_practice_uses==UINT64_MAX)return false;
     const auto tile=unsigned(recruit.y)*width+recruit.x;
     if(materials.tools.custodian[tile]!=recruit.id||
