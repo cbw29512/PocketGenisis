@@ -66,7 +66,11 @@ inline void verify_precommit(World& w,const EncounterReceipt& valid_row) {
     corrupted.peace.water_recipient=valid_row.peace.food_recipient;
     check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "one food negotiation also minted a water claim");
-    std::array<EncounterReceipt,2> batch{{valid_row,corrupted}};
+    std::array<EncounterReceipt,2> batch{{valid_row,valid_row}};
+    check(!peaceful_precommit_ready(w,batch.data(),batch.size(),valid_row.policy)&&
+          mover->action==Action::idle&&w.tiles[source].food==1,
+          "duplicate claimant pair could spend one Pixel's action twice");
+    batch[1]=corrupted;
     check(!peaceful_precommit_ready(w,batch.data(),batch.size(),valid_row.policy)&&
           mover->action==Action::idle&&w.tiles[source].food==1,
           "failed later handoff partially mutated an earlier encounter");
