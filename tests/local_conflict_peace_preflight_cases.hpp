@@ -1,0 +1,43 @@
+#pragma once
+#include "../core/local_conflict_peace_preflight.hpp"
+#include <array>
+#include <stdexcept>
+
+namespace genesis::local_conflict::test {
+// Uses the existing physically staged source, real eligible adults, and
+// source-derived receipt. Does not invent a chance or a second encounter.
+inline void verify_precommit(World& w,const EncounterReceipt& valid_row) {
+    const auto check=[](bool value,const char* reason){
+        if(!value)throw std::runtime_error(reason);
+    };
+    const auto* mover=live_citizen(w,valid_row.peace.mover);
+    const auto source=std::size_t(valid_row.pair.y)*width+valid_row.pair.x;
+    check(mover&&valid_row.peace.food_recipient&&
+          peaceful_precommit_ready(w,&valid_row,1),
+          "real negotiated food handoff rejected by precommit");
+    auto corrupted=valid_row;
+    ++corrupted.peace.food_before;
+    check(!peaceful_precommit_ready(w,&corrupted,1),
+          "changed physical food stock was accepted");
+    corrupted=valid_row;
+    corrupted.peace.destination_plus_one=static_cast<unsigned>(source+1);
+    check(!peaceful_precommit_ready(w,&corrupted,1),
+          "a non-movement consumed a retreat action");
+    corrupted=valid_row;
+    corrupted.peace.hunger_after=corrupted.peace.hunger_before;
+    check(!peaceful_precommit_ready(w,&corrupted,1),
+          "forged nutrition credit was accepted");
+    corrupted=valid_row;
+    corrupted.peace.food_recipient=valid_row.peace.mover;
+    check(!peaceful_precommit_ready(w,&corrupted,1),
+          "yielding party was also credited the portion");
+    corrupted=valid_row;
+    corrupted.peace.water_recipient=valid_row.peace.food_recipient;
+    check(!peaceful_precommit_ready(w,&corrupted,1),
+          "one food negotiation also minted a water claim");
+    std::array<EncounterReceipt,2> batch{{valid_row,corrupted}};
+    check(!peaceful_precommit_ready(w,batch.data(),batch.size())&&
+          mover->action==Action::idle&&w.tiles[source].food==1,
+          "failed later handoff partially mutated an earlier encounter");
+}
+} // namespace genesis::local_conflict::test
