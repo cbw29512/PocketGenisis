@@ -8,6 +8,9 @@
 #include "material_handoff.hpp"
 #include "material_work_claims.hpp"
 #include "military_production_schedule.hpp"
+#ifdef PG_LAB_MILITARY_VOLUNTEER_RUNTIME_EXPERIMENT
+#include "military_live_runtime.hpp"
+#endif
 #include "spectrum_disaster.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -695,6 +698,14 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         military::production::Receipt produced{};
         (void)military::production::advance(w,research,sites,farms,*residences,upkeep->roles,
             wild.raw_hides,*military_gear,sanctuary,produced);
+#ifdef PG_LAB_MILITARY_VOLUNTEER_RUNTIME_EXPERIMENT
+        // Run after civilian production, inside the same existing paid-labor
+        // and work-accident scope. No configured faces, no live recruitment.
+        military::live_runtime::Receipt outcomes{};
+        if(!military::live_runtime::advance(w,research,sites,farms,*residences,
+                upkeep->roles,*military_gear,wild.raw_hides,sanctuary,outcomes))
+            return false;
+#endif
     }
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
