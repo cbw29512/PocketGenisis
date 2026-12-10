@@ -189,7 +189,11 @@ class Evidence {
 #endif
     std::uint64_t next_id_{3};
     void person(std::ostream& out,const integrated::State& s,const Citizen& c,
-                       const char* kind,unsigned cause=0){
+                       const char* kind,unsigned cause=0
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                       ,const DeathRecord* death=nullptr
+#endif
+                       ){
         const auto i=std::size_t(c.y)*width+c.x;
         const auto& cell=s.terrain.cells[i];
         out<<s.world.tick<<','<<kind<<','<<c.id<<','<<c.parent1<<','<<c.parent2<<','
@@ -270,6 +274,11 @@ class Evidence {
                <<observer::pixel_status_color(status)<<','
                <<unsigned(observer::pixel_conditions(c));
         }else out<<",,,";
+        // A committed fatal event belongs only to its actual death row;
+        // samples and births never inherit a previous person's event.
+        if(death&&death->event_id)
+            out<<','<<death->event_id<<','<<death_event_name(death->event_kind);
+        else out<<",,";
 #endif
         out<<'\n';
     }
@@ -420,7 +429,7 @@ public:
 #endif
         pixel_audit::header(people_);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        people_<<",polity_id,polity_anchor_id,polity_source,observer_status,observer_rgb565,observer_condition_flags";
+        people_<<",polity_id,polity_anchor_id,polity_source,observer_status,observer_rgb565,observer_condition_flags,death_event_id,death_event_kind";
 #endif
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
@@ -534,7 +543,11 @@ public:
         }
         for(std::size_t i=deaths_;i<w.archive_count;++i){
             const auto& d=w.archive[i];
-            person(people_,s,d.citizen,"death",unsigned(d.cause));
+            person(people_,s,d.citizen,"death",unsigned(d.cause)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                ,&d
+#endif
+                );
             if(lifetime_completed_)hall::consider(*lifetime_completed_,d.citizen,d.death_tick);
         }
         next_id_=w.next_citizen_id;deaths_=w.archive_count;

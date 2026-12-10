@@ -33,9 +33,7 @@ inline void pixel(std::ostream& out,const Citizen& c,const DeathRecord* dead,
     if(dead&&dead->event_id)out<<'"'<<dead->event_id<<'"';else out<<"null";
     out<<",\"death_event_kind\":";
     if(dead&&dead->event_id){
-        const char* kind=dead->event_kind==DeathEventKind::asteroid?"asteroid":
-            dead->event_kind==DeathEventKind::nuclear_warfare?"nuclear_warfare":"hazard";
-        out<<std::quoted(kind);
+        out<<std::quoted(death_event_name(dead->event_kind));
     }else out<<"null";
 #endif
     out<<",\"x\":"<<unsigned(c.x)<<",\"y\":"<<unsigned(c.y)
