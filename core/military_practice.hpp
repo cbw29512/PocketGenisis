@@ -59,8 +59,9 @@ inline bool advance(World& w,equipment::Book& stock,
     for(unsigned i=0;i<stock.count;++i){
         const auto& item=stock.assets[i];
         if(!item.holder||item.kind!=equipment::Kind::basic||item.condition<=1)continue;
-        auto* soldier=live_citizen(w,item.holder);
-        if(soldier&&train(w,*soldier,stock,knowledge,sites,farms,homes,sanctuary))
+        const auto slot=live_slot(w,item.holder);
+        if(slot>=2&&slot<live_capacity&&slot-2<w.descendant_count&&
+           train(w,w.descendants[slot-2],stock,knowledge,sites,farms,homes,sanctuary))
             return true;
     }
     return false;
