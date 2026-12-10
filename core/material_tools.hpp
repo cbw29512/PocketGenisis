@@ -61,15 +61,15 @@ inline bool available(const Book& b,unsigned tile,unsigned stone) noexcept {
         stone&&b.crafted<UINT64_MAX/construction::tools::durability);
 }
 inline bool craft(Book& b,unsigned tile,std::uint16_t& stone) noexcept {
-    // Manufacturing cannot repair a falsified conservation history by
-    // charging one more unit of stone. Check before touching stock or counts.
-    return valid(b)&&tile<slots&&
+    // Reject unavailable sites/stone in constant time; only a feasible
+    // fabrication pays for the full conservation check before any debit.
+    return tile<slots&&stone&&!b.remaining[tile]&&
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         !b.custodian[tile]&&
 #endif
         b.crafted<UINT64_MAX/construction::tools::durability&&
         b.restored<=UINT64_MAX-(b.crafted+1)*construction::tools::durability&&
-        construction::tools::craft(b.remaining[tile],b.crafted,stone);
+        valid(b)&&construction::tools::craft(b.remaining[tile],b.crafted,stone);
 }
 // A worn but still usable implement can be repaired using actual stone.
 inline bool can_repair(const Book& b,unsigned tile,unsigned stone) noexcept {
