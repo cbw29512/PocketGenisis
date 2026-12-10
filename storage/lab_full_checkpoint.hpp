@@ -98,6 +98,8 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     for(auto role:career::work_time::roles)h=mix(h,role);
     h=mix(h,military::inclination_version);
     h=mix(h,military::service::version);
+    h=mix(h,military::guard::version);
+    h=mix(h,military::guard::warrior_actions);h=mix(h,military::guard::veteran_actions);
     h=mix(h,batches::unified_preservation_version);
     h=mix(h,spectrum_disaster::personality_version);
     h=mix(h,spectrum_disaster::survivor_significance);

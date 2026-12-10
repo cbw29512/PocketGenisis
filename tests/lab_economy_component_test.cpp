@@ -9,6 +9,7 @@
 #include "../core/military_service_reconciliation.hpp"
 #include "../core/military_supply_schedule.hpp"
 #include "../core/military_replacement.hpp"
+#include "lab_military_guard_cases.hpp"
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "lab_military_demobilization_cases.hpp"
@@ -924,6 +925,7 @@ static void check_council_jurisdiction(){
               recruit.carried.food==1&&recruit.carried.water==1&&
               enlistment::valid_custody(jw,jgear)&&!practice(),
               "actual practice conserves issued condition and exclusive action");
+        lab::military_guard_cases::verify(*joined,recruit.id);
         ++jw.tick;
         jgear.assets[1].condition=1;
         project_labor::Scope exhausted_tick;
