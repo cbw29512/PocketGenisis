@@ -90,11 +90,16 @@ inline bool repair(Book& b,unsigned tile,std::uint16_t& stone) noexcept {
     ++b.repairs;--stone;b.remaining[tile]=construction::tools::durability;return true;
 }
 inline bool use(Book& b,unsigned tile) noexcept {
-    return tile<slots&&
+    // Callers normally validate the enclosing material store, but this
+    // shared public primitive must not debit a fabricated tool when used
+    // independently. Cheap failure checks precede the full ledger scan.
+    return tile<slots&&b.remaining[tile]&&
+        b.remaining[tile]<=construction::tools::durability&&
+        b.used!=UINT64_MAX&&
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         !b.custodian[tile]&&
 #endif
-        construction::tools::use(b.remaining[tile],b.used);
+        valid(b)&&construction::tools::use(b.remaining[tile],b.used);
 }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 // Exclusive physical checkout of an ALREADY crafted, locally stored stone
