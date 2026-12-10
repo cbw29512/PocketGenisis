@@ -3,6 +3,7 @@
 #error "Peaceful encounter precommit requires the unified MVP profile"
 #endif
 #include "local_conflict_consequence.hpp"
+#include "local_conflict_receipt_provenance.hpp"
 #include "care.hpp"
 #include <bitset>
 
@@ -52,6 +53,9 @@ inline bool peaceful_precommit_ready(const World& w,
            expected.disposition!=r.disposition||
            expected.damage!=r.damage||expected.before!=r.before||
            expected.after!=r.after||
+           !same_assessment(expected.actor.exposure,r.actor.exposure)||
+           !same_assessment(expected.other,r.other)||
+           expected.actor.winning_faces!=r.actor.winning_faces||
            expected.actor_traits!=r.actor_traits||
            expected.other_traits!=r.other_traits||
            expected.actor_need!=r.actor_need||
