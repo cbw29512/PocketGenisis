@@ -6,12 +6,14 @@ from pathlib import Path
 
 from observatory_evidence import rows, uint, pixel_id, DEATH_CAUSES, active_hazard_causes
 from observatory_segment_prefix import committed_prefix
+from observatory_pixel_timeline import SOURCES, timeline_page
 
 LOG = logging.getLogger(__name__)
 MAX_PAGE = 1000
 MAX_ID = (1 << 64) - 1
 # These fields are explicit attribution links, not inferred causal credit.
 TABLES = {
+    "timeline": (),  # Special chronological projection of source receipts.
     "pixels": ("pixel_id",),
     "family": ("parent1", "parent2"),
     "events": ("pixel_id",),
@@ -198,12 +200,16 @@ def query(root, through, ident, table="pixels", start_tick=0, end_tick=None,
     if not 0 <= start_tick <= end_tick <= through or offset < 0 or not 1 <= limit <= MAX_PAGE:
         raise ValueError("Invalid query range or page")
     selected = "pixels" if table == "family" else table
-    evidence = ("pixels",) if selected == "pixels" else ("pixels", selected)
+    evidence = tuple(SOURCES) if table == "timeline" else (
+        ("pixels",) if selected == "pixels" else ("pixels", selected))
     info, segments = committed_prefix(root, through, evidence)
     target, prefix = str(ident), f"seed-{info['requested_seed']}"
     result = life_rows(segments, prefix, target, "genesis_policy_version" in info,
                        profile_death_causes(info))
-    result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
+    if table == "timeline":
+        result.update(timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit))
+    else:
+        result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
     result.update(checkpoint_tick=through, accepted_seed=info["accepted_seed"],
                   source_revision=info["source_revision"], profile_identity=info["profile_identity"],
                   ticks_per_year=int(info["ticks_per_year"]),

@@ -18,7 +18,7 @@ PROVENANCE = ("requested_seed", "accepted_seed", "cadence", "source_revision",
 # Mirror the unified runner's mandatory selected tables; do not require
 # optional or legacy-only writers merely because a query knows their names.
 UNIFIED_REQUIRED = frozenset((
-    "pixels", "career-positions", "career-support", "farm-work", "livestock-work",
+    "pixels", "disaster", "career-positions", "career-support", "farm-work", "livestock-work",
     "food-work", "food-withdrawals", "technology-tool-work", "buildings",
     "building-samples", "disease", "disease-rolls", "pollution", "food-council",
     "polity-membership", "animal-harvests", "material-work", "material-handoffs",

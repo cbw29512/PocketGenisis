@@ -97,6 +97,32 @@ class SegmentedPixelTest(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 fatal_event(row, kind, cause)
 
+    def test_chronological_timeline_merges_sources_and_keeps_same_tick_facets(self):
+        self.write(self.first / "seed-1.disease.csv",
+                   ("tick", "pixel_id", "event"),
+                   [(60, 3, "transmission"), (61, 3, "damage"),
+                    (80, 3, "recovery"), (90, 4, "fatal")])
+        self.write(self.first / "seed-1.events.csv",
+                   ("tick", "pixel_id", "event_kind"), [(80, 3, 1)])
+        self.write(self.second / "seed-1.career-positions.csv",
+                   ("tick", "pixel_id", "event"), [(120, 3, "assigned")])
+        result = query(self.root, 200, 3, "timeline", limit=3)
+        self.assertEqual([(r["row"]["tick"], r["source_table"]) for r in result["records"]],
+                         [("5", "pixels"), ("60", "disease"), ("80", "disease")])
+        self.assertEqual(result["next_offset"], 3)
+        final = query(self.root, 200, 3, "timeline", offset=3, limit=3)
+        self.assertEqual([(r["row"]["tick"], r["source_table"]) for r in final["records"]],
+                         [("80", "events"), ("120", "career-positions"), ("170", "pixels")])
+        self.assertIsNone(final["next_offset"])
+        self.assertEqual(final["matched_rows"], 6)
+        self.assertEqual(final["source_coverage"]["disease"],
+                         {"segments_present": 1, "segments_missing": 1})
+        self.assertEqual(final["coverage"], "partial")
+        self.assertEqual(query(self.root, 200, 3, "timeline", start_tick=80,
+                               end_tick=80)["matched_rows"], 2)
+        from observatory_live_history_html import render_history
+        self.assertIn("multiple receipts may describe one event", render_history(final))
+
     def test_life_and_paging(self):
         result = query(self.root, 200, 3, limit=2)
         self.assertEqual(result["death_tick"], 170)
