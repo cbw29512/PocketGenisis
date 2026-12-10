@@ -98,15 +98,20 @@ inline bool advance(World& w,const discovery::State& knowledge,
         const auto term=polity::authority_term(w,knowledge,sites,farms,homes,
             *chair,office.store,sanctuary);
         if(!term.organization||!mandate::for_term(farms,term))continue;
-        // Avoid scanning the population when no local issued-ready stock exists.
+        // Index the first eligible asset per occupied tile once per polity.
+        // Store a compact 1-based slot, not a 64-bit asset ID. Sorted stock
+        // preserves the previous lowest-ID selection and deterministic replay.
+        std::array<std::uint16_t,width*height> local_stock{};
         bool supplied=false;
         for(unsigned j=0;j<stock.count;++j){
             const auto& item=stock.assets[j];
-            if(item.organization==term.organization&&!item.holder&&
-               item.kind==equipment::Kind::basic&&item.producer&&
-               item.production_community&&item.changed_tick<w.tick){
-                supplied=true;break;
-            }
+            if(item.organization!=term.organization||item.holder||
+               item.kind!=equipment::Kind::basic||!item.producer||
+               !item.production_community||item.changed_tick>=w.tick||
+               item.tile>=local_stock.size())continue;
+            if(!local_stock[item.tile])
+                local_stock[item.tile]=static_cast<std::uint16_t>(j+1);
+            supplied=true;
         }
         if(!supplied)continue;
         Decision best{};Citizen* selected=nullptr;std::uint64_t asset=0;
@@ -116,16 +121,9 @@ inline bool advance(World& w,const discovery::State& knowledge,
             if(!policy.configured||!policy.acceptance_faces||candidate.x>=width||
                candidate.y>=height)continue;
             const auto tile=unsigned(candidate.y)*width+candidate.x;
-            std::uint64_t local=0;
-            for(unsigned j=0;j<stock.count;++j){
-                const auto& item=stock.assets[j];
-                if(item.organization==term.organization&&!item.holder&&
-                   item.kind==equipment::Kind::basic&&item.producer&&
-                   item.production_community&&item.changed_tick<w.tick&&item.tile==tile){
-                    local=item.id;break;
-                }
-            }
-            if(!local)continue;
+            const auto slot=local_stock[tile];
+            if(!slot)continue;
+            const auto local=stock.assets[slot-1].id;
             const auto p=labor::prepare_voluntary_enlistment(w,knowledge,sites,farms,
                 homes,shelters,*chair,candidate,term.organization,sanctuary,policy);
             if(!p.consent.effective_strength||!p.consent.inclination||
