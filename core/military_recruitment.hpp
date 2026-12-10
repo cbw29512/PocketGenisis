@@ -6,8 +6,8 @@
 #include "decision_probability.hpp"
 
 namespace genesis::military::recruitment {
-// No recruitment odds have been calibrated or authorized for the live engine.
-// This explicit input is deliberately absent from the production scheduler.
+// Owner-approved provisional inclination-based D100 policy. Calibrate
+// after integrated trials; this is not an empirical recruitment rate.
 // Individual consent is a D100 decision, not a deduction from risk tolerance
 // or a government mandate; 0..100 faces is a caller-supplied policy, not a rate.
 inline constexpr unsigned version=3;
@@ -16,6 +16,11 @@ struct Policy {
     bool configured{};
     unsigned acceptance_faces{};
 };
+// Zero inclination refuses; the highest inclination still has a failure face.
+// Keep the existing explicit policy interface and deterministic consent die.
+inline constexpr Policy provisional_policy(unsigned inclination) noexcept {
+    return inclination<=100?Policy{true,inclination<100?inclination:99u}:Policy{};
+}
 struct Consent {
     bool assessed{},accepted{};
     std::uint64_t pixel{},organization{},chair{},term_formed{},term_since{},tick{};
