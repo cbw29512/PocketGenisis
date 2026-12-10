@@ -16,6 +16,19 @@ inline void verify_precommit(World& w,const EncounterReceipt& valid_row) {
           peaceful_precommit_ready(w,&valid_row,1),
           "real negotiated food handoff rejected by precommit");
     auto corrupted=valid_row;
+    --corrupted.tick;
+    check(!peaceful_precommit_ready(w,&corrupted,1),
+          "a stale encounter tick authorized a physical handoff");
+    corrupted=valid_row;
+    corrupted.event^=1;
+    check(!peaceful_precommit_ready(w,&corrupted,1),
+          "a forged encounter event authorized a physical handoff");
+    const auto old_seed=w.seed;
+    w.seed^=UINT64_C(0xA5A55A5AA5A55A5A);
+    check(!peaceful_precommit_ready(w,&valid_row,1),
+          "a stale seeded decision survived a world seed change");
+    w.seed=old_seed;
+    corrupted=valid_row;
     ++corrupted.peace.food_before;
     check(!peaceful_precommit_ready(w,&corrupted,1),
           "changed physical food stock was accepted");
