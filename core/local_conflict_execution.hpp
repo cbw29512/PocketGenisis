@@ -57,7 +57,16 @@ inline bool execute_phase(World& w,Phase& phase,const PhysicalPolicy& rules,
 #endif
     if(phase.size&&!reserve(phase.receipts.data(),phase.size))return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    // The evidence sink may reject or invalidate its observed snapshot.
+    // The evidence sink must not change the runtime's actual admissible
+    // response set. Seeded replay using a forged set alone cannot detect
+    // whether the original availability callback permitted that choice.
+    const auto& current=static_cast<const World&>(w);
+    for(std::size_t i=0;i<phase.size;++i){
+        const auto& row=phase.receipts[i];
+        if(available(current,row.pair,row.pair.actor)!=row.actor_available||
+           available(current,row.pair,row.pair.other)!=row.other_available)
+            return false;
+    }
     // Refuse any changed receipt before applying the first physical action.
     if(!peaceful_precommit_ready(w,phase.receipts.data(),phase.size,rules,sanctuary))
         return false;
