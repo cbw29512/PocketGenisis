@@ -304,6 +304,8 @@ static void check_council_jurisdiction(){
               !material_tools::can_repair(materials.tools,local_tile,local_stone)&&
               hides::valid(materials,w.tick),
               "duplicate/civilian use of a named local training implement");
+        check(!material_tools::custodians_match_world(materials.tools,w),
+              "a staged volunteer without actual admission entered a durable checkpoint");
         storage::Writer equipment_bytes;
         storage::lab_ecology::fields(equipment_bytes,*state);
         auto equipment_snapshot=std::make_unique<storage::lab_ecology::Snapshot>();
