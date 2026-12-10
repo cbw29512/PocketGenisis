@@ -579,6 +579,34 @@ static void check_military_labor(){
               !civilian_work_available(c,w->tick)&&civilian_work_available(c,w->tick+1),
               "demobilization does not refund spent time");
     }
+    // A second controlled service term consumes one *physically sourced*
+    // practice-tool wear unit through the same shared military labor claim.
+    ++w->tick;c.action=Action::idle;
+    check(military::service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
+        []() noexcept{return true;}),"staged second military term");
+    const auto local=unsigned(c.y)*width+c.x;
+    auto material=std::make_unique<hides::Store>();
+    source.stone=1;
+    check(!military::training_equipment::credit_training(*w,c,*material,nullptr)&&
+          !material->military_practice_uses,
+          "military training manufactured free equipment");
+    check(material_tools::craft(material->tools,local,source.stone)&&
+          !source.stone&&material_tools::assign(material->tools,local,c.id)&&
+          hides::valid(*material,w->tick),
+          "existing stone craft and exclusive tool custody invalid");
+    {
+        project_labor::Scope scope;
+        check(military::training_equipment::credit_training(*w,c,*material,nullptr)&&
+              material->military_practice_uses==1&&
+              material->tools.remaining[local]==construction::tools::durability-1&&
+              material->tools.custodian[local]==c.id&&
+              !material_tools::use(material->tools,local)&&
+              c.military_service.training==2&&hides::valid(*material,w->tick),
+              "actual finite training wear did not credit one exclusive duty");
+        check(!military::training_equipment::credit_training(*w,c,*material,nullptr)&&
+              material->military_practice_uses==1,
+              "repeated same-tick service duplicated tool wear");
+    }
 }
 static void check_world_shattering_disaster(){
     auto w=std::make_unique<World>();
