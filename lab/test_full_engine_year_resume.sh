@@ -51,7 +51,7 @@ cmp "$resumed/checkpoint/full-world.pglf" "$direct/checkpoint/full-world.pglf"
 cmp "$resumed/checkpoint/full-world.previous.pglf" "$direct/checkpoint/full-world.previous.pglf"
 # Read the actual published checkpoint, not a tick supplied by the test.
 # Compare live and explicitly pinned reads, and ensure observation is read-only.
-PYTHONPATH="$(dirname "$0")" python3 - "$resumed" <<'PY'
+PYTHONPATH="$(dirname "$0"):/src/lab" python3 - "$resumed" <<'PY'
 import pathlib
 import sys
 from observatory_live_checkpoint import live_pixel

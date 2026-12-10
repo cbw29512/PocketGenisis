@@ -6,6 +6,8 @@ the runtime owners. This module specifies the boundary without recipes.
 """
 import logging
 
+from lab.validate_technology_catalog import validate as validate_catalog
+
 LOG = logging.getLogger(__name__)
 REQUIRED_GATES = {
     "qualified_local_production_or_verified_delivered_asset",
@@ -17,6 +19,10 @@ REQUIRED_GATES = {
 def validate_equipment(catalog, registry):
     """Reject missing, duplicate or invented capability/asset references."""
     try:
+        # Reuse the authoritative planned-tech graph validator. Duplicate
+        # IDs, missing prerequisites, cycles and status-only unlock claims
+        # must never be mistaken for a qualified equipment supply path.
+        validate_catalog(catalog)
         nodes = {n["id"] for n in catalog["nodes"]}
         assets = {a for role in registry["roles"] for a in role["assets"]}
         policy = registry["equipment_policy"]
