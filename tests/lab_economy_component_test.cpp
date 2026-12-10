@@ -6,6 +6,7 @@
 #include "../core/military_labor.hpp"
 #include "../core/military_production_schedule.hpp"
 #include "../core/military_admission_schedule.hpp"
+#include "lab_military_delivery_cases.hpp"
 #include "../core/military_training_equipment.hpp"
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
@@ -629,6 +630,8 @@ static void check_council_jurisdiction(){
               !jgear.assets[1].holder&&jgear.manufactured==2,
               "counterfeit source stock entered real military service");
         counterfeit.reset();
+        lab::military_delivery_cases::verify(*joined,applicant.id,recruit.id,
+            chair.id,7,policy);
         // Execute the same real council and source-backed inventory through
         // the deterministic late admission scheduler. Its own labor scope
         // prevents a controlled pilot from spending the source fixture's
