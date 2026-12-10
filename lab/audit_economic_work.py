@@ -212,8 +212,9 @@ def audit(root, through):
         material_previous["garments_made"] = 0
         cordage_previous["consumed_total"] = 0
     preservation = info.get("unified_preservation_version")
-    if preservation not in (None, "1"):
+    if preservation not in (None, "1", "2"):
         raise ValueError("Unsupported food preservation policy")
+    preservation_bp = {"1": 10, "2": 100}.get(preservation, 0)
     site_version = info.get("food_site_evidence_version")
     if site_version not in (None, "1"):
         raise ValueError("Unsupported food site evidence policy")
@@ -266,7 +267,7 @@ def audit(root, through):
                 if preservation and table == "food-work":
                     deadline = uint(row["fresh_expiry"], "fresh expiry", (1 << 64)-1)
                     level = uint(row["retained_level"], "retained level", 5)
-                    expected = (int(row["tick"]) + 240 + 240*level*10//10000
+                    expected = (int(row["tick"]) + 240 + 240*level*preservation_bp//10000
                                 if row["task"] == "deposit" else 0)
                     if deadline != expected:
                         raise ValueError("Actual fresh deadline disagrees with retained level")

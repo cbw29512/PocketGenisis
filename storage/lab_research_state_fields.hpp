@@ -70,7 +70,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     for(unsigned level=0;level<=5;++level)
         hash=mix_identity(hash,static_cast<std::uint32_t>(
             annual_research::research_complexity_modifier(level,5)));
-#ifdef PG_LAB_STORAGE_PRESERVATION_EXPERIMENT
+#if defined(PG_LAB_STORAGE_PRESERVATION_EXPERIMENT) || defined(PG_LAB_MVP_WIRING_EXPERIMENT)
     hash=mix_identity(hash,UINT64_C(0x53544f5252455331));
     for(unsigned level=0;level<=5;++level)
         hash=mix_identity(hash,static_cast<std::uint32_t>(

@@ -48,6 +48,20 @@ class EconomicWorkAuditTest(unittest.TestCase):
         self.assertEqual(result["registered_role_tasks"], {"7": 1})
         self.assertEqual(result["reconciled_engine_totals"]["food_deposited"], 1)
 
+    def test_food_preservation_receipts_distinguish_versioned_scales(self):
+        info = self.root / "run.meta"
+        base = info.read_text()
+        self.fields["food-work"] += ("fresh_expiry",)
+        self.write(1, "food-work", [])
+        for version, expected, wrong in (("1", 280, 282), ("2", 282, 280)):
+            with self.subTest(version=version):
+                info.write_text(base + f"unified_preservation_version={version}\n")
+                self.write(0, "food-work", [dict(self.deposit, fresh_expiry=expected)])
+                self.assertEqual(audit(self.root, 200)["reconciled_engine_totals"]["food_deposited"], 1)
+                self.write(0, "food-work", [dict(self.deposit, fresh_expiry=wrong)])
+                with self.assertRaisesRegex(ValueError, "deadline disagrees"):
+                    audit(self.root, 200)
+
     def test_versioned_food_sites(self):
         with (self.root / "run.meta").open("a") as stream:
             stream.write("food_site_evidence_version=1\n")
