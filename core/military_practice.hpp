@@ -5,6 +5,19 @@ namespace genesis::military::practice {
 // Provisional physical practice cost, one existing condition unit per
 // credited action. Do not destroy the last usable unit until replacement
 // or discharge has a canonical transaction. No new experience ledger.
+// Separate deterministic personal decision domain; never advance the
+// shared world RNG. Current inclination and health are provisional
+// willingness/readiness weights, not a historical training probability.
+inline bool willing(const World& w,const Citizen& soldier) noexcept {
+    if(soldier.combat_inclination>100||soldier.health>100)return false;
+    const unsigned threshold=1u+(98u*unsigned(soldier.combat_inclination)*
+        unsigned(soldier.health))/10000u;
+    auto identity=capability::individual(w.seed,soldier.id,UINT64_C(0x4D494C5052414331));
+    Rng decision{identity.next()^w.tick};
+    std::uint32_t roll{};
+    return decision.bounded(decision_probability::faces,roll)&&
+        probability::succeeds_on<decision_probability::faces>(roll,threshold);
+}
 inline bool train(World& w,Citizen& soldier,equipment::Book& stock,
         const discovery::State& knowledge,const construction::State& sites,
         const multi_field::State& farms,const housing::State& homes,
@@ -30,7 +43,7 @@ inline bool train(World& w,Citizen& soldier,equipment::Book& stock,
             polity::membership(w,sites,farms,homes,soldier).polity==book.organization;
         break;
     }
-    if(!authorized)return false;
+    if(!authorized||!willing(w,soldier))return false;
     return labor::credit(w,soldier,true,sanctuary,[&]() noexcept {
         return equipment::wear(stock,w,book.admission.asset,soldier,1);
     });
