@@ -10,6 +10,8 @@
 //   PG_ADVANCED_GEOLOGY_LAB_PROBE has no world_step mine, haul, or smelt call.
 //   PG_ELECROW_GENESIS_TRIAL is the device trial, not this host profile.
 
+#include "lab_military_policy_profile.hpp"
+
 #define PG_DISPOSABLE_SCALE_PROBE
 #define PG_DISPOSABLE_4096_PROBE
 #define PG_LAB_DISEASE_EVIDENCE
@@ -120,14 +122,6 @@
 #define PG_LAB_FARM_POSITION_EXPERIMENT
 #define PG_LAB_HARVEST_EVIDENCE
 #define PG_LAB_RAW_HIDE_EXPERIMENT
-// This separate opt-in accepts a calibrated/owner-supplied D100 policy.
-// Neither compilation nor the normal full-engine profile grants a rate.
-#ifdef PG_MILITARY_VOLUNTEER_FACES
-#if PG_MILITARY_VOLUNTEER_FACES < 1 || PG_MILITARY_VOLUNTEER_FACES >= 100
-#error "Military acceptance faces must be 1..99, never automatic certainty"
-#endif
-#define PG_LAB_MILITARY_VOLUNTEER_RUNTIME_EXPERIMENT
-#endif
 // Reuse the existing versioned environmental and annual-event owners.
 // Reserved catastrophe proposals remain explicitly non-executing.
 #ifndef PG_LAB_SPECTRUM_EXPERIMENT
