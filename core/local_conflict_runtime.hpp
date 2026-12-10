@@ -84,9 +84,13 @@ inline bool reserve_alternative(const World& w,const Citizen& c,const SupplyView
         if(!site.started||!site.finished||site.finished>w.tick||
            !storage::reachable_at(w,site,c))continue;
         const auto& stock=storage::local_state(*supplies.reserve,i);
-        if(stock.balance&&stock.withdrawn!=UINT64_MAX&&stock.lots.count==stock.balance&&
+        // An apparent portion is not an alternate supply when the shared
+        // reserve owner rejects its actual deposit/withdrawal/spoilage ledger.
+        // Cheap stock/expiry guards precede the bounded owner validation.
+        if(stock.balance&&stock.lots.count==stock.balance&&
            stock.lots.count<=stock.lots.expiry.size()&&
-           stock.lots.expiry[stock.lots.count-1]>w.tick)return true;
+           stock.lots.expiry[stock.lots.count-1]>w.tick&&
+           storage::valid_local(stock))return true;
     }
     return false;
 }
