@@ -13,16 +13,20 @@ inline void verify_precommit(World& w,const EncounterReceipt& valid_row) {
     const auto* mover=live_citizen(w,valid_row.peace.mover);
     const auto source=std::size_t(valid_row.pair.y)*width+valid_row.pair.x;
     check(mover&&valid_row.peace.food_recipient&&
-          peaceful_precommit_ready(w,&valid_row,1),
+          peaceful_precommit_ready(w,&valid_row,1,valid_row.policy),
           "real negotiated food handoff rejected by precommit");
     auto corrupted=valid_row;
     --corrupted.tick;
-    check(!peaceful_precommit_ready(w,&corrupted,1),
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "a stale encounter tick authorized a physical handoff");
     corrupted=valid_row;
     corrupted.event^=1;
-    check(!peaceful_precommit_ready(w,&corrupted,1),
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "a forged encounter event authorized a physical handoff");
+    corrupted=valid_row;
+    ++corrupted.policy.decisions.winning_faces;
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
+          "forged probabilities bypassed the actual conflict policy");
     const auto old_seed=w.seed;
     bool changed_seed_found=false;
     // Find a REAL seeded different decision, not an assumed lucky draw.
@@ -36,7 +40,7 @@ inline void verify_precommit(World& w,const EncounterReceipt& valid_row) {
             other.peace.kind!=valid_row.peace.kind||
             other.peace.mover!=valid_row.peace.mover)){
             changed_seed_found=true;
-            check(!peaceful_precommit_ready(w,&valid_row,1),
+            check(!peaceful_precommit_ready(w,&valid_row,1,valid_row.policy),
                   "a different seeded outcome accepted a stale peaceful receipt");
         }
     }
@@ -44,26 +48,26 @@ inline void verify_precommit(World& w,const EncounterReceipt& valid_row) {
     check(changed_seed_found,"failed to find a different actual seeded outcome");
     corrupted=valid_row;
     ++corrupted.peace.food_before;
-    check(!peaceful_precommit_ready(w,&corrupted,1),
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "changed physical food stock was accepted");
     corrupted=valid_row;
     corrupted.peace.destination_plus_one=static_cast<unsigned>(source+1);
-    check(!peaceful_precommit_ready(w,&corrupted,1),
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "a non-movement consumed a retreat action");
     corrupted=valid_row;
     corrupted.peace.hunger_after=corrupted.peace.hunger_before;
-    check(!peaceful_precommit_ready(w,&corrupted,1),
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "forged nutrition credit was accepted");
     corrupted=valid_row;
     corrupted.peace.food_recipient=valid_row.peace.mover;
-    check(!peaceful_precommit_ready(w,&corrupted,1),
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "yielding party was also credited the portion");
     corrupted=valid_row;
     corrupted.peace.water_recipient=valid_row.peace.food_recipient;
-    check(!peaceful_precommit_ready(w,&corrupted,1),
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "one food negotiation also minted a water claim");
     std::array<EncounterReceipt,2> batch{{valid_row,corrupted}};
-    check(!peaceful_precommit_ready(w,batch.data(),batch.size())&&
+    check(!peaceful_precommit_ready(w,batch.data(),batch.size(),valid_row.policy)&&
           mover->action==Action::idle&&w.tiles[source].food==1,
           "failed later handoff partially mutated an earlier encounter");
 }
