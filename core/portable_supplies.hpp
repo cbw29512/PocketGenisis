@@ -148,16 +148,20 @@ inline bool take(World& w,const Citizen& recipient,Citizen& provider,bool water)
     expire(w,provider);
     auto& stock=water?provider.carried.water:provider.carried.food;
     if(!stock)return false;
+    auto& consumed=water?w.supplies.consumed_water:w.supplies.consumed_food;
+    auto& shared=water?w.supplies.shared_water:w.supplies.shared_food;
+    const auto gathered=water?w.supplies.gathered_water:w.supplies.gathered_food;
+    const auto spoiled=water?std::uint64_t{0}:w.supplies.spoiled_food;
+    // A portable debit must have an unused physical credit. Reject an
+    // inconsistent ledger before publishing consumption or exposure.
+    if(!valid(provider)||consumed>=gathered||spoiled>=gathered-consumed||
+       shared>consumed)return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(water&&!pollution_exposure::consume_carried(w,recipient,provider))return false;
 #endif
     --stock;
-    auto& consumed=water?w.supplies.consumed_water:w.supplies.consumed_food;
     ++consumed;
-    if(recipient.id!=provider.id){
-        auto& shared=water?w.supplies.shared_water:w.supplies.shared_food;
-        ++shared;
-    }
+    if(recipient.id!=provider.id)++shared;
     if(!provider.carried.food)provider.carried.food_until=0;
     return true;
 }
