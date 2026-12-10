@@ -117,7 +117,7 @@ inline bool assign(Book& b,unsigned tile,std::uint64_t mortal) noexcept {
 }
 inline bool release(Book& b,unsigned tile,std::uint64_t mortal) noexcept {
     if(tile>=slots||mortal<3||b.custodian[tile]!=mortal||
-       !b.remaining[tile]||!b.active_custodies)return false;
+       !b.remaining[tile]||!b.active_custodies||!valid(b))return false;
     b.custodian[tile]=0;--b.active_custodies;return true;
 }
 // One real durability unit is worn by the named custodian. The existing
