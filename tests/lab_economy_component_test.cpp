@@ -835,8 +835,10 @@ static void check_military_demobilization_custody(){
           "qualified discharge did not atomically release conserved equipment");
     check(!military::training_equipment::demobilize(*w,c,*material,
               []() noexcept{return true;})&&
-          material_tools::use(material->tools,tile)&&
-          material->tools.remaining[tile]==wear-1&&material->tools.used==1,
+          material_tools::available(material->tools,tile,stone)&&
+          !material->tools.active_custodies&&
+          material->tools.remaining[tile]==wear&&
+          material->tools.used==0&&hides::valid(*material,w->tick),
           "discharged service locked civilian tools or spent twice");
 }
 static void check_world_shattering_disaster(){
