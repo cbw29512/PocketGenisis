@@ -2,64 +2,52 @@
 #include "military_labor.hpp"
 
 namespace genesis::military::admission {
-// Explicit laboratory policy. No default thresholds or automatic grants.
-// Individual D100 decisions are stable within a mandate, rather than
-// rerolling every tick until an unwilling Pixel eventually accepts.
-struct Policy {unsigned minimum_strength{},minimum_inclination{},base_faces{};};
-inline constexpr unsigned version=1;
-inline constexpr std::uint64_t domain=UINT64_C(0x564f4c554e544531);
-inline bool valid_policy(const Policy& p) noexcept {
-    return p.minimum_strength>=1&&p.minimum_strength<=100&&
-           p.minimum_inclination>=1&&p.minimum_inclination<=100&&
-           p.base_faces>=1&&p.base_faces<=99;
-}
-struct Decision {unsigned strength{},inclination{},faces{},roll{};};
-inline Decision decide(const World& w,const Citizen& applicant,std::uint64_t organization,
-        std::uint64_t mandate_since,const Policy& p) noexcept {
-    if(!valid_policy(p)||!organization||!mandate_since||mandate_since>w.tick||
-       applicant.id<3||!discovery::available(applicant)||is_ill(applicant)||
-       applicant.birth_tick>w.tick||biological_age_years(applicant,w.tick)<18)return {};
-    const auto strength=effective_score(applicant,applicant.strength,w.tick,Capability::strength)*
-        unsigned(applicant.health)/100;
-    const auto inclination=unsigned(applicant.combat_inclination);
-    if(strength<p.minimum_strength||inclination<p.minimum_inclination||inclination>100)return {};
-    // Explicit provisional laboratory acceptance curve, not historical
-    // calibration. Even maximal inclination retains a refusal face.
-    const auto faces=std::max(1u,p.base_faces*inclination/100);
-    Rng root{w.seed^domain};Rng person{root.next()^applicant.id};
-    Rng polity_rng{person.next()^organization};Rng random{polity_rng.next()^mandate_since};
-    std::uint32_t roll{};
-    if(!random.bounded(100,roll))return {};
-    return {strength,inclination,faces,roll+1};
-}
-// No partial issue. Fresh preflight, actual consent, local unissued
-// manufactured equipment and existing rations all precede publication.
-// Rations remain carried and ordinary survival owns their consumption.
+// One shared individual D100 consent primitive. Service admission must not
+// invent a second resolver, seed domain, historical curve or default rate.
+// The source-specific policy is merely the existing approved face count.
+using Policy=recruitment::Policy;
+using Decision=recruitment::Consent;
+
+// A verified, physical service issue is atomic across active service,
+// named manufactured stock, and the single existing shared labor action.
 inline bool enlist(World& w,const discovery::State& knowledge,const construction::State& sites,
         const multi_field::State& farms,const housing::State& homes,
         const infrastructure::Responsibilities& shelters,equipment::Book& stock,
         const Citizen& chair,Citizen& applicant,std::uint64_t organization,std::uint64_t asset,
-        const founder_policy::Sanctuary* sanctuary,const Policy& policy,Decision& decision) noexcept {
+        const founder_policy::Sanctuary* sanctuary,Policy policy,Decision& decision) noexcept {
     decision={};
-    const auto candidate=labor::prepare_enlistment(w,knowledge,sites,farms,homes,shelters,
-        chair,applicant,organization,sanctuary);
-    if(!candidate.pixel)return false;
+    // Actual military admission never reaches certainty; the read-only
+    // universal consent test may still verify the D100 full-face boundary.
+    if(!policy.configured||!policy.acceptance_faces||
+       policy.acceptance_faces>=decision_probability::faces)return false;
+    const auto approved=labor::prepare_voluntary_enlistment(
+        w,knowledge,sites,farms,homes,shelters,chair,applicant,
+        organization,sanctuary,policy);
+    const auto& candidate=approved.candidate;
+    const auto& consent=approved.consent;
+    if(candidate.pixel!=applicant.id||candidate.tick!=w.tick||
+       !recruitment::valid(consent)||!consent.accepted||
+       !consent.effective_strength||!consent.inclination||
+       consent.acceptance_faces>=decision_probability::faces)return false;
     const auto* item=equipment::find(stock,asset);
     if(!item||item->kind!=equipment::Kind::basic||!item->producer||
        !item->production_community||item->holder||item->organization!=organization||
        item->tile!=unsigned(applicant.y)*width+applicant.x||item->changed_tick>=w.tick)return false;
-    decision=decide(w,applicant,organization,candidate.mandate_since,policy);
-    if(!decision.roll||decision.roll>decision.faces)return false;
+    // Stage the full source-specific term in the same resident book before
+    // a physical checkout. All checks are side-effect-free up to issue().
     auto staged=applicant;
     staged.military_service=candidate.service_book;
     auto& b=staged.military_service;
-    b.admission={asset,chair.id,candidate.mandate_since,
-        static_cast<std::uint8_t>(decision.strength),static_cast<std::uint8_t>(decision.inclination),
-        static_cast<std::uint8_t>(decision.faces),static_cast<std::uint8_t>(decision.roll)};
+    b.admission={asset,candidate.authority.chair,candidate.mandate_since,
+        static_cast<std::uint8_t>(consent.effective_strength),
+        static_cast<std::uint8_t>(consent.inclination),
+        static_cast<std::uint8_t>(consent.acceptance_faces),
+        static_cast<std::uint8_t>(consent.face)};
     if(!valid_military_service(staged,w.tick)||!service::runtime_admitted(b)||
        !equipment::issue(stock,w,asset,organization,applicant))return false;
     applicant.military_service=b;
     project_labor::used(w,applicant.id);
+    decision=consent;
     return true;
 }
 // Verify cross-owner custody at canonical integrated boundaries. A
