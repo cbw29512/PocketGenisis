@@ -56,19 +56,18 @@ inline bool credit_training(World& w,Citizen& recruit,hides::Store& materials,
         return true;
     });
 }
-// Both authorized release and actual desertion are exits from one finite
-// service book. Physical workshop custody is settled before publishing the
-// service result. Neither exit restores spent labor or worn equipment.
+// A service exit must not leave a paid, physically retained workshop tool
+// locked to a civilian. The military service book and conserved custody share
+// one synchronous transaction; neither authorization nor ending service
+// manufactures another implement, refunds labor, or credits a ration.
 //
-// The caller owns an independently proven exit event. A Boolean callback
-// is not itself a military scheduler, consent die or political decision.
-template<class Verified>
-inline bool end_service(const World& w,Citizen& soldier,hides::Store& materials,
-        service::Status reason,const Verified& verified_exit) noexcept {
-    static_assert(noexcept(verified_exit()),
-                  "military exit verification must not throw");
-    if(reason!=service::Status::demobilized&&reason!=service::Status::deserted)
-        return false;
+// The caller supplies an already-verified service discharge decision. This
+// helper is deliberately not an autonomous enlistment/discharge scheduler.
+template<class Authorized>
+inline bool demobilize(const World& w,Citizen& soldier,hides::Store& materials,
+        const Authorized& authorized_discharge) noexcept {
+    static_assert(noexcept(authorized_discharge()),
+                  "discharge authorization must not throw");
     if(soldier.id<3||!soldier.health||soldier.x>=width||soldier.y>=height||
        live_citizen(w,soldier.id)!=&soldier||
        soldier.military_service.status!=service::Status::active||
@@ -78,9 +77,9 @@ inline bool end_service(const World& w,Citizen& soldier,hides::Store& materials,
     // Stage all changes to the small service record before any physical debit.
     // The shared service owner rejects invalid dates and non-active records.
     auto next=soldier.military_service;
-    if(!service::end(next,w.tick,reason)||
+    if(!service::end(next,w.tick,service::Status::demobilized)||
        !service::valid(next,soldier.id,soldier.birth_tick,w.tick)||
-       !verified_exit())return false;
+       !authorized_discharge())return false;
     const auto tile=unsigned(soldier.y)*width+soldier.x;
     // The validated world predicate guarantees that any current named
     // checkout is on the soldier's own tile. Release is guarded by the same
@@ -90,19 +89,5 @@ inline bool end_service(const World& w,Citizen& soldier,hides::Store& materials,
     // No subsequent failure path exists after the actual stock release.
     soldier.military_service=next;
     return true;
-}
-// Keep the existing named caller interface stable; exit policy belongs to
-// its source rather than inventing a new rule in the material ledger.
-template<class Authorized>
-inline bool demobilize(const World& w,Citizen& soldier,hides::Store& materials,
-        const Authorized& authorized_discharge) noexcept {
-    return end_service(w,soldier,materials,service::Status::demobilized,
-                       authorized_discharge);
-}
-template<class Verified>
-inline bool desert(const World& w,Citizen& soldier,hides::Store& materials,
-        const Verified& verified_desertion) noexcept {
-    return end_service(w,soldier,materials,service::Status::deserted,
-                       verified_desertion);
 }
 } // namespace genesis::military::training_equipment

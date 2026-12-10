@@ -9,7 +9,8 @@ inline void* context=nullptr;
 struct Inputs {unsigned hide{},binding{};bool ready{};};
 inline Inputs plan(const hides::Store& s,unsigned tile,unsigned stone) noexcept {
     if(!material_tools::available(s.tools,tile,stone)||s.fault||s.prepared_count>hides::prepared_slots||s.bindings.count>cordage::slots||
-       s.garments_made==UINT64_MAX)return {};
+       s.garments_made>UINT64_MAX-s.equipment_made||
+       s.garments_made+s.equipment_made==UINT64_MAX)return {};
     const auto lower=[&](const auto& lots,unsigned count) noexcept {
         unsigned first=0;
         while(first<count){
@@ -94,6 +95,17 @@ template<class Lots> inline void take(Lots& lots,std::uint16_t& count,unsigned a
     for(unsigned i=at+1;i<count;++i)lots[i-1]=lots[i];
     lots[--count]={};
 }
+// Shared abstract material assembly, used by civilian and protective outputs.
+// The admitted producer increments exactly one output counter after success.
+inline bool consume_assembly(hides::Store& s,unsigned tile,const Inputs& p) noexcept {
+    if(!p.ready||p.hide>=s.prepared_count||p.binding>=s.bindings.count||
+       s.prepared[p.hide].tile!=tile||s.bindings.lots[p.binding].tile!=tile||
+       !s.prepared[p.hide].units||!s.bindings.lots[p.binding].units||
+       s.bindings.consumed==UINT64_MAX||!material_tools::use(s.tools,tile))return false;
+    take(s.prepared,s.prepared_count,p.hide);
+    take(s.bindings.lots,s.bindings.count,p.binding);
+    ++s.bindings.consumed;return true;
+}
 inline bool commit(hides::Store& s,World& w,const discovery::State& k,Citizen& c,
         const founder_policy::Sanctuary* sanctuary,std::uint64_t recipient,std::uint64_t market=0) noexcept {
     if(!w.tick||!eligible(w,k,c,sanctuary)||!hides::valid(s,w.tick))return false;
@@ -128,10 +140,8 @@ inline bool commit(hides::Store& s,World& w,const discovery::State& k,Citizen& c
                 tool_before,s.tools.remaining[tile],false,true,0});
             return true;
         }
-        if(!material_tools::use(s.tools,tile))return false;
-        take(s.prepared,s.prepared_count,p.hide);
-        take(s.bindings.lots,s.bindings.count,p.binding);
-        ++s.bindings.consumed;++s.garments_made;
+        if(!consume_assembly(s,tile,p))return false;
+        ++s.garments_made;
         ++c.garment.made;wearer.garment.issued=w.tick;++wearer.garment.received;
         c.action=Action::process_material;
         sink(context,{w.tick,c.id,known.community,s.garments_made,c.garment.made,
