@@ -1,5 +1,6 @@
 #pragma once
 #include "military_labor.hpp"
+#include "military_population.hpp"
 #include "raw_hide_store.hpp"
 #include "material_tool_custody_validation.hpp"
 
@@ -87,7 +88,8 @@ inline bool advance(World& w,const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
         const housing::State& homes,const infrastructure::Responsibilities& shelters,
         equipment::Book& stock,const hides::Store& materials,
-        const founder_policy::Sanctuary* sanctuary,Decision& result) noexcept {
+        const founder_policy::Sanctuary* sanctuary,Decision& result,
+        population::Policy population_policy={}) noexcept {
     result={};
     if(!project_labor::active||!stock.count||stock.count>stock.assets.size())return false;
     for(unsigned i=0;i<construction::store_count;++i){
@@ -113,7 +115,8 @@ inline bool advance(World& w,const discovery::State& knowledge,
                 local_stock[item.tile]=static_cast<std::uint16_t>(j+1);
             supplied=true;
         }
-        if(!supplied)continue;
+        if(!supplied||!population::vacancy(population::count(w,sites,farms,homes,
+                term.organization),population_policy))continue;
         Decision best{};Citizen* selected=nullptr;std::uint64_t asset=0;
         for(unsigned n=0;n<w.descendant_count;++n){
             auto& candidate=w.descendants[n];
