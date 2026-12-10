@@ -13,6 +13,7 @@
 #include "military_service_reconciliation.hpp"
 #include "military_supply_schedule.hpp"
 #include "military_replacement.hpp"
+#include "military_guard.hpp"
 #include "spectrum_disaster.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -21,6 +22,9 @@
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
 #include "local_conflict_runtime.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "polity_hostility.hpp"
+#endif
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
 #if defined(PG_LAB_PREDATOR_RUNTIME_EXPERIMENT) && !defined(PG_LAB_COMBINED_HAZARD_EXPERIMENT)
@@ -709,7 +713,8 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         military::admission::Decision admitted{};
         (void)military::admission::advance(w,research,sites,farms,*residences,upkeep->roles,
             *military_gear,wild.raw_hides,sanctuary,admitted);
-        (void)military::practice::advance(w,*military_gear,research,sites,farms,
+        military::command::reconcile(w,*military_gear,research,sites,farms,*residences,sanctuary);
+        (void)military::guard::schedule(w,*military_gear,research,sites,farms,
             *residences,sanctuary);
     }
 #endif
@@ -727,6 +732,11 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
 #endif
 #ifdef PG_LAB_CONFLICT_RUNTIME_EXPERIMENT
     bool conflict_fatality=false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto political_context=residences?
+        polity_hostility::capture(w,research,sites,farms,*residences,sanctuary):
+        polity_hostility::Context{};
+#endif
     if(!local_conflict::runtime::finish(w,sanctuary,conflict_fatality
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
         ,injury::runtime::Admit{*wounds}
@@ -735,6 +745,11 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         ,local_conflict::runtime::SupplyView{&sites,&reserve}
 #endif
         ))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(political_context.tick&&local_conflict::runtime::active)
+        polity_hostility::consume_completed(farms.hostility,political_context,
+            local_conflict::runtime::active->phase());
+#endif
     if(conflict_fatality){
         discovery::reconcile_holders(w,research);
         discovery::mirror_experiment(research);

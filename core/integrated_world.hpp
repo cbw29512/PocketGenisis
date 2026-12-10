@@ -308,6 +308,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     if(!manure::valid_carrier(s.world,s.animals.organic)||
        !career_support::valid_windows(s.world,s.sites,s.farms,s.reserve)||
        !food_council::valid_all(s.farms,tick)||!food_barter::valid(s.farms.market,tick)||
+       !polity_hostility::valid(s.farms.hostility,tick)||
        !food_council::matches_all(s.farms,food_council::jurisdictions(
            s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)))return false;
 #endif

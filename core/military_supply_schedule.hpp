@@ -3,7 +3,8 @@
 
 namespace genesis::military::supply {
 // One paid delivery step per world tick. Move an actual manufactured
-// unissued basic item toward a consenting qualified resident. No free
+// unissued basic item toward an existing soldier needing replacement,
+// or a consenting qualified resident. No free
 // teleportation, new stock, duplicate ration debit or recruitment credit.
 inline bool advance(World& w,const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
@@ -27,16 +28,37 @@ inline bool advance(World& w,const discovery::State& knowledge,
         for(unsigned j=0;j<stock.count;++j){
             const auto& a=stock.assets[j];
             if(!a.holder&&a.kind==equipment::Kind::basic&&a.producer&&
-               a.production_community&&a.organization==term.organization&&
+               a.production_community&&a.condition>1&&a.organization==term.organization&&
                a.changed_tick<w.tick&&a.tile<w.tiles.size()){
                 item=&a;break;
             }
         }
         if(!item)continue;
-        if(!counted){totals=population::regional_counts(w,sites,farms,homes,sanctuary);counted=true;}
-        if(!population::vacancy(totals.for_organization(term.organization),policy))continue;
         const Citizen* target=nullptr;unsigned nearest=width+height;
-        for(unsigned n=0;n<w.descendant_count;++n){
+        // Existing forces receive replacement priority, even when no
+        // additional recruitment is permitted. All current service and
+        // custody checks remain mandatory at the eventual exchange.
+        for(unsigned j=0;j<stock.count;++j){
+            const auto& worn=stock.assets[j];
+            if(!worn.holder||worn.kind!=equipment::Kind::basic||worn.condition!=1||
+               worn.organization!=term.organization||worn.changed_tick>=w.tick)continue;
+            const auto* soldier=live_citizen(w,worn.holder);
+            if(!soldier||!service::runtime_admitted(soldier->military_service)||
+               service::current_asset(soldier->military_service)!=worn.id||
+               soldier->military_service.organization!=term.organization||
+               !labor::eligible(w,*soldier,sanctuary)||is_ill(*soldier)||
+               !land_walkable(w,soldier->x,soldier->y)||
+               polity::membership(w,sites,farms,homes,*soldier).polity!=term.organization)continue;
+            const auto distance=unsigned(std::abs(int(soldier->x)-int(item->tile%width))+
+                                         std::abs(int(soldier->y)-int(item->tile/width)));
+            if(distance<nearest){target=soldier;nearest=distance;}
+        }
+        const bool replacement=target!=nullptr;
+        if(!replacement){
+            if(!counted){totals=population::regional_counts(w,sites,farms,homes,sanctuary);counted=true;}
+            if(!population::vacancy(totals.for_organization(term.organization),policy))continue;
+        }
+        for(unsigned n=0;!replacement&&n<w.descendant_count;++n){
             const auto& c=w.descendants[n];
             if(c.x>=width||c.y>=height||!discovery::available(c)||
                !portable::ration_ready(c,w.tick)||!land_walkable(w,c.x,c.y))continue;
@@ -51,7 +73,7 @@ inline bool advance(World& w,const discovery::State& knowledge,
             target=&c;nearest=distance;
             if(!distance)break;
         }
-        // Preserve local stock when direct admission is already possible.
+        // Preserve local stock for direct replacement or admission.
         if(!target||!nearest)continue;
         for(unsigned n=0;n<w.descendant_count;++n){
             auto& worker=w.descendants[n];

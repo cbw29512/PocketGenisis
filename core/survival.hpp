@@ -171,6 +171,12 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     // have already consumed their action if necessary.
     if(travel&&annual_family::seek_partner(w,f))return;
 #endif
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT) && defined(PG_PORTABLE_SUPPLIES_PROBE)
+    // Ready active service keeps the ordinary idle action available for
+    // the late military owner. Missing portions use existing collection;
+    // if collection fails, ordinary exploration and survival still apply.
+    if(portable::prepare_service_ration(w,f,allow_portable_food(w,f,reserve_food)))return;
+#endif
     // Reserve a free action for productive work instead of random wandering.
     // Survival, care and founder reunion have already had priority.
     if(work(w,f)) return;

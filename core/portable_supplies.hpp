@@ -126,6 +126,19 @@ inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
     }else return false;
     c.action=Action::gather;return true;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Called only after ordinary survival, care and rest. Reuse the same
+// portable gathering transaction, expiry, source provenance and reserve
+// policy. A fully supplied active soldier keeps an idle action for late
+// military work; a missing ration never creates stock or relief.
+inline bool prepare_service_ration(World& w,Citizen& c,bool allow_food) noexcept {
+    if(c.action!=Action::idle||!c.health||
+       c.military_service.status!=military::service::Status::active||
+       !military::service::runtime_admitted(c.military_service))return false;
+    if(ration_ready(c,w.tick))return true;
+    return gather(w,c,allow_food);
+}
+#endif
 // This is only the stock debit. The shared care/consumption transaction
 // applies need relief and assigns the provider's action exactly once.
 inline bool take(World& w,const Citizen& recipient,Citizen& provider,bool water) noexcept {

@@ -2,6 +2,7 @@
 #include "../tools/lab_full_statistics.hpp"
 #include "../tools/lab_spectrum_evidence.hpp"
 #include "../core/annual_world_policy.hpp"
+#include "../core/wartime_escalation_magnitude.hpp"
 #include "../storage/lab_full_checkpoint.hpp"
 #include <iostream>
 #include <memory>
@@ -24,6 +25,34 @@ int main(){
         static_assert(!annual_policy::legacy_meteor_enabled);
         static_assert(storage::annual_event_component::rules==1+annual_policy::version);
         static_assert(annual_policy::version==spectrum::rules_version);
+        // Enumerate latent triples with unneeded dice suppressed.
+        namespace magnitude=military::wartime_magnitude;
+        unsigned none=0,fizzle=0,local=0,worldwide=0,maximum=0;
+        for(unsigned w=1;w<=1000;++w)for(unsigned l=1;l<=10;++l)
+            for(unsigned g=1;g<=10;++g){
+                const auto r=magnitude::classify(w,w==1?l:0,w==1&&l==10?g:0);
+                none+=r.scope==magnitude::Scope::none;
+                fizzle+=r.scope==magnitude::Scope::fizzle;
+                local+=r.scope==magnitude::Scope::local;
+                worldwide+=r.scope==magnitude::Scope::worldwide;
+                maximum+=r.scope==magnitude::Scope::worldwide&&r.global_face==10;
+            }
+        check(none==99900&&fizzle==10&&local==81&&worldwide==9&&maximum==1,
+              "exact hierarchical wartime opportunity budget");
+        check(magnitude::classify(2,1).scope==magnitude::Scope::invalid&&
+              magnitude::classify(1,2,10).scope==magnitude::Scope::invalid&&
+              magnitude::classify(1,10).scope==magnitude::Scope::invalid,
+              "reject extra and missing conditional dice");
+        check(magnitude::evaluate(47,1,false,true).scope==magnitude::Scope::invalid&&
+              magnitude::evaluate(47,1,true,false).scope==magnitude::Scope::invalid,
+              "no nuclear opportunity without war and verified capability");
+        for(std::uint64_t seed=1;seed<=1000;++seed){
+            const auto a=magnitude::evaluate(seed,1,true,true);
+            const auto b=magnitude::evaluate(seed,ticks_per_year,true,true);
+            check(a.scope==b.scope&&a.world_face==b.world_face&&
+                  a.local_face==b.local_face&&a.global_face==b.global_face,
+                  "same world-year cannot reroll through another war or tick");
+        }
         // The production weather cache and ecology consumers use the same
         // policy as the statistics, including starts and expiry boundaries.
         const auto seed=seed_for(993);

@@ -9,6 +9,8 @@
 #include "../core/military_service_reconciliation.hpp"
 #include "../core/military_supply_schedule.hpp"
 #include "../core/military_replacement.hpp"
+#include "lab_military_guard_cases.hpp"
+#include "lab_polity_hostility_cases.hpp"
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "lab_military_demobilization_cases.hpp"
@@ -139,6 +141,7 @@ static void check_council_jurisdiction(){
         state->residences,w.descendants[3],7,nullptr);
     check(term.organization==7&&term.chair==6&&term.since==second.since&&
           term.formed==second.formed,"actual office term bound to current chair");
+    lab::polity_hostility_cases::verify(*state);
     // Lose a staffed field before the normal council reconciliation.
     // The cached office still exists but must not authorize anything.
     const auto manager=farms.roles[1].manager;
@@ -924,6 +927,7 @@ static void check_council_jurisdiction(){
               recruit.carried.food==1&&recruit.carried.water==1&&
               enlistment::valid_custody(jw,jgear)&&!practice(),
               "actual practice conserves issued condition and exclusive action");
+        lab::military_guard_cases::verify(*joined,recruit.id);
         ++jw.tick;
         jgear.assets[1].condition=1;
         project_labor::Scope exhausted_tick;
@@ -956,6 +960,37 @@ static void check_council_jurisdiction(){
                       "same tick manufacture cannot replace service load");
             }
             ++rw.tick;worker.action=Action::idle;
+            // Separate remote delivery fixture uses the very same paid
+            // manufactured replacement. Zero recruitment quota must not
+            // suppress sustainment of an existing active term.
+            {
+                auto remote=std::make_unique<integrated::State>(*replacement);
+                auto& dw=remote->world;auto& dg=remote->military_equipment;
+                auto& carrier=dw.descendants[4];auto& active=dw.descendants[5];
+                const unsigned from=dg.assets[2].tile,to=from+1;
+                dw.tiles[to].surface=Surface::land;
+                active.x=to%width;active.y=to/width;
+                carrier.x=from%width;carrier.y=from/width;
+                carrier.action=Action::idle;active.action=Action::idle;
+                project_labor::Scope delivery_tick;work_accident::Capture exposure;
+                check(portable::prepare_service_ration(dw,active,true)&&
+                      active.action==Action::idle,"supplied active soldier retains duty action");
+                check(military::supply::advance(dw,remote->knowledge,remote->sites,remote->farms,
+                      remote->residences,remote->upkeep.roles,dg,nullptr,{0})&&
+                      dg.assets[2].tile==to&&dg.assets[2].carrier==carrier.id&&
+                      exposure.pending().work.size()==1&&!dg.assets[2].holder,
+                      "paid replacement transport independent of recruitment vacancy");
+                check(!military::replacement::advance(dw,remote->knowledge,remote->sites,
+                      remote->farms,remote->residences,dg,remote->wild.raw_hides,nullptr),
+                      "delivered replacement cannot be issued on transport tick");
+                ++dw.tick;
+                project_labor::Scope issue_tick;
+                check(military::replacement::advance(dw,remote->knowledge,remote->sites,
+                      remote->farms,remote->residences,dg,remote->wild.raw_hides,nullptr)&&
+                      military::service::current_asset(active.military_service)==3&&
+                      active.military_service.admission.asset==2&&
+                      enlistment::valid_custody(dw,dg),"remote replacement completes existing service term");
+            }
             project_labor::Scope exchange_tick;
             const auto exchange=[&]() noexcept {
                 return military::replacement::advance(rw,replacement->knowledge,replacement->sites,

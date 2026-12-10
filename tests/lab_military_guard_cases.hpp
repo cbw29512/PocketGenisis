@@ -1,0 +1,91 @@
+#pragma once
+#include "../core/military_guard.hpp"
+#include "../core/integrated_world.hpp"
+#include <memory>
+#include <stdexcept>
+
+namespace genesis::lab::military_guard_cases {
+inline void verify(const integrated::State& original,std::uint64_t id){
+    const auto check=[](bool ok,const char* why){if(!ok)throw std::runtime_error(why);};
+    auto copy=std::make_unique<integrated::State>(original);
+    auto& w=copy->world;auto& gear=copy->military_equipment;
+    const auto slot=live_slot(w,id);
+    check(slot>=2&&slot<live_capacity,"guard fixture actual recruit");
+    auto& c=w.descendants[slot-2];auto& b=c.military_service;
+    const auto& station=copy->sites.sites[construction::store_slot(1)];
+    const auto food=c.carried.food,water=c.carried.water;
+    const auto watch=[&]() noexcept {
+        return military::guard::watch(w,c,gear,copy->knowledge,copy->sites,
+                    copy->farms,copy->residences,nullptr);
+    };
+    const auto readiness=[&]() noexcept {
+        return military::readiness::capture(w,copy->knowledge,copy->sites,
+            copy->farms,copy->residences,gear,c.military_service.organization,nullptr,c.id);
+    };
+    const auto supplied=readiness();
+    check(supplied.valid&&supplied.active==1&&supplied.ready==1&&supplied.strength&&supplied.requested_ready&&
+          !military::command::vacancy(supplied)&&supplied.side().strength==supplied.strength,
+          "actual supplied force, no appointment in one-person militia");
+    const auto freshness=c.carried.food_until;c.carried.food_until=w.tick;
+    const auto shortfall=readiness();c.carried.food_until=freshness;
+    check(shortfall.valid&&shortfall.active==1&&!shortfall.ready&&!shortfall.strength&&!shortfall.requested_ready,
+          "ration shortage removes readiness without removing the soldier");
+    military::readiness::Snapshot roster{};
+    roster.valid=true;roster.ready=military::command::band_minimum;
+    check(military::command::vacancy(roster),"bounded band vacancy");
+    roster.appointed=1;
+    check(!military::command::vacancy(roster),"no duplicate band vacancy");
+    const auto train=[&]() noexcept {
+        return military::practice::train(w,c,gear,copy->knowledge,copy->sites,
+                    copy->farms,copy->residences,nullptr);
+    };
+    ++w.tick;c.action=Action::idle;
+    {
+        project_labor::Scope tick;
+        const auto saved=c.carried.food_until;c.carried.food_until=w.tick;
+        check(!watch()&&!b.duty,"expired ration cannot support guard duty");
+        c.carried.food_until=saved;
+        const auto old=copy->farms.extra_councils[0].mandate_since;
+        copy->farms.extra_councils[0].mandate_since=0;
+        check(!watch()&&!b.duty,"revoked permission refuses guard duty");
+        copy->farms.extra_councils[0].mandate_since=old;
+        // Actual path from an adjacent-to-station route one step away.
+        check(workplace_responsibility::distance(c,station)==2,"guard travel fixture distance");
+        check(watch()&&workplace_responsibility::distance(c,station)==1&&
+              !b.duty&&project_labor::blocked(w,id)&&!watch(),
+              "paid movement toward reserve does not earn a watch");
+    }
+    ++w.tick;c.action=Action::idle;
+    {
+        project_labor::Scope tick;
+        check(watch()&&b.duty==1&&b.training==1&&b.grade==military::service::Grade::recruit&&
+              b.last_action==w.tick&&!watch()&&!train()&&
+              c.carried.food==food&&c.carried.water==water,
+              "real watch uses one service action, no duplicate food debit or premature rank");
+    }
+    // Exercise actual paid training and watches through the first review
+    // milestone, without forging experience counters or elapsed-year rank.
+    for(unsigned n=1;n<military::guard::warrior_actions;++n){
+        ++w.tick;c.action=Action::idle;
+        {
+            project_labor::Scope tick;
+            for(std::uint64_t seed=1;seed<1000;++seed){
+                w.seed=seed;if(military::practice::willing(w,c))break;
+            }
+            check(train(),"actual credited guard qualification practice");
+        }
+        ++w.tick;c.action=Action::idle;
+        {
+            project_labor::Scope tick;
+            check(watch(),"actual credited guard qualification watch");
+            check(b.grade==(n+1==military::guard::warrior_actions?
+                      military::service::Grade::warrior:military::service::Grade::recruit),
+                  "rank depends on completed service milestone");
+        }
+    }
+    check(b.training==military::guard::warrior_actions&&b.duty==military::guard::warrior_actions&&
+          b.last_promotion==w.tick&&valid_military_service(c,w.tick)&&
+          military::admission::valid_custody(w,gear)&&portable::valid_ledger(w),
+          "earned individual grade preserves real custody and ration conservation");
+}
+}

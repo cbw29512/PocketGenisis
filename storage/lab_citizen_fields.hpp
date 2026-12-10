@@ -32,7 +32,7 @@ template<class IO,class Person> inline void citizen_fields(IO& io,Person& c){
     io.field(service.admission.asset);io.field(service.admission.chair);io.field(service.admission.mandate);
     io.field(service.admission.strength);io.field(service.admission.inclination);
     io.field(service.admission.faces);io.field(service.admission.roll);
-    io.field(service.replacement_asset);io.field(service.replacement_tick);
+    io.field(service.replacement_asset);io.field(service.replacement_tick);io.field(service.command_since);
 #endif
 #ifdef PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT
     for(auto& trait:c.birth_personality)io.field(trait);
@@ -94,7 +94,7 @@ inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
     +career::work_time::wire_bytes
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +1+9*8+2+1+1+24+2+8+2*8+2*2+1+3*8+4+16
+    +1+9*8+2+1+1+24+2+8+2*8+2*2+1+3*8+4+24
 #endif
     ;
 }
