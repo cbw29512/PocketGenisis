@@ -56,6 +56,27 @@ inline void verify(const integrated::State& original,std::uint64_t id){
               portable::valid_ledger(rw)&&!storage::issue_ration_at(rw,store,reserve,soldier),
               "store ration transfers one existing portion without meal relief or duplicate debit");
     }
+    {
+        auto rejected=std::make_unique<integrated::State>(original);
+        auto& rw=rejected->world;
+        auto& soldier=rw.descendants[slot-2];
+        soldier.action=Action::idle;soldier.hunger=12;
+        const auto held=soldier.carried.food;
+        const auto deadline=soldier.carried.food_until;
+        check(held&&deadline>rw.tick,"portable ration debit fixture");
+        rw.supplies.consumed_food=rw.supplies.gathered_food;
+        const auto consumed=rw.supplies.consumed_food;
+        check(!portable::take(rw,soldier,soldier,false)&&
+              soldier.carried.food==held&&soldier.carried.food_until==deadline&&
+              rw.supplies.consumed_food==consumed,
+              "unbacked portable food debit refuses without changing holdings");
+        rw.supplies=original.world.supplies;
+        const auto before=rw.supplies.consumed_food;
+        check(portable::take(rw,soldier,soldier,false)&&
+              soldier.carried.food+1==held&&rw.supplies.consumed_food==before+1&&
+              portable::valid_ledger(rw),
+              "backed portable food debit reconciles existing ledger");
+    }
     const auto watch=[&]() noexcept {
         return military::guard::watch(w,c,gear,copy->knowledge,copy->sites,
                     copy->farms,copy->residences,nullptr);
