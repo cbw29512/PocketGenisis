@@ -653,6 +653,17 @@ static void check_council_jurisdiction(){
         recruit.combat_inclination=0;
         check(!invoke(2,policy)&&!jgear.assets[1].holder,"unwilling recruit refused");
         recruit.combat_inclination=100;
+        // Generic inventory validity alone accepts a physically living
+        // holder, but canonical service custody also requires admission.
+        jgear.assets[1].holder=recruit.id;
+        jgear.assets[1].tile=military::equipment::carried_tile;
+        check(military::equipment::valid(jw,jgear)&&
+              !enlistment::valid_custody(jw,jgear),
+              "unadmitted civilian cannot hold canonical military equipment");
+        jgear.assets[1].holder=0;
+        jgear.assets[1].tile=unsigned(recruit.y)*width+recruit.x;
+        check(enlistment::valid_custody(jw,jgear),
+              "restored unissued physical stock is valid");
         const auto expected=military::recruitment::decide(jw,recruit,term,policy);
         ++jw.tick;
         check(military::recruitment::decide(jw,recruit,term,policy).face==expected.face,

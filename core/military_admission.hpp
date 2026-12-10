@@ -64,6 +64,18 @@ inline bool enlist(World& w,const discovery::State& knowledge,const construction
 // No active service may reference a foreign, missing or duplicate load.
 inline bool valid_custody(const World& w,const equipment::Book& stock) noexcept {
     if(!equipment::valid(w,stock))return false;
+    // Validate custody in both directions: every carried service load
+    // must belong to the active term that names it. A living civilian
+    // or former soldier alone is not evidence of legitimate issue.
+    for(unsigned i=0;i<stock.count;++i){
+        const auto& item=stock.assets[i];
+        if(!item.holder)continue;
+        const auto* holder=live_citizen(w,item.holder);
+        if(!holder||holder->military_service.status!=service::Status::active||
+           !service::runtime_admitted(holder->military_service)||
+           holder->military_service.admission.asset!=item.id||
+           holder->military_service.organization!=item.organization)return false;
+    }
     for(unsigned n=0;n<w.descendant_count;++n){
         const auto& c=w.descendants[n];const auto& b=c.military_service;
         if(b.status==service::Status::never)continue;
