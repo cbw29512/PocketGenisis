@@ -50,4 +50,20 @@ inline Consent decide(const World& w,const Citizen& applicant,
             applicant.id,term.organization,term.since,w.tick,face+1,
             policy.acceptance_faces,strength,applicant.combat_inclination};
 }
+// Select among already consenting, separately qualified candidates without
+// inventing a strength multiplier, a recruitment quota or another dice roll.
+// One stable comparison is enough for a bounded resident scan. An existing
+// chair term may never compare candidates from different organizations/ticks.
+inline bool preferred(const Consent& candidate,const Consent& incumbent) noexcept {
+    if(!candidate.assessed||!candidate.accepted)return false;
+    if(!incumbent.assessed)return true;
+    if(!incumbent.accepted||candidate.organization!=incumbent.organization||
+       candidate.term_since!=incumbent.term_since||
+       candidate.tick!=incumbent.tick||candidate.pixel==incumbent.pixel)return false;
+    if(candidate.effective_strength!=incumbent.effective_strength)
+        return candidate.effective_strength>incumbent.effective_strength;
+    if(candidate.inclination!=incumbent.inclination)
+        return candidate.inclination>incumbent.inclination;
+    return candidate.pixel<incumbent.pixel;
+}
 } // namespace genesis::military::recruitment
