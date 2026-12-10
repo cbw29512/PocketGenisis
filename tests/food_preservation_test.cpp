@@ -57,6 +57,25 @@ int main(){
         for(unsigned i=1;i<storage::capacity;++i)
             check(storage::deposit(*w,sites,reserve,c),"capacity fill");
         check(!storage::deposit(*w,sites,reserve,c)&&storage::valid(reserve),"capacity enforced");
+        // A checkpoint or memory corruption can supply an impossible count.
+        // Both direct table operations must refuse it before indexing [slots].
+        storage::batches::Ledger forged{};
+        forged.count=storage::batches::slots+1;
+        forged.expiry.fill(w->tick);
+        const auto original_forged=forged;
+        check(!storage::batches::valid(forged)&&
+              !storage::batches::take(forged)&&
+              storage::batches::expire(forged,w->tick)==0&&
+              forged.count==original_forged.count&&
+              forged.expiry==original_forged.expiry,
+              "oversized batch count escaped direct stock operation bounds");
+        // The guard must not alter legal zero-count and single-portion work.
+        storage::batches::Ledger one{};
+        check(!storage::batches::take(one)&&!storage::batches::expire(one,w->tick)&&
+              storage::batches::add(one,w->tick+1)&&
+              !storage::batches::expire(one,w->tick)&&
+              storage::batches::take(one)&&storage::batches::valid(one)&&!one.count,
+              "count guard rejected valid empty, unexpired, or consumed stock");
         std::cout<<"PASS: independent expiry, paid drying, earliest-expiry use and stock conservation\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}
