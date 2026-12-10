@@ -315,6 +315,23 @@ static void check_council_jurisdiction(){
                   materials.tools.remaining[local_tile]&&
               hides::valid(equipment_snapshot->wild.raw_hides,w.tick),
               "named equipment custody did not survive the real ecology codec");
+        // Equipment cannot be reserved indefinitely for a civilian whose
+        // service has only been staged and never published.
+        const auto other_tile=(local_tile+1)%material_tools::slots;
+        auto& other_stone=w.tiles[other_tile].stone;
+        other_stone=1;
+        check(material_tools::craft(materials.tools,other_tile,other_stone)&&
+              !material_tools::assign(materials.tools,other_tile,applicant.id)&&
+              !materials.tools.custodian[other_tile]&&hides::valid(materials,w.tick),
+              "one unadmitted candidate held two independent workshop tools");
+        check(material_tools::reconcile_custodians(materials.tools,w)&&
+              !materials.tools.active_custodies&&
+              !materials.tools.custodian[local_tile]&&
+              material_tools::available(materials.tools,local_tile,local_stone)&&
+              hides::valid(materials,w.tick),
+              "a staged but unadmitted volunteer permanently locked civilian equipment");
+        check(assign({true,100})&&materials.tools.active_custodies==1,
+              "released pre-enlistment custody could not be staged anew");
         check(material_tools::release(materials.tools,local_tile,applicant.id)&&
               material_tools::available(materials.tools,local_tile,local_stone)&&
               !materials.tools.custodian[local_tile]&&
@@ -612,6 +629,12 @@ static void check_military_labor(){
               material->military_practice_uses==1,
               "repeated same-tick service duplicated tool wear");
     }
+    // A genuinely active service book retains a local training assignment,
+    // unlike a staged civilian who never received service admission.
+    check(material_tools::reconcile_custodians(material->tools,*w)&&
+          material->tools.custodian[local]==c.id&&
+          material->tools.active_custodies==1,
+          "an active trainee lost existing physical equipment before use");
     // Death returns custodianship to the existing tile. It does not create
     // a new stone implement or cancel the wear already paid for.
     const auto remaining=material->tools.remaining[local];
