@@ -592,7 +592,7 @@ static void check_council_jurisdiction(){
         check(person_bytes.bytes.size()==storage::lab_biology::citizen_bytes&&
               person_reader.pos==person_bytes.bytes.size()&&
               restored.military_service.admission.asset==2&&
-              restored.military_service.admission.roll==expected.roll&&
+              restored.military_service.admission.roll==expected.face&&
               military::service::runtime_admitted(restored.military_service),
               "admission proof survives actual citizen/archive codec");
     }
