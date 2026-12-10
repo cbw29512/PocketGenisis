@@ -4,6 +4,7 @@
 #endif
 #include "local_conflict_consequence.hpp"
 #include "care.hpp"
+#include <bitset>
 
 namespace genesis::local_conflict {
 // Check the complete proposed peaceful batch *before* either person's paid
@@ -15,9 +16,21 @@ inline bool peaceful_precommit_ready(const World& w,
         const PhysicalPolicy& authority,
         const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     if(!valid(authority)||(size&&!rows)||
+       size>descendant_capacity/2||
        (sanctuary&&!founder_policy::valid(*sanctuary)))
         return false;
+    // Revalidate the admission owner's disjoint-pair promise. A duplicate
+    // participant in a corrupted evidence batch could otherwise spend one
+    // action, then fail halfway through the second encounter.
+    std::bitset<live_capacity> claimed{};
     for(std::size_t i=0;i<size;++i){
+        const auto first=live_slot(w,rows[i].pair.actor);
+        const auto second=live_slot(w,rows[i].pair.other);
+        if(first<2||second<2||first>=live_capacity||
+           second>=live_capacity||first==second||
+           claimed.test(first)||claimed.test(second))return false;
+        claimed.set(first);
+        claimed.set(second);
         const auto& r=rows[i];
         const auto& p=r.peace;
         if(p.kind==Peace::none)continue;
