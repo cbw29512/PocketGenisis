@@ -32,17 +32,23 @@ inline void verify(const integrated::State& original,std::uint64_t id){
         return military::guard::watch(w,c,gear,copy->knowledge,copy->sites,
                     copy->farms,copy->residences,nullptr);
     };
+    auto named=std::make_unique<military::readiness::Roster>();
     const auto readiness=[&]() noexcept {
         return military::readiness::capture(w,copy->knowledge,copy->sites,
-            copy->farms,copy->residences,gear,c.military_service.organization,nullptr,c.id);
+            copy->farms,copy->residences,gear,c.military_service.organization,nullptr,c.id,named.get());
     };
     const auto supplied=readiness();
     check(supplied.valid&&supplied.active==1&&supplied.ready==1&&supplied.strength&&supplied.requested_ready&&
           !military::command::vacancy(supplied)&&supplied.side().strength==supplied.strength,
           "actual supplied force, no appointment in one-person militia");
+    check(named->size==1&&named->members[0].pixel==id&&
+          named->members[0].asset==military::service::current_asset(b)&&
+          named->members[0].organization==b.organization&&named->members[0].term==b.terms&&
+          named->members[0].strength==supplied.strength&&named->members[0].health==c.health,
+          "named strategic participant is the exact actual readiness contribution");
     const auto freshness=c.carried.food_until;c.carried.food_until=w.tick;
     const auto shortfall=readiness();c.carried.food_until=freshness;
-    check(shortfall.valid&&shortfall.active==1&&!shortfall.ready&&!shortfall.strength&&!shortfall.requested_ready,
+    check(shortfall.valid&&shortfall.active==1&&!shortfall.ready&&!shortfall.strength&&!shortfall.requested_ready&&!named->size,
           "ration shortage removes readiness without removing the soldier");
     military::readiness::Snapshot roster{};
     roster.valid=true;roster.ready=military::command::band_minimum;

@@ -17,11 +17,23 @@ struct Snapshot {
         return valid?contest::Side{organization,strength}:contest::Side{};
     }
 };
+// Optional caller-owned roster. The aggregate and participant identities
+// are produced by one eligibility pass; no second independently computed army.
+// Only size is authoritative, and remains zero on any failed validation.
+struct Member {
+    std::uint64_t pixel{},asset{},organization{},term{};
+    unsigned strength{},health{},condition{};
+};
+struct Roster {
+    std::array<Member,descendant_capacity> members{};
+    std::size_t size{};
+};
 inline Snapshot capture(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
         const housing::State& homes,const equipment::Book& stock,
         std::uint64_t organization,const founder_policy::Sanctuary* sanctuary,
-        std::uint64_t requested_member=0) noexcept {
+        std::uint64_t requested_member=0,Roster* roster=nullptr) noexcept {
+    if(roster)roster->size=0;
     if(!organization||!w.tick||w.descendant_count>descendant_capacity||
        (sanctuary&&!founder_policy::valid(*sanctuary))||
        !admission::valid_custody(w,stock))return {};
@@ -68,9 +80,15 @@ inline Snapshot capture(const World& w,const discovery::State& knowledge,
            !add(out.training,b.training)||!add(out.duty,b.duty)||
            !add(out.condition,asset.condition)||!add(out.food,c->carried.food)||
            !add(out.water,c->carried.water))return {};
+        if(roster){
+            if(out.ready>=roster->members.size())return {};
+            roster->members[out.ready]={c->id,asset.id,organization,b.terms,
+                strength,c->health,asset.condition};
+        }
         out.strength+=strength;++out.ready;++out.grades[unsigned(b.grade)];
         if(requested_member&&c->id==requested_member)out.requested_ready=true;
     }
+    if(roster)roster->size=static_cast<std::size_t>(out.ready);
     out.valid=true;return out;
 }
 }
