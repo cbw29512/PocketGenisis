@@ -44,7 +44,12 @@ inline bool review(World& w,Citizen& soldier,const equipment::Book& stock,
                         []() noexcept{return true;}))return false;
     next.command_since=w.tick;
     if(!valid_military_service(staged,w.tick))return false;
-    soldier.military_service=next;return true;
+    const auto before_service=soldier.military_service;
+    soldier.military_service=next;
+    if(before_service.grade!=next.grade)
+        service_history::publish(w.tick,soldier.id,service_history::Kind::promoted,before_service,next);
+    service_history::publish(w.tick,soldier.id,service_history::Kind::appointed,before_service,next);
+    return true;
 }
 // Reconcile persisted appointments on annual institutional review.
 // Loss of a supported roster removes the assignment, not earned grade.
@@ -73,7 +78,10 @@ inline void reconcile(World& w,const equipment::Book& stock,
         const auto roster=readiness::capture(w,knowledge,sites,farms,homes,stock,
             b.organization,sanctuary,person.id);
         if(!authorized||!roster.valid||!roster.requested_ready||
-           roster.ready<band_minimum||roster.appointed!=1)b.command_since=0;
+           roster.ready<band_minimum||roster.appointed!=1){
+            const auto before_service=b;b.command_since=0;
+            service_history::publish(w.tick,person.id,service_history::Kind::revoked,before_service,b);
+        }
     }
 }
 }

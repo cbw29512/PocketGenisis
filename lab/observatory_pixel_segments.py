@@ -41,6 +41,7 @@ TABLES = {
     "technology-tool-work": ("actor_id",),
     "material-work": ("actor_id",),
     "equipment-production": ("actor_id",),
+    "military-service-events": ("pixel_id",),
     "material-handoffs": ("actor_id", "recipient_id"),
     "material-tools": ("actor_id",),
     "clothing-work": ("actor_id", "recipient_id"),

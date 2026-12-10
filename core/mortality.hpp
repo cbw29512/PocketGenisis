@@ -1,5 +1,8 @@
 #pragma once
 #include "disease.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "military_service_history.hpp"
+#endif
 #ifdef PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
 #include "hazard_fatality_owner.hpp"
 #endif
@@ -34,7 +37,12 @@ inline void update_health(Citizen& c,bool immortal,unsigned healing_ceiling=100)
 inline void archive_death(World& w,const Citizen& c,DeathCause cause) noexcept {
     w.archive[w.archive_count++]={c,w.tick,cause};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    military::service::archive(w.archive[w.archive_count-1].citizen.military_service,w.tick);
+    auto& book=w.archive[w.archive_count-1].citizen.military_service;
+    military::service::archive(book,w.tick);
+    if(c.military_service.status==military::service::Status::active&&
+       book.status==military::service::Status::deceased)
+        military::service_history::publish(w.tick,c.id,military::service_history::Kind::exited,
+            c.military_service,book);
 #endif
 }
 // Later same-tick death owners must preserve the same archival ordering.

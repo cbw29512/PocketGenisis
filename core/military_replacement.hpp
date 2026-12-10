@@ -46,7 +46,10 @@ inline bool exchange(World& w,const discovery::State& knowledge,
     if(!equipment::wear(stock,w,old->id,soldier,1))return false;
     fresh=equipment::find(stock,asset);
     fresh->holder=soldier.id;fresh->tile=equipment::carried_tile;fresh->changed_tick=w.tick;
+    const auto before_service=soldier.military_service;
     soldier.military_service=staged.military_service;
+    service_history::publish(w.tick,soldier.id,service_history::Kind::replaced,
+        before_service,soldier.military_service);
     project_labor::used(w,soldier.id);
     return true;
 }
