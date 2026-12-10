@@ -102,6 +102,17 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,spectrum_disaster::personality_version);
     h=mix(h,spectrum_disaster::survivor_significance);
     h=mix(h,military::service::grade_count);
+#ifdef PG_LAB_MILITARY_VOLUNTEER_RUNTIME_EXPERIMENT
+    // The owner-approved non-certain acceptance policy changes future
+    // simulation outcomes; it cannot replay using a different policy.
+    h=mix(h,UINT64_C(0x4D49564F4C554E32));
+    h=mix(h,military::recruitment::version);
+    h=mix(h,military::recruitment::domain);
+    h=mix(h,military::admission_schedule::version);
+    h=mix(h,military::delivery_schedule::version);
+    h=mix(h,military::live_runtime::version);
+    h=mix(h,military::live_runtime::consent_faces);
+#endif
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     h=mix(h,injury_registry::magic);h=mix(h,injury_registry::version);
