@@ -40,8 +40,11 @@ inline bool assign_for_volunteer(const World& w,hides::Store& materials,
 // owner; a service book cannot be published through this helper.
 inline bool credit_training(World& w,Citizen& recruit,hides::Store& materials,
         const founder_policy::Sanctuary* sanctuary) noexcept {
+    // A valid local stock total cannot excuse another phantom, duplicated
+    // or misplaced military custodian. Refuse before paid service/tool debit.
     if(recruit.x>=width||recruit.y>=height||
        !hides::valid(materials,w.tick)||
+       !material_tools::custodians_match_world(materials.tools,w)||
        materials.military_practice_uses==UINT64_MAX)return false;
     const auto tile=unsigned(recruit.y)*width+recruit.x;
     if(materials.tools.custodian[tile]!=recruit.id||
