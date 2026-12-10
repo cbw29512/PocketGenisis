@@ -402,17 +402,20 @@ static void check_unified_food_preservation(){
     check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[0]==original+240,
           "remote knowledge cannot grant preservation");
     ++w->tick;local->level=local->historical_max=5;
-    check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[1]==w->tick+241&&
+    check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[1]==w->tick+252&&
           reserve.lots.expiry[0]==original+240&&tile.food==98&&reserve.deposited==2,
           "actual local knowledge extends only new paid batch");
     local->level=0;
     ++w->tick;
-    check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[2]==w->tick+240&&
+    check(storage::deposit(*w,sites,reserve,c,k.get())&&reserve.lots.expiry[1]==w->tick+240&&reserve.lots.expiry[2]==original+253&&
           tile.food==97&&storage::valid(reserve),
           "lost capability returns new deposits to baseline without resetting old food");
     storage::spoil(original+242,reserve);
+    check(reserve.balance==1&&reserve.spoiled==2&&storage::valid(reserve),
+          "only due portions expire; improved batch retains its own deadline");
+    storage::spoil(original+253,reserve);
     check(!reserve.balance&&reserve.spoiled==3&&storage::valid(reserve),
-          "one compaction expires all actual due portions");
+          "higher-level batch expires at its actual deadline");
     auto corrupt=reserve;corrupt.deposited=0;corrupt.withdrawn=UINT64_MAX;corrupt.spoiled=1;
     check(!storage::valid(corrupt),"overflowing forged food ledger refused");
 }
