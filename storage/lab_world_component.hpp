@@ -14,7 +14,7 @@ inline constexpr std::uint32_t magic=0x424c4750; // PGLB
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
 // Unified biology includes ten service grades, the material action and
 // the ten-counter paid-work ledger. Reject earlier interpretations.
-inline constexpr std::uint16_t version=27;
+inline constexpr std::uint16_t version=28;
 #elif defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT)
 inline constexpr std::uint16_t version=7;
 #elif defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
@@ -65,7 +65,7 @@ inline constexpr std::size_t fixed_bytes=4+2+2+2+2+2+2+8*4+
     stream_count*8+std::size_t(width)*height*8+surface_bytes+
     2*citizen_bytes+3*2+7*8+4;
 inline constexpr std::size_t limit=fixed_bytes+descendant_capacity*citizen_bytes+
-    history_capacity*(citizen_bytes+9)+pregnancy_capacity*24;
+    history_capacity*(citizen_bytes+death_suffix_bytes)+pregnancy_capacity*24;
 
 template<class IO,class W> inline void world_fields(IO& io,W& w) {
     io.field(w.seed);io.field(w.tick);io.field(w.next_citizen_id);io.field(w.lost_gestations);
@@ -84,8 +84,7 @@ template<class IO,class W> inline void world_fields(IO& io,W& w) {
     for(std::size_t i=0;i<w.descendant_count;++i)citizen_fields(io,w.descendants[i]);
     io.count(w.archive_count,history_capacity);
     for(std::size_t i=0;i<w.archive_count;++i) {
-        auto& death=w.archive[i];citizen_fields(io,death.citizen);
-        io.field(death.death_tick);io.field(death.cause);
+        death_fields(io,w.archive[i]);
     }
     io.count(w.pregnancy_count,pregnancy_capacity);
     for(std::size_t i=0;i<w.pregnancy_count;++i) {
@@ -120,7 +119,7 @@ template<class Index> inline bool valid_external(const World& world,const Index&
 }
 inline std::size_t encoded_size(const World& world) {
     return fixed_bytes+world.descendant_count*citizen_bytes+
-        world.archive_count*(citizen_bytes+9)+world.pregnancy_count*24;
+        world.archive_count*(citizen_bytes+death_suffix_bytes)+world.pregnancy_count*24;
 }
 inline void write_header(Writer& out) {
     out.field(magic);out.field(version);out.field(rules);

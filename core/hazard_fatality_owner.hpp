@@ -27,6 +27,9 @@ struct NoRawWoundAdmission {
 class HazardFatalities {
     std::bitset<descendant_capacity> present_{};
     std::array<Record,descendant_capacity> records_{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::array<DeathEventKind,descendant_capacity> event_kinds_{};
+#endif
 public:
     bool has(std::size_t slot) const noexcept {
         return slot<present_.size()&&present_[slot];
@@ -43,6 +46,11 @@ public:
     const Record* record(std::size_t slot) const noexcept {
         return has(slot)?&records_[slot]:nullptr;
     }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    DeathEventKind event_kind(std::size_t slot) const noexcept {
+        return has(slot)?event_kinds_[slot]:DeathEventKind::none;
+    }
+#endif
     // Reuse common injury arithmetic, including protection and saturation.
     // A receipt from another actor/tick cannot be used to mutate this actor.
     // The actual exposure owner still verifies local conditions and dice
@@ -50,8 +58,16 @@ public:
     template<class WoundAdmission=NoWoundAdmission>
     bool apply(World& w,std::size_t slot,std::uint64_t event_id,injury::Source source,
                unsigned damage,bool protect_watchers,const founder_policy::Sanctuary* sanctuary,
-               const WoundAdmission& admit={}) noexcept {
+               const WoundAdmission& admit={}
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+               ,DeathEventKind kind=DeathEventKind::hazard
+#endif
+               ) noexcept {
         if(!enabled(from_source(source)))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(kind==DeathEventKind::none||!valid_death_event(
+            static_cast<DeathCause>(from_source(source)),kind,event_id))return false;
+#endif
         if(slot>=w.descendant_count||slot>=descendant_capacity||has(slot)||!event_id||!w.tick)
             return false;
         auto& c=w.descendants[slot];
@@ -63,6 +79,9 @@ public:
             Record evidence{};
             if(!propose(c,event_id,w.tick,hit,false,evidence))return false;
             records_[slot]=evidence;present_.set(slot);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            event_kinds_[slot]=kind;
+#endif
         }else if(hit.outcome!=injury::Outcome::injured||!admit(w,c,event_id,hit))return false;
         c.health=static_cast<std::uint8_t>(hit.health_after);
         return true;

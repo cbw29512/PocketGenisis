@@ -171,6 +171,13 @@ inline bool update_mortality(World& w,const Recovery& recovery={},
             const auto cause=c.health!=0?DeathCause::old_age:
                 injury;
             archive_death(w,c,cause);
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT) && defined(PG_LAB_WILDLIFE_FATALITY_EXPERIMENT)
+            if(hazard_death_recorded){
+                auto& archived=w.archive[w.archive_count-1];
+                archived.event_id=hazard_fatalities->record(i)->event_id;
+                archived.event_kind=hazard_fatalities->event_kind(i);
+            }
+#endif
         } else {
             if(write!=i) w.descendants[write]=c;
             ++write;

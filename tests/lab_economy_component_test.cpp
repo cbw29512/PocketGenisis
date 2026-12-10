@@ -1,6 +1,7 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_economy_component.hpp"
 #include "../storage/lab_citizen_fields.hpp" // Explicit owner of lab_biology::citizen_fields.
+#include "../storage/lab_full_history_segment.hpp"
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
@@ -1609,8 +1610,20 @@ static void check_disaster_extinction_recovery(){
           batch->size==genesis_cohort_size,"disaster did not archive entire mortal cohort");
     for(std::size_t i=0;i<batch->size;++i)
         check(!batch->rows[i].after&&world->archive[i].cause==DeathCause::disaster&&
-              world->archive[i].citizen.id==batch->rows[i].id,
+              world->archive[i].citizen.id==batch->rows[i].id&&
+              world->archive[i].event_id==proposal.year&&
+              world->archive[i].event_kind==DeathEventKind::asteroid,
               "extinction receipts and actual death archive disagree");
+    namespace history=storage::lab_full_history;
+    history::Segment segment{1,world->seed,0,{}};
+    segment.records.push_back(world->archive[0]);
+    const auto bytes=history::encode(segment);
+    const auto restored=history::decode(bytes,1);
+    check(restored.records[0].event_id==proposal.year&&
+          restored.records[0].event_kind==DeathEventKind::asteroid&&
+          history::encode(restored)==bytes,"specific fatal event survives immutable archive segment");
+    auto invalid=restored.records[0];invalid.event_kind=DeathEventKind::nuclear_warfare;
+    check(!valid_death_outcome(invalid),"disaster cannot be mislabeled nuclear warfare");
     check(garden::complete_integrated_tick(*world,garden_state)&&
           garden_state.genesis_count==2&&garden_state.last_genesis_id==next&&
           garden_state.last_genesis_tick==world->tick&&

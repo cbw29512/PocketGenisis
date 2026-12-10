@@ -235,10 +235,29 @@ inline constexpr unsigned death_cause_count=7;
 #else
 inline constexpr unsigned death_cause_count=6;
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Source-specific event identity is separate from the broad death cause.
+// Nuclear warfare is a reserved history type, not an enabled mechanic.
+enum class DeathEventKind : std::uint8_t { none,hazard,asteroid,nuclear_warfare };
+inline constexpr bool valid_death_event(DeathCause cause,DeathEventKind kind,
+        std::uint64_t event) noexcept {
+    switch(kind){
+    case DeathEventKind::none:return !event;
+    case DeathEventKind::hazard:return event&&unsigned(cause)>=7&&unsigned(cause)<=11;
+    case DeathEventKind::asteroid:return event&&cause==DeathCause::disaster;
+    case DeathEventKind::nuclear_warfare:return event&&cause==DeathCause::warfare;
+    }
+    return false;
+}
+#endif
 struct DeathRecord {
     Citizen citizen{};
     std::uint64_t death_tick{};
     DeathCause cause{DeathCause::old_age};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::uint64_t event_id{};
+    DeathEventKind event_kind{};
+#endif
 };
 #ifdef PG_REALISTIC_GESTATION_PROBE
 // 38 weeks (~266 days) from conception on a 43,200-tick biological year.
