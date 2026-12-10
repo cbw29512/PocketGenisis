@@ -108,6 +108,17 @@ int main(int argc,char** argv){
               peaceful_world->tiles[source_tile].food==1&&
               peaceful_world->descendants[1].hunger==26,
               "forged availability from evidence reservation mutated the real encounter");
+        // Altering the claimant count cannot turn the real two-person
+        // ranked group into a fabricated three-person conflict.
+        check(!conflict::execute_phase(*peaceful_world,*phase,policy,nullptr,only_negotiate,
+              [&](const auto*,std::size_t n) noexcept {
+                  if(n)++phase->receipts[0].pair.claimant_count;
+                  return true;
+              },peaceful_fatality)&&!phase->last_tick&&
+              peaceful_world->descendants[0].action==Action::idle&&
+              peaceful_world->descendants[1].action==Action::idle&&
+              peaceful_world->tiles[source_tile].food==1,
+              "forged claimant group authorized physical conflict movement");
         check(conflict::execute_phase(*peaceful_world,*phase,policy,nullptr,only_negotiate,
               [](const auto*,std::size_t) noexcept{return true;},peaceful_fatality)&&!peaceful_fatality&&
               peaceful_world->descendants[1].hunger==14&&peaceful_world->descendants[1].action==Action::eat&&
