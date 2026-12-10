@@ -22,7 +22,7 @@ struct Scratch {
 template<class Reserve>
 inline Status execute(World& w,const discovery::State& knowledge,
         const construction::State& sites,multi_field::State& farms,
-        const housing::State& homes,equipment::Book& stock,
+        const housing::State& homes,equipment::Book& stock,hides::Store& materials,
         injury::runtime::Registry& wounds,unsigned first,unsigned second,
         const founder_policy::Sanctuary* sanctuary,Scratch& scratch,
         const Reserve& reserve) noexcept {
@@ -99,6 +99,16 @@ inline Status execute(World& w,const discovery::State& knowledge,
         c.personality_tick=w.tick;
     }
     if(fatal&&!equipment::reconcile_deaths(stock,w))return fail();
+    // Settle earlier dead workshop holders before validating live exits.
+    if(!material_tools::reconcile_custodians(materials.tools,w))return fail();
+    for(std::size_t i=0;i<batch.size;++i){
+        const auto& row=batch.rows[i];if(!row.deserted)continue;
+        const auto slot=live_slot(w,row.member.pixel);
+        if(slot<2||slot>=live_capacity||row.hit.damage||!row.desertion_roll||
+           row.desertion_roll>row.desertion_faces||
+           !admission::end_service(w,w.descendants[slot-2],stock,materials,
+                service::Status::deserted,[]() noexcept{return true;},row.condition_after))return fail();
+    }
     // Rebuild hostility from new actual violent encounters, not a retry
     // of the consumed trigger. State is already in the checkpoint codec.
     farms.hostility[food_barter::pair_index(first,second)]={};

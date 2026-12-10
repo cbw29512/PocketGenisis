@@ -165,5 +165,17 @@ inline void verify(const integrated::State& original,std::uint64_t id){
           b.last_action==w.tick&&!war::charge(w,c,gear,paid,nullptr)&&!strategic().ready&&
           military::admission::valid_custody(w,gear)&&portable::valid_ledger(w),
           "actual war duty and equipment debit once, without duplicate ration consumption");
+    auto& materials=copy->wild.raw_hides;
+    const auto asset_id=paid.member.asset;
+    check(!military::admission::end_service(w,c,gear,materials,military::service::Status::deserted,
+          []() noexcept{return true;}),
+          "ordinary exit cannot return a same-tick changed asset");
+    check(military::admission::end_service(w,c,gear,materials,military::service::Status::deserted,
+          []() noexcept{return true;},paid.condition_after)&&
+          b.status==military::service::Status::deserted&&b.ended==w.tick&&
+          !military::equipment::find(gear,asset_id)->holder&&
+          military::equipment::find(gear,asset_id)->condition==paid.condition_after&&
+          military::admission::valid_custody(w,gear),
+          "verified war exit returns the actual worn asset and preserves service history");
 }
 }

@@ -192,13 +192,14 @@ class LifetimeAuditTest(unittest.TestCase):
                        willingness_roll=1, gate_faces=2, gate_roll=1,
                        side_a=1, strength_a=10, side_b=2, strength_b=0,
                        roll_a=0, roll_b=0, tie_roll=0, winner=1, severity=5,
-                       participants=1, wounded=0, dead=0, survived=1)
+                       participants=1, wounded=0, dead=0, survived=1, deserted=0)
         before = (50,) * 6
         die = event_roll(self.seed, 3, event)
         after, trait, delta, applied = war_resolve(before, die, 50, False)
         row = dict(tick=tick, event_id=event, pixel_id=3, organization=1, term=1,
                    asset_id=7, grade=1, strength=10, condition=80, condition_after=79,
-                   duty_before=5, duty_after=6, winning_faces=0,
+                   duty_before=5, duty_after=6, desertion_faces=0, desertion_roll=0,
+                   deserted=0, winning_faces=0,
                    roll=0, severity=0, health_before=100, health_after=100, damage=0,
                    outcome=3, personality_sequence=1, personality_tick=tick,
                    personality_impact=0, personality_significance=50, personality_roll=die,
@@ -211,7 +212,7 @@ class LifetimeAuditTest(unittest.TestCase):
             return {3: Person(before, before, 1, (1, 2))}
         for corrupt in (dict(row, personality_roll=(die+1)%100),
                         dict(row, damage=10), dict(row, organization=99),
-                        dict(row, condition_after=80), dict(row, duty_after=5)):
+                        dict(row, condition_after=80), dict(row, duty_after=5), dict(row, deserted=1)):
             people = fresh()
             with self.assertRaises(ValueError):
                 replay(self.seed, tick, [summary], [corrupt], people, {})

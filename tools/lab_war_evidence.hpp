@@ -24,8 +24,8 @@ public:
         }){
         wars_.exceptions(std::ios::badbit|std::ios::failbit);
         people_.exceptions(std::ios::badbit|std::ios::failbit);
-        wars_<<"tick,event_id,incident_id,aggressor,defender,chair_id,compact,willingness_faces,willingness_roll,gate_faces,gate_roll,side_a,strength_a,side_b,strength_b,roll_a,roll_b,tie_roll,winner,severity,participants,wounded,dead,survived\n";
-        people_<<"tick,event_id,pixel_id,organization,term,asset_id,grade,strength,condition,condition_after,duty_before,duty_after,winning_faces,roll,severity,health_before,health_after,damage,outcome,personality_sequence,personality_tick,personality_impact,personality_significance,personality_roll,personality_trait,requested_delta,applied_delta";
+        wars_<<"tick,event_id,incident_id,aggressor,defender,chair_id,compact,willingness_faces,willingness_roll,gate_faces,gate_roll,side_a,strength_a,side_b,strength_b,roll_a,roll_b,tie_roll,winner,severity,participants,wounded,dead,survived,deserted\n";
+        people_<<"tick,event_id,pixel_id,organization,term,asset_id,grade,strength,condition,condition_after,duty_before,duty_after,desertion_faces,desertion_roll,deserted,winning_faces,roll,severity,health_before,health_after,damage,outcome,personality_sequence,personality_tick,personality_impact,personality_significance,personality_roll,personality_trait,requested_delta,applied_delta";
         constexpr const char* names[]={"curiosity","diligence","compassion","creativity","sociability","risk_tolerance"};
         for(const auto* n:names)people_<<",before_"<<n;
         for(const auto* n:names)people_<<",after_"<<n;
@@ -43,12 +43,16 @@ public:
         if(a.tick!=tick||b.event!=military::war::event_id(a.incident))
             throw std::runtime_error("uncommitted war evidence");
         std::uint64_t sa=0,sb=0;
-        unsigned wounded=0,dead=0;
+        unsigned wounded=0,dead=0,deserted=0;
         for(std::size_t i=0;i<b.size;++i){
             const auto& r=b.rows[i];const auto& m=r.member;
             if(!m.pixel||!m.strength||m.health!=r.hit.health_before||
                m.condition<=1||r.condition_after!=m.condition-1||
                r.duty_before==UINT64_MAX||r.duty_after!=r.duty_before+1||
+               r.desertion_faces>99||r.desertion_roll>100||
+               bool(r.desertion_faces)!=bool(r.desertion_roll)||
+               r.deserted!=(r.desertion_roll&&r.desertion_roll<=r.desertion_faces)||
+               (r.hit.damage&&r.desertion_roll)||
                r.hit.health_after>r.hit.health_before||
                r.hit.damage!=r.hit.health_before-r.hit.health_after||
                r.hit.source!=injury::Source::warfare||
@@ -62,7 +66,7 @@ public:
                 throw std::runtime_error("invalid war personality evidence");
             (m.organization==c.a.polity?sa:sb)+=m.strength;
             wounded+=r.hit.outcome==injury::Outcome::injured;
-            dead+=r.hit.outcome==injury::Outcome::fatal;
+            dead+=r.hit.outcome==injury::Outcome::fatal;deserted+=r.deserted;
         }
         if(sa!=c.a.strength||sb!=c.b.strength)throw std::runtime_error("war strength mismatch");
         wars_<<tick<<','<<b.event<<','<<a.incident<<','<<a.aggressor<<','<<a.defender
@@ -70,12 +74,13 @@ public:
              <<','<<a.gate_faces<<','<<a.gate_roll<<','<<c.a.polity<<','<<c.a.strength
              <<','<<c.b.polity<<','<<c.b.strength<<','<<c.roll_a<<','<<c.roll_b
              <<','<<c.tie_roll<<','<<c.winner<<','<<a.severity<<','<<b.size<<','<<wounded
-             <<','<<dead<<','<<b.size-dead<<'\n';
+             <<','<<dead<<','<<b.size-dead<<','<<deserted<<'\n';
         for(std::size_t i=0;i<b.size;++i){
             const auto& r=b.rows[i];const auto& m=r.member;const auto& e=r.experience;
             people_<<tick<<','<<b.event<<','<<m.pixel<<','<<m.organization<<','<<m.term
                 <<','<<m.asset<<','<<unsigned(r.grade)<<','<<m.strength<<','<<m.condition
                 <<','<<r.condition_after<<','<<r.duty_before<<','<<r.duty_after
+                <<','<<r.desertion_faces<<','<<r.desertion_roll<<','<<r.deserted
                 <<','<<r.winning_faces<<','<<r.roll<<','<<r.severity<<','<<r.hit.health_before
                 <<','<<r.hit.health_after<<','<<r.hit.damage<<','<<unsigned(r.hit.outcome);
             if(e.valid){

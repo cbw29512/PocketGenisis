@@ -9,7 +9,7 @@ namespace genesis::military::war {
 template<class Reserve>
 inline Status schedule(World& w,const discovery::State& knowledge,
         const construction::State& sites,multi_field::State& farms,
-        const housing::State& homes,equipment::Book& stock,
+        const housing::State& homes,equipment::Book& stock,hides::Store& materials,
         injury::runtime::Registry& wounds,const founder_policy::Sanctuary* sanctuary,
         Scratch* scratch,const Reserve& reserve) noexcept {
     if(!w.tick||w.tick%ticks_per_year)return Status::no_war;
@@ -26,6 +26,6 @@ inline Status schedule(World& w,const discovery::State& knowledge,
         }
     if(first==construction::store_count)return Status::no_war;
     if(!scratch)return Status::failed;
-    return execute(w,knowledge,sites,farms,homes,stock,wounds,first,second,sanctuary,*scratch,reserve);
+    return execute(w,knowledge,sites,farms,homes,stock,materials,wounds,first,second,sanctuary,*scratch,reserve);
 }
 }

@@ -525,7 +525,7 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
                 sim.ready_=false;return false;
             }
             const auto war=military::war::runtime::finish(s.world,s.knowledge,s.sites,
-                s.farms,s.residences,s.military_equipment,s.wounds,&s.garden.sanctuary);
+                s.farms,s.residences,s.military_equipment,s.wild.raw_hides,s.wounds,&s.garden.sanctuary);
             if(war==military::war::Status::failed){sim.ready_=false;return false;}
             if(war==military::war::Status::applied){
                 discovery::reconcile_holders(s.world,s.knowledge);

@@ -28,10 +28,10 @@ public:
 };
 inline Status finish(World& w,const discovery::State& knowledge,
         const construction::State& sites,multi_field::State& farms,
-        const housing::State& homes,equipment::Book& stock,
+        const housing::State& homes,equipment::Book& stock,hides::Store& materials,
         injury::runtime::Registry& wounds,const founder_policy::Sanctuary* sanctuary) noexcept {
     if(!w.tick||w.tick%ticks_per_year)return Status::no_war;
-    return schedule(w,knowledge,sites,farms,homes,stock,wounds,sanctuary,
+    return schedule(w,knowledge,sites,farms,homes,stock,materials,wounds,sanctuary,
         active?active->scratch():nullptr,[](const Batch& b) noexcept{
             return active&&active->reserve(b);
         });

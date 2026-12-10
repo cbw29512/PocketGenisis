@@ -14,11 +14,14 @@ inline constexpr std::uint64_t event_id(std::uint64_t incident) noexcept {
         (incident&(war_bit-1))?incident|war_bit:0;
 }
 inline constexpr std::uint64_t casualty_domain=UINT64_C(0x5741524341533031);
+inline constexpr std::uint64_t desertion_domain=UINT64_C(0x5741524445533031);
 struct Row {
     readiness::Member member{};
     service::Grade grade{};
     unsigned winning_faces{},roll{},severity{},condition_after{};
     std::uint64_t duty_before{},duty_after{};
+    unsigned desertion_faces{},desertion_roll{};
+    bool deserted{};
     injury::Receipt hit{};
     personality_development::Receipt experience{};
 };
@@ -35,6 +38,11 @@ inline constexpr unsigned casualty_faces(unsigned severity,bool winner,unsigned 
 // without rolling a redundant D1000 or an extra detail die.
 inline constexpr unsigned raw_damage(unsigned severity) noexcept {
     return severity>=1&&severity<=10?(severity-1)*100:1000;
+}
+inline constexpr unsigned desertion_faces(unsigned severity,unsigned risk,unsigned diligence) noexcept {
+    if(!severity||severity>10||risk>100||diligence>100)return 0;
+    // Provisional event severity with existing symmetric trait factors.
+    return std::clamp(severity*(150-risk)*(150-diligence)/10000,1u,99u);
 }
 inline bool plan_member(const World& w,const readiness::Member& m,
         const escalation::Assessment& a,std::uint64_t event,Row& row) noexcept {
@@ -73,6 +81,17 @@ inline bool plan_member(const World& w,const readiness::Member& m,
     // never to routine individual injuries.
     row.hit=injury::resolve({injury::Source::warfare,c->health,10*row.severity,false,false});
     if(row.hit.outcome==injury::Outcome::invalid)return false;
+    // Mutually exclusive initial outcomes: injured and fatal participants
+    // cannot also be counted as deserters in the same event.
+    if(!row.hit.damage&&a.proposed.outcome==contest::Outcome::contested){
+        row.desertion_faces=desertion_faces(a.severity,
+            c->personality[personality_policy::risk_tolerance],
+            c->personality[personality_policy::diligence]);
+        Rng root{w.seed^desertion_domain};Rng conflict{root.next()^event};
+        Rng individual{conflict.next()^c->id};std::uint32_t face{};
+        if(!individual.bounded(decision_probability::faces,face))return false;
+        row.desertion_roll=face+1;row.deserted=row.desertion_roll<=row.desertion_faces;
+    }
     if(row.hit.health_after){
         namespace d=personality_development;
         if(c->personality_sequence==UINT64_MAX)return false;

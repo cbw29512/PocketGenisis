@@ -4,14 +4,14 @@ from personality_replay import splitmix, event_roll, traits, TRAITS
 WAR_FIELDS = {"tick", "event_id", "incident_id", "aggressor", "defender", "chair_id",
               "compact", "willingness_faces", "willingness_roll", "gate_faces", "gate_roll",
               "side_a", "strength_a", "side_b", "strength_b", "roll_a", "roll_b",
-              "tie_roll", "winner", "severity", "participants", "wounded", "dead", "survived"}
+              "tie_roll", "winner", "severity", "participants", "wounded", "dead", "survived", "deserted"}
 EXPERIENCE_FIELDS = {"personality_sequence", "personality_tick", "personality_impact",
                      "personality_significance", "personality_roll", "personality_trait",
                      "requested_delta", "applied_delta"} | {
                          p + t for p in ("before_", "after_") for t in TRAITS}
 PARTICIPANT_FIELDS = {"tick", "event_id", "pixel_id", "organization", "term", "asset_id",
                       "grade", "strength", "condition", "condition_after", "duty_before", "duty_after",
-                      "winning_faces", "roll", "severity",
+                      "desertion_faces", "desertion_roll", "deserted", "winning_faces", "roll", "severity",
                       "health_before", "health_after", "damage", "outcome"} | EXPERIENCE_FIELDS
 WAR_BIT = 1 << 61
 LOCAL_TAG = 3 << 62
@@ -87,7 +87,7 @@ def replay(seed, tick, summaries, participants, live, late):
             "war contest replay mismatch")
     seen, assets, dead_ids, staged = set(), set(), set(), []
     strength = {a: 0, b: 0}
-    wounded = 0
+    wounded = deserted = 0
     for row in participants:
         x = {key: int(row[key]) for key in PARTICIPANT_FIELDS-EXPERIENCE_FIELDS}
         ident, side = x["pixel_id"], x["organization"]
@@ -121,6 +121,16 @@ def replay(seed, tick, summaries, participants, live, late):
                  x["health_after"], x["outcome"]) ==
                 (faces, roll, severity, damage, after, 5 if not after else 4 if damage else 3),
                 "war participant dice or health mismatch")
+        exit_faces = exit_roll = 0
+        if not damage and sa and sb:
+            exit_faces = max(1, min(99, h["severity"]*(150-person.current[5])*(150-person.current[1])//10000))
+            _, root = splitmix(seed ^ 0x5741524445533031)
+            _, conflict = splitmix(root ^ event)
+            _, exit_roll = bounded(conflict ^ ident, 100)
+        exits = int(bool(exit_roll) and exit_roll <= exit_faces)
+        require((x["desertion_faces"], x["desertion_roll"], x["deserted"]) ==
+                (exit_faces, exit_roll, exits), "war desertion replay mismatch")
+        deserted += exits
         if not after:
             require(ident in late and int(late[ident]["death_cause"]) == 10
                     and int(late[ident]["death_event_id"]) == event
@@ -144,6 +154,7 @@ def replay(seed, tick, summaries, participants, live, late):
         staged.append((person, developed, applied))
     require(strength == {a: sa, b: sb} and h["wounded"] == wounded
             and h["dead"] == len(dead_ids) and h["survived"] == len(staged)
+            and h["deserted"] == deserted
             and dead_ids == {i for i, r in late.items() if int(r["death_cause"]) == 10},
             "war participant conservation mismatch")
     for person, developed, _ in staged:
