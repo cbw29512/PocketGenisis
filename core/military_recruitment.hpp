@@ -37,7 +37,12 @@ inline Consent decide(const World& w,const Citizen& applicant,
     if(strength>100)return {};
     auto identity=capability::individual(w.seed,applicant.id,domain);
     Rng office{identity.next()^term.organization};
-    Rng decision{office.next()^term.since^term.formed^w.tick};
+    // Mix each authority field through a separate SplitMix state. Raw XOR
+    // would cancel since/formed when the term began at office creation.
+    Rng chair{office.next()^term.chair};
+    Rng started{chair.next()^term.since};
+    Rng founded{started.next()^term.formed};
+    Rng decision{founded.next()^w.tick};
     std::uint32_t face{};
     if(!decision.bounded(decision_probability::faces,face))return {};
     return {true,probability::succeeds_on<decision_probability::faces>(
