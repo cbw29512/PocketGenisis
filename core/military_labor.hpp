@@ -97,8 +97,10 @@ inline VoluntaryCandidate prepare_voluntary_enlistment(const World& w,
         shelters,chair,applicant,organization,sanctuary);
     if(!candidate.pixel||candidate.tick!=w.tick)return {};
     const auto consent=recruitment::decide(w,applicant,candidate.authority,policy);
-    if(!consent.assessed||!consent.accepted||
+    if(!recruitment::valid(consent)||!consent.assessed||!consent.accepted||
        consent.pixel!=candidate.pixel||consent.organization!=organization||
+       consent.chair!=candidate.authority.chair||
+       consent.term_formed!=candidate.authority.formed||
        consent.term_since!=candidate.authority.since||consent.tick!=candidate.tick)
         return {};
     return {candidate,consent};

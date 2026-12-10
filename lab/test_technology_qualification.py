@@ -126,32 +126,5 @@ class MilitaryRoleDesignTest(unittest.TestCase):
 
 
 
-class MilitaryEquipmentContractTest(unittest.TestCase):
-    def setUp(self):
-        self.catalog = json.loads((ROOT / "lab/technology_catalog.json").read_text())
-        self.registry = json.loads((ROOT / "lab/military_role_contract.json").read_text())
-
-    def test_local_qualification_does_not_skip_transitive_dependencies(self):
-        from lab.military_equipment_contract import validate_equipment, missing_production_capabilities
-        profiles = validate_equipment(self.catalog, self.registry)
-        self.assertEqual(len(profiles), 8)
-        self.assertIn("military_equipment", missing_production_capabilities(
-            self.catalog, self.registry, "primitive_equipment", set()))
-        self.assertIn("precision_tools", missing_production_capabilities(
-            self.catalog, self.registry, "industrial_equipment", {"industrial_military_equipment"}))
-        self.assertIn("motor_transport", missing_production_capabilities(
-            self.catalog, self.registry, "mechanized_equipment", {"mechanized_service"}))
-        self.assertFalse(missing_production_capabilities(
-            self.catalog, self.registry, "primitive_equipment",
-            {node["id"] for node in self.catalog["nodes"]}))
-
-    def test_invalid_asset_and_unverified_admission_rejected(self):
-        from lab.military_equipment_contract import validate_equipment
-        policy = self.registry["equipment_policy"]
-        policy["profiles"][0]["asset"] = "imaginary_asset"
-        with self.assertRaises(ValueError):
-            validate_equipment(self.catalog, self.registry)
-        policy["profiles"][0]["asset"] = "usable_equipment"
-        policy["admission"].remove("paid_manufacturing_labor")
-        with self.assertRaises(ValueError):
-            validate_equipment(self.catalog, self.registry)
+# Re-export the focused fixture for targeted CI discovery.
+from lab.test_military_equipment_integrity import MilitaryEquipmentContractTest

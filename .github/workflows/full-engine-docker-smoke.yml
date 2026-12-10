@@ -1,0 +1,30 @@
+name: NucBox full-engine Docker checkpoint qualification
+on:
+  pull_request:
+    branches: [lab/full-engine]
+    paths:
+      - 'lab/Dockerfile'
+      - 'lab/test_full_engine_year_resume.sh'
+      - '.github/workflows/full-engine-docker-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: full-engine-docker-smoke-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  docker-resume:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build real laboratory image and execute checkpoint resume regressions
+        run: |
+          set -Eeuo pipefail
+          # The Dockerfile executes the existing normal-year and partial-year
+          # checkpoint, immutable evidence and observer smoke tests. Never
+          # replace their real engine files with fixture-generated evidence.
+          docker build --progress=plain -f lab/Dockerfile \
+            --build-arg "SOURCE_REV=$(git rev-parse HEAD)" \
+            -t pocket-genesis-lab-qualification .

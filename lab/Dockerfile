@@ -115,6 +115,9 @@ COPY lab/test_full_engine_resume.sh /tmp/test_full_engine_resume.sh
 COPY lab/check_building_resume_evidence.py /src/lab/check_building_resume_evidence.py
 RUN bash /tmp/test_full_engine_resume.sh /usr/local/bin/lab-full-engine && rm /tmp/test_full_engine_resume.sh
 COPY lab/test_full_engine_year_resume.sh /tmp/test_full_engine_year_resume.sh
+# The yearly resume test imports the read-only observatory modules. Bundle
+# their actual source rather than disabling this checkpoint evidence gate.
+COPY lab/*.py /src/lab/
 RUN bash /tmp/test_full_engine_year_resume.sh /usr/local/bin/lab-full-engine && rm /tmp/test_full_engine_year_resume.sh
 RUN printf '%s\n' "$SOURCE_REV" > /opt/lab-source-revision
 COPY lab/run.py /opt/lab-run.py

@@ -44,8 +44,33 @@ inline void verify(const World& w) {
           "zero approved consent faces admitted a candidate");
     const auto all_faces=genesis::military::recruitment::decide(
         w,volunteer,nomination,Policy{true,100});
-    check(all_faces.assessed&&all_faces.accepted,
+    check(all_faces.assessed&&all_faces.accepted&&
+          genesis::military::recruitment::valid(all_faces),
           "D100 boundary rejected a full-face fixture");
+    check(all_faces.chair==nomination.chair&&
+          all_faces.term_formed==nomination.formed,
+          "consent receipt did not retain its full authority term");
+    auto corrupted=all_faces;
+    corrupted.face=0;
+    check(!genesis::military::recruitment::valid(corrupted)&&
+          !genesis::military::recruitment::preferred(corrupted, {}),
+          "an impossible D100 face was accepted or ranked");
+    corrupted=all_faces;
+    corrupted.accepted=false;
+    check(!genesis::military::recruitment::valid(corrupted),
+          "the acceptance verdict disagreed with its D100 receipt");
+    corrupted=all_faces;
+    corrupted.effective_strength=101;
+    check(!genesis::military::recruitment::valid(corrupted),
+          "out-of-range combat strength was ranked");
+    corrupted=all_faces;
+    corrupted.term_formed=corrupted.term_since+1;
+    check(!genesis::military::recruitment::valid(corrupted),
+          "consent admitted a future council formation");
+    corrupted=all_faces;
+    corrupted.chair=0;
+    check(!genesis::military::recruitment::valid(corrupted),
+          "consent without a real chair was admitted");
     auto strong=all_faces;
     strong.pixel=10;strong.effective_strength=80;strong.inclination=30;
     auto weaker=strong;
@@ -63,6 +88,12 @@ inline void verify(const World& w) {
     weaker.organization=8;
     check(!genesis::military::recruitment::preferred(strong,weaker),
           "recruitment compared candidates from different councils");
+    weaker=strong;weaker.pixel=11;weaker.chair=3;
+    check(!genesis::military::recruitment::preferred(strong,weaker),
+          "recruitment compared candidates under different chair authority");
+    weaker=strong;weaker.pixel=11;weaker.term_formed=0;
+    check(!genesis::military::recruitment::preferred(strong,weaker),
+          "recruitment compared candidates with invalid council identity");
 #endif
     check(!genesis::military::recruitment::decide(
           w,volunteer,nomination,Policy{}).assessed,
