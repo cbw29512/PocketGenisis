@@ -15,9 +15,14 @@ inline void verify(const integrated::State& original,std::uint64_t maker,
     };
     auto s=std::make_unique<integrated::State>(original);
     auto& w=s->world;
-    auto* carrier=live_citizen(w,maker);
-    auto* target=live_citizen(w,volunteer);
-    auto* chair=live_citizen(w,governor);
+    // Read-only identity lookup cannot mutate live residents. Resolve
+    // each actual current slot before staging controlled placement/work.
+    const auto carrier_slot=live_slot(w,maker),target_slot=live_slot(w,volunteer);
+    auto* carrier=carrier_slot>=2&&carrier_slot<live_capacity?
+        &w.descendants[carrier_slot-2]:nullptr;
+    auto* target=target_slot>=2&&target_slot<live_capacity?
+        &w.descendants[target_slot-2]:nullptr;
+    const auto* chair=live_citizen(w,governor);
     check(carrier&&target&&chair&&policy.configured&&policy.acceptance_faces<100,
           "valid producer, adult volunteer and chair needed for delivery");
     const auto source=unsigned(carrier->y)*width+carrier->x;
