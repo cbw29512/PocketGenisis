@@ -131,6 +131,7 @@ inline bool advance(World& w,const discovery::State& knowledge,
         population::Policy population_policy={}) noexcept {
     result={};
     if(!project_labor::active||!stock.count||stock.count>stock.assets.size())return false;
+    population::RegionalCounts totals{};bool counted=false;
     for(unsigned i=0;i<construction::store_count;++i){
         const auto& office=food_council::at(farms,i);
         if(!office.mandate_since||!office.store||!office.chair)continue;
@@ -154,8 +155,9 @@ inline bool advance(World& w,const discovery::State& knowledge,
                 local_stock[item.tile]=static_cast<std::uint16_t>(j+1);
             supplied=true;
         }
-        if(!supplied||!population::vacancy(population::count(w,sites,farms,homes,
-                term.organization),population_policy))continue;
+        if(!supplied)continue;
+        if(!counted){totals=population::regional_counts(w,sites,farms,homes,sanctuary);counted=true;}
+        if(!population::vacancy(totals.for_organization(term.organization),population_policy))continue;
         Decision best{};Citizen* selected=nullptr;std::uint64_t asset=0;
         for(unsigned n=0;n<w.descendant_count;++n){
             auto& candidate=w.descendants[n];

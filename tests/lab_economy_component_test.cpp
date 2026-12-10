@@ -784,6 +784,40 @@ static void check_council_jurisdiction(){
                 joined->residences,joined->upkeep.roles,jgear,joined->wild.raw_hides,
                 nullptr,decision)&&!jgear.assets[1].holder,
               "ordinary recruitment ceiling blocks tiny polity");
+        // A large local population need not occupy a fabricated bed for
+        // the demographic limit. Test ordinary 2% admission on a copy.
+        {
+            auto regional=std::make_unique<integrated::State>(*joined);
+            auto& rw=regional->world;
+            const auto before=force::regional_counts(rw,regional->sites,regional->farms,
+                regional->residences);
+            check(!force::vacancy(before.for_organization(7)),
+                  "ordinary ceiling starts below one");
+            const auto tile=regional->sites.sites[construction::store_slot(1)].tile;
+            for(unsigned i=0;i<50;++i){
+                check(rw.descendant_count<rw.descendants.size(),"regional fixture capacity");
+                auto& c=rw.descendants[rw.descendant_count++];
+                c=Citizen{};c.id=rw.next_citizen_id++;c.health=100;c.birth_tick=1;
+                c.x=tile%width;c.y=tile/width;
+                check(!polity::membership(rw,regional->sites,regional->farms,
+                    regional->residences,c).polity,"geography grants no political membership");
+            }
+            const auto after=force::regional_counts(rw,regional->sites,regional->farms,
+                regional->residences);
+            check(after.for_organization(7).living==before.for_organization(7).living+50&&
+                  after.for_organization(1).living==before.for_organization(1).living&&
+                  force::vacancy(after.for_organization(7)),
+                  "unhoused local population counted exactly once");
+            project_labor::Scope regional_tick;
+            enlistment::Decision admitted{};
+            check(enlistment::advance(rw,regional->knowledge,regional->sites,regional->farms,
+                regional->residences,regional->upkeep.roles,regional->military_equipment,
+                regional->wild.raw_hides,nullptr,admitted)&&
+                admitted.pixel==recruit.id&&
+                force::regional_counts(rw,regional->sites,regional->farms,
+                    regional->residences).for_organization(7).active==1,
+                "actual ordinary recruitment no longer requires fifty beds");
+        }
         // Actual additional housed residents establish emergency capacity.
         populate_force_fixture(*joined);
         check_force_parity();
