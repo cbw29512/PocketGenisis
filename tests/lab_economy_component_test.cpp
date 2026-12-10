@@ -7,6 +7,7 @@
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "lab_military_demobilization_cases.hpp"
+#include "lab_military_exit_cases.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
 #include <iostream>
@@ -1626,6 +1627,7 @@ int main(){
         check_late_parenthood_archive();
         check_military_labor();
         lab::military_demobilization_cases::verify();
+        lab::military_exit_cases::verify();
         check_unified_food_preservation();
 #ifdef PG_CARGO_FIXTURE_ONLY
         std::cout<<"PASS unified fertilizer cargo capacity and death reconciliation\n";
