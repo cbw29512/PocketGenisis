@@ -24,10 +24,24 @@ inline void verify_precommit(World& w,const EncounterReceipt& valid_row) {
     check(!peaceful_precommit_ready(w,&corrupted,1),
           "a forged encounter event authorized a physical handoff");
     const auto old_seed=w.seed;
-    w.seed^=UINT64_C(0xA5A55A5AA5A55A5A);
-    check(!peaceful_precommit_ready(w,&valid_row,1),
-          "a stale seeded decision survived a world seed change");
+    bool changed_seed_found=false;
+    // Find a REAL seeded different decision, not an assumed lucky draw.
+    for(std::uint64_t n=1;n<=10000&&!changed_seed_found;++n){
+        w.seed=old_seed+n;
+        EncounterReceipt other{};
+        if(plan_encounter(w,valid_row.pair,valid_row.policy,
+                          valid_row.actor_available,valid_row.other_available,
+                          nullptr,other)&&
+           (other.disposition!=valid_row.disposition||
+            other.peace.kind!=valid_row.peace.kind||
+            other.peace.mover!=valid_row.peace.mover)){
+            changed_seed_found=true;
+            check(!peaceful_precommit_ready(w,&valid_row,1),
+                  "a different seeded outcome accepted a stale peaceful receipt");
+        }
+    }
     w.seed=old_seed;
+    check(changed_seed_found,"failed to find a different actual seeded outcome");
     corrupted=valid_row;
     ++corrupted.peace.food_before;
     check(!peaceful_precommit_ready(w,&corrupted,1),
