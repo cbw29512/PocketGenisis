@@ -616,6 +616,18 @@ static void check_military_labor(){
           !source.stone&&material_tools::assign(material->tools,local,c.id)&&
           hides::valid(*material,w->tick),
           "existing stone craft and exclusive tool custody invalid");
+    // A forged custodian and positive durability do not prove manufactured
+    // inventory. A rejected practice action must not alter either counter.
+    auto forged_tool=std::make_unique<material_tools::Book>(material->tools);
+    forged_tool->crafted=0;
+    const auto forged_wear=forged_tool->remaining[local];
+    const auto forged_debits=forged_tool->used;
+    check(!material_tools::valid(*forged_tool)&&
+          !material_tools::use_assigned(*forged_tool,local,c.id)&&
+          forged_tool->remaining[local]==forged_wear&&
+          forged_tool->used==forged_debits,
+          "forged production ledger spent a military training tool");
+    forged_tool.reset();
     {
         project_labor::Scope scope;
         check(military::training_equipment::credit_training(*w,c,*material,nullptr)&&
