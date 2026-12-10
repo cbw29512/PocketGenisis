@@ -12,8 +12,10 @@ namespace genesis::local_conflict {
 // This does not invent an encounter, action, agreement or source of food.
 inline bool peaceful_precommit_ready(const World& w,
         const EncounterReceipt* rows,std::size_t size,
+        const PhysicalPolicy& authority,
         const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
-    if((size&&!rows)||(sanctuary&&!founder_policy::valid(*sanctuary)))
+    if(!valid(authority)||(size&&!rows)||
+       (sanctuary&&!founder_policy::valid(*sanctuary)))
         return false;
     for(std::size_t i=0;i<size;++i){
         const auto& r=rows[i];
@@ -24,7 +26,11 @@ inline bool peaceful_precommit_ready(const World& w,
         // or the shared stock between scheduling and the physical commit.
         // Reject both stale and fabricated peaceful actions, without
         // introducing new dice, coefficients, or mutable RNG state.
-        if(r.tick!=w.tick||r.disposition!=Disposition::non_escalating)return false;
+        if(r.tick!=w.tick||r.disposition!=Disposition::non_escalating||
+           r.policy.decisions.winning_faces!=authority.decisions.winning_faces||
+           r.policy.decisions.baseline!=authority.decisions.baseline||
+           r.policy.escalation_faces!=authority.escalation_faces||
+           r.policy.maximum_damage!=authority.maximum_damage)return false;
         EncounterReceipt expected{};
         if(!plan_encounter(w,r.pair,r.policy,r.actor_available,r.other_available,
                            sanctuary,expected)||
