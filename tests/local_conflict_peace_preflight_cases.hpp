@@ -16,6 +16,10 @@ inline void verify_precommit(World& w,const EncounterReceipt& valid_row) {
           peaceful_precommit_ready(w,&valid_row,1,valid_row.policy),
           "real negotiated food handoff rejected by precommit");
     auto corrupted=valid_row;
+    corrupted.peace.kind=Peace::none;
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
+          "a forged no-action receipt suppressed a real peaceful move");
+    corrupted=valid_row;
     --corrupted.tick;
     check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "a stale encounter tick authorized a physical handoff");
