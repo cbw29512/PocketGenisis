@@ -298,6 +298,25 @@ static void check_council_jurisdiction(){
               "existing stone-tool production failed finite material accounting");
         check(!assign({})&&!assign({true,0})&&!assign({true,101}),
               "invalid/unconfigured/refused consent claimed physical equipment");
+        // An independently forged holder can leave an arithmetically
+        // conserved ledger, but does not establish custody by a live Pixel.
+        // The next volunteer must not receive equipment from that world.
+        auto ghost_book=std::make_unique<hides::Store>(materials);
+        const auto ghost_tile=(local_tile+1)%material_tools::slots;
+        constexpr std::uint64_t ghost_id=UINT64_C(999999);
+        ghost_book->tools.remaining[ghost_tile]=construction::tools::durability;
+        ++ghost_book->tools.crafted;
+        ghost_book->tools.custodian[ghost_tile]=ghost_id;
+        ++ghost_book->tools.active_custodies;
+        check(!live_citizen(w,ghost_id)&&hides::valid(*ghost_book,w.tick)&&
+              !material_tools::custodians_match_world(ghost_book->tools,w)&&
+              !military::training_equipment::assign_for_volunteer(
+                  w,*ghost_book,state->knowledge,sites,farms,state->residences,
+                  state->upkeep.roles,chair,applicant,7,nullptr,{true,100})&&
+              !ghost_book->tools.custodian[local_tile]&&
+              ghost_book->tools.custodian[ghost_tile]==ghost_id,
+              "forged existing tool custodian permitted further military checkout");
+        ghost_book.reset();
         check(assign({true,100})&&materials.tools.custodian[local_tile]==applicant.id&&
               materials.tools.active_custodies==1&&
               !assign({true,100})&&!material_tools::use(materials.tools,local_tile)&&
