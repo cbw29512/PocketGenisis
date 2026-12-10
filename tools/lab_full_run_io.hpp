@@ -225,6 +225,14 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"polity_membership_version="<<polity::version<<"\n"
        <<"food_barter_version="<<food_barter::version<<"\n"
        <<"material_work_version="<<hides::runtime::version<<"\n";
+#ifdef PG_LAB_MILITARY_VOLUNTEER_RUNTIME_EXPERIMENT
+    // Policy is supplied at build time; no hidden production default.
+    out<<"military_volunteer_policy_version="<<military::recruitment::version<<"\n"
+       <<"military_volunteer_faces="<<military::live_runtime::consent_faces<<"\n"
+       <<"military_admission_schedule_version="<<military::admission_schedule::version<<"\n"
+       <<"military_delivery_schedule_version="<<military::delivery_schedule::version<<"\n"
+       <<"military_live_runtime_version="<<military::live_runtime::version<<"\n";
+#endif
 #endif
     return out.str();
 }
@@ -266,6 +274,21 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("equipment production evidence mismatch");
     if(field(m,"military_equipment_version")!=military::equipment::version)
         throw std::runtime_error("military equipment policy mismatch");
+#ifdef PG_LAB_MILITARY_VOLUNTEER_RUNTIME_EXPERIMENT
+    if(field(m,"military_volunteer_policy_version")!=military::recruitment::version||
+       field(m,"military_volunteer_faces")!=military::live_runtime::consent_faces||
+       field(m,"military_admission_schedule_version")!=military::admission_schedule::version||
+       field(m,"military_delivery_schedule_version")!=military::delivery_schedule::version||
+       field(m,"military_live_runtime_version")!=military::live_runtime::version)
+        throw std::runtime_error("configured military volunteer policy mismatch");
+#else
+    if(m.count("military_volunteer_policy_version")||
+       m.count("military_volunteer_faces")||
+       m.count("military_admission_schedule_version")||
+       m.count("military_delivery_schedule_version")||
+       m.count("military_live_runtime_version"))
+        throw std::runtime_error("unexpected military volunteer policy");
+#endif
     if(field(m,"military_mandate_version")!=food_council::mandate_version)
         throw std::runtime_error("military mandate policy mismatch");
     if(field(m,"polity_membership_version")!=polity::version)
@@ -298,6 +321,12 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     if(m.count("food_site_evidence_version"))throw std::runtime_error("unexpected food site evidence policy");
     if(m.count("food_council_version")||m.count("polity_membership_version")||m.count("military_mandate_version")||m.count("military_equipment_version")||m.count("equipment_production_evidence_version"))
         throw std::runtime_error("unexpected food council policy");
+    if(m.count("military_volunteer_policy_version")||
+       m.count("military_volunteer_faces")||
+       m.count("military_admission_schedule_version")||
+       m.count("military_delivery_schedule_version")||
+       m.count("military_live_runtime_version"))
+        throw std::runtime_error("unexpected military volunteer law");
     if(m.count("enclosure_stock_version")||m.count("enclosure_count"))
         throw std::runtime_error("unexpected enclosure policy");
     if(m.count("manure_cargo_slots"))throw std::runtime_error("unexpected manure cargo capacity");
