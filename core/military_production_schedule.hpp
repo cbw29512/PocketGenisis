@@ -16,6 +16,7 @@ inline bool advance(World& w,const discovery::State& knowledge,
     receipt={};
     if(!project_labor::active||!work_accident::available()||
        !stock.prepared_count||!stock.bindings.count||gear.count>=gear.assets.size())return false;
+    population::RegionalCounts totals{};bool counted=false;
     for(unsigned i=0;i<construction::store_count;++i){
         const auto& office=food_council::at(farms,i);
         if(!office.mandate_since||!office.store||!office.chair)continue;
@@ -23,9 +24,9 @@ inline bool advance(World& w,const discovery::State& knowledge,
         if(!chair)continue;
         const auto term=polity::authority_term(w,knowledge,sites,farms,homes,
             *chair,office.store,sanctuary);
-        if(!term.organization||!mandate::for_term(farms,term)||
-           !population::vacancy(population::count(w,sites,farms,homes,
-               term.organization),population_policy))continue;
+        if(!term.organization||!mandate::for_term(farms,term))continue;
+        if(!counted){totals=population::regional_counts(w,sites,farms,homes,sanctuary);counted=true;}
+        if(!population::vacancy(totals.for_organization(term.organization),population_policy))continue;
         bool basic_supplied=false,protective_supplied=false;
         std::bitset<live_capacity> equipped;
         for(unsigned n=0;n<gear.count;++n){
