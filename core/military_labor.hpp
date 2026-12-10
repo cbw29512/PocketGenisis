@@ -38,6 +38,8 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
        applicant.id<3||live_citizen(w,applicant.id)!=&applicant||
        applicant.x>=width||applicant.y>=height||
        !founder_policy::may_work(applicant,w.tick)||
+       // Military adulthood is fixed at 18, independent of civilian life-stage policy.
+       applicant.health>100||biological_age_years(applicant,w.tick)<18||
        applicant.action!=Action::idle||
        !valid_military_service(applicant,w.tick)||!valid_career_time(applicant,w.tick)||
        !civilian_work_available(applicant,w.tick)||
