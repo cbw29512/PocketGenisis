@@ -1,5 +1,5 @@
 #pragma once
-#include "military_war_outcomes.hpp"
+#include "military_war_cost.hpp"
 #include "late_hazard_mortality.hpp"
 #include "injury_runtime.hpp"
 
@@ -44,7 +44,7 @@ inline Status execute(World& w,const discovery::State& knowledge,
     scratch.participants.reset();
     for(const auto side:{a.proposed.a,a.proposed.b}){
         const auto current=readiness::capture(w,knowledge,sites,farms,homes,stock,
-            side.polity,sanctuary,0,&scratch.roster);
+            side.polity,sanctuary,0,&scratch.roster,true);
         if(!current.valid||current.strength!=side.strength||
            current.ready!=scratch.roster.size)return Status::failed;
         for(std::size_t i=0;i<scratch.roster.size;++i){
@@ -68,6 +68,11 @@ inline Status execute(World& w,const discovery::State& knowledge,
     }
     if(!batch.size||!reserve(batch))return Status::failed;
     const auto fail=[&]() noexcept {wounds.service_fault=true;return Status::failed;};
+    // Pay actual duty and wear before casualties can invalidate custody.
+    for(std::size_t i=0;i<batch.size;++i){
+        const auto& row=batch.rows[i];const auto slot=live_slot(w,row.member.pixel);
+        if(slot<2||slot>=live_capacity||!charge(w,w.descendants[slot-2],stock,row,sanctuary))return fail();
+    }
     hazard_death::HazardFatalities proof{};
     bool fatal=false;
     for(std::size_t i=0;i<batch.size;++i){

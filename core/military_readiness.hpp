@@ -32,7 +32,7 @@ inline Snapshot capture(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
         const housing::State& homes,const equipment::Book& stock,
         std::uint64_t organization,const founder_policy::Sanctuary* sanctuary,
-        std::uint64_t requested_member=0,Roster* roster=nullptr) noexcept {
+        std::uint64_t requested_member=0,Roster* roster=nullptr,bool strategic=false) noexcept {
     if(roster)roster->size=0;
     if(!organization||!w.tick||w.descendant_count>descendant_capacity||
        (sanctuary&&!founder_policy::valid(*sanctuary))||
@@ -62,7 +62,9 @@ inline Snapshot capture(const World& w,const discovery::State& knowledge,
         const auto& b=c->military_service;
         ++out.active;
         if(b.command_since)++out.appointed;
-        if(c->health>100||is_ill(*c)||biological_age_years(*c,w.tick)<18||
+        if((strategic&&(!labor::eligible(w,*c,sanctuary)||asset.changed_tick>=w.tick||
+                       b.duty==UINT64_MAX||b.training>=UINT64_MAX-b.duty))||
+           c->health>100||is_ill(*c)||biological_age_years(*c,w.tick)<18||
            !b.training||asset.kind!=equipment::Kind::basic||!asset.producer||
            !asset.production_community||asset.condition<=1||
            !portable::ration_ready(*c,w.tick)||!land_walkable(w,c->x,c->y)||

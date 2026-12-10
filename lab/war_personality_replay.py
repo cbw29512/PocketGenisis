@@ -10,7 +10,8 @@ EXPERIENCE_FIELDS = {"personality_sequence", "personality_tick", "personality_im
                      "requested_delta", "applied_delta"} | {
                          p + t for p in ("before_", "after_") for t in TRAITS}
 PARTICIPANT_FIELDS = {"tick", "event_id", "pixel_id", "organization", "term", "asset_id",
-                      "grade", "strength", "condition", "winning_faces", "roll", "severity",
+                      "grade", "strength", "condition", "condition_after", "duty_before", "duty_after",
+                      "winning_faces", "roll", "severity",
                       "health_before", "health_after", "damage", "outcome"} | EXPERIENCE_FIELDS
 WAR_BIT = 1 << 61
 LOCAL_TAG = 3 << 62
@@ -96,6 +97,10 @@ def replay(seed, tick, summaries, participants, live, late):
                 and 0 <= x["grade"] < 10 and 1 <= x["strength"] <= 100
                 and 2 <= x["condition"] <= 100 and 1 <= x["health_before"] <= 100,
                 "invalid or duplicate war participant")
+        require(x["condition_after"] == x["condition"]-1
+                and 0 <= x["duty_before"] < (1 << 64)-1
+                and x["duty_after"] == x["duty_before"]+1,
+                "war equipment or paid duty mismatch")
         seen.add(ident)
         assets.add(x["asset_id"])
         strength[side] += x["strength"]

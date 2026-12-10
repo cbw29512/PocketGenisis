@@ -142,5 +142,28 @@ inline void verify(const integrated::State& original,std::uint64_t id){
           "earned individual grade preserves real custody and ration conservation");
     check(captured.valid&&captured.promotions==1&&captured.pixel==id&&captured.tick==w.tick,
           "actual earned promotion emits one committed lifetime transition");
+    auto strategic=[&]() noexcept {
+        return military::readiness::capture(w,copy->knowledge,copy->sites,
+            copy->farms,copy->residences,gear,b.organization,nullptr,id,named.get(),true);
+    };
+    check(!strategic().ready,"already credited watch cannot also count in war");
+    ++w.tick;c.action=Action::idle;
+    const auto available=strategic();
+    check(available.valid&&available.ready==1&&named->size==1,"fresh paid strategic action available");
+    proposed.tick=w.tick;
+    war::Row paid{};
+    check(war::plan_member(w,named->members[0],proposed,event,paid),
+          "plan cost for actual ready participant");
+    const auto before_duty=b.duty;
+    const auto before_condition=military::equipment::find(gear,paid.member.asset)->condition;
+    auto forged=paid;++forged.condition_after;
+    check(!war::charge(w,c,gear,forged,nullptr)&&b.duty==before_duty&&
+          military::equipment::find(gear,paid.member.asset)->condition==before_condition,
+          "incorrect reserved condition refuses without paying duty");
+    check(war::charge(w,c,gear,paid,nullptr)&&b.duty==before_duty+1&&
+          military::equipment::find(gear,paid.member.asset)->condition+1==before_condition&&
+          b.last_action==w.tick&&!war::charge(w,c,gear,paid,nullptr)&&!strategic().ready&&
+          military::admission::valid_custody(w,gear)&&portable::valid_ledger(w),
+          "actual war duty and equipment debit once, without duplicate ration consumption");
 }
 }

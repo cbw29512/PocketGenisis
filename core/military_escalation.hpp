@@ -45,9 +45,9 @@ inline Assessment assess(const World& w,const discovery::State& knowledge,
         initiator.store,sanctuary);
     if(!term.organization||!mandate::for_term(farms,term))return {};
     const auto own=readiness::capture(w,knowledge,sites,farms,homes,stock,
-        initiator.store,sanctuary);
+        initiator.store,sanctuary,0,nullptr,true);
     const auto other=readiness::capture(w,knowledge,sites,farms,homes,stock,
-        target.store,sanctuary);
+        target.store,sanctuary,0,nullptr,true);
     if(!own.valid||!own.ready||!own.strength||!other.valid)return {};
     const auto willingness=recruitment::provisional_policy(chair->combat_inclination);
     if(!willingness.configured)return {};
