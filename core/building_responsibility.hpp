@@ -19,6 +19,11 @@ inline bool manager_eligible(const World& w,const discovery::State& knowledge,
     if(k>=sites.sites.size()||construction::kind_at(k)!=construction::hut||
        !conditions[k].remaining||!matches(conditions[k],sites.sites[k]))return false;
     const auto* worker=live_citizen(w,id);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // An active soldier cannot also be the currently qualified civilian
+    // caretaker. Same-tick demobilization does not grant a second work slot.
+    if(worker&&!civilian_work_available(*worker,w.tick))return false;
+#endif
     return worker&&worker->health&&qualified_repairer(w,knowledge,*worker,k);
 }
 inline bool valid_responsibilities(const World& w,const discovery::State& knowledge,
