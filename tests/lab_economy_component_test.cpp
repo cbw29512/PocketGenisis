@@ -1381,6 +1381,24 @@ static void check_conflict_reserve_alternative(){
           !local_conflict::runtime::available(*w,pair,4,supplies)[local_conflict::confront]&&
           reserve.balance==1&&w->tiles[tile].food==1,
           "actual nearby edible reserve suppresses conflict without invented consumption");
+    // The physical batch still appears edible, but its producer's accounting
+    // says no unit was deposited. It cannot suppress a real confrontation.
+    reserve.deposited=0;
+    check(!storage::valid_local(reserve)&&
+          local_conflict::runtime::available(*w,pair,3,supplies)[local_conflict::confront]&&
+          local_conflict::runtime::available(*w,pair,4,supplies)[local_conflict::confront]&&
+          reserve.balance==1&&reserve.lots.count==1&&w->tiles[tile].food==1,
+          "forged unproduced reserve suppressed an otherwise real scarcity conflict");
+    reserve.deposited=1;
+    reserve.spoiled=1;
+    check(!storage::valid_local(reserve)&&
+          local_conflict::runtime::available(*w,pair,3,supplies)[local_conflict::confront]&&
+          reserve.balance==1&&reserve.lots.count==1,
+          "spoiled accounting was mistaken for conserved alternate food");
+    reserve.spoiled=0;
+    check(storage::valid_local(reserve)&&
+          !local_conflict::runtime::available(*w,pair,3,supplies)[local_conflict::confront],
+          "restored real reserve ledger was not recognized as alternate food");
     {
         const founder_policy::Sanctuary eden{2,1,1,1};
         const SanctuaryMovementScope scope{*w,&eden};
