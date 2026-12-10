@@ -640,6 +640,18 @@ static void check_military_labor(){
           !material_tools::custodians_match_world(*foreign,*w),
           "one Pixel forged simultaneous custody of two local tools");
     foreign.reset();
+    // A forged tool-production ledger cannot silently release the physical
+    // item or corrupt named custody while the accounting invariant is false.
+    auto forged_release=std::make_unique<material_tools::Book>(material->tools);
+    forged_release->crafted=0;
+    const auto before_held=forged_release->active_custodies;
+    const auto before_stock=forged_release->remaining[local];
+    check(!material_tools::valid(*forged_release)&&
+          !material_tools::release(*forged_release,local,c.id)&&
+          forged_release->custodian[local]==c.id&&
+          forged_release->active_custodies==before_held&&
+          forged_release->remaining[local]==before_stock,
+          "forged production ledger released physical equipment custody");
     // A forged custodian and positive durability do not prove manufactured
     // inventory. A rejected practice action must not alter either counter.
     auto forged_tool=std::make_unique<material_tools::Book>(material->tools);
