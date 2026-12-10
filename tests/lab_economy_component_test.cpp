@@ -642,6 +642,29 @@ static void check_military_labor(){
           hides::valid(*material,w->tick)&&
           material_tools::custodians_match_world(material->tools,*w),
           "existing stone craft and exclusive tool custody invalid");
+    // The training transaction must not debit a genuine local trainee when
+    // an unrelated held tool in the same store claims a nonexistent Pixel.
+    auto phantom_material=std::make_unique<hides::Store>(*material);
+    const auto phantom_tile=(local+1)%material_tools::slots;
+    constexpr std::uint64_t phantom_id=UINT64_C(999999);
+    phantom_material->tools.remaining[phantom_tile]=construction::tools::durability;
+    ++phantom_material->tools.crafted;
+    phantom_material->tools.custodian[phantom_tile]=phantom_id;
+    ++phantom_material->tools.active_custodies;
+    const auto training_before=c.military_service.training;
+    const auto wear_before=phantom_material->tools.remaining[local];
+    {
+        project_labor::Scope refuse_scope;
+        check(!live_citizen(*w,phantom_id)&&hides::valid(*phantom_material,w->tick)&&
+              !material_tools::custodians_match_world(phantom_material->tools,*w)&&
+              !military::training_equipment::credit_training(*w,c,*phantom_material,nullptr)&&
+              c.military_service.training==training_before&&
+              phantom_material->military_practice_uses==0&&
+              phantom_material->tools.remaining[local]==wear_before&&
+              phantom_material->tools.custodian[local]==c.id,
+              "invalid second custodian permitted paid military training wear");
+    }
+    phantom_material.reset();
     // Quantities alone cannot prove that a named custodian exists or owns
     // only one physically local tool. Reject forged checkpoint ownership.
     auto foreign=std::make_unique<material_tools::Book>(material->tools);
