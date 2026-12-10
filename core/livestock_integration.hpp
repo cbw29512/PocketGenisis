@@ -8,6 +8,7 @@
 #include "material_handoff.hpp"
 #include "material_work_claims.hpp"
 #include "military_production_schedule.hpp"
+#include "military_admission.hpp"
 #include "spectrum_disaster.hpp"
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -695,6 +696,9 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         military::production::Receipt produced{};
         (void)military::production::advance(w,research,sites,farms,*residences,upkeep->roles,
             wild.raw_hides,*military_gear,sanctuary,produced);
+        military::admission::Decision admitted{};
+        (void)military::admission::advance(w,research,sites,farms,*residences,upkeep->roles,
+            *military_gear,wild.raw_hides,sanctuary,admitted);
     }
 #endif
 #ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
