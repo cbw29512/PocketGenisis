@@ -18,7 +18,8 @@ inline bool deliver_equipment(World& w,const discovery::State& knowledge,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     if(!project_labor::active||!w.tick||!founder_policy::may_work(worker,w.tick)||
        !discovery::available(worker)||is_ill(worker)||worker.x>=width||worker.y>=height||
-       live_citizen(w,worker.id)!=&worker||project_labor::blocked(w,worker.id)||
+       live_citizen(w,worker.id)!=&worker||worker.action!=Action::idle||
+       project_labor::blocked(w,worker.id)||
        construction::project_for(sites,worker.id)>=0||discovery::is_researcher(knowledge,worker.id)||
        destination>=w.tiles.size()||
        (sanctuary&&(!founder_policy::valid(*sanctuary)||
