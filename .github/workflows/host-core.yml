@@ -59,6 +59,17 @@ jobs:
             -DPG_MATERIAL_CAPACITY_FIXTURE -Icore tests/hide_processing_test.cpp \
             -o /tmp/unified-material-capacity
           /tmp/unified-material-capacity
+      - name: Verify unified peaceful handoff commits before movement or stock debits
+        run: |
+          set -Eeuo pipefail
+          # Controlled actual world/receipt fixtures. Keep the existing
+          # explicit conflict policy; no new statistical simulation.
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -pedantic \
+            -fwrapv -ffp-contract=off -DPG_LAB_MVP_WIRING_EXPERIMENT \
+            -DPG_CONFLICT_GATE_FACES=500 -DPG_CONFLICT_ESCALATION_FACES=500 \
+            -DPG_CONFLICT_MAX_DAMAGE=100 -Icore \
+            tests/local_conflict_execution_test.cpp -o /tmp/unified-peace-precommit
+          /tmp/unified-peace-precommit
   golden-horizon:
     runs-on: ubuntu-latest
     timeout-minutes: 20
