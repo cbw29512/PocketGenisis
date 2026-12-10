@@ -164,6 +164,53 @@ static void check_council_jurisdiction(){
           !military::mandate::decide(w,state->knowledge,sites,farms,
               state->residences,w.descendants[0],7,true,nullptr),
           "trade or another chair cannot grant recruitment permission");
+    // Exercise the actual annual scheduler on a copy: no fabricated chair,
+    // inherited permission, extra random stream, or per-tick review.
+    {
+        auto review=std::make_unique<integrated::State>(*state);
+        auto& rw=review->world;
+        auto& rf=review->farms;
+        auto& rc=rw.descendants[3];
+        auto& ro=food_council::at(rf,1);
+        rw.tick=(rw.tick/ticks_per_year+1)*ticks_per_year;
+        const auto annual_term=polity::authority_term(rw,review->knowledge,
+            review->sites,rf,review->residences,rc,7,nullptr);
+        check(annual_term.organization==7,"annual review uses real current chair");
+        rc.combat_inclination=0;
+        (void)military::mandate::advance(rw,review->knowledge,review->sites,
+            rf,review->residences,nullptr);
+        check(!ro.mandate_since,"peaceful chair does not create military mandate");
+        rc.combat_inclination=100;
+        // Find a reproducible accepting seed in the fixture only.
+        for(std::uint64_t seed=1;seed<1000;++seed){
+            rw.seed=seed;
+            if(military::mandate::willing(rw,rc,annual_term))break;
+        }
+        check(military::mandate::willing(rw,rc,annual_term),
+              "controlled accepting annual D100 face");
+        const auto saved_role=rf.roles[1].manager;
+        rf.roles[1].manager=0;
+        (void)military::mandate::advance(rw,review->knowledge,review->sites,
+            rf,review->residences,nullptr);
+        check(!ro.mandate_since,"stale government cannot authorize recruitment");
+        rf.roles[1].manager=saved_role;
+        (void)military::mandate::advance(rw,review->knowledge,review->sites,
+            rf,review->residences,nullptr);
+        check(ro.mandate_since==rw.tick&&ro.mandate_last_decision==rw.tick,
+              "annual governing decision publishes real standing mandate");
+        check(!military::mandate::advance(rw,review->knowledge,review->sites,
+            rf,review->residences,nullptr),"same tick review cannot duplicate a transition");
+        ++rw.tick;
+        rc.combat_inclination=0;
+        check(!military::mandate::advance(rw,review->knowledge,review->sites,
+            rf,review->residences,nullptr)&&ro.mandate_since,
+            "no per-tick permission reroll");
+        rw.tick=(rw.tick/ticks_per_year+1)*ticks_per_year;
+        (void)military::mandate::advance(rw,review->knowledge,review->sites,
+            rf,review->residences,nullptr);
+        check(!ro.mandate_since&&ro.mandate_last_decision==rw.tick,
+              "later peaceful annual review revokes standing permission");
+    }
     check(mandate(true)&&second.mandate_since==w.tick&&!mandate(false),
           "explicit chair grant; duplicate same-tick decision refused");
     storage::Writer mandate_bytes;
