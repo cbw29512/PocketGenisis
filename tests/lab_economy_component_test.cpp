@@ -459,10 +459,32 @@ static void check_council_jurisdiction(){
                   scheduled_exposure.pending().work.size()==1,
                   "actual demand schedules one separate paid producer");
             ++sw.tick;producer.action=Action::idle;
-            check(!military::production::advance(sw,scheduled->knowledge,scheduled->sites,
-                      scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
-                      nullptr,scheduled_receipt)&&sg.count==1&&ss.equipment_made==1,
-                  "existing unissued item suppresses surplus procurement");
+            {
+                project_labor::Scope next_tick;
+                check(!military::production::advance(sw,scheduled->knowledge,scheduled->sites,
+                          scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
+                          nullptr,scheduled_receipt)&&sg.count==1&&ss.equipment_made==1,
+                      "existing unissued protective item suppresses same-kind surplus");
+            }
+            // Newly available basic service production must not be blocked
+            // forever by an unissued protective item of a different kind.
+            for(const auto tech:{discovery::hafting,discovery::military_equipment}){
+                holder->known=holder->known|discovery::tech_bit(tech);
+                auto* level=discovery::reserve_annual(scheduled->knowledge,0,tech);
+                check(level!=nullptr,"retain newly available basic equipment capability");
+                level->level=level->historical_max=1;
+            }
+            {
+                project_labor::Scope next_tick;
+                check(military::production::advance(sw,scheduled->knowledge,scheduled->sites,
+                          scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
+                          nullptr,scheduled_receipt)&&scheduled_receipt.kind==military::equipment::Kind::basic&&
+                      sg.count==2&&ss.equipment_made==2&&
+                      sg.assets[0].kind==military::equipment::Kind::protective&&
+                      sg.assets[1].kind==military::equipment::Kind::basic&&
+                      hides::valid(ss,sw.tick)&&military::equipment::valid(sw,sg),
+                      "unissued protective stock cannot starve basic service procurement");
+            }
         }
         // The material totals can balance even if another physical
         // workshop holds a completely fabricated custodian. Manufacture
