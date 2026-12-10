@@ -36,6 +36,14 @@ inline void verify_precommit(World& w,const EncounterReceipt& valid_row) {
     check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "forged personality snapshot survived encounter replay");
     corrupted=valid_row;
+    corrupted.actor.exposure.inputs.baseline[0]^=1;
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
+          "forged personality decision weights survived encounter replay");
+    corrupted=valid_row;
+    ++corrupted.other.distribution.count[0];
+    check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
+          "forged counterparty choice distribution survived encounter replay");
+    corrupted=valid_row;
     ++corrupted.policy.decisions.winning_faces;
     check(!peaceful_precommit_ready(w,&corrupted,1,valid_row.policy),
           "forged probabilities bypassed the actual conflict policy");
