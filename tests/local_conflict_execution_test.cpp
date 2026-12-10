@@ -3,6 +3,9 @@
 #include "../tools/lab_full_profile.hpp"
 #include "../core/integrated_world.hpp"
 #include "../tools/lab_conflict_evidence.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "local_conflict_peace_preflight_cases.hpp"
+#endif
 #include <filesystem>
 #include <fstream>
 #include <cstdlib>
@@ -65,16 +68,34 @@ int main(int argc,char** argv){
             peaceful_world->descendants[i].hunger=25+i;
         }
         bool food_agreement=false;
+        conflict::EncounterReceipt food_receipt{};
         for(unsigned seed=1;seed<10000&&!food_agreement;++seed){
             peaceful_world->seed=seed;
             check(conflict::discover_pairs(*peaceful_world,phase->pairs,nullptr,[&](auto p) noexcept {
                 conflict::EncounterReceipt r{};
                 if(!conflict::plan_encounter(*peaceful_world,p,policy,negotiate,negotiate,nullptr,r))return false;
                 food_agreement=r.peace.food_recipient==4;
+                if(food_agreement)food_receipt=r;
                 return true;
             }),"food negotiation proposal");
         }
-        check(food_agreement&&conflict::execute_phase(*peaceful_world,*phase,policy,nullptr,only_negotiate,
+        check(food_agreement,"actual one-portion food agreement available");
+        conflict::test::verify_precommit(*peaceful_world,food_receipt);
+        const auto source_tile=10*width+10;
+        // Simulate a changed source stock between the scheduled proposal
+        // and the evidence reservation. No participant may move or spend
+        // a need/action when the final physical handoff cannot execute.
+        check(!conflict::execute_phase(*peaceful_world,*phase,policy,nullptr,only_negotiate,
+              [&](const auto*,std::size_t) noexcept {
+                  peaceful_world->tiles[source_tile].food=0;
+                  return true;
+              },peaceful_fatality)&&!phase->last_tick&&
+              peaceful_world->descendants[0].action==Action::idle&&
+              peaceful_world->descendants[1].action==Action::idle&&
+              peaceful_world->descendants[1].hunger==26,
+              "late changed food stock must fail before any yielding move");
+        peaceful_world->tiles[source_tile].food=1;
+        check(conflict::execute_phase(*peaceful_world,*phase,policy,nullptr,only_negotiate,
               [](const auto*,std::size_t) noexcept{return true;},peaceful_fatality)&&!peaceful_fatality&&
               peaceful_world->descendants[1].hunger==14&&peaceful_world->descendants[1].action==Action::eat&&
               peaceful_world->descendants[0].action==Action::move&&
