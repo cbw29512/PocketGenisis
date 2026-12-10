@@ -25,6 +25,34 @@ inline void verify(){
           material_tools::custodians_match_world(material->tools,*w)&&
           valid_military_service(c,w->tick)&&hides::valid(*material,w->tick),
           "staged actual service and conserved local material setup");
+    // Actually fund one training credit with local stone wear and the
+    // shared paid-work slot. This creates a nonrefundable same-tick action.
+    auto waste=std::make_unique<pollution::Ledger>();
+    auto& source=w->tiles[tile];
+    w->surface_rules=physical_surface_rules_id;
+    source.surface=Surface::land;source.water_body_id=0;
+    source.food=40;source.water=40;c.hunger=6;c.thirst=0;
+    {
+        pollution_exposure::Scope exposure{*w,*waste,nullptr};
+        check(portable::gather(*w,c,false)&&c.carried.water==1&&source.water==39,
+              "real military ration water was not debited");
+    }
+    ++w->tick;c.action=Action::idle;
+    {
+        pollution_exposure::Scope exposure{*w,*waste,nullptr};
+        check(portable::gather(*w,c)&&c.carried.food==1&&source.food==39,
+              "real military ration food was not debited");
+    }
+    ++w->tick;c.action=Action::idle;
+    {
+        project_labor::Scope claim;
+        check(military::training_equipment::credit_training(*w,c,*material,nullptr)&&
+              c.military_service.training==1&&
+              material->military_practice_uses==1&&
+              material->tools.used==1&&hides::valid(*material,w->tick)&&
+              portable::valid_ledger(*w),
+              "real paid training did not debit the existing tool and shared labor");
+    }
     const auto before=c.military_service;
     const auto wear=material->tools.remaining[tile];
     check(!military::training_equipment::demobilize(*w,c,*material,
@@ -59,14 +87,17 @@ inline void verify(){
           material->tools.remaining[tile]==wear&&
           material_tools::custodians_match_world(material->tools,*w)&&
           valid_military_service(c,w->tick)&&hides::valid(*material,w->tick)&&
-          civilian_work_available(c,w->tick),
+          c.military_service.training==1&&
+          !civilian_work_available(c,w->tick)&&
+          civilian_work_available(c,w->tick+1),
           "qualified discharge did not atomically release conserved equipment");
     check(!military::training_equipment::demobilize(*w,c,*material,
               []() noexcept{return true;})&&
           material_tools::available(material->tools,tile,stone)&&
           !material->tools.active_custodies&&
           material->tools.remaining[tile]==wear&&
-          material->tools.used==0&&hides::valid(*material,w->tick),
+          material->tools.used==1&&
+          material->military_practice_uses==1&&hides::valid(*material,w->tick),
           "discharged service locked civilian tools or spent twice");
 }
 } // namespace genesis::lab::military_demobilization_cases
