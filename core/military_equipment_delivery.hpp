@@ -4,18 +4,10 @@
 #include "military_labor.hpp"
 
 namespace genesis::military::labor {
-// Standalone candidate issue is retained for controlled legacy custody tests.
-// Canonical enlistment uses the atomic consent/admission owner instead.
-inline bool issue_candidate_equipment(World& w,const discovery::State& knowledge,
-        const construction::State& sites,const multi_field::State& farms,
-        const housing::State& homes,const infrastructure::Responsibilities& shelters,
-        equipment::Book& stock,const Citizen& chair,Citizen& applicant,
-        std::uint64_t organization,std::uint64_t asset,const founder_policy::Sanctuary* sanctuary) noexcept {
-    const auto candidate=prepare_enlistment(w,knowledge,sites,farms,homes,shelters,
-        chair,applicant,organization,sanctuary);
-    if(!candidate.pixel||!equipment::issue(stock,w,asset,organization,applicant))return false;
-    project_labor::used(w,applicant.id);return true;
-}
+// The former pre-admission issue helper was intentionally removed:
+// assigning an item before publishing an admitted service book creates an
+// invalid live civilian holder. Only military::admission::enlist may issue
+// a finished service load atomically with verified personal consent.
 // Move a real unissued item one physical tile using the same paid
 // material-processing and movement owners as civilian material handoff.
 // No speculative workshop or finished asset is created by transport.
