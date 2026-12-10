@@ -61,7 +61,9 @@ inline bool available(const Book& b,unsigned tile,unsigned stone) noexcept {
         stone&&b.crafted<UINT64_MAX/construction::tools::durability);
 }
 inline bool craft(Book& b,unsigned tile,std::uint16_t& stone) noexcept {
-    return tile<slots&&
+    // Manufacturing cannot repair a falsified conservation history by
+    // charging one more unit of stone. Check before touching stock or counts.
+    return valid(b)&&tile<slots&&
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         !b.custodian[tile]&&
 #endif
@@ -82,7 +84,8 @@ inline bool can_repair(const Book& b,unsigned tile,unsigned stone) noexcept {
         d-b.remaining[tile]<=UINT64_MAX-b.crafted*d-b.restored;
 }
 inline bool repair(Book& b,unsigned tile,std::uint16_t& stone) noexcept {
-    if(!can_repair(b,tile,stone))return false;
+    // Only actual repaired inventory may add replacement durability.
+    if(!can_repair(b,tile,stone)||!valid(b))return false;
     b.restored+=construction::tools::durability-b.remaining[tile];
     ++b.repairs;--stone;b.remaining[tile]=construction::tools::durability;return true;
 }
