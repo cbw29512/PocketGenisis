@@ -542,14 +542,18 @@ static void check_council_jurisdiction(){
         }
         ++jw.tick;recruit.action=Action::idle;
         namespace enlistment=military::admission;
-        const enlistment::Policy policy{1,1,99}; // controlled fixture, not a balance default
-        const auto permit=food_council::at(joined->farms,1).mandate_since;
-        // Choose an accepting deterministic fixture seed. No retry inside
-        // the engine; repeat evaluations of one mandate must agree.
+        // Actual current chair term; the canonical D100 consent resolver
+        // serves both read-only nominations and physical enlistment.
+        const enlistment::Policy policy{true,99}; // explicit test, no live default
+        const auto term=polity::authority_term(jw,joined->knowledge,joined->sites,
+            joined->farms,joined->residences,*leader,7,nullptr);
+        check(term.organization==7,"live chair term required for D100 admission");
+        // Find one accepting seed for controlled physical admission. The
+        // engine never retries consent to improve a refusal.
         for(std::uint64_t seed=1;seed<1000;++seed){
             jw.seed=seed;
-            const auto d=enlistment::decide(jw,recruit,7,permit,policy);
-            if(d.roll&&d.roll<=d.faces)break;
+            const auto d=military::recruitment::decide(jw,recruit,term,policy);
+            if(d.assessed&&d.accepted)break;
         }
         project_labor::Scope actions;
         enlistment::Decision decision{};
@@ -557,17 +561,17 @@ static void check_council_jurisdiction(){
             return enlistment::enlist(jw,joined->knowledge,joined->sites,joined->farms,
                 joined->residences,joined->upkeep.roles,jgear,*leader,recruit,7,id,nullptr,p,decision);
         };
-        check(!invoke(1,policy)&&!invoke(2,{0,0,100})&&
+        check(!invoke(1,policy)&&!invoke(2,{true,100})&&
               recruit.military_service.status==military::service::Status::never&&!jgear.assets[1].holder,
               "wrong equipment or unapproved decision policy cannot partially enlist");
         recruit.combat_inclination=0;
         check(!invoke(2,policy)&&!jgear.assets[1].holder,"unwilling recruit refused");
         recruit.combat_inclination=100;
-        const auto expected=enlistment::decide(jw,recruit,7,permit,policy);
+        const auto expected=military::recruitment::decide(jw,recruit,term,policy);
         ++jw.tick;
-        check(enlistment::decide(jw,recruit,7,permit,policy).roll==expected.roll,
+        check(military::recruitment::decide(jw,recruit,term,policy).face==expected.face,
               "no fresh consent reroll within mandate");
-        check(invoke(2,policy)&&decision.roll==expected.roll&&
+        check(invoke(2,policy)&&decision.face==expected.face&&
               recruit.military_service.status==military::service::Status::active&&
               recruit.military_service.grade==military::service::Grade::recruit&&
               recruit.military_service.admission.asset==2&&jgear.assets[1].holder==recruit.id&&
