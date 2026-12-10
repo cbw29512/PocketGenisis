@@ -26,6 +26,7 @@
 #include "polity_membership.hpp"
 #include "spectrum_disaster.hpp"
 #include "spectrum_environment.hpp"
+#include "material_tool_custody_validation.hpp"
 #endif
 #include "founder_policy.hpp"
 #ifdef PG_GARDEN_SANCTUARY_PROBE
@@ -207,6 +208,12 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     const auto tick=s.world.tick;
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
     if(!hides::valid(s.wild.raw_hides,tick))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // A balanced tool ledger alone cannot certify the named Pixel exists,
+    // occupies the local workshop, or holds only one physical tool.
+    if(!material_tools::custodians_match_world(s.wild.raw_hides.tools,s.world))
+        return false;
+#endif
     std::uint64_t expected_hides=0;
     for(unsigned k=0;k<wildlife::species_count;++k)
         if(!hides::add_expected(expected_hides,s.ecology.by_species[k].hunted,hides::yield[k]))return false;
