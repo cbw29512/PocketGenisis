@@ -39,13 +39,16 @@ struct Store {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     cordage::Store bindings{};
     std::uint64_t garments_made{};
+    // Separate use attribution for physical shared tools. Military training
+    // is not a garment and cannot silently debit the clothing work ledger.
+    std::uint64_t military_practice_uses{};
     material_tools::Book tools{};
 #endif
 };
 inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1+
     prepared_slots*(2+2)+2+4*8
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +cordage::wire_size+8+material_tools::wire_size
+    +cordage::wire_size+16+material_tools::wire_size
 #endif
     ;
 inline std::uint64_t balance(const Store& s) noexcept {
@@ -55,7 +58,9 @@ inline std::uint64_t balance(const Store& s) noexcept {
 }
 inline bool valid(const Store& s,std::uint64_t tick) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!material_tools::valid(s.tools)||s.tools.used!=s.garments_made||
+    if(!material_tools::valid(s.tools)||
+       s.military_practice_uses>UINT64_MAX-s.garments_made||
+       s.tools.used!=s.garments_made+s.military_practice_uses||
        !cordage::valid(s.bindings)||s.bindings.consumed!=s.garments_made||
        s.garments_made>s.converted)return false;
 #endif

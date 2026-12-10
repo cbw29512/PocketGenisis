@@ -3,6 +3,8 @@
 #include "../tools/lab_spectrum_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
+#include "../core/military_training_equipment.hpp"
+#include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
 #include "../tools/lab_personality_parenthood_audit.hpp"
 #endif
@@ -277,6 +279,67 @@ static void check_council_jurisdiction(){
         check(consent_repeat.consent.face==voluntary.consent.face&&
               consent_repeat.candidate.pixel==voluntary.candidate.pixel,
               "repeated live staged candidate was permitted to reroll");
+        // Reuse an already physically crafted local stone implement, not an
+        // invented military weapon. A named custody lock excludes garment
+        // assembly from borrowing the same finite implement.
+        const auto local_tile=unsigned(applicant.y)*width+applicant.x;
+        auto& materials=state->wild.raw_hides;
+        auto& local_stone=w.tiles[local_tile].stone;
+        local_stone=2;
+        const auto assign=[&](military::recruitment::Policy policy) noexcept {
+            return military::training_equipment::assign_for_volunteer(
+                w,materials,state->knowledge,sites,farms,state->residences,
+                state->upkeep.roles,chair,applicant,7,nullptr,policy);
+        };
+        check(!assign({true,100})&&!materials.tools.custodian[local_tile],
+              "military equipment was issued without manufactured stock");
+        check(material_tools::craft(materials.tools,local_tile,local_stone)&&
+              local_stone==1&&materials.tools.crafted==1&&hides::valid(materials,w.tick),
+              "existing stone-tool production failed finite material accounting");
+        check(!assign({})&&!assign({true,0})&&!assign({true,101}),
+              "invalid/unconfigured/refused consent claimed physical equipment");
+        check(assign({true,100})&&materials.tools.custodian[local_tile]==applicant.id&&
+              materials.tools.active_custodies==1&&
+              !assign({true,100})&&!material_tools::use(materials.tools,local_tile)&&
+              !material_tools::can_repair(materials.tools,local_tile,local_stone)&&
+              hides::valid(materials,w.tick),
+              "duplicate/civilian use of a named local training implement");
+        check(!material_tools::custodians_match_world(materials.tools,w),
+              "a staged volunteer without actual admission entered a durable checkpoint");
+        storage::Writer equipment_bytes;
+        storage::lab_ecology::fields(equipment_bytes,*state);
+        auto equipment_snapshot=std::make_unique<storage::lab_ecology::Snapshot>();
+        storage::Reader equipment_reader{equipment_bytes.bytes,0,equipment_bytes.bytes.size()};
+        storage::lab_ecology::fields(equipment_reader,*equipment_snapshot);
+        check(equipment_reader.pos==equipment_bytes.bytes.size()&&
+              equipment_snapshot->wild.raw_hides.tools.custodian[local_tile]==applicant.id&&
+              equipment_snapshot->wild.raw_hides.tools.active_custodies==1&&
+              equipment_snapshot->wild.raw_hides.tools.remaining[local_tile]==
+                  materials.tools.remaining[local_tile]&&
+              hides::valid(equipment_snapshot->wild.raw_hides,w.tick),
+              "named equipment custody did not survive the real ecology codec");
+        // Equipment cannot be reserved indefinitely for a civilian whose
+        // service has only been staged and never published.
+        const auto other_tile=(local_tile+1)%material_tools::slots;
+        auto& other_stone=w.tiles[other_tile].stone;
+        other_stone=1;
+        check(material_tools::craft(materials.tools,other_tile,other_stone)&&
+              !material_tools::assign(materials.tools,other_tile,applicant.id)&&
+              !materials.tools.custodian[other_tile]&&hides::valid(materials,w.tick),
+              "one unadmitted candidate held two independent workshop tools");
+        check(material_tools::reconcile_custodians(materials.tools,w)&&
+              !materials.tools.active_custodies&&
+              !materials.tools.custodian[local_tile]&&
+              material_tools::available(materials.tools,local_tile,local_stone)&&
+              hides::valid(materials,w.tick),
+              "a staged but unadmitted volunteer permanently locked civilian equipment");
+        check(assign({true,100})&&materials.tools.active_custodies==1,
+              "released pre-enlistment custody could not be staged anew");
+        check(material_tools::release(materials.tools,local_tile,applicant.id)&&
+              material_tools::available(materials.tools,local_tile,local_stone)&&
+              !materials.tools.custodian[local_tile]&&
+              !materials.tools.active_custodies&&hides::valid(materials,w.tick),
+              "equipment custody release destroyed or duplicated physical stock");
         check(!military::labor::prepare_enlistment(w,state->knowledge,sites,farms,
                   state->residences,state->upkeep.roles,w.descendants[0],applicant,1,nullptr).authority.organization,
               "chair cannot enlist another polity's member");
@@ -544,6 +607,124 @@ static void check_military_labor(){
               !civilian_work_available(c,w->tick)&&civilian_work_available(c,w->tick+1),
               "demobilization does not refund spent time");
     }
+    // A second controlled service term consumes one *physically sourced*
+    // practice-tool wear unit through the same shared military labor claim.
+    ++w->tick;c.action=Action::idle;
+    check(military::service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
+        []() noexcept{return true;}),"staged second military term");
+    const auto local=unsigned(c.y)*width+c.x;
+    auto material=std::make_unique<hides::Store>();
+    source.stone=1;
+    check(!military::training_equipment::credit_training(*w,c,*material,nullptr)&&
+          !material->military_practice_uses,
+          "military training manufactured free equipment");
+    check(material_tools::craft(material->tools,local,source.stone)&&
+          !source.stone&&material_tools::assign(material->tools,local,c.id)&&
+          hides::valid(*material,w->tick)&&
+          material_tools::custodians_match_world(material->tools,*w),
+          "existing stone craft and exclusive tool custody invalid");
+    // Quantities alone cannot prove that a named custodian exists or owns
+    // only one physically local tool. Reject forged checkpoint ownership.
+    auto foreign=std::make_unique<material_tools::Book>(material->tools);
+    foreign->custodian[local]=4; // never admitted into this live World
+    check(material_tools::valid(*foreign)&&
+          !material_tools::custodians_match_world(*foreign,*w),
+          "nonexistent equipment custodian passed full-world validation");
+    foreign=std::make_unique<material_tools::Book>(material->tools);
+    const auto adjacent=(local+1)%material_tools::slots;
+    foreign->remaining[adjacent]=construction::tools::durability;
+    foreign->custodian[adjacent]=c.id; // duplicate owner, distinct workshop
+    ++foreign->crafted;
+    ++foreign->active_custodies;
+    check(material_tools::valid(*foreign)&&
+          !material_tools::custodians_match_world(*foreign,*w),
+          "one Pixel forged simultaneous custody of two local tools");
+    foreign.reset();
+    // A forged custodian and positive durability do not prove manufactured
+    // inventory. A rejected practice action must not alter either counter.
+    auto forged_tool=std::make_unique<material_tools::Book>(material->tools);
+    forged_tool->crafted=0;
+    const auto forged_wear=forged_tool->remaining[local];
+    const auto forged_debits=forged_tool->used;
+    std::uint16_t impossible_stone=1;
+    const auto spare_tile=(local+1)%material_tools::slots;
+    check(!material_tools::valid(*forged_tool)&&
+          !material_tools::use_assigned(*forged_tool,local,c.id)&&
+          !material_tools::craft(*forged_tool,spare_tile,impossible_stone)&&
+          impossible_stone==1&&forged_tool->crafted==0&&
+          forged_tool->remaining[local]==forged_wear&&
+          forged_tool->used==forged_debits,
+          "forged production ledger spent a tool or charged raw stone");
+    forged_tool.reset();
+    // The civilian/public tool debit must independently refuse invalid
+    // production provenance even when no custodian currently holds it.
+    auto forged_unassigned=std::make_unique<material_tools::Book>(material->tools);
+    check(material_tools::release(*forged_unassigned,local,c.id),
+          "tool debit fixture requires a legitimately released local item");
+    forged_unassigned->crafted=0;
+    const auto pre_use=forged_unassigned->used;
+    const auto pre_wear=forged_unassigned->remaining[local];
+    check(!material_tools::valid(*forged_unassigned)&&
+          !material_tools::use(*forged_unassigned,local)&&
+          forged_unassigned->used==pre_use&&
+          forged_unassigned->remaining[local]==pre_wear,
+          "ordinary workshop use debited invalid physical inventory");
+    forged_unassigned.reset();
+    {
+        project_labor::Scope scope;
+        check(military::training_equipment::credit_training(*w,c,*material,nullptr)&&
+              material->military_practice_uses==1&&
+              material->tools.remaining[local]==construction::tools::durability-1&&
+              material->tools.custodian[local]==c.id&&
+              !material_tools::use(material->tools,local)&&
+              c.military_service.training==2&&hides::valid(*material,w->tick),
+              "actual finite training wear did not credit one exclusive duty");
+        check(!military::training_equipment::credit_training(*w,c,*material,nullptr)&&
+              material->military_practice_uses==1,
+              "repeated same-tick service duplicated tool wear");
+    }
+    // Even an otherwise plausible, repairable worn item must not absorb
+    // stone when the cumulative production/use receipt is inconsistent.
+    auto invalid_repair=std::make_unique<material_tools::Book>(material->tools);
+    check(material_tools::release(*invalid_repair,local,c.id),
+          "test requires an existing released-but-worn workshop implement");
+    invalid_repair->used=0;
+    std::uint16_t repair_stone=1;
+    check(!material_tools::valid(*invalid_repair)&&
+          material_tools::can_repair(*invalid_repair,local,repair_stone)&&
+          !material_tools::repair(*invalid_repair,local,repair_stone)&&
+          repair_stone==1&&invalid_repair->repairs==0&&
+          invalid_repair->remaining[local]==construction::tools::durability-1,
+          "forged tool-use history admitted a material-consuming repair");
+    invalid_repair.reset();
+    // A genuinely active service book retains a local training assignment,
+    // unlike a staged civilian who never received service admission.
+    check(material_tools::reconcile_custodians(material->tools,*w)&&
+          material->tools.custodian[local]==c.id&&
+          material->tools.active_custodies==1,
+          "an active trainee lost existing physical equipment before use");
+    // Death returns custodianship to the existing tile. It does not create
+    // a new stone implement or cancel the wear already paid for.
+    const auto remaining=material->tools.remaining[local];
+    c.x=2;
+    check(material_tools::reconcile_custodians(material->tools,*w)&&
+          !material->tools.active_custodies&&!material->tools.custodian[local]&&
+          material->tools.remaining[local]==remaining,
+          "relocated Pixel retained a nonportable workshop tool");
+    c.x=1;
+    check(material_tools::assign(material->tools,local,c.id)&&
+          material->tools.active_custodies==1,
+          "existing workshop implement could not be reissued after relocation");
+    c.health=0;
+    check(material_tools::reconcile_custodians(material->tools,*w)&&
+          !material->tools.active_custodies&&!material->tools.custodian[local]&&
+          material->tools.remaining[local]==remaining&&
+          hides::valid(*material,w->tick),
+          "deceased military custodian left phantom equipment or lost stock");
+    material->tools.custodian[local]=3;
+    check(!material_tools::valid(material->tools),
+          "forged custody without conserved counter was admitted");
+    material->tools.custodian[local]=0;
 }
 static void check_world_shattering_disaster(){
     auto w=std::make_unique<World>();

@@ -26,6 +26,7 @@
 #include "polity_membership.hpp"
 #include "spectrum_disaster.hpp"
 #include "spectrum_environment.hpp"
+#include "material_tool_custody_validation.hpp"
 #endif
 #include "founder_policy.hpp"
 #ifdef PG_GARDEN_SANCTUARY_PROBE
@@ -207,6 +208,12 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
     const auto tick=s.world.tick;
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
     if(!hides::valid(s.wild.raw_hides,tick))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // A balanced tool ledger alone cannot certify the named Pixel exists,
+    // occupies the local workshop, or holds only one physical tool.
+    if(!material_tools::custodians_match_world(s.wild.raw_hides.tools,s.world))
+        return false;
+#endif
     std::uint64_t expected_hides=0;
     for(unsigned k=0;k<wildlife::species_count;++k)
         if(!hides::add_expected(expected_hides,s.ecology.by_species[k].hunted,hides::yield[k]))return false;
@@ -572,6 +579,11 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
     if(!injury::runtime::finish(s.wounds,s.world)){sim.ready_=false;return false;}
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // No resurrected or phantom equipment after mortality/archive compaction.
+    // Zero active checkouts avoid a full tile scan on ordinary world ticks.
+    if(!material_tools::reconcile_custodians(s.wild.raw_hides.tools,s.world)){
+        sim.ready_=false;return false;
+    }
     if(!construction::reconcile_builders(s.world,s.sites)||
        !manure::reconcile_carrier(s.world,s.animals.organic)||
        !food_council::reconcile(s.world,s.knowledge,s.sites,s.farms,&s.garden.sanctuary)){
