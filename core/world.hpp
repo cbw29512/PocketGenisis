@@ -94,6 +94,10 @@ struct PortableSupplies {
 struct SupplyLedger {
     std::uint64_t gathered_food{},gathered_water{},consumed_food{},consumed_water{};
     std::uint64_t shared_food{},shared_water{},spoiled_food{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // A subset of gathered_food, not a second inventory balance.
+    std::uint64_t community_ration_food{};
+#endif
 #ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
     // Derived from the verified immutable archive, never serialized as independent stock.
     std::uint64_t external_dead_food{},external_dead_water{};

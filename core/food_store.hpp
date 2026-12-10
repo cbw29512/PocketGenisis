@@ -198,7 +198,8 @@ inline bool issue_ration_at(World& w,const construction::Site& site,LocalState& 
        c.military_service.status!=military::service::Status::active||
        c.military_service.organization!=site.started||!site.started||
        !reachable_at(w,site,c)||w.tick==UINT64_MAX||
-       w.supplies.gathered_food==UINT64_MAX||reserve.withdrawn==UINT64_MAX||
+       w.supplies.gathered_food==UINT64_MAX||w.supplies.community_ration_food==UINT64_MAX||
+       w.supplies.community_ration_food>w.supplies.gathered_food||reserve.withdrawn==UINT64_MAX||
        !valid_local(reserve))return false;
     // Stage expiry and the actual withdrawal; refused issues do not alter
     // the store. Keep at least the existing reserve policy's half target.
@@ -212,7 +213,7 @@ inline bool issue_ration_at(World& w,const construction::Site& site,LocalState& 
     next.refilling=goal::refill(next.refilling,next.balance,next.target);
     if(!valid_local(next))return false;
     reserve=next;
-    ++w.supplies.gathered_food;
+    ++w.supplies.gathered_food;++w.supplies.community_ration_food;
     c.carried.food=1;c.carried.food_until=deadline;c.action=Action::gather;
     food_work::record(food_work::Withdrawal{w.tick+1,site.started,c.id,c.id,
         reserve.withdrawn,site.tile,construction::location(c),construction::location(c),

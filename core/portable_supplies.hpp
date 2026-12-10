@@ -181,6 +181,9 @@ inline bool valid_ledger(const World& w) noexcept {
     if(s.shared_food>s.consumed_food||s.shared_water>s.consumed_water||
        s.consumed_food>s.gathered_food||s.consumed_water>s.gathered_water||
        s.spoiled_food>s.gathered_food-s.consumed_food)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.community_ration_food>s.gathered_food)return false;
+#endif
     auto food=s.gathered_food-s.consumed_food-s.spoiled_food;
     auto water=s.gathered_water-s.consumed_water;
 #ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING

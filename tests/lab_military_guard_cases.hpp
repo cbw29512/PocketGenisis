@@ -46,11 +46,13 @@ inline void verify(const integrated::State& original,std::uint64_t id){
         reserve.balance=reserve.deposited=1;
         check(storage::batches::add(reserve.lots,deadline),"actual ration lot fixture");
         const auto gathered=rw.supplies.gathered_food;
+        const auto ration_credit=rw.supplies.community_ration_food;
         check(storage::issue_ration_at(rw,store,reserve,soldier)&&
               soldier.carried.food==1&&soldier.carried.food_until==deadline&&
               soldier.hunger==6&&soldier.action==Action::gather&&
               !reserve.balance&&reserve.withdrawn==1&&
-              rw.supplies.gathered_food==gathered+1&&storage::valid_local(reserve)&&
+              rw.supplies.gathered_food==gathered+1&&
+              rw.supplies.community_ration_food==ration_credit+1&&storage::valid_local(reserve)&&
               portable::valid_ledger(rw)&&!storage::issue_ration_at(rw,store,reserve,soldier),
               "store ration transfers one existing portion without meal relief or duplicate debit");
     }

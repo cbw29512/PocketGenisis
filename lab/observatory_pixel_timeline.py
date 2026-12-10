@@ -11,6 +11,7 @@ from observatory_evidence import rows, uint, pixel_id
 # samples, unsuccessful research dice or routine work counters are added.
 SOURCES = {
     "pixels": ("pixel_id", "parent1", "parent2"),
+    "conception-rolls": ("initiator_id", "partner_id"),
     "events": ("pixel_id",),
     "career-positions": ("pixel_id",),
     "military-service-events": ("pixel_id",),
@@ -31,6 +32,8 @@ def significant(source, row, target):
         return (kind in ("birth", "creation", "death") if row["pixel_id"] == target
                 else kind in ("birth", "creation") or
                 kind == "death" and row["birth_tick"] == row["tick"])
+    if source == "conception-rolls":
+        return uint(row["success"], "conception success", 1) == 1
     if source == "disease":
         # Actual onset, recovery and fatal episodes, not candidate rolls
         # or repetitive damage pulses. Full detail remains in disease query.
@@ -46,6 +49,7 @@ def stream(path, source, start, end, target, lower, upper):
     links = SOURCES[source]
     extra = {
         "pixels": ("event", "birth_tick"),
+        "conception-rolls": ("success",),
         "disease": ("event",),
         "wildlife-encounters": ("damage",),
         "work-accidents": ("damage",),

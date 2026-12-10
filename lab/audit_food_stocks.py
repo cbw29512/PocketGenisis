@@ -19,10 +19,11 @@ WITHDRAWAL_FIELDS = ("tick", "store_id", "recipient_id", "provider_id", "withdra
                      "store_tile", "source_tile", "recipient_tile", "balance_before", "balance_after")
 
 
-def withdrawal_rows(folder, prefix, start, end, sites):
+def withdrawal_rows(folder, prefix, start, end, sites, ration=False):
     previous = start
     recipients = set()
-    for row in rows(folder / f"{prefix}.food-withdrawals.csv", WITHDRAWAL_FIELDS):
+    fields = WITHDRAWAL_FIELDS + (("ration_expiry",) if ration else ())
+    for row in rows(folder / f"{prefix}.food-withdrawals.csv", fields):
         tick, ident, recipient, provider, total, store, source, target, before, after = (
             uint(row[k], k, MAX_U64) for k in WITHDRAWAL_FIELDS)
         if tick != previous:
@@ -40,24 +41,30 @@ def withdrawal_rows(folder, prefix, start, end, sites):
         sites.require(ident, "Food store", store, tick-1)
         recipients.add(recipient)
         previous = tick
-        yield tick, ident, total, recipient != provider
+        yield tick, ident, total, recipient != provider, bool(expiry)
 
 
 class FoodStockAudit:
     """Bounded memory: one snapshot and one receipt counter per store."""
-    def __init__(self, count, withdrawals=False):
+    def __init__(self, count, withdrawals=False, ration=False):
         if not 1 <= count <= 8:
             raise ValueError("Invalid declared food store count")
         self.count = count
         self.withdrawals = withdrawals
+        self.ration = ration
+        self.ration_total = 0
+        self.gathered_food = 0
         self.previous = [dict.fromkeys((*IDENTITY, *STOCK), 0) for _ in range(count)]
 
     def boundary(self, folder, prefix, start, end, sites):
         receipt = iter(rows(folder / f"{prefix}.food-work.csv",
                             ("tick", "task", "reserve_building_id")))
         pending = next(receipt, None)
-        service = iter(rows(folder / f"{prefix}.services.csv", ("tick", *STOCK)))
-        withdrawn = iter(withdrawal_rows(folder, prefix, start, end, sites)) if self.withdrawals else iter(())
+        fields = ("tick", *STOCK)
+        if self.ration:
+            fields += ("portable_community_ration_food", "portable_gathered_food")
+        service = iter(rows(folder / f"{prefix}.services.csv", fields))
+        withdrawn = iter(withdrawal_rows(folder, prefix, start, end, sites, self.ration)) if self.withdrawals else iter(())
         next_withdrawal = next(withdrawn, None)
         last = None
         for tick_text, group in groupby(
@@ -77,10 +84,12 @@ class FoodStockAudit:
                     dried[identity] += int(pending["task"] == "start_drying")
                 pending = next(receipt, None)
             debits, assisted = Counter(), Counter()
+            ration_count = 0
             prior = {s["building_local_id"]: s["food_withdrawn"] for s in self.previous
                      if s["building_local_id"]}
             while next_withdrawal is not None and next_withdrawal[0] <= tick:
-                _, ident, total, care = next_withdrawal
+                _, ident, total, care, ration = next_withdrawal
+                ration_count += int(ration)
                 debits[ident] += 1
                 assisted[ident] += int(care)
                 if total != prior.get(ident, 0) + debits[ident]:
@@ -136,6 +145,14 @@ class FoodStockAudit:
             if row is None or uint(row["tick"], "service tick") != tick or any(
                     uint(row[k], k, MAX_U64) != aggregate[k] for k in STOCK):
                 raise ValueError("Food store totals disagree with service snapshot")
+            if self.ration:
+                transferred = uint(row["portable_community_ration_food"], "ration credit", MAX_U64)
+                gathered = uint(row["portable_gathered_food"], "portable food credit", MAX_U64)
+                if (transferred != self.ration_total + ration_count or transferred > gathered
+                        or gathered < self.gathered_food + ration_count
+                        or (last is None and gathered != self.gathered_food)):
+                    raise ValueError("Store ration debit disagrees with portable credit")
+                self.ration_total, self.gathered_food = transferred, gathered
             self.previous = observed
             last = tick
         if last != end or pending is not None or next_withdrawal is not None or next(service, None) is not None:

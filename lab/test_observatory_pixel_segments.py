@@ -97,6 +97,16 @@ class SegmentedPixelTest(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 fatal_event(row, kind, cause)
 
+    def test_conception_timeline_contains_only_successful_actual_decisions(self):
+        self.write(self.first / "seed-1.conception-rolls.csv",
+                   ("tick", "initiator_id", "partner_id", "success"),
+                   [(20, 3, 4, 0), (40, 4, 3, 1), (60, 5, 6, 1)])
+        result = query(self.root, 200, 3, "timeline")
+        records = [r for r in result["records"] if r["source_table"] == "conception-rolls"]
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["row"]["tick"], "40")
+        self.assertEqual(records[0]["matched_as"], ["partner_id"])
+
     def test_chronological_timeline_merges_sources_and_keeps_same_tick_facets(self):
         self.write(self.first / "seed-1.disease.csv",
                    ("tick", "pixel_id", "event"),

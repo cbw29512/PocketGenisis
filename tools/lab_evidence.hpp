@@ -449,6 +449,9 @@ public:
 #endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         services_<<",portable_food,portable_water,portable_gathered_food,portable_gathered_water,portable_consumed_food,portable_consumed_water,portable_shared_food,portable_shared_water,portable_spoiled_food,portable_dead_food,portable_dead_water";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        services_<<",portable_community_ration_food";
+#endif
 #endif
 #ifdef PG_RESERVE_GOAL_PROBE
         services_<<",reserve_target,reserve_refilling";
@@ -689,6 +692,9 @@ public:
         services_<<','<<h.food<<','<<h.water<<','<<p.gathered_food<<','<<p.gathered_water
                  <<','<<p.consumed_food<<','<<p.consumed_water<<','<<p.shared_food<<','<<p.shared_water
                  <<','<<p.spoiled_food<<','<<h.dead_food<<','<<h.dead_water;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        services_<<','<<p.community_ration_food;
+#endif
 #endif
 #ifdef PG_RESERVE_GOAL_PROBE
         services_<<','<<storage::total(s.reserve,&storage::LocalState::target)<<','<<([&](){
