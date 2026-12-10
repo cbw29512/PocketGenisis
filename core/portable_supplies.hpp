@@ -132,7 +132,8 @@ inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
 // policy. A fully supplied active soldier keeps an idle action for late
 // military work; a missing ration never creates stock or relief.
 inline bool prepare_service_ration(World& w,Citizen& c,bool allow_food) noexcept {
-    if(c.action!=Action::idle||!c.health||
+    if(c.action!=Action::idle||!c.health||!valid(c)||
+       !valid_military_service(c,w.tick)||
        c.military_service.status!=military::service::Status::active||
        !military::service::runtime_admitted(c.military_service))return false;
     if(ration_ready(c,w.tick))return true;
