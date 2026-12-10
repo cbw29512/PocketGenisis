@@ -80,4 +80,64 @@ inline bool valid_custody(const World& w,const equipment::Book& stock) noexcept 
     }
     return true;
 }
+// Bounded late recruitment: one actual admission per tick, only from
+// current mandated polities with manufactured local service stock.
+// No independent authority, ration grant, civilian displacement or RNG.
+inline bool advance(World& w,const discovery::State& knowledge,
+        const construction::State& sites,const multi_field::State& farms,
+        const housing::State& homes,const infrastructure::Responsibilities& shelters,
+        equipment::Book& stock,const hides::Store& materials,
+        const founder_policy::Sanctuary* sanctuary,Decision& result) noexcept {
+    result={};
+    if(!project_labor::active||!stock.count||stock.count>stock.assets.size())return false;
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto& office=food_council::at(farms,i);
+        if(!office.mandate_since||!office.store||!office.chair)continue;
+        const auto* chair=live_citizen(w,office.chair);
+        if(!chair)continue;
+        const auto term=polity::authority_term(w,knowledge,sites,farms,homes,
+            *chair,office.store,sanctuary);
+        if(!term.organization||!mandate::for_term(farms,term))continue;
+        // Avoid scanning the population when no local issued-ready stock exists.
+        bool supplied=false;
+        for(unsigned j=0;j<stock.count;++j){
+            const auto& item=stock.assets[j];
+            if(item.organization==term.organization&&!item.holder&&
+               item.kind==equipment::Kind::basic&&item.producer&&
+               item.production_community&&item.changed_tick<w.tick){
+                supplied=true;break;
+            }
+        }
+        if(!supplied)continue;
+        Decision best{};Citizen* selected=nullptr;std::uint64_t asset=0;
+        for(unsigned n=0;n<w.descendant_count;++n){
+            auto& candidate=w.descendants[n];
+            const auto policy=recruitment::provisional_policy(candidate.combat_inclination);
+            if(!policy.configured||!policy.acceptance_faces||candidate.x>=width||
+               candidate.y>=height)continue;
+            const auto tile=unsigned(candidate.y)*width+candidate.x;
+            std::uint64_t local=0;
+            for(unsigned j=0;j<stock.count;++j){
+                const auto& item=stock.assets[j];
+                if(item.organization==term.organization&&!item.holder&&
+                   item.kind==equipment::Kind::basic&&item.producer&&
+                   item.production_community&&item.changed_tick<w.tick&&item.tile==tile){
+                    local=item.id;break;
+                }
+            }
+            if(!local)continue;
+            const auto p=labor::prepare_voluntary_enlistment(w,knowledge,sites,farms,
+                homes,shelters,*chair,candidate,term.organization,sanctuary,policy);
+            if(!p.consent.effective_strength||!p.consent.inclination||
+               !recruitment::preferred(p.consent,best))continue;
+            best=p.consent;selected=&candidate;asset=local;
+        }
+        if(selected&&enlist(w,knowledge,sites,farms,homes,shelters,stock,materials,
+                *chair,*selected,term.organization,asset,sanctuary,
+                recruitment::provisional_policy(selected->combat_inclination),result))
+            return true;
+    }
+    return false;
+}
+
 }
