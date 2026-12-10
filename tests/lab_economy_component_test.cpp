@@ -397,6 +397,34 @@ static void check_council_jurisdiction(){
               !decide_candidate({true,100}).candidate.pixel,
               "a voluntary decision cannot bypass the reserved civilian labor slot");
     }
+    // Expand only copied test worlds to seven actual affiliated people,
+    // the minimum at the explicitly selected 15% emergency ceiling.
+    // Additional residents have no rations or combat inclination.
+    const auto populate_force_fixture=[](integrated::State& copy){
+        auto& world=copy.world;
+        unsigned added=0;
+        for(unsigned k=0;k<construction::site_count&&added<3;++k){
+            auto& hut=copy.sites.sites[k];
+            if(construction::kind_at(k)!=construction::hut||hut.stage!=construction::Stage{})continue;
+            hut.stage=construction::Stage::complete;hut.tile=width+6;
+            hut.started=100+k*2;hut.finished=hut.started+1;
+            check(infrastructure::initialize(copy.shelter_conditions[k],hut),"force fixture shelter");
+            for(unsigned bed=0;bed<housing::beds_per_hut&&added<3;++bed){
+                auto& resident=world.descendants[world.descendant_count++];
+                resident=Citizen{};resident.id=world.next_citizen_id++;
+                resident.birth_tick=1;resident.health=100;resident.x=6;resident.y=1;
+                resident.personality.fill(50);resident.birth_personality=resident.personality;
+                check(housing::admit(world,copy.sites,copy.shelter_conditions,copy.residences,k,resident),
+                      "actual force fixture resident");
+                // Keep the housing claim real while excluding this adult
+                // from recruitment via no carried rations and zero inclination.
+                resident.combat_inclination=0;
+                ++added;
+            }
+        }
+        check(added==3&&military::population::count(world,copy.sites,copy.farms,
+              copy.residences,7).living==7,"seven actual affiliated residents");
+    };
     // Controlled existing abstract material stocks; never grant equipment
     // merely from knowledge. Exercise the actual paid producer transaction.
     ++w.tick;applicant.action=Action::idle;
@@ -452,16 +480,22 @@ static void check_council_jurisdiction(){
             military::production::Receipt scheduled_receipt{};
             project_labor::Scope scheduled_projects;
             work_accident::Capture scheduled_exposure;
+            check(!military::production::advance(sw,scheduled->knowledge,scheduled->sites,
+                      scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
+                      nullptr,scheduled_receipt)&&!sg.count&&!ss.equipment_made&&
+                  ss.prepared[0].units==2&&ss.bindings.lots[0].units==2,
+                  "population ceiling prevents surplus manufacture and material debit");
+            populate_force_fixture(*scheduled);
             check(military::production::advance(sw,scheduled->knowledge,scheduled->sites,
                       scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
-                      nullptr,scheduled_receipt)&&scheduled_receipt.actor==producer.id&&
+                      nullptr,scheduled_receipt,{1500})&&scheduled_receipt.actor==producer.id&&
                   sg.count==1&&sg.manufactured==1&&ss.equipment_made==1&&
                   scheduled_exposure.pending().work.size()==1,
                   "actual demand schedules one separate paid producer");
             ++sw.tick;producer.action=Action::idle;
             check(!military::production::advance(sw,scheduled->knowledge,scheduled->sites,
                       scheduled->farms,scheduled->residences,scheduled->upkeep.roles,ss,sg,
-                      nullptr,scheduled_receipt)&&sg.count==1&&ss.equipment_made==1,
+                      nullptr,scheduled_receipt,{1500})&&sg.count==1&&ss.equipment_made==1,
                   "existing unissued item suppresses surplus procurement");
         }
         // The material totals can balance even if another physical
@@ -649,8 +683,8 @@ static void check_council_jurisdiction(){
                 joined->residences,joined->upkeep.roles,jgear,joined->wild.raw_hides,
                 nullptr,decision)&&!jgear.assets[1].holder,
               "ordinary recruitment ceiling blocks tiny polity");
-        // A separate synthetic test-only ceiling permits the existing
-        // physical admission test if the real fixture has seven members.
+        // Actual additional housed residents establish emergency capacity.
+        populate_force_fixture(*joined);
         const auto autonomous=[&]() noexcept {
             return enlistment::advance(jw,joined->knowledge,joined->sites,joined->farms,
                 joined->residences,joined->upkeep.roles,jgear,joined->wild.raw_hides,
