@@ -26,11 +26,16 @@ inline Count count(const World& w,const construction::State& sites,
         std::uint64_t organization) noexcept {
     Count result{};
     if(!organization)return result;
+    // Enumerate authoritative membership anchors instead of probing
+    // every living Pixel for a bed or workplace. The existing census
+    // deduplicates IDs and excludes invalid/dead membership records.
+    for(const auto& member:polity::census(w,sites,farms,homes))
+        if(member.affiliation.polity==organization)++result.living;
+    // Active service can outlive an affiliation anchor, so retain the
+    // linear resident scan for service, without any membership lookup.
     for(unsigned n=0;n<w.descendant_count;++n){
         const auto& person=w.descendants[n];
         if(!person.health||person.id<3)continue;
-        if(polity::membership(w,sites,farms,homes,person).polity==organization)
-            ++result.living;
         // Count living active service tied to the organization even if a
         // soldier has moved or temporarily lost residence affiliation.
         const auto& service_book=person.military_service;

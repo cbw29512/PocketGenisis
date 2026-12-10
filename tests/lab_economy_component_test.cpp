@@ -705,6 +705,27 @@ static void check_council_jurisdiction(){
             force::target(1000)==20&&force::target(1000000)==20000);
         static_assert(!force::vacancy({1000,20})&&force::vacancy({1000,19}));
         static_assert(force::target(1000,{1501})==0&&force::target(1000,{0})==0);
+        // Independent full-population reference for the optimized census.
+        const auto force_reference=[&](std::uint64_t org){
+            force::Count counts{};
+            for(unsigned n=0;n<jw.descendant_count;++n){
+                const auto& c=jw.descendants[n];
+                if(!c.health||c.id<3)continue;
+                if(polity::membership(jw,joined->sites,joined->farms,
+                        joined->residences,c).polity==org)++counts.living;
+                if(c.military_service.status==military::service::Status::active&&
+                   c.military_service.organization==org)++counts.active;
+            }
+            return counts;
+        };
+        const auto check_force_parity=[&](){
+            const auto fast=force::count(jw,joined->sites,joined->farms,
+                joined->residences,7);
+            const auto slow=force_reference(7);
+            check(fast.living==slow.living&&fast.active==slow.active,
+                  "anchor census matches full military population reference");
+        };
+        check_force_parity();
         const auto actual_count=force::count(jw,joined->sites,joined->farms,
             joined->residences,7);
         check(actual_count.living>0&&actual_count.active==0,
@@ -718,6 +739,7 @@ static void check_council_jurisdiction(){
               "ordinary recruitment ceiling blocks tiny polity");
         // Actual additional housed residents establish emergency capacity.
         populate_force_fixture(*joined);
+        check_force_parity();
         const auto autonomous=[&]() noexcept {
             return enlistment::advance(jw,joined->knowledge,joined->sites,joined->farms,
                 joined->residences,joined->upkeep.roles,jgear,joined->wild.raw_hides,
@@ -735,6 +757,7 @@ static void check_council_jurisdiction(){
               !founder_policy::may_work(recruit,jw.tick)&&
               enlistment::valid_custody(jw,jgear)&&valid_military_service(recruit,jw.tick),
               "atomic consent, real issue and civilian release with no duplicate ration debit");
+        check_force_parity();
         check(!invoke(2,policy)&&recruit.military_service.terms==1,
               "duplicate admission refused");
         jgear.assets[1].holder=0;jgear.assets[1].tile=unsigned(recruit.y)*width+recruit.x;
