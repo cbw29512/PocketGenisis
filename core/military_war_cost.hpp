@@ -8,7 +8,8 @@ inline constexpr unsigned condition_cost=1;
 inline bool charge(World& w,Citizen& c,equipment::Book& stock,const Row& row,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     const auto& m=row.member;
-    if(m.pixel!=c.id||m.term!=c.military_service.terms||
+    if(!portable::ration_ready(c,w.tick)||
+       m.pixel!=c.id||m.term!=c.military_service.terms||
        m.organization!=c.military_service.organization||
        m.asset!=service::current_asset(c.military_service)||
        m.health!=c.health||m.food!=c.carried.food||m.water!=c.carried.water||
