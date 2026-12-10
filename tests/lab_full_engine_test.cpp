@@ -1,4 +1,5 @@
 #include "../tools/lab_full_statistics.hpp"
+#include "../core/military_labor.hpp"
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -41,6 +42,22 @@ int main() {
         static_assert(genesis::descendant_capacity==4096,"lab profile uses the disposable 4096 living cap");
         static_assert(genesis::history_capacity==8192,"lab profile uses the disposable 8192 history cap");
         static_assert(genesis::history_capacity<0x8000,"history index high bit stays reserved");
+
+        // A shelter's active caretaker is a primary civilian obligation.
+        // Reject unsafe enlistment without inventing a replacement worker.
+        genesis::infrastructure::Responsibilities shelter_roles{};
+        check(!genesis::military::labor::shelter_release_ready(shelter_roles,2),
+              "founder must not be recruited");
+        check(genesis::military::labor::shelter_release_ready(shelter_roles,3),
+              "unassigned mortal should not be falsely blocked");
+        shelter_roles[0].manager=3;
+        check(!genesis::military::labor::shelter_release_ready(shelter_roles,3),
+              "enlistment abandoned a shelter caretaker position");
+        check(genesis::military::labor::shelter_release_ready(shelter_roles,4),
+              "another resident's shelter responsibility blocked recruitment");
+        shelter_roles[0].manager=0;
+        check(genesis::military::labor::shelter_release_ready(shelter_roles,3),
+              "a released shelter responsibility kept a false recruitment lock");
 
         genesis::AdmissionHeadroom active{};
         active.valid=true;
