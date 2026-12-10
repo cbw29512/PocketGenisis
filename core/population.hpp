@@ -199,8 +199,8 @@ inline bool valid_population(const World& w) noexcept {
         if(!identity(c,static_cast<std::uint16_t>(i+1))||c.id<=last_id||c.health==0||
            c.birth_outcome==BirthOutcome::fatal) return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        // No authorization/asset runtime exists yet. Do not admit a forged
-        // military career into the unified profile via a checkpoint.
+        // Staged service books are never canonical. Integrated validation
+        // also verifies the live term's actual equipment custody.
         if(!military::service::runtime_admitted(c.military_service)||
            !pollution_exposure::valid_at(c,w.tick))return false;
 #endif

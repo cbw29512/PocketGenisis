@@ -1,0 +1,83 @@
+#pragma once
+#include "military_labor.hpp"
+#include "raw_hide_store.hpp"
+#include "material_tool_custody_validation.hpp"
+
+namespace genesis::military::admission {
+// One shared individual D100 consent primitive. Service admission must not
+// invent a second resolver, seed domain, historical curve or default rate.
+// The source-specific policy is merely the existing approved face count.
+using Policy=recruitment::Policy;
+using Decision=recruitment::Consent;
+
+// A verified, physical service issue is atomic across active service,
+// named manufactured stock, and the single existing shared labor action.
+inline bool enlist(World& w,const discovery::State& knowledge,const construction::State& sites,
+        const multi_field::State& farms,const housing::State& homes,
+        const infrastructure::Responsibilities& shelters,equipment::Book& stock,
+        const hides::Store& materials,
+        const Citizen& chair,Citizen& applicant,std::uint64_t organization,std::uint64_t asset,
+        const founder_policy::Sanctuary* sanctuary,Policy policy,Decision& decision) noexcept {
+    decision={};
+    // Actual military admission never reaches certainty; the read-only
+    // universal consent test may still verify the D100 full-face boundary.
+    if(!policy.configured||!policy.acceptance_faces||
+       policy.acceptance_faces>=decision_probability::faces||
+       !hides::valid(materials,w.tick)||
+       !material_tools::custodians_match_world(materials.tools,w)||
+       !equipment::valid(w,stock)||
+       stock.manufactured!=materials.equipment_made)return false;
+    const auto approved=labor::prepare_voluntary_enlistment(
+        w,knowledge,sites,farms,homes,shelters,chair,applicant,
+        organization,sanctuary,policy);
+    const auto& candidate=approved.candidate;
+    const auto& consent=approved.consent;
+    if(candidate.pixel!=applicant.id||candidate.tick!=w.tick||
+       !recruitment::valid(consent)||!consent.accepted||
+       !consent.effective_strength||!consent.inclination||
+       consent.acceptance_faces>=decision_probability::faces)return false;
+    const auto* item=equipment::find(stock,asset);
+    if(!item||item->kind!=equipment::Kind::basic||!item->producer||
+       !item->production_community||item->holder||item->organization!=organization||
+       item->tile!=unsigned(applicant.y)*width+applicant.x||item->changed_tick>=w.tick)return false;
+    // Stage the full source-specific term in the same resident book before
+    // a physical checkout. All checks are side-effect-free up to issue().
+    auto staged=applicant;
+    staged.military_service=candidate.service_book;
+    auto& b=staged.military_service;
+    b.admission={asset,candidate.authority.chair,candidate.mandate_since,
+        static_cast<std::uint8_t>(consent.effective_strength),
+        static_cast<std::uint8_t>(consent.inclination),
+        static_cast<std::uint8_t>(consent.acceptance_faces),
+        static_cast<std::uint8_t>(consent.face)};
+    if(!valid_military_service(staged,w.tick)||!service::runtime_admitted(b)||
+       !equipment::issue(stock,w,asset,organization,applicant))return false;
+    applicant.military_service=b;
+    project_labor::used(w,applicant.id);
+    decision=consent;
+    return true;
+}
+// Verify cross-owner custody at canonical integrated boundaries. A
+// historical term retains its receipt even after the item is retired.
+// No active service may reference a foreign, missing or duplicate load.
+inline bool valid_custody(const World& w,const equipment::Book& stock) noexcept {
+    if(!equipment::valid(w,stock))return false;
+    for(unsigned n=0;n<w.descendant_count;++n){
+        const auto& c=w.descendants[n];const auto& b=c.military_service;
+        if(b.status==service::Status::never)continue;
+        if(!service::runtime_admitted(b)||b.admission.asset>stock.received||
+           b.admission.chair>=w.next_citizen_id)return false;
+        if(b.status!=service::Status::active)continue;
+        const auto id=b.admission.asset;
+        unsigned lo=0,hi=stock.count;
+        while(lo<hi){const auto mid=lo+(hi-lo)/2;
+            if(stock.assets[mid].id<id)lo=mid+1;else hi=mid;}
+        if(lo>=stock.count)return false;
+        const auto& a=stock.assets[lo];
+        if(a.id!=id||a.holder!=c.id||a.organization!=b.organization||
+           a.kind!=equipment::Kind::basic||!a.producer||
+           a.received_tick>=b.enlisted||a.changed_tick<b.enlisted)return false;
+    }
+    return true;
+}
+}

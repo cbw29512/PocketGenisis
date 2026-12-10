@@ -1,6 +1,7 @@
 """Conserved material stocks and actual processing actions, not equipment."""
 from observatory_evidence import rows, uint
 from audit_clothing_work import receipts as garment_receipts
+from audit_equipment_production import receipts as equipment_receipts
 
 FIELDS = ("raw_stock", "prepared_stock", "raw_lots", "prepared_locations",
           "produced_total", "spoiled_total", "discarded_total", "converted_total",
@@ -28,7 +29,7 @@ def validate(state, raw_slots=64, location_slots=64):
     raw, prepared, lots, locations, made, spoiled, discarded, converted, water, stone, work = (
         state[k] for k in FIELDS)
     if (raw + spoiled + discarded + converted != made or
-            prepared + state.get("garments_made", 0) != converted or water != converted or
+            prepared + state.get("garments_made", 0) + state.get("equipment_made", 0) != converted or water != converted or
             stone != converted or work != converted or
             not 0 <= lots <= raw_slots or not lots <= raw <= 3*lots or
             not 0 <= locations <= min(location_slots, prepared) or bool(locations) != bool(prepared)):
@@ -76,7 +77,7 @@ def conversions(folder, prefix, start, end, multiple=False):
 
 
 def boundary(folder, prefix, start, end, previous, clothing_version=None, multiple=False,
-             raw_slots=64, location_slots=64):
+             raw_slots=64, location_slots=64, equipment_version="1"):
     """Check every snapshot against the receipts since the prior boundary.
 
     Two forward-only readers and one stock snapshot bound audit memory,
@@ -89,7 +90,11 @@ def boundary(folder, prefix, start, end, previous, clothing_version=None, multip
     produced = previous["produced_total"]
     converted = previous["converted_total"]
     garment = "garments_made" in previous
-    fields = FIELDS + (("garments_made",) if garment else ())
+    equipment = "equipment_made" in previous
+    fields = FIELDS + (("garments_made",) if garment else ()) + (("equipment_made",) if equipment else ())
+    output = iter(equipment_receipts(folder, prefix, equipment_version)) if equipment else iter(())
+    gear = next(output, None)
+    equipment_made = previous.get("equipment_made", 0)
     if garment != bool(clothing_version):
         raise ValueError("Clothing evidence policy and stock schema disagree")
     clothes = iter(garment_receipts(folder, prefix, clothing_version, multiple)) if garment else iter(())
@@ -121,6 +126,13 @@ def boundary(folder, prefix, start, end, previous, clothing_version=None, multip
                 raise ValueError("Garment receipt chronology mismatch")
             made += 1
             garment_work = next(clothes, None)
+        while gear is not None and gear[0] <= tick:
+            if gear[0] <= start or gear[5] != equipment_made + 1:
+                raise ValueError("Equipment production chronology mismatch")
+            equipment_made += 1
+            gear = next(output, None)
+        if equipment_made != state.get("equipment_made", 0):
+            raise ValueError("Equipment material consumption mismatch")
         if made != state.get("garments_made", 0):
             raise ValueError("Garment consumption mismatch")
         if produced != state["produced_total"]:
@@ -128,6 +140,6 @@ def boundary(folder, prefix, start, end, previous, clothing_version=None, multip
         if converted != state["converted_total"]:
             raise ValueError("Processing work does not reconcile with material stock")
         final, last_tick = state, tick
-    if final is None or last_tick != end or harvest is not None or conversion is not None or garment_work is not None:
+    if final is None or last_tick != end or harvest is not None or conversion is not None or garment_work is not None or gear is not None:
         raise ValueError("Missing material final boundary or unconsumed receipts")
     return final

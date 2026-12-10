@@ -312,6 +312,8 @@ inline bool valid_military_service(const Citizen& c,std::uint64_t observed) noex
     if(!military::service::valid(b,c.id,c.birth_tick,observed))return false;
     if(b.status==military::service::Status::never)return true;
     if(biological_age_years(c,b.first_enlisted)<18||
+       (!military::service::empty(b.admission)&&
+        (b.admission.chair==c.id||b.admission.inclination!=c.combat_inclination))||
        (b.prior_occupation&&!career::work_time::tracked(b.prior_occupation))||
        (b.last_action&&b.last_action==c.career_time.last_tick)||
        (b.status==military::service::Status::active&&c.career_time.retired_since))return false;

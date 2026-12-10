@@ -10,8 +10,8 @@ namespace genesis::military::recruitment {
 // This explicit input is deliberately absent from the production scheduler.
 // Individual consent is a D100 decision, not a deduction from risk tolerance
 // or a government mandate; 0..100 faces is a caller-supplied policy, not a rate.
-inline constexpr unsigned version=2;
-inline constexpr std::uint64_t domain=UINT64_C(0x4D494C5245434431);
+inline constexpr unsigned version=3;
+inline constexpr std::uint64_t domain=UINT64_C(0x4D494C5245434432);
 struct Policy {
     bool configured{};
     unsigned acceptance_faces{};
@@ -55,8 +55,10 @@ inline Consent decide(const World& w,const Citizen& applicant,
     // would cancel since/formed when the term began at office creation.
     Rng chair{office.next()^term.chair};
     Rng started{chair.next()^term.since};
-    Rng founded{started.next()^term.formed};
-    Rng decision{founded.next()^w.tick};
+    // Consent is one stable individual decision per genuine chair term.
+    // Report the current action tick, but do not offer another draw merely
+    // because the same unwilling resident was asked again next tick.
+    Rng decision{started.next()^term.formed};
     std::uint32_t face{};
     if(!decision.bounded(decision_probability::faces,face))return {};
     return {true,probability::succeeds_on<decision_probability::faces>(

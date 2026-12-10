@@ -38,7 +38,7 @@ struct Store {
     std::uint64_t converted{},water_used{},stone_used{},work_used{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     cordage::Store bindings{};
-    std::uint64_t garments_made{};
+    std::uint64_t garments_made{},equipment_made{};
     // Separate use attribution for physical shared tools. Military training
     // is not a garment and cannot silently debit the clothing work ledger.
     std::uint64_t military_practice_uses{};
@@ -48,7 +48,7 @@ struct Store {
 inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1+
     prepared_slots*(2+2)+2+4*8
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +cordage::wire_size+16+material_tools::wire_size
+    +cordage::wire_size+24+material_tools::wire_size
 #endif
     ;
 inline std::uint64_t balance(const Store& s) noexcept {
@@ -58,11 +58,15 @@ inline std::uint64_t balance(const Store& s) noexcept {
 }
 inline bool valid(const Store& s,std::uint64_t tick) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Only actual assembly outputs debit prepared material and binding
+    // units. Military training wears a tool but never produces a garment.
+    if(s.garments_made>s.converted||
+       s.equipment_made>s.converted-s.garments_made)return false;
+    const auto assembled=s.garments_made+s.equipment_made;
     if(!material_tools::valid(s.tools)||
-       s.military_practice_uses>UINT64_MAX-s.garments_made||
-       s.tools.used!=s.garments_made+s.military_practice_uses||
-       !cordage::valid(s.bindings)||s.bindings.consumed!=s.garments_made||
-       s.garments_made>s.converted)return false;
+       s.military_practice_uses>UINT64_MAX-assembled||
+       s.tools.used!=assembled+s.military_practice_uses||
+       !cordage::valid(s.bindings)||s.bindings.consumed!=assembled)return false;
 #endif
     if(s.fault||s.count>slots||s.spoiled>s.produced||
        s.discarded>s.produced-s.spoiled)return false;
@@ -88,7 +92,7 @@ inline bool valid(const Store& s,std::uint64_t tick) noexcept {
     }
     return prepared_total==s.converted
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-           -s.garments_made
+           -s.garments_made-s.equipment_made
 #endif
            &&
            balance(s)==s.produced-s.spoiled-s.discarded-s.converted;

@@ -37,6 +37,7 @@ UNIFIED_FULL_REQUIRED = UNIFIED_REQUIRED | frozenset((
 PROFILE_REQUIRED = {
     "polity-membership": "polity_membership_version",
     "food-council": "food_council_version",
+    "equipment-production": "equipment_production_evidence_version",
     "water-treatment": "water_treatment_version",
     "recovery": "recovery_runtime_version",
     "conflicts": "conflict_runtime_version",
