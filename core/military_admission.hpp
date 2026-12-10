@@ -1,5 +1,7 @@
 #pragma once
 #include "military_labor.hpp"
+#include "raw_hide_store.hpp"
+#include "material_tool_custody_validation.hpp"
 
 namespace genesis::military::admission {
 // One shared individual D100 consent primitive. Service admission must not
@@ -13,13 +15,18 @@ using Decision=recruitment::Consent;
 inline bool enlist(World& w,const discovery::State& knowledge,const construction::State& sites,
         const multi_field::State& farms,const housing::State& homes,
         const infrastructure::Responsibilities& shelters,equipment::Book& stock,
+        const hides::Store& materials,
         const Citizen& chair,Citizen& applicant,std::uint64_t organization,std::uint64_t asset,
         const founder_policy::Sanctuary* sanctuary,Policy policy,Decision& decision) noexcept {
     decision={};
     // Actual military admission never reaches certainty; the read-only
     // universal consent test may still verify the D100 full-face boundary.
     if(!policy.configured||!policy.acceptance_faces||
-       policy.acceptance_faces>=decision_probability::faces)return false;
+       policy.acceptance_faces>=decision_probability::faces||
+       !hides::valid(materials,w.tick)||
+       !material_tools::custodians_match_world(materials.tools,w)||
+       !equipment::valid(w,stock)||
+       stock.manufactured!=materials.equipment_made)return false;
     const auto approved=labor::prepare_voluntary_enlistment(
         w,knowledge,sites,farms,homes,shelters,chair,applicant,
         organization,sanctuary,policy);
