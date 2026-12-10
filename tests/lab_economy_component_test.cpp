@@ -613,6 +613,15 @@ static void check_military_labor(){
     // Death returns custodianship to the existing tile. It does not create
     // a new stone implement or cancel the wear already paid for.
     const auto remaining=material->tools.remaining[local];
+    c.x=2;
+    check(material_tools::reconcile_custodians(material->tools,*w)&&
+          !material->tools.active_custodies&&!material->tools.custodian[local]&&
+          material->tools.remaining[local]==remaining,
+          "relocated Pixel retained a nonportable workshop tool");
+    c.x=1;
+    check(material_tools::assign(material->tools,local,c.id)&&
+          material->tools.active_custodies==1,
+          "existing workshop implement could not be reissued after relocation");
     c.health=0;
     check(material_tools::reconcile_custodians(material->tools,*w)&&
           !material->tools.active_custodies&&!material->tools.custodian[local]&&
