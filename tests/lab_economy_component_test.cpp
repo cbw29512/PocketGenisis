@@ -405,8 +405,13 @@ static void check_council_jurisdiction(){
     stock.bindings.count=1;stock.bindings.produced=2;
     stock.bindings.lots[0]={static_cast<std::uint16_t>(tile),2};
     w.tiles[tile].stone=2;
-    check(material_tools::craft(stock.tools,tile,w.tiles[tile].stone)&&
-          hides::valid(stock,w.tick),"valid existing material and implement fixture");
+    // The preceding real-council/custody regression already paid stone
+    // for the workshop implement at this tile. Do not craft a duplicate.
+    const auto existing_tool=stock.tools.remaining[tile];
+    check(existing_tool>0&&
+          material_tools::available(stock.tools,tile,w.tiles[tile].stone)&&
+          hides::valid(stock,w.tick),
+          "reuse earlier manufactured and released local workshop implement");
     auto* maker=discovery::insert_holder(state->knowledge,applicant.id);
     check(maker!=nullptr,"actual worker holder");
     military::production::Receipt receipt{};
