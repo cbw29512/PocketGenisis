@@ -5,6 +5,7 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/military_labor.hpp"
 #include "../core/military_production_schedule.hpp"
+#include "../core/military_admission_schedule.hpp"
 #include "../core/military_training_equipment.hpp"
 #include "../core/material_tool_custody_validation.hpp"
 #include "lab_military_consent_fixture.hpp"
@@ -628,6 +629,46 @@ static void check_council_jurisdiction(){
               !jgear.assets[1].holder&&jgear.manufactured==2,
               "counterfeit source stock entered real military service");
         counterfeit.reset();
+        // Execute the same real council and source-backed inventory through
+        // the deterministic late admission scheduler. Its own labor scope
+        // prevents a controlled pilot from spending the source fixture's
+        // action or creating a second member.
+        {
+            auto scheduled=std::make_unique<integrated::State>(*joined);
+            auto& sw=scheduled->world;
+            auto& sg=scheduled->military_equipment;
+            auto& supplies=scheduled->wild.raw_hides;
+            military::admission_schedule::Receipt admitted{};
+            project_labor::Scope scheduled_actions;
+            const auto advance=[&](military::recruitment::Policy p) noexcept {
+                return military::admission_schedule::advance(
+                    sw,scheduled->knowledge,scheduled->sites,scheduled->farms,
+                    scheduled->residences,scheduled->upkeep.roles,sg,supplies,
+                    nullptr,p,admitted);
+            };
+            check(!advance({})&&admitted.applicant==0&&
+                  !sg.assets[1].holder&&
+                  live_citizen(sw,recruit.id)->military_service.status==
+                      military::service::Status::never,
+                  "unconfigured military policy admitted a soldier");
+            check(advance(policy)&&admitted.tick==sw.tick&&
+                  admitted.organization==7&&admitted.applicant==recruit.id&&
+                  admitted.asset==2&&admitted.consent.accepted&&
+                  admitted.consent.face==expected.face&&
+                  sg.assets[1].holder==recruit.id&&
+                  live_citizen(sw,recruit.id)->military_service.status==
+                      military::service::Status::active&&
+                  live_citizen(sw,recruit.id)->carried.food==1&&
+                  live_citizen(sw,recruit.id)->carried.water==1&&
+                  military::admission::valid_custody(sw,sg)&&
+                  sg.manufactured==supplies.equipment_made&&
+                  hides::valid(supplies,sw.tick),
+                  "real bounded council scheduler failed atomic volunteer service");
+            check(!advance(policy)&&!admitted.applicant&&
+                  live_citizen(sw,recruit.id)->military_service.terms==1&&
+                  sg.assets[1].holder==recruit.id,
+                  "repeated same-tick military scheduler duplicated a term");
+        }
         check(invoke(2,policy)&&decision.face==expected.face&&
               recruit.military_service.status==military::service::Status::active&&
               recruit.military_service.grade==military::service::Grade::recruit&&
