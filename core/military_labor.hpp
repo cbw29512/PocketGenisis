@@ -8,6 +8,7 @@
 #include "portable_supplies.hpp"
 #include "military_mandate.hpp"
 #include "multi_field.hpp"
+#include "building_responsibility.hpp"
 
 namespace genesis::military::labor {
 // Reuse the actual late project claim; never create another paid clock.
@@ -23,15 +24,26 @@ struct EnlistmentCandidate {
 // Voluntary recruitment must not vacate a sole staffed workplace or
 // abandon funded construction/research. Reuse existing responsibility
 // owners; a future paid succession can release the worker first.
+// A named shelter caretaker must first receive an actual paid replacement
+// or release under the existing responsibility owner; enlistment is not
+// permission to abandon the hut or clone its labor capacity.
+inline bool shelter_release_ready(const infrastructure::Responsibilities& shelters,
+        std::uint64_t pixel) noexcept {
+    if(pixel<3)return false;
+    for(const auto& role:shelters)if(role.manager==pixel)return false;
+    return true;
+}
 inline bool civilian_release_ready(const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
-        std::uint64_t pixel) noexcept {
+        const infrastructure::Responsibilities& shelters,std::uint64_t pixel) noexcept {
     return pixel>=3&&!multi_field::has_primary(farms,pixel)&&
-        construction::project_for(sites,pixel)<0&&!discovery::is_researcher(knowledge,pixel);
+        construction::project_for(sites,pixel)<0&&!discovery::is_researcher(knowledge,pixel)&&
+        shelter_release_ready(shelters,pixel);
 }
 inline EnlistmentCandidate prepare_enlistment(const World& w,
         const discovery::State& knowledge,const construction::State& sites,
-        const multi_field::State& farms,const housing::State& homes,const Citizen& chair,
+        const multi_field::State& farms,const housing::State& homes,
+        const infrastructure::Responsibilities& shelters,const Citizen& chair,
         const Citizen& applicant,std::uint64_t organization,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     if(!project_labor::active||chair.id==applicant.id||
@@ -45,7 +57,7 @@ inline EnlistmentCandidate prepare_enlistment(const World& w,
        !civilian_work_available(applicant,w.tick)||
        applicant.career_time.last_tick>=w.tick||
        project_labor::blocked(w,applicant.id)||
-       !civilian_release_ready(knowledge,sites,farms,applicant.id)||
+       !civilian_release_ready(knowledge,sites,farms,shelters,applicant.id)||
        !portable::ration_ready(applicant,w.tick)||
        (sanctuary&&(!founder_policy::valid(*sanctuary)||
         founder_policy::contains(*sanctuary,applicant.x,applicant.y))))return {};
