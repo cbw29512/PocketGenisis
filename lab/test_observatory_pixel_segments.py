@@ -133,6 +133,87 @@ class SegmentedPixelTest(unittest.TestCase):
         from observatory_live_history_html import render_history
         self.assertIn("multiple receipts may describe one event", render_history(final))
 
+    def polity(self, segment, frames):
+        from audit_polity_membership import MEMBERSHIP
+        records = []
+        for tick, event, entries in frames:
+            records.append((tick, event, 0, 0, 0, 0))
+            records.extend((tick, event, *entry) for entry in entries)
+        self.write(segment / "seed-1.polity-membership.csv",
+                   ("tick", "event", "pixel_id", *MEMBERSHIP), records)
+
+    def test_timeline_keeps_affiliation_changes_across_restart_but_not_death(self):
+        first = (3, 10, 11, 3)
+        second = (3, 20, 21, 3)
+        other = (4, 20, 20, 1)
+        self.polity(self.first, [(0, "boundary", []), (25, "change", [first]),
+                                 (50, "change", [first, other]),
+                                 (100, "boundary", [first, other])])
+        self.polity(self.second, [(100, "boundary", [first, other]),
+                                  (120, "change", [second, other]),
+                                  (170, "change", [other]),
+                                  (200, "boundary", [other])])
+        result = query(self.root, 200, 3, "timeline")
+        reports = [r for r in result["records"] if r["source_table"] == "polity-membership"]
+        self.assertEqual([(r["row"]["tick"], r["row"]["polity_id_before"],
+                           r["row"]["polity_id_after"], r["source_frame"]) for r in reports],
+                         [("25", "0", "10", 2), ("120", "10", "20", 2)])
+        self.assertEqual(query(self.root, 200, 3, "timeline", start_tick=110,
+                               end_tick=150)["records"], [reports[1]])
+        self.polity(self.second, [(100, "boundary", [second]), (200, "boundary", [second])])
+        with self.assertRaisesRegex(ValueError, "restart discontinuity"):
+            query(self.root, 200, 3, "timeline")
+
+    def test_timeline_does_not_infer_affiliation_from_first_available_census(self):
+        member = (3, 10, 10, 1)
+        self.polity(self.second, [(100, "boundary", [member]),
+                                  (120, "change", []), (200, "boundary", [])])
+        result = query(self.root, 200, 3, "timeline")
+        reports = [r for r in result["records"] if r["source_table"] == "polity-membership"]
+        self.assertEqual([r["row"]["tick"] for r in reports], ["120"])
+        self.assertEqual(result["source_coverage"]["polity-membership"],
+                         {"segments_present": 1, "segments_missing": 1})
+
+    def test_trade_timeline_uses_committed_receipt_roles(self):
+        from audit_food_barter import AUTHORITY, FIELDS
+        header = ("tick", "actor_id", "learner_id", "task", "community_id", "tile",
+                  "food_before", "food_after", "water_before", "water_after",
+                  "stage_before", "stage_after", *FIELDS, *AUTHORITY)
+        def trade(tick, actor, learner, partner, source_chair):
+            return (tick, actor, learner, "distribute", 1, 101, 40, 36, 3, 7, 2, 2,
+                    partner, 2, 102, 30, 34, 50, 46, 4, 1, 2, source_chair, partner)
+        self.write(self.first / "seed-1.farm-work.csv", header, [
+            (10, 3, 4, "tend", 1, 101, 40, 40, 3, 3, 2, 3, *([0]*(len(FIELDS) + len(AUTHORITY)))),
+            trade(20, 3, 7, 4, 5),
+            trade(40, 4, 7, 3, 5),
+        ])
+        self.write(self.second / "seed-1.farm-work.csv", header, [
+            trade(120, 4, 7, 5, 3),
+            trade(140, 4, 3, 5, 8),
+        ])
+        result = query(self.root, 200, 3, "timeline")
+        trades = [r for r in result["records"] if r["source_table"] == "farm-work"]
+        self.assertEqual([(r["row"]["tick"], r["source_row"], r["matched_as"]) for r in trades],
+                         [("20", 2, ["actor_id"]),
+                          ("40", 3, ["barter_partner_id", "trade_destination_chair"]),
+                          ("120", 1, ["trade_source_chair"])])
+        self.assertEqual(result["death_tick"], 170)
+        broken = list(trade(120, 4, 7, 5, 3))
+        broken[7] = 37  # Food debit must match both sides of the exchange.
+        self.write(self.second / "seed-1.farm-work.csv", header, [broken])
+        with self.assertRaisesRegex(ValueError, "Unbalanced or ineligible barter"):
+            query(self.root, 200, 3, "timeline")
+
+    def test_legacy_work_without_barter_is_not_a_lifetime_event(self):
+        self.write(self.first / "seed-1.farm-work.csv", ("tick", "actor_id", "learner_id"),
+                   [(20, 3, 4)])
+        result = query(self.root, 200, 3, "timeline")
+        self.assertFalse(any(r["source_table"] == "farm-work" for r in result["records"]))
+        self.write(self.first / "seed-1.farm-work.csv",
+                   ("tick", "actor_id", "barter_units"), [(20, 3, 4)])
+        with self.assertRaisesRegex(ValueError, "Incomplete barter receipt"):
+            query(self.root, 200, 3, "timeline")
+
     def test_teacher_timeline_records_actual_knowledge_transfer_only(self):
         self.write(self.first / "seed-1.research-rolls.csv",
                    ("tick", "pixel_id", "teacher_id", "event_kind"),
