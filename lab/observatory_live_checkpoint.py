@@ -111,9 +111,9 @@ def reconcile_live_pixel(root, checkpoint, result):
 
 
 def live_pixel(root, ident, table="pixels", start_tick=0, end_tick=None,
-               offset=0, limit=1000):
+               offset=0, limit=1000, *, final_digest=False):
     from observatory_pixel_segments import query
-    checkpoint = committed_checkpoint(root)
+    checkpoint = committed_checkpoint(root, final_digest=final_digest)
     if not checkpoint["tick"]:
         raise ValueError("No committed positive-tick history yet")
     result = query(root, checkpoint["tick"], ident, table, start_tick, end_tick, offset, limit)
