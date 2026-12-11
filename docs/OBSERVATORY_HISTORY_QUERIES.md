@@ -73,3 +73,14 @@ the committed archive before signing; the detached viewer does not need
 access to simulation files. The key authenticates the trusted capture
 host, not the device. Use a private channel; this is not encryption, a
 public listener, or official firmware/world support.
+
+### Independent retired death reconciliation
+
+Unified qualification streams the complete committed retired death prefix
+against the earliest Pixel death receipts in archive order, including
+same-tick deaths. It requires exact identity, tick, cause and event
+reference, verifies the disk prefix hash and cause totals, and counts the
+unretired tail separately. Matching summary counters alone are not sufficient.
+An archive file published beyond the pinned checkpoint is not considered
+committed. This checks death coverage, not the completeness of every other
+lifetime event family.
