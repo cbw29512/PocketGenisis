@@ -140,6 +140,7 @@ inline void mark_development(const World& w,const construction::State& sites,wil
             wild.developed[site.tile]=1;
 }
 inline constexpr unsigned supply_target=80,supply_batch=4,supply_reserve=24;
+inline constexpr unsigned capture_target=2,harvest_food_limit=48;
 enum class Task : std::uint8_t {none,capture,harvest,supply_food,supply_water,store_fodder};
 struct Choice {Task task{};unsigned group{};};
 inline Choice choose(const World& w,const discovery::State& knowledge,const construction::State& sites,
@@ -163,8 +164,8 @@ inline Choice choose(const World& w,const discovery::State& knowledge,const cons
     // Capture is a local transfer from an adjacent wild tile; no magic spawning.
     if(!wild.developed[tile]&&construction::channel_adjacent(tile,pen))
         for(unsigned i=0;i<species.size();++i)
-            if(s.groups[i].count<2&&wild.tiles[tile].count[species[i]]) return {Task::capture,i};
-    if(tile==pen&&w.tiles[pen].food<=48)
+            if(s.groups[i].count<capture_target&&wild.tiles[tile].count[species[i]]) return {Task::capture,i};
+    if(tile==pen&&w.tiles[pen].food<=harvest_food_limit)
         for(unsigned i=0;i<species.size();++i)
             if(s.groups[i].count>breeding_floor&&wild.tiles[pen].meat+wildlife::yield[species[i]]<=wildlife::meat_limit)
                 return {Task::harvest,i};
@@ -183,6 +184,24 @@ inline Choice choose(const World& w,const discovery::State& knowledge,const cons
         return {Task::store_fodder,0};
     return {};
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Read only an already admissible task. Existing operating targets define
+// the shortage, not newly invented demand, animal stock or output.
+inline unsigned task_pressure(const World& w,const construction::State& sites,
+        const LocalState& s,unsigned index,Choice choice) noexcept {
+    if(!ready_pen(w,sites,index))return 0;
+    const auto& stock=w.tiles[sites.sites[construction::enclosure_slot(index)].tile];
+    switch(choice.task){
+    case Task::capture:
+        return choice.group<s.groups.size()?career::shortage_bps(capture_target,s.groups[choice.group].count):0;
+    case Task::harvest:return career::shortage_bps(harvest_food_limit+1,stock.food);
+    case Task::supply_food:return career::shortage_bps(supply_target,stock.food);
+    case Task::supply_water:return career::shortage_bps(supply_target,stock.water);
+    case Task::store_fodder:return career::shortage_bps(fodder_target(population(s)),s.fodder.balance);
+    default:return 0;
+    }
+}
+#endif
 namespace work_detail {
 inline Task commit_work(World& w,const construction::State& sites,
                         wildlife::Wildlife& wild,LocalState& s,Citizen& c,Choice choice,unsigned index) noexcept {

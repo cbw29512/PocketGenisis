@@ -20,7 +20,7 @@
 
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned scheduling_version=16;
+inline constexpr unsigned scheduling_version=17;
 // Continuous observed support from an existing staffed food store.
 struct SupportWindow {std::uint64_t site{},manager{},since{},withdrawn_at_start{};};
 #endif

@@ -60,6 +60,20 @@ int main(){
         food.baseline[0]=s::readiness_weight(10000,50);
         check(genesis::decision_probability::allocate(food).count[0]>50,
               "greater farm pressure raises its selection weight");
+        // Three equal roles do not inherit the 34/33/33 remainder bias.
+        genesis::decision_probability::ChoiceWeights<3> three{{50,50,50},{100,100,100},{true,true,true}};
+        std::array<unsigned,3> occupations{};
+        for(unsigned seed=1;seed<=300;++seed){
+            const auto selected=c::choose_work(three,seed,3,10,7);
+            check(selected<3&&selected==c::choose_work(three,seed,3,10,7),
+                  "weighted work choice remains replayable");
+            ++occupations[selected];
+        }
+        for(auto n:occupations)check(n>0,"three equal roles are all selectable");
+        three.eligible={false,true,false};
+        check(c::choose_work(three,1,3,10,7)==1,"single real work offer is selected");
+        three.eligible={false,false,false};
+        check(c::choose_work(three,1,3,10,7)==3,"no work offer cannot claim labor");
         auto unmet=roles;unmet[0].demand={10,0};
         check(s::assess(unmet,inventor,true,true).distribution.count[0]>a.distribution.count[0],
               "shortage alone increases career choice pressure");
