@@ -70,10 +70,22 @@ inline bool deposit_at(World& w,const construction::Site& site,
 #else
     constexpr bool dry=false;
 #endif
+    // One selected production method determines the career, retained
+    // technology and evidence attribution. Keep the real material/stock
+    // owner below; research alone creates neither output nor employment.
+    [[maybe_unused]] const auto role=dry?career::registry::Role::food_preserver:
+                                       career::registry::Role::storekeeper;
+#ifdef PG_D1000_RESEARCH_PROBE
+    [[maybe_unused]] const auto operation_technology=
+#ifdef PG_FOOD_DRYING_PROBE
+        dry?discovery::heat_drying:
+#endif
+        discovery::food_storage;
+#endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // Actual deadline for this new paid deposit; no extension of old lots.
     const auto duration=batches::unified_fresh_life(
-        technology_effects::retained(*knowledge,c,discovery::food_storage).level);
+        technology_effects::retained(*knowledge,c,operation_technology).level);
     if(!dry&&!batches::room_in_time(w.tick,duration))return false;
     const auto deadline=dry?0:w.tick+duration;
 #endif
@@ -117,18 +129,14 @@ inline bool deposit_at(World& w,const construction::Site& site,
 #endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #ifdef PG_D1000_RESEARCH_PROBE
-        const auto retained=technology_effects::retained(*knowledge,c,
-#ifdef PG_FOOD_DRYING_PROBE
-            dry?discovery::heat_drying:
-#endif
-            discovery::food_storage);
+        const auto retained=technology_effects::retained(*knowledge,c,operation_technology);
         const auto community=retained.community;
         const auto level=retained.level;
 #else
         constexpr unsigned community=0,level=0;
 #endif
         food_work::record({w.tick,c.id,0,community,level,source,workplace,
-            c.id>=3?unsigned(dry?career::registry::Role::food_preserver:career::registry::Role::storekeeper):0u,
+            c.id>=3?unsigned(role):0u,
             dry?food_work::Task::start_drying:food_work::Task::deposit,before,stocks(),
             dry?fire.started:site.started,site.started,site.tile
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -139,8 +147,7 @@ inline bool deposit_at(World& w,const construction::Site& site,
         return true;
     };
 #ifdef PG_D1000_RESEARCH_PROBE
-    if(c.id>=3)return career::registry::admit_paid_task(
-        dry?career::registry::Role::food_preserver:career::registry::Role::storekeeper,c,w.tick,apply);
+    if(c.id>=3)return career::registry::admit_paid_task(role,c,w.tick,apply);
 #else
     (void)dry;(void)knowledge;
 #endif

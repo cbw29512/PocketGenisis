@@ -1255,7 +1255,8 @@ static void check_military_labor(){
     auto w=std::make_unique<World>();
     w->tick=20*ticks_per_year;w->descendant_count=1;w->next_citizen_id=4;
     auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;
-    // Controlled service candidate only. Canonical admission stays closed.
+    // Isolated labor primitive fixture, not a canonical world admission.
+    c.combat_inclination=50;
     check(military::service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
         []() noexcept{return true;}),"service candidate fixture");
     check(!military::service::runtime_admitted(c.military_service),"unqualified enlistment rejected");
@@ -1297,6 +1298,17 @@ static void check_military_labor(){
     check(portable::valid_ledger(*w)&&portable::ration_ready(c,w->tick)&&
           !portable::ration_ready(c,c.carried.food_until),
           "conserved ration readiness and expiry");
+    {
+        project_labor::Scope scope;
+        check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits,
+              "supplied but unadmitted proposal cannot earn duty");
+    }
+    // This unit fixture exercises only the shared labor adapter. Supply
+    // a structurally valid admission receipt explicitly; the separate
+    // integrated recruit fixture tests the real government/equipment owner.
+    c.military_service.admission={1,4,c.military_service.enlisted,50,50,50,1};
+    check(military::service::runtime_admitted(c.military_service)&&
+          valid_military_service(c,w->tick),"isolated admitted labor fixture");
     check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits,
           "service outside action ownership rejected");
     {
@@ -1338,6 +1350,8 @@ static void check_military_labor(){
     ++w->tick;c.action=Action::idle;
     check(military::service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
         []() noexcept{return true;}),"staged second military term");
+    c.military_service.admission={2,4,c.military_service.enlisted,50,50,50,1};
+    check(valid_military_service(c,w->tick),"isolated second admitted term");
     const auto local=unsigned(c.y)*width+c.x;
     auto material=std::make_unique<hides::Store>();
     source.stone=1;
