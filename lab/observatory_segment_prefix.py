@@ -35,6 +35,7 @@ UNIFIED_FULL_REQUIRED = UNIFIED_REQUIRED | frozenset((
 ))
 # These producers are separately opt-in outside the unified host profile.
 PROFILE_REQUIRED = {
+    "guardianship": "guardianship_evidence_version",
     "polity-membership": "polity_membership_version",
     "food-council": "food_council_version",
     "equipment-production": "equipment_production_evidence_version",

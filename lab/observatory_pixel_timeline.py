@@ -13,6 +13,7 @@ from observatory_evidence import rows, uint, pixel_id
 # samples, unsuccessful research dice or routine work counters are added.
 SOURCES = {
     "pixels": ("pixel_id", "parent1", "parent2"),
+    "guardianship": ("child_id", "previous_guardian_id", "guardian_id"),
     "conception-rolls": ("initiator_id", "partner_id"),
     "events": ("pixel_id",),
     "research-rolls": ("teacher_id",),
@@ -42,6 +43,11 @@ def significant(source, row, target):
         return (kind in ("birth", "creation", "death") if row["pixel_id"] == target
                 else kind in ("birth", "creation") or
                 kind == "death" and row["birth_tick"] == row["tick"])
+    if source == "guardianship":
+        child, previous, guardian = (int(pixel_id(row[key])) for key in SOURCES[source])
+        if child < 3 or guardian == 0 or len({child, previous, guardian}) != 3 or row["care"] not in ("food", "water"):
+            raise ValueError("Invalid guardianship evidence")
+        return True
     if source == "conception-rolls":
         return uint(row["success"], "conception success", 1) == 1
     if source == "research-rolls":
@@ -114,6 +120,7 @@ def stream(path, source, start, end, target, lower, upper):
     links = SOURCES[source]
     extra = {
         "pixels": ("event", "birth_tick"),
+        "guardianship": ("care",),
         "conception-rolls": ("success",),
         "disease": ("event",),
         "buildings": ("event_kind",),

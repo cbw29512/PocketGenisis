@@ -97,6 +97,23 @@ class SegmentedPixelTest(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 fatal_event(row, kind, cause)
 
+    def test_guardianship_receipts_link_all_roles_across_checkpoint(self):
+        self.hazard_profile("guardianship_evidence_version", "1")
+        header = ("tick", "child_id", "previous_guardian_id", "guardian_id", "care")
+        self.write(self.first / "seed-1.guardianship.csv", header, [(20, 3, 0, 1, "food")])
+        with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+            query(self.root, 200, 3, "timeline")
+        self.write(self.second / "seed-1.guardianship.csv", header, [(120, 3, 1, 2, "water")])
+        result = query(self.root, 200, 3, "timeline")
+        changes = [r for r in result["records"] if r["source_table"] == "guardianship"]
+        self.assertEqual([(r["row"]["tick"], r["row"]["care"], r["matched_as"]) for r in changes],
+                         [("20", "food", ["child_id"]), ("120", "water", ["child_id"])])
+        self.assertEqual(changes[1]["row"]["previous_guardian_id"], "1")
+        self.assertEqual(result["death_tick"], 170)
+        self.write(self.second / "seed-1.guardianship.csv", header, [(120, 3, 1, 1, "water")])
+        with self.assertRaisesRegex(ValueError, "Invalid guardianship evidence"):
+            query(self.root, 200, 3, "timeline")
+
     def test_conception_timeline_contains_only_successful_actual_decisions(self):
         self.write(self.first / "seed-1.conception-rolls.csv",
                    ("tick", "initiator_id", "partner_id", "success"),

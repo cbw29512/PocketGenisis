@@ -271,6 +271,17 @@ inline CareRequests prepare_care(World& w,bool protect=false,
 #endif
     return requests;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+namespace guardianship_evidence {
+struct Receipt {
+    std::uint64_t tick{},child{},previous{},guardian{};
+    Action care{};
+};
+inline constexpr unsigned version=1;
+inline void* context{};
+inline void (*sink)(void*,const Receipt&) noexcept{};
+}
+#endif
 template<class Food=NoReserveFood>
 inline bool give_care(World& w,Citizen& parent,Citizen* child,const Food& reserve={}) noexcept {
     if(!child||child->action!=Action::idle||!urgent_need(*child)||
@@ -301,8 +312,16 @@ inline bool give_care(World& w,Citizen& parent,Citizen* child,const Food& reserv
     if(life_stage(*child,w.tick)==LifeStage::infant&&
        !live_citizen(w,child->parent1)&&!live_citizen(w,child->parent2)&&
        !live_citizen(w,child->guardian_id)) {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto previous=child->guardian_id;
+#endif
         child->guardian_id=parent.id;
         child->guardian_since_tick=w.tick;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(guardianship_evidence::sink)
+            guardianship_evidence::sink(guardianship_evidence::context,
+                {w.tick,child->id,previous,parent.id,child->action});
+#endif
     }
     return true;
 }
