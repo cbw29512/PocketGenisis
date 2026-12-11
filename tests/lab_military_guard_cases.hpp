@@ -71,6 +71,18 @@ inline void verify(const integrated::State& original,std::uint64_t id){
               rw.supplies.consumed_food==consumed,
               "unbacked portable food debit refuses without changing holdings");
         rw.supplies=original.world.supplies;
+#ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
+        // The same remaining credit cannot fund both archived dead stock
+        // and a living soldier's meal after history retirement.
+        rw.supplies.external_dead_food=rw.supplies.gathered_food-
+            rw.supplies.consumed_food-rw.supplies.spoiled_food;
+        const auto archived_before=rw.supplies.consumed_food;
+        check(!portable::take(rw,soldier,soldier,false)&&
+              soldier.carried.food==held&&soldier.carried.food_until==deadline&&
+              rw.supplies.consumed_food==archived_before,
+              "archived dead stock cannot fund living portable debit");
+        rw.supplies=original.world.supplies;
+#endif
         const auto before=rw.supplies.consumed_food;
         check(portable::take(rw,soldier,soldier,false)&&
               soldier.carried.food+1==held&&rw.supplies.consumed_food==before+1&&
