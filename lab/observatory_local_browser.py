@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 from observatory_evidence import uint
-from observatory_live_checkpoint import committed_checkpoint
+from observatory_live_checkpoint import committed_checkpoint, reconcile_live_pixel
 from observatory_live_publication import build_live_snapshot
 from observatory_live_html import render
 from observatory_live_history_html import render_history
@@ -51,8 +51,7 @@ def route(root, world_id, target):
     if table not in TABLES or not limit:
         raise ValueError("Invalid table or page")
     result = query(root, through, ident, table, offset=offset, limit=limit)
-    if any(result[k] != checkpoint[k] for k in ("accepted_seed", "profile_identity", "source_revision")):
-        raise ValueError("History identity changed")
+    reconcile_live_pixel(root, checkpoint, result)
     return render_history(result, navigation={"offset": offset, "limit": limit})
 
 

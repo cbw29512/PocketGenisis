@@ -33,6 +33,8 @@ def render_history(result, *, navigation=None):
         value = result.get(key)
         parts.append(f'<dt>{text(key)}</dt><dd>{text("Unavailable / not recorded" if value is None else value)}</dd>')
     parts += ['</dl>']
+    if result.get("retired_death_verified"):
+        parts.append('<p>Death record verified against the committed disk archive.</p>')
     if navigation is not None:
         # Every link keeps the same publication horizon. A checkpoint
         # advance must not silently change the history being inspected.

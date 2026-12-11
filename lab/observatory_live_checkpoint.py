@@ -90,13 +90,24 @@ def committed_checkpoint(root, *, final_digest=False):
             raise ValueError("Checkpoint changed during read")
     return {"tick": tick, "accepted_seed": str(seed), "requested_seed": str(requested),
             "profile_identity": str(profile), "source_revision": info["source_revision"],
-            "external_deaths": str(retired), "external_history_fingerprint": str(fingerprint),
+            "external_deaths": str(retired),
+            "unified_history": "food_stock_evidence_version" in info, "external_history_fingerprint": str(fingerprint),
             "resident_deaths": str(archived), "living_mortals": living,
             "map_width": width, "map_height": height, "active_capacity": active,
             "next_pixel_id": str(next_id),
             "external_death_causes": [str(value) for value in external_causes],
             "digest": str(digest) if final_digest else None,
             "scope": "published_archive_envelope_crc_not_semantic_restore"}
+
+
+def reconcile_live_pixel(root, checkpoint, result):
+    if any(result[key] != checkpoint[key] for key in
+           ("accepted_seed", "profile_identity", "source_revision")):
+        raise ValueError("Run identity changed during observation")
+    if checkpoint.get("unified_history"):
+        from observatory_retired_history import verify_retired_history
+        verify_retired_history(root, checkpoint, result)
+    return result
 
 
 def live_pixel(root, ident, table="pixels", start_tick=0, end_tick=None,
@@ -106,8 +117,6 @@ def live_pixel(root, ident, table="pixels", start_tick=0, end_tick=None,
     if not checkpoint["tick"]:
         raise ValueError("No committed positive-tick history yet")
     result = query(root, checkpoint["tick"], ident, table, start_tick, end_tick, offset, limit)
-    for key in ("accepted_seed", "profile_identity", "source_revision"):
-        if result[key] != checkpoint[key]:
-            raise ValueError("Run identity changed during observation")
+    reconcile_live_pixel(root, checkpoint, result)
     result["checkpoint_envelope"] = checkpoint
     return result

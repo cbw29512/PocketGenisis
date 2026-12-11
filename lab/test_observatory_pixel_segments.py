@@ -521,6 +521,52 @@ class SegmentedPixelTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "manifest"):
             query(self.root, 200, 3)
 
+    def test_live_view_crosschecks_retired_death_against_committed_prefix(self):
+        from observatory_local_browser import route
+        from observatory_retired_history import HEADER, MAGIC as HISTORY_MAGIC, RECORD_SIZE, TAIL
+        run = meta(self.root / "run.meta")
+        run.update(schema="1", map_width="100", map_height="60",
+                   active_capacity="4096", history_capacity="8192",
+                   food_stock_evidence_version="1")
+        self.metadata(self.root / "run.meta", run)
+        folder = self.root / "checkpoint"
+        folder.mkdir()
+        record = bytearray(RECORD_SIZE)
+        struct.pack_into("<Q", record, 0, 3)
+        TAIL.pack_into(record, RECORD_SIZE-TAIL.size, 170, 2, 0, 0)
+        header = HEADER.pack(HISTORY_MAGIC, 3, 30, 5202, 64, 123, 42, 0, 1)
+        archive = folder / "lab-history-0.pglh"
+        def archive_payload():
+            data = header + record
+            return data + struct.pack("<I", zlib.crc32(data))
+        archive.write_bytes(archive_payload())
+        # A record published just ahead of the checkpoint is not committed.
+        (folder / "lab-history-1.pglh").write_bytes(b"uncommitted")
+        base = BASE.pack(MAGIC, 5, 2, 100, 60, 4096, 8192, 8, 42, 200, 43200, 123)
+        history = HISTORY.pack(1, 1, fnv1a(record), 4, 0, 0)
+        wire = base + history + struct.pack("<11Q", 0, 1, *([0]*9))
+        wire += struct.pack("<8I", *([1]*8)) + bytes(8)
+        (folder / "full-world.pglf").write_bytes(wire + struct.pack("<I", zlib.crc32(wire)))
+        result = live_pixel(self.root, 3)
+        self.assertTrue(result["retired_death_verified"])
+        page = route(self.root, "11111111-1111-4111-8111-111111111111", "/pixel?id=3")
+        self.assertIn("verified against the committed disk archive", page)
+        # A historical page must not claim a death that had not happened yet.
+        page = route(self.root, "11111111-1111-4111-8111-111111111111",
+                     "/pixel?id=3&through=100")
+        self.assertNotIn("verified against the committed disk archive", page)
+        self.people(self.second, [(100, "sample", 3, 5, 0, 80),
+                                  (170, "death", 3, 5, 1, 0)])
+        with self.assertRaisesRegex(ValueError, "Timeline death"):
+            live_pixel(self.root, 3)
+        record[8] ^= 1
+        archive.write_bytes(archive_payload())
+        with self.assertRaisesRegex(ValueError, "checkpoint prefix"):
+            live_pixel(self.root, 3)
+        archive.unlink()
+        with self.assertRaises(FileNotFoundError):
+            live_pixel(self.root, 3)
+
     def test_live_checkpoint_pins_committed_prefix_and_rejects_corruption(self):
         # Wire fixture only. The real writer is exercised by the resume script.
         data = meta(self.root / "run.meta")

@@ -47,3 +47,15 @@ changes to the Pixel's recorded polity, anchor or affiliation source. Start
 and restart snapshots are not new events. Missing segments break continuity;
 membership is never inferred across the gap. Removal at death is left to
 the authoritative death record, not presented as a voluntary departure.
+
+### Retired deaths in the live unified viewer
+
+Live Pixel queries reconcile the checkpoint's committed retired-death prefix
+against the immutable on-disk archive, using its ordered fingerprint and
+cause totals. The selected Pixel's retired tick, cause and event reference
+must agree with the timeline. Missing or inconsistent committed archive
+data is refused. Files beyond the checkpoint's prefix are not yet
+committed. Older pinned pages do not display a death after their horizon.
+This check is local evidence reconciliation, not authentication or a full
+semantic restore; historical queries given only a tick still verify their
+CSV evidence without claiming disk-archive verification.
