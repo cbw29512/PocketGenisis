@@ -891,6 +891,28 @@ static void check_council_jurisdiction(){
                 return military::supply::advance(sw,supply->knowledge,supply->sites,
                     supply->farms,supply->residences,supply->upkeep.roles,sg,nullptr,{1500});
             };
+            // A survival action need not own a project-labor claim. The
+            // transport owner must still reject it before moving stock or
+            // charging a second paid task in this same tick.
+            carrier.action=Action::gather;
+            // Isolate this carrier: another idle colocated resident is
+            // otherwise allowed to satisfy the same real delivery demand.
+            for(const auto& other:sw.descendants)
+                if(other.id&&other.id!=carrier.id&&other.id!=candidate.id&&
+                   other.x==from%width&&other.y==from/width)
+                    supply_tick.reserve(sw,other.id);
+            check(!project_labor::blocked(sw,carrier.id)&&
+                  !military::labor::deliver_equipment(sw,supply->knowledge,
+                      supply->sites,supply->farms,supply->residences,sg,
+                      *live_citizen(sw,chair.id),carrier,7,sg.assets[1].id,to,nullptr)&&
+                  !deliver()&&sg.assets[1].tile==from&&
+                  sg.transported==before&&sg.received==received&&
+                  carrier.x==from%width&&carrier.y==from/width&&
+                  carrier.action==Action::gather&&
+                  supply_exposure.pending().work.empty()&&
+                  !project_labor::blocked(sw,carrier.id),
+                  "equipment delivery cannot overwrite a completed survival action");
+            carrier.action=Action::idle;
             check(deliver()&&sg.assets[1].tile==to&&sg.assets[1].carrier==carrier.id&&
                   sg.transported==before+1&&sg.received==received&&!sg.assets[1].holder&&
                   carrier.x==candidate.x&&carrier.y==candidate.y&&
