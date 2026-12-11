@@ -31,6 +31,13 @@ int main(){
             check(observed==s::assess(roles,traits,true,true).distribution.count,"exact dice");
             for(auto n:observed)check(n>0&&n<100,"personality cannot predetermine career");
         }
+        check(c::shortage_bps(100,0)==10000&&c::shortage_bps(100,25)==7500&&
+              c::shortage_bps(100,75)==2500&&c::shortage_bps(100,100)==0&&
+              c::shortage_bps(100,120)==0&&c::shortage_bps(0,0)==0,
+              "universal shortage measure is bounded and monotonic");
+        auto unmet=roles;unmet[0].demand={10,0};
+        check(s::assess(unmet,inventor,true,true).distribution.count[0]>a.distribution.count[0],
+              "shortage alone increases career choice pressure");
         auto more=roles;more[0].demand={10,0};more[0].aptitude=100;
         check(s::assess(more,inventor,true,true).distribution.count[0]>a.distribution.count[0],
               "real demand and aptitude influence readiness");

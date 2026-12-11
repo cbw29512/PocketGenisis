@@ -34,7 +34,7 @@ inline Assessment<N> assess(const std::array<Option,N>& options,
         a.inputs.eligible[i]=o.available&&vacancy&&(o.qualified||o.training_available);
         a.inputs.factor[i]=p::factor(o.intent,traits);
         if(!a.inputs.eligible[i])continue;
-        const auto need=fraction_bps(o.demand.required-o.demand.staffed,o.demand.required)/100;
+        const auto need=shortage_bps(o.demand.required,o.demand.staffed)/100;
         // Provisional readiness weighting. No new job or training capacity.
         // Low aptitude never eliminates a genuinely accessible occupation.
         a.inputs.baseline[i]=1+(need+o.aptitude)*99/200;

@@ -1,5 +1,6 @@
 #pragma once
 #include "farm_responsibility.hpp"
+#include "career_policy.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "civilization_collapse.hpp"
 #endif
@@ -226,7 +227,7 @@ inline bool active_compact(const World& w,const discovery::State& knowledge,
 // council has a field manager. Select the nearest reachable store using
 // the existing local jurisdiction radius and stable slot order.
 template<class Farms>
-inline bool vacancy_pressure(const World& w,const construction::State& sites,
+inline unsigned vacancy_pressure(const World& w,const construction::State& sites,
         const storage::State& reserve,const Farms& farms,unsigned field,
         agriculture::Task task) noexcept {
     if(field>=farms.roles.size()||farms.roles[field].manager||
@@ -247,7 +248,7 @@ inline bool vacancy_pressure(const World& w,const construction::State& sites,
     }
     if(best==construction::store_count)return false;
     const auto& stock=storage::local_state(reserve,best);
-    return stock.target&&stock.balance<stock.target&&stock.refilling;
+    return stock.refilling?career::shortage_bps(stock.target,stock.balance):0u;
 }
 #endif
 // Existing work admission still owns availability, actual paid inputs,

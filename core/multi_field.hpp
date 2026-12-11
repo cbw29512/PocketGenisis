@@ -19,7 +19,7 @@
 
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned scheduling_version=13;
+inline constexpr unsigned scheduling_version=14;
 // Continuous observed support from an existing staffed food store.
 struct SupportWindow {std::uint64_t site{},manager{},since{},withdrawn_at_start{};};
 #endif
@@ -174,8 +174,8 @@ struct Work {
                 // Council work remains highest priority. A free worker
                 // favors a real vacant farm serving a depleted reserve.
                 // No new job, paid tick or council credit is invented.
-                const unsigned pressure=priority?2u:
-                    (free_worker&&food_council::vacancy_pressure(w,sites,reserve,farms,i,task)?1u:0u);
+                const unsigned pressure=priority?career::scale+1:
+                    (free_worker?food_council::vacancy_pressure(w,sites,reserve,farms,i,task):0u);
                 if(pressure<best_pressure)continue;
                 if(pressure>best_pressure){best=width+height;best_pressure=pressure;preferred=priority;}
 #endif

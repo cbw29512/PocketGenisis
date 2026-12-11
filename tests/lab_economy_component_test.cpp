@@ -67,9 +67,12 @@ static void check_council_jurisdiction(){
         const auto manager=farms.roles[0].manager;
         farms.roles[0].manager=0;
         stock.target=20;stock.balance=5;stock.refilling=true;
-        check(food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant)&&
+        check(food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant)==7500&&
               !food_council::vacancy_pressure(w,sites,state->reserve,farms,1,agriculture::Task::plant),
               "low local food prioritizes an actual nearby vacant farm");
+        stock.balance=15;
+        check(food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant)==2500,
+              "partially replenished food reduces recruitment pressure");
         stock.balance=stock.target;stock.refilling=false;
         check(!food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant),
               "full reserve removes additional farmer recruitment pressure");

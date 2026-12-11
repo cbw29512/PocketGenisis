@@ -122,20 +122,31 @@ struct Work : multi_field::Work {
         if(discovery::ReserveWork{research,cadence,sanctuary}(w,c))return true;
         if(construction::ReserveWork{research,sites,cadence,sanctuary}(w,c))return true;
         if(c.id>=3&&discovery::actor_knows(research,c,discovery::food_storage)){
-            for(unsigned pass=0;pass<2;++pass)
+            for(unsigned pass=0;pass<2;++pass){
+                unsigned best=construction::store_count,best_pressure=0;
                 for(unsigned i=0;i<construction::store_count;++i){
                     const auto& stock=storage::local_state(reserve,i);
                     const auto& site=sites.sites[construction::store_slot(i)];
                     const bool incumbent=c.id==multi_field::store_position(farms,i).manager;
                     if(incumbent!=(pass==0)||!storage::can_deposit_at(w,site,stock,c))continue;
-                    auto& claims=store_workers[i];
+                    const auto& claims=store_workers[i];
                     const auto occupied=stock.balance+storage::pending(stock);
                     const auto limit=std::min(stock.target,storage::capacity);
-                    if(occupied<limit&&claims.count<claims.actors.size()&&
-                       (claims.count<limit-occupied||incumbent)){
-                        claims.actors[claims.count++]=c.id;return true;
+                    if(occupied>=limit||claims.count>=claims.actors.size()||
+                       (claims.count>=limit-occupied&&!incumbent))continue;
+                    // Existing queued work already covers part of demand.
+                    // Preserve incumbent priority and stable slot ties.
+                    const auto pressure=career::shortage_bps(limit,
+                        occupied+static_cast<unsigned>(claims.count));
+                    if(best==construction::store_count||pressure>best_pressure){
+                        best=i;best_pressure=pressure;
                     }
                 }
+                if(best<construction::store_count){
+                    auto& claims=store_workers[best];
+                    claims.actors[claims.count++]=c.id;return true;
+                }
+            }
         }
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
