@@ -23,8 +23,9 @@ struct Snapshot {
 struct Member {
     std::uint64_t pixel{},asset{},organization{},term{};
     unsigned strength{},health{},condition{};
-    unsigned food{},water{},water_source{},water_burden{};
-    std::uint64_t food_until{};
+    unsigned food{},water{},water_source{};
+    // Preserve the full physical pollution burden from portable custody.
+    std::uint64_t water_burden{},food_until{};
 };
 struct Roster {
     std::array<Member,descendant_capacity> members{};
