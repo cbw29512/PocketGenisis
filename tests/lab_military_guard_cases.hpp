@@ -47,6 +47,17 @@ inline void verify(const integrated::State& original,std::uint64_t id){
         check(storage::batches::add(reserve.lots,deadline),"actual ration lot fixture");
         const auto gathered=rw.supplies.gathered_food;
         const auto ration_credit=rw.supplies.community_ration_food;
+        // A staged enlistment has a syntactically valid service book but
+        // no completed admission. Neither paid labor nor ration issue owns
+        // the authority to turn that proposal into an actual soldier.
+        const auto admitted=soldier.military_service.admission;
+        soldier.military_service.admission={};
+        check(!storage::issue_ration_at(rw,store,reserve,soldier)&&
+              reserve.balance==1&&!reserve.withdrawn&&!soldier.carried.food&&
+              rw.supplies.gathered_food==gathered&&
+              rw.supplies.community_ration_food==ration_credit,
+              "unadmitted service cannot withdraw community ration");
+        soldier.military_service.admission=admitted;
         check(storage::issue_ration_at(rw,store,reserve,soldier)&&
               soldier.carried.food==1&&soldier.carried.food_until==deadline&&
               soldier.hunger==6&&soldier.action==Action::gather&&
@@ -98,6 +109,13 @@ inline void verify(const integrated::State& original,std::uint64_t id){
         return military::readiness::capture(w,copy->knowledge,copy->sites,
             copy->farms,copy->residences,gear,c.military_service.organization,nullptr,c.id,named.get());
     };
+    {
+        const auto admitted=b.admission;
+        b.admission={};
+        check(!military::labor::eligible(w,c,nullptr),
+              "staged service cannot enter paid duty");
+        b.admission=admitted;
+    }
     const auto supplied=readiness();
     check(supplied.valid&&supplied.active==1&&supplied.ready==1&&supplied.strength&&supplied.requested_ready&&
           !military::command::vacancy(supplied)&&supplied.side().strength==supplied.strength,

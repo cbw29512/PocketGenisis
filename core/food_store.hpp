@@ -196,6 +196,7 @@ inline bool issue_ration_at(World& w,const construction::Site& site,LocalState& 
        c.action!=Action::idle||c.carried.food||!portable::valid(c)||
        !portable::food_capacity(c,w.tick)||!valid_military_service(c,w.tick)||
        c.military_service.status!=military::service::Status::active||
+       !military::service::runtime_admitted(c.military_service)||
        c.military_service.organization!=site.started||!site.started||
        !reachable_at(w,site,c)||w.tick==UINT64_MAX||
        w.supplies.gathered_food==UINT64_MAX||w.supplies.community_ration_food==UINT64_MAX||
