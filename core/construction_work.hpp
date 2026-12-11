@@ -3,6 +3,28 @@
 #include "discovery_work.hpp"
 
 namespace genesis::construction {
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Read-only offer; the actual reservation and material debit remain with
+// the construction owner. Existing unfinished funded work comes first.
+inline unsigned project_offer(const World& w,const discovery::State& research,
+        const State& sites,const Citizen& c,const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(!founder_policy::is_mortal(c.id)||project_for(sites,c.id)>=0||
+       discovery::economy_paused(research,&w,sanctuary)||
+       !founder_policy::may_work(c,w.tick+1)||!discovery::available(c)||
+       sites.pending_builder||!discovery::holder_at(research,c.id))return site_count;
+#ifdef PG_LIVESTOCK_PROBE
+    for(unsigned j=0;j<site_count;++j)
+        if(can_resume_at(w,research,sites,0,j,c))return j;
+#endif
+    for(unsigned j=0;j<site_count;++j)
+        if(can_start_at(w,research,sites,0,j,c))return j;
+    return site_count;
+}
+inline bool claim_project(const State& sites,const Citizen& c,unsigned slot) noexcept {
+    if(slot>=site_count||sites.pending_builder||c.id<3)return false;
+    sites.pending_builder=c.id;sites.pending_slot=static_cast<std::uint16_t>(slot);return true;
+}
+#endif
 struct ReserveWork {
     const discovery::State& research;
     const State& sites;
@@ -22,6 +44,9 @@ struct ReserveWork {
                 return job.builder==c.id&&discovery::available(c)&&job.tile==location(c);
             }
             if(discovery::ReserveWork{research,cadence,sanctuary}(w,c)) return true;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            return claim_project(sites,c,project_offer(w,research,sites,c,sanctuary));
+#else
             if(discovery::economy_paused(research,&w,sanctuary)) return false;
             if(!founder_policy::may_work(c,w.tick+1)||!discovery::available(c)||sites.pending_builder) return false;
             if(!discovery::holder_at(research,c.id)) return false;
@@ -34,6 +59,7 @@ struct ReserveWork {
                 sites.pending_builder=c.id;sites.pending_slot=static_cast<std::uint16_t>(j);return true;
             }
             return false;
+#endif
         }
 #endif
         if(c.id<1||c.id>2||!discovery::available(c)) return false;

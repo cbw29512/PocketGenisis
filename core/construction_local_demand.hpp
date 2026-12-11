@@ -12,7 +12,8 @@ namespace genesis::construction::local_demand {
 // Scratch depends on the physical catalog and place capacity, not population.
 template<unsigned Sites,unsigned PerSite>
 inline unsigned coverage(const World& w,const std::array<unsigned,Sites>& tiles,
-        const std::array<bool,Sites>& enabled,unsigned radius) noexcept {
+        const std::array<bool,Sites>& enabled,unsigned radius,
+        unsigned focus=unsigned(width)*height,unsigned* required=nullptr) noexcept {
     static_assert(Sites>0&&PerSite>0);
     constexpr unsigned places=Sites*PerSite;
     constexpr unsigned empty=unsigned(width)*height;
@@ -20,7 +21,8 @@ inline unsigned coverage(const World& w,const std::array<unsigned,Sites>& tiles,
     owner.fill(empty);
     unsigned capacity=0,matched=0;
     for(unsigned i=0;i<Sites;++i)if(enabled[i])capacity+=PerSite;
-    if(!capacity)return 0;
+    if(required)*required=0;
+    if(!capacity&&!required)return 0;
     const auto near=[&](unsigned a,unsigned b) noexcept {
         return unsigned(std::abs(int(a%width)-int(b%width))+
                         std::abs(int(a/width)-int(b/width)))<=radius;
@@ -41,18 +43,21 @@ inline unsigned coverage(const World& w,const std::array<unsigned,Sites>& tiles,
         return false;
     };
     const auto add=[&](const Citizen& c) noexcept {
-        if(matched==capacity||!c.health||c.x>=width||c.y>=height)return;
+        if((matched==capacity&&!required)||!c.health||c.x>=width||c.y>=height)return;
         const auto tile=unsigned(c.y)*width+c.x;
         if(w.movement_sanctuary&&founder_policy::contains(*w.movement_sanctuary,c.x,c.y))return;
 #ifdef PG_PHYSICAL_SURFACE_PROBE
         if(w.surface_rules&&(w.surface_rules!=physical_surface_rules_id||
            w.tiles[tile].surface!=Surface::land||w.tiles[tile].water_body_id))return;
 #endif
+        if(focus<empty&&!near(tile,focus))return;
+        if(required)++*required;
+        if(matched==capacity)return;
         std::array<bool,places> seen{};
         if(augment(augment,tile,seen))++matched;
     };
     for(const auto& c:w.founders)add(c);
-    for(std::size_t i=0;i<w.descendant_count&&matched<capacity;++i)add(w.descendants[i]);
+    for(std::size_t i=0;i<w.descendant_count&&(required||matched<capacity);++i)add(w.descendants[i]);
     return matched;
 }
 }

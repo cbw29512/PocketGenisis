@@ -62,6 +62,30 @@ static void check_council_jurisdiction(){
           farms.council.chair==3&&farms.council.store==1&&farms.council.fields==1,
           "authority limited to actual nearby staffed field");
     {
+        // Isolated matching fixture: four local residents, no homes,
+        // then a funded home and a second completed home. Remote residents
+        // must not inflate this catchment's demand.
+        auto housing_world=std::make_unique<World>();
+        auto housing_sites=std::make_unique<construction::State>();
+        auto& hw=*housing_world;auto& hs=*housing_sites;
+        hw.descendant_count=5;
+        for(unsigned i=0;i<5;++i){
+            auto& resident=hw.descendants[i];resident.id=3+i;resident.health=100;
+            resident.x=i==4?40:2;resident.y=1;
+        }
+        for(auto& founder:hw.founders)founder.health=0;
+        const unsigned focus=width+2;
+        check(construction::housing_pressure_at(hw,hs,focus)==10000,
+              "uncovered local residents create maximum housing demand");
+        auto& first=hs.sites[construction::hut];first.stage=construction::Stage::building;first.tile=focus;
+        check(construction::housing_pressure_at(hw,hs,focus)==5000,
+              "funded housing reduces uncovered resident demand");
+        auto& second=hs.sites[construction::kind_count];
+        second.stage=construction::Stage::complete;second.tile=focus+1;
+        check(construction::housing_pressure_at(hw,hs,focus)==0,
+              "sufficient local funded and completed housing removes demand");
+    }
+    {
         auto& stock=storage::local_state(state->reserve,0);
         const auto saved=stock;
         const auto manager=farms.roles[0].manager;

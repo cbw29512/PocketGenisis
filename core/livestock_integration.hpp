@@ -170,7 +170,14 @@ struct Work : multi_field::Work {
             (void)construction::return_to_project(w,sites,c);return true;
         }
         if(discovery::ReserveWork{research,cadence,sanctuary}(w,c))return true;
-        if(construction::ReserveWork{research,sites,cadence,sanctuary}(w,c))return true;
+        const auto project=construction::project_offer(w,research,sites,c,sanctuary);
+        const bool project_ready=project<construction::site_count;
+        const bool housing_offer=project_ready&&construction::kind_at(project)==construction::hut&&
+            sites.sites[project].stage==construction::Stage::empty&&!multi_field::has_primary(farms,c.id);
+        // Keep existing non-housing and funded-resume priority. New housing
+        // competes with other real local work only for an unassigned adult.
+        if(project_ready&&!housing_offer)return construction::claim_project(sites,c,project);
+        if(c.id<3&&construction::ReserveWork{research,sites,cadence,sanctuary}(w,c))return true;
         unsigned store_pressure=0;
         const auto incumbent_store=local_store_offer(w,c,true,store_pressure);
         if(incumbent_store<construction::store_count)
@@ -183,24 +190,30 @@ struct Work : multi_field::Work {
             const bool farm_ready=field<construction::field_count;
             const bool store_ready=store<construction::store_count;
             const bool herd_ready=pen<construction::enclosure_count;
+            const auto build_pressure=housing_offer?
+                construction::housing_pressure_at(w,sites,construction::location(c)):0u;
+            const bool build_ready=housing_offer&&build_pressure!=0;
             // Preserve the existing single-opportunity fallback order.
             // Competing real local offers share the career dice owner.
-            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)>1){
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
                 namespace d=decision_probability;
-                const d::ChoiceWeights<3> inputs{{
+                const d::ChoiceWeights<4> inputs{{
                     career::selection::readiness_weight(farm_pressure,50),
                     career::selection::readiness_weight(store_pressure,50),
-                    career::selection::readiness_weight(herd_pressure,50)},
-                    {factor,factor,factor},{farm_ready,store_ready,herd_ready}};
+                    career::selection::readiness_weight(herd_pressure,50),
+                    career::selection::readiness_weight(build_pressure,50)},
+                    {factor,factor,factor,factor},{farm_ready,store_ready,herd_ready,build_ready}};
                 const auto chosen_role=career::choose_work(inputs,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
                 if(chosen_role==1)return claim_store(c,store);
                 if(chosen_role==2)return claim_herd(c,pen);
+                if(chosen_role==3)return construction::claim_project(sites,c,project);
             }
         }
+        if(housing_offer)return construction::claim_project(sites,c,project);
         if(store<construction::store_count)return claim_store(c,store);
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
