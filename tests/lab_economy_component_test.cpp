@@ -895,6 +895,12 @@ static void check_council_jurisdiction(){
             // transport owner must still reject it before moving stock or
             // charging a second paid task in this same tick.
             carrier.action=Action::gather;
+            // Isolate this carrier: another idle colocated resident is
+            // otherwise allowed to satisfy the same real delivery demand.
+            for(const auto& other:sw.descendants)
+                if(other.id&&other.id!=carrier.id&&other.id!=candidate.id&&
+                   other.x==from%width&&other.y==from/width)
+                    supply_tick.reserve(sw,other.id);
             check(!project_labor::blocked(sw,carrier.id)&&
                   !military::labor::deliver_equipment(sw,supply->knowledge,
                       supply->sites,supply->farms,supply->residences,sg,
