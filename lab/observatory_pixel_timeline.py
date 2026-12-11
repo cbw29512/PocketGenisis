@@ -13,6 +13,7 @@ SOURCES = {
     "pixels": ("pixel_id", "parent1", "parent2"),
     "conception-rolls": ("initiator_id", "partner_id"),
     "events": ("pixel_id",),
+    "research-rolls": ("teacher_id",),
     "career-positions": ("pixel_id",),
     "buildings": ("builder_id", "repairer_id"),
     "military-service-events": ("pixel_id",),
@@ -35,6 +36,12 @@ def significant(source, row, target):
                 kind == "death" and row["birth_tick"] == row["tick"])
     if source == "conception-rolls":
         return uint(row["success"], "conception success", 1) == 1
+    if source == "research-rolls":
+        # EventKind::taught (5) is emitted only after knowledge transfers.
+        # The learner already has the general event receipt. Legacy rows
+        # without an explicit event kind cannot establish a teaching event.
+        kind = row.get("event_kind")
+        return kind is not None and uint(kind, "research event kind", 7) == 5
     if source == "buildings":
         # Project milestones, not routine progress or recurring repairs.
         return row["event_kind"] in ("started", "resumed", "completed", "abandoned")

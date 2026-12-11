@@ -133,6 +133,20 @@ class SegmentedPixelTest(unittest.TestCase):
         from observatory_live_history_html import render_history
         self.assertIn("multiple receipts may describe one event", render_history(final))
 
+    def test_teacher_timeline_records_actual_knowledge_transfer_only(self):
+        self.write(self.first / "seed-1.research-rolls.csv",
+                   ("tick", "pixel_id", "teacher_id", "event_kind"),
+                   [(20, 4, 3, 0), (30, 4, 3, 2), (40, 4, 3, 5),
+                    (50, 3, 4, 5), (60, 4, 3, 3)])
+        self.write(self.first / "seed-1.events.csv",
+                   ("tick", "pixel_id", "event_kind"), [(50, 3, 5)])
+        result = query(self.root, 200, 3, "timeline")
+        teaching = [r for r in result["records"] if r["source_table"] == "research-rolls"]
+        self.assertEqual([r["row"]["tick"] for r in teaching], ["40"])
+        self.assertEqual(teaching[0]["matched_as"], ["teacher_id"])
+        learning = [r for r in result["records"] if r["source_table"] == "events"]
+        self.assertEqual([r["row"]["tick"] for r in learning], ["50"])
+
     def test_military_service_receipts_are_in_timeline(self):
         header = ("tick", "pixel_id", "event", "grade_after")
         self.hazard_profile("military_service_history_version", "1")
