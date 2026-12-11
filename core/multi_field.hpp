@@ -20,7 +20,7 @@
 
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned scheduling_version=15;
+inline constexpr unsigned scheduling_version=16;
 // Continuous observed support from an existing staffed food store.
 struct SupportWindow {std::uint64_t site{},manager{},since{},withdrawn_at_start{};};
 #endif
@@ -131,6 +131,32 @@ struct Work {
     // One exclusive reservation per physical field, not per world.
     mutable std::array<std::uint64_t,construction::field_count> field_workers{};
     mutable std::array<bool,construction::field_count> field_council{};
+    // Reserve the same existing field claim for either scheduler path.
+    bool claim_field(const Citizen& c,unsigned field,bool coordinated) const noexcept {
+        if(field>=field_workers.size()||field_workers[field])return false;
+        field_workers[field]=c.id;field_council[field]=coordinated;
+        if(!chosen){chosen=c.id;selected=field;council_selected=coordinated;}
+        return true;
+    }
+    // A local, immediately executable vacant farm is a competing work
+    // offer. Do not advertise remote travel, another worker's job or
+    // hypothetical production as an available paid action.
+    unsigned local_farm_offer(const World& w,const Citizen& c,unsigned& pressure) const noexcept {
+        pressure=0;
+        if(c.id<3||has_primary(farms,c.id)||discovery::is_researcher(research,c.id)||
+           !agriculture::eligible_worker(w,research,c))return construction::field_count;
+        career::EqualChoices<construction::field_count> ties{};
+        for(unsigned i=0;i<construction::field_count;++i){
+            const auto slot=construction::field_slot(i);
+            if(field_workers[i]||sites.sites[slot].tile!=construction::location(c))continue;
+            const auto task=agriculture::task(w,sites,farms.crops[i],w.tick+1,slot);
+            const auto need=food_council::vacancy_pressure(w,sites,reserve,farms,i,task);
+            if(!need||need<pressure)continue;
+            if(need>pressure){pressure=need;ties.clear();}
+            ties.add(i);
+        }
+        return ties.select(w.seed,c.id,w.tick+1,UINT64_C(0x4641524d4f464652),construction::field_count);
+    }
 #endif
     bool productive(const World& w,Citizen& c) const noexcept {
 #ifndef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -206,11 +232,7 @@ struct Work {
             if(ready>=0) {
                 if(!best) {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-                    field_workers[unsigned(ready)]=c.id;
-                    field_council[unsigned(ready)]=preferred;
-                    // Keep the original representative for the existing
-                    // apprentice observer. Only actual work grants lessons.
-                    if(!chosen){chosen=c.id;selected=unsigned(ready);council_selected=preferred;}
+                    return claim_field(c,unsigned(ready),preferred);
 #else
                     chosen=c.id;selected=unsigned(ready);
 #endif

@@ -145,6 +145,29 @@ struct Work : multi_field::Work {
                 const auto best=ties.select(w.seed,c.id,w.tick+1,
                     UINT64_C(0x53544f5245544945),construction::store_count);
                 if(best<construction::store_count){
+                    // For a worker without an assigned workplace, compare
+                    // two real local paid opportunities before claiming either.
+                    // Incumbents retain their existing first-pass priority.
+                    if(pass==1&&!multi_field::has_primary(farms,c.id)){
+                        unsigned farm_pressure=0;
+                        const auto field=local_farm_offer(w,c,farm_pressure);
+                        if(field<construction::field_count){
+                            namespace d=decision_probability;
+                            const auto factor=personality_policy::factor(
+                                personality_policy::Intent::work,c.personality);
+                            d::ChoiceWeights<2> inputs{{
+                                career::selection::readiness_weight(farm_pressure,50),
+                                career::selection::readiness_weight(best_pressure,50)},
+                                {factor,factor},{true,true}};
+                            const auto distribution=d::allocate(inputs);
+                            Rng root{w.seed^UINT64_C(0x464f4f4443415245)};
+                            Rng person{root.next()^c.id};
+                            Rng moment{person.next()^(w.tick+1)};
+                            std::uint32_t face{};std::size_t selected=2;
+                            if(moment.bounded(d::faces,face)&&d::select(distribution,face,selected)&&selected==0)
+                                return claim_field(c,field,false);
+                        }
+                    }
                     auto& claims=store_workers[best];
                     claims.actors[claims.count++]=c.id;return true;
                 }

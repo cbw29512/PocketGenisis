@@ -15,6 +15,12 @@ struct Option {
     unsigned aptitude{}; // Existing effective capability, 0..100.
     bool available{},qualified{},training_available{};
 };
+// Shared existing career readiness formula for actual vacancies and
+// normalized resource-shortage offers. Demand pressure is basis points;
+// aptitude is a capability score. No new probability coefficient.
+inline constexpr unsigned readiness_weight(unsigned pressure,unsigned aptitude) noexcept {
+    return pressure>scale||aptitude>100?0u:1+(pressure/100+aptitude)*99/200;
+}
 template<std::size_t N> struct Assessment {
     d::ChoiceWeights<N> inputs{};
     d::Distribution<N> distribution{};
@@ -34,10 +40,8 @@ inline Assessment<N> assess(const std::array<Option,N>& options,
         a.inputs.eligible[i]=o.available&&vacancy&&(o.qualified||o.training_available);
         a.inputs.factor[i]=p::factor(o.intent,traits);
         if(!a.inputs.eligible[i])continue;
-        const auto need=shortage_bps(o.demand.required,o.demand.staffed)/100;
-        // Provisional readiness weighting. No new job or training capacity.
         // Low aptitude never eliminates a genuinely accessible occupation.
-        a.inputs.baseline[i]=1+(need+o.aptitude)*99/200;
+        a.inputs.baseline[i]=readiness_weight(shortage_bps(o.demand.required,o.demand.staffed),o.aptitude);
     }
     a.distribution=d::allocate(a.inputs);
     return a;

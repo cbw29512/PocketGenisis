@@ -49,6 +49,17 @@ int main(){
             ++tie_counts[choice-8];
         }
         for(auto count:tie_counts)check(count>0,"no fixed slot wins every tie");
+        check(s::readiness_weight(10000,50)>s::readiness_weight(2500,50)&&
+              s::readiness_weight(10001,50)==0,"resource demand uses shared career weights");
+        genesis::decision_probability::ChoiceWeights<2> food{{
+            s::readiness_weight(7500,50),s::readiness_weight(7500,50)},
+            {100,100},{true,true}};
+        auto balanced=genesis::decision_probability::allocate(food);
+        check(balanced.valid&&balanced.count[0]==50&&balanced.count[1]==50,
+              "equal farm and reserve pressure gives exactly equal D100 faces");
+        food.baseline[0]=s::readiness_weight(10000,50);
+        check(genesis::decision_probability::allocate(food).count[0]>50,
+              "greater farm pressure raises its selection weight");
         auto unmet=roles;unmet[0].demand={10,0};
         check(s::assess(unmet,inventor,true,true).distribution.count[0]>a.distribution.count[0],
               "shortage alone increases career choice pressure");
