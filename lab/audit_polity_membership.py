@@ -86,14 +86,9 @@ def derive(buildings, councils):
     return expected
 
 
-def history_frames(folder, prefix, start, end, previous):
-    """Replay compact membership changes and reject discontinuous restarts.
-
-    Snapshot frames are checked against independent building and pixel
-    evidence by segment(). Interior frames preserve actual observed changes;
-    they do not claim to independently reconstruct unobserved physical state.
-    """
-    last_tick, last_kind, current = start, None, dict(previous)
+def membership_frames(folder, prefix, start, end, target=None):
+    """Parse authoritative census frames, optionally keeping only one Pixel."""
+    last_tick, last_kind = start, None
     for (tick, kind), group in groupby(
             rows(folder / f"{prefix}.polity-membership.csv",
                  ("tick", "event", "pixel_id", *MEMBERSHIP)),
@@ -114,21 +109,34 @@ def history_frames(folder, prefix, start, end, previous):
             if person <= last_id or not polity or not anchor or source not in (1, 2, 3) or (
                     source == 1 and polity != anchor):
                 raise ValueError("Invalid polity membership frame")
-            frame[person] = (polity, anchor, source)
+            if target is None or person == target:
+                frame[person] = (polity, anchor, source)
             last_id = person
-        if last_kind is None:
-            if kind != "boundary" or tick != start or frame != current:
+        if last_kind is None and (kind != "boundary" or tick != start):
+            raise ValueError("Missing initial polity history boundary")
+        last_tick, last_kind = tick, kind
+        yield tick, kind, frame
+    if last_tick != end or last_kind != "boundary":
+        raise ValueError("Missing final polity history boundary")
+
+
+def history_frames(folder, prefix, start, end, previous):
+    """Replay full membership changes and validate continuity for the audit."""
+    current = dict(previous)
+    first = True
+    for tick, kind, frame in membership_frames(folder, prefix, start, end):
+        if first:
+            if frame != current:
                 raise ValueError("Polity history restart discontinuity")
+            first = False
         elif kind == "change":
             if frame == current:
                 raise ValueError("Unchanged polity history event")
         elif frame != current:
             raise ValueError("Unrecorded polity membership change")
         changed = sum(frame.get(i) != current.get(i) for i in frame.keys() | current.keys())
-        current, last_tick, last_kind = frame, tick, kind
+        current = frame
         yield tick, kind, frame, changed
-    if last_tick != end or last_kind != "boundary":
-        raise ValueError("Missing final polity history boundary")
 
 
 def segment(folder, prefix, start, end, previous=None):

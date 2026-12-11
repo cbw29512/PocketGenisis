@@ -133,6 +133,47 @@ class SegmentedPixelTest(unittest.TestCase):
         from observatory_live_history_html import render_history
         self.assertIn("multiple receipts may describe one event", render_history(final))
 
+    def polity(self, segment, frames):
+        from audit_polity_membership import MEMBERSHIP
+        records = []
+        for tick, event, entries in frames:
+            records.append((tick, event, 0, 0, 0, 0))
+            records.extend((tick, event, *entry) for entry in entries)
+        self.write(segment / "seed-1.polity-membership.csv",
+                   ("tick", "event", "pixel_id", *MEMBERSHIP), records)
+
+    def test_timeline_keeps_affiliation_changes_across_restart_but_not_death(self):
+        first = (3, 10, 11, 3)
+        second = (3, 20, 21, 3)
+        other = (4, 20, 20, 1)
+        self.polity(self.first, [(0, "boundary", []), (25, "change", [first]),
+                                 (50, "change", [first, other]),
+                                 (100, "boundary", [first, other])])
+        self.polity(self.second, [(100, "boundary", [first, other]),
+                                  (120, "change", [second, other]),
+                                  (170, "change", [other]),
+                                  (200, "boundary", [other])])
+        result = query(self.root, 200, 3, "timeline")
+        reports = [r for r in result["records"] if r["source_table"] == "polity-membership"]
+        self.assertEqual([(r["row"]["tick"], r["row"]["polity_id_before"],
+                           r["row"]["polity_id_after"], r["source_frame"]) for r in reports],
+                         [("25", "0", "10", 2), ("120", "10", "20", 2)])
+        self.assertEqual(query(self.root, 200, 3, "timeline", start_tick=110,
+                               end_tick=150)["records"], [reports[1]])
+        self.polity(self.second, [(100, "boundary", [second]), (200, "boundary", [second])])
+        with self.assertRaisesRegex(ValueError, "restart discontinuity"):
+            query(self.root, 200, 3, "timeline")
+
+    def test_timeline_does_not_infer_affiliation_from_first_available_census(self):
+        member = (3, 10, 10, 1)
+        self.polity(self.second, [(100, "boundary", [member]),
+                                  (120, "change", []), (200, "boundary", [])])
+        result = query(self.root, 200, 3, "timeline")
+        reports = [r for r in result["records"] if r["source_table"] == "polity-membership"]
+        self.assertEqual([r["row"]["tick"] for r in reports], ["120"])
+        self.assertEqual(result["source_coverage"]["polity-membership"],
+                         {"segments_present": 1, "segments_missing": 1})
+
     def test_trade_timeline_uses_committed_receipt_roles(self):
         from audit_food_barter import AUTHORITY, FIELDS
         header = ("tick", "actor_id", "learner_id", "task", "community_id", "tile",

@@ -6,6 +6,7 @@ are evidence facets, not extra life events or inferred causal credit.
 import heapq
 
 from audit_food_barter import AUTHORITY, FIELDS, exchange
+from audit_polity_membership import MEMBERSHIP, membership_frames
 from observatory_evidence import rows, uint, pixel_id
 
 # Each entry uses the actual writer's attribution fields. No periodic
@@ -15,6 +16,7 @@ SOURCES = {
     "conception-rolls": ("initiator_id", "partner_id"),
     "events": ("pixel_id",),
     "research-rolls": ("teacher_id",),
+    "polity-membership": ("pixel_id",),
     "farm-work": ("actor_id", "barter_partner_id", "trade_source_chair", "trade_destination_chair"),
     "career-positions": ("pixel_id",),
     "career-support": ("pixel_id", "storekeeper_id"),
@@ -148,19 +150,55 @@ def stream(path, source, start, end, target, lower, upper):
         })
 
 
-def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit):
+def polity_stream(folder, prefix, start, end, target, lower, upper, life, carry):
+    """Report actual affiliation changes only between consecutive frames."""
+    source = "polity-membership"
+    ident = int(target)
+    born = int(life["identity"]["birth_tick"])
+    died = life["death_tick"]
+    value = carry[0] if carry else None
+    for ordinal, (tick, kind, frame) in enumerate(
+            membership_frames(folder, prefix, start, end, ident), 1):
+        next_value = frame.get(ident)
+        if ordinal == 1:
+            if carry and value != next_value:
+                raise ValueError("Polity history restart discontinuity")
+        elif kind == "boundary" and value != next_value:
+            raise ValueError("Unrecorded polity membership change")
+        elif (kind == "change" and value != next_value and born <= tick
+              and (died is None or tick < died) and lower <= tick <= upper):
+            row = {"tick": str(tick), "event": "affiliation-change", "pixel_id": target}
+            for phase, membership in (("before", value), ("after", next_value)):
+                row.update({f"{field}_{phase}": str(v) for field, v in
+                            zip(MEMBERSHIP, membership or (0, 0, 0))})
+            yield tick, source, ordinal, {
+                "source_table": source, "source_frame": ordinal,
+                "segment_start_tick": start, "matched_as": ["pixel_id"], "row": row,
+            }
+        value = next_value
+    carry[:] = [value]
+
+
+def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit, life):
     """Merge sorted streams per segment; memory O(number of sources + page)."""
     coverage = {source: 0 for source in SOURCES}
     total, records = 0, []
     present_segments = 0
+    polity_carry = []
     for start, end, folder in segments:
         streams = []
         for source in SOURCES:
             path = folder / f"{prefix}.{source}.csv"
             if not path.exists():
+                if source == "polity-membership":
+                    polity_carry.clear()
                 continue
             coverage[source] += 1
-            streams.append(stream(path, source, start, end, target, start_tick, end_tick))
+            if source == "polity-membership":
+                streams.append(polity_stream(folder, prefix, start, end, target,
+                                            start_tick, end_tick, life, polity_carry))
+            else:
+                streams.append(stream(path, source, start, end, target, start_tick, end_tick))
         if streams:
             present_segments += 1
         # Ties use source name and row position for stable pagination, not

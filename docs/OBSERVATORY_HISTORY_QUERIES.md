@@ -39,3 +39,11 @@ chair, both roles refer to the same receipt, not two events. Routine farm
 tasks and the apprentice named on a trade receipt do not produce trade links.
 Legacy farm work without barter fields supplies no trade evidence. This
 projection does not replace the separate council and aggregate trade audit.
+
+### Observed affiliation changes
+
+The lifetime timeline reads verified polity census frames and shows actual
+changes to the Pixel's recorded polity, anchor or affiliation source. Start
+and restart snapshots are not new events. Missing segments break continuity;
+membership is never inferred across the gap. Removal at death is left to
+the authoritative death record, not presented as a voluntary departure.
