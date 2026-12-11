@@ -38,7 +38,13 @@ def significant(source, row, target):
         # Actual onset, recovery and fatal episodes, not candidate rolls
         # or repetitive damage pulses. Full detail remains in disease query.
         return row["event"] in ("introduction", "transmission", "recovery", "fatal")
-    if source in ("wildlife-encounters", "work-accidents", "conflicts"):
+    if source == "conflicts":
+        # Include actual peaceful movement and negotiated resource transfers
+        # from the unified writer, not unsuccessful proposals or dice rolls.
+        # Older conflict receipts have no peaceful-movement fields.
+        return (uint(row["damage"], "damage") > 0 or
+                uint(row.get("peace_kind", "0"), "peace kind", 2) != 0)
+    if source in ("wildlife-encounters", "work-accidents"):
         return uint(row["damage"], "damage") > 0
     if source == "disaster":
         return uint(row["protected"], "protected", 1) == 0
