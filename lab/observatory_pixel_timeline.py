@@ -13,9 +13,11 @@ from observatory_evidence import rows, uint, pixel_id
 # samples, unsuccessful research dice or routine work counters are added.
 SOURCES = {
     "pixels": ("pixel_id", "parent1", "parent2"),
+    "guardianship": ("child_id", "previous_guardian_id", "guardian_id"),
     "conception-rolls": ("initiator_id", "partner_id"),
     "events": ("pixel_id",),
     "research-rolls": ("teacher_id",),
+    "residence": ("pixel_id",),
     "polity-membership": ("pixel_id",),
     "farm-work": ("actor_id", "barter_partner_id", "trade_source_chair", "trade_destination_chair"),
     "career-positions": ("pixel_id",),
@@ -42,6 +44,11 @@ def significant(source, row, target):
         return (kind in ("birth", "creation", "death") if row["pixel_id"] == target
                 else kind in ("birth", "creation") or
                 kind == "death" and row["birth_tick"] == row["tick"])
+    if source == "guardianship":
+        child, previous, guardian = (int(pixel_id(row[key])) for key in SOURCES[source])
+        if child < 3 or guardian == 0 or len({child, previous, guardian}) != 3 or row["care"] not in ("food", "water"):
+            raise ValueError("Invalid guardianship evidence")
+        return True
     if source == "conception-rolls":
         return uint(row["success"], "conception success", 1) == 1
     if source == "research-rolls":
@@ -50,6 +57,15 @@ def significant(source, row, target):
         # without an explicit event kind cannot establish a teaching event.
         kind = row.get("event_kind")
         return kind is not None and uint(kind, "research event kind", 7) == 5
+    if source == "residence":
+        tick = uint(row["tick"], "residence tick")
+        since = uint(row["since_tick"], "residence start")
+        uint(row["site_slot"], "residence site slot")
+        event = row["event"]
+        if (not 1 <= since <= tick or event not in ("admitted", "absence", "unusable", "death")
+                or (event == "admitted" and since != tick)):
+            raise ValueError("Invalid residence evidence")
+        return event != "death"  # The death receipt is already authoritative.
     if source == "career-support":
         # Record the individual's retirement or return to work and the
         # actual supporting storekeeper, not periodic reserve-window changes.
@@ -114,10 +130,12 @@ def stream(path, source, start, end, target, lower, upper):
     links = SOURCES[source]
     extra = {
         "pixels": ("event", "birth_tick"),
+        "guardianship": ("care",),
         "conception-rolls": ("success",),
         "disease": ("event",),
         "buildings": ("event_kind",),
         "career-support": ("event",),
+        "residence": ("event", "since_tick", "site_slot"),
         "recovery": ("kind",),
         "material-handoffs": ("destination", "goal"),
         "clothing-work": ("personal_made", "recipient_received"),

@@ -15,6 +15,7 @@ MAX_ID = (1 << 64) - 1
 TABLES = {
     "timeline": (),  # Special chronological projection of source receipts.
     "pixels": ("pixel_id",),
+    "guardianship": ("child_id", "previous_guardian_id", "guardian_id"),
     "family": ("parent1", "parent2"),
     "events": ("pixel_id",),
     "research-rolls": ("pixel_id", "teacher_id"),
@@ -34,6 +35,7 @@ TABLES = {
     "food-withdrawals": ("recipient_id", "provider_id"),
     "pollution": ("actor_id", "provider_id"),
     # Census frames are recorded memberships, not inferred continuous affiliation.
+    "residence": ("pixel_id",),
     "polity-membership": ("pixel_id",),
     # Historical chair/worker fields are explicit links, not new action credit.
     "food-council": ("chair_id", "last_worker_id", "last_work_chair_id"),
