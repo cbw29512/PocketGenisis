@@ -5,6 +5,7 @@ are evidence facets, not extra life events or inferred causal credit.
 """
 import heapq
 
+from audit_food_barter import AUTHORITY, FIELDS, exchange
 from observatory_evidence import rows, uint, pixel_id
 
 # Each entry uses the actual writer's attribution fields. No periodic
@@ -14,6 +15,7 @@ SOURCES = {
     "conception-rolls": ("initiator_id", "partner_id"),
     "events": ("pixel_id",),
     "research-rolls": ("teacher_id",),
+    "farm-work": ("actor_id", "barter_partner_id", "trade_source_chair", "trade_destination_chair"),
     "career-positions": ("pixel_id",),
     "career-support": ("pixel_id", "storekeeper_id"),
     "buildings": ("builder_id", "repairer_id"),
@@ -87,6 +89,25 @@ def significant(source, row, target):
     return True
 
 
+def committed_barter(row):
+    """Recognize the existing trade transaction, not ordinary paid farm work."""
+    if not any(field in row for field in (*FIELDS, *AUTHORITY)):
+        return False  # Legacy farm writer.
+    if not all(field in row for field in FIELDS):
+        raise ValueError("Incomplete barter receipt")
+    if any(field in row for field in AUTHORITY) and not all(field in row for field in AUTHORITY):
+        raise ValueError("Incomplete bilateral trade authority")
+    fields = ("food", "water", "stage")
+    deltas = (0, 0, 0)
+    if uint(row["barter_units"], "barter units"):
+        required = ("task", "community_id", "tile", *(k + suffix for k in fields
+                                                     for suffix in ("_before", "_after")))
+        if not all(key in row for key in required):
+            raise ValueError("Missing barter transaction evidence")
+        deltas = tuple(uint(row[k+"_after"], k) - uint(row[k+"_before"], k) for k in fields)
+    return bool(exchange(row, *deltas))
+
+
 def stream(path, source, start, end, target, lower, upper):
     links = SOURCES[source]
     extra = {
@@ -105,13 +126,16 @@ def stream(path, source, start, end, target, lower, upper):
         "disaster": ("protected",),
     }.get(source, ())
     # Ordinal is the immutable source-row position, not a new causal event ID.
-    for ordinal, row in enumerate(rows(path, ("tick", *links, *extra)), 1):
+    required = ("actor_id",) if source == "farm-work" else links
+    for ordinal, row in enumerate(rows(path, ("tick", *required, *extra)), 1):
         tick = uint(row["tick"], "tick")
         if not start <= tick <= end:
             raise ValueError(f"Timeline evidence outside segment: {source}")
         if not lower <= tick <= upper:
             continue
-        matched = [link for link in links if row[link] and pixel_id(row[link]) == target]
+        if source == "farm-work" and not committed_barter(row):
+            continue
+        matched = [link for link in links if row.get(link) and pixel_id(row[link]) == target]
         if source == "recovery" and row["kind"] != "4":
             matched = [link for link in matched if link != "provider_id"]
         if not matched or not significant(source, row, target):

@@ -28,3 +28,14 @@ Unified map evidence version 1 includes physical surface and water-body identity
 The live JSON publication now uses schema 3 and includes the current map and summary from one pinned checkpoint. `python3 lab/observatory_live_html.py RUN_DIRECTORY OBSERVER_DIRECTORY/world.html --world-id UUID` renders a separate local read-only experimental preview. This preview has a fixed one-pixel status map and inspection tables, not public hosting, physical-device acceptance or complete historical browser navigation.
 
 Local browser navigation: `python3 lab/observatory_local_browser.py RUN_DIRECTORY --world-id UUID` binds only 127.0.0.1:8765. The world page links living Pixel IDs and permits lookup of recorded deceased IDs. Parent/child and evidence-page links preserve the selected checkpoint tick; only bounded read-only queries are admitted. This is a trusted local diagnostic, not an authenticated public relay; do not expose it with a reverse proxy. Browser access can still use host CPU and disk; observer-on/off performance qualification remains required.
+
+### Physical trade in Pixel timelines
+
+The segmented lifetime timeline includes completed, balanced food-for-water
+receipts from the existing farm-work writer. It links the executing worker,
+the actual barter partner and the recorded source/destination council chairs
+when bilateral authority is present. If the partner is also the destination
+chair, both roles refer to the same receipt, not two events. Routine farm
+tasks and the apprentice named on a trade receipt do not produce trade links.
+Legacy farm work without barter fields supplies no trade evidence. This
+projection does not replace the separate council and aggregate trade audit.

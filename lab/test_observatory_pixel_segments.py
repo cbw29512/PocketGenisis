@@ -133,6 +133,46 @@ class SegmentedPixelTest(unittest.TestCase):
         from observatory_live_history_html import render_history
         self.assertIn("multiple receipts may describe one event", render_history(final))
 
+    def test_trade_timeline_uses_committed_receipt_roles(self):
+        from audit_food_barter import AUTHORITY, FIELDS
+        header = ("tick", "actor_id", "learner_id", "task", "community_id", "tile",
+                  "food_before", "food_after", "water_before", "water_after",
+                  "stage_before", "stage_after", *FIELDS, *AUTHORITY)
+        def trade(tick, actor, learner, partner, source_chair):
+            return (tick, actor, learner, "distribute", 1, 101, 40, 36, 3, 7, 2, 2,
+                    partner, 2, 102, 30, 34, 50, 46, 4, 1, 2, source_chair, partner)
+        self.write(self.first / "seed-1.farm-work.csv", header, [
+            (10, 3, 4, "tend", 1, 101, 40, 40, 3, 3, 2, 3, *([0]*(len(FIELDS) + len(AUTHORITY)))),
+            trade(20, 3, 7, 4, 5),
+            trade(40, 4, 7, 3, 5),
+        ])
+        self.write(self.second / "seed-1.farm-work.csv", header, [
+            trade(120, 4, 7, 5, 3),
+            trade(140, 4, 3, 5, 8),
+        ])
+        result = query(self.root, 200, 3, "timeline")
+        trades = [r for r in result["records"] if r["source_table"] == "farm-work"]
+        self.assertEqual([(r["row"]["tick"], r["source_row"], r["matched_as"]) for r in trades],
+                         [("20", 2, ["actor_id"]),
+                          ("40", 3, ["barter_partner_id", "trade_destination_chair"]),
+                          ("120", 1, ["trade_source_chair"])])
+        self.assertEqual(result["death_tick"], 170)
+        broken = list(trade(120, 4, 7, 5, 3))
+        broken[7] = 37  # Food debit must match both sides of the exchange.
+        self.write(self.second / "seed-1.farm-work.csv", header, [broken])
+        with self.assertRaisesRegex(ValueError, "Unbalanced or ineligible barter"):
+            query(self.root, 200, 3, "timeline")
+
+    def test_legacy_work_without_barter_is_not_a_lifetime_event(self):
+        self.write(self.first / "seed-1.farm-work.csv", ("tick", "actor_id", "learner_id"),
+                   [(20, 3, 4)])
+        result = query(self.root, 200, 3, "timeline")
+        self.assertFalse(any(r["source_table"] == "farm-work" for r in result["records"]))
+        self.write(self.first / "seed-1.farm-work.csv",
+                   ("tick", "actor_id", "barter_units"), [(20, 3, 4)])
+        with self.assertRaisesRegex(ValueError, "Incomplete barter receipt"):
+            query(self.root, 200, 3, "timeline")
+
     def test_teacher_timeline_records_actual_knowledge_transfer_only(self):
         self.write(self.first / "seed-1.research-rolls.csv",
                    ("tick", "pixel_id", "teacher_id", "event_kind"),
