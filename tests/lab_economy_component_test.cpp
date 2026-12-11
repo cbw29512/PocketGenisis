@@ -22,6 +22,7 @@
 #include <iostream>
 #include <memory>
 #include <stdexcept>
+#include <tuple>
 using namespace genesis;
 namespace c=genesis::storage::lab_economy;
 static void check(bool ok,const char* why){
@@ -90,17 +91,59 @@ static void check_council_jurisdiction(){
         const auto saved=stock;
         const auto manager=farms.roles[0].manager;
         farms.roles[0].manager=0;
-        stock.target=20;stock.balance=5;stock.refilling=true;
+        const auto load_stock=[&](unsigned balance,bool refilling,std::uint64_t deadline){
+            stock=storage::LocalState{};
+            stock.target=20;stock.balance=balance;stock.deposited=balance;stock.refilling=refilling;
+            for(unsigned i=0;i<balance;++i)
+                check(storage::batches::add(stock.lots,deadline),"real stored food fixture");
+            check(storage::valid_local(stock),"conserved edible reserve fixture");
+        };
+        load_stock(5,true,w.tick+60);
         check(food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant)==7500&&
               !food_council::vacancy_pressure(w,sites,state->reserve,farms,1,agriculture::Task::plant),
               "low local food prioritizes an actual nearby vacant farm");
-        stock.balance=15;
+        load_stock(15,true,w.tick+60);
         check(food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant)==2500,
               "partially replenished food reduces recruitment pressure");
-        stock.balance=stock.target;stock.refilling=false;
+        load_stock(20,false,w.tick+60);
         check(!food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant),
               "full reserve removes additional farmer recruitment pressure");
-        stock=saved;farms.roles[0].manager=manager;
+        auto& worker=w.descendants[1];
+        auto& plot=sites.sites[construction::field_slot(0)];
+        auto& far_plot=sites.sites[construction::field_slot(1)];
+        const auto far_stage=far_plot.stage;
+        auto& crop=farms.crops[0];
+        const auto old_crop=crop;
+        crop.stage=4;crop.last_work=w.tick-agriculture::work_interval;
+        far_plot.stage=construction::Stage::empty;
+        settlement::State home{};
+        const auto offers=[&](){
+            const multi_field::Work work{state->knowledge,sites,state->reserve,farms,home,60};
+            unsigned pressure=0;
+            const auto field=work.local_farm_offer(w,worker,pressure);
+            const bool reserved=work.productive(w,worker);
+            return std::make_tuple(field,pressure,reserved,work.field_workers[0]);
+        };
+        check(offers()==std::make_tuple(construction::field_count,0u,false,std::uint64_t(0)),
+              "stocked reserve must also suppress fallback farm recruitment");
+        load_stock(5,true,w.tick+60);
+        check(offers()==std::make_tuple(0u,7500u,true,worker.id),
+              "shortage exposes and reserves the same paid farm vacancy");
+        load_stock(20,false,w.tick);
+        check(offers()==std::make_tuple(0u,10000u,true,worker.id),
+              "expired food cannot suppress local hiring");
+        load_stock(20,false,w.tick+60);
+        farms.roles[0].manager=manager;
+        check(offers()==std::make_tuple(construction::field_count,0u,true,worker.id)&&
+              farms.roles[0].manager==worker.id,"surplus does not remove the incumbent or his work");
+        farms.roles[0].manager=0;
+        load_stock(5,true,w.tick+60);
+        const auto surface=w.tiles[plot.tile].surface;
+        w.tiles[plot.tile].surface=Surface::river;
+        check(offers()==std::make_tuple(construction::field_count,0u,false,std::uint64_t(0)),
+              "an inaccessible plot never creates a hiring offer");
+        w.tiles[plot.tile].surface=surface;
+        far_plot.stage=far_stage;crop=old_crop;stock=saved;farms.roles[0].manager=manager;
     }
     const auto retained=farms.council;
     check(!food_council::transition(farms.council,{retained.chair,retained.store,0},w.tick)&&

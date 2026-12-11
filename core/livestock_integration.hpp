@@ -635,6 +635,11 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
             if(discovery::is_researcher(research,worker.id))continue;
             const auto proposed=agriculture::task(w,sites,farms.crops[field],w.tick,
                 construction::field_slot(field));
+            // Reserve meals and deposits may have changed coverage since
+            // selection. Recheck new recruitment before any paid debit.
+            if(!multi_field::has_primary(farms,worker.id)&&
+               agriculture::role_for_task(proposed)==career::registry::Role::farmer&&
+               food_council::vacancy_demand(w,sites,reserve,farms,field).stocked)continue;
             // Each independent council may coordinate one real paid field
             // action per tick. The existing barter limit remains unchanged.
             const auto owner=food_council::owner(farms,field);

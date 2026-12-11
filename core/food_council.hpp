@@ -226,16 +226,14 @@ inline bool active_compact(const World& w,const discovery::State& knowledge,
 // A vacant physical farm can answer nearby reserve demand even before a
 // council has a field manager. Select the nearest reachable store using
 // the existing local jurisdiction radius and stable slot order.
+struct VacancyDemand {unsigned pressure{};bool stocked{};};
 template<class Farms>
-inline unsigned vacancy_pressure(const World& w,const construction::State& sites,
-        const storage::State& reserve,const Farms& farms,unsigned field,
-        agriculture::Task task) noexcept {
-    if(field>=farms.roles.size()||farms.roles[field].manager||
-       (task!=agriculture::Task::plant&&task!=agriculture::Task::tend&&
-        task!=agriculture::Task::harvest))return false;
+inline VacancyDemand vacancy_demand(const World& w,const construction::State& sites,
+        const storage::State& reserve,const Farms& farms,unsigned field) noexcept {
+    if(field>=farms.roles.size()||farms.roles[field].manager)return {};
     const auto& plot=sites.sites[construction::field_slot(field)];
     if(plot.stage!=construction::Stage::complete||
-       !farm_distribution::accessible(w,plot.tile))return false;
+       !farm_distribution::accessible(w,plot.tile))return {};
     unsigned best=construction::store_count;
     unsigned distance=workplace_responsibility::local_radius+1;
     for(unsigned i=0;i<construction::store_count;++i){
@@ -246,9 +244,21 @@ inline unsigned vacancy_pressure(const World& w,const construction::State& sites
                               std::abs(int(plot.tile/width)-int(store.tile/width)));
         if(d<distance){distance=d;best=i;}
     }
-    if(best==construction::store_count)return false;
+    if(best==construction::store_count)return {}; // Keep pre-store farming possible.
     const auto& stock=storage::local_state(reserve,best);
-    return stock.refilling?career::shortage_bps(stock.target,stock.balance):0u;
+    if(!stock.target||!storage::valid_local(stock))return {};
+    const auto end=stock.lots.expiry.begin()+stock.lots.count;
+    const auto edible=unsigned(end-std::upper_bound(stock.lots.expiry.begin(),end,w.tick));
+    const bool needs_food=storage::goal::refill(stock.refilling,edible,stock.target);
+    return {needs_food?career::shortage_bps(stock.target,edible):0u,edible>=stock.target};
+}
+template<class Farms>
+inline unsigned vacancy_pressure(const World& w,const construction::State& sites,
+        const storage::State& reserve,const Farms& farms,unsigned field,
+        agriculture::Task task) noexcept {
+    if(task!=agriculture::Task::plant&&task!=agriculture::Task::tend&&
+       task!=agriculture::Task::harvest)return 0;
+    return vacancy_demand(w,sites,reserve,farms,field).pressure;
 }
 #endif
 // Existing work admission still owns availability, actual paid inputs,
