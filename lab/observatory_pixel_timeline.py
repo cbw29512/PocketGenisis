@@ -6,6 +6,7 @@ are evidence facets, not extra life events or inferred causal credit.
 import heapq
 
 from audit_food_barter import AUTHORITY, FIELDS, exchange
+from audit_material_tools import FIELDS as TOOL_FIELDS, tool_transaction
 from audit_polity_membership import MEMBERSHIP, membership_frames
 from observatory_evidence import rows, uint, pixel_id
 
@@ -24,6 +25,7 @@ SOURCES = {
     "career-support": ("pixel_id", "storekeeper_id"),
     "buildings": ("builder_id", "repairer_id"),
     "material-handoffs": ("actor_id", "recipient_id"),
+    "material-tools": ("actor_id",),
     "clothing-work": ("actor_id", "recipient_id"),
     "equipment-production": ("actor_id",),
     "military-service-events": ("pixel_id",),
@@ -84,6 +86,9 @@ def significant(source, row, target):
                  uint(row["personal_made"], "garments made", (1 << 64) - 1) == 1) or
                 (row["recipient_id"] == target and
                  uint(row["recipient_received"], "garments received", (1 << 64) - 1) == 1))
+    if source == "material-tools":
+        # Craft and repair change the local stock; daily use is not a milestone.
+        return tool_transaction(row)[3] in ("craft", "repair")
     if source == "material-handoffs":
         # Only completed deliveries, not intermediate transport hops.
         return uint(row["destination"], "delivery destination") == uint(row["goal"], "delivery goal")
@@ -138,6 +143,7 @@ def stream(path, source, start, end, target, lower, upper):
         "residence": ("event", "since_tick", "site_slot"),
         "recovery": ("kind",),
         "material-handoffs": ("destination", "goal"),
+        "material-tools": tuple(k for k in TOOL_FIELDS if k not in ("tick", "actor_id")),
         "clothing-work": ("personal_made", "recipient_received"),
         "equipment-production": ("asset_id",),
         "wildlife-encounters": ("damage",),

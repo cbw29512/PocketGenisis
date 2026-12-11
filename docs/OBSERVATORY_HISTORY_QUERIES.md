@@ -84,3 +84,11 @@ unretired tail separately. Matching summary counters alone are not sufficient.
 An archive file published beyond the pinned checkpoint is not considered
 committed. This checks death coverage, not the completeness of every other
 lifetime event family.
+
+### Paid implement work
+
+A Pixel's timeline includes actual local implement crafting and repair from
+the committed material-work receipts. Both spend stone and establish or
+restore tool durability; no milestone is inferred from routine tool use or
+garment output alone. The timeline and economy audit share the same
+transaction checks. The individual timeline does not replace stock replay.
