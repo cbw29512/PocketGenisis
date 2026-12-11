@@ -59,3 +59,17 @@ committed. Older pinned pages do not display a death after their horizon.
 This check is local evidence reconciliation, not authentication or a full
 semantic restore; historical queries given only a tick still verify their
 CSV evidence without claiming disk-archive verification.
+
+### Private authenticated history delivery
+
+Use `lab/observatory_authenticated_history.py capture RUN_ROOT` to produce
+one signed experimental timeline page and `view` to render the page only
+after verifying it. Both require a private 32-byte key file, world UUID,
+Pixel ID, and matching page bounds. The viewer also requires the expected
+checkpoint tick and decimal checkpoint digest from the trusted operator
+(e.g. the pinned `--live --checkpoint-digest` query). The expected identity is
+not learned from the message under verification. The capture host checks
+the committed archive before signing; the detached viewer does not need
+access to simulation files. The key authenticates the trusted capture
+host, not the device. Use a private channel; this is not encryption, a
+public listener, or official firmware/world support.

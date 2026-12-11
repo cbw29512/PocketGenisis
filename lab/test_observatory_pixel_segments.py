@@ -521,8 +521,7 @@ class SegmentedPixelTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "manifest"):
             query(self.root, 200, 3)
 
-    def test_live_view_crosschecks_retired_death_against_committed_prefix(self):
-        from observatory_local_browser import route
+    def retired_fixture(self):
         from observatory_retired_history import HEADER, MAGIC as HISTORY_MAGIC, RECORD_SIZE, TAIL
         run = meta(self.root / "run.meta")
         run.update(schema="1", map_width="100", map_height="60",
@@ -547,6 +546,75 @@ class SegmentedPixelTest(unittest.TestCase):
         wire = base + history + struct.pack("<11Q", 0, 1, *([0]*9))
         wire += struct.pack("<8I", *([1]*8)) + bytes(8)
         (folder / "full-world.pglf").write_bytes(wire + struct.pack("<I", zlib.crc32(wire)))
+        return archive, record, archive_payload
+
+    def test_authenticated_view_from_committed_archive(self):
+        import subprocess
+        import sys
+        from uuid import UUID
+        from observatory_authenticated_history import capture, verify_page
+        from observatory_pixel_timeline import SOURCES
+        from observatory_segment_prefix import UNIFIED_REQUIRED
+        archive, _, _ = self.retired_fixture()
+        # The unified producer declares all required streams even in a
+        # controlled world without those events.
+        extra = {
+            "buildings": ("event_kind",),
+            "career-support": ("event",),
+            "clothing-work": ("personal_made", "recipient_received"),
+            "disease": ("event",),
+            "disaster": ("protected",),
+            "farm-work": (),
+            "material-handoffs": ("destination", "goal"),
+        }
+        for start, end, folder in ((0, 100, self.first), (100, 200, self.second)):
+            for source in UNIFIED_REQUIRED.intersection(SOURCES):
+                if source == "pixels":
+                    continue
+                if source == "polity-membership":
+                    self.polity(folder, [(start, "boundary", []), (end, "boundary", [])])
+                    continue
+                links = ("actor_id",) if source == "farm-work" else SOURCES[source]
+                self.write(folder / f"seed-1.{source}.csv", ("tick", *links, *extra.get(source, ())), [])
+        key = bytes(range(32))
+        keyfile = self.root / "key"
+        keyfile.write_bytes(key)
+        keyfile.chmod(0o600)
+        world = UUID("11111111-1111-4111-8111-111111111111")
+        digest = int(committed_checkpoint(self.root, final_digest=True)["digest"])
+        sender = [sys.executable, str(Path(__file__).with_name("observatory_authenticated_history.py")),
+                  "capture", str(self.root), "--world-id", str(world), "--pixel-id", "3",
+                  "--key-file", str(keyfile)]
+        envelope = subprocess.run(sender, capture_output=True, check=True).stdout
+        # Reopening the committed files in a new process is deterministic.
+        self.assertEqual(subprocess.run(sender, capture_output=True, check=True).stdout, envelope)
+        self.assertNotIn(b"accepted_seed", envelope)
+        self.assertNotIn(str(self.root).encode(), envelope)
+        # Independent viewer process has no simulation directory argument.
+        cmd = [sys.executable, str(Path(__file__).with_name("observatory_authenticated_history.py")),
+               "view", "--world-id", str(world), "--pixel-id", "3",
+               "--through", "200", "--checkpoint-digest", str(digest), "--key-file", str(keyfile)]
+        valid = subprocess.run(cmd, input=envelope, capture_output=True, check=True)
+        self.assertIn(b"verified against the committed disk archive", valid.stdout)
+        self.assertIn(b"dehydration", valid.stdout)
+        for bad in (envelope.replace(b"dehydration", b"xehydration", 1), envelope[1:]):
+            rejected = subprocess.run(cmd, input=bad, capture_output=True)
+            self.assertEqual(rejected.returncode, 1)
+            self.assertEqual(rejected.stdout, b"")
+        for args in ((world, 3, 199, digest, 0, 100), (world, 3, 200, digest ^ 1, 0, 100),
+                     (world, 4, 200, digest, 0, 100), (world, 3, 200, digest, 1, 100),
+                     (UUID(int=2), 3, 200, digest, 0, 100)):
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                verify_page(envelope, key, *args)
+        with self.assertRaisesRegex(ValueError, "authentication failed"):
+            verify_page(envelope, b"z"*32, world, 3, 200, digest, 0, 100)
+        archive.unlink()
+        with self.assertRaises(FileNotFoundError):
+            capture(self.root, world, 3, 0, 100, key)
+
+    def test_live_view_crosschecks_retired_death_against_committed_prefix(self):
+        from observatory_local_browser import route
+        archive, record, archive_payload = self.retired_fixture()
         result = live_pixel(self.root, 3)
         self.assertTrue(result["retired_death_verified"])
         page = route(self.root, "11111111-1111-4111-8111-111111111111", "/pixel?id=3")
