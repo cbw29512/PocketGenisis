@@ -14,6 +14,7 @@ SOURCES = {
     "conception-rolls": ("initiator_id", "partner_id"),
     "events": ("pixel_id",),
     "career-positions": ("pixel_id",),
+    "buildings": ("builder_id", "repairer_id"),
     "military-service-events": ("pixel_id",),
     "war-participants": ("pixel_id",),
     "disease": ("pixel_id",),
@@ -34,6 +35,9 @@ def significant(source, row, target):
                 kind == "death" and row["birth_tick"] == row["tick"])
     if source == "conception-rolls":
         return uint(row["success"], "conception success", 1) == 1
+    if source == "buildings":
+        # Project milestones, not routine progress or recurring repairs.
+        return row["event_kind"] in ("started", "resumed", "completed", "abandoned")
     if source == "disease":
         # Actual onset, recovery and fatal episodes, not candidate rolls
         # or repetitive damage pulses. Full detail remains in disease query.
@@ -57,6 +61,7 @@ def stream(path, source, start, end, target, lower, upper):
         "pixels": ("event", "birth_tick"),
         "conception-rolls": ("success",),
         "disease": ("event",),
+        "buildings": ("event_kind",),
         "wildlife-encounters": ("damage",),
         "work-accidents": ("damage",),
         "conflicts": ("damage",),
