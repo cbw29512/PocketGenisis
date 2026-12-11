@@ -147,6 +147,19 @@ class SegmentedPixelTest(unittest.TestCase):
         learning = [r for r in result["records"] if r["source_table"] == "events"]
         self.assertEqual([r["row"]["tick"] for r in learning], ["50"])
 
+    def test_completed_material_delivery_appears_in_both_lifetime_roles(self):
+        header = ("tick", "actor_id", "recipient_id", "destination", "goal")
+        self.write(self.first / "seed-1.material-handoffs.csv", header,
+                   [(20, 3, 4, 12, 13), (30, 3, 4, 13, 13),
+                    (40, 4, 3, 15, 15), (50, 4, 5, 16, 16)])
+        self.write(self.second / "seed-1.material-handoffs.csv", header,
+                   [(120, 5, 3, 18, 19), (130, 5, 3, 19, 19)])
+        result = query(self.root, 200, 3, "timeline")
+        deliveries = [r for r in result["records"] if r["source_table"] == "material-handoffs"]
+        self.assertEqual([r["row"]["tick"] for r in deliveries], ["30", "40", "130"])
+        self.assertEqual([r["matched_as"] for r in deliveries],
+                         [["actor_id"], ["recipient_id"], ["recipient_id"]])
+
     def test_military_service_receipts_are_in_timeline(self):
         header = ("tick", "pixel_id", "event", "grade_after")
         self.hazard_profile("military_service_history_version", "1")

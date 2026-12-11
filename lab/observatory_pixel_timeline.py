@@ -16,6 +16,7 @@ SOURCES = {
     "research-rolls": ("teacher_id",),
     "career-positions": ("pixel_id",),
     "buildings": ("builder_id", "repairer_id"),
+    "material-handoffs": ("actor_id", "recipient_id"),
     "military-service-events": ("pixel_id",),
     "war-participants": ("pixel_id",),
     "disease": ("pixel_id",),
@@ -42,6 +43,9 @@ def significant(source, row, target):
         # without an explicit event kind cannot establish a teaching event.
         kind = row.get("event_kind")
         return kind is not None and uint(kind, "research event kind", 7) == 5
+    if source == "material-handoffs":
+        # Only completed deliveries, not intermediate transport hops.
+        return uint(row["destination"], "delivery destination") == uint(row["goal"], "delivery goal")
     if source == "buildings":
         # Project milestones, not routine progress or recurring repairs.
         return row["event_kind"] in ("started", "resumed", "completed", "abandoned")
@@ -69,6 +73,7 @@ def stream(path, source, start, end, target, lower, upper):
         "conception-rolls": ("success",),
         "disease": ("event",),
         "buildings": ("event_kind",),
+        "material-handoffs": ("destination", "goal"),
         "wildlife-encounters": ("damage",),
         "work-accidents": ("damage",),
         "conflicts": ("damage",),
