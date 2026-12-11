@@ -17,8 +17,8 @@ EVENTS = {0: None, 1: "hazard", 2: "asteroid",
           3: "nuclear_warfare", 4: "strategic_warfare"}
 
 
-def verify_retired_history(root, checkpoint, result):
-    """Require the exact published prefix, ignoring uncommitted future files."""
+def retired_records(root, checkpoint):
+    """Yield the exact published prefix. Exhaust the iterator to verify totals."""
     from observatory_live_checkpoint import fnv1a
 
     count = int(checkpoint["external_deaths"])
@@ -28,8 +28,6 @@ def verify_retired_history(root, checkpoint, result):
     done, digest = 0, fnv1a(b"")
     previous = (0, 0)
     causes = [0]*len(checkpoint["external_death_causes"])
-    target = int(result["identity"]["pixel_id"])
-    matched = None
     max_size = HEADER.size + CAPACITY * RECORD_SIZE + U32.size
     while done < count:
         path = root / "checkpoint" / f"lab-history-{done}.pglh"
@@ -58,15 +56,22 @@ def verify_retired_history(root, checkpoint, result):
                 raise ValueError("Invalid retired history record")
             previous = (tick, ident)
             causes[cause-1] += 1
-            if ident == target:
-                if matched is not None:
-                    raise ValueError("Duplicate retired Pixel")
-                matched = (tick, cause, str(event) if event else None, EVENTS[kind])
+            yield ident, tick, cause, str(event) if event else None, EVENTS[kind]
         digest = fnv1a(data[HEADER.size:-4], digest)
         done += rows
     if (str(digest) != checkpoint["external_history_fingerprint"]
             or [str(c) for c in causes] != checkpoint["external_death_causes"]):
         raise ValueError("Retired history does not match checkpoint prefix")
+
+
+def verify_retired_history(root, checkpoint, result):
+    target = int(result["identity"]["pixel_id"])
+    matched = None
+    for ident, *death in retired_records(root, checkpoint):
+        if ident == target:
+            if matched is not None:
+                raise ValueError("Duplicate retired Pixel")
+            matched = tuple(death)
     if matched and matched[0] <= result["checkpoint_tick"]:
         fields = ("death_tick", "death_cause_code", "death_event_id", "death_event_kind")
         if matched != tuple(result[key] for key in fields):

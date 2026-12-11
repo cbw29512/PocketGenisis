@@ -9,6 +9,7 @@ from audit_personality_prefix import run as personality, meta
 from audit_career_positions import audit as positions
 from audit_career_time import audit as careers
 from audit_economic_work import audit as economy
+from audit_retired_lifetime_prefix import reconcile_deaths
 from observatory_segment_prefix import committed_prefix
 from observatory_live_checkpoint import committed_checkpoint
 
@@ -46,11 +47,13 @@ def run(root, through, revision):
     _, segments = committed_prefix(root, through, verify_all=True)
     if len(segments) != int(final["segments"]):
         raise ValueError("Unified segment count mismatch")
+    archive = reconcile_deaths(root, segments, info, checkpoint)
     reports = {"demographic": demographic(root, through),
                "personality": personality(root, through),
                "positions": positions(root, through),
                "career_time": careers(root, through),
-               "economy": economy(root, through)}
+               "economy": economy(root, through),
+               "retired_lifetime": archive}
     for name in ("demographic", "positions", "career_time", "economy"):
         report = reports[name]
         if report.get("checkpoint_tick") != through or report.get("source_revision") != revision:
