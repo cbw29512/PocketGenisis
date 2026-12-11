@@ -19,7 +19,7 @@
 
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned scheduling_version=12;
+inline constexpr unsigned scheduling_version=13;
 // Continuous observed support from an existing staffed food store.
 struct SupportWindow {std::uint64_t site{},manager{},since{},withdrawn_at_start{};};
 #endif
@@ -159,6 +159,8 @@ struct Work {
 #endif
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             bool preferred=false;
+            unsigned best_pressure=0;
+            const bool free_worker=!has_primary(farms,c.id);
 #endif
             for(unsigned i=0;i<construction::field_count;++i) {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -169,8 +171,13 @@ struct Work {
                 if(task==agriculture::Task::none) continue;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                 const bool priority=food_council::priority(w,sites,reserve,farms,c,i,task);
-                if(preferred&&!priority)continue;
-                if(priority&&!preferred){best=width+height;preferred=true;}
+                // Council work remains highest priority. A free worker
+                // favors a real vacant farm serving a depleted reserve.
+                // No new job, paid tick or council credit is invented.
+                const unsigned pressure=priority?2u:
+                    (free_worker&&food_council::vacancy_pressure(w,sites,reserve,farms,i,task)?1u:0u);
+                if(pressure<best_pressure)continue;
+                if(pressure>best_pressure){best=width+height;best_pressure=pressure;preferred=priority;}
 #endif
                 const auto tile=sites.sites[slot].tile;
                 const int d=std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width));

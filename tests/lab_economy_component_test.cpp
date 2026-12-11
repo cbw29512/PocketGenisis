@@ -61,6 +61,20 @@ static void check_council_jurisdiction(){
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
           farms.council.chair==3&&farms.council.store==1&&farms.council.fields==1,
           "authority limited to actual nearby staffed field");
+    {
+        auto& stock=storage::local_state(state->reserve,0);
+        const auto saved=stock;
+        const auto manager=farms.roles[0].manager;
+        farms.roles[0].manager=0;
+        stock.target=20;stock.balance=5;stock.refilling=true;
+        check(food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant)&&
+              !food_council::vacancy_pressure(w,sites,state->reserve,farms,1,agriculture::Task::plant),
+              "low local food prioritizes an actual nearby vacant farm");
+        stock.balance=stock.target;stock.refilling=false;
+        check(!food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant),
+              "full reserve removes additional farmer recruitment pressure");
+        stock=saved;farms.roles[0].manager=manager;
+    }
     const auto retained=farms.council;
     check(!food_council::transition(farms.council,{retained.chair,retained.store,0},w.tick)&&
           farms.council.fields==retained.fields&&farms.council.chair==retained.chair&&

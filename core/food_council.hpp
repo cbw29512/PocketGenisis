@@ -221,6 +221,35 @@ inline bool active_compact(const World& w,const discovery::State& knowledge,
         // historical, but only an actual new exchange can renew consent.
         pair.last_tick>=first.since&&pair.last_tick>=second.since;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// A vacant physical farm can answer nearby reserve demand even before a
+// council has a field manager. Select the nearest reachable store using
+// the existing local jurisdiction radius and stable slot order.
+template<class Farms>
+inline bool vacancy_pressure(const World& w,const construction::State& sites,
+        const storage::State& reserve,const Farms& farms,unsigned field,
+        agriculture::Task task) noexcept {
+    if(field>=farms.roles.size()||farms.roles[field].manager||
+       (task!=agriculture::Task::plant&&task!=agriculture::Task::tend&&
+        task!=agriculture::Task::harvest))return false;
+    const auto& plot=sites.sites[construction::field_slot(field)];
+    if(plot.stage!=construction::Stage::complete||
+       !farm_distribution::accessible(w,plot.tile))return false;
+    unsigned best=construction::store_count;
+    unsigned distance=workplace_responsibility::local_radius+1;
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto& store=sites.sites[construction::store_slot(i)];
+        if(store.stage!=construction::Stage::complete||
+           !farm_distribution::accessible(w,store.tile))continue;
+        const auto d=unsigned(std::abs(int(plot.tile%width)-int(store.tile%width))+
+                              std::abs(int(plot.tile/width)-int(store.tile/width)));
+        if(d<distance){distance=d;best=i;}
+    }
+    if(best==construction::store_count)return false;
+    const auto& stock=storage::local_state(reserve,best);
+    return stock.target&&stock.balance<stock.target&&stock.refilling;
+}
+#endif
 // Existing work admission still owns availability, actual paid inputs,
 // one action, movement, and final task choice. Council only prioritizes
 // its own field manager's nearby food output while the reserve needs it.
