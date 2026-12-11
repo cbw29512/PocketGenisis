@@ -175,6 +175,32 @@ class SegmentedPixelTest(unittest.TestCase):
         gear = [r for r in result["records"] if r["source_table"] == "equipment-production"]
         self.assertEqual([r["row"]["asset_id"] for r in gear], ["1"])
 
+    def test_retirement_and_support_milestones_exclude_window_changes(self):
+        self.write(self.first / "seed-1.career-support.csv",
+                   ("tick", "pixel_id", "storekeeper_id", "event"),
+                   [(20, 3, 3, "window-open"), (30, 3, 4, "retired"),
+                    (40, 4, 3, "retired-independent"), (50, 3, 3, "window-close")])
+        self.write(self.second / "seed-1.career-support.csv",
+                   ("tick", "pixel_id", "storekeeper_id", "event"),
+                   [(120, 3, 0, "reentry")])
+        result = query(self.root, 200, 3, "timeline")
+        support = [r for r in result["records"] if r["source_table"] == "career-support"]
+        self.assertEqual([r["row"]["event"] for r in support],
+                         ["retired", "retired-independent", "reentry"])
+        self.assertEqual([r["matched_as"] for r in support],
+                         [["pixel_id"], ["storekeeper_id"], ["pixel_id"]])
+
+    def test_treatment_provider_history_does_not_repeat_later_assessments(self):
+        self.write(self.first / "seed-1.recovery.csv",
+                   ("tick", "pixel_id", "provider_id", "kind"),
+                   [(20, 4, 3, 4), (30, 4, 3, 2), (40, 4, 3, 3),
+                    (50, 3, 4, 2), (60, 3, 3, 2)])
+        result = query(self.root, 200, 3, "timeline")
+        recovery = [r for r in result["records"] if r["source_table"] == "recovery"]
+        self.assertEqual([r["row"]["tick"] for r in recovery], ["20", "50", "60"])
+        self.assertEqual([r["matched_as"] for r in recovery],
+                         [["provider_id"], ["pixel_id"], ["pixel_id"]])
+
     def test_military_service_receipts_are_in_timeline(self):
         header = ("tick", "pixel_id", "event", "grade_after")
         self.hazard_profile("military_service_history_version", "1")

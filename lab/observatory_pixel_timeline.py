@@ -15,6 +15,7 @@ SOURCES = {
     "events": ("pixel_id",),
     "research-rolls": ("teacher_id",),
     "career-positions": ("pixel_id",),
+    "career-support": ("pixel_id", "storekeeper_id"),
     "buildings": ("builder_id", "repairer_id"),
     "material-handoffs": ("actor_id", "recipient_id"),
     "clothing-work": ("actor_id", "recipient_id"),
@@ -45,6 +46,15 @@ def significant(source, row, target):
         # without an explicit event kind cannot establish a teaching event.
         kind = row.get("event_kind")
         return kind is not None and uint(kind, "research event kind", 7) == 5
+    if source == "career-support":
+        # Record the individual's retirement or return to work and the
+        # actual supporting storekeeper, not periodic reserve-window changes.
+        return row["event"] in ("retired", "retired-independent", "reentry")
+    if source == "recovery":
+        # The episode retains provider identity after treatment. Only
+        # treatment itself is a new event for the provider.
+        kind = uint(row["kind"], "recovery event kind", 4)
+        return row["pixel_id"] == target or kind == 4
     if source == "equipment-production":
         # This writer emits only committed manufactured assets.
         return uint(row["asset_id"], "manufactured asset", (1 << 64) - 1) > 0
@@ -84,6 +94,8 @@ def stream(path, source, start, end, target, lower, upper):
         "conception-rolls": ("success",),
         "disease": ("event",),
         "buildings": ("event_kind",),
+        "career-support": ("event",),
+        "recovery": ("kind",),
         "material-handoffs": ("destination", "goal"),
         "clothing-work": ("personal_made", "recipient_received"),
         "equipment-production": ("asset_id",),
@@ -100,6 +112,8 @@ def stream(path, source, start, end, target, lower, upper):
         if not lower <= tick <= upper:
             continue
         matched = [link for link in links if row[link] and pixel_id(row[link]) == target]
+        if source == "recovery" and row["kind"] != "4":
+            matched = [link for link in matched if link != "provider_id"]
         if not matched or not significant(source, row, target):
             continue
         if source == "pixels" and row["pixel_id"] == target:
