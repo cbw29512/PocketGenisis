@@ -20,7 +20,7 @@
 
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned scheduling_version=18;
+inline constexpr unsigned scheduling_version=19;
 // Continuous observed support from an existing staffed food store.
 struct SupportWindow {std::uint64_t site{},manager{},since{},withdrawn_at_start{};};
 #endif
@@ -196,6 +196,9 @@ struct Work {
                 if(field_workers[i])continue;
 #endif
                 const auto slot=construction::field_slot(i);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                if(!farm_distribution::accessible(w,sites.sites[slot].tile))continue;
+#endif
                 const auto task=agriculture::task(w,sites,farms.crops[i],w.tick+1,slot);
                 if(task==agriculture::Task::none) continue;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -203,8 +206,15 @@ struct Work {
                 // Council work remains highest priority. A free worker
                 // favors a real vacant farm serving a depleted reserve.
                 // No new job, paid tick or council credit is invented.
+                const auto vacancy=free_worker?
+                    food_council::vacancy_demand(w,sites,reserve,farms,i):food_council::VacancyDemand{};
+                // The fallback must not recruit into an otherwise vacant plot
+                // when its local reserve already has enough edible food.
+                if(vacancy.stocked&&agriculture::role_for_task(task)==career::registry::Role::farmer)
+                    continue;
                 const unsigned pressure=priority?career::scale+1:
-                    (free_worker?food_council::vacancy_pressure(w,sites,reserve,farms,i,task):0u);
+                    (task==agriculture::Task::plant||task==agriculture::Task::tend||
+                     task==agriculture::Task::harvest?vacancy.pressure:0u);
                 if(pressure<best_pressure)continue;
                 if(pressure>best_pressure){best=width+height;best_pressure=pressure;preferred=priority;ties.clear();best_incumbent=false;}
 #endif
