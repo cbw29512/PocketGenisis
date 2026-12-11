@@ -45,6 +45,19 @@ inline void verify(){
     }
     ++w->tick;c.action=Action::idle;
     {
+        const auto wear=material->tools.remaining[tile];
+        project_labor::Scope claim;
+        check(!military::training_equipment::credit_training(*w,c,*material,nullptr)&&
+              !c.military_service.training&&!material->military_practice_uses&&
+              !material->tools.used&&material->tools.remaining[tile]==wear,
+              "unadmitted service may not spend training or tool wear");
+    }
+    // Isolated lifecycle fixture; integrated recruitment is tested separately.
+    c.combat_inclination=50;
+    c.military_service.admission={1,4,c.military_service.enlisted,50,50,50,1};
+    check(military::service::runtime_admitted(c.military_service)&&
+          valid_military_service(c,w->tick),"valid admission for lifecycle fixture");
+    {
         project_labor::Scope claim;
         check(military::training_equipment::credit_training(*w,c,*material,nullptr)&&
               c.military_service.training==1&&
