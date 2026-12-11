@@ -97,6 +97,23 @@ class SegmentedPixelTest(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 fatal_event(row, kind, cause)
 
+    def test_guardianship_receipts_link_all_roles_across_checkpoint(self):
+        self.hazard_profile("guardianship_evidence_version", "1")
+        header = ("tick", "child_id", "previous_guardian_id", "guardian_id", "care")
+        self.write(self.first / "seed-1.guardianship.csv", header, [(20, 3, 0, 1, "food")])
+        with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+            query(self.root, 200, 3, "timeline")
+        self.write(self.second / "seed-1.guardianship.csv", header, [(120, 3, 1, 2, "water")])
+        result = query(self.root, 200, 3, "timeline")
+        changes = [r for r in result["records"] if r["source_table"] == "guardianship"]
+        self.assertEqual([(r["row"]["tick"], r["row"]["care"], r["matched_as"]) for r in changes],
+                         [("20", "food", ["child_id"]), ("120", "water", ["child_id"])])
+        self.assertEqual(changes[1]["row"]["previous_guardian_id"], "1")
+        self.assertEqual(result["death_tick"], 170)
+        self.write(self.second / "seed-1.guardianship.csv", header, [(120, 3, 1, 1, "water")])
+        with self.assertRaisesRegex(ValueError, "Invalid guardianship evidence"):
+            query(self.root, 200, 3, "timeline")
+
     def test_conception_timeline_contains_only_successful_actual_decisions(self):
         self.write(self.first / "seed-1.conception-rolls.csv",
                    ("tick", "initiator_id", "partner_id", "success"),
@@ -141,6 +158,22 @@ class SegmentedPixelTest(unittest.TestCase):
             records.extend((tick, event, *entry) for entry in entries)
         self.write(segment / "seed-1.polity-membership.csv",
                    ("tick", "event", "pixel_id", *MEMBERSHIP), records)
+
+    def test_residence_timeline_preserves_moves_but_not_death_cleanup(self):
+        self.hazard_profile("residence_evidence_version", "1")
+        header = ("tick", "pixel_id", "site_slot", "since_tick", "event")
+        self.write(self.first / "seed-1.residence.csv", header, [(20, 3, 0, 20, "admitted")])
+        self.write(self.second / "seed-1.residence.csv", header, [
+            (110, 3, 0, 20, "unusable"), (110, 3, 12, 110, "admitted"),
+            (170, 3, 12, 110, "death")])
+        result = query(self.root, 200, 3, "timeline")
+        homes = [r for r in result["records"] if r["source_table"] == "residence"]
+        self.assertEqual([(r["row"]["tick"], r["row"]["site_slot"], r["row"]["event"]) for r in homes],
+                         [("20", "0", "admitted"), ("110", "0", "unusable"), ("110", "12", "admitted")])
+        self.assertEqual(result["death_tick"], 170)
+        self.write(self.second / "seed-1.residence.csv", header, [(110, 3, 12, 20, "admitted")])
+        with self.assertRaisesRegex(ValueError, "Invalid residence evidence"):
+            query(self.root, 200, 3, "timeline")
 
     def test_timeline_keeps_affiliation_changes_across_restart_but_not_death(self):
         first = (3, 10, 11, 3)
@@ -513,6 +546,17 @@ class SegmentedPixelTest(unittest.TestCase):
         (self.first / "seed-1.manure-drops.csv").write_text("tick,actor_id\n12,3\n")
         with self.assertRaisesRegex(ValueError, "unlisted"):
             query(self.root, 200, 3, "manure-drops")
+
+    def test_expanded_manifest_remains_bounded(self):
+        from observatory_segment_prefix import MAX_SEGMENT_FILES, verify_selected_files
+        for index in range(64):
+            self.write(self.first / f"receipt-{index}.csv", ("tick",), [])
+        # Structural cap applies to the whole manifest even in a one-table query.
+        self.assertEqual(query(self.root, 200, 3)["death_tick"], 170)
+        data = meta(self.first / "segment.meta")
+        data["file_count"] = str(MAX_SEGMENT_FILES + 1)
+        with self.assertRaisesRegex(ValueError, "file manifest"):
+            verify_selected_files(self.first, data, ())
 
     def test_missing_manifest_is_rejected(self):
         manifest = self.first / "segment.meta"

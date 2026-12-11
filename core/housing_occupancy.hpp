@@ -45,6 +45,22 @@ inline bool valid(const World& w,const construction::State& sites,const infrastr
     }
     return s.departed<=s.admitted&&s.admitted-s.departed==n;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+namespace residence_evidence {
+inline constexpr unsigned version=1;
+enum class Event : std::uint8_t { admitted,absence,unusable,death };
+struct Receipt {
+    std::uint64_t tick{},pixel{},since{};
+    unsigned site{};
+    Event event{};
+};
+inline void* context{};
+inline void (*sink)(void*,const Receipt&) noexcept{};
+inline void record(const World& w,const Resident& b,unsigned site,Event event) noexcept {
+    if(sink)sink(context,{w.tick,b.id,b.since,site,event});
+}
+}
+#endif
 inline bool admit(const World& w,const construction::State& sites,const infrastructure::Shelters& conditions,
         State& s,unsigned k,const Citizen& c) noexcept {
     if(!w.tick||!c.health||live_citizen(w,c.id)!=&c||!usable(sites,conditions,k)||
@@ -53,7 +69,13 @@ inline bool admit(const World& w,const construction::State& sites,const infrastr
     // Dependent children do not independently claim a bed away from family.
     if(life_stage(c,w.tick)<LifeStage::adult&&
        home(s,c.parent1)!=int(k)&&home(s,c.parent2)!=int(k)&&home(s,c.guardian_id)!=int(k))return false;
-    for(auto& b:s.beds[k])if(!b.id){b={c.id,w.tick,w.tick};++s.admitted;return true;}
+    for(auto& b:s.beds[k])if(!b.id){
+        b={c.id,w.tick,w.tick};++s.admitted;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        residence_evidence::record(w,b,k,residence_evidence::Event::admitted);
+#endif
+        return true;
+    }
     return false;
 }
 inline void reconcile(const World& w,const construction::State& sites,const infrastructure::Shelters& conditions,State& s) noexcept {
@@ -68,7 +90,14 @@ inline void reconcile(const World& w,const construction::State& sites,const infr
                 if(d<=8)b.last_near=w.tick;
                 release=d>8&&w.tick>=b.last_near&&w.tick-b.last_near>=absence_grace;
             }
-            if(release){b={};++s.departed;}
+            if(release){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                using residence_evidence::Event;
+                residence_evidence::record(w,b,k,!c?Event::death:
+                    !usable(sites,conditions,k)?Event::unusable:Event::absence);
+#endif
+                b={};++s.departed;
+            }
         }
     }
     bool vacancy=false;
