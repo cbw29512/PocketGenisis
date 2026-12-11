@@ -1,5 +1,6 @@
 #pragma once
 #include "military_war_cost.hpp"
+#include "military_guard.hpp"
 #include "late_hazard_mortality.hpp"
 #include "injury_runtime.hpp"
 
@@ -108,6 +109,20 @@ inline Status execute(World& w,const discovery::State& knowledge,
            row.desertion_roll>row.desertion_faces||
            !admission::end_service(w,w.descendants[slot-2],stock,materials,
                 service::Status::deserted,[]() noexcept{return true;},row.condition_after))return fail();
+    }
+    // Strategic duty earns the same grade review as ordinary guard duty.
+    // Resolve all casualties and exits first: no posthumous promotion or
+    // promotion of a deserter, and no new command appointment here.
+    for(std::size_t i=0;i<batch.size;++i){
+        const auto& row=batch.rows[i];
+        if(!row.hit.health_after||row.deserted)continue;
+        const auto slot=live_slot(w,row.member.pixel);
+        if(slot<2||slot>=live_capacity||slot-2>=w.descendant_count)return fail();
+        auto& c=w.descendants[slot-2];
+        if(c.military_service.status!=service::Status::active||
+           c.military_service.last_action!=w.tick||
+           c.military_service.duty!=row.duty_after)return fail();
+        (void)guard::review(c,w.tick);
     }
     // Rebuild hostility from new actual violent encounters, not a retry
     // of the consumed trigger. State is already in the checkpoint codec.
