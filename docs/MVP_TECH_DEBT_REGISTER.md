@@ -130,3 +130,7 @@ Reconcile PR #213's missing owner-level idle-action guard against the current `m
 ### D05 — canonical admission custody preflight
 
 Canonical enlistment now reuses the full bidirectional military service/equipment custody validator before publishing a new term or issuing its asset. Generic inventory validity only proves a holder is alive; it cannot authorize an unrelated civilian's existing military checkout. The real full-council manufactured-stock regression establishes valid candidate consent and supply, introduces a distinct living civilian holding another existing asset, and requires refusal without service, custody, ration or labor changes. Restoring the original asset leaves the existing positive admission path available. D05 remains OPEN; exact-head eleven-workflow qualification pending. No balance, schema, D11 or deployment changes.
+
+### D09 farm recruitment: reserve coverage
+
+Use the real local reserve and existing refill policy when offering paid farm work. Fresh recruitment into a vacant plot pauses when edible portions meet its local target; an incumbent keeps working and pre-store farming remains available. The fallback and paid-action commit recheck this same rule. Controlled tests cover shortage, surplus, expiry, blocked land and incumbent work. This is one implementation slice, not closure of D09 or qualification of the wider career loop.
