@@ -759,6 +759,39 @@ static void check_council_jurisdiction(){
         jgear.assets[1].tile=unsigned(recruit.y)*width+recruit.x;
         check(enlistment::valid_custody(jw,jgear),
               "restored unissued physical stock is valid");
+        // A different held item must not poison the world after an
+        // otherwise fully qualified new admission. Generic stock validity
+        // knows only living holders; the service owner knows their terms.
+        {
+            const auto saved=jgear.assets[0];
+            const auto received=jgear.received,manufactured=jgear.manufactured;
+            check(jgear.count==2&&!saved.holder&&applicant.id!=recruit.id&&
+                  live_citizen(jw,applicant.id)->military_service.status==
+                      military::service::Status::never,
+                  "distinct real civilian holder for admission custody regression");
+            jgear.assets[0].holder=applicant.id;
+            jgear.assets[0].tile=military::equipment::carried_tile;
+            const auto staged=military::labor::prepare_voluntary_enlistment(
+                jw,joined->knowledge,joined->sites,joined->farms,joined->residences,
+                joined->upkeep.roles,*leader,recruit,7,nullptr,policy);
+            check(staged.candidate.pixel==recruit.id&&staged.consent.accepted&&
+                  military::equipment::valid(jw,jgear)&&
+                  !enlistment::valid_custody(jw,jgear)&&
+                  !project_labor::blocked(jw,recruit.id),
+                  "otherwise eligible admission with unrelated invalid custody");
+            const auto food=recruit.carried.food,water=recruit.carried.water;
+            check(!invoke(2,policy)&&!decision.pixel&&
+                  recruit.military_service.status==military::service::Status::never&&
+                  !recruit.military_service.terms&&!jgear.assets[1].holder&&
+                  jgear.assets[0].holder==applicant.id&&
+                  jgear.received==received&&jgear.manufactured==manufactured&&
+                  recruit.carried.food==food&&recruit.carried.water==water&&
+                  !project_labor::blocked(jw,recruit.id),
+                  "new enlistment must refuse unrelated invalid service custody atomically");
+            jgear.assets[0]=saved;
+            check(enlistment::valid_custody(jw,jgear),
+                  "restored source-backed stock remains available for real admission");
+        }
         const auto expected=military::recruitment::decide(jw,recruit,term,policy);
         ++jw.tick;
         check(military::recruitment::decide(jw,recruit,term,policy).face==expected.face,

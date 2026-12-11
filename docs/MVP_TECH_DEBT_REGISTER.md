@@ -125,3 +125,8 @@ Batch reconciliation after PRs #187 and #189 merged into lab/full-engine: carry 
 ### D05 — paid delivery action exclusivity
 
 Reconcile PR #213's missing owner-level idle-action guard against the current `military::supply` runtime. `labor::deliver_equipment` now refuses a carrier whose actual action is already occupied, even when no project-labor claim exists (for example, a survival gather). The real manufactured-stock fixture checks direct-owner and scheduler refusal without movement, stock change, paid exposure or project claim, then confirms the unchanged idle carrier can deliver normally. PR #212's admission and #213's delivery scheduling have newer live successors; their old scheduler headers are not applied wholesale. Both original PRs remain open pending separate reconciliation. D05 remains OPEN; exact-head eleven-workflow qualification pending. No D11 or deployment.
+
+
+### D05 — canonical admission custody preflight
+
+Canonical enlistment now reuses the full bidirectional military service/equipment custody validator before publishing a new term or issuing its asset. Generic inventory validity only proves a holder is alive; it cannot authorize an unrelated civilian's existing military checkout. The real full-council manufactured-stock regression establishes valid candidate consent and supply, introduces a distinct living civilian holding another existing asset, and requires refusal without service, custody, ration or labor changes. Restoring the original asset leaves the existing positive admission path available. D05 remains OPEN; exact-head eleven-workflow qualification pending. No balance, schema, D11 or deployment changes.
