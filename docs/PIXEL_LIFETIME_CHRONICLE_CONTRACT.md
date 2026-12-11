@@ -26,3 +26,13 @@ Failed care, routine support and a guardian’s later death do not fabricate
 another relationship transition. The runner commits this table with the
 segment, and the timeline and authenticated experimental capture use the same
 verified prefix. This is relationship coverage, not complete lifetime coverage.
+
+
+### Unified residence changes
+
+The physical bed ledger emits the actual claim or release of a hut slot
+with the original claim tick. Release distinguishes prolonged absence,
+an unusable home, and death. Routine near-home updates are not milestones;
+the timeline omits death cleanup because it already has the actual death.
+Same-tick release and claim remain separate receipts in committed order.
+This shows home claims, not property ownership or imagined journeys.

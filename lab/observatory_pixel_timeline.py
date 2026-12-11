@@ -17,6 +17,7 @@ SOURCES = {
     "conception-rolls": ("initiator_id", "partner_id"),
     "events": ("pixel_id",),
     "research-rolls": ("teacher_id",),
+    "residence": ("pixel_id",),
     "polity-membership": ("pixel_id",),
     "farm-work": ("actor_id", "barter_partner_id", "trade_source_chair", "trade_destination_chair"),
     "career-positions": ("pixel_id",),
@@ -56,6 +57,15 @@ def significant(source, row, target):
         # without an explicit event kind cannot establish a teaching event.
         kind = row.get("event_kind")
         return kind is not None and uint(kind, "research event kind", 7) == 5
+    if source == "residence":
+        tick = uint(row["tick"], "residence tick")
+        since = uint(row["since_tick"], "residence start")
+        uint(row["site_slot"], "residence site slot")
+        event = row["event"]
+        if (not 1 <= since <= tick or event not in ("admitted", "absence", "unusable", "death")
+                or (event == "admitted" and since != tick)):
+            raise ValueError("Invalid residence evidence")
+        return event != "death"  # The death receipt is already authoritative.
     if source == "career-support":
         # Record the individual's retirement or return to work and the
         # actual supporting storekeeper, not periodic reserve-window changes.
@@ -125,6 +135,7 @@ def stream(path, source, start, end, target, lower, upper):
         "disease": ("event",),
         "buildings": ("event_kind",),
         "career-support": ("event",),
+        "residence": ("event", "since_tick", "site_slot"),
         "recovery": ("kind",),
         "material-handoffs": ("destination", "goal"),
         "clothing-work": ("personal_made", "recipient_received"),

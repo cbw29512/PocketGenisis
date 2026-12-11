@@ -225,6 +225,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"military_service_history_version="<<military::service_history::version<<"\n"
        <<"strategic_war_evidence_version="<<military::war::runtime::version<<"\n"
        <<"observer_map_evidence_version=1\n"
+       <<"residence_evidence_version="<<housing::residence_evidence::version<<"\n"
        <<"guardianship_evidence_version="<<guardianship_evidence::version<<"\n"
        <<"polity_membership_version="<<polity::version<<"\n"
        <<"food_barter_version="<<food_barter::version<<"\n"
@@ -257,6 +258,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("construction tool evidence policy mismatch");
     if(field(m,"community_ration_evidence_version")!=1)
         throw std::runtime_error("community ration evidence policy mismatch");
+    if(field(m,"residence_evidence_version")!=housing::residence_evidence::version)
+        throw std::runtime_error("residence evidence version mismatch");
     if(field(m,"guardianship_evidence_version")!=guardianship_evidence::version)
         throw std::runtime_error("guardianship evidence version mismatch");
     if(field(m,"food_stock_evidence_version")!=lab::food_stock_evidence_version||

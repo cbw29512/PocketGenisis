@@ -10,6 +10,8 @@
 #include <vector>
 
 namespace genesis::lab::full_engine::run_storage {
+// Keep in sync with observatory_segment_prefix.MAX_SEGMENT_FILES.
+inline constexpr unsigned max_segment_files=96;
 inline bool safe_manifest_name(const std::string& name) noexcept {
     if(name.empty()||name=="."||name=="..")return false;
     for(const unsigned char c:name)
@@ -56,7 +58,7 @@ inline std::vector<SegmentFile> segment_files(const fs::path& directory) {
     }
     std::sort(files.begin(),files.end(),
         [](const SegmentFile& a,const SegmentFile& b){return a.name<b.name;});
-    if(files.empty()||files.size()>64)
+    if(files.empty()||files.size()>max_segment_files)
         throw std::runtime_error("invalid evidence segment file count");
     return files;
 }
@@ -71,7 +73,7 @@ inline void append_segment_file_manifest(std::ostringstream& out,const fs::path&
 }
 inline void verify_segment_file_manifest(const fs::path& directory,const Meta& meta) {
     const auto count=field(meta,"file_count");
-    if(!count||count>64)throw std::runtime_error("invalid evidence manifest count");
+    if(!count||count>max_segment_files)throw std::runtime_error("invalid evidence manifest count");
     std::vector<std::string> expected;
     expected.reserve(static_cast<std::size_t>(count));
     for(std::uint64_t i=0;i<count;++i){

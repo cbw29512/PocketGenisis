@@ -17,6 +17,7 @@
 #include "lab_material_handoff_evidence.hpp"
 #include "lab_career_support_evidence.hpp"
 #include "lab_guardianship_evidence.hpp"
+#include "lab_residence_evidence.hpp"
 #endif
 #endif
 #include "../storage/lab_full_history_index.hpp"
@@ -57,6 +58,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     MaterialHandoffEvidence material_handoffs(prefix);
     CareerSupportEvidence career_supports(prefix);
     GuardianshipEvidence guardianship(prefix);
+    ResidenceEvidence residence(prefix);
 #endif
 #endif
     std::ostringstream catalog,gaps;write_event_catalog(catalog);write_accounting_gaps(gaps);
@@ -127,6 +129,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
         material_handoffs.drain(sim.state().world.tick);
         career_supports.drain(sim.state().world.tick);
         guardianship.drain();
+        residence.drain();
 #endif
         timing.evidence();const auto& state=sim.state();
         for(unsigned i=0;i<construction::store_count;++i)
@@ -157,7 +160,7 @@ inline SegmentResult run_segment(integrated::Simulation& sim,
     }
     json<<"]\n";json.flush();csv.flush();research.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    material_work.flush();manure_work.flush();pollution_evidence.flush();cordage_work.flush();clothing_work.flush();material_handoffs.flush();career_supports.flush();guardianship.flush();
+    material_work.flush();manure_work.flush();pollution_evidence.flush();cordage_work.flush();clothing_work.flush();material_handoffs.flush();career_supports.flush();guardianship.flush();residence.flush();
 #endif
     timing.report(std::cerr,requested_seed,sim.state().world.tick);
     phases.report(std::cerr,requested_seed,sim.state().world.tick);

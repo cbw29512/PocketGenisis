@@ -9,6 +9,9 @@ import zlib
 from audit_personality_prefix import meta
 from observatory_evidence import HAZARD_TABLES, active_hazard_causes
 
+# Keep in sync with tools/lab_full_run_manifest.hpp.
+MAX_SEGMENT_FILES = 96
+
 PROVENANCE = ("requested_seed", "accepted_seed", "cadence", "source_revision",
               "profile_identity", "rules_id", "mechanic_bits")
 
@@ -35,6 +38,7 @@ UNIFIED_FULL_REQUIRED = UNIFIED_REQUIRED | frozenset((
 ))
 # These producers are separately opt-in outside the unified host profile.
 PROFILE_REQUIRED = {
+    "residence": "residence_evidence_version",
     "guardianship": "guardianship_evidence_version",
     "polity-membership": "polity_membership_version",
     "food-council": "food_council_version",
@@ -55,7 +59,7 @@ def verify_selected_files(folder, data, names, required=()):
     """Check selected files, or the complete declared directory if names is None."""
     try:
         count = int(data["file_count"])
-        if not 1 <= count <= 64:
+        if not 1 <= count <= MAX_SEGMENT_FILES:
             raise ValueError("Invalid segment file manifest count")
         declared = {}
         for i in range(count):
