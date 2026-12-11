@@ -1,5 +1,6 @@
 #include "../core/career_selection.hpp"
 #include "../core/labor_demand.hpp"
+#include "../core/career_equal_choice.hpp"
 #include <iostream>
 #include <stdexcept>
 namespace c=genesis::career;
@@ -35,6 +36,19 @@ int main(){
               c::shortage_bps(100,75)==2500&&c::shortage_bps(100,100)==0&&
               c::shortage_bps(100,120)==0&&c::shortage_bps(0,0)==0,
               "universal shortage measure is bounded and monotonic");
+        c::EqualChoices<3> ties{};
+        check(ties.select(1,3,10,7,99)==99,"empty tie has no choice");
+        ties.add(8);
+        check(ties.select(1,3,10,7,99)==8,"single option remains deterministic");
+        ties.add(9);ties.add(10);
+        std::array<unsigned,3> tie_counts{};
+        for(unsigned seed=1;seed<=300;++seed){
+            const auto choice=ties.select(seed,3,10,7,99);
+            check(choice>=8&&choice<=10&&choice==ties.select(seed,3,10,7,99),
+                  "equal demand chooses a valid replayable option");
+            ++tie_counts[choice-8];
+        }
+        for(auto count:tie_counts)check(count>0,"no fixed slot wins every tie");
         auto unmet=roles;unmet[0].demand={10,0};
         check(s::assess(unmet,inventor,true,true).distribution.count[0]>a.distribution.count[0],
               "shortage alone increases career choice pressure");

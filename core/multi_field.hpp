@@ -7,6 +7,7 @@
 #include "farm_responsibility.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "food_council.hpp"
+#include "career_equal_choice.hpp"
 #include "polity_hostility_state.hpp"
 #endif
 #endif
@@ -19,7 +20,7 @@
 
 namespace genesis::multi_field {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned scheduling_version=14;
+inline constexpr unsigned scheduling_version=15;
 // Continuous observed support from an existing staffed food store.
 struct SupportWindow {std::uint64_t site{},manager{},since{},withdrawn_at_start{};};
 #endif
@@ -160,6 +161,8 @@ struct Work {
  #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
             bool preferred=false;
             unsigned best_pressure=0;
+            bool best_incumbent=false;
+            career::EqualChoices<construction::field_count> ties{};
             const bool free_worker=!has_primary(farms,c.id);
 #endif
             for(unsigned i=0;i<construction::field_count;++i) {
@@ -177,16 +180,29 @@ struct Work {
                 const unsigned pressure=priority?career::scale+1:
                     (free_worker?food_council::vacancy_pressure(w,sites,reserve,farms,i,task):0u);
                 if(pressure<best_pressure)continue;
-                if(pressure>best_pressure){best=width+height;best_pressure=pressure;preferred=priority;}
+                if(pressure>best_pressure){best=width+height;best_pressure=pressure;preferred=priority;ties.clear();best_incumbent=false;}
 #endif
                 const auto tile=sites.sites[slot].tile;
                 const int d=std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width));
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                const bool incumbent=farms.roles[i].manager==c.id;
+                if(d<best||(d==best&&incumbent&&!best_incumbent)){
+                    best=d;best_incumbent=incumbent;ties.clear();
+                }
+                if(d==best&&incumbent==best_incumbent)ties.add(i);
+#else
                 if(d<best
 #ifdef PG_LAB_FARM_POSITION_EXPERIMENT
                    ||(d==best&&farms.roles[i].manager==c.id)
 #endif
                    ) {best=d;ready=int(i);}
+#endif
             }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            const auto selected_field=ties.select(w.seed,c.id,w.tick+1,
+                UINT64_C(0x4641524d54494531),construction::field_count);
+            if(selected_field<construction::field_count)ready=int(selected_field);
+#endif
             if(ready>=0) {
                 if(!best) {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT

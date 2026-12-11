@@ -123,7 +123,8 @@ struct Work : multi_field::Work {
         if(construction::ReserveWork{research,sites,cadence,sanctuary}(w,c))return true;
         if(c.id>=3&&discovery::actor_knows(research,c,discovery::food_storage)){
             for(unsigned pass=0;pass<2;++pass){
-                unsigned best=construction::store_count,best_pressure=0;
+                unsigned best_pressure=0;
+                career::EqualChoices<construction::store_count> ties{};
                 for(unsigned i=0;i<construction::store_count;++i){
                     const auto& stock=storage::local_state(reserve,i);
                     const auto& site=sites.sites[construction::store_slot(i)];
@@ -135,13 +136,14 @@ struct Work : multi_field::Work {
                     if(occupied>=limit||claims.count>=claims.actors.size()||
                        (claims.count>=limit-occupied&&!incumbent))continue;
                     // Existing queued work already covers part of demand.
-                    // Preserve incumbent priority and stable slot ties.
+                    // Preserve incumbent priority; equal pressure uses a seeded D100.
                     const auto pressure=career::shortage_bps(limit,
                         occupied+static_cast<unsigned>(claims.count));
-                    if(best==construction::store_count||pressure>best_pressure){
-                        best=i;best_pressure=pressure;
-                    }
+                    if(pressure>best_pressure){best_pressure=pressure;ties.clear();}
+                    if(pressure==best_pressure)ties.add(i);
                 }
+                const auto best=ties.select(w.seed,c.id,w.tick+1,
+                    UINT64_C(0x53544f5245544945),construction::store_count);
                 if(best<construction::store_count){
                     auto& claims=store_workers[best];
                     claims.actors[claims.count++]=c.id;return true;

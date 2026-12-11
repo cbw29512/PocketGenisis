@@ -20,6 +20,12 @@ These counts describe top-level blockers, not a percentage or a count of source 
 - One work item owns each blocker. Keep its ID stable, name a concrete owner, update the current state and evidence when fixing it. A new issue discovered during an item becomes a linked blocker, not a silent expansion of the MVP.
 - Prefer completion of the dependency chain in order below. Separate statistical configuration changes from deterministic conservation and wiring. Do not manually launch simulations until owner authorization.
 
+## Universal economic feedback — MVP requirement (owner direction 2026-12-10)
+
+All occupations and operating technologies participate in the same demand-driven economy. Each authoritative producer supplies comparable local demand and existing supply/capacity, actual prerequisites, operating benefit, cost/penalty, labor enabled and any labor genuinely displaced. The shared normalized shortage signal increases attraction to real available work as unmet demand rises; satisfied demand removes extra recruitment pressure. Personality, aptitude, retained knowledge, access and experience still matter. Equal otherwise eligible demand and preference must be resolved by seeded random choice, not permanent catalog order. Preserve existing employment, paid action exclusivity and real replacement proof; no forced career loss from surplus or discovery alone. No new probability coefficients are authorized.
+
+D09 owns completion: reuse the shared career selection, employment and shortage owners for all MVP occupations; connect actual housing, food/meat, medicine, materials, transport, research and other existing operational demand sources. Add cross-occupation weighted choice in the live scheduler (including unbiased equal-weight allocation), preserve real costs, and independently verify demand reduction, increased recruitment, surplus release, no double staffing and exact restart identity. Planned occupations without actual producers remain explicitly deferred, not fabricated. D11 owns calibration after wiring.
+
 ## Ordered critical path
 
 | ID | Depends on | State | Owner / remaining obligation | Exit evidence |
