@@ -17,6 +17,8 @@ SOURCES = {
     "career-positions": ("pixel_id",),
     "buildings": ("builder_id", "repairer_id"),
     "material-handoffs": ("actor_id", "recipient_id"),
+    "clothing-work": ("actor_id", "recipient_id"),
+    "equipment-production": ("actor_id",),
     "military-service-events": ("pixel_id",),
     "war-participants": ("pixel_id",),
     "disease": ("pixel_id",),
@@ -43,6 +45,15 @@ def significant(source, row, target):
         # without an explicit event kind cannot establish a teaching event.
         kind = row.get("event_kind")
         return kind is not None and uint(kind, "research event kind", 7) == 5
+    if source == "equipment-production":
+        # This writer emits only committed manufactured assets.
+        return uint(row["asset_id"], "manufactured asset", (1 << 64) - 1) > 0
+    if source == "clothing-work":
+        # First completed garment for each role, not every routine work action.
+        return ((row["actor_id"] == target and
+                 uint(row["personal_made"], "garments made", (1 << 64) - 1) == 1) or
+                (row["recipient_id"] == target and
+                 uint(row["recipient_received"], "garments received", (1 << 64) - 1) == 1))
     if source == "material-handoffs":
         # Only completed deliveries, not intermediate transport hops.
         return uint(row["destination"], "delivery destination") == uint(row["goal"], "delivery goal")
@@ -74,6 +85,8 @@ def stream(path, source, start, end, target, lower, upper):
         "disease": ("event",),
         "buildings": ("event_kind",),
         "material-handoffs": ("destination", "goal"),
+        "clothing-work": ("personal_made", "recipient_received"),
+        "equipment-production": ("asset_id",),
         "wildlife-encounters": ("damage",),
         "work-accidents": ("damage",),
         "conflicts": ("damage",),

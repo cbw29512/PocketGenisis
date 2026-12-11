@@ -160,6 +160,21 @@ class SegmentedPixelTest(unittest.TestCase):
         self.assertEqual([r["matched_as"] for r in deliveries],
                          [["actor_id"], ["recipient_id"], ["recipient_id"]])
 
+    def test_manufacturing_milestones_in_lifetime_timeline(self):
+        self.write(self.first / "seed-1.clothing-work.csv",
+                   ("tick", "actor_id", "recipient_id", "personal_made", "recipient_received"),
+                   [(20, 3, 4, 1, 2), (30, 3, 5, 2, 1),
+                    (40, 4, 3, 5, 1), (50, 5, 3, 1, 2)])
+        self.write(self.second / "seed-1.equipment-production.csv",
+                   ("tick", "actor_id", "asset_id"), [(120, 3, 1), (140, 4, 2)])
+        result = query(self.root, 200, 3, "timeline")
+        clothing = [r for r in result["records"] if r["source_table"] == "clothing-work"]
+        self.assertEqual([r["row"]["tick"] for r in clothing], ["20", "40"])
+        self.assertEqual([r["matched_as"] for r in clothing],
+                         [["actor_id"], ["recipient_id"]])
+        gear = [r for r in result["records"] if r["source_table"] == "equipment-production"]
+        self.assertEqual([r["row"]["asset_id"] for r in gear], ["1"])
+
     def test_military_service_receipts_are_in_timeline(self):
         header = ("tick", "pixel_id", "event", "grade_after")
         self.hazard_profile("military_service_history_version", "1")
