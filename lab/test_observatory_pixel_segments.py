@@ -97,6 +97,16 @@ class SegmentedPixelTest(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 fatal_event(row, kind, cause)
 
+    def test_conception_timeline_contains_only_successful_actual_decisions(self):
+        self.write(self.first / "seed-1.conception-rolls.csv",
+                   ("tick", "initiator_id", "partner_id", "success"),
+                   [(20, 3, 4, 0), (40, 4, 3, 1), (60, 5, 6, 1)])
+        result = query(self.root, 200, 3, "timeline")
+        records = [r for r in result["records"] if r["source_table"] == "conception-rolls"]
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["row"]["tick"], "40")
+        self.assertEqual(records[0]["matched_as"], ["partner_id"])
+
     def test_chronological_timeline_merges_sources_and_keeps_same_tick_facets(self):
         self.write(self.first / "seed-1.disease.csv",
                    ("tick", "pixel_id", "event"),
@@ -122,6 +132,74 @@ class SegmentedPixelTest(unittest.TestCase):
                                end_tick=80)["matched_rows"], 2)
         from observatory_live_history_html import render_history
         self.assertIn("multiple receipts may describe one event", render_history(final))
+
+    def test_teacher_timeline_records_actual_knowledge_transfer_only(self):
+        self.write(self.first / "seed-1.research-rolls.csv",
+                   ("tick", "pixel_id", "teacher_id", "event_kind"),
+                   [(20, 4, 3, 0), (30, 4, 3, 2), (40, 4, 3, 5),
+                    (50, 3, 4, 5), (60, 4, 3, 3)])
+        self.write(self.first / "seed-1.events.csv",
+                   ("tick", "pixel_id", "event_kind"), [(50, 3, 5)])
+        result = query(self.root, 200, 3, "timeline")
+        teaching = [r for r in result["records"] if r["source_table"] == "research-rolls"]
+        self.assertEqual([r["row"]["tick"] for r in teaching], ["40"])
+        self.assertEqual(teaching[0]["matched_as"], ["teacher_id"])
+        learning = [r for r in result["records"] if r["source_table"] == "events"]
+        self.assertEqual([r["row"]["tick"] for r in learning], ["50"])
+
+    def test_completed_material_delivery_appears_in_both_lifetime_roles(self):
+        header = ("tick", "actor_id", "recipient_id", "destination", "goal")
+        self.write(self.first / "seed-1.material-handoffs.csv", header,
+                   [(20, 3, 4, 12, 13), (30, 3, 4, 13, 13),
+                    (40, 4, 3, 15, 15), (50, 4, 5, 16, 16)])
+        self.write(self.second / "seed-1.material-handoffs.csv", header,
+                   [(120, 5, 3, 18, 19), (130, 5, 3, 19, 19)])
+        result = query(self.root, 200, 3, "timeline")
+        deliveries = [r for r in result["records"] if r["source_table"] == "material-handoffs"]
+        self.assertEqual([r["row"]["tick"] for r in deliveries], ["30", "40", "130"])
+        self.assertEqual([r["matched_as"] for r in deliveries],
+                         [["actor_id"], ["recipient_id"], ["recipient_id"]])
+
+    def test_manufacturing_milestones_in_lifetime_timeline(self):
+        self.write(self.first / "seed-1.clothing-work.csv",
+                   ("tick", "actor_id", "recipient_id", "personal_made", "recipient_received"),
+                   [(20, 3, 4, 1, 2), (30, 3, 5, 2, 1),
+                    (40, 4, 3, 5, 1), (50, 5, 3, 1, 2)])
+        self.write(self.second / "seed-1.equipment-production.csv",
+                   ("tick", "actor_id", "asset_id"), [(120, 3, 1), (140, 4, 2)])
+        result = query(self.root, 200, 3, "timeline")
+        clothing = [r for r in result["records"] if r["source_table"] == "clothing-work"]
+        self.assertEqual([r["row"]["tick"] for r in clothing], ["20", "40"])
+        self.assertEqual([r["matched_as"] for r in clothing],
+                         [["actor_id"], ["recipient_id"]])
+        gear = [r for r in result["records"] if r["source_table"] == "equipment-production"]
+        self.assertEqual([r["row"]["asset_id"] for r in gear], ["1"])
+
+    def test_retirement_and_support_milestones_exclude_window_changes(self):
+        self.write(self.first / "seed-1.career-support.csv",
+                   ("tick", "pixel_id", "storekeeper_id", "event"),
+                   [(20, 3, 3, "window-open"), (30, 3, 4, "retired"),
+                    (40, 4, 3, "retired-independent"), (50, 3, 3, "window-close")])
+        self.write(self.second / "seed-1.career-support.csv",
+                   ("tick", "pixel_id", "storekeeper_id", "event"),
+                   [(120, 3, 0, "reentry")])
+        result = query(self.root, 200, 3, "timeline")
+        support = [r for r in result["records"] if r["source_table"] == "career-support"]
+        self.assertEqual([r["row"]["event"] for r in support],
+                         ["retired", "retired-independent", "reentry"])
+        self.assertEqual([r["matched_as"] for r in support],
+                         [["pixel_id"], ["storekeeper_id"], ["pixel_id"]])
+
+    def test_treatment_provider_history_does_not_repeat_later_assessments(self):
+        self.write(self.first / "seed-1.recovery.csv",
+                   ("tick", "pixel_id", "provider_id", "kind"),
+                   [(20, 4, 3, 4), (30, 4, 3, 2), (40, 4, 3, 3),
+                    (50, 3, 4, 2), (60, 3, 3, 2)])
+        result = query(self.root, 200, 3, "timeline")
+        recovery = [r for r in result["records"] if r["source_table"] == "recovery"]
+        self.assertEqual([r["row"]["tick"] for r in recovery], ["20", "50", "60"])
+        self.assertEqual([r["matched_as"] for r in recovery],
+                         [["provider_id"], ["pixel_id"], ["pixel_id"]])
 
     def test_military_service_receipts_are_in_timeline(self):
         header = ("tick", "pixel_id", "event", "grade_after")

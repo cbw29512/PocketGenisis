@@ -102,6 +102,56 @@ struct Work : multi_field::Work {
 #ifdef PG_SETTLED_FOUNDER_PROBE
     const housing::State* residences{};
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    unsigned local_store_offer(const World& w,const Citizen& c,bool incumbent_only,
+                               unsigned& pressure) const noexcept {
+        pressure=0;
+        if(c.id<3||!discovery::actor_knows(research,c,discovery::food_storage))
+            return construction::store_count;
+        career::EqualChoices<construction::store_count> ties{};
+        for(unsigned i=0;i<construction::store_count;++i){
+            const auto& stock=storage::local_state(reserve,i);
+            const auto& site=sites.sites[construction::store_slot(i)];
+            const bool incumbent=c.id==multi_field::store_position(farms,i).manager;
+            if(incumbent!=incumbent_only||!storage::can_deposit_at(w,site,stock,c))continue;
+            const auto& claims=store_workers[i];
+            const auto occupied=stock.balance+storage::pending(stock);
+            const auto limit=std::min(stock.target,storage::capacity);
+            if(occupied>=limit||claims.count>=claims.actors.size()||
+               (claims.count>=limit-occupied&&!incumbent))continue;
+            const auto need=career::shortage_bps(limit,occupied+claims.count);
+            if(need>pressure){pressure=need;ties.clear();}
+            if(need==pressure)ties.add(i);
+        }
+        return ties.select(w.seed,c.id,w.tick+1,UINT64_C(0x53544f5245544945),construction::store_count);
+    }
+    bool claim_store(const Citizen& c,unsigned store) const noexcept {
+        if(store>=store_workers.size())return false;
+        auto& claims=store_workers[store];
+        if(claims.count>=claims.actors.size())return false;
+        claims.actors[claims.count++]=c.id;return true;
+    }
+    unsigned local_herd_offer(const World& w,const Citizen& c,unsigned& pressure) const noexcept {
+        pressure=0;
+        if(!herd_workers.room(construction::location(c)))return construction::enclosure_count;
+        career::EqualChoices<construction::enclosure_count> ties{};
+        for(unsigned i=0;i<construction::enclosure_count;++i){
+            if(multi_field::herder_position(farms,i).manager)continue;
+            const auto& local=local_state(animals,i);
+            const auto task=choose(w,research,sites,wild,local,c,true,i);
+            const auto need=task_pressure(w,sites,local,i,task);
+            if(!need||need<pressure)continue;
+            if(need>pressure){pressure=need;ties.clear();}
+            ties.add(i);
+        }
+        return ties.select(w.seed,c.id,w.tick+1,UINT64_C(0x484552444f464652),construction::enclosure_count);
+    }
+    bool claim_herd(const Citizen& c,unsigned pen) const noexcept {
+        if(pen>=construction::enclosure_count||
+           !herd_workers.add(construction::location(c),c.id))return false;
+        herd_pen[herd_workers.count-1]=pen;return true;
+    }
+#endif
     // Sanctuary pointer is inherited from multi_field::Work, so nested
     // storage/construction/research reservations share the same footprint.
     bool research_paused(const World& w) const noexcept {
@@ -120,23 +170,51 @@ struct Work : multi_field::Work {
             (void)construction::return_to_project(w,sites,c);return true;
         }
         if(discovery::ReserveWork{research,cadence,sanctuary}(w,c))return true;
-        if(construction::ReserveWork{research,sites,cadence,sanctuary}(w,c))return true;
-        if(c.id>=3&&discovery::actor_knows(research,c,discovery::food_storage)){
-            for(unsigned pass=0;pass<2;++pass)
-                for(unsigned i=0;i<construction::store_count;++i){
-                    const auto& stock=storage::local_state(reserve,i);
-                    const auto& site=sites.sites[construction::store_slot(i)];
-                    const bool incumbent=c.id==multi_field::store_position(farms,i).manager;
-                    if(incumbent!=(pass==0)||!storage::can_deposit_at(w,site,stock,c))continue;
-                    auto& claims=store_workers[i];
-                    const auto occupied=stock.balance+storage::pending(stock);
-                    const auto limit=std::min(stock.target,storage::capacity);
-                    if(occupied<limit&&claims.count<claims.actors.size()&&
-                       (claims.count<limit-occupied||incumbent)){
-                        claims.actors[claims.count++]=c.id;return true;
-                    }
-                }
+        const auto project=construction::project_offer(w,research,sites,c,sanctuary);
+        const bool project_ready=project<construction::site_count;
+        const bool housing_offer=project_ready&&construction::kind_at(project)==construction::hut&&
+            sites.sites[project].stage==construction::Stage::empty&&!multi_field::has_primary(farms,c.id);
+        // Keep existing non-housing and funded-resume priority. New housing
+        // competes with other real local work only for an unassigned adult.
+        if(project_ready&&!housing_offer)return construction::claim_project(sites,c,project);
+        if(c.id<3&&construction::ReserveWork{research,sites,cadence,sanctuary}(w,c))return true;
+        unsigned store_pressure=0;
+        const auto incumbent_store=local_store_offer(w,c,true,store_pressure);
+        if(incumbent_store<construction::store_count)
+            return claim_store(c,incumbent_store);
+        const auto store=local_store_offer(w,c,false,store_pressure);
+        if(c.id>=3&&!multi_field::has_primary(farms,c.id)){
+            unsigned farm_pressure=0,herd_pressure=0;
+            const auto field=local_farm_offer(w,c,farm_pressure);
+            const auto pen=local_herd_offer(w,c,herd_pressure);
+            const bool farm_ready=field<construction::field_count;
+            const bool store_ready=store<construction::store_count;
+            const bool herd_ready=pen<construction::enclosure_count;
+            const auto build_pressure=housing_offer?
+                construction::housing_pressure_at(w,sites,construction::location(c)):0u;
+            const bool build_ready=housing_offer&&build_pressure!=0;
+            // Preserve the existing single-opportunity fallback order.
+            // Competing real local offers share the career dice owner.
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)>1){
+                const auto factor=personality_policy::factor(
+                    personality_policy::Intent::work,c.personality);
+                namespace d=decision_probability;
+                const d::ChoiceWeights<4> inputs{{
+                    career::selection::readiness_weight(farm_pressure,50),
+                    career::selection::readiness_weight(store_pressure,50),
+                    career::selection::readiness_weight(herd_pressure,50),
+                    career::selection::readiness_weight(build_pressure,50)},
+                    {factor,factor,factor,factor},{farm_ready,store_ready,herd_ready,build_ready}};
+                const auto chosen_role=career::choose_work(inputs,w.seed,c.id,w.tick+1,
+                    UINT64_C(0x464f4f4443415245));
+                if(chosen_role==0)return claim_field(c,field,false);
+                if(chosen_role==1)return claim_store(c,store);
+                if(chosen_role==2)return claim_herd(c,pen);
+                if(chosen_role==3)return construction::claim_project(sites,c,project);
+            }
         }
+        if(housing_offer)return construction::claim_project(sites,c,project);
+        if(store<construction::store_count)return claim_store(c,store);
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
         if(wounds&&injury::medical::treat(*wounds,w,research,c,sanctuary))return true;
@@ -191,9 +269,7 @@ struct Work : multi_field::Work {
                         const bool incumbent=multi_field::herder_position(farms,i).manager==c.id;
                         if(incumbent!=(pass==0))continue;
                         if(choose(w,research,sites,wild,local_state(animals,i),c,true,i).task!=Task::none&&
-                           herd_workers.add(source,c.id)){
-                            herd_pen[herd_workers.count-1]=i;return true;
-                        }
+                           claim_herd(c,i))return true;
                     }
             }
             // Select the nearest completed pen with an actual reachable task.

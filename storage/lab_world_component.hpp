@@ -14,7 +14,7 @@ inline constexpr std::uint32_t magic=0x424c4750; // PGLB
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
 // Unified biology includes ten service grades, the material action and
 // the ten-counter paid-work ledger. Reject earlier interpretations.
-inline constexpr std::uint16_t version=28;
+inline constexpr std::uint16_t version=30;
 #elif defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT)
 inline constexpr std::uint16_t version=7;
 #elif defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)
@@ -63,7 +63,11 @@ inline constexpr std::uint16_t rules=hazard_rules;
 #endif
 inline constexpr std::size_t fixed_bytes=4+2+2+2+2+2+2+8*4+
     stream_count*8+std::size_t(width)*height*8+surface_bytes+
-    2*citizen_bytes+3*2+7*8+4;
+    2*citizen_bytes+3*2+7*8+4
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    +8
+#endif
+    ;
 inline constexpr std::size_t limit=fixed_bytes+descendant_capacity*citizen_bytes+
     history_capacity*(citizen_bytes+death_suffix_bytes)+pregnancy_capacity*24;
 
@@ -95,6 +99,9 @@ template<class IO,class W> inline void world_fields(IO& io,W& w) {
     io.field(supplies.gathered_food);io.field(supplies.gathered_water);
     io.field(supplies.consumed_food);io.field(supplies.consumed_water);
     io.field(supplies.shared_food);io.field(supplies.shared_water);io.field(supplies.spoiled_food);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(supplies.community_ration_food);
+#endif
 }
 inline bool valid(const World& world) noexcept {
 #ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING

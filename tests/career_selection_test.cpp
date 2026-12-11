@@ -1,5 +1,6 @@
 #include "../core/career_selection.hpp"
 #include "../core/labor_demand.hpp"
+#include "../core/career_equal_choice.hpp"
 #include <iostream>
 #include <stdexcept>
 namespace c=genesis::career;
@@ -31,6 +32,51 @@ int main(){
             check(observed==s::assess(roles,traits,true,true).distribution.count,"exact dice");
             for(auto n:observed)check(n>0&&n<100,"personality cannot predetermine career");
         }
+        check(c::shortage_bps(100,0)==10000&&c::shortage_bps(100,25)==7500&&
+              c::shortage_bps(100,75)==2500&&c::shortage_bps(100,100)==0&&
+              c::shortage_bps(100,120)==0&&c::shortage_bps(0,0)==0,
+              "universal shortage measure is bounded and monotonic");
+        c::EqualChoices<3> ties{};
+        check(ties.select(1,3,10,7,99)==99,"empty tie has no choice");
+        ties.add(8);
+        check(ties.select(1,3,10,7,99)==8,"single option remains deterministic");
+        ties.add(9);ties.add(10);
+        std::array<unsigned,3> tie_counts{};
+        for(unsigned seed=1;seed<=300;++seed){
+            const auto choice=ties.select(seed,3,10,7,99);
+            check(choice>=8&&choice<=10&&choice==ties.select(seed,3,10,7,99),
+                  "equal demand chooses a valid replayable option");
+            ++tie_counts[choice-8];
+        }
+        for(auto count:tie_counts)check(count>0,"no fixed slot wins every tie");
+        check(s::readiness_weight(10000,50)>s::readiness_weight(2500,50)&&
+              s::readiness_weight(10001,50)==0,"resource demand uses shared career weights");
+        genesis::decision_probability::ChoiceWeights<2> food{{
+            s::readiness_weight(7500,50),s::readiness_weight(7500,50)},
+            {100,100},{true,true}};
+        auto balanced=genesis::decision_probability::allocate(food);
+        check(balanced.valid&&balanced.count[0]==50&&balanced.count[1]==50,
+              "equal farm and reserve pressure gives exactly equal D100 faces");
+        food.baseline[0]=s::readiness_weight(10000,50);
+        check(genesis::decision_probability::allocate(food).count[0]>50,
+              "greater farm pressure raises its selection weight");
+        // Three equal roles do not inherit the 34/33/33 remainder bias.
+        genesis::decision_probability::ChoiceWeights<3> three{{50,50,50},{100,100,100},{true,true,true}};
+        std::array<unsigned,3> occupations{};
+        for(unsigned seed=1;seed<=300;++seed){
+            const auto selected=c::choose_work(three,seed,3,10,7);
+            check(selected<3&&selected==c::choose_work(three,seed,3,10,7),
+                  "weighted work choice remains replayable");
+            ++occupations[selected];
+        }
+        for(auto n:occupations)check(n>0,"three equal roles are all selectable");
+        three.eligible={false,true,false};
+        check(c::choose_work(three,1,3,10,7)==1,"single real work offer is selected");
+        three.eligible={false,false,false};
+        check(c::choose_work(three,1,3,10,7)==3,"no work offer cannot claim labor");
+        auto unmet=roles;unmet[0].demand={10,0};
+        check(s::assess(unmet,inventor,true,true).distribution.count[0]>a.distribution.count[0],
+              "shortage alone increases career choice pressure");
         auto more=roles;more[0].demand={10,0};more[0].aptitude=100;
         check(s::assess(more,inventor,true,true).distribution.count[0]>a.distribution.count[0],
               "real demand and aptitude influence readiness");

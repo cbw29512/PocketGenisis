@@ -113,13 +113,15 @@ inline bool valid_custody(const World& w,const equipment::Book& stock) noexcept 
 template<class Verified>
 inline bool end_service(const World& w,Citizen& soldier,equipment::Book& stock,
         hides::Store& materials,service::Status reason,
-        const Verified& verified_exit) noexcept {
+        const Verified& verified_exit,unsigned paid_condition=0) noexcept {
     static_assert(noexcept(verified_exit()),"military exit verification must not throw");
+    if(paid_condition&&reason!=service::Status::deserted)return false;
     if(!valid_custody(w,stock)||stock.manufactured!=materials.equipment_made||
        soldier.military_service.status!=service::Status::active||
        live_citizen(w,soldier.id)!=&soldier)return false;
     auto* item=equipment::find(stock,service::current_asset(soldier.military_service));
-    if(!item||item->holder!=soldier.id||item->changed_tick>=w.tick)return false;
+    if(!item||item->holder!=soldier.id||
+       (!paid_condition&&item->changed_tick>=w.tick))return false;
     const auto before=*item;
     const auto before_service=soldier.military_service;
     // The existing exit owner stages service, verifies the exit, releases
@@ -127,7 +129,7 @@ inline bool end_service(const World& w,Citizen& soldier,equipment::Book& stock,
     // Return the physical issued load within its verified callback; restore
     // that single asset if the subsequent workshop release refuses.
     if(!training_equipment::end_service(w,soldier,materials,reason,[&]() noexcept {
-        return verified_exit()&&equipment::return_item(stock,w,before.id,soldier);
+        return verified_exit()&&equipment::return_item(stock,w,before.id,soldier,paid_condition);
     })){
         *item=before;
         return false;

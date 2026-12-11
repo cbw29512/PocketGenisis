@@ -3,6 +3,7 @@
 #include "career_role_registry.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "land_movement.hpp"
+#include "portable_supplies.hpp"
 #include "technology_effects.hpp"
 #endif
 #ifdef PG_LAB_CAREER_EVIDENCE
@@ -69,10 +70,22 @@ inline bool deposit_at(World& w,const construction::Site& site,
 #else
     constexpr bool dry=false;
 #endif
+    // One selected production method determines the career, retained
+    // technology and evidence attribution. Keep the real material/stock
+    // owner below; research alone creates neither output nor employment.
+    [[maybe_unused]] const auto role=dry?career::registry::Role::food_preserver:
+                                       career::registry::Role::storekeeper;
+#ifdef PG_D1000_RESEARCH_PROBE
+    [[maybe_unused]] const auto operation_technology=
+#ifdef PG_FOOD_DRYING_PROBE
+        dry?discovery::heat_drying:
+#endif
+        discovery::food_storage;
+#endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // Actual deadline for this new paid deposit; no extension of old lots.
     const auto duration=batches::unified_fresh_life(
-        technology_effects::retained(*knowledge,c,discovery::food_storage).level);
+        technology_effects::retained(*knowledge,c,operation_technology).level);
     if(!dry&&!batches::room_in_time(w.tick,duration))return false;
     const auto deadline=dry?0:w.tick+duration;
 #endif
@@ -116,18 +129,14 @@ inline bool deposit_at(World& w,const construction::Site& site,
 #endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #ifdef PG_D1000_RESEARCH_PROBE
-        const auto retained=technology_effects::retained(*knowledge,c,
-#ifdef PG_FOOD_DRYING_PROBE
-            dry?discovery::heat_drying:
-#endif
-            discovery::food_storage);
+        const auto retained=technology_effects::retained(*knowledge,c,operation_technology);
         const auto community=retained.community;
         const auto level=retained.level;
 #else
         constexpr unsigned community=0,level=0;
 #endif
         food_work::record({w.tick,c.id,0,community,level,source,workplace,
-            c.id>=3?unsigned(dry?career::registry::Role::food_preserver:career::registry::Role::storekeeper):0u,
+            c.id>=3?unsigned(role):0u,
             dry?food_work::Task::start_drying:food_work::Task::deposit,before,stocks(),
             dry?fire.started:site.started,site.started,site.tile
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -138,8 +147,7 @@ inline bool deposit_at(World& w,const construction::Site& site,
         return true;
     };
 #ifdef PG_D1000_RESEARCH_PROBE
-    if(c.id>=3)return career::registry::admit_paid_task(
-        dry?career::registry::Role::food_preserver:career::registry::Role::storekeeper,c,w.tick,apply);
+    if(c.id>=3)return career::registry::admit_paid_task(role,c,w.tick,apply);
 #else
     (void)dry;(void)knowledge;
 #endif
@@ -188,6 +196,39 @@ inline bool withdraw_at(World& w,const construction::Site& site,LocalState& rese
 #endif
         satisfy_need(recipient,false);return true;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline bool issue_ration_at(World& w,const construction::Site& site,LocalState& reserve,
+        Citizen& c) noexcept {
+    if(c.id<3||!c.health||c.health<50||c.hunger>=12||c.thirst>=12||
+       c.action!=Action::idle||c.carried.food||!portable::valid(c)||
+       !portable::food_capacity(c,w.tick)||!valid_military_service(c,w.tick)||
+       c.military_service.status!=military::service::Status::active||
+       !military::service::runtime_admitted(c.military_service)||
+       c.military_service.organization!=site.started||!site.started||
+       !reachable_at(w,site,c)||w.tick==UINT64_MAX||
+       w.supplies.gathered_food==UINT64_MAX||w.supplies.community_ration_food==UINT64_MAX||
+       w.supplies.community_ration_food>w.supplies.gathered_food||reserve.withdrawn==UINT64_MAX||
+       !valid_local(reserve))return false;
+    // Stage expiry and the actual withdrawal; refused issues do not alter
+    // the store. Keep at least the existing reserve policy's half target.
+    auto next=reserve;
+    advance_local_batches(w.tick,next);
+    if(!next.balance||next.balance<=next.target/2||!next.lots.count||
+       next.lots.expiry[0]<=w.tick+1)return false;
+    const auto deadline=next.lots.expiry[0];
+    if(!batches::take(next.lots))return false;
+    --next.balance;++next.withdrawn;
+    next.refilling=goal::refill(next.refilling,next.balance,next.target);
+    if(!valid_local(next))return false;
+    reserve=next;
+    ++w.supplies.gathered_food;++w.supplies.community_ration_food;
+    c.carried.food=1;c.carried.food_until=deadline;c.action=Action::gather;
+    food_work::record(food_work::Withdrawal{w.tick+1,site.started,c.id,c.id,
+        reserve.withdrawn,site.tile,construction::location(c),construction::location(c),
+        reserve.balance+1,reserve.balance,deadline});
+    return true;
+}
+#endif
 struct ReserveFood {
     const construction::State& sites;
     State& reserve;
@@ -201,6 +242,14 @@ struct ReserveFood {
         return (*this)(w,c,c);
     }
 };
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline bool issue_service_ration(World& w,Citizen& c,const ReserveFood& policy) noexcept {
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(issue_ration_at(w,policy.sites.sites[construction::store_slot(i)],
+                           local_state(policy.reserve,i),c))return true;
+    return false;
+}
+#endif
 #ifdef PG_STORE_USE_PROBE
 inline bool allow_portable_food_at(const World& w,const Citizen& c,
                       const construction::Site& site,const LocalState& s) noexcept {

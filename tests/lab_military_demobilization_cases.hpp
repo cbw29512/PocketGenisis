@@ -9,11 +9,11 @@ inline void verify(){
     const auto check=[](bool ok,const char* message) {
         if(!ok)throw std::runtime_error(message);
     };
-    // Controlled active service only: canonical runtime admission stays shut.
+    // Isolated service lifecycle fixture; full admission is tested separately.
     // Exercise the real service, physical stone, and named custody owners.
     auto w=std::make_unique<World>();
     w->tick=20*ticks_per_year;w->descendant_count=1;w->next_citizen_id=4;
-    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;
+    auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;c.combat_inclination=50;
     const auto tile=unsigned(c.y)*width+c.x;
     auto material=std::make_unique<hides::Store>();
     auto& stone=w->tiles[tile].stone;stone=1;
@@ -46,6 +46,11 @@ inline void verify(){
     ++w->tick;c.action=Action::idle;
     {
         project_labor::Scope claim;
+        check(!military::training_equipment::credit_training(*w,c,*material,nullptr)&&
+              !material->military_practice_uses&&!c.military_service.training,
+              "staged term cannot spend actual tool or training");
+        // Structural proof only in this isolated component fixture.
+        c.military_service.admission={1,4,c.military_service.enlisted,50,50,50,1};
         check(military::training_equipment::credit_training(*w,c,*material,nullptr)&&
               c.military_service.training==1&&
               material->military_practice_uses==1&&

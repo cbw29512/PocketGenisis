@@ -11,9 +11,17 @@ from observatory_evidence import rows, uint, pixel_id
 # samples, unsuccessful research dice or routine work counters are added.
 SOURCES = {
     "pixels": ("pixel_id", "parent1", "parent2"),
+    "conception-rolls": ("initiator_id", "partner_id"),
     "events": ("pixel_id",),
+    "research-rolls": ("teacher_id",),
     "career-positions": ("pixel_id",),
+    "career-support": ("pixel_id", "storekeeper_id"),
+    "buildings": ("builder_id", "repairer_id"),
+    "material-handoffs": ("actor_id", "recipient_id"),
+    "clothing-work": ("actor_id", "recipient_id"),
+    "equipment-production": ("actor_id",),
     "military-service-events": ("pixel_id",),
+    "war-participants": ("pixel_id",),
     "disease": ("pixel_id",),
     "personality-events": ("pixel_id", "child_id"),
     "recovery": ("pixel_id", "provider_id"),
@@ -30,11 +38,49 @@ def significant(source, row, target):
         return (kind in ("birth", "creation", "death") if row["pixel_id"] == target
                 else kind in ("birth", "creation") or
                 kind == "death" and row["birth_tick"] == row["tick"])
+    if source == "conception-rolls":
+        return uint(row["success"], "conception success", 1) == 1
+    if source == "research-rolls":
+        # EventKind::taught (5) is emitted only after knowledge transfers.
+        # The learner already has the general event receipt. Legacy rows
+        # without an explicit event kind cannot establish a teaching event.
+        kind = row.get("event_kind")
+        return kind is not None and uint(kind, "research event kind", 7) == 5
+    if source == "career-support":
+        # Record the individual's retirement or return to work and the
+        # actual supporting storekeeper, not periodic reserve-window changes.
+        return row["event"] in ("retired", "retired-independent", "reentry")
+    if source == "recovery":
+        # The episode retains provider identity after treatment. Only
+        # treatment itself is a new event for the provider.
+        kind = uint(row["kind"], "recovery event kind", 4)
+        return row["pixel_id"] == target or kind == 4
+    if source == "equipment-production":
+        # This writer emits only committed manufactured assets.
+        return uint(row["asset_id"], "manufactured asset", (1 << 64) - 1) > 0
+    if source == "clothing-work":
+        # First completed garment for each role, not every routine work action.
+        return ((row["actor_id"] == target and
+                 uint(row["personal_made"], "garments made", (1 << 64) - 1) == 1) or
+                (row["recipient_id"] == target and
+                 uint(row["recipient_received"], "garments received", (1 << 64) - 1) == 1))
+    if source == "material-handoffs":
+        # Only completed deliveries, not intermediate transport hops.
+        return uint(row["destination"], "delivery destination") == uint(row["goal"], "delivery goal")
+    if source == "buildings":
+        # Project milestones, not routine progress or recurring repairs.
+        return row["event_kind"] in ("started", "resumed", "completed", "abandoned")
     if source == "disease":
         # Actual onset, recovery and fatal episodes, not candidate rolls
         # or repetitive damage pulses. Full detail remains in disease query.
         return row["event"] in ("introduction", "transmission", "recovery", "fatal")
-    if source in ("wildlife-encounters", "work-accidents", "conflicts"):
+    if source == "conflicts":
+        # Include actual peaceful movement and negotiated resource transfers
+        # from the unified writer, not unsuccessful proposals or dice rolls.
+        # Older conflict receipts have no peaceful-movement fields.
+        return (uint(row["damage"], "damage") > 0 or
+                uint(row.get("peace_kind", "0"), "peace kind", 2) != 0)
+    if source in ("wildlife-encounters", "work-accidents"):
         return uint(row["damage"], "damage") > 0
     if source == "disaster":
         return uint(row["protected"], "protected", 1) == 0
@@ -45,7 +91,14 @@ def stream(path, source, start, end, target, lower, upper):
     links = SOURCES[source]
     extra = {
         "pixels": ("event", "birth_tick"),
+        "conception-rolls": ("success",),
         "disease": ("event",),
+        "buildings": ("event_kind",),
+        "career-support": ("event",),
+        "recovery": ("kind",),
+        "material-handoffs": ("destination", "goal"),
+        "clothing-work": ("personal_made", "recipient_received"),
+        "equipment-production": ("asset_id",),
         "wildlife-encounters": ("damage",),
         "work-accidents": ("damage",),
         "conflicts": ("damage",),
@@ -59,6 +112,8 @@ def stream(path, source, start, end, target, lower, upper):
         if not lower <= tick <= upper:
             continue
         matched = [link for link in links if row[link] and pixel_id(row[link]) == target]
+        if source == "recovery" and row["kind"] != "4":
+            matched = [link for link in matched if link != "provider_id"]
         if not matched or not significant(source, row, target):
             continue
         if source == "pixels" and row["pixel_id"] == target:

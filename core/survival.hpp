@@ -36,6 +36,10 @@ inline ResourceTarget seek_food(const World& w,const Citizen& c,const Food&) noe
 // Optional local food policy can suppress redundant portable gathering.
 template<class Food>
 inline bool allow_portable_food(const World&,const Citizen&,const Food&) noexcept {return true;}
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+template<class Food>
+inline bool issue_service_ration(World&,Citizen&,const Food&) noexcept{return false;}
+#endif
 template<class Work,class Food=NoReserveFood>
 inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const Work& work,const Food& reserve_food={}
 #ifdef PG_UTILITY_AI_PROBE
@@ -175,7 +179,8 @@ inline void act_survival_with_work(World& w,Citizen& f,Citizen* dependent,const 
     // Ready active service keeps the ordinary idle action available for
     // the late military owner. Missing portions use existing collection;
     // if collection fails, ordinary exploration and survival still apply.
-    if(portable::prepare_service_ration(w,f,allow_portable_food(w,f,reserve_food)))return;
+    if(portable::prepare_service_ration(w,f,allow_portable_food(w,f,reserve_food))||
+       issue_service_ration(w,f,reserve_food))return;
 #endif
     // Reserve a free action for productive work instead of random wandering.
     // Survival, care and founder reunion have already had priority.

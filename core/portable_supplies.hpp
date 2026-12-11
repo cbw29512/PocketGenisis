@@ -81,7 +81,7 @@ inline void expire(World& w,Citizen& c) noexcept {
     }
 }
 inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
-    if(c.action!=Action::idle||c.health<50||c.hunger>=12||c.thirst>=12||
+    if(!valid(c)||c.action!=Action::idle||c.health<50||c.hunger>=12||c.thirst>=12||
        life_stage(c,w.tick)<LifeStage::adolescent||c.x>=width||c.y>=height)return false;
     expire(w,c);
     auto& t=w.tiles[std::size_t(c.y)*width+c.x];
@@ -132,7 +132,8 @@ inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
 // policy. A fully supplied active soldier keeps an idle action for late
 // military work; a missing ration never creates stock or relief.
 inline bool prepare_service_ration(World& w,Citizen& c,bool allow_food) noexcept {
-    if(c.action!=Action::idle||!c.health||
+    if(c.action!=Action::idle||!c.health||!valid(c)||
+       !valid_military_service(c,w.tick)||
        c.military_service.status!=military::service::Status::active||
        !military::service::runtime_admitted(c.military_service))return false;
     if(ration_ready(c,w.tick))return true;
@@ -145,19 +146,30 @@ inline bool take(World& w,const Citizen& recipient,Citizen& provider,bool water)
     if(!provider.health||provider.action!=Action::idle||recipient.action!=Action::idle||
        (water?recipient.thirst:recipient.hunger)<12||
        std::abs(int(recipient.x)-int(provider.x))+std::abs(int(recipient.y)-int(provider.y))>1)return false;
+    if(!valid(provider))return false;
     expire(w,provider);
     auto& stock=water?provider.carried.water:provider.carried.food;
     if(!stock)return false;
+    auto& consumed=water?w.supplies.consumed_water:w.supplies.consumed_food;
+    auto& shared=water?w.supplies.shared_water:w.supplies.shared_food;
+    const auto gathered=water?w.supplies.gathered_water:w.supplies.gathered_food;
+    const auto spoiled=water?std::uint64_t{0}:w.supplies.spoiled_food;
+    // A portable debit must have an unused physical credit. Reject an
+    // inconsistent ledger before publishing consumption or exposure.
+    if(!valid(provider)||consumed>=gathered||spoiled>=gathered-consumed||
+       shared>consumed)return false;
+#ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
+    // Retired death snapshots retain inaccessible stock. Their persisted
+    // credits cannot fund a living Pixel's portable consumption.
+    const auto archived=water?w.supplies.external_dead_water:w.supplies.external_dead_food;
+    if(archived>=gathered-consumed-spoiled)return false;
+#endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(water&&!pollution_exposure::consume_carried(w,recipient,provider))return false;
 #endif
     --stock;
-    auto& consumed=water?w.supplies.consumed_water:w.supplies.consumed_food;
     ++consumed;
-    if(recipient.id!=provider.id){
-        auto& shared=water?w.supplies.shared_water:w.supplies.shared_food;
-        ++shared;
-    }
+    if(recipient.id!=provider.id)++shared;
     if(!provider.carried.food)provider.carried.food_until=0;
     return true;
 }
@@ -181,6 +193,9 @@ inline bool valid_ledger(const World& w) noexcept {
     if(s.shared_food>s.consumed_food||s.shared_water>s.consumed_water||
        s.consumed_food>s.gathered_food||s.consumed_water>s.gathered_water||
        s.spoiled_food>s.gathered_food-s.consumed_food)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.community_ration_food>s.gathered_food)return false;
+#endif
     auto food=s.gathered_food-s.consumed_food-s.spoiled_food;
     auto water=s.gathered_water-s.consumed_water;
 #ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING

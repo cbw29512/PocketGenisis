@@ -61,6 +61,47 @@ static void check_council_jurisdiction(){
     check(food_council::reconcile(w,state->knowledge,sites,farms,nullptr)&&
           farms.council.chair==3&&farms.council.store==1&&farms.council.fields==1,
           "authority limited to actual nearby staffed field");
+    {
+        // Isolated matching fixture: four local residents, no homes,
+        // then a funded home and a second completed home. Remote residents
+        // must not inflate this catchment's demand.
+        auto housing_world=std::make_unique<World>();
+        auto housing_sites=std::make_unique<construction::State>();
+        auto& hw=*housing_world;auto& hs=*housing_sites;
+        hw.descendant_count=5;
+        for(unsigned i=0;i<5;++i){
+            auto& resident=hw.descendants[i];resident.id=3+i;resident.health=100;
+            resident.x=i==4?40:2;resident.y=1;
+        }
+        for(auto& founder:hw.founders)founder.health=0;
+        const unsigned focus=width+2;
+        check(construction::housing_pressure_at(hw,hs,focus)==10000,
+              "uncovered local residents create maximum housing demand");
+        auto& first=hs.sites[construction::hut];first.stage=construction::Stage::building;first.tile=focus;
+        check(construction::housing_pressure_at(hw,hs,focus)==5000,
+              "funded housing reduces uncovered resident demand");
+        auto& second=hs.sites[construction::kind_count];
+        second.stage=construction::Stage::complete;second.tile=focus+1;
+        check(construction::housing_pressure_at(hw,hs,focus)==0,
+              "sufficient local funded and completed housing removes demand");
+    }
+    {
+        auto& stock=storage::local_state(state->reserve,0);
+        const auto saved=stock;
+        const auto manager=farms.roles[0].manager;
+        farms.roles[0].manager=0;
+        stock.target=20;stock.balance=5;stock.refilling=true;
+        check(food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant)==7500&&
+              !food_council::vacancy_pressure(w,sites,state->reserve,farms,1,agriculture::Task::plant),
+              "low local food prioritizes an actual nearby vacant farm");
+        stock.balance=15;
+        check(food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant)==2500,
+              "partially replenished food reduces recruitment pressure");
+        stock.balance=stock.target;stock.refilling=false;
+        check(!food_council::vacancy_pressure(w,sites,state->reserve,farms,0,agriculture::Task::plant),
+              "full reserve removes additional farmer recruitment pressure");
+        stock=saved;farms.roles[0].manager=manager;
+    }
     const auto retained=farms.council;
     check(!food_council::transition(farms.council,{retained.chair,retained.store,0},w.tick)&&
           farms.council.fields==retained.fields&&farms.council.chair==retained.chair&&
@@ -1255,7 +1296,8 @@ static void check_military_labor(){
     auto w=std::make_unique<World>();
     w->tick=20*ticks_per_year;w->descendant_count=1;w->next_citizen_id=4;
     auto& c=w->descendants[0];c.id=3;c.health=100;c.x=1;c.y=1;
-    // Controlled service candidate only. Canonical admission stays closed.
+    // Isolated labor primitive fixture, not a canonical world admission.
+    c.combat_inclination=50;
     check(military::service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
         []() noexcept{return true;}),"service candidate fixture");
     check(!military::service::runtime_admitted(c.military_service),"unqualified enlistment rejected");
@@ -1297,6 +1339,17 @@ static void check_military_labor(){
     check(portable::valid_ledger(*w)&&portable::ration_ready(c,w->tick)&&
           !portable::ration_ready(c,c.carried.food_until),
           "conserved ration readiness and expiry");
+    {
+        project_labor::Scope scope;
+        check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits,
+              "supplied but unadmitted proposal cannot earn duty");
+    }
+    // This unit fixture exercises only the shared labor adapter. Supply
+    // a structurally valid admission receipt explicitly; the separate
+    // integrated recruit fixture tests the real government/equipment owner.
+    c.military_service.admission={1,4,c.military_service.enlisted,50,50,50,1};
+    check(military::service::runtime_admitted(c.military_service)&&
+          valid_military_service(c,w->tick),"isolated admitted labor fixture");
     check(!military::labor::credit(*w,c,true,nullptr,actual)&&!debits,
           "service outside action ownership rejected");
     {
@@ -1338,6 +1391,8 @@ static void check_military_labor(){
     ++w->tick;c.action=Action::idle;
     check(military::service::enlist(c.military_service,c.id,c.birth_tick,w->tick,1,0,
         []() noexcept{return true;}),"staged second military term");
+    c.military_service.admission={2,4,c.military_service.enlisted,50,50,50,1};
+    check(valid_military_service(c,w->tick),"isolated second admitted term");
     const auto local=unsigned(c.y)*width+c.x;
     auto material=std::make_unique<hides::Store>();
     source.stone=1;

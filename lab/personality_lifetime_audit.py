@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from personality_replay import TAG, TRAITS, event_roll, resolve, resolve_disaster, traits
 from audit_disaster import FIELDS as DISASTER_FIELDS, draw as disaster_draw
+from war_personality_replay import WAR_FIELDS, PARTICIPANT_FIELDS, replay as replay_war
 
 DISASTER_TAG = 1 << 62
 DISASTER_SIGNIFICANCE = 990 // 10
@@ -67,7 +68,7 @@ def merge_ticks(people, events):
 
 
 class Audit:
-    def __init__(self, seed, genesis=False, disaster=False, spectrum_policy="2"):
+    def __init__(self, seed, genesis=False, disaster=False, spectrum_policy="2", war=False):
         self.seed = seed
         self.live = {}
         self.next_id = 3
@@ -76,6 +77,7 @@ class Audit:
         self.end = 0
         self.genesis = genesis
         self.disaster = disaster
+        self.war = war
         self.spectrum_policy = spectrum_policy
         self.generations = 0
 
@@ -90,7 +92,8 @@ class Audit:
             require(int(row["genesis_generation_id"]) == person.generation
                     and int(row["initial_age_years"]) == person.initial_age, "origin changed")
 
-    def tick(self, tick, rows, receipts, creation_events=(), disaster_rows=()):
+    def tick(self, tick, rows, receipts, creation_events=(), disaster_rows=(),
+             war_summaries=(), war_participants=()):
         births, deaths, samples, creations = {}, {}, {}, {}
         previously_live = set(self.live)
         for row in rows:
@@ -176,7 +179,8 @@ class Audit:
             if ident in fatal:
                 continue
             require(ident in self.live, "death without living identity")
-            if self.disaster and int(row["death_cause"]) in (8, 9):
+            if ((self.disaster and int(row["death_cause"]) in (8, 9))
+                    or (self.war and int(row["death_cause"]) == 10)):
                 late[ident] = row
             else:
                 self.check_person(row, self.live.pop(ident))
@@ -201,6 +205,13 @@ class Audit:
             person.sequence += 1
             self.receipts += 1
             self.changed += applied != 0
+        if self.war:
+            count, changed = replay_war(self.seed, tick, war_summaries, war_participants,
+                                        self.live, late)
+            self.receipts += count
+            self.changed += changed
+        elif war_summaries or war_participants:
+            raise ValueError("war evidence outside enabled policy")
         for ident, row in late.items():
             self.check_person(row, self.live.pop(ident))
         # Genesis creation is after all hazards, so validate its empty
@@ -247,16 +258,21 @@ class Audit:
         # Merge a sparse third stream without retaining lifetime history.
         stream = iter(people)
         damage = iter(disasters)
-        a, b = next(stream, None), next(damage, None)
-        while a is not None or b is not None:
-            tick = min(x[0] for x in (a, b) if x is not None)
-            rows, receipts, disaster_rows = [], [], []
+        wars = iter(merge_ticks(groups(prefix.with_suffix(".wars.csv"), WAR_FIELDS),
+                                groups(prefix.with_suffix(".war-participants.csv"), PARTICIPANT_FIELDS))) if self.war else iter(())
+        a, b, c = next(stream, None), next(damage, None), next(wars, None)
+        while a is not None or b is not None or c is not None:
+            tick = min(x[0] for x in (a, b, c) if x is not None)
+            rows, receipts, disaster_rows, summaries, participants = [], [], [], [], []
             if a is not None and a[0] == tick:
                 _, rows, receipts = a
                 a = next(stream, None)
             if b is not None and b[0] == tick:
                 _, disaster_rows = b
                 b = next(damage, None)
+            if c is not None and c[0] == tick:
+                _, summaries, participants = c
+                c = next(wars, None)
             require(start <= tick <= end, "row outside segment")
             if first is None:
                 first = tick
@@ -271,7 +287,7 @@ class Audit:
                 if pending[0] == tick:
                     creation_events = pending[1]
                     pending = next(event_groups, None)
-            self.tick(tick, rows, receipts, creation_events, disaster_rows)
+            self.tick(tick, rows, receipts, creation_events, disaster_rows, summaries, participants)
             if self.genesis and tick == 0:
                 require(self.generations == 1 and len(self.live) == 20, "missing initial cohort")
             last = tick

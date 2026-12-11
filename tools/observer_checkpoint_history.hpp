@@ -35,6 +35,7 @@ inline void pixel(std::ostream& out,const Citizen& c,const DeathRecord* dead,
     if(dead&&dead->event_id){
         out<<std::quoted(death_event_name(dead->event_kind));
     }else out<<"null";
+    out<<",\"permanent_wound_points\":"<<unsigned(c.permanent_wound_points);
 #endif
     out<<",\"x\":"<<unsigned(c.x)<<",\"y\":"<<unsigned(c.y)
        <<",\"health\":"<<unsigned(c.health)<<",\"founder\":"<<(c.id<=2?"true":"false")<<'}';

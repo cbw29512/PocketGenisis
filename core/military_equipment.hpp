@@ -113,10 +113,19 @@ inline bool transport(Book& b,const World& w,std::uint64_t id,std::uint64_t orga
     a->transport_to=static_cast<std::uint16_t>(destination);
     ++b.transported;return true;
 }
-inline bool return_item(Book& b,const World& w,std::uint64_t asset,const Citizen& c) noexcept {
+inline bool return_item(Book& b,const World& w,std::uint64_t asset,const Citizen& c,
+        unsigned paid_condition=0) noexcept {
     if(!valid(w,b)||live_citizen(w,c.id)!=&c||!c.health||c.x>=width||c.y>=height)return false;
     auto* a=find(b,asset);
-    if(!a||a->holder!=c.id||a->changed_tick>=w.tick)return false;
+    if(!a||a->holder!=c.id)return false;
+    // A verified exit after actual duty wear may return that same load.
+    // Ordinary returns still require an earlier physical change.
+    if(paid_condition){
+        if(a->changed_tick!=w.tick||a->condition!=paid_condition||
+           c.military_service.last_action!=w.tick||
+           c.military_service.status!=service::Status::active||
+           service::current_issue_tick(c.military_service)>=w.tick)return false;
+    }else if(a->changed_tick>=w.tick)return false;
     a->holder=0;a->tile=static_cast<std::uint16_t>(unsigned(c.y)*width+c.x);
     a->changed_tick=w.tick;return true;
 }

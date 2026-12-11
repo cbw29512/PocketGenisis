@@ -13,6 +13,7 @@
 #include "lab_food_stock_evidence.hpp"
 #include "lab_enclosure_stock_evidence.hpp"
 #include "lab_military_service_evidence.hpp"
+#include "lab_war_evidence.hpp"
 #endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "lab_career_position_evidence.hpp"
@@ -106,6 +107,7 @@ class Evidence {
     std::array<food_council::State,construction::store_count> previous_councils_{};
     PolityHistory polity_history_;
     MilitaryServiceEvidence military_history_;
+    WarEvidence war_history_;
     void council_event(const integrated::State& s,const char* kind,unsigned slot){
         const auto& c=food_council::at(s.farms,slot);
         council_events_<<s.world.tick<<','<<kind<<','<<c.chair<<','<<c.since<<','
@@ -281,6 +283,7 @@ class Evidence {
         if(death&&death->event_id)
             out<<','<<death->event_id<<','<<death_event_name(death->event_kind);
         else out<<",,";
+        out<<','<<unsigned(c.permanent_wound_points);
 #endif
         out<<'\n';
     }
@@ -290,7 +293,7 @@ public:
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
         services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        military_history_(prefix),
+        military_history_(prefix),war_history_(prefix),
 #endif
         building_evidence_(prefix,s),
 #ifdef PG_LAB_CAREER_EVIDENCE
@@ -435,7 +438,7 @@ public:
 #endif
         pixel_audit::header(people_);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        people_<<",polity_id,polity_anchor_id,polity_source,observer_status,observer_rgb565,observer_condition_flags,death_event_id,death_event_kind";
+        people_<<",polity_id,polity_anchor_id,polity_source,observer_status,observer_rgb565,observer_condition_flags,death_event_id,death_event_kind,permanent_wound_points";
 #endif
         people_<<'\n';
         events_<<"tick,event_kind,technology,pixel_id,name_v1,technology_name\n";
@@ -446,6 +449,9 @@ public:
 #endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         services_<<",portable_food,portable_water,portable_gathered_food,portable_gathered_water,portable_consumed_food,portable_consumed_water,portable_shared_food,portable_shared_water,portable_spoiled_food,portable_dead_food,portable_dead_water";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        services_<<",portable_community_ration_food";
+#endif
 #endif
 #ifdef PG_RESERVE_GOAL_PROBE
         services_<<",reserve_target,reserve_refilling";
@@ -500,9 +506,12 @@ public:
 #ifdef PG_LAB_PERSONALITY_PARENTHOOD_EXPERIMENT
         personality_events_.reconcile(sim.state().world,next_id_
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            ,&sim.observation().disaster
+            ,&sim.observation().disaster,war_history_.pending()
 #endif
             );
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        war_history_.drain(sim.state().world.seed,sim.state().world.tick);
 #endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.drain();
@@ -683,6 +692,9 @@ public:
         services_<<','<<h.food<<','<<h.water<<','<<p.gathered_food<<','<<p.gathered_water
                  <<','<<p.consumed_food<<','<<p.consumed_water<<','<<p.shared_food<<','<<p.shared_water
                  <<','<<p.spoiled_food<<','<<h.dead_food<<','<<h.dead_water;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        services_<<','<<p.community_ration_food;
+#endif
 #endif
 #ifdef PG_RESERVE_GOAL_PROBE
         services_<<','<<storage::total(s.reserve,&storage::LocalState::target)<<','<<([&](){
@@ -725,7 +737,7 @@ public:
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        military_history_.flush();
+        military_history_.flush();war_history_.flush();
 #endif
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
         genesis_events_.flush();

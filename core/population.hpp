@@ -27,6 +27,10 @@
 namespace genesis {
 inline bool valid_agent(const Citizen& c) noexcept {
     if(!valid_origin(c))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(c.permanent_wound_points>99||(!c.health?false:c.permanent_wound_points>100-c.health)||
+       (c.id<3&&c.permanent_wound_points))return false;
+#endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!valid_career_time(c,std::max(c.career_time.last_tick,c.career_time.retired_since)))return false;

@@ -3,6 +3,7 @@
 #include "food_storage_rules.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "construction_local_demand.hpp"
+#include "career_policy.hpp"
 #endif
 #ifdef PG_STONE_TOOL_BENEFIT_PROBE
 #include "construction_tools.hpp"
@@ -232,6 +233,25 @@ inline bool additional_local_site_needed(const World& w,const State& s,unsigned 
     const auto before=local_demand::coverage<Count,PerSite>(w,positions,enabled,construction_local_radius);
     positions[selected]=tile;enabled[selected]=true;
     return local_demand::coverage<Count,PerSite>(w,positions,enabled,construction_local_radius)>before;
+}
+// Same physical place matcher, restricted to the candidate's resident
+// catchment. Funded homes count as future capacity, never as paid output.
+inline unsigned housing_pressure_at(const World& w,const State& s,unsigned tile) noexcept {
+    if(!store_endpoint(w,tile))return 0;
+    std::array<unsigned,1+extra_huts> positions{};
+    std::array<bool,1+extra_huts> enabled{};
+    unsigned n=0;
+    for(unsigned i=0;i<site_count;++i){
+        if(kind_at(i)!=hut)continue;
+        const auto& site=s.sites[i];
+        positions[n]=site.tile;
+        enabled[n]=(site.stage==Stage::complete||site.stage==Stage::building)&&store_endpoint(w,site.tile);
+        ++n;
+    }
+    unsigned required=0;
+    const auto supplied=local_demand::coverage<1+extra_huts,housing_capacity>(
+        w,positions,enabled,construction_local_radius,tile,&required);
+    return career::shortage_bps(required,supplied);
 }
 inline bool store_near(const Citizen& c,unsigned tile) noexcept {
     return std::abs(int(c.x)-int(tile%width))+std::abs(int(c.y)-int(tile/width))<=1;

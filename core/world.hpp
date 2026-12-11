@@ -94,6 +94,10 @@ struct PortableSupplies {
 struct SupplyLedger {
     std::uint64_t gathered_food{},gathered_water{},consumed_food{},consumed_water{};
     std::uint64_t shared_food{},shared_water{},spoiled_food{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // A subset of gathered_food, not a second inventory balance.
+    std::uint64_t community_ration_food{};
+#endif
 #ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
     // Derived from the verified immutable archive, never serialized as independent stock.
     std::uint64_t external_dead_food{},external_dead_water{};
@@ -108,6 +112,8 @@ struct Citizen {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // Natal willingness predisposition, not consent or a military rank.
     std::uint8_t combat_inclination{};
+    // Derived from actual failed recovery episodes; retained at death.
+    std::uint8_t permanent_wound_points{};
     military::service::Book military_service{};
     clothing::Book garment{};
 #endif
@@ -238,13 +244,14 @@ inline constexpr unsigned death_cause_count=6;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 // Source-specific event identity is separate from the broad death cause.
 // Nuclear warfare is a reserved history type, not an enabled mechanic.
-enum class DeathEventKind : std::uint8_t { none,hazard,asteroid,nuclear_warfare };
+enum class DeathEventKind : std::uint8_t { none,hazard,asteroid,nuclear_warfare,strategic_warfare };
 inline constexpr const char* death_event_name(DeathEventKind kind) noexcept {
     switch(kind){
     case DeathEventKind::none:return "none";
     case DeathEventKind::hazard:return "hazard";
     case DeathEventKind::asteroid:return "asteroid";
     case DeathEventKind::nuclear_warfare:return "nuclear_warfare";
+    case DeathEventKind::strategic_warfare:return "strategic_warfare";
     }
     return "invalid";
 }
@@ -254,7 +261,8 @@ inline constexpr bool valid_death_event(DeathCause cause,DeathEventKind kind,
     case DeathEventKind::none:return !event;
     case DeathEventKind::hazard:return event&&unsigned(cause)>=7&&unsigned(cause)<=11;
     case DeathEventKind::asteroid:return event&&cause==DeathCause::disaster;
-    case DeathEventKind::nuclear_warfare:return event&&cause==DeathCause::warfare;
+    case DeathEventKind::nuclear_warfare:
+    case DeathEventKind::strategic_warfare:return event&&cause==DeathCause::warfare;
     }
     return false;
 }
@@ -426,7 +434,14 @@ inline unsigned capability_percent(const Citizen& c,std::uint64_t tick,Capabilit
 #endif
 }
 inline unsigned effective_score(const Citizen& c,unsigned raw,std::uint64_t tick,Capability kind) noexcept {
-    return adjusted_potential(c,raw,kind)*capability_percent(c,tick,kind)/100;
+    auto score=adjusted_potential(c,raw,kind)*capability_percent(c,tick,kind)/100;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Failed recovery reduces physical capability without rewriting natal
+    // attributes, personality or intelligence. No extra random draw.
+    if(kind==Capability::endurance||kind==Capability::strength)
+        score=score*(100u-std::min<unsigned>(99,c.permanent_wound_points))/100;
+#endif
+    return score;
 }
 struct Pregnancy {
     std::uint64_t parent1{}, parent2{}, due_tick{};

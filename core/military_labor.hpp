@@ -117,6 +117,7 @@ inline bool eligible(const World& w,const Citizen& c,
         c.birth_tick<=w.tick&&biological_age_years(c,w.tick)>=18&&c.action==Action::idle&&
         valid_military_service(c,w.tick)&&valid_career_time(c,w.tick)&&
         c.military_service.status==service::Status::active&&
+        service::runtime_admitted(c.military_service)&&
         !c.career_time.retired_since&&portable::ration_ready(c,w.tick)&&
         c.career_time.last_tick<w.tick&&
         c.military_service.last_action<w.tick&&c.military_service.enlisted<w.tick&&

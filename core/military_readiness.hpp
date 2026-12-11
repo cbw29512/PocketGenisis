@@ -17,11 +17,26 @@ struct Snapshot {
         return valid?contest::Side{organization,strength}:contest::Side{};
     }
 };
+// Optional caller-owned roster. The aggregate and participant identities
+// are produced by one eligibility pass; no second independently computed army.
+// Only size is authoritative, and remains zero on any failed validation.
+struct Member {
+    std::uint64_t pixel{},asset{},organization{},term{};
+    unsigned strength{},health{},condition{};
+    unsigned food{},water{},water_source{};
+    // Preserve the full physical pollution burden from portable custody.
+    std::uint64_t water_burden{},food_until{};
+};
+struct Roster {
+    std::array<Member,descendant_capacity> members{};
+    std::size_t size{};
+};
 inline Snapshot capture(const World& w,const discovery::State& knowledge,
         const construction::State& sites,const multi_field::State& farms,
         const housing::State& homes,const equipment::Book& stock,
         std::uint64_t organization,const founder_policy::Sanctuary* sanctuary,
-        std::uint64_t requested_member=0) noexcept {
+        std::uint64_t requested_member=0,Roster* roster=nullptr,bool strategic=false) noexcept {
+    if(roster)roster->size=0;
     if(!organization||!w.tick||w.descendant_count>descendant_capacity||
        (sanctuary&&!founder_policy::valid(*sanctuary))||
        !admission::valid_custody(w,stock))return {};
@@ -50,7 +65,9 @@ inline Snapshot capture(const World& w,const discovery::State& knowledge,
         const auto& b=c->military_service;
         ++out.active;
         if(b.command_since)++out.appointed;
-        if(c->health>100||is_ill(*c)||biological_age_years(*c,w.tick)<18||
+        if((strategic&&(!labor::eligible(w,*c,sanctuary)||asset.changed_tick>=w.tick||
+                       b.duty==UINT64_MAX||b.training>=UINT64_MAX-b.duty))||
+           c->health>100||is_ill(*c)||biological_age_years(*c,w.tick)<18||
            !b.training||asset.kind!=equipment::Kind::basic||!asset.producer||
            !asset.production_community||asset.condition<=1||
            !portable::ration_ready(*c,w.tick)||!land_walkable(w,c->x,c->y)||
@@ -68,9 +85,16 @@ inline Snapshot capture(const World& w,const discovery::State& knowledge,
            !add(out.training,b.training)||!add(out.duty,b.duty)||
            !add(out.condition,asset.condition)||!add(out.food,c->carried.food)||
            !add(out.water,c->carried.water))return {};
+        if(roster){
+            if(out.ready>=roster->members.size())return {};
+            roster->members[out.ready]={c->id,asset.id,organization,b.terms,
+                strength,c->health,asset.condition,c->carried.food,c->carried.water,
+                c->carried.water_source_plus_one,c->carried.water_source_burden,c->carried.food_until};
+        }
         out.strength+=strength;++out.ready;++out.grades[unsigned(b.grade)];
         if(requested_member&&c->id==requested_member)out.requested_ready=true;
     }
+    if(roster)roster->size=static_cast<std::size_t>(out.ready);
     out.valid=true;return out;
 }
 }

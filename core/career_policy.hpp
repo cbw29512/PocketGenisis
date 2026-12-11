@@ -57,6 +57,12 @@ inline bool valid(const Context& c) noexcept {
 inline unsigned fraction_bps(std::uint32_t part,std::uint32_t total) noexcept {
     return total?unsigned(std::uint64_t(part)*scale/total):0;
 }
+// Shared normalized shortage signal. Callers supply comparable real units
+// (worker places, food portions, housing places, etc.). Never mix units,
+// create a vacancy or treat a surplus as negative unsigned demand.
+inline unsigned shortage_bps(std::uint32_t required,std::uint32_t supplied) noexcept {
+    return supplied<required?fraction_bps(required-supplied,required):0;
+}
 inline unsigned consideration_bps(const Context& c) noexcept {
     if(!valid(c)||!c.alternative_available||c.retired||!c.current_available||
        c.alternative.staffed>=c.alternative.required)return 0;
@@ -64,7 +70,7 @@ inline unsigned consideration_bps(const Context& c) noexcept {
     // but a shortage elsewhere must not drain an already understaffed role.
     if(c.current.staffed<=c.current.required)return voluntary_baseline;
     const auto release=fraction_bps(c.current.staffed-c.current.required,c.current.staffed);
-    const auto vacancy=fraction_bps(c.alternative.required-c.alternative.staffed,c.alternative.required);
+    const auto vacancy=shortage_bps(c.alternative.required,c.alternative.staffed);
     const auto pressure=std::min(release,vacancy);
     // Provisional maximum annual consideration is 20% under complete
     // redundancy and unmet alternative need. Low aptitude adds at most

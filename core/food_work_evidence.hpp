@@ -32,6 +32,9 @@ inline void record(const Receipt& r) noexcept {if(sink)sink(context,r);}
 struct Withdrawal {
     std::uint64_t tick{},store{},recipient{},provider{},total{};
     unsigned store_tile{},source_tile{},recipient_tile{},before{},after{};
+    // Zero is an actual consumed meal. Nonzero is a transferred portable
+    // portion retaining its original store deadline, not need relief.
+    std::uint64_t ration_expiry{};
 };
 using WithdrawalSink=void(*)(void*,const Withdrawal&) noexcept;
 inline WithdrawalSink withdrawal_sink=nullptr;

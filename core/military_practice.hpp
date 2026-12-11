@@ -2,6 +2,7 @@
 #include "military_admission.hpp"
 
 namespace genesis::military::practice {
+inline constexpr unsigned version=2;
 // Provisional physical practice cost, one existing condition unit per
 // credited action. Do not destroy the last usable unit until replacement
 // or discharge has a canonical transaction. No new experience ledger.
@@ -39,7 +40,7 @@ inline bool train(World& w,Citizen& soldier,equipment::Book& stock,
         if(!chair)continue;
         const auto term=polity::authority_term(w,knowledge,sites,farms,homes,
             *chair,office.store,sanctuary);
-        authorized=term.organization==book.organization&&
+        authorized=term.organization==book.organization&&mandate::for_term(farms,term)&&
             polity::membership(w,sites,farms,homes,soldier).polity==book.organization;
         break;
     }
@@ -56,8 +57,9 @@ inline bool advance(World& w,equipment::Book& stock,
         const multi_field::State& farms,const housing::State& homes,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     if(!project_labor::active||!stock.count||stock.count>stock.assets.size())return false;
-    for(unsigned i=0;i<stock.count;++i){
-        const auto& item=stock.assets[i];
+    const unsigned start=unsigned(w.tick%stock.count);
+    for(unsigned n=0;n<stock.count;++n){
+        const auto& item=stock.assets[(start+n)%stock.count];
         if(!item.holder||item.kind!=equipment::Kind::basic||item.condition<=1)continue;
         const auto slot=live_slot(w,item.holder);
         if(slot>=2&&slot<live_capacity&&slot-2<w.descendant_count&&
