@@ -9,9 +9,9 @@
 
 namespace genesis::lab::full_engine {
 // Explicit disposable host qualification path for the real FAT archive
-// and source receipt writer. The host segment envelope is deliberately
-// retained: physical FAT publication/power-loss and capacity qualification
-// are not implied. Never use this wrapper for an official world.
+// and source receipt writer. Publication uses exclusive FAT VFS attempts
+// and immutable metadata; physical power-loss/capacity qualification is
+// still required. Never use this wrapper for an official world.
 class FatRuntimeJournal {
     std::filesystem::path segment_directory_;
     storage::lab_full_device::DeviceArchiveCheckpoint checkpoint_;
@@ -40,7 +40,7 @@ class FatRuntimeJournal {
                 // Check the actual prior commitment before quarantining
                 // anything or admitting a further checkpoint.
                 if(!matched)throw std::runtime_error("checkpoint-bound journal prefix mismatch");
-            });
+            },true);
         return {std::move(ledger),chain.prefix()};
     }
 public:
@@ -53,7 +53,7 @@ public:
     // before opening the scratch indexes or evidence directory.
     void create_manifest(){
         checkpoint_.create_manifest();
-        if(!std::filesystem::create_directory(segment_directory_))
+        if(::mkdir(segment_directory_.c_str(),0700)!=0)
             throw std::runtime_error("FAT runtime journal directory already exists");
     }
     Index history_index(const integrated::State& state) const{
@@ -112,19 +112,16 @@ public:
             prior_prefix=*prior.journal;
         }
         const auto verified=reconcile(start,sim.state().world.seed,start,prior_prefix);
-        const auto paths=run_storage::new_segment_paths(segment_directory_,start,end);
-        if(!std::filesystem::create_directory(paths.first))
-            throw std::runtime_error("FAT runtime pending evidence directory already exists");
+        const auto attempt=run_storage::new_fat_attempt(segment_directory_,start,end);
         const auto result=run_segment(sim,index,lineage,seed_,cadence_,end,target,verified.ledger.peak,
-                                      paths.first,lifetime);
-        run_storage::immutable_text(paths.first/identity_name,identity_bytes());
+                                      attempt,lifetime);
+        run_storage::fat_immutable_text(attempt/identity_name,identity_bytes());
+        run_storage::fat_sync_segment_files(attempt);
         const auto meta=run_storage::segment_meta(seed_,sim.state().world.seed,cadence_,start,
-            result.end_tick,result.peak,result.status,paths.first);
-        run_storage::write_atomic(paths.first/"segment.meta",meta);
-        run_storage::sync_segment_contents(paths.first);
-        const auto committed=result.end_tick==end?paths.second:
-            run_storage::new_segment_paths(segment_directory_,start,result.end_tick).second;
-        run_storage::rename_synced(paths.first,committed);
+            result.end_tick,result.peak,result.status,attempt);
+        // Ready metadata is published last, without directory rename.
+        // Only the subsequent bound checkpoint makes this attempt visible.
+        run_storage::fat_immutable_text(attempt/"segment.meta",meta);
         // Validate the complete new owner evidence prefix before the
         // alternating checkpoint can refer to it. An interruption before
         // checkpoint publication makes only the future segment uncommitted.

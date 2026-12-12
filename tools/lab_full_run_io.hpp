@@ -4,6 +4,7 @@
 #include "lab_food_stock_evidence.hpp"
 #endif
 #include "../storage/lab_full_host_archive_checkpoint.hpp"
+#include "../storage/fat_file_io.hpp"
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
@@ -82,6 +83,34 @@ inline void immutable_text(const fs::path& path,const std::string& content){
         return;
     }
     write_atomic(path,content);
+}
+// Immutable FAT VFS publication uses the shared exclusive file writer,
+// flush and bounded readback. No temp-file rename or directory fsync.
+inline void fat_immutable_text(const fs::path& path,const std::string& content){
+    const storage::Bytes bytes(content.begin(),content.end());
+    storage::FatFiles files(path.parent_path().string());
+    const auto existing=files.read_path(path.string(),bytes.size());
+    if(!existing.missing){
+        if(existing.bytes!=bytes||!files.verify_path(path.string(),bytes))
+            throw std::runtime_error("immutable FAT metadata conflicts");
+        return;
+    }
+    files.write_path(path.string(),bytes,O_EXCL);
+    if(!files.verify_path(path.string(),bytes))
+        throw std::runtime_error("immutable FAT metadata readback mismatch");
+}
+inline void fat_sync_segment_files(const fs::path& directory){
+    for(const auto& entry:fs::directory_iterator(directory)){
+        if(!fs::is_regular_file(entry.symlink_status()))
+            throw std::runtime_error("unexpected non-file in FAT evidence attempt");
+        storage::Fd fd(::open(entry.path().c_str(),O_RDWR));
+        if(fd.value<0)throw storage::io_error("open FAT evidence for sync");
+        struct stat info{};
+        if(::fstat(fd.value,&info)!=0)throw storage::io_error("stat FAT evidence");
+        if(!S_ISREG(info.st_mode))throw std::runtime_error("FAT evidence output is not regular");
+        if(::fsync(fd.value)!=0)throw storage::io_error("sync FAT evidence");
+        fd.close_checked();
+    }
 }
 inline void sync_segment_contents(const fs::path& directory){
     for(const auto& entry:fs::directory_iterator(directory)){
