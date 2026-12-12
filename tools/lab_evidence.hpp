@@ -15,6 +15,7 @@
 #include "lab_enclosure_stock_evidence.hpp"
 #include "lab_military_service_evidence.hpp"
 #include "lab_war_evidence.hpp"
+#include "lab_prospecting_evidence.hpp"
 #endif
 #ifdef PG_LAB_CAREER_EVIDENCE
 #include "lab_career_position_evidence.hpp"
@@ -109,6 +110,7 @@ class Evidence {
     PolityHistory polity_history_;
     MilitaryServiceEvidence military_history_;
     WarEvidence war_history_;
+    ProspectingEvidence prospecting_;
     void council_event(const integrated::State& s,const char* kind,unsigned slot){
         const auto& c=food_council::at(s.farms,slot);
         council_events_<<s.world.tick<<','<<kind<<','<<c.chair<<','<<c.since<<','
@@ -294,7 +296,7 @@ public:
         people_(prefix+".pixels.csv"),events_(prefix+".events.csv"),land_(prefix+".land.csv"),
         services_(prefix+".services.csv"),hall_(prefix+".hall.csv"),
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        military_history_(prefix),war_history_(prefix),
+        military_history_(prefix),war_history_(prefix),prospecting_(prefix),
 #endif
         building_evidence_(prefix,s),
 #ifdef PG_LAB_CAREER_EVIDENCE
@@ -513,6 +515,7 @@ public:
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         war_history_.drain(sim.state().world.seed,sim.state().world.tick);
+        prospecting_.drain();
 #endif
 #ifdef PG_LAB_DISEASE_EVIDENCE
         disease_.drain();
@@ -658,6 +661,7 @@ public:
         council_events_.flush();
         polity_history_.observe(s,true);
         food_stock_snapshot(food_stocks_,s);food_stocks_.flush();
+        prospecting_.snapshot(s.world.tick,s.minerals);
         enclosure_stock_snapshot(enclosure_stocks_,s);enclosure_stocks_.flush();
 #endif
         hall::snapshot(hall_,s.world,s.knowledge,names_,
@@ -738,7 +742,7 @@ public:
         services_<<'\n';
         people_.flush();events_.flush();services_.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        military_history_.flush();war_history_.flush();
+        military_history_.flush();war_history_.flush();prospecting_.flush();
 #endif
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
         genesis_events_.flush();

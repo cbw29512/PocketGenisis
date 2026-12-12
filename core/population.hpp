@@ -47,7 +47,7 @@ inline bool valid_agent(const Citizen& c) noexcept {
        c.fatigue>100||c.rest_intent>1||
 #endif
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-       static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::process_material)||
+       static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::prospect)||
 #elif defined(PG_SKILLS_PROBE)
        static_cast<unsigned>(c.action)>static_cast<unsigned>(Action::learn_skill)||
 #elif defined(PG_BUILDING_UPKEEP_PROBE)

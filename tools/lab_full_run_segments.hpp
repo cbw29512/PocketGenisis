@@ -115,7 +115,7 @@ template<class Verify> inline Ledger reconcile_segments_checked(const fs::path& 
                 ".pixels.csv",".disease.csv",".disease-rolls.csv",".pollution.csv",".services.csv",".food-council.csv",".polity-membership.csv",
                 ".animal-harvests.csv",".materials.csv",".material-work.csv",
                 ".material-handoffs.csv",".material-locations.csv",
-                ".material-tools.csv",".material-tool-stocks.csv",".manure-work.csv",".manure-drops.csv",".cordage-work.csv",".cordage.csv",".clothing-work.csv",".equipment-production.csv",".military-service-events.csv",".wars.csv",".war-participants.csv"}){
+                ".material-tools.csv",".material-tool-stocks.csv",".manure-work.csv",".manure-drops.csv",".cordage-work.csv",".cordage.csv",".clothing-work.csv",".equipment-production.csv",".military-service-events.csv",".wars.csv",".war-participants.csv",".prospecting.csv",".prospecting-state.csv"}){
             const auto required=path/(prefix+suffix);
             if(!fs::is_regular_file(fs::symlink_status(required))||!fs::file_size(required))
                 throw std::runtime_error("missing required MVP evidence: "+required.string());

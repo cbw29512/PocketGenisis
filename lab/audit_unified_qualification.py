@@ -12,13 +12,14 @@ from audit_economic_work import audit as economy
 from audit_retired_lifetime_prefix import reconcile_deaths
 from audit_guardianship_prefix import audit as guardianship
 from observatory_segment_prefix import committed_prefix
+from audit_prospecting import audit as prospecting
 from observatory_live_checkpoint import committed_checkpoint
 
 LOG = logging.getLogger(__name__)
 # Independent readers already own these actual transactions. Never infer
 # a benefit from discovery or an aggregate population change alone.
 def require_profile(info, revision):
-    required = {"source_revision": revision, "planet_endowment_version": "1", "ordinary_technology_modifier_version": "2", "water_treatment_version": "2", "work_accident_version": "4", "predator_runtime_version": "2",
+    required = {"source_revision": revision, "prospecting_evidence_version": "1", "planet_endowment_version": "1", "ordinary_technology_modifier_version": "2", "water_treatment_version": "2", "work_accident_version": "4", "predator_runtime_version": "2",
                 "conflict_runtime_version": "5", "conflict_observation_version": "2",
                 "construction_tool_audit_version": "1", "spectrum_impact_version": "8", "spectrum_rate_policy_version": "9",
                 "disaster_personality_version": "1", "unified_preservation_version": "2",
@@ -60,7 +61,8 @@ def run(root, through, revision):
                "career_time": careers(root, through),
                "economy": economy(root, through),
                "retired_lifetime": archive,
-               "guardianship": guardianship(segments, info)}
+               "guardianship": guardianship(segments, info),
+               "prospecting": prospecting(segments, info)}
     for name in ("demographic", "positions", "career_time", "economy"):
         report = reports[name]
         if report.get("checkpoint_tick") != through or report.get("source_revision") != revision:

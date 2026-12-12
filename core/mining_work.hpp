@@ -15,7 +15,7 @@ struct Access {
     // False by default; the current discovery engine has no mining lessons.
     bool prospecting{},mining{};
 };
-inline constexpr unsigned survey_ticks=3,build_ticks=8,wood_cost=4,stone_cost=3;
+inline constexpr unsigned survey_ticks=terrain_resources::survey_ticks,build_ticks=8,wood_cost=4,stone_cost=3;
 inline constexpr std::uint16_t bin_capacity=32;
 struct Site {
     Stage stage{};
@@ -66,9 +66,9 @@ inline Result work(World& w,terrain_resources::State& minerals,
     if(s.stage==Stage::empty||s.stage==Stage::prospecting){
         if(!access.prospecting||s.progress>=survey_ticks)return Result::denied;
         s.tile=tile;s.stage=Stage::prospecting;
-        if(++s.progress<survey_ticks)return admit(Result::survey_work);
+        if(!terrain_resources::survey_step(deposit,s.progress))return Result::denied;
+        if(s.progress<survey_ticks)return admit(Result::survey_work);
         s.kind=deposit.kind;s.progress=0;s.stage=Stage::surveyed;
-        if(deposit.kind!=terrain_resources::Mineral::none)deposit.discovered=1;
         return admit(Result::survey_complete);
     }
     if(!access.mining||!basic_ore(s.kind)||deposit.kind!=s.kind||!deposit.discovered)

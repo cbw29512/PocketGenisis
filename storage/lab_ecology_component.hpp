@@ -12,14 +12,18 @@ struct Context {
 };
 inline constexpr std::uint32_t magic=0x43454750; // PGEC
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=11,rules=11;
+inline constexpr std::uint16_t version=12,rules=12;
 #elif defined(PG_LAB_RAW_HIDE_EXPERIMENT)
 inline constexpr std::uint16_t version=3,rules=4;
 #else
 inline constexpr std::uint16_t version=1,rules=2;
 #endif
 inline constexpr std::size_t size=46+
-    std::size_t(width)*height*(21+8*wildlife::species_count)+
+    std::size_t(width)*height*(21+8*wildlife::species_count
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+        +1
+#endif
+    )+
     8*(31+8*wildlife::species_count)+4
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT
     +hides::wire_size
