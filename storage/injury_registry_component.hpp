@@ -4,7 +4,11 @@
 
 namespace genesis::storage::injury_registry {
 inline constexpr std::uint32_t magic=0x47525750; // PWRG
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr std::uint16_t version=2; // retained care levels change episode semantics
+#else
 inline constexpr std::uint16_t version=1;
+#endif
 // Wire capacity is derived from the existing positive wound-point invariant.
 inline constexpr std::size_t envelope_bytes=4+2+8+8+2+4;
 inline constexpr std::size_t patient_prefix_bytes=8+4;

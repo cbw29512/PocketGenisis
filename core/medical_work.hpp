@@ -22,8 +22,9 @@ inline Offer offer(const runtime::Registry& registry,const World& w,
        worker.x>=width||worker.y>=height||
        !discovery::available(worker)||is_ill(worker)||
        discovery::inside_sanctuary(worker,sanctuary)||
-       !discovery::actor_knows(knowledge,worker,discovery::wound_care)||
-       !technology_effects::retained(knowledge,worker,discovery::wound_care).level)return {};
+       !discovery::actor_knows(knowledge,worker,discovery::wound_care))return {};
+    const auto retained=technology_effects::retained(knowledge,worker,discovery::wound_care);
+    if(!retained.level)return {};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // Do not consume the researcher's reserved labor or offer treatment
     // on an inaccessible water tile. Higher priority survival stays first.
@@ -31,6 +32,11 @@ inline Offer offer(const runtime::Registry& registry,const World& w,
        !land_walkable(w,worker.x,worker.y)||!work_accident::available()||
        !career::work_time::can_credit(worker.career_time,
           unsigned(career::registry::Role::wound_caregiver),w.tick+1))return {};
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto care_level=retained.level;
+#else
+    constexpr unsigned care_level=1;
 #endif
     const auto* holder=discovery::holder_at(knowledge,worker.id);
     if(!holder||!(holder->known&discovery::tech_bit(discovery::wound_care)))return {};
@@ -58,7 +64,7 @@ inline Offer offer(const runtime::Registry& registry,const World& w,
             const auto& e=ledger.active[i];
             if(e.rule!=runtime::rule||(e.status!=EpisodeStatus::failed&&
                e.status!=EpisodeStatus::pending))continue;
-            const auto aid=recovery_policy(runtime::first_aid_row,e.severity);
+            const auto aid=runtime::first_aid_policy(e.severity,care_level);
             if(!valid_recovery_policy(aid)||aid.duration_ticks>UINT64_MAX-service_tick)continue;
             // Early treatment replaces an unconsumed natural assessment only
             // when its actual completion would be no later. Never roll both.
@@ -72,9 +78,9 @@ inline Offer offer(const runtime::Registry& registry,const World& w,
     }
     if(!chosen)return {};
     auto next=*chosen;
-    const auto policy=recovery_policy(runtime::first_aid_row,next.severity);
+    const auto policy=runtime::first_aid_policy(next.severity,care_level);
     if(!valid_recovery_policy(policy)||policy.duration_ticks>UINT64_MAX-service_tick)return {};
-    next.rule=runtime::first_aid_rule;next.care_level=1;
+    next.rule=runtime::first_aid_rule;next.care_level=care_level;
     next.provider=worker.id;next.treatment_tick=service_tick;
     next.due=service_tick+policy.duration_ticks;next.winning_faces=policy.winning_faces;
     next.status=EpisodeStatus::pending;next.assessed_tick=0;next.assessment_roll=recovery_faces;
