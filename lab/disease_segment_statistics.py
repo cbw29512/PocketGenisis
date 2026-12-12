@@ -22,18 +22,21 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
             ledger_version in ("2", "3") and ledger_version != info.get("pollution_exposure_version")) or (
             info.get("pollution_exposure_version") in ("2", "3") and ledger_version != info.get("pollution_exposure_version")):
         raise ValueError("Unsupported spatial pollution evidence")
+    treatment_version = info.get("water_treatment_version")
+    if treated != (treatment_version in ("1", "2")) or (treatment_version == "2" and
+            (not polluted or info.get("ordinary_technology_modifier_version") != "2")):
+        raise ValueError("Water treatment policy identity mismatch")
+    prevention_per_level = 100 if treatment_version == "2" else 10
     spatial = None
     if ledger_version:
         from audit_pollution import PollutionReplay
-        spatial = PollutionReplay(int(info["map_width"])*int(info["map_height"]), ledger_version)
+        spatial = PollutionReplay(int(info["map_width"])*int(info["map_height"]), ledger_version, prevention_per_level)
     kinds = KINDS + (("pollution_exposure",) if polluted else ())
     pollution_fields = ("water_tile", "organic_burden", "water_before", "water_after", "resistance")
     continuous = ledger_version == "3"
     if continuous:
         pollution_fields += ("water_source_tick",)
     polluted_draws = set()
-    if treated != (info.get("water_treatment_version") == "1"):
-        raise ValueError("Water treatment policy identity mismatch")
     episode_version = info.get("disease_episode_version")
     if episode_version not in (None, "1", "2", "3") or (episode_version and not continuous):
         raise ValueError("Unsupported disease episode policy")
@@ -197,16 +200,21 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                 reduction = 0
                 if treated:
                     advance_service(tick)
-                    reduction = uint(row["prevention_faces"], "prevention faces", 50)
-                    expected = (10 * service_levels.get(int(row["pixel_id"]), 0)
+                    reduction = uint(row["prevention_faces"], "prevention faces", 5*prevention_per_level)
+                    expected = (prevention_per_level * service_levels.get(int(row["pixel_id"]), 0)
                                 if kind in ("introduction_exposure", "pollution_exposure") and row["strain"] == "0" and service_tick == tick else 0)
                     # Continuous pollution draws match the selected drink's
                     # actual earlier treatment through independent spatial replay.
                     if not (continuous and kind == "pollution_exposure") and reduction != expected:
                         raise ValueError("Disease prevention lacks matching paid treatment")
                     prevention["exposures_modified"] += int(reduction > 0)
-                    prevention["winning_faces_removed"] += min(reduction, min(10000, base * modifier // 100))
-                if faces != max(0, min(10000, base * modifier // 100)-reduction) or (raw < faces) != (row["success"] == "1"):
+                modified = min(10000, base * modifier // 100)
+                effective = max(0, modified-reduction)
+                if treatment_version == "2":
+                    effective = modified if modified in (0, 10000) else max(1, effective)
+                if treated:
+                    prevention["winning_faces_removed"] += modified-effective
+                if faces != effective or (raw < faces) != (row["success"] == "1"):
                     raise ValueError("Disease draw disagrees with threshold or modifier")
                 if kind == "introduction_gate" and (
                         base != gate_faces or modifier != 100 or tick % gate_interval

@@ -44,7 +44,7 @@ inline bool valid_pending(const Citizen& c) noexcept {
     if(!p.tick)return !p.burden&&!p.tile_plus_one&&!p.water_before&&!p.prevention_faces;
     return c.id>=3&&p.tick>=c.birth_tick&&p.burden&&p.tile_plus_one&&
         p.tile_plus_one<=std::size_t(width)*height&&p.water_before&&
-        p.prevention_faces<=50&&p.prevention_faces%10==0;
+        p.prevention_faces<=500&&p.prevention_faces%100==0;
 }
 // Boundary validators must reject future or stale unresolved exposure.
 // A completed pulse has consumed or discarded the window for every Pixel.

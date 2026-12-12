@@ -165,6 +165,21 @@ class ContinuousExposureTest(unittest.TestCase):
                 replay.segment(second, prefix, 30, 60)
                 self.assertEqual((replay.draws, replay.pending), (1, {}))
 
+                # Revised unified treatment keeps the 200-face paid
+                # benefit intact across checkpoints; legacy remains 20.
+                revised = pending.replace(",20\n", ",200\n")
+                write(first, "pixels", "0,sample,3,0,0,0,0,0,0,0,0\n"+revised)
+                write(second, "pixels", revised+"60,sample,3,0,0,0,0,0,0,0,0\n")
+                write(second, "disease-rolls", "60,pollution_exposure,3,8,5,9,8,2,200\n")
+                replay = PollutionReplay(6000, "3", 100)
+                replay.segment(first, prefix, 0, 30)
+                replay.segment(second, prefix, 30, 60)
+                self.assertEqual(replay.draws, 1)
+                with self.assertRaisesRegex(ValueError, "Persisted pending water exposure"):
+                    PollutionReplay(6000, "3").segment(first, prefix, 0, 30)
+                write(first, "pixels", "0,sample,3,0,0,0,0,0,0,0,0\n"+pending)
+                write(second, "pixels", pending+"60,sample,3,0,0,0,0,0,0,0,0\n")
+
                 write(second, "disease-rolls", "60,pollution_exposure,3,8,5,9,8,2,30\n")
                 replay = PollutionReplay(6000, "3")
                 replay.segment(first, prefix, 0, 30)

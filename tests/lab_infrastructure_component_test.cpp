@@ -136,7 +136,7 @@ static void check_paid_expansion(){
     for(unsigned level=0;level<=5;++level){
         check(storage::batches::unified_fresh_life(level)==expected_life[level]&&
               discovery::retained_research_complexity(discovery::food_storage,level)==-50*int(level)&&
-              discovery::retained_research_complexity(discovery::stone_tools,level)==-5*int(level),
+              discovery::retained_research_complexity(discovery::stone_tools,level)==-50*int(level),
               "unified storage and research counterweight remain consistent");
     }
     work_accident::Capture exposure;

@@ -108,7 +108,7 @@ inline constexpr std::size_t citizen_bytes=8+2+2+6+5+5+2+2+2+1+
     +career::work_time::wire_bytes
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +2+9*8+2+1+1+24+2+8+2*8+2*2+1+3*8+4+24
+    +2+9*8+2+1+1+24+2+8+2*8+2*2+2+3*8+4+24
 #endif
     ;
 }

@@ -9,7 +9,7 @@ namespace genesis::water_treatment {
 // Only the existing fictional strain zero's environmental exposure is
 // modeled as water-associated in this candidate. Contact stays unchanged.
 // Benefits apply to the actual drink in the current tick only.
-inline constexpr unsigned version=1,environmental_strain=0,fuel_cost=1;
+inline constexpr unsigned version=probability::ordinary_runtime_version,environmental_strain=0,fuel_cost=1;
 struct Receipt {
     std::uint64_t tick{},recipient{},provider{},community{};
     std::size_t hearth{};
@@ -50,7 +50,7 @@ inline bool pay(World& w,const Citizen& recipient,const Citizen& provider,
     if(slot>=2){
         auto& pending=w.descendants[slot-2].pending_water;
         if(pending.tick==active->tick)
-            pending.prevention_faces=static_cast<std::uint8_t>(probability::ordinary_level(level).benefit);
+            pending.prevention_faces=static_cast<std::uint16_t>(probability::operating_level(level).benefit);
     }
 #endif
     return true;
@@ -58,6 +58,6 @@ inline bool pay(World& w,const Citizen& recipient,const Citizen& provider,
 inline unsigned reduction(const World& w,std::size_t slot,std::size_t strain) noexcept {
     if(!active||active->fault||active->tick!=w.tick||slot>=live_capacity||
        strain!=environmental_strain)return 0;
-    return static_cast<unsigned>(probability::ordinary_level(active->levels[slot]).benefit);
+    return static_cast<unsigned>(probability::operating_level(active->levels[slot]).benefit);
 }
 }

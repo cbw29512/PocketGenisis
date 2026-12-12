@@ -125,3 +125,21 @@ Stone tools replace manual construction actions through the existing determinist
 ### Unified storage integration
 
 Unified Food Storage v2 uses the later Food Storage specific baseline: +100 bp of fresh-batch lifetime and −50 bp of upgrade chance per retained level, on the existing paid upgrade roll. A 240-tick base yields 242, 244, 247, 249, and 252 ticks for levels 1–5 after one whole-tick rounding. Existing food is not refreshed, and no dice are added to storage. Other technologies retain their existing policy. Paid work, capacity and local knowledge remain authoritative. The deposit records its actual deadline; independent replay understands both v1 (+10 bp per level) and v2, while checkpoint identity separates their rules.
+
+### Unified ordinary technology modifier policy (owner direction 2026-12-12)
+
+All ordinary retained levels use +100 basis points of the relevant benefit
+and a -50 basis point counterweight per level (1–5). AI remains separate,
+with no newly selected costs. Existing physical owners, resource debits and
+real work requirements remain authoritative; research complexity alone is
+not a substitute for each technology's operating tradeoff. The unified
+research owner now uses the same level coefficient for all registry IDs,
+not a food-storage exception. Paid water prevention uses the same benefit,
+keeps the actual fuel debit, retains the benefit across the existing drink
+window and refuses to turn an otherwise uncertain disease outcome into an
+impossible one. No new randomness or effect is granted from catalog entry
+alone. The versioned saved Citizen and history row, research fingerprint,
+run metadata and independent evidence readers distinguish the revised
+unified policy from the older comparison profiles. This is shared policy
+wiring, not proof that all 156 design technologies have actual runtime
+operations or that D09 is complete.

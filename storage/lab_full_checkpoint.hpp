@@ -151,7 +151,7 @@ inline constexpr std::uint64_t profile_identity() noexcept {
 #ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
     h=mix(h,water_treatment::version);h=mix(h,water_treatment::environmental_strain);
     h=mix(h,water_treatment::fuel_cost);
-    for(unsigned level=0;level<=5;++level)h=mix(h,probability::ordinary_level(level).benefit);
+    for(unsigned level=0;level<=5;++level)h=mix(h,probability::operating_level(level).benefit);
 #endif
 #endif
 #ifdef PG_LAB_SPECTRUM_EXPERIMENT

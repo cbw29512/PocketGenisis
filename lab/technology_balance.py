@@ -36,7 +36,7 @@ def validate_balance(catalog, contract, statistics_source=None):
         raise ValueError("every catalog technology requires exactly one balance contract")
     ordinary = contract["policy"]["ordinary"]
     if (ordinary["max_level"], ordinary["benefit_bp_per_level"],
-            ordinary["research_complexity_bp_per_level"]) != (5, 10, 5):
+            ordinary["research_complexity_bp_per_level"]) != (5, 100, 50):
         raise ValueError("ordinary level policy changed")
     if contract["policy"]["ai"] != {"max_level": 100, "curve": "unqualified"}:
         raise ValueError("AI curve must remain separately unqualified")
@@ -52,7 +52,7 @@ def validate_balance(catalog, contract, statistics_source=None):
             if not isinstance(row[field], str) or not row[field].strip():
                 raise ValueError(f"missing causal {field}: {ident}")
         expected = ((100, "ai_curve_unqualified") if ident == "artificial_intelligence"
-                    else (5, "ordinary_10bp_5bp"))
+                    else (5, "ordinary_100bp_50bp"))
         if (row["max_level"], row["level_rule"]) != expected:
             raise ValueError(f"level policy drift: {ident}")
         measurements = row["measurements"]

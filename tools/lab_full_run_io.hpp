@@ -229,7 +229,8 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\ndisease_introduction_interval="<<disease_introduction::interval<<"\n";
     #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    out<<"material_batch_version="<<material_work::batch_version<<"\n"
+    out<<"ordinary_technology_modifier_version="<<probability::ordinary_runtime_version<<"\n"
+       <<"material_batch_version="<<material_work::batch_version<<"\n"
        <<"material_handoff_version="<<material_handoff::version<<"\n"
        <<"material_capacity_version=1\n"
        <<"raw_hide_slots="<<hides::slots<<"\n"
@@ -294,6 +295,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     if(field(m,"food_stock_evidence_version")!=lab::food_stock_evidence_version||
        field(m,"food_store_count")!=construction::store_count)
         throw std::runtime_error("food stock evidence policy mismatch");
+    if(field(m,"ordinary_technology_modifier_version")!=probability::ordinary_runtime_version)
+        throw std::runtime_error("ordinary technology modifier policy mismatch");
     if(field(m,"unified_preservation_version")!=storage::batches::unified_preservation_version)
         throw std::runtime_error("food preservation policy mismatch");
     if(field(m,"food_site_evidence_version")!=food_work::site_evidence_version)
