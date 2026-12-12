@@ -63,8 +63,13 @@ template<class HistoryIndex> inline SegmentResult run_segment(integrated::Simula
 #endif
 #endif
     std::ostringstream catalog,gaps;write_event_catalog(catalog);write_accounting_gaps(gaps);
+#ifdef PG_LAB_FAT_EVIDENCE_EXPERIMENT
+    run_storage::fat_immutable_text(directory/"event_catalog.csv",catalog.str());
+    run_storage::fat_immutable_text(directory/"accounting_gaps.csv",gaps.str());
+#else
     run_storage::immutable_text(directory/"event_catalog.csv",catalog.str());
     run_storage::immutable_text(directory/"accounting_gaps.csv",gaps.str());
+#endif
     const HistorySummary history_summary{history.count(),history.causes()};
     bool first=true;std::array<FoodWatch,construction::store_count> food{};
     const auto food_total=[&](std::uint64_t FoodWatch::*field){

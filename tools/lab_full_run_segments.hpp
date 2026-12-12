@@ -9,8 +9,58 @@
 namespace genesis::lab::full_engine::run_storage {
 struct Segment {std::uint64_t start{},end{},peak{};fs::path path;};
 struct Ledger {std::uint64_t peak{2};std::vector<Segment> committed;};
+// FAT directories are exclusive attempts, not a claim that directory
+// rename is atomic. A complete attempt has an immutable segment.meta;
+// checkpoint commitment admits it. Future attempts are quarantined with
+// an exclusive, read-back-verified marker, without deleting source data.
+inline constexpr const char* abandoned_marker="abandoned.pgja";
+struct AttemptRange {std::uint64_t start{},planned_end{},ordinal{};};
+inline AttemptRange fat_attempt_range(const std::string& name){
+    constexpr const char* prefix="segment-";
+    constexpr const char* suffix=".attempt";
+    if(name.size()<=16||name.compare(0,8,prefix)!=0||
+       name.compare(name.size()-8,8,suffix)!=0)
+        throw std::runtime_error("unknown FAT evidence attempt format");
+    const auto body=name.substr(8,name.size()-16);
+    const auto a=body.find('-'),b=a==std::string::npos?a:body.find('-',a+1);
+    if(a==std::string::npos||b==std::string::npos)
+        throw std::runtime_error("invalid FAT evidence attempt range");
+    AttemptRange value{number(body.substr(0,a),"attempt start"),
+        number(body.substr(a+1,b-a-1),"attempt end"),number(body.substr(b+1),"attempt ordinal")};
+    if(value.planned_end<=value.start||
+       name!="segment-"+std::to_string(value.start)+"-"+std::to_string(value.planned_end)+"-"+
+             std::to_string(value.ordinal)+".attempt")
+        throw std::runtime_error("noncanonical FAT evidence attempt range");
+    return value;
+}
+inline std::string abandonment(const std::string& name){return "PGJA1\n"+name+"\n";}
+inline bool fat_abandoned(const fs::path& path){
+    const auto marker=path/abandoned_marker;
+    const auto expected=abandonment(path.filename().string());
+    storage::FatFiles files(path.string());
+    const auto stored=files.read_path(marker.string(),expected.size());
+    if(stored.missing)return false;
+    if(stored.bytes!=storage::Bytes(expected.begin(),expected.end()))
+        throw std::runtime_error("invalid FAT evidence abandonment marker");
+    return true;
+}
+inline void fat_abandon(const fs::path& path){
+    fat_immutable_text(path/abandoned_marker,abandonment(path.filename().string()));
+}
+inline fs::path new_fat_attempt(const fs::path& directory,std::uint64_t start,std::uint64_t end){
+    if(end<=start)throw std::runtime_error("invalid FAT attempt range");
+    // A bounded number of attempts per interval. Never reopen or overwrite
+    // an old attempt even when its directory contains no manifest.
+    for(unsigned ordinal=0;ordinal<1024;++ordinal){
+        const auto path=directory/("segment-"+std::to_string(start)+"-"+std::to_string(end)+"-"+
+                                   std::to_string(ordinal)+".attempt");
+        if(::mkdir(path.c_str(),0700)==0)return path;
+        if(errno!=EEXIST)throw storage::io_error("create FAT evidence attempt");
+    }
+    throw std::runtime_error("FAT evidence attempt limit requires explicit recovery");
+}
 template<class Verify> inline Ledger reconcile_segments_checked(const fs::path& directory,std::uint64_t checkpoint_tick,
-        std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence,const Verify& verify){
+        std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence,const Verify& verify,bool fat_attempts=false){
     Ledger ledger;
     std::vector<fs::path> uncommitted;
     const auto laws=world_step::persistable_laws(cadence);
@@ -19,11 +69,20 @@ template<class Verify> inline Ledger reconcile_segments_checked(const fs::path& 
         if(!fs::is_directory(status))throw std::runtime_error("unexpected non-directory in evidence segment directory");
         const auto path=entry.path();
         const auto name=path.filename().string();
-        if(name.size()>=8&&name.substr(name.size()-8)==".pending"){uncommitted.push_back(path);continue;}
-        if(name.size()>=9&&name.substr(name.size()-9)==".orphaned")continue;
-        if(name.find(".orphaned.")!=std::string::npos)continue;
-        if(name.size()<8||name.substr(name.size()-8)!=".segment")
-            throw std::runtime_error("unknown evidence segment state");
+        AttemptRange attempt{};
+        if(fat_attempts){
+            attempt=fat_attempt_range(name);
+            if(fat_abandoned(path))continue;
+            // Do not parse incomplete or torn metadata for a future
+            // attempt. Its start is later than the durable prefix.
+            if(attempt.start>=checkpoint_tick){uncommitted.push_back(path);continue;}
+        }else{
+            if(name.size()>=8&&name.substr(name.size()-8)==".pending"){uncommitted.push_back(path);continue;}
+            if(name.size()>=9&&name.substr(name.size()-9)==".orphaned")continue;
+            if(name.find(".orphaned.")!=std::string::npos)continue;
+            if(name.size()<8||name.substr(name.size()-8)!=".segment")
+                throw std::runtime_error("unknown evidence segment state");
+        }
         const auto m=read_meta(path/"segment.meta");
         if(field(m,"schema")!=2||field(m,"requested_seed")!=seed||
            field(m,"accepted_seed")!=accepted||field(m,"cadence")!=cadence||
@@ -40,6 +99,8 @@ template<class Verify> inline Ledger reconcile_segments_checked(const fs::path& 
             throw std::runtime_error("evidence segment metrics scope mismatch");
         Segment s{field(m,"start_tick"),field(m,"end_tick"),field(m,"peak"),path};
         if(s.end<=s.start||s.peak<2)throw std::runtime_error("invalid evidence segment range or peak");
+        if(fat_attempts&&(s.start!=attempt.start||s.end>attempt.planned_end||s.end>checkpoint_tick))
+            throw std::runtime_error("committed FAT evidence range conflicts with its attempt");
         // A published segment beyond the checkpoint is an uncommitted attempt.
         // Preserve it, but do not require its output manifest to be complete.
         if(s.end>checkpoint_tick){uncommitted.push_back(path);continue;}
@@ -104,7 +165,7 @@ template<class Verify> inline Ledger reconcile_segments_checked(const fs::path& 
     verify(ledger);
     // Validate the complete committed prefix before any filesystem mutation.
     std::sort(uncommitted.begin(),uncommitted.end());
-    for(const auto& path:uncommitted)orphan(path);
+    for(const auto& path:uncommitted){if(fat_attempts)fat_abandon(path);else orphan(path);}
     return ledger;
 }
 inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpoint_tick,

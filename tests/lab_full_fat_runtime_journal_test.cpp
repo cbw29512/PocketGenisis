@@ -43,9 +43,10 @@ int main(){
             if(start==3){
                 // Interrupted, uncommitted segment data never becomes
                 // part of the checkpoint-visible lifetime prefix.
-                const auto pending=std::filesystem::path(folder.path)/"segments/segment-3-6-0.pending";
+                const auto pending=std::filesystem::path(folder.path)/"segments/segment-3-6-0.attempt";
                 check(std::filesystem::create_directory(pending),"create interruption fixture");
                 std::ofstream(pending/"partial.csv")<<"partial";
+                std::ofstream(pending/"segment.meta")<<"torn incomplete metadata";
             }
             auto loaded=runtime.load();
             check(loaded.snapshot->context.tick==start&&loaded.journal&&
@@ -61,23 +62,26 @@ int main(){
         }
         {
             const auto loaded=runtime.load();
-            const auto ledger=full::run_storage::reconcile_segments(
-                std::filesystem::path(folder.path)/"segments",6,seed,loaded.snapshot->context.seed,cadence);
+            const auto ledger=full::run_storage::reconcile_segments_checked(
+                std::filesystem::path(folder.path)/"segments",6,seed,loaded.snapshot->context.seed,cadence,
+                [](const full::run_storage::Ledger&){},true);
             check(loaded.generation==3&&ledger.committed.size()==2&&loaded.journal&&
                   loaded.journal->count==2,"two exact committed ranges");
             device::DeviceArchiveCheckpoint old_adapter(folder.path,id,[]{return UINT64_C(1)<<33;});
             rejects([&]{(void)old_adapter.load(seed,cadence);},"legacy reader bypassed journal commitment");
-            check(std::filesystem::is_directory(std::filesystem::path(folder.path)/
-                  "segments/segment-3-6-0.pending.orphaned"),"future attempt not isolated");
+            check(full::run_storage::fat_abandoned(std::filesystem::path(folder.path)/
+                  "segments/segment-3-6-0.attempt"),"future attempt not isolated");
+            check(std::filesystem::is_regular_file(std::filesystem::path(folder.path)/
+                  "segments/segment-3-6-0.attempt/partial.csv"),"abandoned attempt destroyed");
         }
-        const auto first=std::filesystem::path(folder.path)/"segments/segment-0-3-0.segment";
+        const auto first=std::filesystem::path(folder.path)/"segments/segment-0-3-0.attempt";
         const auto file=first/"seed-47.pixels.csv";
         {
             std::ifstream in(file);std::string row;unsigned creations=0;
             while(std::getline(in,row))creations+=row.find(",creation,")!=std::string::npos;
             check(creations==20,"actual Genesis receipts missing or duplicated");
         }
-        const auto second=std::filesystem::path(folder.path)/"segments/segment-3-6-0.segment";
+        const auto second=std::filesystem::path(folder.path)/"segments/segment-3-6-1.attempt";
         {
             std::ifstream in(second/"seed-47.pixels.csv");std::string row;
             check(bool(in),"missing reopened source");
@@ -88,6 +92,15 @@ int main(){
             check(std::filesystem::file_size(first/source)>0&&
                   std::filesystem::file_size(second/source)>0,"source header missing");
         }
+        // A torn quarantine marker must never be interpreted as a valid
+        // abandonment, nor may recovery overwrite it or the prior slot.
+        const auto torn=std::filesystem::path(folder.path)/"segments/segment-6-8-0.attempt";
+        check(std::filesystem::create_directory(torn),"create torn marker fixture");
+        {std::ofstream(torn/full::run_storage::abandoned_marker)<<"PGJA";}
+        rejects([&]{(void)runtime.load();},"torn abandonment silently accepted");
+        check(std::filesystem::file_size(torn/full::run_storage::abandoned_marker)==4,
+              "torn marker overwritten");
+        std::filesystem::remove_all(torn); // test-only fixture cleanup
         // A committed file change of the same length cannot disappear on
         // resume. Refuse before the actual checkpoint is advanced.
         {
@@ -101,15 +114,21 @@ int main(){
         const auto rewritten=full::run_storage::segment_meta(seed,seed,cadence,0,3,
             full::run_storage::field(meta,"peak"),meta.at("status"),first);
         full::run_storage::write_atomic(first/"segment.meta",rewritten);
-        check(full::run_storage::reconcile_segments(std::filesystem::path(folder.path)/"segments",
-            6,seed,seed,cadence).committed.size()==2,"substitution fixture is not self-consistent");
+        check(full::run_storage::reconcile_segments_checked(std::filesystem::path(folder.path)/"segments",
+            6,seed,seed,cadence,[](const full::run_storage::Ledger&){},true).committed.size()==2,"substitution fixture is not self-consistent");
         rejects([&]{(void)runtime.load();},"rewritten manifest bypassed checkpoint commitment");
         // A corrupt prefix must not trigger even orphan quarantine.
-        const auto pending=std::filesystem::path(folder.path)/"segments/segment-6-9-0.pending";
+        const auto pending=std::filesystem::path(folder.path)/"segments/segment-6-9-0.attempt";
         check(std::filesystem::create_directory(pending),"create future attempt fixture");
         rejects([&]{(void)runtime.load();},"rewritten prefix accepted with future attempt");
-        check(std::filesystem::is_directory(pending),"invalid prefix mutated future attempt");
+        check(std::filesystem::is_directory(pending)&&!full::run_storage::fat_abandoned(pending),
+              "invalid prefix mutated future attempt");
         check(!::setrlimit(RLIMIT_NOFILE,&old),"restore descriptor bound");
+        const auto immutable=std::filesystem::path(folder.path)/"fixture.meta";
+        full::run_storage::fat_immutable_text(immutable,"exact");
+        full::run_storage::fat_immutable_text(immutable,"exact");
+        rejects([&]{full::run_storage::fat_immutable_text(immutable,"other");},
+                "immutable FAT metadata overwritten");
         // Refuse overwriting an existing source and changed file extents.
         const auto scratch=folder.path+"/stream.csv";
         {
