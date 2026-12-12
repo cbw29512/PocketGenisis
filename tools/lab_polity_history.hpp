@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/polity_membership.hpp"
 #include <fstream>
 #include <stdexcept>
@@ -9,7 +10,7 @@ namespace genesis::lab {
 // Persist complete frames only on actual changes and committed snapshots.
 // The initial frame of each segment is re-derived from the restored world.
 class PolityHistory {
-    std::ofstream out_;
+    EvidenceFile out_;
     polity::Census previous_{};
     bool initialized_{};
 public:

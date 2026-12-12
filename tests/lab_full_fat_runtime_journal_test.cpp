@@ -1,0 +1,108 @@
+// Controlled actual full engine ticks; not a long simulation or balance run.
+#define PG_LAB_MVP_WIRING_EXPERIMENT
+#define PG_LAB_FAT_EVIDENCE_EXPERIMENT
+#define PG_CONFLICT_GATE_FACES 500
+#define PG_CONFLICT_ESCALATION_FACES 500
+#define PG_CONFLICT_MAX_DAMAGE 100
+#include "../tools/lab_full_fat_runtime_journal.hpp"
+#include <fstream>
+#include <iostream>
+using namespace genesis;
+namespace full=genesis::lab::full_engine;
+namespace archive=storage::lab_full_archive_checkpoint;
+namespace device=storage::lab_full_device;
+static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+template<class F> static void rejects(const F& f,const char* why){
+    try{f();}catch(const std::exception&){return;}throw std::runtime_error(why);
+}
+struct Directory{
+    std::string path="/tmp/pg-fat-journal-XXXXXX";
+    Directory(){if(!::mkdtemp(path.data()))throw std::runtime_error("fixture directory");}
+    ~Directory(){std::error_code e;std::filesystem::remove_all(path,e);}
+};
+int main(){
+    try{
+        // Simulate a small VFS handle budget. The full existing writer opens
+        // more than fifty sources; the FAT candidate must not hold them all.
+        rlimit old{};check(!::getrlimit(RLIMIT_NOFILE,&old),"get descriptor bound");
+        rlimit limited=old;limited.rlim_cur=std::min<rlim_t>(old.rlim_cur,12);
+        check(!::setrlimit(RLIMIT_NOFILE,&limited),"set descriptor bound");
+        Directory folder;
+        constexpr std::uint64_t seed=47,cadence=43200;
+        storage::world_identity::Uuid entropy{};entropy[0]=42;
+        const auto id=storage::world_identity::make(entropy,1,false);
+        full::FatRuntimeJournal runtime(folder.path,id,seed,cadence,[]{return UINT64_C(1)<<33;});
+        runtime.create_manifest();
+        {
+            auto sim=std::make_unique<integrated::Simulation>();
+            check(sim->create(seed)&&sim->configure_cadence(cadence),"create actual unified origin");
+            auto index=runtime.history_index(sim->state());
+            check(runtime.create(sim->state(),index).generation==1,"create journal origin");
+        }
+        for(std::uint64_t start:{0,3}){
+            if(start==3){
+                // Interrupted, uncommitted segment data never becomes
+                // part of the checkpoint-visible lifetime prefix.
+                const auto pending=std::filesystem::path(folder.path)/"segments/segment-3-6-0.pending";
+                check(std::filesystem::create_directory(pending),"create interruption fixture");
+                std::ofstream(pending/"partial.csv")<<"partial";
+            }
+            auto loaded=runtime.load();
+            check(loaded.snapshot->context.tick==start,"restore committed journal");
+            auto sim=std::make_unique<integrated::Simulation>();
+            check(archive::install(*sim,*loaded.snapshot,loaded.history),"install actual full profile");
+            auto lineage=storage::ReplayLineage::build_verified(sim->state().world,loaded.history);
+            runtime.recover_retirement(sim,loaded,lineage);
+            loaded.snapshot.reset();
+            full::LifetimeEvidence lifetime(sim->state().world,loaded.history,folder.path);
+            auto result=runtime.run_and_commit(sim,loaded.history,lineage,start+3,start+3,lifetime);
+            check(result.end_tick==start+3,"actual journal did not advance");
+        }
+        {
+            const auto loaded=runtime.load();
+            const auto ledger=full::run_storage::reconcile_segments(
+                std::filesystem::path(folder.path)/"segments",6,seed,loaded.snapshot->context.seed,cadence);
+            check(loaded.generation==3&&ledger.committed.size()==2,"two exact committed ranges");
+            check(std::filesystem::is_directory(std::filesystem::path(folder.path)/
+                  "segments/segment-3-6-0.pending.orphaned"),"future attempt not isolated");
+        }
+        const auto first=std::filesystem::path(folder.path)/"segments/segment-0-3-0.segment";
+        const auto file=first/"seed-47.pixels.csv";
+        {
+            std::ifstream in(file);std::string row;unsigned creations=0;
+            while(std::getline(in,row))creations+=row.find(",creation,")!=std::string::npos;
+            check(creations==20,"actual Genesis receipts missing or duplicated");
+        }
+        const auto second=std::filesystem::path(folder.path)/"segments/segment-3-6-0.segment";
+        {
+            std::ifstream in(second/"seed-47.pixels.csv");std::string row;
+            check(bool(in),"missing reopened source");
+            while(std::getline(in,row))check(row.find(",creation,")==std::string::npos,"Genesis duplicated on resume");
+        }
+        for(const auto* source:{"seed-47.guardianship.csv","seed-47.residence.csv",
+                                "seed-47.personality-events.csv","seed-47.events.csv"}){
+            check(std::filesystem::file_size(first/source)>0&&
+                  std::filesystem::file_size(second/source)>0,"source header missing");
+        }
+        // A committed file change of the same length cannot disappear on
+        // resume. Refuse before the actual checkpoint is advanced.
+        {
+            std::fstream out(file,std::ios::in|std::ios::out|std::ios::binary);
+            out.put('X');out.flush();check(bool(out),"mutate controlled receipt");
+        }
+        rejects([&]{(void)runtime.load();},"tampered committed source admitted");
+        check(!::setrlimit(RLIMIT_NOFILE,&old),"restore descriptor bound");
+        // Refuse overwriting an existing source and changed file extents.
+        const auto scratch=folder.path+"/stream.csv";
+        {
+            genesis::lab::EvidenceFile output(scratch);output.exceptions(std::ios::badbit|std::ios::failbit);
+            output<<std::string(1000,'a');output.flush();
+            {std::ofstream other(scratch,std::ios::app);other<<'x';}
+            rejects([&]{output<<'b';output.flush();},"changed extent admitted");
+        }
+        rejects([&]{genesis::lab::EvidenceFile duplicate(scratch);
+                    duplicate.exceptions(std::ios::badbit|std::ios::failbit);},"existing source overwritten");
+        std::cout<<"PASS full runtime FAT candidate, actual evidence, bounded handles, restart and corruption refusal\n";
+        return 0;
+    }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
+}

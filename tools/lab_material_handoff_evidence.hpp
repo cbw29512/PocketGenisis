@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/material_handoff.hpp"
 #include <fstream>
 #include <stdexcept>
@@ -8,7 +9,7 @@ class MaterialHandoffEvidence {
     std::array<material_handoff::Receipt,hides::slots> pending_{};
     unsigned count_{};
     bool fault_{};
-    std::ofstream work_,locations_;
+    EvidenceFile work_,locations_;
     static void collect(void* ctx,const material_handoff::Receipt& r) noexcept {
         auto& self=*static_cast<MaterialHandoffEvidence*>(ctx);
         if(self.count_>=self.pending_.size()){self.fault_=true;return;}

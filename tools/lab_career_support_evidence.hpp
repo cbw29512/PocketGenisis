@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/career_support.hpp"
 #include <fstream>
 #include <stdexcept>
@@ -7,7 +8,7 @@ namespace genesis::lab {
 class CareerSupportEvidence {
     std::array<career_support::Receipt,live_capacity+construction::site_count+4*construction::store_count> pending_{};
     unsigned count_{};bool fault_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     static void collect(void* context,const career_support::Receipt& r) noexcept {
         auto& self=*static_cast<CareerSupportEvidence*>(context);
         if(self.count_>=self.pending_.size()){self.fault_=true;return;}

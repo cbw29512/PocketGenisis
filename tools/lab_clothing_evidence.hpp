@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/clothing_runtime.hpp"
 #include "../core/military_production.hpp"
 #include <fstream>
@@ -10,7 +11,7 @@ class ClothingEvidence {
     unsigned count_{};
     bool fault_{};
     std::uint64_t made_{},crafted_{},repairs_{},restored_{};
-    std::ofstream out_,tools_,stocks_,equipment_;
+    EvidenceFile out_,tools_,stocks_,equipment_;
     military::production::Receipt production_{};
     std::uint64_t equipment_made_{};
     static void collect_production(void* context,const military::production::Receipt& r) noexcept {

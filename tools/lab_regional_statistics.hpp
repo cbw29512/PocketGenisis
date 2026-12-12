@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/integrated_world.hpp"
 #include <array>
 #include <fstream>
@@ -15,7 +16,7 @@ class RegionalStatistics {
         std::array<std::uint64_t,5> ages{};
         std::uint64_t complete_sites{},crop_fields{},meteor_material{};
     };
-    std::ofstream out_;
+    EvidenceFile out_;
 public:
     explicit RegionalStatistics(const std::string& prefix):out_(prefix+".regions.csv"){
         out_.exceptions(std::ios::badbit|std::ios::failbit);

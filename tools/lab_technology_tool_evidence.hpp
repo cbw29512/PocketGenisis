@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/technology_tool_evidence.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/construction.hpp"
@@ -19,7 +20,7 @@ class TechnologyToolEvidence {
     bool pending_valid_{};
 #endif
     bool overflow_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     static void collect(void* context,const technology_effects::ToolReceipt& event) noexcept {
         auto& self=*static_cast<TechnologyToolEvidence*>(context);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT

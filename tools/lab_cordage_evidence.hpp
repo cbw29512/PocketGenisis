@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/cordage_runtime.hpp"
 #include <fstream>
 #include <stdexcept>
@@ -9,7 +10,7 @@ class CordageEvidence {
     unsigned count_{};
     bool fault_{};
     std::uint64_t produced_{};
-    std::ofstream work_,stocks_;
+    EvidenceFile work_,stocks_;
     static void collect(void* context,const cordage::runtime::Receipt& r) noexcept {
         auto& self=*static_cast<CordageEvidence*>(context);
         if(self.count_>=self.pending_.size()){self.fault_=true;return;}

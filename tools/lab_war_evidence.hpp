@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/military_war_runtime.hpp"
 #include "../storage/personality_evidence.hpp"
 #include <fstream>
@@ -12,7 +13,7 @@ namespace genesis::lab {
 class WarEvidence {
     using Batch=military::war::Batch;
     std::unique_ptr<Batch> pending_;
-    std::ofstream wars_,people_;
+    EvidenceFile wars_,people_;
     std::uint64_t last_tick_{};
     military::war::runtime::Binding binding_;
 public:

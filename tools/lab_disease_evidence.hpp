@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/disease.hpp"
 #include <array>
 #include <fstream>
@@ -17,7 +18,7 @@ class DiseaseEvidence {
     std::array<DiseaseEvent,capacity> pending_{};
     std::size_t count_{};
     bool overflow_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     // At most one citizen roll per strain and two environmental rolls per pulse.
     static constexpr std::size_t roll_capacity=disease_count*(descendant_capacity+4)
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -26,11 +27,11 @@ class DiseaseEvidence {
         ;
     std::array<DiseaseRollEvidence,roll_capacity> rolls_{};
     std::size_t roll_count_{};
-    std::ofstream roll_out_;
+    EvidenceFile roll_out_;
 #ifdef PG_LAB_WATER_TREATMENT_EXPERIMENT
     std::array<water_treatment::Receipt,live_capacity> treated_{};
     std::size_t treated_count_{};
-    std::ofstream treated_out_;
+    EvidenceFile treated_out_;
     static bool collect_treatment(void* context,const water_treatment::Receipt& r) noexcept {
         auto& self=*static_cast<DiseaseEvidence*>(context);
         if(self.treated_count_==self.treated_.size())return false;

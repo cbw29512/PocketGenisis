@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/work_accident_runtime.hpp"
 #include <fstream>
 #include <stdexcept>
@@ -10,7 +11,7 @@ class WorkAccidentEvidence {
     work_accident::Receipt pending_{};
     bool has_{};
 #endif
-    std::ofstream out_;
+    EvidenceFile out_;
     static bool collect(void* context,const work_accident::Receipt& r) noexcept {
         auto& self=*static_cast<WorkAccidentEvidence*>(context);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT

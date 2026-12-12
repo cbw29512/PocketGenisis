@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/care.hpp"
@@ -14,7 +15,7 @@ class GuardianshipEvidence {
     std::array<guardianship_evidence::Receipt,descendant_capacity> pending_{};
     std::size_t count_{};
     bool overflow_{};
-    std::ofstream out_;
+    EvidenceFile out_;
 
     static void collect(void* ctx,const guardianship_evidence::Receipt& row) noexcept {
         auto& self=*static_cast<GuardianshipEvidence*>(ctx);

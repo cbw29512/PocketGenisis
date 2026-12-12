@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/predator_runtime.hpp"
 #include <fstream>
 #include <memory>
@@ -9,7 +10,7 @@ class PredatorEvidence {
     std::unique_ptr<hazards::runtime::Receipt[]> pending_=
         std::make_unique<hazards::runtime::Receipt[]>(descendant_capacity);
     std::size_t count_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     static bool collect(void* context,const hazards::runtime::Receipt& r) noexcept {
         auto& self=*static_cast<PredatorEvidence*>(context);
         if(self.count_==descendant_capacity)return false;

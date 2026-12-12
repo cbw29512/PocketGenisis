@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/discovery.hpp"
 #include <array>
 #include <fstream>
@@ -11,7 +12,7 @@ class ResearchEvidence {
     std::array<discovery::ResearchReceipt,descendant_capacity+1> pending_{};
     std::size_t count_{};
     bool overflow_{};
-    std::ofstream rolls_;
+    EvidenceFile rolls_;
     static void collect(void* context,const discovery::ResearchReceipt& receipt) noexcept {
         auto& self=*static_cast<ResearchEvidence*>(context);
         if(self.count_==self.pending_.size()){self.overflow_=true;return;}

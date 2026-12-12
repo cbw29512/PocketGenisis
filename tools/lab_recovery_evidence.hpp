@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/injury_runtime.hpp"
 #include <fstream>
 #include <stdexcept>
@@ -6,7 +7,7 @@
 namespace genesis::lab {
 class RecoveryEvidence {
     std::vector<injury::runtime::Evidence> pending_;
-    std::ofstream out_;
+    EvidenceFile out_;
     static bool collect(void* context,const injury::runtime::Evidence& e) noexcept {
         auto& self=*static_cast<RecoveryEvidence*>(context);
         // Bounded by the number of living patients and possible wounds.

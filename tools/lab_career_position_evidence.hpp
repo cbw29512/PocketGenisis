@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/building_responsibility.hpp"
 #include <array>
 #include <fstream>
@@ -12,7 +13,7 @@ class CareerPositionEvidence {
     std::array<career::position::Receipt,4*construction::site_count> pending_{};
     std::size_t size_{};
     bool overflow_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     static void collect(void* context,const career::position::Receipt& r) noexcept {
         auto& self=*static_cast<CareerPositionEvidence*>(context);
         if(self.size_==self.pending_.size()){self.overflow_=true;return;}
