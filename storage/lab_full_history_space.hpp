@@ -3,13 +3,6 @@
 #include <sys/statvfs.h>
 
 namespace genesis::storage::lab_full_history {
-inline std::uint64_t scratch_bytes(std::uint64_t next_id) {
-    if(next_id<3)throw std::runtime_error("invalid full-lab history identity bound");
-    const auto rows=next_id-3,size=static_cast<std::uint64_t>(disk_row_size());
-    const auto maximum=static_cast<std::uint64_t>(std::numeric_limits<off_t>::max());
-    if(rows&&size>maximum/rows)throw std::runtime_error("full-lab history scratch offset exhausted");
-    return rows*size;
-}
 inline void require_scratch_space(const std::string& directory,std::uint64_t next_id) {
     struct statvfs space{};
     if(::statvfs(directory.c_str(),&space)!=0)throw io_error("query full-lab history storage");
