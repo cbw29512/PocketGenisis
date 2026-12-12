@@ -212,7 +212,8 @@ def query(root, through, ident, table="pixels", start_tick=0, end_tick=None,
     result = life_rows(segments, prefix, target, "genesis_policy_version" in info,
                        profile_death_causes(info))
     if table == "timeline":
-        result.update(timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit, result))
+        result.update(timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit, result,
+                                    unified="food_stock_evidence_version" in info))
     else:
         result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
     result.update(checkpoint_tick=through, accepted_seed=info["accepted_seed"],

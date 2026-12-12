@@ -17,16 +17,20 @@ from observatory_live_checkpoint import committed_checkpoint
 LOG = logging.getLogger(__name__)
 # Independent readers already own these actual transactions. Never infer
 # a benefit from discovery or an aggregate population change alone.
-def run(root, through, revision):
-    info = meta(root / "run.meta")
+def require_profile(info, revision):
     required = {"source_revision": revision, "work_accident_version": "4", "predator_runtime_version": "2",
                 "conflict_runtime_version": "5", "conflict_observation_version": "2",
                 "construction_tool_audit_version": "1", "spectrum_impact_version": "8", "spectrum_rate_policy_version": "9",
-                "disaster_personality_version": "1", "unified_preservation_version": "1",
+                "disaster_personality_version": "1", "unified_preservation_version": "2",
                 "pollution_ledger_evidence_version": "3", "disease_episode_version": "3",
-                "guardianship_evidence_version": "1"}
+                "guardianship_evidence_version": "1", "residence_evidence_version": "1"}
     if any(info.get(key) != value for key, value in required.items()):
         raise ValueError("Unified profile or exact source identity mismatch")
+
+
+def run(root, through, revision):
+    info = meta(root / "run.meta")
+    require_profile(info, revision)
     final = meta(root / f"final-{through}.meta")
     if final.get("status") != "complete" or int(final["tick"]) != through:
         raise ValueError("Incomplete unified run")

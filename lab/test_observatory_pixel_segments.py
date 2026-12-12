@@ -627,6 +627,8 @@ class SegmentedPixelTest(unittest.TestCase):
             "disease": ("event",),
             "disaster": ("protected",),
             "farm-work": (),
+            "events": ("event_kind", "technology"),
+            "research-rolls": ("pixel_id", "event_kind", "technology", "community_id", "work", "drawn", "admitted"),
             "material-handoffs": ("destination", "goal"),
             "material-tools": tuple(k for k in TOOL_FIELDS if k not in ("tick", "actor_id")),
         }
@@ -660,6 +662,11 @@ class SegmentedPixelTest(unittest.TestCase):
         self.write(self.first / "seed-1.clothing-work.csv",
                    ("tick", "actor_id", "recipient_id", "personal_made", "recipient_received"),
                    [(80, 3, 4, 1, 1)])
+        from observatory_teaching import EVENT_FIELDS, RECEIPT_FIELDS
+        self.write(self.first / "seed-1.research-rolls.csv", RECEIPT_FIELDS,
+                   [(90, 3, 5, 2, 4, 1, 0, 0, 0)])
+        self.write(self.first / "seed-1.events.csv", EVENT_FIELDS,
+                   [(90, 3, 5, 2), (90, 4, 3, 1)])
         earlier = query(self.root, 100, 3, "timeline")
         earlier_trade = next(r for r in earlier["records"] if r["source_table"] == "farm-work")
         self.assertEqual(earlier_trade["event_ref"], "food-barter:80")
@@ -694,6 +701,16 @@ class SegmentedPixelTest(unittest.TestCase):
             self.assertEqual(len(same_tick), 2)
             self.assertEqual(len({r["receipt_ref"] for r in same_tick}), 2)
             trades.append(next(r for r in same_tick if r["source_table"] == "farm-work"))
+        transfer = [[r for r in page["records"] if r.get("event_ref") == "teaching:90:3:2"]
+                    for page in (first_page, second_page)]
+        self.assertEqual([len(r) for r in transfer], [1, 1])
+        self.assertEqual(transfer[0][0]["matched_as"], ["pixel_id"])
+        self.assertEqual(transfer[1][0]["matched_as"], ["teacher_id"])
+        self.assertEqual(transfer[0][0]["evidence_refs"], transfer[1][0]["evidence_refs"])
+        self.assertFalse(any(r["source_table"] == "events" and r["row"]["event_kind"] == "5"
+                             for r in first_page["records"]))
+        self.assertTrue(any(r["source_table"] == "events" and r["row"]["event_kind"] == "3"
+                            for r in second_page["records"]))
         self.assertEqual(trades[0]["event_ref"], trades[1]["event_ref"])
         self.assertEqual(trades[0]["receipt_ref"], trades[1]["receipt_ref"])
         self.assertEqual(trades[0]["row"], trades[1]["row"])
@@ -726,6 +743,11 @@ class SegmentedPixelTest(unittest.TestCase):
                 verify_page(envelope, key, *args)
         with self.assertRaisesRegex(ValueError, "authentication failed"):
             verify_page(envelope, b"z"*32, world, 3, 200, digest, 0, 100)
+        self.write(self.first / "seed-1.events.csv", EVENT_FIELDS, [(90, 4, 3, 1)])
+        with self.assertRaisesRegex(ValueError, "Missing teaching receipt or announcement"):
+            capture(self.root, world, 3, 0, 100, key)
+        self.write(self.first / "seed-1.events.csv", EVENT_FIELDS,
+                   [(90, 3, 5, 2), (90, 4, 3, 1)])
         archive.unlink()
         with self.assertRaises(FileNotFoundError):
             capture(self.root, world, 3, 0, 100, key)

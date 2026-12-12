@@ -1,0 +1,43 @@
+"""Exercise current compiled unified writer against its real release-audit profile."""
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from audit_economic_work import audit
+from audit_personality_prefix import meta
+from audit_unified_qualification import require_profile
+
+
+class UnifiedProfileTest(unittest.TestCase):
+    def test_real_resumed_writer_is_admitted_by_economic_auditor(self):
+        repo = Path(__file__).resolve().parent.parent
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            binary = root / "runner"
+            subprocess.run(["g++", "-std=c++17", "-O0", "-Wall", "-Wextra", "-Werror",
+                            "-pedantic", "-fwrapv", "-ffp-contract=off",
+                            "-DPG_LAB_MVP_WIRING_EXPERIMENT", "-DPG_CONFLICT_GATE_FACES=500",
+                            "-DPG_CONFLICT_ESCALATION_FACES=500", "-DPG_CONFLICT_MAX_DAMAGE=100",
+                            f'-DPG_SOURCE_REV="{revision}"', "-Icore",
+                            "tools/lab_full_engine.cpp", "-o", str(binary)], cwd=repo, check=True)
+            cmd = [str(binary), "--seed", "1", "--cadence", "43200", "--output", str(root / "run")]
+            subprocess.run(cmd + ["--target-tick", "3"], capture_output=True, check=True)
+            subprocess.run(cmd + ["--target-tick", "6", "--resume"], capture_output=True, check=True)
+            world = root / "run/seed-1"
+            info = meta(world / "run.meta")
+            require_profile(info, revision)
+            result = audit(world, 6)
+            self.assertEqual(result["checkpoint_tick"], 6)
+            self.assertEqual(result["residence_history"]["occupied"], 0)
+            self.assertEqual(info["work_accident_version"], "4")
+            self.assertEqual(info["unified_preservation_version"], "2")
+            with self.assertRaisesRegex(ValueError, "exact source identity mismatch"):
+                require_profile(dict(info, unified_preservation_version="1"), revision)
+            # Unsupported work policy still fails closed, before any history is read.
+            path = world / "run.meta"
+            raw = path.read_text()
+            path.write_text(raw.replace("work_accident_version=4", "work_accident_version=99"))
+            with self.assertRaisesRegex(ValueError, "material batch policy"):
+                audit(world, 6)

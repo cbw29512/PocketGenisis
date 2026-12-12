@@ -67,3 +67,43 @@ ordinary live simulation produces all those sources.
 | Social exchange | Validated farm barter receipts | Shared barter identity wired here; production and long-run coverage |
 | Other conflict or world events | Current owner receipts and linked outcomes | Canonical owner identity and complete attribution remain with their respective owners |
 | Personality changes | Recorded before/after traits with source reference | Complete linkage to mandatory event owners |
+
+### Shared teaching identity
+
+The unified research writer emits both the actual teaching receipt and a
+general announcement. Qualification now requires both streams. Each
+successful teaching receipt must match exactly one announcement by tick,
+learner and technology, with a different named teacher and no research roll
+or research labor. The chronicle gives both participants the same
+world-scoped `teaching:<tick>:<learner>:<technology>` identity and includes
+both source locators, without showing the announcement as a second event.
+Other same-tick discoveries remain distinct. Legacy runs lacking the
+unified receipt contract retain their previous evidence scope.
+
+The reader tests cover authenticated retired-Pixel pages and separate
+learner/teacher roles. A controlled C++ fixture also executes the existing
+teaching owner and dual CSV writer and verifies the exact emitted records
+through the shared reader. Neither is a claim that every other learning or
+discovery family is qualified, or that a natural long run produced teaching.
+
+### Residence history reconciliation
+
+In unified economic qualification, replay every committed physical bed
+claim and release against the complete building and living-Pixel boundary
+snapshots. A resident must have exactly one current claim, a hut cannot
+exceed two beds, and any release must identify the original claim. A
+housed death must release the exact bed at that tick. Restart boundaries
+must retain the exact resident IDs, not merely the same occupancy count.
+A same-tick release and new claim stay separate. Memory is bounded by the
+live census and fixed hut catalog. This validates residence receipts and
+observed occupancy; it is not historical proof of every routine movement
+or a claim to land ownership.
+
+The same batch corrects stale release-audit version admission: the current
+unified writer uses occupational accident evidence v4 and Food Storage
+preservation v2 (the existing 100 basis-point benefit per level). The
+economic audit accepts the unchanged material/manure transaction schema for
+accident versions 3 and 4; the exact unified release gate requires current
+preservation v2, not the previous v1 experiment. A compiled 3+3 tick runner
+restart now passes the actual economic auditor and exact-profile gate.
+Full-year spectrum and final release qualification remain separate.
