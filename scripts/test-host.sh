@@ -16,6 +16,8 @@ for source in tests/*_test.cpp; do
     if [[ "$name" == advanced_geology_test || "$name" == terrain_probe_test || "$name" == terrain_ecology_test || "$name" == freshwater_test || "$name" == soil_fertility_test || "$name" == fatigue_test || "$name" == world_admission_test || "$name" == hydrology_test || "$name" == integrated_world_test || "$name" == golden_persistable_test || "$name" == host_identified_slots_test || "$name" == identified_slots_test || "$name" == identified_checkpoint_test || "$name" == integrated_recovery_test || "$name" == integrated_checkpoint_test || "$name" == host_integrated_archive_test || "$name" == integrated_history_validation_test || "$name" == shelter_condition_test || "$name" == mortal_farming_test || "$name" == settled_founder_test || "$name" == calibrated_gestation_test || "$name" == civilization_beta_test || "$name" == housing_occupancy_test || "$name" == building_upkeep_test || "$name" == stone_tool_benefit_test || "$name" == infant_care_migration_test || "$name" == winter_forage_test || "$name" == rules_admission_test || "$name" == lab_full_engine_test || "$name" == lab_full_checkpoint_test || "$name" == lab_full_host_checkpoint_test || "$name" == lab_full_history_test || "$name" == lab_full_archive_checkpoint_test || "$name" == lab_full_archive_retirement_test || "$name" == lab_research_state_component_test || "$name" == lab_economy_component_test || "$name" == annual_family_founding_test || "$name" == lab_world_component_test || "$name" == lab_infrastructure_component_test || "$name" == lab_building_identity_test || "$name" == lab_building_evidence_test || "$name" == observer_pixel_status_test || "$name" == observer_structure_art_test || "$name" == terrain_surface_test || "$name" == land_movement_test || "$name" == garden_runtime_test || "$name" == garden_founder_archive_test || "$name" == garden_sanctuary_rules_test || "$name" == garden_sanctuary_research_test || "$name" == garden_legacy_research_gate_test || "$name" == observer_garden_test || "$name" == lab_garden_component_test ]]; then
         extra=(-fwrapv -ffp-contract=off)
     fi
+    # The teaching writer uses the same terrain initialization as other lab fixtures.
+    if [[ "$name" == lab_teaching_writer_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
     if [[ "$name" == terrain_surface_test || "$name" == land_movement_test ]]; then extra+=(-DPG_PHYSICAL_SURFACE_PROBE); fi
     if [[ "$name" == local_conflict_runtime_test ]]; then
         extra=(-O2 -fwrapv -ffp-contract=off
@@ -32,6 +34,9 @@ for source in tests/*_test.cpp; do
     if [[ "$name" == local_conflict_runtime_test ]]; then
         "$build_dir/$name" "$build_dir/conflict-runtime-fixture"
         PG_CONFLICT_FIXTURE="$build_dir/conflict-runtime-fixture" python3 -m unittest discover -s lab -p test_conflict_replay.py
+    elif [[ "$name" == lab_teaching_writer_test ]]; then
+        # Supply the CSV output prefix required by the real writer fixture.
+        "$build_dir/$name" "$build_dir/teaching-fixture"
     else
         "$build_dir/$name"
     fi
