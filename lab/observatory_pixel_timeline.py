@@ -51,10 +51,10 @@ def significant(source, row, target):
                 else kind in ("birth", "creation") or
                 kind == "death" and row["birth_tick"] == row["tick"])
     if source == "prospecting":
-        operation=uint(row.get("operation","0"),"mineral operation",7)
+        operation=uint(row.get("operation","0"),"mineral operation",11)
         if operation==0:return uint(row["after"], "survey completion", 3) == 3
-        if operation not in (3,4,5,6,7):raise ValueError("Unknown mineral work")
-        return operation==4
+        if operation not in (3,4,5,6,7,8,9,10,11):raise ValueError("Unknown mineral work")
+        return operation in (4,10)
     if source == "guardianship":
         child, previous, guardian = (int(pixel_id(row[key])) for key in SOURCES[source])
         if child < 3 or guardian == 0 or len({child, previous, guardian}) != 3 or row["care"] not in ("food", "water"):

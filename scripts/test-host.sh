@@ -54,6 +54,9 @@ for source in tests/*_test.cpp; do
         mkdir "$build_dir/mining-evidence"
         "$build_dir/$name" "$build_dir/mining-evidence"
         python3 lab/check_mining_runtime.py "$build_dir/mining-evidence"
+        mkdir "$build_dir/ore-haul-evidence"
+        "$build_dir/$name" "$build_dir/ore-haul-evidence" haul
+        python3 lab/check_mining_runtime.py "$build_dir/ore-haul-evidence" haul
     elif [[ "$name" == lab_prospecting_runtime_test ]]; then
         mkdir "$build_dir/prospecting-evidence"
         "$build_dir/$name" "$build_dir/prospecting-evidence"

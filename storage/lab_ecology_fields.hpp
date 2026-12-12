@@ -35,6 +35,7 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& d:s.minerals.deposits){io.field(d.remaining);io.field(d.kind);io.field(d.discovered);
 #ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
         io.field(d.survey_progress);io.field(d.mined_total);io.field(d.mine_progress);io.field(d.ore_bin);io.field(d.mine_tool);
+        io.field(d.store_tile);io.field(d.store_progress);io.field(d.stored_ore);
 #endif
     }
     for(auto& c:s.drainage.cells){io.field(c.downstream);io.field(c.area);io.field(c.runoff);}

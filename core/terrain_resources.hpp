@@ -1,6 +1,7 @@
 #pragma once
 // Isolated resource-generation candidate, not normal world initialization.
 #include "terrain_probe.hpp"
+#include <cstdlib>
 
 namespace genesis::terrain_resources {
 #if defined(PG_ADVANCED_GEOLOGY_LAB_PROBE) || defined(PG_LAB_PLANET_ENDOWMENT_EXPERIMENT)
@@ -27,16 +28,34 @@ struct Deposit {
     // per-career world, no per-Pixel resource array.
     std::uint16_t mined_total{};
     std::uint8_t mine_progress{},ore_bin{},mine_tool{};
+    // Source-owned ore stockpile, on an adjacent physical land tile.
+    // One-based tile reference keeps zero as no prepared stockpile.
+    std::uint16_t store_tile{};
+    std::uint8_t store_progress{},stored_ore{};
 #endif
 };
 #ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
-static_assert(sizeof(Deposit)<=12,"bounded mineral survey map storage");
+static_assert(sizeof(Deposit)<=16,"bounded mineral survey map storage");
 #else
 static_assert(sizeof(Deposit)==4,"bounded mineral map storage");
 #endif
 inline constexpr unsigned survey_ticks=3;
 inline constexpr unsigned mine_build_ticks=8,mine_wood_cost=4,mine_stone_cost=3;
 inline constexpr std::uint16_t mine_bin_capacity=32;
+inline constexpr unsigned ore_store_build_ticks=6,ore_store_wood_cost=6,ore_store_stone_cost=2;
+inline constexpr std::uint16_t ore_store_capacity=48;
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+inline constexpr unsigned cell_count=std::size_t(width)*height;
+inline bool adjacent(unsigned a,unsigned b) noexcept {
+    return a<cell_count&&b<cell_count&&
+        (std::abs(int(a%width)-int(b%width))+std::abs(int(a/width)-int(b/width))==1);
+}
+inline std::array<unsigned,4> neighbors(unsigned a) noexcept {
+    const unsigned x=a%width,y=a/width;
+    return {x?a-1:cell_count,x+1<unsigned(width)?a+1:cell_count,
+            y?a-width:cell_count,y+1<unsigned(height)?a+width:cell_count};
+}
+#endif
 // Same physical survey primitive for isolated mines and unified prospecting.
 inline constexpr bool basic_survey_kind(Mineral kind) noexcept {
     return unsigned(kind)>0&&unsigned(kind)<legacy_mineral_count;
@@ -146,11 +165,21 @@ inline bool valid(const State& s) noexcept {
 #ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
         if(d.survey_progress>survey_ticks||bool(d.discovered)!=(d.survey_progress==survey_ticks&&basic_survey_kind(d.kind)))return false;
         if(d.mine_progress>mine_build_ticks+1||d.ore_bin>mine_bin_capacity||
-           d.mine_tool>8||d.mined_total!=d.ore_bin||
+           d.mine_tool>8||d.mined_total!=unsigned(d.ore_bin)+d.stored_ore||
            unsigned(d.mined_total)+d.remaining>richness(d.kind)||
            (d.mine_progress&&!d.discovered)||
            (d.mine_progress<=mine_build_ticks&&(d.mined_total||d.mine_tool))||
-           (unsigned(d.mined_total)+d.mine_tool)%8)return false;
+           (unsigned(d.mined_total)+d.mine_tool)%8||
+           bool(d.store_tile)!=bool(d.store_progress)||
+           d.store_progress>ore_store_build_ticks+1||d.stored_ore>ore_store_capacity||
+           (d.store_progress<=ore_store_build_ticks&&d.stored_ore)||
+           (d.store_tile&&(!d.mined_total||d.mine_progress<=mine_build_ticks)))return false;
+        if(d.store_tile){
+            const unsigned source=static_cast<unsigned>(&d-s.deposits.data()),dest=d.store_tile-1;
+            if(!adjacent(source,dest)||s.deposits[dest].mine_progress)return false;
+            for(auto other:neighbors(dest))if(other<cell_count&&other!=source&&
+                s.deposits[other].store_tile==d.store_tile)return false;
+        }
 #endif
     }
     return true;

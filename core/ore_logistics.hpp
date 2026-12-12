@@ -1,21 +1,54 @@
 #pragma once
 #include "mining_work.hpp"
 #include "survival.hpp"
+#include "resource_transfer.hpp"
 
-#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+#if defined(PG_ADVANCED_GEOLOGY_LAB_PROBE) || defined(PG_LAB_PLANET_ENDOWMENT_EXPERIMENT)
 namespace genesis::ore_logistics {
 // One mine, one dedicated store and one bounded consignment. State belongs
 // to the disposable experiment, not a Citizen array slot. All units are
 // abstract ore units; transport neither creates nor transforms material.
 enum class Result : std::uint8_t { denied,started,building,built,travel,picked_up,delivered,recovered };
-inline constexpr unsigned build_ticks=6,wood_cost=6,stone_cost=2;
-inline constexpr std::uint16_t store_capacity=48,cargo_capacity=4;
+inline constexpr unsigned build_ticks=terrain_resources::ore_store_build_ticks,
+    wood_cost=terrain_resources::ore_store_wood_cost,stone_cost=terrain_resources::ore_store_stone_cost;
+inline constexpr std::uint16_t store_capacity=terrain_resources::ore_store_capacity,cargo_capacity=4;
 struct Store {
     construction::Stage stage{};
     std::uint16_t tile{},stock{};
     terrain_resources::Mineral kind{};
     unsigned progress{};
 };
+// Same storage preparation owner for both profiles; caller establishes
+// actual local access, one paid labor action and a unique physical site.
+inline Result prepare(Store& store,Tile& ground,std::uint16_t tile,
+        terrain_resources::Mineral kind) noexcept {
+    if(!mining::basic_ore(kind))return Result::denied;
+    if(store.stage==construction::Stage::empty){
+        if(ground.wood<wood_cost||ground.stone<stone_cost)return Result::denied;
+        ground.wood-=wood_cost;ground.stone-=stone_cost;
+        store.tile=tile;store.kind=kind;store.stage=construction::Stage::building;
+        return Result::started;
+    }
+    if(store.stage!=construction::Stage::building||store.tile!=tile||store.kind!=kind||
+       store.progress>=build_ticks)return Result::denied;
+    if(++store.progress==build_ticks){
+        store.stage=construction::Stage::complete;return Result::built;
+    }
+    return Result::building;
+}
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+// Before carts, one miner can carry one unit to an adjacent paid stockpile.
+// The caller actually takes the single physical step and deposits before
+// the tick ends. No carried inventory remains to vanish at death/restart.
+inline bool manual_transfer(std::uint8_t& bin,std::uint8_t& stored) noexcept {
+    std::uint16_t source=bin,dest=stored;
+    if(source>mining::bin_capacity||dest>store_capacity||
+       resource_transfer::move(source,dest,0,store_capacity,1)!=1)return false;
+    bin=static_cast<std::uint8_t>(source);stored=static_cast<std::uint8_t>(dest);
+    return true;
+}
+#endif
+#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
 struct Cargo {
     std::uint64_t carrier{};
     std::uint16_t units{};
@@ -55,21 +88,8 @@ inline Result build(World& w,const construction::State& buildings,
         return Result::denied;
     const auto tile=construction::location(*c);
     if(tile==mine.tile||construction::occupied(buildings,tile))return Result::denied;
-    auto& store=s.store;
-    if(store.stage==construction::Stage::empty){
-        auto& ground=w.tiles[tile];
-        if(ground.wood<wood_cost||ground.stone<stone_cost)return Result::denied;
-        ground.wood-=wood_cost;ground.stone-=stone_cost;
-        store.tile=tile;store.kind=mine.kind;store.stage=construction::Stage::building;
-        return record(s,w,*c,Result::started);
-    }
-    if(store.stage!=construction::Stage::building||store.tile!=tile||
-       store.progress>=build_ticks)return Result::denied;
-    if(++store.progress==build_ticks){
-        store.stage=construction::Stage::complete;
-        return record(s,w,*c,Result::built);
-    }
-    return record(s,w,*c,Result::building);
+    const auto result=prepare(s.store,w.tiles[tile],tile,mine.kind);
+    return result==Result::denied?result:record(s,w,*c,result);
 }
 // Wrap the existing mining primitive to prevent a miner/hauler from doing
 // both jobs in the same tick, and reserve the dedicated warehouse tile.
@@ -123,5 +143,6 @@ inline Result haul(World& w,mining::Site& mine,State& s,std::uint64_t worker,
     cargo={worker,static_cast<std::uint16_t>(n)};
     return record(s,w,*c,Result::picked_up);
 }
+#endif
 }
 #endif
