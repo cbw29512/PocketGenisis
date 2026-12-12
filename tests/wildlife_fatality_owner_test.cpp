@@ -1,6 +1,7 @@
 #define PG_LAB_WILDLIFE_FATALITY_EXPERIMENT
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_full_archive_checkpoint.hpp"
+#include "../storage/lab_full_history_index.hpp"
 #include "../tools/lab_full_statistics_population.hpp"
 #include <iostream>
 #include <memory>

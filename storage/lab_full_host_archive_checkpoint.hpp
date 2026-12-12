@@ -1,5 +1,6 @@
 #pragma once
 #include "lab_full_archive_checkpoint.hpp"
+#include "lab_full_history_index.hpp"
 #include "host_checkpoint_io.hpp"
 #include "lab_full_archive_host_segments.hpp"
 #include <optional>
