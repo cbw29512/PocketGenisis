@@ -582,7 +582,7 @@ class SegmentedPixelTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "manifest"):
             query(self.root, 200, 3)
 
-    def retired_fixture(self):
+    def retired_fixture(self, living=0):
         from observatory_retired_history import HEADER, MAGIC as HISTORY_MAGIC, RECORD_SIZE, TAIL
         run = meta(self.root / "run.meta")
         run.update(schema="1", map_width="100", map_height="60",
@@ -603,7 +603,7 @@ class SegmentedPixelTest(unittest.TestCase):
         # A record published just ahead of the checkpoint is not committed.
         (folder / "lab-history-1.pglh").write_bytes(b"uncommitted")
         base = BASE.pack(MAGIC, 5, 2, 100, 60, 4096, 8192, 8, 42, 200, 43200, 123)
-        history = HISTORY.pack(1, 1, fnv1a(record), 4, 0, 0)
+        history = HISTORY.pack(1, 1, fnv1a(record), 4 + living, living, 0)
         wire = base + history + struct.pack("<11Q", 0, 1, *([0]*9))
         wire += struct.pack("<8I", *([1]*8)) + bytes(8)
         (folder / "full-world.pglf").write_bytes(wire + struct.pack("<I", zlib.crc32(wire)))
@@ -617,7 +617,7 @@ class SegmentedPixelTest(unittest.TestCase):
         from observatory_pixel_timeline import SOURCES
         from audit_material_tools import FIELDS as TOOL_FIELDS
         from observatory_segment_prefix import UNIFIED_REQUIRED
-        archive, _, _ = self.retired_fixture()
+        archive, _, _ = self.retired_fixture(living=1)
         # The unified producer declares all required streams even in a
         # controlled world without those events.
         extra = {
@@ -639,6 +639,30 @@ class SegmentedPixelTest(unittest.TestCase):
                     continue
                 links = ("actor_id",) if source == "farm-work" else SOURCES[source]
                 self.write(folder / f"seed-1.{source}.csv", ("tick", *links, *extra.get(source, ())), [])
+        from audit_food_barter import AUTHORITY, FIELDS
+        # A real-schema, conserved receipt fixture; not a simulated trade log.
+        # Both participant pages must use the same owner identity even when
+        # the buyer is also a council chair and the seller later dies.
+        self.people(self.first, [(5, "birth", 3, 5, 0, 100),
+                                 (6, "birth", 4, 6, 0, 100),
+                                 (100, "sample", 3, 5, 0, 80),
+                                 (100, "sample", 4, 6, 0, 90)])
+        self.people(self.second, [(100, "sample", 3, 5, 0, 80),
+                                  (100, "sample", 4, 6, 0, 90),
+                                  (170, "death", 3, 5, 2, 0),
+                                  (200, "sample", 4, 6, 0, 90)])
+        header = ("tick", "actor_id", "learner_id", "task", "community_id", "tile",
+                  "food_before", "food_after", "water_before", "water_after",
+                  "stage_before", "stage_after", *FIELDS, *AUTHORITY)
+        trade = (80, 3, 7, "distribute", 1, 101, 40, 36, 3, 7, 2, 2,
+                 4, 2, 102, 30, 34, 50, 46, 4, 1, 2, 5, 4)
+        self.write(self.first / "seed-1.farm-work.csv", header, [trade])
+        self.write(self.first / "seed-1.clothing-work.csv",
+                   ("tick", "actor_id", "recipient_id", "personal_made", "recipient_received"),
+                   [(80, 3, 4, 1, 1)])
+        earlier = query(self.root, 100, 3, "timeline")
+        earlier_trade = next(r for r in earlier["records"] if r["source_table"] == "farm-work")
+        self.assertEqual(earlier_trade["event_ref"], "food-barter:80")
         key = bytes(range(32))
         keyfile = self.root / "key"
         keyfile.write_bytes(key)
@@ -660,6 +684,37 @@ class SegmentedPixelTest(unittest.TestCase):
         valid = subprocess.run(cmd, input=envelope, capture_output=True, check=True)
         self.assertIn(b"verified against the committed disk archive", valid.stdout)
         self.assertIn(b"dehydration", valid.stdout)
+        self.assertIn(b"food-barter:80", valid.stdout)
+        first_page = verify_page(envelope, key, world, 3, 200, digest, 0, 100)
+        second_page = verify_page(capture(self.root, world, 4, 0, 100, key),
+                                  key, world, 4, 200, digest, 0, 100)
+        trades = []
+        for page in (first_page, second_page):
+            same_tick = [r for r in page["records"] if r["row"]["tick"] == "80"]
+            self.assertEqual(len(same_tick), 2)
+            self.assertEqual(len({r["receipt_ref"] for r in same_tick}), 2)
+            trades.append(next(r for r in same_tick if r["source_table"] == "farm-work"))
+        self.assertEqual(trades[0]["event_ref"], trades[1]["event_ref"])
+        self.assertEqual(trades[0]["receipt_ref"], trades[1]["receipt_ref"])
+        self.assertEqual(trades[0]["row"], trades[1]["row"])
+        self.assertEqual(trades[0]["matched_as"], ["actor_id"])
+        self.assertEqual(trades[1]["matched_as"], ["barter_partner_id", "trade_destination_chair"])
+        self.assertTrue(first_page["retired_death_verified"])
+        # Pagination must not introduce a second identity.
+        trade_offset = first_page["records"].index(trades[0])
+        bounded = verify_page(capture(self.root, world, 3, trade_offset, 1, key),
+                              key, world, 3, 200, digest, trade_offset, 1)
+        self.assertEqual(bounded["records"], [trades[0]])
+        # Reject a replay at a restart boundary even outside the requested time range.
+        origin = (100, *trade[1:])
+        self.write(self.second / "seed-1.farm-work.csv", header, [origin])
+        with self.assertRaisesRegex(ValueError, "Duplicate or replayed barter"):
+            query(self.root, 200, 4, "timeline", start_tick=110)
+        self.write(self.second / "seed-1.farm-work.csv", header, [])
+        self.write(self.first / "seed-1.farm-work.csv", header, [trade, trade])
+        with self.assertRaisesRegex(ValueError, "Duplicate or replayed barter"):
+            capture(self.root, world, 3, 0, 100, key)
+        self.write(self.first / "seed-1.farm-work.csv", header, [trade])
         for bad in (envelope.replace(b"dehydration", b"xehydration", 1), envelope[1:]):
             rejected = subprocess.run(cmd, input=bad, capture_output=True)
             self.assertEqual(rejected.returncode, 1)

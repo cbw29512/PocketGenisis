@@ -36,3 +36,34 @@ an unusable home, and death. Routine near-home updates are not milestones;
 the timeline omits death cleanup because it already has the actual death.
 Same-tick release and claim remain separate receipts in committed order.
 This shows home claims, not property ownership or imagined journeys.
+
+### Shared source identities: first qualified family candidate
+
+Within a world, a committed reciprocal food/water exchange has one owner
+identity, `food-barter:<tick>`. This follows the existing economy owner and
+independent replay rule of at most one committed exchange per tick. The
+timeline refuses duplicate trade ticks or a replay at a segment origin,
+even outside the selected Pixel or time window. The source row and the
+participant role list do not change that event's identity. The authenticated
+page binds the world; neither its checkpoint nor pagination changes the
+identity. A separate receipt locator records the exact source segment and
+row (or census frame), so other same-tick events are not collapsed.
+
+This is one owner family, **not** a general unique-event count. Other
+source rows retain their locators, not fabricated causal IDs. The reader
+regression uses conserved synthetic receipts and a committed retired-death
+fixture across two segments. It proves reader/reopen, archive-check,
+participant and authenticated-page semantics; it does not prove that an
+ordinary live simulation produces all those sources.
+
+| Mandatory history family | Existing evidence | Remaining event-identity or coverage proof |
+|---|---|---|
+| Birth, parentage, death | Pixel lifecycle and retired death prefix | Link exact cause across all owner events; full identity replay |
+| Family and relationships | Conception, guardianship, parenthood receipts | Other relationship transitions and cross-source deduplication |
+| Settlement and migration | Residence claims/releases and polity frames | Significant migration and canonical transition identity |
+| Learning and discovery | General events and teaching receipts | Shared learner/teacher and discovery identity |
+| Occupation and work | Position, support, construction and paid manufacturing receipts | Complete significant use/transition map and cross-source links |
+| Health and recovery | Disease, recovery and exposure receipts | Episode identity and linkage of treatment, injury and outcome |
+| Social exchange | Validated farm barter receipts | Shared barter identity wired here; production and long-run coverage |
+| Other conflict or world events | Current owner receipts and linked outcomes | Canonical owner identity and complete attribution remain with their respective owners |
+| Personality changes | Recorded before/after traits with source reference | Complete linkage to mandatory event owners |
