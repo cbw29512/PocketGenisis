@@ -44,6 +44,12 @@ for source in tests/*_test.cpp; do
             -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
             -Icore tools/observer_full_fat_history.cpp -o "$build_dir/observer-full-fat-history"
         python3 lab/check_full_fat_observatory.py "$build_dir/$name" "$build_dir/observer-full-fat-history"
+        "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined \
+            -DPG_LAB_MVP_WIRING_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500 \
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
+            -Icore tools/lab_full_fat_engine.cpp -o "$build_dir/lab-full-fat-engine"
+        python3 lab/check_full_fat_engine_cli.py "$build_dir/lab-full-fat-engine" "$build_dir/observer-full-fat-history"
     elif [[ "$name" == lab_disease_history_writer_test ]]; then
         "$build_dir/$name" "$build_dir/disease-history"
         python3 lab/check_disease_history_writer.py "$build_dir/disease-history"

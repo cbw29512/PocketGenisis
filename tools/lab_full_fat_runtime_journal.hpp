@@ -26,9 +26,9 @@ class FatRuntimeJournal {
     }
     using Prefix=storage::lab_full_device::JournalPrefix;
     run_storage::VerifiedJournal reconcile(std::uint64_t tick,std::uint64_t accepted,
-                       std::uint64_t prior_tick,const Prefix& prior){
+                       std::uint64_t prior_tick,const Prefix& prior,bool quarantine=true){
         return run_storage::verify_fat_journal(segment_directory_,tick,seed_,accepted,
-            cadence_,identity_,prior_tick,prior,true);
+            cadence_,identity_,prior_tick,prior,quarantine);
     }
 public:
     using Index=storage::lab_full_device::FatHistoryIndex;
@@ -52,12 +52,12 @@ public:
         const auto verified=reconcile(0,state.world.seed,0,Prefix{});
         return checkpoint_.save_with_journal(state,index,verified.prefix,true);
     }
-    storage::lab_full_device::ArchiveLoaded load(){
+    storage::lab_full_device::ArchiveLoaded load(bool quarantine=true){
         auto loaded=checkpoint_.load(seed_,cadence_);
         // Never admit a checkpoint whose actual evidence prefix is missing.
         if(!loaded.journal)throw std::runtime_error("checkpoint lacks journal commitment");
         reconcile(loaded.snapshot->context.tick,loaded.snapshot->context.seed,
-                  loaded.snapshot->context.tick,*loaded.journal);
+                  loaded.snapshot->context.tick,*loaded.journal,quarantine);
         return loaded;
     }
     // Finish an interrupted immutable archive retirement only after the

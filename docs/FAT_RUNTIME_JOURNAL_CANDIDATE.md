@@ -124,3 +124,26 @@ entry points and rejects wrong key, digest, Pixel, page offset and host
 scope. Source copy remains unchanged. This is isolated operator-controlled
 capture and viewing, not device attestation, encryption, live relay or
 public deployment.
+
+## Explicit operator runtime entrypoint
+
+`tools/lab_full_fat_engine.cpp` connects the same actual full-profile FAT
+runtime, checkpoint, immutable journal and retirement owners to an operator
+command. It is not the legacy firmware or a hidden simulation scheduler.
+Compile it with the exact unified profile and explicit approved parameters;
+create requires a dedicated empty directory, independently supplied UUIDv4
+and creation time, requested seed and cadence. Advance requires the same
+bindings and an explicit forward target within one annual segment. It
+restores the actual committed state, reconciles retirement and executes the
+existing segment writer; status reports the reread durable generation.
+A host directory lock excludes cooperating concurrent writers. No creation
+or overwrite on a mismatched identity or existing directory, no implicit
+Genesis on failed resume, and no future attempt quarantine for a rejected
+backward target. The independent read-only observer can read the resulting
+committed Pixel history. Controlled qualification uses separate processes
+for creation and two three-tick segments, interrupted attempts, invalid
+identity/seed/target, lock contention and verified viewer evidence.
+
+This enables the isolated disposable host/VFS operational path only.
+The official firmware profile intentionally remains disabled; target
+portability, memory, physical-card recovery and D11 gates remain separate.
