@@ -13,6 +13,7 @@ from observatory_evidence import rows, uint, pixel_id
 from observatory_segment_prefix import committed_prefix
 from audit_food_council import initial as council_initial, boundary as council_boundary
 from audit_polity_membership import segment as polity_segment
+from audit_residence_prefix import ResidenceAudit
 from audit_food_barter import FIELDS as BARTER_FIELDS, TOTALS as BARTER_TOTALS, initial as barter_initial, exchange as barter_exchange, boundary as barter_boundary
 from audit_material_work import FIELDS as MATERIAL_FIELDS, boundary as material_boundary, capacities
 from audit_manure_work import receipts as manure_receipts, death_drops, cargo_slots
@@ -174,6 +175,10 @@ def audit(root, through):
     polity_version = info.get("polity_membership_version")
     if polity_version not in (None, "1", "2") or (polity_version and council_version != "3"):
         raise ValueError("Unsupported polity membership policy")
+    residence_version = info.get("residence_evidence_version")
+    if residence_version not in (None, "1"):
+        raise ValueError("Unsupported residence evidence policy")
+    residence = ResidenceAudit() if residence_version else None
     polity_members = 0
     polity_previous = {}
     polity_transitions = 0
@@ -182,7 +187,7 @@ def audit(root, through):
         raise ValueError("Unsupported food barter policy")
     barter_previous = barter_initial(barter_version)
     batch = info.get("material_batch_version")
-    if batch not in (None, "1") or (batch and info.get("work_accident_version") != "3"):
+    if batch not in (None, "1") or (batch and info.get("work_accident_version") not in ("3", "4")):
         raise ValueError("Unsupported material batch policy")
     multiple = batch == "1"
     material_version = info.get("material_work_version")
@@ -197,7 +202,7 @@ def audit(root, through):
     manure_paid = info.get("manure_paid_work_version")
     if (manure_paid not in (None, "1", "2") or
             (manure_paid == "1" and manure_version != "2") or
-            (manure_paid == "2" and (manure_version not in ("3", "4", "5", "6") or info.get("work_accident_version") != "3"))):
+            (manure_paid == "2" and (manure_version not in ("3", "4", "5", "6") or info.get("work_accident_version") not in ("3", "4")))):
         raise ValueError("Unsupported manure work policy")
     cordage_version = info.get("cordage_work_version")
     if cordage_version not in (None, "1", "2") or (cordage_version and not material_version):
@@ -239,6 +244,8 @@ def audit(root, through):
     tools = ConstructionToolAudit() if tool_version else None
     activity, role_counts = Counter(), Counter()
     for start, end, folder in segments:
+        if residence:
+            residence.segment(folder, prefix, start, end)
         if material_market:
             material_market.segment(folder, prefix, start, end)
         if implements:
@@ -376,6 +383,7 @@ def audit(root, through):
                 **({"material_handoffs": locations.transfers} if locations else {}),
                 **({"construction_tools": dict(tools.totals)} if tools else {}),
                 **({"food_council": council_previous} if council_version else {}),
+                **({"residence_history": residence.report()} if residence else {}),
                 **({"polity_members": polity_members} if polity_version else {}),
                 **({"polity_membership_changes": polity_transitions} if polity_version == "2" else {}),
                 **({"food_barter": barter_previous} if barter_version else {}),

@@ -10,21 +10,27 @@ from audit_career_positions import audit as positions
 from audit_career_time import audit as careers
 from audit_economic_work import audit as economy
 from audit_retired_lifetime_prefix import reconcile_deaths
+from audit_guardianship_prefix import audit as guardianship
 from observatory_segment_prefix import committed_prefix
 from observatory_live_checkpoint import committed_checkpoint
 
 LOG = logging.getLogger(__name__)
 # Independent readers already own these actual transactions. Never infer
 # a benefit from discovery or an aggregate population change alone.
-def run(root, through, revision):
-    info = meta(root / "run.meta")
+def require_profile(info, revision):
     required = {"source_revision": revision, "work_accident_version": "4", "predator_runtime_version": "2",
                 "conflict_runtime_version": "5", "conflict_observation_version": "2",
                 "construction_tool_audit_version": "1", "spectrum_impact_version": "8", "spectrum_rate_policy_version": "9",
-                "disaster_personality_version": "1", "unified_preservation_version": "1",
-                "pollution_ledger_evidence_version": "3", "disease_episode_version": "3"}
+                "disaster_personality_version": "1", "unified_preservation_version": "2",
+                "pollution_ledger_evidence_version": "3", "disease_episode_version": "3",
+                "guardianship_evidence_version": "1", "residence_evidence_version": "1"}
     if any(info.get(key) != value for key, value in required.items()):
         raise ValueError("Unified profile or exact source identity mismatch")
+
+
+def run(root, through, revision):
+    info = meta(root / "run.meta")
+    require_profile(info, revision)
     final = meta(root / f"final-{through}.meta")
     if final.get("status") != "complete" or int(final["tick"]) != through:
         raise ValueError("Incomplete unified run")
@@ -53,7 +59,8 @@ def run(root, through, revision):
                "positions": positions(root, through),
                "career_time": careers(root, through),
                "economy": economy(root, through),
-               "retired_lifetime": archive}
+               "retired_lifetime": archive,
+               "guardianship": guardianship(segments, info)}
     for name in ("demographic", "positions", "career_time", "economy"):
         report = reports[name]
         if report.get("checkpoint_tick") != through or report.get("source_revision") != revision:
@@ -61,6 +68,7 @@ def run(root, through, revision):
     people = reports["demographic"]
     if (reports["career_time"]["living_mortals"] != people["living"] - 2
             or people["living"] != checkpoint["living_mortals"] + 2
+            or reports["guardianship"]["living_mortals"] != people["living"] - 2
             or people["deaths"] != int(checkpoint["external_deaths"]) + int(checkpoint["resident_deaths"])
             or people["births"] + people["created"] != int(checkpoint["next_pixel_id"]) - 3):
         raise ValueError("Checkpoint, career and demographic census disagree")

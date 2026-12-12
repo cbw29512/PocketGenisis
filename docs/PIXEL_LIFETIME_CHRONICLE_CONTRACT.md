@@ -85,3 +85,25 @@ learner/teacher roles. A controlled C++ fixture also executes the existing
 teaching owner and dual CSV writer and verifies the exact emitted records
 through the shared reader. Neither is a claim that every other learning or
 discovery family is qualified, or that a natural long run produced teaching.
+
+### Residence history reconciliation
+
+In unified economic qualification, replay every committed physical bed
+claim and release against the complete building and living-Pixel boundary
+snapshots. A resident must have exactly one current claim, a hut cannot
+exceed two beds, and any release must identify the original claim. A
+housed death must release the exact bed at that tick. Restart boundaries
+must retain the exact resident IDs, not merely the same occupancy count.
+A same-tick release and new claim stay separate. Memory is bounded by the
+live census and fixed hut catalog. This validates residence receipts and
+observed occupancy; it is not historical proof of every routine movement
+or a claim to land ownership.
+
+The same batch corrects stale release-audit version admission: the current
+unified writer uses occupational accident evidence v4 and Food Storage
+preservation v2 (the existing 100 basis-point benefit per level). The
+economic audit accepts the unchanged material/manure transaction schema for
+accident versions 3 and 4; the exact unified release gate requires current
+preservation v2, not the previous v1 experiment. A compiled 3+3 tick runner
+restart now passes the actual economic auditor and exact-profile gate.
+Full-year spectrum and final release qualification remain separate.
