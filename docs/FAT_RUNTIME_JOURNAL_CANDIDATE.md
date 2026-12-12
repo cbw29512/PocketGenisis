@@ -107,3 +107,20 @@ Pixel, rewritten manifest/receipts, and a torn newer slot. It does not
 claim live-card support, official admission, cryptographic attestation,
 or complete lifecycle source coverage. No hardware or long run is
 started by observation.
+
+## Authenticated native Pixel history page
+
+`lab/observatory_authenticated_history.py capture-native` invokes the
+verified offline native reader before signing the exact bounded page
+bytes with the already supported private capture key. The native scope
+is distinct from the ordinary host scope, so a host-view request cannot
+accept a native page accidentally. The viewer explicitly chooses
+`view --native` and pins the independent world UUID, Pixel, checkpoint
+tick, exact PGFD digest, offset and limit. The same HMAC covers scope and
+page; neither an unsigned page nor a mismatched request is rendered.
+
+The actual retired-Pixel fixture exercises both operator command-line
+entry points and rejects wrong key, digest, Pixel, page offset and host
+scope. Source copy remains unchanged. This is isolated operator-controlled
+capture and viewing, not device attestation, encryption, live relay or
+public deployment.

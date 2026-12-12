@@ -9,6 +9,7 @@ from uuid import UUID
 
 from observatory_full_fat_history import device_pixel
 from observatory_live_history_html import render_history
+from observatory_authenticated_history import capture_native, verify_page
 
 WORLD = UUID("2a000000-0000-4000-8000-000000000000")
 SEED, CADENCE = 47, 43200
@@ -47,6 +48,35 @@ def main():
         living = device_pixel(root, verifier, WORLD, SEED, CADENCE, 4, limit=10)
         assert living["identity"]["pixel_id"] == "4" and living["death_tick"] is None
         assert living["last_observed_tick"] == 6
+        # Reuse the actual verified native sender, not a synthetic signed page.
+        key = bytes(range(32))
+        digest = int(result["checkpoint_envelope"]["digest"])
+        envelope = capture_native(root, verifier, WORLD, SEED, CADENCE, 3, 0, 20, key)
+        verified = verify_page(envelope, key, WORLD, 3, 6, digest, 0, 20, native=True)
+        assert verified["retired_death_verified"] and verified["records"] == result["records"]
+        refuse(lambda: verify_page(envelope, key, WORLD, 3, 6, digest, 0, 20))
+        refuse(lambda: verify_page(envelope, bytes(32), WORLD, 3, 6, digest, 0, 20, native=True))
+        refuse(lambda: verify_page(envelope, key, WORLD, 3, 6, digest ^ 1, 0, 20, native=True))
+        refuse(lambda: verify_page(envelope, key, WORLD, 4, 6, digest, 0, 20, native=True))
+        refuse(lambda: verify_page(envelope, key, WORLD, 3, 6, digest, 1, 20, native=True))
+        assert "Pixel" in render_history(verified)
+        # Exercise the operator's actual capture/view entry points with
+        # a private temporary key outside the offline copy.
+        with tempfile.TemporaryDirectory(prefix="pg-native-key-") as keydir:
+            keyfile = Path(keydir) / "capture.key"
+            keyfile.write_bytes(key)
+            keyfile.chmod(0o600)
+            cli = [sys.executable, str(Path(__file__).with_name("observatory_authenticated_history.py"))]
+            common = ["--world-id", str(WORLD), "--pixel-id", "3", "--key-file",
+                      str(keyfile), "--limit", "20"]
+            captured = subprocess.run(cli + ["capture-native", str(root), "--verifier", str(verifier),
+                "--seed", str(SEED), "--cadence", str(CADENCE)] + common,
+                capture_output=True, check=True).stdout
+            viewer = cli + ["view", "--through", "6", "--checkpoint-digest", str(digest)] + common
+            assert subprocess.run(viewer, input=captured, capture_output=True).returncode != 0
+            html = subprocess.run(viewer + ["--native"], input=captured,
+                                  capture_output=True, check=True).stdout
+            assert b"Recorded Pixel history" in html
         assert fingerprint(root) == before
         assert not (root / "segments/segment-6-9-0.attempt/abandoned.pgja").exists()
         refuse(lambda: device_pixel(root, verifier, UUID("2b000000-0000-4000-8000-000000000000"),
