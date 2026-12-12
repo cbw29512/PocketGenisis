@@ -192,6 +192,8 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,material_demand::version);
     h=mix(h,UINT64_C(0x5345525644454d41));
     h=mix(h,injury::medical::service_demand_version);
+    h=mix(h,UINT64_C(0x52455344454d414e));
+    h=mix(h,discovery::demand_version);
 #endif
     h=mix(h,lab_ecology::magic);h=mix(h,lab_ecology::version);h=mix(h,lab_ecology::rules);
     h=mix(h,lab_infrastructure::magic);h=mix(h,lab_infrastructure::version);
