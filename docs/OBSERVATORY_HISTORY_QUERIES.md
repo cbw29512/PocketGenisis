@@ -92,3 +92,19 @@ the committed material-work receipts. Both spend stone and establish or
 restore tool durability; no milestone is inferred from routine tool use or
 garment output alone. The timeline and economy audit share the same
 transaction checks. The individual timeline does not replace stock replay.
+
+### Independent guardian-history reconciliation
+
+Unified qualification replays the guardian receipt chain against the
+actual Pixel lifecycle and full boundary samples. The previous guardian
+must match the last committed assignment, the replacement must be alive,
+and the prior caregiver and biological parents must no longer be alive.
+The audit verifies every sampled guardian and the final death record,
+including a child whose history is later retired. Missing, duplicate or
+forged transitions cannot be hidden by a matching aggregate count.
+
+Version-one care receipts record the pre-advance world clock. The audit
+applies them to the following step before its lifecycle observations,
+including care at a restarted segment's origin. It retains only the
+living census, never an unbounded lifetime list. This checks recorded
+guardian transitions, not every daily care transaction.
