@@ -44,6 +44,41 @@ inline int maintenance_target(const World& w,const discovery::State& knowledge,
     }
     return best;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+struct RepairOffer {
+    unsigned slot{construction::site_count},pressure{};
+};
+inline RepairOffer maintenance_offer(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,const Shelters& conditions,const Citizen& worker) noexcept {
+    if(w.tick==UINT64_MAX||!founder_policy::may_work(worker,w.tick)||
+       discovery::inside_sanctuary(worker,w.movement_sanctuary)||
+       discovery::is_researcher(knowledge,worker.id)||
+       !work_accident::available()||!career::work_time::can_credit(worker.career_time,
+        unsigned(career::registry::Role::shelter_maintainer),w.tick+1)||
+       !land_walkable(w,worker.x,worker.y))return {};
+    RepairOffer result{};int distance=9;
+    unsigned missing=0;
+    for(unsigned k=0;k<conditions.size();++k){
+        const auto& condition=conditions[k];const auto& site=sites.sites[k];
+        if(construction::kind_at(k)!=construction::hut||
+           condition.remaining>maintenance_threshold||
+           !repair_possible(w,knowledge,sites,k,worker,condition,w.tick+1,false)||
+           !land_walkable(w,site.tile%width,site.tile/width))continue;
+        const int d=std::abs(int(worker.x)-int(site.tile%width))+
+                    std::abs(int(worker.y)-int(site.tile/width));
+        if(d>=9)continue;
+        if(d){
+            if(worker.hunger>8||worker.thirst>8)continue;
+            Citizen probe=worker;
+            if(!move_toward(w,probe,site.tile%width,site.tile/width))continue;
+        }
+        missing=std::min(maximum_condition,missing+maximum_condition-condition.remaining);
+        if(d<distance){distance=d;result.slot=k;}
+    }
+    result.pressure=career::shortage_bps(maximum_condition,maximum_condition-missing);
+    return result;
+}
+#endif
 // A mortal can spend its own discretionary action observing a genuine,
 // same-tile repair performed earlier in this exact tick. No free lesson,
 // invented historical event, inherited skill or remote teaching.
@@ -86,13 +121,23 @@ inline bool maintain(World& w,const discovery::State& knowledge,
         unsigned(career::registry::Role::shelter_maintainer),service_tick))return false;
 #endif
     if(learn_maintenance(w,sites,conditions,upkeep,worker))return true;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto choice=maintenance_offer(w,knowledge,sites,conditions,worker);
+    if(choice.slot>=construction::site_count)return false;
+    const auto slot=choice.slot;
+#else
     const auto k=maintenance_target(w,knowledge,sites,conditions,worker);
     if(k<0)return false;
     const auto slot=unsigned(k);
+#endif
     const auto tile=sites.sites[slot].tile;
     if(construction::location(worker)!=tile){
         if(worker.hunger>8||worker.thirst>8)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        return move_toward(w,worker,tile%width,tile/width);
+#else
         move_toward(w,worker,tile%width,tile/width);return true;
+#endif
     }
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     if(!career::registry::admit_paid_task(career::registry::Role::shelter_maintainer,

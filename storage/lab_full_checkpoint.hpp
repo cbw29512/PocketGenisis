@@ -190,6 +190,8 @@ inline constexpr std::uint64_t profile_identity() noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     h=mix(h,UINT64_C(0x4d415444454d414e));
     h=mix(h,material_demand::version);
+    h=mix(h,UINT64_C(0x5345525644454d41));
+    h=mix(h,injury::medical::service_demand_version);
 #endif
     h=mix(h,lab_ecology::magic);h=mix(h,lab_ecology::version);h=mix(h,lab_ecology::rules);
     h=mix(h,lab_infrastructure::magic);h=mix(h,lab_infrastructure::version);

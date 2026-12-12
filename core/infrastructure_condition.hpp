@@ -73,6 +73,21 @@ inline bool qualified_repairer(const World& w,const discovery::State& knowledge,
     return false;
 #endif
 }
+// Read-only actual repair preflight. Remote offers additionally require
+// a reachable movement step; only the commit requires same-tile presence.
+inline bool repair_possible(const World& w,const discovery::State& knowledge,
+        const construction::State& sites,unsigned slot,const Citizen& worker,
+        const Condition& c,std::uint64_t tick,bool local) noexcept {
+    if(!qualified_repairer(w,knowledge,worker,slot))return false;
+    const auto& site=sites.sites[slot];
+    if(site.tile>=w.tiles.size()||!matches(c,site)||!c.remaining||c.remaining==maximum_condition||
+       tick<=c.last_repair||tick<c.last_wear||tick-c.last_wear>=wear_interval||
+       worker.x>=width||worker.y>=height||(local&&construction::location(worker)!=site.tile)||
+       !discovery::available(worker))return false;
+    const auto& stock=w.tiles[site.tile];
+    const auto amount=std::min(repair_points,maximum_condition-c.remaining);
+    return stock.wood&&stock.stone&&c.restored<=UINT64_MAX-amount&&c.wood!=UINT64_MAX;
+}
 // Caller must reserve a discretionary work action before invoking repair.
 // Same-tile worker, learned blueprint, genuine materials and no duplicate
 // repair of this building on the same tick. No automatic reconstruction.
@@ -88,17 +103,9 @@ inline bool repair(World& w,const discovery::State& knowledge,const construction
 #else
     const auto tick=w.tick;
 #endif
-    if(!qualified_repairer(w,knowledge,worker,slot))return false;
-    const auto& site=sites.sites[slot];
-    if(!matches(c,site)||!c.remaining||c.remaining==maximum_condition||
-       tick<=c.last_repair||tick<c.last_wear||tick-c.last_wear>=wear_interval||
-       worker.x>=width||worker.y>=height||construction::location(worker)!=site.tile||
-       !discovery::available(worker))return false;
-    auto& stock=w.tiles[site.tile];
-    if(!stock.wood||!stock.stone)return false;
+    if(!repair_possible(w,knowledge,sites,slot,worker,c,tick,true))return false;
+    auto& stock=w.tiles[sites.sites[slot].tile];
     const auto amount=std::min(repair_points,maximum_condition-c.remaining);
-    if(c.restored>std::numeric_limits<std::uint64_t>::max()-amount||
-       c.wood==std::numeric_limits<std::uint64_t>::max())return false;
     --stock.wood;--stock.stone;++c.wood;++c.stone;
     c.remaining+=amount;c.restored+=amount;c.last_repair=tick;
     return true;
