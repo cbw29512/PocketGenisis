@@ -92,12 +92,13 @@ def life_rows(segments, prefix, target, genesis, causes):
     death = None
     death_cause = None
     death_event_id, death_event_kind = None, None
+    death_receipt_ref = None
     latest = None
     count = 0
     born_kind = None
     fields = IDENTITY + ("tick", "event", "death_cause") + (ORIGIN if genesis else ())
     for start, end, path in segments:
-        for row in rows(path / f"{prefix}.pixels.csv", fields):
+        for ordinal, row in enumerate(rows(path / f"{prefix}.pixels.csv", fields), 1):
             if pixel_id(row["pixel_id"]) != target:
                 continue
             at = uint(row["tick"], "tick")
@@ -153,6 +154,7 @@ def life_rows(segments, prefix, target, genesis, causes):
                 if int(target) <= 2:
                     raise ValueError("Founder death")
                 death = at
+                death_receipt_ref = f"pixels:{start}:row:{ordinal}"
                 death_cause = cause
                 death_event_id, death_event_kind = event_id, event_kind
             latest = at
@@ -164,6 +166,7 @@ def life_rows(segments, prefix, target, genesis, causes):
     return dict(identity=identity, origin_event=born_kind, death_tick=death,
                 death_cause_code=death_cause, death_cause=causes.get(death_cause),
                 death_event_id=death_event_id, death_event_kind=death_event_kind,
+                death_receipt_ref=death_receipt_ref,
                 last_observed_tick=latest, observation_rows=count)
 
 
@@ -226,7 +229,9 @@ def query_verified(info, segments, through, ident, table="pixels", start_tick=0,
     if table == "timeline":
         result.update(timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit, result,
                                     unified="food_stock_evidence_version" in info,
-                                    parenthood=info.get("parenthood_policy_version") == "1"))
+                                    parenthood=info.get("parenthood_policy_version") == "1",
+                                    disease_version=info.get("disease_episode_version"),
+                                    accepted_seed=int(info["accepted_seed"])))
     else:
         result.update(page(segments, prefix, target, table, start_tick, end_tick, offset, limit))
     result.update(checkpoint_tick=through, accepted_seed=info["accepted_seed"],

@@ -177,6 +177,31 @@ class SegmentedPixelTest(unittest.TestCase):
         self.assertEqual(records[0]["row"]["tick"], "40")
         self.assertEqual(records[0]["matched_as"], ["partner_id"])
 
+    def test_unified_disease_timeline_requires_sources_and_links_actual_death(self):
+        from disease_episode_replay import severity_face, pulse_damage
+        self.hazard_profile("disease_episode_version", "3")
+        self.people(self.second, [(100, "sample", 3, 5, 0, 80),
+                                  (180, "death", 3, 5, 5, 0)])
+        level = severity_face(42, 3, 0, 60)
+        header = tuple("tick pixel_id strain event health immunity_pulses infectious_contacts onset_tick severity health_before hunger thirst candidate_illness candidate_resistance".split())
+        self.write(self.first / "seed-1.disease.csv", header,
+                   [(60,3,0,"introduction",80,0,0,60,level,0,0,0,0,0)])
+        with self.assertRaisesRegex(ValueError, "Missing required selected evidence"):
+            query(self.root, 200, 3, "timeline")
+        path = self.second / "seed-1.disease.csv"
+        self.write(path, header,
+                   [(120,3,0,"damage",80-pulse_damage(0,level,0,0),0,0,60,level,80,0,0,0,0),
+                    (180,3,0,"damage",0,0,0,60,level,1,0,0,0,0),
+                    (180,3,0,"fatal",0,0,0,0,0,0,0,0,0,0)])
+        result = query(self.root, 200, 3, "timeline", start_tick=180)
+        event = next(r for r in result["records"] if r["source_table"] == "disease")
+        self.assertEqual(event["episode_ref"], "illness:3:0:60")
+        self.assertIn("pixels:100:row:2", event["evidence_refs"])
+        self.assertIn("illness:3:0:60", __import__("observatory_live_history_html").render_history(result))
+        self.write(path, header, [])
+        with self.assertRaises(ValueError):
+            query(self.root, 200, 3, "timeline", end_tick=60)
+
     def test_chronological_timeline_merges_sources_and_keeps_same_tick_facets(self):
         self.write(self.first / "seed-1.disease.csv",
                    ("tick", "pixel_id", "event"),

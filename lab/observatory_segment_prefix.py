@@ -38,6 +38,7 @@ UNIFIED_FULL_REQUIRED = UNIFIED_REQUIRED | frozenset((
 ))
 # These producers are separately opt-in outside the unified host profile.
 PROFILE_REQUIRED = {
+    "disease": "disease_episode_version",
     "residence": "residence_evidence_version",
     "guardianship": "guardianship_evidence_version",
     "polity-membership": "polity_membership_version",

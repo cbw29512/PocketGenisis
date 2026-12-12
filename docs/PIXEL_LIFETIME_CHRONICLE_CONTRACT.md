@@ -123,3 +123,23 @@ validation of the source receipts. A same-tick unrelated personality event
 stays separate; conception remains a distinct decision, not an assumed
 cause of any particular delivery. Join validation streams one tick at a
 time, including outside the requested page.
+
+### Shared disease episode identity
+
+The unified timeline follows each selected Pixel's actual active strain
+from infection onset through its existing damage pulses and terminal outcome,
+including across committed segment boundaries. The onset receipt, exact
+strain and onset tick define its stable world-scoped episode reference;
+recovery and fatality remain distinct events linked to that same episode.
+The reader reuses the independent D10 severity and damage replay laws,
+requires the terminal pulse and matches a disease fatality to the actual
+Pixel death receipt. The terminal result links the original onset even when
+it lies outside the requested page. Missing, duplicated and foreign pulses
+are refused. The selected reader keeps at most two active strains for one
+Pixel; it does not collect a lifetime vector. No changes to disease rates.
+Routine damage pulses and annual cohort observations remain raw evidence,
+not extra timeline milestones. Legacy unversioned records retain the earlier
+scope. A controlled C++ fixture uses the actual contact infection, pulse,
+recovery and CSV writer; reader tests also exercise fatality and corruption.
+This does not replace the independent population-wide disease release audit
+or prove all other health, injury and prevention relationships.
