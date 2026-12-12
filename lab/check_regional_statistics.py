@@ -6,10 +6,10 @@ from collections import defaultdict
 from pathlib import Path
 
 
-def verify(path):
+def verify(path, region_path=None):
     with path.open(newline="") as stream:
         world = {int(row["tick"]): row for row in csv.DictReader(stream)}
-    with path.with_suffix(".regions.csv").open(newline="") as stream:
+    with (region_path or path.with_suffix(".regions.csv")).open(newline="") as stream:
         groups = defaultdict(list)
         for row in csv.DictReader(stream):
             groups[int(row["tick"])].append(row)
@@ -35,7 +35,13 @@ def verify(path):
             if any(not 0 <= int(row[k]) <= 100*n for k in
                    ("mortal_health_sum", "mortal_hunger_sum", "mortal_thirst_sum", "mortal_fatigue_sum")):
                 raise ValueError(f"{path}: regional need bounds at {tick}")
-            if sum(int(row[k]) for k in ("clay", "copper", "tin", "iron", "coal", "gold", "silver", "gem")) != int(row["ore_units"]):
+            minerals = ("clay", "copper", "tin", "iron", "coal", "gold", "silver", "gem")
+            advanced = ("petroleum", "natural_gas", "uranium", "lithium", "rare_earths")
+            if any(k in row for k in advanced):
+                if not all(k in row for k in advanced):
+                    raise ValueError(f"{path}: incomplete advanced endowment columns")
+                minerals += advanced
+            if sum(int(row[k]) for k in minerals) != int(row["ore_units"]):
                 raise ValueError(f"{path}: mineral balance mismatch at {tick}")
     return len(groups)
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from audit_economic_work import audit
 from audit_personality_prefix import meta
 from audit_unified_qualification import require_profile
+from check_regional_statistics import verify as verify_regions
 
 
 class UnifiedProfileTest(unittest.TestCase):
@@ -31,6 +32,11 @@ class UnifiedProfileTest(unittest.TestCase):
             result = audit(world, 6)
             self.assertEqual(result["checkpoint_tick"], 6)
             self.assertEqual(result["residence_history"]["occupied"], 0)
+            # New latent natural minerals are included in the same real
+            # regional accounting, not shifted into population columns.
+            self.assertEqual(info["planet_endowment_version"], "1")
+            for segment in (world / "segments").glob("*.segment"):
+                self.assertGreater(verify_regions(segment / "seed-1.years.csv", segment / "seed-1.regions.csv"), 0)
             self.assertEqual(info["work_accident_version"], "4")
             self.assertEqual(info["unified_preservation_version"], "2")
             with self.assertRaisesRegex(ValueError, "exact source identity mismatch"):

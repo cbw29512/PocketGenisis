@@ -6,7 +6,7 @@
 namespace genesis::storage::lab_economy {
 inline constexpr std::uint32_t magic=0x454d4750; // PGME
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=25,rules=2;
+inline constexpr std::uint16_t version=26,rules=2;
 #elif defined(PG_LAB_FARM_POSITION_EXPERIMENT)
 inline constexpr std::uint16_t version=5,rules=1;
 #else
@@ -53,6 +53,9 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     h=identity_mix(h,world_admission::max_attempts);
     h=identity_mix(h,world_admission::min_biome_tiles);
     h=identity_mix(h,world_admission::min_mineral_units);
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+    h=identity_mix(h,terrain_resources::planet_endowment_version);
+#endif
     h=identity_mix(h,world_admission::min_species_groups);
     h=identity_mix(h,world_admission::min_fish_tiles);
     h=identity_mix(h,terrain_surface::rules_id);
@@ -88,6 +91,9 @@ inline bool report_valid(const world_admission::Report& r) noexcept {
        r.wet_sinks>r.fish_tiles||fish_total!=r.fish_tiles||
        !r.founder_pairs||r.spawn_a>=tiles||r.spawn_b>=tiles||
        r.spawn_b!=r.spawn_a+1||r.spawn_a%width+1>=width) return false;
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+    for(unsigned k=1;k<r.ore.size();++k)if(r.ore[k]<world_admission::min_mineral_units)return false;
+#endif
     for(auto n:r.groups)if(n>tiles)return false;
     for(auto n:r.water_regions)if(n>tiles)return false;
     return true;

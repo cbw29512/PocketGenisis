@@ -50,6 +50,9 @@ inline Report inspect(const World& w,const terrain_probe::State& terrain,
     if(network&&!terrain_surface::valid(w,terrain,*network))return r;
 #endif
     if(network&&!freshwater::valid_for_world(fish,w,*network))return r;
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+    std::array<unsigned,static_cast<unsigned>(terrain_resources::Mineral::count)> land_ore{};
+#endif
     Rng spawn{w.seed^0x535041574e5f3031ULL};
     for(std::size_t i=0;i<w.tiles.size();++i) {
         const auto& cell=terrain.cells[i];
@@ -60,6 +63,9 @@ inline Report inspect(const World& w,const terrain_probe::State& terrain,
         const auto& d=minerals.deposits[i];
         if(d.discovered||wild.developed[i]) return Report{};
         r.ore[static_cast<unsigned>(d.kind)]+=d.remaining;
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+        if(t.surface==Surface::land)land_ore[static_cast<unsigned>(d.kind)]+=d.remaining;
+#endif
 #ifdef PG_PHYSICAL_SURFACE_PROBE
         if(t.surface==Surface::land&&t.water>=40) ++r.water_regions[region(i)];
 #else
@@ -88,7 +94,13 @@ inline Report inspect(const World& w,const terrain_probe::State& terrain,
         r.biomes[unsigned(B::grassland)]>=min_biome_tiles&&
         occupied_regions(r.water_regions)>=2&&occupied_regions(r.fish_regions)>=2&&
         r.fish_tiles>=min_fish_tiles&&r.founder_pairs>0&&(!network||r.wet_sinks>=2);
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+    // Every currently modeled natural mineral has a positive finite land
+    // endowment at creation; do not fix or refill a running world.
+    for(unsigned k=1;k<land_ore.size();++k)r.accepted&=land_ore[k]>=min_mineral_units;
+#else
     for(unsigned k=1;k<terrain_resources::legacy_mineral_count;++k) r.accepted&=r.ore[k]>=min_mineral_units;
+#endif
     for(auto n:r.groups) r.accepted&=n>=min_species_groups;
     return r;
 }
