@@ -29,7 +29,35 @@ creation, orphan refusal, exact-repeat behavior, foreign identity/seed/
 cadence, rollback refusal, migration refusal and torn slot recovery.
 Fixture uses the existing host disk index to verify the real prefix, so it
 does **not** establish an ESP32-compatible archive index, on-device event
-journal, RAM/headroom, power-loss durability or device acceptance. The
-remaining device runtime work includes FAT-backed immutable segment and
-scratch index integration and complete runtime event publication. D10 and
-the release gate remain open.
+journal, RAM/headroom, power-loss durability or device acceptance. The FAT-backed immutable segment and scratch-index continuation below
+addresses the remaining archive transaction, but complete runtime event
+publication, target capacity and official adapter qualification remain
+open. D10 and the release gate remain open.
+
+## FAT archive continuation candidate
+
+Reuse the host's exact PGLH segment, fixed-width death row and prefix
+record codecs, fingerprint, genealogy, cause totals and carried-supply
+checks through the shared index core. The FAT backend uses exclusively
+created named, explicitly zero-filled scratch files and bounded
+seek/read/write operations instead of POSIX sparse files or hard links.
+Scratch is rebuilt from immutable segments on every open and never becomes
+authoritative. Failed scratch mutation requires reopening/replay.
+
+Segment publication is exclusive, flush-checked and byte-verified;
+existing identical segments are idempotent, not overwritten. A scratch
+append requires the exact published segment. An interrupted retirement
+can resume only from the single next segment matching the concrete
+resident death prefix. The device archive owner now uses the same
+retirement transaction as the host: persist the new checkpoint before
+replacing the live simulation. The large retirement state copy is heap
+allocated rather than using the device stack. No existing firmware
+startup path or official world identity is enabled.
+
+The local fixture uses real unified Genesis identities, a controlled
+extinction and the actual retirement owner; it reopens the 20 retired
+identities from disk, advances, detects corrupt committed history, and
+refuses missing space or unpublished segments. This exercises POSIX VFS
+on a host with FAT-compatible operations, not a mounted physical SD card.
+Runtime event journal, official adapter activation gates, and device
+capacity/power-loss qualification remain open.
