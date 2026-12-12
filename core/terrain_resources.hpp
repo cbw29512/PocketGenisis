@@ -3,17 +3,20 @@
 #include "terrain_probe.hpp"
 
 namespace genesis::terrain_resources {
-#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+#if defined(PG_ADVANCED_GEOLOGY_LAB_PROBE) || defined(PG_LAB_PLANET_ENDOWMENT_EXPERIMENT)
 #if !defined(PG_DISPOSABLE_SCALE_PROBE) || defined(ARDUINO) || defined(ESP_PLATFORM) || defined(PG_ELECROW_GENESIS_TRIAL)
 #error "Advanced geology requires an isolated disposable host profile"
 #endif
 #endif
 enum class Mineral : std::uint8_t {none,clay,copper,tin,iron,coal,gold,silver,gem,
-#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+#if defined(PG_ADVANCED_GEOLOGY_LAB_PROBE) || defined(PG_LAB_PLANET_ENDOWMENT_EXPERIMENT)
     petroleum,natural_gas,uranium,lithium,rare_earths,
 #endif
     count};
 inline constexpr unsigned legacy_mineral_count=9;
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+inline constexpr unsigned planet_endowment_version=1;
+#endif
 struct Deposit {
     std::uint16_t remaining{};
     Mineral kind{};
@@ -59,7 +62,7 @@ inline Mineral select(terrain_probe::Biome biome,unsigned roll) noexcept {
     if(biome==B::dryland) return roll<12?M::copper:roll<20?M::iron:roll<23?M::gem:M::none;
     return roll<10?M::clay:roll<15?M::coal:roll<19?M::copper:M::none;
 }
-#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+#if defined(PG_ADVANCED_GEOLOGY_LAB_PROBE) || defined(PG_LAB_PLANET_ENDOWMENT_EXPERIMENT)
 // Provisional patch-scale endowments, not real geological survey rates.
 // Fill only formerly empty cells; keep all legacy deposits unchanged.
 inline Mineral advanced_select(terrain_probe::Biome biome,unsigned roll) noexcept {
@@ -79,7 +82,7 @@ inline unsigned richness(Mineral m) noexcept {
         case Mineral::copper:case Mineral::tin:return 55;
         case Mineral::silver:case Mineral::gold:return 20;
         case Mineral::gem:return 10;
-#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+#if defined(PG_ADVANCED_GEOLOGY_LAB_PROBE) || defined(PG_LAB_PLANET_ENDOWMENT_EXPERIMENT)
         case Mineral::petroleum:return 240;
         case Mineral::natural_gas:return 200;
         case Mineral::uranium:return 35;
@@ -98,7 +101,7 @@ inline void generate(State& out,const terrain_probe::State& terrain,std::uint64_
         Rng seam{seed^0x4d494e4552414c31ULL^std::uint64_t(block)};
         std::uint32_t roll{};seam.bounded(100,roll);
         auto mineral=select(terrain.cells[i].biome,roll);
-#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+#if defined(PG_ADVANCED_GEOLOGY_LAB_PROBE) || defined(PG_LAB_PLANET_ENDOWMENT_EXPERIMENT)
         if(mineral==Mineral::none){
             Rng advanced{seed^UINT64_C(0x47454f4c4f475932)^std::uint64_t(block)};
             std::uint32_t deposit_roll{};advanced.bounded(100,deposit_roll);

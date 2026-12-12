@@ -21,6 +21,9 @@ public:
     explicit RegionalStatistics(const std::string& prefix):out_(prefix+".regions.csv"){
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,biome,tiles,food,water,wood,stone,ore_units,clay,copper,tin,iron,coal,gold,silver,gem,"
+#if defined(PG_LAB_PLANET_ENDOWMENT_EXPERIMENT) || defined(PG_ADVANCED_GEOLOGY_LAB_PROBE)
+            <<"petroleum,natural_gas,uranium,lithium,rare_earths,"
+#endif
             <<"founders,mortals,mortal_health_sum,mortal_hunger_sum,mortal_thirst_sum,mortal_fatigue_sum,"
             <<"infants,children,adolescents,adults,elders,complete_sites,crop_fields,meteor_material\n";
     }

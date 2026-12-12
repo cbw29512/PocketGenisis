@@ -26,3 +26,21 @@ PX-33 requires each accepted new world to contain all essential modeled finite m
 Owner direction: model cumulative land and water degradation from actual extraction, production, waste and advanced computing/automation operations. Separate usable physical resource stocks from environmental quality and contaminant burden. Specify integer units, spatial scope, sources, transport, natural attenuation and actual removal or containment. Preserve mass/resource accounting: recycling converts real recoverable stock with costs and loss; purification creates usable water from existing water, not from nothing. Environmental damage influences existing health, food and water availability and motivation through actual exposure. Mitigation requires deployed capacity, maintenance, labor or automation, energy and materials.
 
 When accessible terrestrial resources become scarce or exhausted, off-planet resources are a potential supply path in the already approved advanced technology roadmap. Use the same finite endowment, discovery, access, extraction, processing, storage and transport semantics with stable location/body identity. Seed finite external deposits deterministically and preserve their remaining quantity; no replenishment by rediscovery or technology upgrade. Prospecting reveals existing endowment; extraction debits it; cargo moves through actual transport with accounted losses, costs and arrival. Only delivered resources enter destination inventories. No instantaneous global supply, guaranteed space mission or arbitrary scarcity trigger that bypasses prerequisites. Compare terrestrial restoration/recycling and external sourcing as alternatives or complements, based on actual capacity, economics and need. Logical schema direction only; no world map, resource ledger, transport or checkpoint changes yet.
+
+### Planet-first endowments (owner direction 2026-12-12)
+
+All modeled natural resources are created with the planet. Retained
+technology reveals or makes accessible existing deposits; discovery cannot
+create stock. Manufactured products still require real physical inputs and
+labor. The unified profile now reuses the isolated advanced geology's
+existing seeded natural endowments for petroleum, natural gas, uranium,
+lithium and rare earths, in formerly empty patches only. The legacy eight
+finite mineral types and their assigned quantities on the same candidate
+seed are unchanged. Creation admission checks at least the existing minimum
+of each of the 13 modeled finite natural categories on land. This is a
+creation gate, not a runtime replenishment rule; later depletion is allowed.
+The real ecology and founding-report codecs bind the new profile, and
+regional evidence accounts for all new finite categories. No advanced
+extraction, industrial production, new career or technological effect is
+claimed from merely seeding the deposits. Existing comparison profiles
+remain unchanged. No hardware or year-scale simulation started.

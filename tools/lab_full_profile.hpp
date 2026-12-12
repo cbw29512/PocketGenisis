@@ -98,6 +98,7 @@
 #if !defined(PG_CONFLICT_GATE_FACES) || !defined(PG_CONFLICT_ESCALATION_FACES) || !defined(PG_CONFLICT_MAX_DAMAGE)
 #error "MVP wiring requires explicit existing conflict policy coefficients"
 #endif
+#define PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
 #define PG_LAB_GENESIS_ORIGIN_EXPERIMENT
 #define PG_LAB_FAMILY_WINDOW_EXPERIMENT
 #define PG_LAB_HIGHER_FERTILITY_EXPERIMENT
