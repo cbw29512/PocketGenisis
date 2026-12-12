@@ -7,10 +7,10 @@
 #include <utility>
 #include <vector>
 namespace genesis::lab::full_engine::run_storage {
-struct Segment {std::uint64_t start{},end{},peak{};};
+struct Segment {std::uint64_t start{},end{},peak{};fs::path path;};
 struct Ledger {std::uint64_t peak{2};std::vector<Segment> committed;};
-inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpoint_tick,
-        std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
+template<class Verify> inline Ledger reconcile_segments_checked(const fs::path& directory,std::uint64_t checkpoint_tick,
+        std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence,const Verify& verify){
     Ledger ledger;
     std::vector<fs::path> uncommitted;
     const auto laws=world_step::persistable_laws(cadence);
@@ -38,7 +38,7 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
             throw std::runtime_error("invalid evidence segment status");
         if(m.at("metrics_scope")!="segment")
             throw std::runtime_error("evidence segment metrics scope mismatch");
-        Segment s{field(m,"start_tick"),field(m,"end_tick"),field(m,"peak")};
+        Segment s{field(m,"start_tick"),field(m,"end_tick"),field(m,"peak"),path};
         if(s.end<=s.start||s.peak<2)throw std::runtime_error("invalid evidence segment range or peak");
         // A published segment beyond the checkpoint is an uncommitted attempt.
         // Preserve it, but do not require its output manifest to be complete.
@@ -101,10 +101,15 @@ inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpo
     }
     if(expected!=checkpoint_tick)
         throw std::runtime_error("checkpoint tick has no matching committed evidence prefix");
+    verify(ledger);
     // Validate the complete committed prefix before any filesystem mutation.
     std::sort(uncommitted.begin(),uncommitted.end());
     for(const auto& path:uncommitted)orphan(path);
     return ledger;
+}
+inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpoint_tick,
+        std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence){
+    return reconcile_segments_checked(directory,checkpoint_tick,seed,accepted,cadence,[](const Ledger&){});
 }
 inline std::pair<fs::path,fs::path> new_segment_paths(const fs::path& directory,
         std::uint64_t start,std::uint64_t end){

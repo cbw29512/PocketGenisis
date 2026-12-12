@@ -154,6 +154,7 @@ struct ArchiveLoaded {
     std::uint64_t generation{};
     int slot{-1};
     bool degraded{};
+    std::optional<JournalPrefix> journal;
 };
 class DeviceArchiveCheckpoint {
     std::string directory_;
@@ -161,11 +162,12 @@ class DeviceArchiveCheckpoint {
     FatSlots slots_;
     FatHistoryFiles segments_;
     std::function<std::uint64_t()> available_;
+    bool journal_required_{};
 public:
     DeviceArchiveCheckpoint(std::string directory,const world_identity::Identity& id,
-                            std::function<std::uint64_t()> available):
+                            std::function<std::uint64_t()> available,bool journal_required=false):
         directory_(std::move(directory)),id_(id),slots_(directory_),segments_(directory_,id),
-        available_(std::move(available)){}
+        available_(std::move(available)),journal_required_(journal_required){}
     void create_manifest(){slots_.create_manifest(id_);}
     FatHistoryIndex history_index(std::uint64_t seed,std::uint64_t count,std::uint64_t next_id) const{
         return FatHistoryIndex::load(FatHistoryBackend(directory_,id_,available_),seed,count,next_id,
@@ -174,17 +176,29 @@ public:
     ArchiveLoaded load(std::uint64_t requested_seed,std::uint64_t cadence){
         auto selected=lab_full_device::load(slots_,id_,requested_seed,cadence,[&](const archive::Header& h){
             return history_index(h.context.seed,h.history.count,h.history.next_id);
-        });
+        },journal_required_);
         auto pending=segments_.pending(*selected.snapshot);
         return {std::move(selected.snapshot),std::move(selected.history),std::move(pending),
-                selected.generation,selected.slot,selected.degraded};
+                selected.generation,selected.slot,selected.degraded,selected.journal};
     }
     Saved save(const integrated::State& state,FatHistoryIndex& index,bool create=false){
         if(!index.backend().bound(directory_,id_))throw std::runtime_error("full device index directory or identity conflict");
+        if(journal_required_){
+            const auto prior=scan(slots_,id_,true).newest;
+            if(create||!prior.valid||prior.header.context.tick!=state.world.tick)
+                throw std::runtime_error("journal must be committed explicitly before advancing");
+            return lab_full_device::save(slots_,id_,state,index,false,prior.journal);
+        }
         return lab_full_device::save(slots_,id_,state,index,create);
     }
+    Saved save_with_journal(const integrated::State& state,FatHistoryIndex& index,
+                            const JournalPrefix& prefix,bool create=false){
+        if(!journal_required_||!index.backend().bound(directory_,id_))
+            throw std::runtime_error("journal checkpoint identity mismatch");
+        return lab_full_device::save(slots_,id_,state,index,create,prefix);
+    }
     void publish_history_segment(const history::Segment& segment){
-        const auto current=scan(slots_,id_).newest;
+        const auto current=scan(slots_,id_,journal_required_).newest;
         if(!current.valid||segment.seed!=current.header.context.seed||
            segment.profile_identity!=archive::profile_identity()||
            segment.first!=current.header.history.count||

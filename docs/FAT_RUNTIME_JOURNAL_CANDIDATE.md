@@ -28,3 +28,25 @@ simulation mechanics change. This does not certify complete semantic
 coverage of every lifetime owner, cryptographic protection against a
 rewritten manifest, bounded total target RAM, device-native metadata
 publication, or release readiness. D10 and D11 remain open.
+
+## Checkpoint-bound journal (PGFD version 2)
+
+The runtime journal now requires the explicit PGFD v2 slot format. The
+legacy standalone archive uses v1 unchanged; neither reader accepts the
+other version through fallback or implicit migration. A v2 footer commits
+the number and rolling fingerprint of the ordered journal segments. The
+fingerprint streams the full length-delimited file names and actual bytes
+(including the segment manifest), rather than trusting the manifest CRCs
+alone. The independent world identity remains checked per segment. The
+fingerprint is an integrity check, not a cryptographic signature.
+
+Before admitting an existing checkpoint or committing a new interval, the
+runner verifies the prior committed prefix. A changed receipt with an
+updated, otherwise valid manifest no longer passes. Prefix verification
+occurs before quarantining future attempts. A new slot advances the
+journal exactly one interval; same-tick death retirement must preserve
+the entire commitment. An unbound save cannot advance a journal world.
+Tests exercise the actual 3+3 tick full runtime, rewritten-manifest refusal,
+legacy reader refusal, no mutation on rejected prefixes, and both slot
+versions through the existing shared death retirement owner. This does
+not qualify physical FAT metadata durability, capacity or deployment.

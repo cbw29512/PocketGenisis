@@ -48,7 +48,8 @@ int main(){
                 std::ofstream(pending/"partial.csv")<<"partial";
             }
             auto loaded=runtime.load();
-            check(loaded.snapshot->context.tick==start,"restore committed journal");
+            check(loaded.snapshot->context.tick==start&&loaded.journal&&
+                  loaded.journal->count==start/3,"restore committed journal");
             auto sim=std::make_unique<integrated::Simulation>();
             check(archive::install(*sim,*loaded.snapshot,loaded.history),"install actual full profile");
             auto lineage=storage::ReplayLineage::build_verified(sim->state().world,loaded.history);
@@ -62,7 +63,10 @@ int main(){
             const auto loaded=runtime.load();
             const auto ledger=full::run_storage::reconcile_segments(
                 std::filesystem::path(folder.path)/"segments",6,seed,loaded.snapshot->context.seed,cadence);
-            check(loaded.generation==3&&ledger.committed.size()==2,"two exact committed ranges");
+            check(loaded.generation==3&&ledger.committed.size()==2&&loaded.journal&&
+                  loaded.journal->count==2,"two exact committed ranges");
+            device::DeviceArchiveCheckpoint old_adapter(folder.path,id,[]{return UINT64_C(1)<<33;});
+            rejects([&]{(void)old_adapter.load(seed,cadence);},"legacy reader bypassed journal commitment");
             check(std::filesystem::is_directory(std::filesystem::path(folder.path)/
                   "segments/segment-3-6-0.pending.orphaned"),"future attempt not isolated");
         }
@@ -91,6 +95,20 @@ int main(){
             out.put('X');out.flush();check(bool(out),"mutate controlled receipt");
         }
         rejects([&]{(void)runtime.load();},"tampered committed source admitted");
+        // Regenerate an otherwise self-consistent manifest for the changed
+        // receipt. The previous implementation accepted this substitution.
+        const auto meta=full::run_storage::read_meta(first/"segment.meta");
+        const auto rewritten=full::run_storage::segment_meta(seed,seed,cadence,0,3,
+            full::run_storage::field(meta,"peak"),meta.at("status"),first);
+        full::run_storage::write_atomic(first/"segment.meta",rewritten);
+        check(full::run_storage::reconcile_segments(std::filesystem::path(folder.path)/"segments",
+            6,seed,seed,cadence).committed.size()==2,"substitution fixture is not self-consistent");
+        rejects([&]{(void)runtime.load();},"rewritten manifest bypassed checkpoint commitment");
+        // A corrupt prefix must not trigger even orphan quarantine.
+        const auto pending=std::filesystem::path(folder.path)/"segments/segment-6-9-0.pending";
+        check(std::filesystem::create_directory(pending),"create future attempt fixture");
+        rejects([&]{(void)runtime.load();},"rewritten prefix accepted with future attempt");
+        check(std::filesystem::is_directory(pending),"invalid prefix mutated future attempt");
         check(!::setrlimit(RLIMIT_NOFILE,&old),"restore descriptor bound");
         // Refuse overwriting an existing source and changed file extents.
         const auto scratch=folder.path+"/stream.csv";

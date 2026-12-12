@@ -22,14 +22,17 @@ struct Directory {
     Directory(){if(!::mkdtemp(path.data()))throw std::runtime_error("mkdtemp failed");}
     ~Directory(){std::error_code e;std::filesystem::remove_all(path,e);}
 };
-int main(){
-    try{
+static void trial(bool journal){
         constexpr std::uint64_t seed=73,cadence=ticks_per_year;
         Directory folder;
         storage::world_identity::Uuid entropy{};entropy[0]=42;
         const auto id=storage::world_identity::make(entropy,1,false);
         const auto available=[&](){return std::filesystem::space(folder.path).available;};
-        device::DeviceArchiveCheckpoint disk(folder.path,id,available);
+        device::DeviceArchiveCheckpoint disk(folder.path,id,available,journal);
+        // Codec-level fixture commitments only. Real receipt-byte
+        // verification belongs to lab_full_fat_runtime_journal_test.
+        const device::JournalPrefix prefix{1,UINT64_C(0xabcabc123)};
+        const device::JournalPrefix next_prefix{2,UINT64_C(0xabcdcd123)};
         disk.create_manifest();
         auto sim=std::make_unique<integrated::Simulation>();
         check(sim->create(seed)&&sim->configure_cadence(cadence),"full unified Genesis setup");
@@ -41,7 +44,7 @@ int main(){
             auto other_index=foreign.history_index(sim->state().world.seed,0,sim->state().world.next_citizen_id);
             rejects([&]{disk.save(sim->state(),other_index,true);},"foreign index directory admitted");
         }
-        check(disk.save(sim->state(),index,true).generation==1,"initial FAT save");
+        check((journal?disk.save_with_journal(sim->state(),index,{},true):disk.save(sim->state(),index,true)).generation==1,"initial FAT save");
         check(sim->step(cadence),"actual integrated tick");
         auto state=std::make_unique<integrated::State>(sim->state());auto& w=state->world;
         // Controlled extinction of actual founder-created identities, mirroring
@@ -53,7 +56,10 @@ int main(){
         w.descendant_count=0;state->knowledge.seen_archive=w.archive_count;
         check(garden::complete_integrated_tick(w,state->garden,valid_population),"controlled Genesis recovery");
         check(integrated::valid(*state)&&w.archive_count==20,"actual cohort retirement state");
-        check(disk.save(*state,index).generation==2,"resident checkpoint before retirement");
+        if(journal)rejects([&]{disk.save(*state,index);},"journal advancement bypassed");
+        check((journal?disk.save_with_journal(*state,index,prefix):disk.save(*state,index)).generation==2,"resident checkpoint before retirement");
+        if(journal)rejects([&]{disk.save_with_journal(*state,index,{1,prefix.fingerprint+1});},
+                           "same-tick journal substitution admitted");
         const auto batch=engine::oldest_history_segment(*state,index);
         rejects([&]{index.append(batch);},"unpublished immutable segment admitted");
         auto wrong_seed=batch;++wrong_seed.seed;
@@ -75,6 +81,8 @@ int main(){
         check(current.generation==3&&!current.pending&&current.history.count()==20&&
               current.snapshot->state->world.archive_count==0&&current.history.find(3)&&
               current.history.find(22)&&!current.history.find(23),"retired archive lost on reopen");
+        check(current.journal==(journal?std::optional<device::JournalPrefix>{prefix}:std::nullopt),
+              "retirement changed the committed journal prefix");
         check(current.history.fingerprint()==loaded.history.fingerprint()&&
               current.history.causes()==loaded.history.causes(),"rebuilt prefix differs");
         check(current.history.matches_prefix(0,index.fingerprint(),index.causes()),"prior prefix lost");
@@ -82,13 +90,17 @@ int main(){
         check(archive::install(*resumed,*current.snapshot,current.history),"install retired FAT state");
         auto trusted=storage::ReplayLineage::build_verified(resumed->state().world,current.history);
         check(resumed->step_with_population(cadence,trusted),"retired archive state cannot advance");
-        check(disk.save(resumed->state(),current.history).generation==4,"continued FAT save");
+        check((journal?disk.save_with_journal(resumed->state(),current.history,next_prefix):disk.save(resumed->state(),current.history)).generation==4,"continued FAT save");
         // No scratch-space admission on a replacement adapter with no space.
-        device::DeviceArchiveCheckpoint full(folder.path,id,[](){return std::uint64_t(0);});
+        device::DeviceArchiveCheckpoint full(folder.path,id,[](){return std::uint64_t(0);},journal);
         rejects([&]{(void)full.load(seed,cadence);},"scratch space exhaustion ignored");
         {std::ofstream corrupt(folder.path+"/lab-history-0.pglh",std::ios::binary|std::ios::app);corrupt<<'x';}
         rejects([&]{(void)disk.load(seed,cadence);},"corrupt committed segment accepted");
-        std::cout<<"PASS unified FAT immutable segment, pending retirement, disk index rebuild and continuation\n";
+}
+int main(){
+    try{
+        trial(false);trial(true);
+        std::cout<<"PASS unified FAT immutable segment, pending retirement, v1/v2 prefix preservation and continuation\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
