@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include <string_view>
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "lab_polity_history.hpp"
@@ -101,9 +102,9 @@ inline bool start_in(std::unique_ptr<integrated::Simulation>& sim,const std::str
 }
 
 class Evidence {
-    std::ofstream people_,events_,land_,services_,hall_;
+    EvidenceFile people_,events_,land_,services_,hall_;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    std::ofstream council_events_,food_stocks_,enclosure_stocks_;
+    EvidenceFile council_events_,food_stocks_,enclosure_stocks_;
     std::array<food_council::State,construction::store_count> previous_councils_{};
     PolityHistory polity_history_;
     MilitaryServiceEvidence military_history_;
@@ -129,12 +130,12 @@ class Evidence {
     identity::Registry& names_;
     hall::Record* lifetime_completed_{};
 #ifdef PG_EXCEPTIONAL_FALL_PROBE
-    std::ofstream falls_;
+    EvidenceFile falls_;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    std::ofstream impact_stock_,disaster_,impact_shelters_;
+    EvidenceFile impact_stock_,disaster_,impact_shelters_;
 #endif
 #ifdef PG_ANNUAL_WORLD_EVENT_PROBE
-    std::ofstream world_events_;
+    EvidenceFile world_events_;
 #endif
 #endif
     RegionalStatistics regional_;
@@ -174,7 +175,7 @@ class Evidence {
 #endif
     std::size_t deaths_{};
 #ifdef PG_LAB_GENESIS_ORIGIN_EXPERIMENT
-    std::ofstream genesis_events_;
+    EvidenceFile genesis_events_;
     std::uint64_t genesis_seen_{};
     void genesis_event(const integrated::State& s){
         const auto& g=s.garden;const auto& w=s.world;

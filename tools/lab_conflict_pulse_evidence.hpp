@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/local_conflict_runtime.hpp"
 #include <fstream>
 #include <stdexcept>
@@ -6,7 +7,7 @@
 
 namespace genesis::lab {
 class ConflictPulseEvidence {
-    std::ofstream out_;
+    EvidenceFile out_;
 public:
     explicit ConflictPulseEvidence(const std::string& prefix):out_(prefix+".conflict-pulses.csv"){
         out_.exceptions(std::ios::badbit|std::ios::failbit);

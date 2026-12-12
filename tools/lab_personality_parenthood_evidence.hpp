@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "lab_personality_parenthood_audit.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/spectrum_disaster.hpp"
@@ -18,7 +19,7 @@ class ParenthoodPersonalityEvidence {
     static constexpr std::size_t capacity=2*pregnancy_capacity;
     std::unique_ptr<Receipt[]> pending_{new Receipt[capacity]};
     std::size_t count_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     static std::string new_path(const std::string& prefix){
         namespace p=personality_development::parenthood;
         if(p::sink||p::failed)throw std::runtime_error("personality evidence unavailable or failed");

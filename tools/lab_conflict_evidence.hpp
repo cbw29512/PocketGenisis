@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/local_conflict_execution.hpp"
 #include <algorithm>
 #include <fstream>
@@ -15,7 +16,7 @@ class ConflictEvidence {
     std::unique_ptr<Row[]> pending_=std::make_unique<Row[]>(capacity);
     std::size_t size_{};
     std::uint64_t last_tick_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     template<class T,std::size_t N>
     void values(const std::array<T,N>& a){
         for(auto v:a)out_<<','<<unsigned(v);

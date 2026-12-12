@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/annual_family_evidence.hpp"
 #include "../core/world.hpp"
 #include <array>
@@ -14,11 +15,11 @@ class FamilyEvidence {
     std::array<annual_family::RollEvidence,capacity> pending_{};
     std::size_t count_{};
     bool overflow_{};
-    std::ofstream out_;
+    EvidenceFile out_;
 #ifdef PG_LAB_FAMILY_WINDOW_EXPERIMENT
     std::array<annual_family::RejectionEvidence,capacity> rejections_{};
     std::size_t rejected_{};
-    std::ofstream rejection_out_;
+    EvidenceFile rejection_out_;
     static void collect_rejection(void* context,const annual_family::RejectionEvidence& event) noexcept {
         auto& self=*static_cast<FamilyEvidence*>(context);
         if(self.rejected_==capacity){self.overflow_=true;return;}

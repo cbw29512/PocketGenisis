@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "lab_building_identity.hpp"
 #include "lab_building_snapshot.hpp"
 #include <fstream>
@@ -8,7 +9,7 @@
 
 namespace genesis::lab {
 class BuildingEvidence {
-    std::ofstream events_,samples_,counts_;
+    EvidenceFile events_,samples_,counts_;
     std::array<std::uint64_t,construction::site_count> last_repair_{};
     void event_row(const integrated::State& s,unsigned slot,std::uint64_t event_tick,
                    const char* event,std::uint64_t builder,std::uint64_t repairer) {

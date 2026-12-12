@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/animal_harvest_evidence.hpp"
 #include <fstream>
 #include <stdexcept>
@@ -10,7 +11,7 @@ namespace genesis::lab {
 // Reserve bounded space once; never allocate or write files in the tick.
 class AnimalHarvestEvidence {
     std::vector<harvest::Receipt> pending_;
-    std::ofstream out_;
+    EvidenceFile out_;
     bool overflow_{};
     static void collect(void* context,const harvest::Receipt& r) noexcept {
         auto& self=*static_cast<AnimalHarvestEvidence*>(context);

@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/world.hpp"
 #include "../core/military_service_history.hpp"
 #include <fstream>
@@ -11,7 +12,7 @@ namespace genesis::lab {
 class MilitaryServiceEvidence {
     using Receipt=military::service_history::Receipt;
     std::vector<Receipt> pending_;
-    std::ofstream out_;
+    EvidenceFile out_;
     bool failed_{};
     std::uint64_t last_tick_{};
     static void collect(void* context,const Receipt& r) noexcept {

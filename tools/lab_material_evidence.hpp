@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/raw_hide_store.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/hide_work_runtime.hpp"
@@ -16,7 +17,7 @@ class ProcessingEvidence {
     unsigned count_{};
     bool fault_{};
     std::uint64_t converted_{},tick_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     static void collect(void* context,const hides::runtime::Receipt& r) noexcept {
         auto& self=*static_cast<ProcessingEvidence*>(context);
         if(self.count_>=self.pending_.size()){self.fault_=true;return;}

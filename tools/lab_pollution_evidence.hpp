@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/organic_pollution.hpp"
 #include <fstream>
 #include <memory>
@@ -13,7 +14,7 @@ class PollutionEvidence {
     std::unique_ptr<pollution::Receipt[]> pending_=std::make_unique<pollution::Receipt[]>(capacity);
     std::size_t size_{};
     bool fault_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     static void append(void* context,const pollution::Receipt& r) noexcept {
         auto& self=*static_cast<PollutionEvidence*>(context);
         if(self.size_==capacity){self.fault_=true;return;}

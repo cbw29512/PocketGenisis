@@ -1,6 +1,9 @@
 #pragma once
 #include "../storage/byte_codec.hpp"
 #include "../storage/posix_io.hpp"
+#ifdef PG_LAB_FAT_EVIDENCE_EXPERIMENT
+#include "../storage/fat_scratch_file.hpp"
+#endif
 #include <array>
 #include <cstdlib>
 #include <limits>
@@ -13,7 +16,11 @@ struct NameRow {Name name;bool honored{};};
 // Derived, disposable index. All names are rebuilt from authoritative
 // genealogy in ID order. Keep the scratch file on the run's storage.
 class DiskNames {
+#ifdef PG_LAB_FAT_EVIDENCE_EXPERIMENT
+    storage::lab_full_device::ScratchFile file_;
+#else
     std::unique_ptr<storage::Fd> fd_;
+#endif
     static constexpr std::size_t letters=8,row_bytes=8+8+letters+1+4;
     static off_t offset(std::uint64_t id) {
         const auto max=static_cast<std::uint64_t>(std::numeric_limits<off_t>::max());
@@ -22,12 +29,16 @@ class DiskNames {
         return static_cast<off_t>((id-1)*row_bytes);
     }
 public:
+#ifdef PG_LAB_FAT_EVIDENCE_EXPERIMENT
+    explicit DiskNames(const std::string& directory):file_(directory,"names"){}
+#else
     explicit DiskNames(const std::string& directory):fd_(std::make_unique<storage::Fd>(-1)){
         auto path=directory+"/.lab-names-XXXXXX";
         fd_->value=::mkstemp(path.data());
         if(fd_->value<0)throw storage::io_error("create name index");
         if(::unlink(path.c_str())!=0)throw storage::io_error("unlink name index");
     }
+#endif
     void put(std::uint64_t id,const NameRow& row){
         if(row.name.given.empty()||row.name.given.size()>letters||
            row.name.namesake>=id)
@@ -39,6 +50,11 @@ public:
         out.field(static_cast<std::uint8_t>(row.honored));
         out.field(storage::crc32(out.bytes,out.bytes.size()));
         const auto start=offset(id);
+#ifdef PG_LAB_FAT_EVIDENCE_EXPERIMENT
+        const auto end=static_cast<std::uint64_t>(start)+row_bytes;
+        if(end>file_.size())file_.extend(end);
+        file_.write(static_cast<std::uint64_t>(start),out.bytes);
+#else
         for(std::size_t done=0;done<out.bytes.size();){
             const auto n=::pwrite(fd_->value,out.bytes.data()+done,out.bytes.size()-done,
                                   start+static_cast<off_t>(done));
@@ -46,9 +62,14 @@ public:
             if(n<=0)throw storage::io_error("write name index");
             done+=static_cast<std::size_t>(n);
         }
+#endif
     }
     NameRow read(std::uint64_t id) const {
-        storage::Bytes bytes(row_bytes);const auto start=offset(id);
+        const auto start=offset(id);
+#ifdef PG_LAB_FAT_EVIDENCE_EXPERIMENT
+        auto bytes=file_.read(static_cast<std::uint64_t>(start),row_bytes);
+#else
+        storage::Bytes bytes(row_bytes);
         for(std::size_t done=0;done<bytes.size();){
             const auto n=::pread(fd_->value,bytes.data()+done,bytes.size()-done,
                                  start+static_cast<off_t>(done));
@@ -57,6 +78,7 @@ public:
             if(!n)throw std::runtime_error("truncated name index");
             done+=static_cast<std::size_t>(n);
         }
+#endif
         const auto end=bytes.size()-4;
         storage::Reader tail{bytes,end,bytes.size()};std::uint32_t crc{};tail.field(crc);
         if(crc!=storage::crc32(bytes,end))throw std::runtime_error("name index CRC mismatch");

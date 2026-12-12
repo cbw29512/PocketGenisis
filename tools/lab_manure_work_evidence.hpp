@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/manure_paid_work.hpp"
 #include <fstream>
 #include <stdexcept>
@@ -9,7 +10,7 @@ class ManureWorkEvidence {
     unsigned count_{},drop_count_{};
     std::array<manure::CargoDrop,manure::cargo::slots> drops_{};
     bool fault_{};
-    std::ofstream out_,drop_out_;
+    EvidenceFile out_,drop_out_;
     static void collect_drop(void* context,const manure::CargoDrop& r) noexcept {
         auto& self=*static_cast<ManureWorkEvidence*>(context);
         if(self.drop_count_>=self.drops_.size()){self.fault_=true;return;}

@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/cooking.hpp"
 #include <fstream>
 #include <memory>
@@ -13,11 +14,11 @@ class FoodWorkEvidence {
     std::unique_ptr<food_work::Receipt[]> pending_=std::make_unique<food_work::Receipt[]>(capacity);
     std::size_t size_{};
     bool overflow_{};
-    std::ofstream out_;
+    EvidenceFile out_;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     std::unique_ptr<food_work::Withdrawal[]> withdrawals_=std::make_unique<food_work::Withdrawal[]>(capacity);
     std::size_t withdrawals_count_{};
-    std::ofstream withdrawals_out_;
+    EvidenceFile withdrawals_out_;
     static void collect_withdrawal(void* context,const food_work::Withdrawal& r) noexcept {
         auto& self=*static_cast<FoodWorkEvidence*>(context);
         if(self.withdrawals_count_>=capacity){self.overflow_=true;return;}

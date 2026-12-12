@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/integrated_world.hpp"
 #include "lab_ecology_baseline.hpp"
 #include <array>
@@ -10,14 +11,14 @@ namespace genesis::lab {
 // Read-only snapshot of real stocks and cumulative transactions.
 // The production Citizen and World layouts are not modified.
 class EcologyEvidence {
-    std::ofstream out_;
+    EvidenceFile out_;
 #ifdef PG_ROOTED_FORAGE_PROBE
-    std::ofstream rooted_;
+    EvidenceFile rooted_;
     std::uint64_t initial_forage_{};
     bool initial_forage_set_{};
 #endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE
-    std::ofstream causes_;
+    EvidenceFile causes_;
     std::array<std::uint64_t,wildlife::species_count> initial_{};
     bool initial_species_set_{};
 #endif

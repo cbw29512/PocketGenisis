@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/housing_occupancy.hpp"
 #include <fstream>
@@ -13,7 +14,7 @@ class ResidenceEvidence {
     std::array<Receipt,2*construction::site_count*housing::beds_per_hut> pending_{};
     std::size_t count_{};
     bool overflow_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     static void collect(void* ctx,const Receipt& row) noexcept {
         auto& self=*static_cast<ResidenceEvidence*>(ctx);
         if(self.count_==self.pending_.size()){self.overflow_=true;return;}

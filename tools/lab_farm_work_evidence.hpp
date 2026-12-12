@@ -1,4 +1,5 @@
 #pragma once
+#include "lab_evidence_file.hpp"
 #include "../core/agriculture.hpp"
 #include <array>
 #include <fstream>
@@ -13,7 +14,7 @@ class FarmWorkEvidence {
     std::array<farm_work::Receipt,16> pending_{};
     std::size_t count_{};
     bool overflow_{};
-    std::ofstream out_;
+    EvidenceFile out_;
     static void collect(void* context,const farm_work::Receipt& r) noexcept {
         auto& self=*static_cast<FarmWorkEvidence*>(context);
         if(self.count_==self.pending_.size()){self.overflow_=true;return;}
