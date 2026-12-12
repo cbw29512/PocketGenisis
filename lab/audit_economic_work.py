@@ -203,9 +203,9 @@ def audit(root, through):
     locations = MaterialLocations(handoff_version, demand=="1") if handoff_version else None
     material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
     manure_paid = info.get("manure_paid_work_version")
-    if (manure_paid not in (None, "1", "2") or
+    if (manure_paid not in (None, "1", "2", "3") or
             (manure_paid == "1" and manure_version != "2") or
-            (manure_paid == "2" and (manure_version not in ("3", "4", "5", "6") or info.get("work_accident_version") not in ("3", "4")))):
+            (manure_paid in ("2", "3") and (manure_version not in ("3", "4", "5", "6") or info.get("work_accident_version") not in ("3", "4")))):
         raise ValueError("Unsupported manure work policy")
     cordage_version = info.get("cordage_work_version")
     if cordage_version not in (None, "1", "2") or (cordage_version and not material_version):
