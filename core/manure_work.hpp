@@ -3,11 +3,12 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "population.hpp"
 #include "farm_distribution.hpp"
+#include "technology_effects.hpp"
 #endif
 namespace genesis::manure {
 inline constexpr unsigned amendment_threshold=40;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned cargo_lifecycle_version=6;
+inline constexpr unsigned cargo_lifecycle_version=6,demand_version=1;
 // Record the actual transfer to the local pollution ledger, not an
 // inferred death loss. The observer drains only successful ticks.
 struct CargoDrop {std::uint64_t tick{},actor{},burden_before{},burden_after{},lost_before{},lost_after{};unsigned tile{},units{};};
@@ -120,10 +121,22 @@ enum class Task : std::uint8_t {none,collect,apply
 };
 inline bool seek(const World& w,const discovery::State& knowledge,
                  const construction::State& sites,const multi_field::State& farms,
-                 const Store& s,Citizen& c,Task& task) noexcept {
+                 const Store& s,Citizen& c,Task& task
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                 ,int* selected_field=nullptr
+#endif
+                 ) noexcept {
     if(!qualified(w,knowledge,c)) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(c.id<3||s.pollution_fault||w.tick==UINT64_MAX||
+       !technology_effects::retained(knowledge,c,discovery::soil_amendment).level||
+       !career::work_time::can_credit(c.career_time,unsigned(career::registry::Role::farm_logistics),w.tick+1))return false;
+#endif
     const auto field=target_field(w,sites,farms,c);
     if(field<0) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(selected_field)*selected_field=field;
+#endif
     std::size_t destination{};
     Task intended{};
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
@@ -173,6 +186,17 @@ inline bool seek(const World& w,const discovery::State& knowledge,
     move_toward(w,c,destination%width,destination/width);return true;
 #endif
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+struct Offer {Task task{};unsigned pressure{},x{},y{};};
+inline Offer offer(const World& w,const discovery::State& knowledge,
+                   const construction::State& sites,const multi_field::State& farms,
+                   const Store& s,const Citizen& c) noexcept {
+    Citizen probe=c;Task task{};int field=-1;
+    if(!seek(w,knowledge,sites,farms,s,probe,task,&field)||field<0)return {};
+    const auto& nutrients=farms.crops[unsigned(field)].nutrients;
+    return {task,career::shortage_bps(amendment_threshold,nutrients.fertility),probe.x,probe.y};
+}
+#endif
 inline bool work(const World& w,const discovery::State& knowledge,
                  const construction::State& sites,multi_field::State& farms,
                  Store& s,const Citizen& c,Task task) noexcept {
@@ -183,11 +207,13 @@ inline bool work(const World& w,const discovery::State& knowledge,
     if(task==Task::recover_pollution){
         if(c.id<3||cargo::held(s.cargoes,c.id)||s.cargoes.count>=cargo::slots||s.pollution_fault)return false;
         const auto tile=construction::location(c);
-        const auto n=std::min<std::uint64_t>(s.pollution.burden[tile],carry_capacity);
+        const auto deficit=amendment_threshold-farms.crops[unsigned(field)].nutrients.fertility;
+        const auto needed=(deficit+nutrient_value-1)/nutrient_value;
+        const auto n=std::min<std::uint64_t>(s.pollution.burden[tile],std::min(carry_capacity,needed));
         if(!n||n>UINT64_MAX-s.pollution.recovered||
            !cargo::add(s.cargoes,c.id,unsigned(n),carry_capacity))return false;
         // Exact preflight above means the shared recovery cannot reject.
-        return pollution::recover(s.pollution,tile,carry_capacity)==n;
+        return pollution::recover(s.pollution,tile,n)==n;
     }
 #endif
     if(task==Task::collect) {
@@ -195,7 +221,9 @@ inline bool work(const World& w,const discovery::State& knowledge,
         const auto pen=livestock::pen_at(w,sites,construction::location(c));
         if(pen<0)return false;
         auto& balance=local_balance(s,unsigned(pen));
-        const auto n=std::min<unsigned>(carry_capacity,balance);
+        const auto deficit=amendment_threshold-farms.crops[unsigned(field)].nutrients.fertility;
+        const auto needed=(deficit+nutrient_value-1)/nutrient_value;
+        const auto n=std::min<unsigned>(std::min(carry_capacity,needed),balance);
         if(!cargo::add(s.cargoes,c.id,n,carry_capacity))return false;
         balance=static_cast<std::uint16_t>(balance-n);return true;
 #else

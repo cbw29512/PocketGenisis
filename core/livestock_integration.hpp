@@ -205,6 +205,15 @@ struct Work : multi_field::Work {
             default:return false;
         }
     }
+    manure::Offer local_soil_offer(const World& w,const Citizen& c) const noexcept {
+        return soil_count<soil_workers.size()&&!soil_reserved(c.id)?
+            manure::offer(w,research,sites,farms,animals.organic,c):manure::Offer{};
+    }
+    bool claim_soil(World& w,Citizen& c,const manure::Offer& offer) const noexcept {
+        if(!offer.pressure||soil_count>=soil_workers.size()||soil_reserved(c.id))return false;
+        if(offer.task==manure::Task::none)return move_toward(w,c,offer.x,offer.y);
+        soil_workers[soil_count++]={c.id,offer.task};return true;
+    }
     bool claim_herd(const Citizen& c,unsigned pen) const noexcept {
         if(pen>=construction::enclosure_count||
            !herd_workers.add(construction::location(c),c.id))return false;
@@ -242,6 +251,17 @@ struct Work : multi_field::Work {
         if(incumbent_store<construction::store_count)
             return claim_store(c,incumbent_store);
         const auto store=local_store_offer(w,c,false,store_pressure);
+        const auto medical=wounds?injury::medical::offer(*wounds,w,research,c,sanctuary):injury::medical::Offer{};
+        const bool medical_ready=medical.patient!=0;
+        // Urgent aid still precedes discretionary work and cargo delivery.
+        if(medical_ready&&medical.health<50)
+            return injury::medical::treat(*wounds,w,research,c,sanctuary);
+        const auto soil=local_soil_offer(w,c);
+        const bool soil_ready=soil.pressure!=0;
+        // Finish a real carried load before selecting a new discretionary job.
+        // If no amendable field is accessible, do not block other work.
+        if(soil_ready&&manure::cargo::held(animals.organic.cargoes,c.id))
+            return claim_soil(w,c,soil);
         if(c.id>=3&&!multi_field::has_primary(farms,c.id)){
             unsigned farm_pressure=0,herd_pressure=0;
             const auto field=local_farm_offer(w,c,farm_pressure);
@@ -257,12 +277,6 @@ struct Work : multi_field::Work {
                 geology->deposits[construction::location(c)].survey_progress):0u;
             const auto material=local_material_offer(w,c);
             const bool material_ready=material.task!=MaterialTask::none;
-            const auto medical=wounds?injury::medical::offer(*wounds,w,research,c,sanctuary):injury::medical::Offer{};
-            const bool medical_ready=medical.patient!=0;
-            // Genuine urgent aid still precedes discretionary alternatives;
-            // existing survival, care and incumbent reservations already ran.
-            if(medical_ready&&medical.health<50)
-                return injury::medical::treat(*wounds,w,research,c,sanctuary);
             const auto repair=conditions&&upkeep?infrastructure::maintenance_offer(w,research,sites,*conditions,c):
                 infrastructure::RepairOffer{};
             const bool repair_ready=repair.slot<construction::site_count;
@@ -270,10 +284,10 @@ struct Work : multi_field::Work {
             const bool research_ready=research_pressure!=0;
             // Preserve the existing single-opportunity fallback order.
             // Competing real local offers share the career dice owner.
-            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)>1){
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)+unsigned(soil_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
-                const std::array<career::LocalWorkOffer,9> offers{{
+                const std::array<career::LocalWorkOffer,10> offers{{
                     {farm_pressure,50,factor,farm_ready},
                     {store_pressure,50,factor,store_ready},
                     {herd_pressure,50,factor,herd_ready},
@@ -282,7 +296,8 @@ struct Work : multi_field::Work {
                     {material.pressure,50,factor,material_ready},
                     {medical.pressure,50,factor,medical_ready},
                     {repair.pressure,50,personality_policy::factor(personality_policy::Intent::maintain,c.personality),repair_ready},
-                    {research_pressure,50,personality_policy::factor(personality_policy::Intent::research,c.personality),research_ready}}};
+                    {research_pressure,50,personality_policy::factor(personality_policy::Intent::research,c.personality),research_ready},
+                    {soil.pressure,50,factor,soil_ready}}};
                 const auto chosen_role=career::choose_local_work(offers,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
@@ -294,6 +309,7 @@ struct Work : multi_field::Work {
                 if(chosen_role==6)return injury::medical::treat(*wounds,w,research,c,sanctuary);
                 if(chosen_role==7)return infrastructure::maintain(w,research,sites,*conditions,*upkeep,c);
                 if(chosen_role==8)return true; // preserve idle for actual post-mortality research admission
+                if(chosen_role==9)return claim_soil(w,c,soil);
             }
             if(research_ready)return true;
         }
@@ -312,33 +328,20 @@ struct Work : multi_field::Work {
            infrastructure::maintain(w,research,sites,*conditions,*upkeep,c))return true;
 #endif
 #ifdef PG_MANURE_PROBE
-#ifndef PG_LAB_MVP_WIRING_EXPERIMENT
-        if(soil_worker) return false;
-#endif
-        // Keep storage, construction and research priority. A depleted
-        // field can attract a fertilizer worker before another planting.
-        if(
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-           soil_count<soil_workers.size()&&
+        if(claim_soil(w,c,soil))return true;
 #else
-           !soil_worker&&
-           !handler&&!chosen&&
+        if(soil_worker)return false;
+        if(!handler&&!chosen&&
            !storage::ReserveWork{research,sites,reserve,cadence,sanctuary}(w,c)&&
-           !research_paused(w)&&construction::active(sites)<0&&
-#endif
-           true) {
+           !research_paused(w)&&construction::active(sites)<0) {
             manure::Task task{};
-            if(manure::seek(w,research,sites,farms,animals.organic,c,task)) {
-                if(task!=manure::Task::none) {
-#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-                    soil_workers[soil_count++]={c.id,task};
-#else
-                    soil_worker=c.id;soil_task=task;
-#endif
-                }
+            if(manure::seek(w,research,sites,farms,animals.organic,c,task)){
+                if(task!=manure::Task::none){soil_worker=c.id;soil_task=task;}
                 return true;
             }
         }
+#endif
 #endif
         if(productive(w,c)) return true;
 #ifndef PG_LAB_MVP_WIRING_EXPERIMENT

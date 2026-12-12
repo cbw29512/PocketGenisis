@@ -3,7 +3,7 @@
 #include "career_role_registry.hpp"
 #include "technology_effects.hpp"
 namespace genesis::manure::paid {
-inline constexpr unsigned version=2;
+inline constexpr unsigned version=3;
 struct Stock {std::uint64_t stored{},carried{},burden{},recovered{},applied{},fertility{};};
 struct Receipt {std::uint64_t tick{},actor{},community{};unsigned tile{},task{},level{};Stock before{},after{};};
 using Sink=void(*)(void*,const Receipt&) noexcept;

@@ -17,7 +17,7 @@ def cargo_slots(info):
 
 
 def receipts(folder, prefix, version="1", *, ownership=False, slots=64):
-    if version not in ("1", "2"):
+    if version not in ("1", "2", "3"):
         raise ValueError("Unsupported manure work version")
     fields = ("tick", "actor_id", "role_id", "community_id", "retained_level",
               "tile", "task", *(f"{key}_{side}" for key in STOCK for side in ("before", "after")))
@@ -37,13 +37,14 @@ def receipts(folder, prefix, version="1", *, ownership=False, slots=64):
         d = tuple(b[k] - a[k] for k in STOCK)
         if any(x["stored"] > 64 or x["carried"] > 4 or x["fertility"] > 100 for x in (a, b)) or a["fertility"] >= 40:
             raise ValueError("Invalid manure work stock")
+        limit = min(4, (40 - a["fertility"] + 3) // 4) if version == "3" else 4
         if task == 1:
-            n = min(4, a["stored"])
+            n = min(limit, a["stored"])
             expected, valid = (-n, n, 0, 0, 0, 0), not a["carried"] and n > 0
         elif task == 2:
             expected, valid = (0, -1, 0, 0, 1, 4), a["carried"] > 0
         else:
-            n = min(4, a["burden"])
+            n = min(limit, a["burden"])
             expected, valid = (0, n, -n, n, 0, 0), not a["carried"] and n > 0
         if not valid or d != expected:
             raise ValueError("Invalid manure work transaction")

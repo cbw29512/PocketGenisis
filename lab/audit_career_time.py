@@ -147,7 +147,7 @@ def paid_work_rows(info, folder, prefix):
     if 9 in roles:
         sources.append(care_rows(folder, prefix))
     version = info.get("manure_paid_work_version")
-    if version not in (None, "1", "2") or (version == "2" and info.get("work_accident_version") not in ("3", "4")):
+    if version not in (None, "1", "2", "3") or (version in ("2", "3") and info.get("work_accident_version") not in ("3", "4")):
         raise ValueError("Unsupported manure work policy")
     if version:
         sources.append((tick, actor, role) for tick, actor, role, *_ in manure_receipts(folder, prefix, version, slots=cargo_slots(info)))
@@ -255,7 +255,7 @@ def audit(root, through):
     cargo_version = info.get("manure_paid_work_version")
     slots = cargo_slots(info)
     spatial_drops = info.get("manure_cargo_lifecycle_version") in ("4", "5", "6")
-    if spatial_drops and cargo_version != "2":
+    if spatial_drops and cargo_version not in ("2", "3"):
         raise ValueError("Spatial cargo evidence requires individual cargo ownership")
     for start, end, folder in segments:
         initial = set()
@@ -264,7 +264,7 @@ def audit(root, through):
         events = ((tick, 0, row) for tick, row in pixel_rows(folder, prefix, ranked, tracked, family_clothing, persistent_occupation, last_role, retirement))
         tasks = ((tick, 1, (actor, role)) for tick, actor, role in work)
         clothes = ((r[0], 2, r) for r in garment_receipts(folder, prefix, clothing_version, info.get("material_batch_version") == "1")) if family_clothing else iter(())
-        loads = ((r[0], 3, r) for r in manure_receipts(folder, prefix, "2", ownership=True, slots=slots)) if cargo_version == "2" else iter(())
+        loads = ((r[0], 3, r) for r in manure_receipts(folder, prefix, cargo_version, ownership=True, slots=slots)) if cargo_version in ("2", "3") else iter(())
         drops = ((r[0], 4, r) for r in death_drops(folder, prefix, slots)) if spatial_drops else iter(())
         stocks = ((uint(r["tick"], "stock tick"), 5, r) for r in rows(
             folder / f"{prefix}.services.csv", ("tick", "manure_carried"))) if spatial_drops else iter(())
