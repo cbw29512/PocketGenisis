@@ -17,7 +17,7 @@ for source in tests/*_test.cpp; do
         extra=(-fwrapv -ffp-contract=off)
     fi
     # The teaching writer uses the same terrain initialization as other lab fixtures.
-    if [[ "$name" == lab_teaching_writer_test || "$name" == lab_full_fat_runtime_journal_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
+    if [[ "$name" == lab_teaching_writer_test || "$name" == lab_full_fat_runtime_journal_test || "$name" == lab_disease_history_writer_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
     if [[ "$name" == terrain_surface_test || "$name" == land_movement_test ]]; then extra+=(-DPG_PHYSICAL_SURFACE_PROBE); fi
     if [[ "$name" == local_conflict_runtime_test ]]; then
         extra=(-O2 -fwrapv -ffp-contract=off
@@ -44,6 +44,9 @@ for source in tests/*_test.cpp; do
             -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
             -Icore tools/observer_full_fat_history.cpp -o "$build_dir/observer-full-fat-history"
         python3 lab/check_full_fat_observatory.py "$build_dir/$name" "$build_dir/observer-full-fat-history"
+    elif [[ "$name" == lab_disease_history_writer_test ]]; then
+        "$build_dir/$name" "$build_dir/disease-history"
+        python3 lab/check_disease_history_writer.py "$build_dir/disease-history"
     elif [[ "$name" == lab_teaching_writer_test ]]; then
         # Supply the CSV output prefix required by the real writer fixture.
         "$build_dir/$name" "$build_dir/teaching-fixture"

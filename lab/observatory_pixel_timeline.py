@@ -11,6 +11,7 @@ from audit_polity_membership import MEMBERSHIP, membership_frames
 from observatory_evidence import rows, uint, pixel_id
 from observatory_teaching import teaching_stream
 from observatory_parenthood import family_stream
+from observatory_disease_history import disease_stream
 
 # Each entry uses the actual writer's attribution fields. No periodic
 # samples, unsuccessful research dice or routine work counters are added.
@@ -226,12 +227,16 @@ def polity_stream(folder, prefix, start, end, target, lower, upper, life, carry)
     carry[:] = [value]
 
 
-def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit, life, unified=False, parenthood=False):
+def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit, life, unified=False, parenthood=False,
+                  disease_version=None, accepted_seed=None):
     """Merge sorted streams per segment; memory O(number of sources + page)."""
     coverage = {source: 0 for source in SOURCES}
     total, records = 0, []
     present_segments = 0
     polity_carry = []
+    disease_state = dict(active={}, fatal=False)
+    if disease_version not in (None, "1", "2", "3"):
+        raise ValueError("Unsupported disease episode policy")
     for start, end, folder in segments:
         streams = []
         for source in SOURCES:
@@ -248,6 +253,9 @@ def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit,
             elif source == "polity-membership":
                 streams.append(polity_stream(folder, prefix, start, end, target,
                                             start_tick, end_tick, life, polity_carry))
+            elif source == "disease" and disease_version in ("2", "3"):
+                streams.append(disease_stream(path, start, end, target, start_tick, end_tick,
+                    life, disease_state, accepted_seed, disease_version))
             elif source == "research-rolls" and unified:
                 streams.append(teaching_stream(folder, prefix, start, end, target, start_tick, end_tick))
             else:
