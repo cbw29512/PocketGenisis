@@ -208,15 +208,13 @@ struct Work : multi_field::Work {
             if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
-                namespace d=decision_probability;
-                const d::ChoiceWeights<5> inputs{{
-                    career::selection::readiness_weight(farm_pressure,50),
-                    career::selection::readiness_weight(store_pressure,50),
-                    career::selection::readiness_weight(herd_pressure,50),
-                    career::selection::readiness_weight(build_pressure,50),
-                    career::selection::readiness_weight(prospect_pressure,50)},
-                    {factor,factor,factor,factor,factor},{farm_ready,store_ready,herd_ready,build_ready,prospect_ready}};
-                const auto chosen_role=career::choose_work(inputs,w.seed,c.id,w.tick+1,
+                const std::array<career::LocalWorkOffer,5> offers{{
+                    {farm_pressure,50,factor,farm_ready},
+                    {store_pressure,50,factor,store_ready},
+                    {herd_pressure,50,factor,herd_ready},
+                    {build_pressure,50,factor,build_ready},
+                    {prospect_pressure,50,factor,prospect_ready}}};
+                const auto chosen_role=career::choose_local_work(offers,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
                 if(chosen_role==1)return claim_store(c,store);
