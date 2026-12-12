@@ -74,6 +74,38 @@ int main(){
         check(c::choose_work(three,1,3,10,7)==1,"single real work offer is selected");
         three.eligible={false,false,false};
         check(c::choose_work(three,1,3,10,7)==3,"no work offer cannot claim labor");
+        // All 156 catalogue careers can participate without a second
+        // scheduler or truncation to the first hundred.
+        std::array<c::LocalWorkOffer,156> catalogue{};
+        std::array<c::LocalWorkOffer,3> small{{{2500,50,100,true},
+            {7500,50,100,true},{5000,50,100,true}}};
+        catalogue[5]=small[0];catalogue[55]=small[1];catalogue[155]=small[2];
+        constexpr unsigned mapped[]{5,55,155};
+        for(unsigned seed=1;seed<=300;++seed){
+            const auto choice=c::choose_local_work(small,seed,3,10,7);
+            check(c::choose_local_work(catalogue,seed,3,10,7)==mapped[choice],
+                  "sparse long catalogue preserves existing D100 behavior");
+        }
+        catalogue.fill({5000,50,100,true});
+        std::array<unsigned,156> seen{};
+        for(unsigned seed=1;seed<=10000;++seed){
+            const auto choice=c::choose_local_work(catalogue,seed,3,10,7);
+            check(choice<catalogue.size()&&choice==c::choose_local_work(catalogue,seed,3,10,7),
+                  "large selection is valid and deterministic");
+            ++seen[choice];
+        }
+        for(auto n:seen)check(n>0,"all 156 equal career offers selectable");
+        for(unsigned i=0;i<78;++i)catalogue[i].pressure=0;
+        for(unsigned i=78;i<156;++i)catalogue[i].pressure=10000;
+        unsigned high=0;
+        for(unsigned seed=1;seed<=10000;++seed)
+            high+=c::choose_local_work(catalogue,seed,3,10,7)>=78;
+        check(high>6500&&high<9000,"more demand raises recruitment without making it certain");
+        catalogue.fill({});
+        catalogue.back()={10000,50,100,true};
+        check(c::choose_local_work(catalogue,1,3,10,7)==155,"late single vacancy");
+        catalogue.back().available=false;
+        check(c::choose_local_work(catalogue,1,3,10,7)==156,"no vacancy, no choice");
         auto unmet=roles;unmet[0].demand={10,0};
         check(s::assess(unmet,inventor,true,true).distribution.count[0]>a.distribution.count[0],
               "shortage alone increases career choice pressure");
