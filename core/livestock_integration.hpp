@@ -266,12 +266,14 @@ struct Work : multi_field::Work {
             const auto repair=conditions&&upkeep?infrastructure::maintenance_offer(w,research,sites,*conditions,c):
                 infrastructure::RepairOffer{};
             const bool repair_ready=repair.slot<construction::site_count;
+            const auto research_pressure=discovery::new_research_pressure(w,research,c,cadence,sanctuary);
+            const bool research_ready=research_pressure!=0;
             // Preserve the existing single-opportunity fallback order.
             // Competing real local offers share the career dice owner.
-            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)>1){
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
-                const std::array<career::LocalWorkOffer,8> offers{{
+                const std::array<career::LocalWorkOffer,9> offers{{
                     {farm_pressure,50,factor,farm_ready},
                     {store_pressure,50,factor,store_ready},
                     {herd_pressure,50,factor,herd_ready},
@@ -279,7 +281,8 @@ struct Work : multi_field::Work {
                     {prospect_pressure,50,factor,prospect_ready},
                     {material.pressure,50,factor,material_ready},
                     {medical.pressure,50,factor,medical_ready},
-                    {repair.pressure,50,personality_policy::factor(personality_policy::Intent::maintain,c.personality),repair_ready}}};
+                    {repair.pressure,50,personality_policy::factor(personality_policy::Intent::maintain,c.personality),repair_ready},
+                    {research_pressure,50,personality_policy::factor(personality_policy::Intent::research,c.personality),research_ready}}};
                 const auto chosen_role=career::choose_local_work(offers,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
@@ -290,7 +293,9 @@ struct Work : multi_field::Work {
                 if(chosen_role==5)return claim_material(w,c,material);
                 if(chosen_role==6)return injury::medical::treat(*wounds,w,research,c,sanctuary);
                 if(chosen_role==7)return infrastructure::maintain(w,research,sites,*conditions,*upkeep,c);
+                if(chosen_role==8)return true; // preserve idle for actual post-mortality research admission
             }
+            if(research_ready)return true;
         }
         if(housing_offer)return construction::claim_project(sites,c,project);
         if(store<construction::store_count)return claim_store(c,store);

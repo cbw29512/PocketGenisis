@@ -11,6 +11,8 @@
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "research_community_lifecycle.hpp"
 #include "project_labor.hpp"
+#include "career_equal_choice.hpp"
+#include "land_movement.hpp"
 #endif
 #endif
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
@@ -433,6 +435,55 @@ inline bool community_tech_open(const State& s,std::uint16_t community,Tech tech
     }
     return true;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned demand_version=1;
+// One read-only topic list serves both a real research career offer and
+// eventual admission. Prerequisites remain personal; annual and active
+// vacancies are community-owned; resources are the worker's current tile.
+struct ResearchOptions {
+    std::array<career::LocalWorkOffer,tech_count> topics{};
+    unsigned count{};
+};
+inline ResearchOptions research_options(const World& w,const State& s,const Citizen& c,
+                                        std::uint64_t tick) noexcept {
+    ResearchOptions result{};
+    if(c.x>=width||c.y>=height||!land_walkable(w,c.x,c.y)||
+       s.experiment_count>=descendant_capacity||s.research_storage_fault)return result;
+    const auto* holder=holder_at(s,c.id);
+    const auto community=holder&&holder->community!=no_community?holder->community:community_on_tile(w,s,c);
+    if(community!=no_community&&community>=s.community_count)return result;
+    const auto& stock=w.tiles[std::size_t(c.y)*width+c.x];
+    for(unsigned k=0;k<tech_count;++k){
+        const auto tech=static_cast<Tech>(k);
+        if(!mortal_eligible(s,holder,tech,tick)||!affordable(stock,rules[k])||
+           !community_tech_open(s,community,tech))continue;
+        if(community!=no_community){
+            const auto& annual=s.communities[community].annual[tech];
+            if(annual.level>=5||(annual.checked&&annual.last_year>=tick/normal_cadence))continue;
+        }
+        result.topics[k]={career::scale,50,100,true};++result.count;
+    }
+    return result;
+}
+inline unsigned new_research_pressure(const World& w,const State& s,const Citizen& c,
+        std::uint64_t cadence,const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(!cadence||w.tick==UINT64_MAX||s.last_opportunity>w.tick+1||
+       w.tick+1-s.last_opportunity<cadence||!founder_policy::may_work(c,w.tick)||
+       !available(c)||inside_sanctuary(c,sanctuary)||is_researcher(s,c.id)||
+       c.id==s.excluded_worker)return 0;
+    const auto options=research_options(w,s,c,w.tick+1);
+    return career::shortage_bps(options.count,0);
+}
+inline unsigned select_topic(const ResearchOptions& options,const World& w,const Citizen& c,
+        std::uint64_t tick) noexcept {
+    if(!options.count)return tech_count;
+    // Use the existing exact catalog-sized D100 selector with equal
+    // weights. This is a Pixel's choice of subject, not the D1000 success
+    // roll; no arbitrary Dn and no automatic discovery.
+    return career::choose_local_work(options.topics,w.seed,c.id,tick,
+                                     UINT64_C(0x5245534541524348));
+}
+#endif
 inline void erase_experiment(State& s,std::uint32_t index) noexcept {
     s.experiments[index]=s.experiments[s.experiment_count-1];
     s.experiments[s.experiment_count-1]={};
@@ -950,6 +1001,12 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
            ||project_labor::blocked(w,c.id)
 #endif
            ) continue;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto options=research_options(w,s,c,w.tick);
+        const auto selected=select_topic(options,w,c,w.tick);
+        if(selected>=tech_count)continue;
+        const auto k=static_cast<TechId>(selected);
+#else
         const auto* holder=holder_at(s,c.id);
         const auto predicted=holder&&holder->community!=no_community?holder->community:community_on_tile(w,s,c);
         TechId options[tech_count];
@@ -964,6 +1021,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
         std::uint32_t pick{};
         w.streams[research].bounded(n,pick);
         const auto k=options[pick];
+#endif
         const auto tech=static_cast<Tech>(k);
         auto* row=insert_holder(s,c.id);
         if(!row||!ensure_community(w,s,*row,c)) continue;

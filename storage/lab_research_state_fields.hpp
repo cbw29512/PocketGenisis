@@ -44,6 +44,7 @@ inline constexpr std::uint64_t rule_identity() noexcept {
     hash=mix_identity(hash,discovery::contributor_policy_version);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     hash=mix_identity(hash,discovery::community_lifecycle::version);
+    hash=mix_identity(hash,discovery::demand_version);
 #endif
     hash=mix_identity(hash,discovery::founder_archive_version);
 #ifdef PG_GARDEN_SANCTUARY_PROBE

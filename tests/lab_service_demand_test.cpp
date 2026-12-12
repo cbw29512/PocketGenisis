@@ -61,6 +61,7 @@ static std::unique_ptr<integrated::State> fixture(std::uint64_t seed,Evidence& e
     check(wounds::finish(s->wounds,w)&&patient.permanent_wound_points==40&&
           patient.health==60&&wounds::valid(s->wounds,w),"actual natural failures have permanent summary");
     check(evidence.rows.size()>=4,"real admission and assessment evidence");
+    s->knowledge.last_opportunity=w.tick; // isolate the two actual service offers
     const auto tile=construction::location(worker);
     for(auto& t:w.tiles){t.wood=0;t.stone=0;t.food=0;t.water=0;}
     w.tiles[tile].wood=4;w.tiles[tile].stone=4;
