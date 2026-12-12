@@ -150,7 +150,9 @@ struct Work {
             const auto slot=construction::field_slot(i);
             if(field_workers[i]||sites.sites[slot].tile!=construction::location(c))continue;
             const auto task=agriculture::task(w,sites,farms.crops[i],w.tick+1,slot);
-            const auto need=food_council::vacancy_pressure(w,sites,reserve,farms,i,task);
+            const auto need=agriculture::role_for_task(task)==career::registry::Role::farm_logistics?
+                agriculture::logistics_pressure(w,sites,slot,task):
+                food_council::vacancy_pressure(w,sites,reserve,farms,i,task);
             if(!need||need<pressure)continue;
             if(need>pressure){pressure=need;ties.clear();}
             ties.add(i);
@@ -213,8 +215,10 @@ struct Work {
                 if(vacancy.stocked&&agriculture::role_for_task(task)==career::registry::Role::farmer)
                     continue;
                 const unsigned pressure=priority?career::scale+1:
-                    (task==agriculture::Task::plant||task==agriculture::Task::tend||
-                     task==agriculture::Task::harvest?vacancy.pressure:0u);
+                    (agriculture::role_for_task(task)==career::registry::Role::farm_logistics&&free_worker?
+                     agriculture::logistics_pressure(w,sites,slot,task):
+                     (task==agriculture::Task::plant||task==agriculture::Task::tend||
+                      task==agriculture::Task::harvest?vacancy.pressure:0u));
                 if(pressure<best_pressure)continue;
                 if(pressure>best_pressure){best=width+height;best_pressure=pressure;preferred=priority;ties.clear();best_incumbent=false;}
 #endif
@@ -249,7 +253,11 @@ struct Work {
                     return true;}
                 if(c.hunger<=8&&c.thirst<=8) {
                     const auto tile=sites.sites[construction::field_slot(unsigned(ready))].tile;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    return move_toward(w,c,tile%width,tile/width);
+#else
                     move_toward(w,c,tile%width,tile/width);return true;
+#endif
                 }
             }
         }

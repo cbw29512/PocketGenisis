@@ -36,7 +36,11 @@ inline bool seek(World const& w,const discovery::State& research,
     }
     if(resume_distance<width+height) {
         if(!resume_distance) return false; // Local ReserveWork handles admission.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        return move_toward(w,c,resume_tile%width,resume_tile/width);
+#else
         move_toward(w,c,resume_tile%width,resume_tile/width);return true;
+#endif
     }
 #endif
     // Only search for a needed first farm (or extra farm in a larger family).
@@ -75,6 +79,10 @@ inline bool seek(World const& w,const discovery::State& research,
         }
     }
     if(!found||!best) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    return move_toward(w,c,target%width,target/width);
+#else
     move_toward(w,c,target%width,target/width);return true;
+#endif
 }
 }

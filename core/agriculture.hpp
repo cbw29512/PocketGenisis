@@ -171,6 +171,25 @@ inline career::registry::Role role_for_task(Task action) noexcept {
     (void)action;
     return career::registry::Role::farmer;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned logistics_demand_version=1;
+// The paid field transaction already selects these exact adjacent
+// physical endpoints. Advertise the actual destination shortfall, not
+// another full-time farmer vacancy or a hypothetical crop yield.
+inline unsigned logistics_pressure(const World& w,const construction::State& sites,
+        unsigned slot,Task action) noexcept {
+    if(slot>=construction::site_count||construction::kind_at(slot)!=construction::field)return 0;
+    const auto& plot=sites.sites[slot];
+    if(plot.stage!=construction::Stage::complete||!farm_distribution::accessible(w,plot.tile))return 0;
+    if(action==Task::supply_seed&&farm_seed_supply::source(w,sites,plot.tile)>=0)
+        return career::shortage_bps(12+seed_cost,w.tiles[plot.tile].food);
+    if(action==Task::distribute&&w.tiles[plot.tile].food>farm_distribution::reserve){
+        const auto target=farm_distribution::destination(w,sites,plot.tile);
+        if(target>=0)return career::shortage_bps(farm_distribution::target,w.tiles[unsigned(target)].food);
+    }
+    return 0;
+}
+#endif
 namespace detail {
 inline Task commit_work(World& w,[[maybe_unused]] const discovery::State& knowledge,
         const construction::State& sites,State& s,[[maybe_unused]] Citizen& c,unsigned slot,Task action
