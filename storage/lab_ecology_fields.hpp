@@ -32,7 +32,11 @@ template<class IO,class T> inline void totals_fields(IO& io,T& t){
 }
 template<class IO,class S> inline void fields(IO& io,S& s){
     for(auto& c:s.terrain.cells){io.field(c.elevation);io.field(c.moisture);io.field(c.biome);}
-    for(auto& d:s.minerals.deposits){io.field(d.remaining);io.field(d.kind);io.field(d.discovered);}
+    for(auto& d:s.minerals.deposits){io.field(d.remaining);io.field(d.kind);io.field(d.discovered);
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+        io.field(d.survey_progress);
+#endif
+    }
     for(auto& c:s.drainage.cells){io.field(c.downstream);io.field(c.area);io.field(c.runoff);}
     for(auto& t:s.wild.tiles){
         for(auto& n:t.count)io.field(n);

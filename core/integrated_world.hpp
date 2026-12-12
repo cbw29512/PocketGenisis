@@ -509,7 +509,7 @@ inline bool step(integrated::Simulation& sim,std::uint64_t cadence,const Validat
              ,&s.wounds
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-             ,disaster_proposal.year?&disaster_proposal:nullptr,&sim.observation_.disaster,&s.military_equipment
+             ,disaster_proposal.year?&disaster_proposal:nullptr,&sim.observation_.disaster,&s.military_equipment,&s.minerals
 #endif
              )) {
             sim.ready_=false;

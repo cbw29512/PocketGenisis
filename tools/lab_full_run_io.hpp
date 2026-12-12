@@ -229,7 +229,8 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"\ndisease_introduction_interval="<<disease_introduction::interval<<"\n";
     #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    out<<"planet_endowment_version="<<terrain_resources::planet_endowment_version<<"\n"
+    out<<"prospecting_evidence_version="<<prospecting::version<<"\n"
+       <<"planet_endowment_version="<<terrain_resources::planet_endowment_version<<"\n"
        <<"ordinary_technology_modifier_version="<<probability::ordinary_runtime_version<<"\n"
        <<"material_batch_version="<<material_work::batch_version<<"\n"
        <<"material_handoff_version="<<material_handoff::version<<"\n"
@@ -296,6 +297,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
     if(field(m,"food_stock_evidence_version")!=lab::food_stock_evidence_version||
        field(m,"food_store_count")!=construction::store_count)
         throw std::runtime_error("food stock evidence policy mismatch");
+    if(field(m,"prospecting_evidence_version")!=prospecting::version)
+        throw std::runtime_error("prospecting evidence policy mismatch");
     if(field(m,"planet_endowment_version")!=terrain_resources::planet_endowment_version)
         throw std::runtime_error("planet endowment policy mismatch");
     if(field(m,"ordinary_technology_modifier_version")!=probability::ordinary_runtime_version)

@@ -27,6 +27,7 @@ SOURCES = {
     "career-positions": ("pixel_id",),
     "career-support": ("pixel_id", "storekeeper_id"),
     "buildings": ("builder_id", "repairer_id"),
+    "prospecting": ("actor_id",),
     "material-handoffs": ("actor_id", "recipient_id"),
     "material-tools": ("actor_id",),
     "clothing-work": ("actor_id", "recipient_id"),
@@ -49,6 +50,8 @@ def significant(source, row, target):
         return (kind in ("birth", "creation", "death") if row["pixel_id"] == target
                 else kind in ("birth", "creation") or
                 kind == "death" and row["birth_tick"] == row["tick"])
+    if source == "prospecting":
+        return uint(row["after"], "survey completion", 3) == 3
     if source == "guardianship":
         child, previous, guardian = (int(pixel_id(row[key])) for key in SOURCES[source])
         if child < 3 or guardian == 0 or len({child, previous, guardian}) != 3 or row["care"] not in ("food", "water"):
@@ -139,6 +142,7 @@ def stream(path, source, start, end, target, lower, upper, unified=False):
     extra = {
         "pixels": ("event", "birth_tick"),
         "guardianship": ("care",),
+        "prospecting": ("before", "after", "tile", "kind"),
         "conception-rolls": ("success",),
         "disease": ("event",),
         "buildings": ("event_kind",),

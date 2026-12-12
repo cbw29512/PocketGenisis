@@ -33,3 +33,7 @@ worlds by the existing planet-first creation gate; next connect real
 prospecting and extraction before enabling the downstream material chain.
 Use abstract simulation categories for service and space features; no real
 manufacturing specifications or additional gameplay coefficients are supplied.
+
+The Ore Recognition prospecting integration adds a twentieth actual research
+ID and eleventh paid-role ID to the unified candidate. The separate design
+counts remain fixed; no corresponding claims for the remaining catalog IDs.

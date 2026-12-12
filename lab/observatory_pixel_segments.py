@@ -42,6 +42,7 @@ TABLES = {
     "water-treatment": ("recipient_id", "provider_id"),
     "technology-tool-work": ("actor_id",),
     "material-work": ("actor_id",),
+    "prospecting": ("actor_id",),
     "equipment-production": ("actor_id",),
     "military-service-events": ("pixel_id",),
     "war-participants": ("pixel_id",),

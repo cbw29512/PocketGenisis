@@ -62,6 +62,9 @@ inline Report inspect(const World& w,const terrain_probe::State& terrain,
         const auto& t=w.tiles[i];
         const auto& d=minerals.deposits[i];
         if(d.discovered||wild.developed[i]) return Report{};
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+        if(d.survey_progress)return Report{};
+#endif
         r.ore[static_cast<unsigned>(d.kind)]+=d.remaining;
 #ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
         if(t.surface==Surface::land)land_ore[static_cast<unsigned>(d.kind)]+=d.remaining;

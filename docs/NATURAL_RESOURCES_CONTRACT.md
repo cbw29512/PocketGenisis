@@ -44,3 +44,27 @@ regional evidence accounts for all new finite categories. No advanced
 extraction, industrial production, new career or technological effect is
 claimed from merely seeding the deposits. Existing comparison profiles
 remain unchanged. No hardware or year-scale simulation started.
+
+### Actual Ore Recognition and Prospector work
+
+The unified runtime now admits the existing Ore Recognition catalog node
+with Stone Tools as its research prerequisite and the existing provisional
+simple-work research envelope. A healthy qualified mortal who personally
+retains the technique may compete for a real local survey opportunity using
+the shared work scheduler. Prospecting consumes one paid action per person
+and tile per tick; the existing three-action survey primitive is shared
+with the isolated mining experiment. No hidden mineral identity enters the
+job offer. Completion reveals only one of the eight existing basic mineral
+categories, or reports no basic ore. Specialized future deposits remain
+hidden; survey never creates, extracts or replenishes a unit. Surveyed
+empty tiles cannot be surveyed repeatedly to earn work credit.
+
+The progress field, new stable paid role 11, actual resource/role receipts,
+checkpoint envelopes, and independent prospecting, career-time and
+lifetime readers are versioned. A controlled actual unified runner proves
+one paid tick, checkpoint reinstall and two further paid ticks, matching
+three paid role-11 actions and the actual hidden deposit reveal. It rejects
+unlearned admission and forged result evidence. This is resource-access
+wiring, not mining/extraction, completed operating level modifiers or
+qualified career-rank reform. The remaining catalog pathways require their
+own actual owners; do not add 156 fixed counters to every Pixel.

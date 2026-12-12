@@ -52,6 +52,10 @@
 #endif
 #endif
 
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "prospecting_runtime.hpp"
+#endif
+
 namespace genesis::livestock {
 #ifdef PG_HABITAT_ECOLOGY_PROBE
 template<class Renewal> inline wildlife::AnyHabitat habitat_for(const Renewal&) noexcept {return {};}
@@ -64,6 +68,9 @@ struct Work : multi_field::Work {
 #endif
     const State& animals;
     mutable std::uint64_t handler{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    terrain_resources::State* geology{};
+#endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     // The pen and its four cardinal supply/capture tiles are real work sites.
     mutable material_work::LocalClaims<5*construction::enclosure_count> herd_workers{};
@@ -193,24 +200,29 @@ struct Work : multi_field::Work {
             const auto build_pressure=housing_offer?
                 construction::housing_pressure_at(w,sites,construction::location(c)):0u;
             const bool build_ready=housing_offer&&build_pressure!=0;
+            const bool prospect_ready=geology&&prospecting::eligible(w,*geology,research,sites,c,sanctuary);
+            const auto prospect_pressure=prospect_ready?career::shortage_bps(terrain_resources::survey_ticks,
+                geology->deposits[construction::location(c)].survey_progress):0u;
             // Preserve the existing single-opportunity fallback order.
             // Competing real local offers share the career dice owner.
-            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)>1){
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
                 namespace d=decision_probability;
-                const d::ChoiceWeights<4> inputs{{
+                const d::ChoiceWeights<5> inputs{{
                     career::selection::readiness_weight(farm_pressure,50),
                     career::selection::readiness_weight(store_pressure,50),
                     career::selection::readiness_weight(herd_pressure,50),
-                    career::selection::readiness_weight(build_pressure,50)},
-                    {factor,factor,factor,factor},{farm_ready,store_ready,herd_ready,build_ready}};
+                    career::selection::readiness_weight(build_pressure,50),
+                    career::selection::readiness_weight(prospect_pressure,50)},
+                    {factor,factor,factor,factor,factor},{farm_ready,store_ready,herd_ready,build_ready,prospect_ready}};
                 const auto chosen_role=career::choose_work(inputs,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
                 if(chosen_role==1)return claim_store(c,store);
                 if(chosen_role==2)return claim_herd(c,pen);
                 if(chosen_role==3)return construction::claim_project(sites,c,project);
+                if(chosen_role==4)return prospecting::work(w,*geology,research,sites,c,sanctuary);
             }
         }
         if(housing_offer)return construction::claim_project(sites,c,project);
@@ -321,6 +333,9 @@ struct Work : multi_field::Work {
            cordage::runtime::reserve(wild,w,research,c,sanctuary,worker)&&
            cordage_workers.add(tile,worker))return true;
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(geology&&prospecting::work(w,*geology,research,sites,c,sanctuary))return true;
+#endif
         return locality(w,c);
     }
 };
@@ -351,6 +366,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
                  ,const event_spectrum::Proposal* disaster_proposal=nullptr
                  ,spectrum_disaster::Batch* disaster_batch=nullptr
                  ,military::equipment::Book* military_gear=nullptr
+                 ,terrain_resources::State* geology=nullptr
 #endif
                  ) noexcept {
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
@@ -381,6 +397,10 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     [[maybe_unused]] const bool busy=research_paused_now()||construction::active(sites)>=0;
     [[maybe_unused]] const auto deposits=reserve.deposited;
     Work policy{{research,sites,reserve,farms,home,cadence},wild,animals};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    policy.geology=geology;
+    prospecting::Scope prospecting_pulse{w.tick+1};
+#endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     policy.wounds=wounds;
 #endif

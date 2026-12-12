@@ -64,7 +64,7 @@ enum class Action : std::uint8_t { idle, move, eat, drink, care
     ,teach_skill,learn_skill
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    ,process_material
+    ,process_material,prospect
 #endif
 };
 enum class Purpose : std::uint8_t { none, gatherer, builder, inventor };

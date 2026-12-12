@@ -21,8 +21,26 @@ struct Deposit {
     std::uint16_t remaining{};
     Mineral kind{};
     std::uint8_t discovered{}; // Hidden until genuine prospecting; no UI leak.
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+    std::uint8_t survey_progress{}; // Includes surveyed empty tiles.
+#endif
 };
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+static_assert(sizeof(Deposit)<=6,"bounded mineral survey map storage");
+#else
 static_assert(sizeof(Deposit)==4,"bounded mineral map storage");
+#endif
+inline constexpr unsigned survey_ticks=3;
+// Same physical survey primitive for isolated mines and unified prospecting.
+inline constexpr bool basic_survey_kind(Mineral kind) noexcept {
+    return unsigned(kind)>0&&unsigned(kind)<legacy_mineral_count;
+}
+inline bool survey_step(Deposit& d,unsigned& progress,bool reveal=true) noexcept {
+    if(progress>=survey_ticks||d.discovered)return false;
+    ++progress;
+    if(progress==survey_ticks&&d.kind!=Mineral::none&&reveal)d.discovered=1;
+    return true;
+}
 struct State {std::array<Deposit,std::size_t(width)*height> deposits{};};
 // Relative initial availability by biome, applied to the existing seeded
 // tile stocks. These are provisional ecological coefficients, not geology
@@ -119,6 +137,9 @@ inline bool valid(const State& s) noexcept {
         if(static_cast<unsigned>(d.kind)>=static_cast<unsigned>(Mineral::count)||
            d.discovered>1||d.remaining>richness(d.kind)||
            (d.kind==Mineral::none&&d.discovered)) return false;
+#ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
+        if(d.survey_progress>survey_ticks||bool(d.discovered)!=(d.survey_progress==survey_ticks&&basic_survey_kind(d.kind)))return false;
+#endif
     }
     return true;
 }

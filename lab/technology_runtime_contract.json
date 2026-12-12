@@ -346,6 +346,24 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "ore_recognition",
+      "name": "Ore recognition",
+      "catalog_id": "ore_recognition",
+      "requires": [
+        "stone_tools"
+      ],
+      "activation": "Actual qualified personal retained knowledge; three local paid survey actions, no resource creation",
+      "metric": "Surveyed tile and paid prospector actions",
+      "counterweight": "Real local labor and shared research costs; no extraction",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }
