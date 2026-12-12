@@ -136,3 +136,6 @@ bash lab/test_personality_segment_resume.sh "$build_dir/lab-genesis-personality"
 
 # Validate the read-only experimental observatory export and building history.
 python3 -m unittest discover -s lab -p 'test_observatory*.py'
+# The complete design graph must cover all approved technologies without
+# treating catalog entries as operational. No simulation is run here.
+python3 -m unittest lab.test_economy_graph
