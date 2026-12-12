@@ -208,6 +208,18 @@ def query(root, through, ident, table="pixels", start_tick=0, end_tick=None,
     evidence = tuple(SOURCES) if table == "timeline" else (
         ("pixels",) if selected == "pixels" else ("pixels", selected))
     info, segments = committed_prefix(root, through, evidence)
+    return query_verified(info, segments, through, ident, table, start_tick,
+                          end_tick, offset, limit)
+
+
+def query_verified(info, segments, through, ident, table="pixels", start_tick=0,
+                   end_tick=None, offset=0, limit=MAX_PAGE):
+    """Internal projection from an already verified, ordered committed prefix."""
+    if not 1 <= ident <= MAX_ID or table not in TABLES:
+        raise ValueError("Invalid Pixel or evidence table")
+    end_tick = through if end_tick is None else end_tick
+    if not 0 <= start_tick <= end_tick <= through or offset < 0 or not 1 <= limit <= MAX_PAGE:
+        raise ValueError("Invalid query range or page")
     target, prefix = str(ident), f"seed-{info['requested_seed']}"
     result = life_rows(segments, prefix, target, "genesis_policy_version" in info,
                        profile_death_causes(info))

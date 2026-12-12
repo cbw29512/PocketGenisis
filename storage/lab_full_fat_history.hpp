@@ -97,7 +97,7 @@ public:
 // Same index logic and exact row encoding as the host; only the random
 // access, file allocation and segment publication differ on FAT.
 class FatHistoryBackend {
-    std::string directory_;
+    std::string directory_,scratch_;
     FatHistoryFiles files_;
     std::function<std::uint64_t()> available_;
     std::unique_ptr<ScratchFile> records_,prefixes_;
@@ -111,15 +111,16 @@ class FatHistoryBackend {
     }
 public:
     FatHistoryBackend(std::string directory,const world_identity::Identity& id,
-                      std::function<std::uint64_t()> available):
-        directory_(std::move(directory)),files_(directory_,id),available_(std::move(available)){}
+                      std::function<std::uint64_t()> available,std::string scratch={}):
+        directory_(std::move(directory)),scratch_(scratch.empty()?directory_:std::move(scratch)),
+        files_(directory_,id),available_(std::move(available)){}
     bool bound(const std::string& directory,const world_identity::Identity& id) const noexcept{return files_.bound(directory,id);}
     void initialize(std::uint64_t next_id){
         const auto bytes=history::scratch_bytes(next_id);
         if(bytes>UINT64_MAX-history::prefix_row_bytes)throw std::runtime_error("device scratch budget overflow");
         require_space(bytes+history::prefix_row_bytes);
-        records_=std::make_unique<ScratchFile>(directory_,"ids");
-        prefixes_=std::make_unique<ScratchFile>(directory_,"prefix");
+        records_=std::make_unique<ScratchFile>(scratch_,"ids");
+        prefixes_=std::make_unique<ScratchFile>(scratch_,"prefix");
         grow(*records_,bytes);grow(*prefixes_,history::prefix_row_bytes);
     }
     void extend(std::uint64_t next_id){grow(*records_,history::scratch_bytes(next_id));}

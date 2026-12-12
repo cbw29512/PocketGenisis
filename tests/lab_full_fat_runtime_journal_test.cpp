@@ -17,17 +17,25 @@ template<class F> static void rejects(const F& f,const char* why){
 }
 struct Directory{
     std::string path="/tmp/pg-fat-journal-XXXXXX";
-    Directory(){if(!::mkdtemp(path.data()))throw std::runtime_error("fixture directory");}
-    ~Directory(){std::error_code e;std::filesystem::remove_all(path,e);}
+    bool owned{true};
+    explicit Directory(const char* output=nullptr){
+        if(output){
+            path=output;owned=false;
+            if(!std::filesystem::is_directory(path)||!std::filesystem::is_empty(path))
+                throw std::runtime_error("export requires empty fixture directory");
+        }else if(!::mkdtemp(path.data()))throw std::runtime_error("fixture directory");
+    }
+    ~Directory(){if(owned){std::error_code e;std::filesystem::remove_all(path,e);}}
 };
-int main(){
+int main(int argc,char** argv){
     try{
         // Simulate a small VFS handle budget. The full existing writer opens
         // more than fifty sources; the FAT candidate must not hold them all.
         rlimit old{};check(!::getrlimit(RLIMIT_NOFILE,&old),"get descriptor bound");
         rlimit limited=old;limited.rlim_cur=std::min<rlim_t>(old.rlim_cur,12);
         check(!::setrlimit(RLIMIT_NOFILE,&limited),"set descriptor bound");
-        Directory folder;
+        if(argc>2)throw std::runtime_error("usage: journal-test [empty-export-directory]");
+        Directory folder(argc==2?argv[1]:nullptr);
         constexpr std::uint64_t seed=47,cadence=43200;
         storage::world_identity::Uuid entropy{};entropy[0]=42;
         const auto id=storage::world_identity::make(entropy,1,false);
@@ -36,6 +44,19 @@ int main(){
         {
             auto sim=std::make_unique<integrated::Simulation>();
             check(sim->create(seed)&&sim->configure_cadence(cadence),"create actual unified origin");
+            if(argc==2){
+                // Controlled near-death origin for the observer fixture.
+                // The real integrated survival/mortality owner decides the
+                // outcome; no fabricated death row or archive is injected.
+                auto state=std::make_unique<integrated::State>(sim->state());
+                auto& pixel=state->world.descendants[0];
+                check(pixel.id==3,"controlled observer Pixel identity");
+                pixel.health=1;pixel.hunger=100;pixel.thirst=100;
+                pixel.food_exposure=deprivation::food_threshold-1;
+                pixel.water_exposure=deprivation::water_threshold-1;
+                sim=std::make_unique<integrated::Simulation>();
+                check(sim->restore(*state,{}),"controlled deprivation origin invalid");
+            }
             auto index=runtime.history_index(sim->state());
             check(runtime.create(sim->state(),index).generation==1,"create journal origin");
         }
@@ -65,8 +86,9 @@ int main(){
             const auto ledger=full::run_storage::reconcile_segments_checked(
                 std::filesystem::path(folder.path)/"segments",6,seed,loaded.snapshot->context.seed,cadence,
                 [](const full::run_storage::Ledger&){},true);
-            check(loaded.generation==3&&ledger.committed.size()==2&&loaded.journal&&
+            check(loaded.generation==(argc==2?4u:3u)&&ledger.committed.size()==2&&loaded.journal&&
                   loaded.journal->count==2,"two exact committed ranges");
+            if(argc==2)check(loaded.history.count()==1&&loaded.history.find(3),"actual observer death not retired");
             device::DeviceArchiveCheckpoint old_adapter(folder.path,id,[]{return UINT64_C(1)<<33;});
             rejects([&]{(void)old_adapter.load(seed,cadence);},"legacy reader bypassed journal commitment");
             check(full::run_storage::fat_abandoned(std::filesystem::path(folder.path)/
@@ -91,6 +113,15 @@ int main(){
                                 "seed-47.personality-events.csv","seed-47.events.csv"}){
             check(std::filesystem::file_size(first/source)>0&&
                   std::filesystem::file_size(second/source)>0,"source header missing");
+        }
+        if(argc==2){
+            // Keep an actual uncommitted attempt. The external read-only
+            // observer must not write an abandonment marker to this copy.
+            const auto future=std::filesystem::path(folder.path)/"segments/segment-6-9-0.attempt";
+            check(std::filesystem::create_directory(future),"export future attempt");
+            std::ofstream(future/"partial.csv")<<"incomplete";
+            check(!::setrlimit(RLIMIT_NOFILE,&old),"restore descriptor bound");
+            return 0;
         }
         // A torn quarantine marker must never be interpreted as a valid
         // abandonment, nor may recovery overwrite it or the prior slot.

@@ -25,23 +25,10 @@ class FatRuntimeJournal {
         return std::string(bytes.begin(),bytes.end());
     }
     using Prefix=storage::lab_full_device::JournalPrefix;
-    struct Verified {run_storage::Ledger ledger;Prefix prefix;};
-    Verified reconcile(std::uint64_t tick,std::uint64_t accepted,
+    run_storage::VerifiedJournal reconcile(std::uint64_t tick,std::uint64_t accepted,
                        std::uint64_t prior_tick,const Prefix& prior){
-        run_storage::JournalFingerprint chain;
-        auto ledger=run_storage::reconcile_segments_checked(segment_directory_,tick,seed_,accepted,cadence_,
-            [&](const run_storage::Ledger& validated){
-                bool matched=prior_tick==0&&prior==Prefix{};
-                for(const auto& segment:validated.committed){
-                    run_storage::verify_immutable_text(segment.path/identity_name,identity_bytes());
-                    chain.append(segment);
-                    if(segment.end==prior_tick)matched=chain.prefix()==prior;
-                }
-                // Check the actual prior commitment before quarantining
-                // anything or admitting a further checkpoint.
-                if(!matched)throw std::runtime_error("checkpoint-bound journal prefix mismatch");
-            },true);
-        return {std::move(ledger),chain.prefix()};
+        return run_storage::verify_fat_journal(segment_directory_,tick,seed_,accepted,
+            cadence_,identity_,prior_tick,prior,true);
     }
 public:
     using Index=storage::lab_full_device::FatHistoryIndex;

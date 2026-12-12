@@ -60,7 +60,7 @@ inline fs::path new_fat_attempt(const fs::path& directory,std::uint64_t start,st
     throw std::runtime_error("FAT evidence attempt limit requires explicit recovery");
 }
 template<class Verify> inline Ledger reconcile_segments_checked(const fs::path& directory,std::uint64_t checkpoint_tick,
-        std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence,const Verify& verify,bool fat_attempts=false){
+        std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence,const Verify& verify,bool fat_attempts=false,bool quarantine=true){
     Ledger ledger;
     std::vector<fs::path> uncommitted;
     const auto laws=world_step::persistable_laws(cadence);
@@ -165,7 +165,7 @@ template<class Verify> inline Ledger reconcile_segments_checked(const fs::path& 
     verify(ledger);
     // Validate the complete committed prefix before any filesystem mutation.
     std::sort(uncommitted.begin(),uncommitted.end());
-    for(const auto& path:uncommitted){if(fat_attempts)fat_abandon(path);else orphan(path);}
+    if(quarantine)for(const auto& path:uncommitted){if(fat_attempts)fat_abandon(path);else orphan(path);}
     return ledger;
 }
 inline Ledger reconcile_segments(const fs::path& directory,std::uint64_t checkpoint_tick,

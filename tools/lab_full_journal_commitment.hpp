@@ -59,4 +59,27 @@ public:
         ++current_.count;
     }
 };
+struct VerifiedJournal {Ledger ledger;JournalPrefix prefix;};
+// Both the runtime and the offline reader use exactly the same source
+// commitment and identity validation. Observation never quarantines attempts.
+inline VerifiedJournal verify_fat_journal(const fs::path& directory,
+        std::uint64_t tick,std::uint64_t seed,std::uint64_t accepted,std::uint64_t cadence,
+        const storage::world_identity::Identity& identity,std::uint64_t prior_tick,
+        const JournalPrefix& prior,bool quarantine){
+    const auto bytes=storage::identity_manifest::encode(identity);
+    const std::string identity_bytes(bytes.begin(),bytes.end());
+    JournalFingerprint chain;
+    auto ledger=reconcile_segments_checked(directory,tick,seed,accepted,cadence,
+        [&](const Ledger& validated){
+            bool matched=prior_tick==0&&prior==JournalPrefix{};
+            for(const auto& segment:validated.committed){
+                verify_immutable_text(segment.path/"journal-identity.pgim",identity_bytes);
+                chain.append(segment);
+                if(segment.end==prior_tick)matched=chain.prefix()==prior;
+            }
+            if(!matched)throw std::runtime_error("checkpoint-bound journal prefix mismatch");
+        },true,quarantine);
+    return {std::move(ledger),chain.prefix()};
+}
+
 }
