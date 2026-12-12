@@ -34,6 +34,16 @@ for source in tests/*_test.cpp; do
     if [[ "$name" == local_conflict_runtime_test ]]; then
         "$build_dir/$name" "$build_dir/conflict-runtime-fixture"
         PG_CONFLICT_FIXTURE="$build_dir/conflict-runtime-fixture" python3 -m unittest discover -s lab -p test_conflict_replay.py
+    elif [[ "$name" == lab_full_fat_runtime_journal_test ]]; then
+        "$build_dir/$name"
+        # Read the real disposable checkpoint and native attempts through
+        # the existing Pixel timeline, not a synthetic observer fixture.
+        "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic \
+            -fwrapv -ffp-contract=off -fsanitize=undefined -fno-sanitize-recover=undefined \
+            -DPG_LAB_MVP_WIRING_EXPERIMENT -DPG_CONFLICT_GATE_FACES=500 \
+            -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
+            -Icore tools/observer_full_fat_history.cpp -o "$build_dir/observer-full-fat-history"
+        python3 lab/check_full_fat_observatory.py "$build_dir/$name" "$build_dir/observer-full-fat-history"
     elif [[ "$name" == lab_teaching_writer_test ]]; then
         # Supply the CSV output prefix required by the real writer fixture.
         "$build_dir/$name" "$build_dir/teaching-fixture"

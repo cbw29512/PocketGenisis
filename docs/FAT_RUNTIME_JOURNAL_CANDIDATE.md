@@ -74,3 +74,36 @@ directory rename and directory-fd fsync during publication. The actual
 full engine and receipt files still run on the controlled host fixture;
 directory enumeration, complete bounded target RAM, physical card
 power-loss and target firmware/runtime qualification are not established.
+
+## Read-only lifetime observation through the native journal
+
+The host-only `observer_full_fat_history.cpp` verifies a disconnected
+copy of a disposable PGFD v2 world with the exact compiled writer profile
+and source revision. An operator provides the independent world UUID,
+requested seed and cadence. It uses the real full archive semantic
+decoder, rebuilds the committed retired-death index in explicitly external
+scratch, and verifies the actual checkpoint-bound journal using the same
+runtime verifier without quarantine. A non-degraded positive-tick
+checkpoint is required. The copy is never modified by the reader.
+
+`lab/observatory_full_fat_history.py` invokes that trusted verifier and
+passes only the admitted ordered attempts into the existing Pixel
+lifetime query, including mandatory source checks and actual living/resident/retired
+Pixel identity and death reconciliation against the decoded checkpoint. It repeats verification before releasing the result.
+Representative invocation (compile the verifier with the exact writer
+profile, including the writer's PG_SOURCE_REV):
+
+```sh
+python3 lab/observatory_full_fat_history.py COPY 3 \
+  --verifier /path/to/observer-full-fat-history \
+  --world-id UUID --seed SEED --cadence CADENCE --table timeline
+```
+
+The controlled host integration fixture creates actual 3+3 tick native
+history, exercises the real mortality and retirement owner for one controlled
+near-death Pixel, queries and renders its actual retired history and a
+living Pixel, checks the source copy is byte-for-byte unchanged, and refuses foreign UUID/seed, missing
+Pixel, rewritten manifest/receipts, and a torn newer slot. It does not
+claim live-card support, official admission, cryptographic attestation,
+or complete lifecycle source coverage. No hardware or long run is
+started by observation.

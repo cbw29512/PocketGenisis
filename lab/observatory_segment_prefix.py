@@ -109,6 +109,28 @@ def verify_selected_files(folder, data, names, required=()):
             raise ValueError("Selected evidence file checksum or length mismatch")
 
 
+def verify_segment_selection(info, path, data, evidence=(), *, verify_all=False, terminal_only=False):
+    """Shared mandatory-producer selection for host and native journal readers."""
+    prefix = f"seed-{info['requested_seed']}"
+    if not re.fullmatch(r"seed-[0-9]+", prefix):
+        raise ValueError("Invalid requested seed in evidence metadata")
+    # The writer adds this policy marker only to the unified MVP profile.
+    active = active_hazard_causes(info)
+    selected = ((UNIFIED_FULL_REQUIRED | set(PROFILE_REQUIRED) | set(HAZARD_TABLES))
+                if verify_all else evidence)
+    required = {f"{prefix}.{table}.csv" for table in selected
+                if terminal_only
+                or (table in (UNIFIED_FULL_REQUIRED if verify_all else UNIFIED_REQUIRED)
+                    and "food_stock_evidence_version" in info)
+                or PROFILE_REQUIRED.get(table) in info
+                or HAZARD_TABLES.get(table) in active}
+    if verify_all:
+        verify_selected_files(path, data, None, required)
+    else:
+        verify_selected_files(path, data, (f"{prefix}.{table}.csv" for table in evidence),
+                              required)
+
+
 def committed_prefix(root, through, evidence=(), *, verify_all=False, terminal_only=False):
     if verify_all and terminal_only:
         raise ValueError("Full manifest verification cannot be terminal-only")
@@ -129,24 +151,8 @@ def committed_prefix(root, through, evidence=(), *, verify_all=False, terminal_o
                 or any(data[key] != info[key] for key in PROVENANCE)):
             raise ValueError("Foreign or invalid committed segment")
         if verify_all or (evidence and (not terminal_only or end == through)):
-            prefix = f"seed-{info['requested_seed']}"
-            if not re.fullmatch(r"seed-[0-9]+", prefix):
-                raise ValueError("Invalid requested seed in evidence metadata")
-            # The writer adds this policy marker only to the unified MVP profile.
-            active = active_hazard_causes(info)
-            selected = ((UNIFIED_FULL_REQUIRED | set(PROFILE_REQUIRED) | set(HAZARD_TABLES))
-                        if verify_all else evidence)
-            required = {f"{prefix}.{table}.csv" for table in selected
-                        if terminal_only
-                        or (table in (UNIFIED_FULL_REQUIRED if verify_all else UNIFIED_REQUIRED)
-                            and "food_stock_evidence_version" in info)
-                        or PROFILE_REQUIRED.get(table) in info
-                        or HAZARD_TABLES.get(table) in active}
-            if verify_all:
-                verify_selected_files(path, data, None, required)
-            else:
-                verify_selected_files(path, data, (f"{prefix}.{table}.csv" for table in evidence),
-                                      required)
+            verify_segment_selection(info, path, data, evidence, verify_all=verify_all,
+                                     terminal_only=terminal_only)
         segments.append((start, end, path))
     previous = 0
     for start, end, _ in sorted(segments):

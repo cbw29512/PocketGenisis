@@ -17,10 +17,11 @@ EVENTS = {0: None, 1: "hazard", 2: "asteroid",
           3: "nuclear_warfare", 4: "strategic_warfare"}
 
 
-def retired_records(root, checkpoint):
+def retired_records(root, checkpoint, *, archive_directory=None):
     """Yield the exact published prefix. Exhaust the iterator to verify totals."""
     from observatory_live_checkpoint import fnv1a
 
+    archive_directory = root / "checkpoint" if archive_directory is None else archive_directory
     count = int(checkpoint["external_deaths"])
     if not count:
         return
@@ -30,7 +31,7 @@ def retired_records(root, checkpoint):
     causes = [0]*len(checkpoint["external_death_causes"])
     max_size = HEADER.size + CAPACITY * RECORD_SIZE + U32.size
     while done < count:
-        path = root / "checkpoint" / f"lab-history-{done}.pglh"
+        path = archive_directory / f"lab-history-{done}.pglh"
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as stream:
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
@@ -64,10 +65,10 @@ def retired_records(root, checkpoint):
         raise ValueError("Retired history does not match checkpoint prefix")
 
 
-def verify_retired_history(root, checkpoint, result):
+def verify_retired_history(root, checkpoint, result, *, archive_directory=None):
     target = int(result["identity"]["pixel_id"])
     matched = None
-    for ident, *death in retired_records(root, checkpoint):
+    for ident, *death in retired_records(root, checkpoint, archive_directory=archive_directory):
         if ident == target:
             if matched is not None:
                 raise ValueError("Duplicate retired Pixel")
