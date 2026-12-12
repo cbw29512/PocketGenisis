@@ -7,14 +7,18 @@
 namespace genesis::storage::lab_infrastructure {
 inline constexpr std::uint32_t magic=0x46494750; // PGIF
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr std::uint16_t version=5,rules=6;
+inline constexpr std::uint16_t version=6,rules=7;
 #else
 inline constexpr std::uint16_t version=1,rules=1;
 #endif
 static_assert(sizeof(unsigned)==4,"fixed width lab stock fields");
 inline constexpr std::size_t size=30+4+
     construction::site_count*(54+60+8+40+24*housing::beds_per_hut)+
-    2*17+10+construction::store_count*(9+32+4+8*batches::slots+32)+24+8+16+16;
+    2*17+10+construction::store_count*(9+32+4+8*batches::slots+32
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    +8
+#endif
+    )+24+8+16+16;
 template<class S> inline bool local_valid(const S& s,const World& w,
                                           const discovery::State& knowledge) noexcept {
     if(!storage::valid_sites(s.reserve,s.sites)||!cooking::valid(s.cooked)||!settlement::valid(s.home))return false;

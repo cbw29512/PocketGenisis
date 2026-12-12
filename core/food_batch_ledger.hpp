@@ -16,9 +16,17 @@ constexpr std::uint64_t improved_fresh_life(unsigned level) noexcept {
 }
 // Food Storage uses the approved +100 bp per retained level in the
 // unified profile; all ordinary technologies share the same scale.
-inline constexpr unsigned unified_preservation_version=2;
+inline constexpr unsigned unified_preservation_version=3;
 constexpr std::uint64_t unified_fresh_life(unsigned level) noexcept {
     return improved_fresh_life(level);
+}
+constexpr std::uint64_t unified_dried_life(unsigned level) noexcept {
+    return dried_life+dried_life*probability::ordinary_level_v2(level).benefit/probability::full;
+}
+constexpr bool valid_dried_life(std::uint64_t duration) noexcept {
+    for(unsigned level=0;level<=5;++level)
+        if(duration==unified_dried_life(level))return true;
+    return false;
 }
 struct Ledger {
     std::array<std::uint64_t,slots> expiry{};

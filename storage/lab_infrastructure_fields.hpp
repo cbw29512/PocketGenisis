@@ -40,6 +40,9 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     io.field(f.deposited);io.field(f.withdrawn);io.field(f.spoiled);io.field(f.assisted);
     io.field(f.lots.count);for(auto& e:f.lots.expiry)io.field(e);
         io.field(f.drying_ready);io.field(f.dried);io.field(f.drying_fuel);io.field(f.drying_failed);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        io.field(f.drying_expiry);
+#endif
     }
     io.field(s.cooked.meals);io.field(s.cooked.wood);io.field(s.cooked.relief);
     io.field(s.sheltered.extra_recovery);

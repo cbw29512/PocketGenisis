@@ -30,7 +30,7 @@ struct FoodWatch {
 #endif
         return false;
     }
-    void account(const storage::batches::Ledger& before,const storage::batches::Ledger& after,std::uint64_t tick){
+    void account(const storage::batches::Ledger& before,const storage::batches::Ledger& after,std::uint64_t tick,std::uint64_t paid_drying_expiry=0){
         unsigned i=0,j=0;
         while(i<after.count||j<before.count){
             if(i<after.count&&j<before.count&&after.expiry[i]==before.expiry[j]){++i;++j;continue;}
@@ -39,7 +39,7 @@ struct FoodWatch {
                 const auto remain=expiry>tick?expiry-tick:0;
                 std::uint8_t kind=0;
                 if(fresh_duration(remain)){kind=1;++fresh_deposited;}
-                else if(remain==storage::batches::dried_life){kind=2;++dried_completed;}
+                else if((paid_drying_expiry&&expiry==paid_drying_expiry)||remain==storage::batches::dried_life){kind=2;++dried_completed;}
                 remember(expiry,kind);
             }else{
                 const auto expiry=before.expiry[j++];

@@ -55,6 +55,12 @@ inline bool deposit_at(World& w,const construction::Site& site,
     if(!knowledge||!discovery::actor_knows(*knowledge,c,discovery::food_storage)) return false;
 #endif
 #ifdef PG_FOOD_DRYING_PROBE
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto drying_level=technology_effects::retained(*knowledge,c,discovery::heat_drying).level;
+    const auto drying_duration=batches::drying_time+batches::unified_dried_life(drying_level);
+#else
+    constexpr auto drying_duration=batches::drying_time+batches::dried_life;
+#endif
     const bool dry=knowledge&&!pending(s)&&
 #ifdef PG_D1000_RESEARCH_PROBE
         discovery::actor_knows(*knowledge,c,discovery::heat_drying)&&
@@ -66,7 +72,7 @@ inline bool deposit_at(World& w,const construction::Site& site,
         farm_distribution::accessible(w,fire.tile)&&
 #endif
         std::abs(int(c.x)-int(fire.tile%width))+std::abs(int(c.y)-int(fire.tile/width))<=1&&
-        w.tiles[fire.tile].wood&&batches::room_in_time(w.tick,batches::drying_time+batches::dried_life);
+        w.tiles[fire.tile].wood&&batches::room_in_time(w.tick,drying_duration);
 #else
     constexpr bool dry=false;
 #endif
@@ -88,6 +94,7 @@ inline bool deposit_at(World& w,const construction::Site& site,
         technology_effects::retained(*knowledge,c,operation_technology).level);
     if(!dry&&!batches::room_in_time(w.tick,duration))return false;
     const auto deadline=dry?0:w.tick+duration;
+    const auto dried_deadline=dry?w.tick+drying_duration:0;
 #endif
     const auto apply=[&]() noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -105,6 +112,9 @@ inline bool deposit_at(World& w,const construction::Site& site,
         if(dry){
             --w.tiles[fire.tile].wood;++s.drying_fuel;
             s.drying_ready=w.tick+batches::drying_time;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            s.drying_expiry=dried_deadline;
+#endif
         }else
 #endif
         {
@@ -140,7 +150,7 @@ inline bool deposit_at(World& w,const construction::Site& site,
             dry?food_work::Task::start_drying:food_work::Task::deposit,before,stocks(),
             dry?fire.started:site.started,site.started,site.tile
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            ,deadline
+            ,deadline,dried_deadline
 #endif
             });
 #endif

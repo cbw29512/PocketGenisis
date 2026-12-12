@@ -62,6 +62,29 @@ class EconomicWorkAuditTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "deadline disagrees"):
                     audit(self.root, 200)
 
+    def test_paid_drying_deadline_is_level_bound(self):
+        info = self.root / "run.meta"
+        base = info.read_text()
+        self.fields["food-work"] += ("fresh_expiry", "dried_expiry")
+        self.write(1, "food-work", [])
+        info.write_text(base + "unified_preservation_version=3\n")
+        for level in range(1, 6):
+            drying = dict(self.deposit, task="start_drying", role_id=8,
+                          retained_level=level, balance_after=0, pending_after=1,
+                          fuel_before=2, fuel_after=1, fresh_expiry=0,
+                          dried_expiry=40+60+3600+36*level)
+            self.write(0, "food-work", [drying])
+            self.assertEqual(audit(self.root, 200)["registered_role_tasks"], {"8": 1})
+            for forged in (dict(drying, dried_expiry=drying["dried_expiry"]+1),
+                           dict(drying, dried_expiry=0),
+                           dict(drying, fresh_expiry=282)):
+                self.write(0, "food-work", [forged])
+                with self.assertRaisesRegex(ValueError, "deadline disagrees"):
+                    audit(self.root, 200)
+        self.write(0, "food-work", [dict(self.deposit, fresh_expiry=282, dried_expiry=3700)])
+        with self.assertRaisesRegex(ValueError, "deadline disagrees"):
+            audit(self.root, 200)
+
     def test_versioned_food_sites(self):
         with (self.root / "run.meta").open("a") as stream:
             stream.write("food_site_evidence_version=1\n")

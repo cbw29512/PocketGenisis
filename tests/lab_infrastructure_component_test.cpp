@@ -233,6 +233,9 @@ int main(){
         tile.food-=2;f.deposited=2;f.balance=1;f.target=12;f.refilling=true;
         check(storage::batches::add(f.lots,840),"real food batch");
         f.drying_ready=660;f.drying_fuel=1;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        f.drying_expiry=4260;
+#endif
         const auto bytes=c::encode(*state);
         x=c::decode(bytes,state->world,state->knowledge);
         check(x->reserve.lots.expiry[0]==840&&x->reserve.drying_ready==660&&
