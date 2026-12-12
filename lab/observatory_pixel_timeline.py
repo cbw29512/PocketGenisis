@@ -10,6 +10,7 @@ from audit_material_tools import FIELDS as TOOL_FIELDS, tool_transaction
 from audit_polity_membership import MEMBERSHIP, membership_frames
 from observatory_evidence import rows, uint, pixel_id
 from observatory_teaching import teaching_stream
+from observatory_parenthood import family_stream
 
 # Each entry uses the actual writer's attribution fields. No periodic
 # samples, unsuccessful research dice or routine work counters are added.
@@ -225,7 +226,7 @@ def polity_stream(folder, prefix, start, end, target, lower, upper, life, carry)
     carry[:] = [value]
 
 
-def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit, life, unified=False):
+def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit, life, unified=False, parenthood=False):
     """Merge sorted streams per segment; memory O(number of sources + page)."""
     coverage = {source: 0 for source in SOURCES}
     total, records = 0, []
@@ -240,7 +241,11 @@ def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit,
                     polity_carry.clear()
                 continue
             coverage[source] += 1
-            if source == "polity-membership":
+            if parenthood and source == "pixels":
+                streams.append(family_stream(folder, prefix, start, end, target, start_tick, end_tick))
+            elif parenthood and source == "personality-events":
+                continue  # Included and joined by the family stream.
+            elif source == "polity-membership":
                 streams.append(polity_stream(folder, prefix, start, end, target,
                                             start_tick, end_tick, life, polity_carry))
             elif source == "research-rolls" and unified:

@@ -74,6 +74,10 @@ def render_history(result, *, navigation=None):
                 parts.append(f'<dt>{text(key)}</dt><dd>{text(record[key])}</dd>')
         for key, value in record["row"].items():
             parts.append(f'<dt>{text(key)}</dt><dd>{text(value)}</dd>')
+        for effect in record.get("personality_effects", []):
+            parts.append(f'<dt>Parenthood personality receipt</dt><dd>{text(effect["receipt_ref"])}</dd>')
+            for key, value in effect["row"].items():
+                parts.append(f'<dt>{text(key)}</dt><dd>{text(value)}</dd>')
         parts.append('</dl></details>')
     if result["next_offset"] is not None:
         parts.append(f'<p>Next evidence offset: {text(result["next_offset"])}.</p>')
