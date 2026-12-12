@@ -10,7 +10,7 @@ from audit_career_time import audit as career_audit
 def main(root):
     info, segments=committed_prefix(root,3)
     result=audit(segments,info)
-    assert result==dict(paid_surveys=3,completed_tiles=1,partly_surveyed=0)
+    assert result==dict(paid_surveys=3,completed_tiles=1,partly_surveyed=0,paid_mining_actions=0,extracted_ore_units=0)
     career=career_audit(root,3)
     assert career['checkpoint_tick']==3
     # Three durable real paid actions for the new role, not three invented
@@ -18,7 +18,7 @@ def main(root):
     actual=(root/'segments/1-3.segment/seed-47.prospecting.csv')
     prior=actual.read_text();lines=prior.splitlines()
     # Corrupt a terminal reveal and require independent physical rejection.
-    lines[-1]=','.join(lines[-1].split(',')[:-1]+['0'])
+    fields=lines[-1].split(',');fields[5]='0';lines[-1]=','.join(fields)
     actual.write_text('\n'.join(lines)+'\n')
     try:
         try:audit(segments,info)

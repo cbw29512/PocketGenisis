@@ -364,6 +364,25 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "mining",
+      "name": "Mining",
+      "catalog_id": "mining",
+      "requires": [
+        "ore_recognition",
+        "hafting"
+      ],
+      "activation": "Paid local mine preparation and finite ore extraction with worn tools",
+      "metric": "Ore removed from deposit and held in bounded local bin",
+      "counterweight": "Actual wood and stone preparation, paid labor and tool wear",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

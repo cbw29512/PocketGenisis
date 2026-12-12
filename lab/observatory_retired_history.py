@@ -13,7 +13,7 @@ MAGIC = 0x484C4750
 VERSION = (3, 30, 5202)
 RECORD_SIZE = 509
 # Unified ordinary modifier v2 widened pending treatment by one byte.
-FORMATS = {VERSION: RECORD_SIZE, (4, 31, 5202): 510, (5, 32, 5202): 518}
+FORMATS = {VERSION: RECORD_SIZE, (4, 31, 5202): 510, (5, 32, 5202): 518, (6, 33, 5202): 526}
 CAPACITY = 64
 EVENTS = {0: None, 1: "hazard", 2: "asteroid",
           3: "nuclear_warfare", 4: "strategic_warfare"}

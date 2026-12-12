@@ -14,7 +14,7 @@ from observatory_evidence import uint
 # storage/lab_full_archive_checkpoint_header.hpp; explicit little-endian.
 BASE = struct.Struct("<I6HB4Q")
 HISTORY = struct.Struct("<4Q2I")
-CAUSE_COUNTS = {3: 6, 4: 7, 5: 11}
+CAUSE_COUNTS = {3: 6, 4: 7, 5: 11, 6: 11}
 MAGIC = 0x464C4750
 MAX_U64 = (1 << 64) - 1
 BLOCK = 65536

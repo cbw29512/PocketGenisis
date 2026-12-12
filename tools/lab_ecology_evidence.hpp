@@ -41,7 +41,11 @@ public:
 #endif
 #ifdef PG_ROOTED_FORAGE_PROBE
         rooted_.exceptions(std::ios::badbit|std::ios::failbit);
-        rooted_<<"tick,initial,stock,grown,eaten,cleared\n";
+        rooted_<<"tick,initial,stock,grown,eaten,cleared"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ",cordage"
+#endif
+            "\n";
 #endif
         out_.exceptions(std::ios::badbit|std::ios::failbit);
         out_<<"tick,deer,rabbit,boar,cattle,chicken,wolf,bear,wild_singleton_groups,"
@@ -82,11 +86,20 @@ public:
 #ifdef PG_ROOTED_FORAGE_PROBE
         std::uint64_t stock=0;
         for(const auto& t:s.wild.tiles)stock+=t.forage_stock;
+        std::uint64_t used=s.wild.forage_cleared;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!ecology_evidence::add(used,s.wild.raw_hides.bindings.produced,used))
+            throw std::runtime_error("Rooted forage output overflow");
+#endif
         if(!ecology_evidence::ensure_rooted_baseline(initial_forage_set_,initial_forage_,
-                stock,s.wild.forage_grown,e.forage_eaten,s.wild.forage_cleared))
+                stock,s.wild.forage_grown,e.forage_eaten,used))
             throw std::runtime_error("Rooted forage ledger mismatch");
         rooted_<<s.world.tick<<','<<initial_forage_<<','<<stock<<','<<s.wild.forage_grown
-               <<','<<e.forage_eaten<<','<<s.wild.forage_cleared<<'\n';
+               <<','<<e.forage_eaten<<','<<s.wild.forage_cleared
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+               <<','<<s.wild.raw_hides.bindings.produced
+#endif
+               <<'\n';
         rooted_.flush();
 #endif
 #ifdef PG_WILDLIFE_CAUSE_EVIDENCE

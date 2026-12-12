@@ -203,17 +203,21 @@ struct Work : multi_field::Work {
             const bool prospect_ready=geology&&prospecting::eligible(w,*geology,research,sites,c,sanctuary);
             const auto prospect_pressure=prospect_ready?career::shortage_bps(terrain_resources::survey_ticks,
                 geology->deposits[construction::location(c)].survey_progress):0u;
+            const bool mine_ready=geology&&prospecting::mine_eligible(w,*geology,research,sites,c,sanctuary);
+            const auto mine_pressure=mine_ready?career::shortage_bps(terrain_resources::mine_bin_capacity,
+                geology->deposits[construction::location(c)].ore_bin):0u;
             // Preserve the existing single-opportunity fallback order.
             // Competing real local offers share the career dice owner.
-            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)>1){
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(mine_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
-                const std::array<career::LocalWorkOffer,5> offers{{
+                const std::array<career::LocalWorkOffer,6> offers{{
                     {farm_pressure,50,factor,farm_ready},
                     {store_pressure,50,factor,store_ready},
                     {herd_pressure,50,factor,herd_ready},
                     {build_pressure,50,factor,build_ready},
-                    {prospect_pressure,50,factor,prospect_ready}}};
+                    {prospect_pressure,50,factor,prospect_ready},
+                    {mine_pressure,50,factor,mine_ready}}};
                 const auto chosen_role=career::choose_local_work(offers,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
@@ -221,6 +225,7 @@ struct Work : multi_field::Work {
                 if(chosen_role==2)return claim_herd(c,pen);
                 if(chosen_role==3)return construction::claim_project(sites,c,project);
                 if(chosen_role==4)return prospecting::work(w,*geology,research,sites,c,sanctuary);
+                if(chosen_role==5)return prospecting::mine(w,*geology,research,sites,c,sanctuary);
             }
         }
         if(housing_offer)return construction::claim_project(sites,c,project);
@@ -333,6 +338,7 @@ struct Work : multi_field::Work {
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         if(geology&&prospecting::work(w,*geology,research,sites,c,sanctuary))return true;
+        if(geology&&prospecting::mine(w,*geology,research,sites,c,sanctuary))return true;
 #endif
         return locality(w,c);
     }

@@ -23,14 +23,20 @@ struct Deposit {
     std::uint8_t discovered{}; // Hidden until genuine prospecting; no UI leak.
 #ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
     std::uint8_t survey_progress{}; // Includes surveyed empty tiles.
+    // Compact local mine preparation, stock and tool state. No separate
+    // per-career world, no per-Pixel resource array.
+    std::uint16_t mined_total{};
+    std::uint8_t mine_progress{},ore_bin{},mine_tool{};
 #endif
 };
 #ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
-static_assert(sizeof(Deposit)<=6,"bounded mineral survey map storage");
+static_assert(sizeof(Deposit)<=12,"bounded mineral survey map storage");
 #else
 static_assert(sizeof(Deposit)==4,"bounded mineral map storage");
 #endif
 inline constexpr unsigned survey_ticks=3;
+inline constexpr unsigned mine_build_ticks=8,mine_wood_cost=4,mine_stone_cost=3;
+inline constexpr std::uint16_t mine_bin_capacity=32;
 // Same physical survey primitive for isolated mines and unified prospecting.
 inline constexpr bool basic_survey_kind(Mineral kind) noexcept {
     return unsigned(kind)>0&&unsigned(kind)<legacy_mineral_count;
@@ -139,11 +145,17 @@ inline bool valid(const State& s) noexcept {
            (d.kind==Mineral::none&&d.discovered)) return false;
 #ifdef PG_LAB_PLANET_ENDOWMENT_EXPERIMENT
         if(d.survey_progress>survey_ticks||bool(d.discovered)!=(d.survey_progress==survey_ticks&&basic_survey_kind(d.kind)))return false;
+        if(d.mine_progress>mine_build_ticks+1||d.ore_bin>mine_bin_capacity||
+           d.mine_tool>8||d.mined_total!=d.ore_bin||
+           unsigned(d.mined_total)+d.remaining>richness(d.kind)||
+           (d.mine_progress&&!d.discovered)||
+           (d.mine_progress<=mine_build_ticks&&(d.mined_total||d.mine_tool))||
+           (unsigned(d.mined_total)+d.mine_tool)%8)return false;
 #endif
     }
     return true;
 }
-#ifdef PG_ADVANCED_GEOLOGY_LAB_PROBE
+#if defined(PG_ADVANCED_GEOLOGY_LAB_PROBE) || defined(PG_LAB_PLANET_ENDOWMENT_EXPERIMENT)
 // Transfer only discovered, matching stock into an actual bounded inventory.
 // The caller owns prospecting/access, extraction work and operating costs.
 // No regeneration, rounding loss or output on a failed transaction.
