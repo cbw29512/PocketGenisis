@@ -1,5 +1,6 @@
 #pragma once
 #include "lab_full_archive_checkpoint.hpp"
+#include "lab_full_history_index.hpp"
 #include <charconv>
 #include <filesystem>
 #include <optional>

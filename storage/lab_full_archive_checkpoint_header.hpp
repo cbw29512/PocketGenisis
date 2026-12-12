@@ -1,6 +1,6 @@
 #pragma once
 #include "lab_full_checkpoint.hpp"
-#include "lab_full_history_index.hpp"
+#include "lab_full_history_segment.hpp"
 #include "replay_lineage.hpp"
 
 namespace genesis::storage::lab_full_archive_checkpoint {

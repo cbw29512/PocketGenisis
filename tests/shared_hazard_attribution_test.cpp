@@ -2,6 +2,7 @@
 #define PG_LAB_SHARED_HAZARD_EXPERIMENT
 #include "../tools/lab_full_profile.hpp"
 #include "../storage/lab_full_archive_checkpoint.hpp"
+#include "../storage/lab_full_history_index.hpp"
 #include "../core/late_hazard_mortality.hpp"
 #include "injury_transaction_cases.hpp"
 #include "../tools/lab_full_statistics_population.hpp"

@@ -1,4 +1,5 @@
 #include "../storage/host_identified_slots.hpp"
+#include "../storage/fat_identified_slots.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -27,6 +28,15 @@ int main(){
         check(c::save(io,id,*sim).generation==2,"repair");
         c::HostSlots missing(d.path+"/absent");
         check(!c::save(missing,id,*sim,true).generation,"missing directory not empty media");
+        // The extracted FAT file operations retain the old disposable PGID paths.
+        Directory fatdir;c::FatSlots fat(fatdir.path);
+        auto disposable=w::make(entropy,123,false);
+        fat.create_manifest(disposable);
+        auto trial=std::make_unique<integrated::Simulation>();
+        check(trial->create(42),"disposable FAT creation");
+        check(c::save(fat,disposable,*trial,true).generation==1,"FAT initial slot");
+        check(trial->step(60)&&c::save(fat,disposable,*trial).generation==2,"FAT alternate slot");
+        check(c::load(fat,disposable).checkpoint.state.generation==2,"FAT restore");
         std::cout<<"PASS POSIX identified checkpoint persistence and recovery\n";return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }

@@ -2,12 +2,13 @@
 #include "lab_full_archive_checkpoint_header.hpp"
 
 namespace genesis::storage::lab_full_archive_checkpoint {
-inline History history_of(const integrated::State& state,const lab_full_history::DiskIndex& index) {
+template<class Index> inline History history_of(const integrated::State& state,const Index& index) {
     return {state.founding.requested_seed,index.count(),index.fingerprint(),
         state.world.next_citizen_id,static_cast<std::uint32_t>(state.world.descendant_count),
         static_cast<std::uint32_t>(state.world.archive_count),index.causes()};
 }
-inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& index) {
+template<class Index> inline Bytes encode(const integrated::State& state,Index& index,
+                                           std::size_t trailing_reserve=0) {
     index.extend(state.world.next_citizen_id);
     const auto history=history_of(state,index);
     const auto validate=[&](const World& world){return valid_resident_history(world,index);};
@@ -47,7 +48,10 @@ inline Bytes encode(const integrated::State& state,lab_full_history::DiskIndex& 
         payload_size=lab_full_checkpoint::add_payload(payload_size,parts[i].size());
         lab_full_checkpoint::append(out,parts[i]);
     }
-    out.bytes.reserve(lab_full_checkpoint::checked_envelope_size(out.bytes.size(),payload_size));
+    const auto wire_size=lab_full_checkpoint::checked_envelope_size(out.bytes.size(),payload_size);
+    if(trailing_reserve>std::numeric_limits<std::size_t>::max()-wire_size)
+        throw std::runtime_error("full archive trailing reserve overflow");
+    out.bytes.reserve(wire_size+trailing_reserve);
     for(const auto& part:parts)out.bytes.insert(out.bytes.end(),part.begin(),part.end());
     out.field(crc32(out.bytes,out.bytes.size()));
     if(out.bytes.size()>lab_full_checkpoint::limit)
