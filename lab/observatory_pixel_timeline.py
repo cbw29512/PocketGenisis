@@ -153,13 +153,21 @@ def stream(path, source, start, end, target, lower, upper):
     }.get(source, ())
     # Ordinal is the immutable source-row position, not a new causal event ID.
     required = ("actor_id",) if source == "farm-work" else links
+    last_trade = None
     for ordinal, row in enumerate(rows(path, ("tick", *required, *extra)), 1):
         tick = uint(row["tick"], "tick")
         if not start <= tick <= end:
             raise ValueError(f"Timeline evidence outside segment: {source}")
+        if source == "farm-work":
+            if not committed_barter(row):
+                continue
+            # The economy replay and authoritative owner allow at most one
+            # committed exchange per world tick, never at restart origin.
+            # Check before filtering by Pixel or requested page.
+            if tick <= start or tick == last_trade:
+                raise ValueError("Duplicate or replayed barter event")
+            last_trade = tick
         if not lower <= tick <= upper:
-            continue
-        if source == "farm-work" and not committed_barter(row):
             continue
         matched = [link for link in links if row.get(link) and pixel_id(row[link]) == target]
         if source == "recovery" and row["kind"] != "4":
@@ -168,10 +176,17 @@ def stream(path, source, start, end, target, lower, upper):
             continue
         if source == "pixels" and row["pixel_id"] == target:
             matched = ["pixel_id"]
-        yield (tick, source, ordinal, {
+        event = {
             "source_table": source, "source_row": ordinal,
             "segment_start_tick": start, "matched_as": matched, "row": row,
-        })
+            "receipt_ref": f"{source}:{start}:row:{ordinal}",
+        }
+        if source == "farm-work":
+            # One actual barter owner event, independent of participant,
+            # page offset, checkpoint horizon or segment-row locator.
+            # Scope is the containing world's identity, not a global ID.
+            event["event_ref"] = f"food-barter:{tick}"
+        yield tick, source, ordinal, event
 
 
 def polity_stream(folder, prefix, start, end, target, lower, upper, life, carry):
@@ -198,6 +213,7 @@ def polity_stream(folder, prefix, start, end, target, lower, upper, life, carry)
             yield tick, source, ordinal, {
                 "source_table": source, "source_frame": ordinal,
                 "segment_start_tick": start, "matched_as": ["pixel_id"], "row": row,
+                "receipt_ref": f"{source}:{start}:frame:{ordinal}",
             }
         value = next_value
     carry[:] = [value]
