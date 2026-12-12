@@ -49,7 +49,11 @@ class FoodWorkEvidence {
             break;
         case T::cook:
             if(r.recipient&&!r.role&&a.fuel==b.fuel+1&&a.hunger>b.hunger&&
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+               a.hunger-b.hunger<=cooking::bonus+1)return "cook";
+#else
                a.hunger-b.hunger<=cooking::bonus)return "cook";
+#endif
             break;
         }
         throw std::runtime_error("invalid food work conservation");
@@ -75,10 +79,17 @@ class FoodWorkEvidence {
            !local(r.source_tile,r.workplace_tile))
             throw std::runtime_error("invalid food workplace identity");
         if(r.task==T::cook){
+            const auto expected=cooking::effect(r.before.hunger,r.level,r.cooking_credit_before);
+            if(r.cooking_credit_before>=probability::full||
+               r.cooking_credit_after!=expected.credit||
+               r.before.hunger<r.after.hunger||r.before.hunger-r.after.hunger!=expected.relief)
+                throw std::runtime_error("invalid actual cooking fractional benefit");
             if(r.reserve_building||r.reserve_tile)
                 throw std::runtime_error("cooking receipt has a reserve destination");
             return;
         }
+        if(r.cooking_credit_before||r.cooking_credit_after)
+            throw std::runtime_error("non-cooking fractional benefit");
         if(!r.reserve_building||r.reserve_building>r.tick||
            !local(r.source_tile,r.reserve_tile)||
            (r.task==T::deposit&&(r.reserve_building!=r.workplace_building||
@@ -102,7 +113,7 @@ public:
         for(const char* label:{"before","after"})
             for(const char* field:{"food","balance","pending","fuel","hunger"})out_<<','<<field<<'_'<<label;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        out_<<",workplace_building_id,reserve_building_id,reserve_tile,fresh_expiry,dried_expiry";
+        out_<<",workplace_building_id,reserve_building_id,reserve_tile,fresh_expiry,dried_expiry,cooking_credit_before,cooking_credit_after";
 #endif
         out_<<'\n';
         food_work::context=this;food_work::sink=collect;
@@ -134,7 +145,7 @@ public:
                 <<','<<r.source_tile<<','<<r.workplace_tile<<','<<r.role<<','<<validate(r);
             stocks(r.before);stocks(r.after);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            out_<<','<<r.workplace_building<<','<<r.reserve_building<<','<<r.reserve_tile<<','<<r.fresh_expiry<<','<<r.dried_expiry;
+            out_<<','<<r.workplace_building<<','<<r.reserve_building<<','<<r.reserve_tile<<','<<r.fresh_expiry<<','<<r.dried_expiry<<','<<r.cooking_credit_before<<','<<r.cooking_credit_after;
 #endif
             out_<<'\n';
         }

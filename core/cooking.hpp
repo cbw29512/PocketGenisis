@@ -7,9 +7,37 @@
 
 namespace genesis::cooking {
 inline constexpr unsigned bonus=6;
-struct State {std::uint64_t meals{},wood{},relief{};};
+struct State {
+    std::uint64_t meals{},wood{},relief{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::uint64_t extra_relief{};
+    std::uint16_t benefit_credit{};
+#endif
+};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned effect_version=1;
+struct MealEffect {unsigned relief{},extra{},credit{};};
+inline constexpr MealEffect effect(unsigned hunger,unsigned level,unsigned credit) noexcept {
+    if(hunger<=bonus)return {hunger,0,credit};
+    const auto scaled=probability::fractional_benefit(bonus,level,credit);
+    return {bonus+scaled.extra,scaled.extra,scaled.remainder};
+}
+#endif
 inline bool valid(const State& s) noexcept {
-    return s.meals==s.wood&&s.relief>=s.meals&&s.relief<=s.meals*bonus;
+    if(s.meals!=s.wood||s.relief<s.meals)return false;
+    auto base=s.relief;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // At most 0.3 extra points per paid usable meal (level five).
+    const auto fraction=(s.meals%10)*3000;
+    const auto maximum=(s.meals/10)*3+fraction/probability::full;
+    if(s.extra_relief>maximum||s.extra_relief>base||s.benefit_credit>=probability::full||
+       (s.extra_relief==maximum&&s.benefit_credit>fraction%probability::full))return false;
+    base-=s.extra_relief;
+    if(base<s.meals)return false;
+#endif
+    // Avoid overflow of meals * bonus in long histories.
+    if(!s.meals)return base==0;
+    return base/s.meals<bonus||(base/s.meals==bonus&&base%s.meals==0);
 }
 struct MealPolicy {
     const discovery::State& research;
@@ -50,6 +78,17 @@ struct MealPolicy {
         const int distance=std::abs(int(provider.x)-int(fire.tile%width))+
                            std::abs(int(provider.y)-int(fire.tile/width));
         if(distance>1) return;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(provider.x>=width||provider.y>=height||recipient.x>=width||recipient.y>=height||
+           !farm_distribution::accessible(w,fire.tile)||
+           !farm_distribution::accessible(w,construction::location(provider))||
+           !farm_distribution::accessible(w,construction::location(recipient)))return;
+        const auto actual_level=technology_effects::retained(research,provider,discovery::cooking);
+        const auto before_credit=cooked.benefit_credit;
+        const auto planned=effect(recipient.hunger,actual_level.level,before_credit);
+        if(before_credit>=probability::full||cooked.meals==UINT64_MAX||cooked.wood==UINT64_MAX||
+           cooked.relief>UINT64_MAX-planned.relief||cooked.extra_relief>UINT64_MAX-planned.extra)return;
+#endif
         auto& fuel=w.tiles[fire.tile].wood;
         if(!fuel) return;
         // Actual fuel expenditure, bounded additional nutrition; no new food.
@@ -59,12 +98,22 @@ struct MealPolicy {
         };
         const auto before=stocks();
 #endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto relief=planned.relief;
+        cooked.benefit_credit=static_cast<std::uint16_t>(planned.credit);
+        cooked.extra_relief+=planned.extra;
+#else
         const auto relief=std::min<unsigned>(bonus,recipient.hunger);
+#endif
         --fuel;recipient.hunger=static_cast<std::uint8_t>(recipient.hunger-relief);
         ++cooked.meals;++cooked.wood;cooked.relief+=relief;
 #ifdef PG_LAB_CAREER_EVIDENCE
 #ifdef PG_D1000_RESEARCH_PROBE
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto retained=actual_level;
+#else
         const auto retained=technology_effects::retained(research,provider,discovery::cooking);
+#endif
         const auto community=retained.community;
         const auto level=retained.level;
 #else
@@ -72,7 +121,11 @@ struct MealPolicy {
 #endif
         food_work::record({w.tick,provider.id,recipient.id,community,level,
             construction::location(provider),fire.tile,0,food_work::Task::cook,before,stocks(),
-            fire.started,0,0});
+            fire.started,0,0
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            ,0,0,before_credit,cooked.benefit_credit
+#endif
+            });
 #endif
     }
 };

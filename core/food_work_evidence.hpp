@@ -20,6 +20,7 @@ struct Receipt {
     unsigned reserve_tile{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     std::uint64_t fresh_expiry{},dried_expiry{};
+    unsigned cooking_credit_before{},cooking_credit_after{};
 #endif
 };
 using Sink=void(*)(void*,const Receipt&) noexcept;
