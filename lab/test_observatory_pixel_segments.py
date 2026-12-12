@@ -97,6 +97,59 @@ class SegmentedPixelTest(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 fatal_event(row, kind, cause)
 
+    def test_delivery_and_parenthood_are_one_shared_event(self):
+        from personality_replay import TAG, TRAITS
+        from observatory_live_history_html import render_history
+        self.hazard_profile("parenthood_policy_version", "1")
+        fields = ("tick", "event", "pixel_id", "birth_tick", "death_cause", "health",
+                  "name_v1", "parent1", "parent2")
+        p3 = (5, "birth", 3, 5, 0, 100, "Pixel #3", 1, 2)
+        p4 = (6, "birth", 4, 6, 0, 100, "Pixel #4", 1, 2)
+        child = (120, "birth", 5, 120, 0, 100, "Pixel #5", 3, 4)
+        fatal = (130, "death", 6, 130, 4, 0, "Pixel #6", 3, 4)
+        def sample(tick, row):
+            return (tick, "sample", *row[2:])
+        self.write(self.first / "seed-1.pixels.csv", fields,
+                   [p3, p4, sample(100, p3), sample(100, p4)])
+        self.write(self.second / "seed-1.pixels.csv", fields,
+                   [sample(100, p3), sample(100, p4), child, fatal,
+                    sample(200, p3), sample(200, p4), sample(200, child)])
+        receipt = ("tick", "pixel_id", "child_id", "event_id", "experience",
+                   "before_curiosity", "after_curiosity",
+                   *(phase + trait for phase in ("before_", "after_") for trait in TRAITS if trait != "curiosity"))
+        def write_receipts(path, changes):
+            self.write(path, receipt, [(*r, *([50] * 10)) for r in changes])
+        changes = [(120, 3, 0, 123, 9, 51, 50),
+                   (120, 3, 5, TAG | 5, 6, 50, 52),
+                   (120, 4, 5, TAG | 5, 6, 67, 67)]
+        write_receipts(self.first / "seed-1.personality-events.csv", [])
+        path = self.second / "seed-1.personality-events.csv"
+        write_receipts(path, changes)
+        pages = [query(self.root, 200, i, "timeline") for i in (3, 4, 5, 6)]
+        events = [[r for r in page["records"] if r.get("event_ref") == "delivery:5"] for page in pages[:3]]
+        self.assertEqual([len(y) for y in events], [1, 1, 1])
+        records = [y[0] for y in events]
+        self.assertEqual([r["matched_as"] for r in records], [["parent1"], ["parent2"], ["pixel_id"]])
+        self.assertTrue(all(r["evidence_refs"] == records[0]["evidence_refs"] for r in records))
+        self.assertEqual(len(records[0]["personality_effects"]), 2)
+        self.assertEqual(records[0]["personality_effects"][1]["row"]["after_curiosity"], "67")
+        self.assertEqual(len([r for r in pages[0]["records"] if r["row"]["tick"] == "120"]), 2)
+        self.assertIn("Parenthood personality receipt", render_history(pages[2]))
+        death = next(r for r in pages[3]["records"] if r["event_ref"] == "delivery:6")
+        self.assertEqual(death["row"]["death_cause"], "4")
+        self.assertEqual(death["personality_effects"], [])
+        # Reject duplicate, foreign-child, or foreign-parent receipt, even if
+        # the selected page is earlier than the corrupted birth.
+        for replacement in (
+            changes + [changes[-1]],
+            changes[:2] + [(120, 4, 7, TAG | 7, 6, 67, 67)],
+            changes[:2] + [(120, 2, 5, TAG | 5, 6, 67, 67)],
+            changes[:2] + [(120, 4, 5, TAG | 6, 6, 67, 67)],
+        ):
+            write_receipts(path, replacement)
+            with self.assertRaisesRegex(ValueError, "[Pp]arenthood"):
+                query(self.root, 200, 3, "timeline", end_tick=100)
+
     def test_guardianship_receipts_link_all_roles_across_checkpoint(self):
         self.hazard_profile("guardianship_evidence_version", "1")
         header = ("tick", "child_id", "previous_guardian_id", "guardian_id", "care")

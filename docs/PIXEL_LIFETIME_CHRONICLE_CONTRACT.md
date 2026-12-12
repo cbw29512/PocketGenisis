@@ -107,3 +107,19 @@ accident versions 3 and 4; the exact unified release gate requires current
 preservation v2, not the previous v1 experiment. A compiled 3+3 tick runner
 restart now passes the actual economic auditor and exact-profile gate.
 Full-year spectrum and final release qualification remain separate.
+
+### Shared delivery and parenthood identity
+
+In the parenthood-enabled profile, a recorded biological birth or fatal
+delivery has the world-scoped identity `delivery:<child_id>`. The child
+and both recorded parents refer to the same lifecycle outcome. Actual
+parenthood personality receipts join to the live birth by tick, child and
+parent identity using the writer's tagged event ID. The timeline keeps the
+actual before/after values (even unchanged traits), source locators and
+participant roles without counting those personality receipts as separate
+births. A fatal delivery has no invented personality change. Independent
+personality replay remains responsible for completeness and statistical
+validation of the source receipts. A same-tick unrelated personality event
+stays separate; conception remains a distinct decision, not an assumed
+cause of any particular delivery. Join validation streams one tick at a
+time, including outside the requested page.
