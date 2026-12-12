@@ -1,0 +1,141 @@
+# id|kind|existing owner or planned (not a runtime claim)
+wild_food|renewable|Tile.food
+wood|renewable|Tile.wood
+stone|natural|Tile.stone
+freshwater_source|natural|hydrology + Tile.water
+water|renewable|Tile.water
+plant_biomass|renewable|wildlife rooted forage
+wildlife_population|renewable|wildlife populations
+fish_population|renewable|freshwater populations
+soil_fertility|condition|field nutrient owner
+clay|natural|terrain_resources::Mineral::clay
+copper_ore|natural|terrain_resources::Mineral::copper
+tin_ore|natural|terrain_resources::Mineral::tin
+iron_ore|natural|terrain_resources::Mineral::iron
+coal|natural|terrain_resources::Mineral::coal
+gold_ore|natural|terrain_resources::Mineral::gold
+silver_ore|natural|terrain_resources::Mineral::silver
+gems|natural|terrain_resources::Mineral::gem
+petroleum_deposit|natural|terrain_resources::Mineral::petroleum
+natural_gas_deposit|natural|terrain_resources::Mineral::natural_gas
+uranium_ore|natural|terrain_resources::Mineral::uranium
+lithium_ore|natural|terrain_resources::Mineral::lithium
+rare_earth_ore|natural|terrain_resources::Mineral::rare_earths
+standing_trees|renewable|planned independent forest stock; wood exists
+tree_seed|renewable|planned
+available_sunlight|natural|planned energy access
+wind|natural|planned energy access
+labor_time|capacity|exclusive paid action
+land_access|access|physical land movement
+accessible_finite_deposit|access|planned prospecting and extraction gate
+accessible_petroleum_deposit|access|planned
+accessible_gas_deposit|access|planned
+compatible_metal_ore|category|planned resource alternative
+native_copper|category|planned recognized copper resource
+carbon_source|category|planned fuel alternative
+compatible_battery_materials|category|planned
+raw_materials|category|planned
+semiconductor_feedstock|category|planned
+qualified_nuclear_fuel|category|planned abstract resource category
+general_supplies|category|planned abstract resource category
+process_water|category|planned industrial water access
+makeup_water|category|planned industrial water access
+food|stock|actual food portions
+meat|stock|wildlife meat
+raw_hide|stock|raw hide ledger
+prepared_hide|stock|prepared hide ledger
+cordage|stock|binding stock ledger
+garments|stock|owned garments
+manure|stock|manure ledger
+livestock_population|managed_renewable|livestock herd owner
+fodder|stock|livestock fodder owner
+seeds|stock|farm seed accounting
+crop_stock|stock|actual farm crop ledger
+stored_food|stock|food store lots
+preserved_food|stock|food drying ledger
+food_reserve|stock|existing finite communal reserve
+prepared_food|stock|cooking owner (meal service)
+potable_water|stock|actual accessible drinking water
+harvested_timber|stock|planned separate timber stock
+timber|stock|planned separate timber stock
+charcoal|stock|planned
+ceramics|stock|planned
+pigments|stock|planned
+textile|stock|planned
+building_materials|stock|planned material alternative
+processed_materials|stock|planned
+extracted_ore|stock|isolated ore logistics; not unified runtime
+processed_metal|stock|planned
+copper_metal|stock|isolated production; not unified runtime
+tin_metal|stock|planned
+iron_metal|stock|planned
+steel|stock|planned
+petroleum|stock|planned extracted stock
+natural_gas|stock|planned extracted stock
+recoverable_waste|stock|planned recovery stock
+mechanical_components|stock|planned
+electrical_equipment|stock|planned
+computing_hardware|stock|planned
+cooling_equipment|stock|planned
+transport_equipment|stock|planned
+fishing_equipment|stock|planned
+mining_tools|stock|isolated mining owner; not unified runtime
+drilling_equipment|stock|planned
+reactor_equipment|stock|planned abstract equipment
+solar_panels|stock|planned
+durable_tools|stock|actual finite tool condition
+optical_equipment|stock|planned
+medical_supplies|stock|planned
+manufactured_goods|stock|planned
+glass|stock|planned
+energy_storage|capacity|planned
+operating_energy|capacity|planned
+process_heat|capacity|existing hearth heat (abstract)
+electric_power|capacity|planned
+power_capacity|capacity|planned
+mechanical_capacity|capacity|planned
+heat_rejection_capacity|capacity|planned
+computing_capacity|capacity|planned
+transport_capacity|capacity|planned
+storage_capacity|capacity|actual finite stores
+shelter_capacity|capacity|actual hut bed coverage
+warmth|condition|existing thermal resolution
+water_supply|capacity|existing local water owner
+drainage_capacity|capacity|planned
+extraction_capacity|capacity|planned
+project_capacity|capacity|existing paid construction
+service_capacity|capacity|planned abstract institutional labor
+health_services|service|existing paid care
+education|service|existing teaching
+cultural_services|service|planned
+exchange_services|service|existing food-water trade
+hunting_services|service|existing wildlife hunt
+navigation_services|service|planned
+observation_services|service|planned
+research_services|service|existing paid research
+maintenance_services|service|actual repair
+communication_services|service|planned
+biological_services|service|planned
+space_services|service|planned abstract simulation capability
+life_support_services|service|planned
+clean_environment|condition|actual pollution burden concept
+knowledge|knowledge|existing retained discovery
+tracking_knowledge|knowledge|planned
+seasonal_knowledge|knowledge|planned
+route_knowledge|knowledge|planned
+map_knowledge|knowledge|planned
+cultivation_knowledge|knowledge|planned
+soil_knowledge|knowledge|planned
+count_records|knowledge|planned
+account_records|knowledge|planned
+written_records|knowledge|planned
+deposit_knowledge|knowledge|planned prospecting
+design_knowledge|knowledge|planned
+navigation_knowledge|knowledge|planned
+medical_knowledge|knowledge|planned
+electrical_knowledge|knowledge|planned
+space_knowledge|knowledge|planned
+environmental_knowledge|knowledge|planned
+automation_capacity|capacity|planned
+battery_material_stock|stock|planned
+recycled_materials|stock|planned
