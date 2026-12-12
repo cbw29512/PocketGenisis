@@ -5,7 +5,7 @@
 
 namespace genesis::storage::lab_full_archive_checkpoint {
 #ifdef PG_LAB_SHARED_HAZARD_EXPERIMENT
-inline constexpr std::uint16_t version=5;
+inline constexpr std::uint16_t version=6;
 #elif defined(PG_LAB_WILDLIFE_FATALITY_EXPERIMENT)
 inline constexpr std::uint16_t version=4;
 #else

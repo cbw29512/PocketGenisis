@@ -74,7 +74,8 @@ def segment(path, prefix, start, end, impacts, stock_rows, eden, width, height, 
         for row in csv.DictReader(stream):
             tick, initial, stock, grown, eaten, cleared = (int(row[k]) for k in
                 ("tick", "initial", "stock", "grown", "eaten", "cleared"))
-            if min(initial, stock, grown, eaten, cleared) < 0 or initial+grown != stock+eaten+cleared:
+            cordage = int(row.get("cordage", "0"))
+            if min(initial, stock, grown, eaten, cleared, cordage) < 0 or initial+grown != stock+eaten+cleared+cordage:
                 raise ValueError("Invalid rooted forage conservation")
             if last is not None and (tick <= last[0] or cleared < last[1]):
                 raise ValueError("Rooted forage history regressed")

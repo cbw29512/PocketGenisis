@@ -20,7 +20,7 @@ EXISTING_SUPPORT = {'shelter': (2,), 'food_storage': (7,), 'farming': (4,),
     'irrigation': (5,), 'husbandry': (6,), 'soil_amendment': (5,), 'drying': (8,),
     'wound_care': (9,), 'hide_processing': (10,), 'cordage': (10,),
     'sewing': (10,), 'clothing': (10,), 'protective_armor': (10,),
-    'military_equipment': (10,), 'ore_recognition': (11,)}
+    'military_equipment': (10,), 'ore_recognition': (11,), 'mining': (12,)}
 
 
 def records(path, count):

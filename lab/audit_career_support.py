@@ -10,7 +10,7 @@ FIELDS = ("tick", "pixel_id", "support_site", "retired_since", "role_id",
 
 
 class SupportEvidence:
-    def __init__(self, independent=False, sustained=False, withdrawals=False, windows=False, prospector=False):
+    def __init__(self, independent=False, sustained=False, withdrawals=False, windows=False, prospector=False, miner=False):
         self.sites = FoodSites()
         self.independent = independent
         self.sustained = sustained
@@ -19,6 +19,7 @@ class SupportEvidence:
         self.withdrawn = {}
         self.windows = windows
         self.prospector = prospector
+        self.miner = miner
         self.active_windows = {}
         self.positions = {}
 
@@ -67,7 +68,7 @@ class SupportEvidence:
                 if not building or building[0] != "Food store" or building[2] > since:
                     raise ValueError("Retirement support has no completed physical store")
                 if kind != "reentry":
-                    roles = tuple(range(1,12 if self.prospector else 11)) if kind == "retired-independent" else (4, 6, 7)
+                    roles = tuple(range(1,13 if self.miner else 12 if self.prospector else 11)) if kind == "retired-independent" else (4, 6, 7)
                     if (since != tick or role not in roles or
                             not 0 < target <= balance <= 64 or not 0 < water <= 65535 or
                             not 0 < chance <= 10000):
