@@ -84,6 +84,7 @@ struct Work : multi_field::Work {
     };
     mutable std::array<StoreClaims,construction::store_count> store_workers{};
     mutable clothing::runtime::Requests clothing_requests{};
+    mutable material_demand::Index material_pressure{};
 #endif
 #ifdef PG_LAB_RECOVERY_RUNTIME_EXPERIMENT
     injury::runtime::Registry* wounds{};
@@ -153,6 +154,57 @@ struct Work : multi_field::Work {
         }
         return ties.select(w.seed,c.id,w.tick+1,UINT64_C(0x484552444f464652),construction::enclosure_count);
     }
+    enum class MaterialTask : unsigned { none,clothing,handoff,hide,binding,seek_hide };
+    struct MaterialOffer {
+        MaterialTask task{};
+        unsigned pressure{},x{},y{};
+        std::uint64_t recipient{};
+    };
+    MaterialOffer local_material_offer(World& w,const Citizen& c) const noexcept {
+        if(c.x>=width||c.y>=height)return {};
+        const auto tile=unsigned(c.y)*width+c.x;
+        std::uint64_t worker=0,recipient=0;
+        if(clothing_workers.room(tile)&&clothing::runtime::eligible(w,research,c,sanctuary)&&
+           clothing::runtime::plan(wild.raw_hides,tile,w.tiles[tile].stone).ready&&
+           clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_requests,worker,recipient,
+                multi_field::material_market(w,research,sites,farms,c)))
+            return {MaterialTask::clothing,career::scale,0,0,recipient};
+        if(handoff_workers.room(tile)&&clothing::runtime::eligible(w,research,c,sanctuary)&&
+           material_handoff::plan(wild.raw_hides,w,c,sanctuary).kind!=material_handoff::Kind::none)
+            return {MaterialTask::handoff,career::scale};
+        // Competing actual intermediate-stock shortages use the same D100
+        // work selector. Probe on a copy: a rejected path/movement never
+        // changes the person or earns material credit.
+        unsigned hide_pressure=0,binding_pressure=0;
+        std::uint64_t hide=0,binding=0;
+        Citizen probe=c;
+        const bool hide_ready=material_workers.room(tile)&&
+            hides::runtime::reserve_or_seek(wild.raw_hides,w,research,probe,sanctuary,hide,material_pressure,hide_pressure);
+        const bool binding_ready=cordage_workers.room(tile)&&
+            cordage::runtime::reserve(wild,w,research,c,sanctuary,binding,material_pressure,binding_pressure);
+        if(!hide_ready&&!binding_ready)return {};
+        bool choose_hide=hide_ready;
+        if(hide_ready&&binding_ready){
+            const auto factor=personality_policy::factor(personality_policy::Intent::work,c.personality);
+            const std::array<career::LocalWorkOffer,2> offers{{
+                {hide_pressure,50,factor,true},{binding_pressure,50,factor,true}}};
+            choose_hide=career::choose_local_work(offers,w.seed,c.id,w.tick+1,
+                UINT64_C(0x4d4154455249414c))==0;
+        }
+        return choose_hide?MaterialOffer{hide?MaterialTask::hide:MaterialTask::seek_hide,hide_pressure,probe.x,probe.y}:
+                           MaterialOffer{MaterialTask::binding,binding_pressure};
+    }
+    bool claim_material(World& w,Citizen& c,const MaterialOffer& offer) const noexcept {
+        const auto tile=construction::location(c);
+        switch(offer.task){
+            case MaterialTask::clothing:return clothing_workers.add(tile,c.id,offer.recipient);
+            case MaterialTask::handoff:return handoff_workers.add(tile,c.id);
+            case MaterialTask::hide:return material_workers.add(tile,c.id);
+            case MaterialTask::binding:return cordage_workers.add(tile,c.id);
+            case MaterialTask::seek_hide:return move_toward(w,c,offer.x,offer.y);
+            default:return false;
+        }
+    }
     bool claim_herd(const Citizen& c,unsigned pen) const noexcept {
         if(pen>=construction::enclosure_count||
            !herd_workers.add(construction::location(c),c.id))return false;
@@ -209,19 +261,23 @@ struct Work : multi_field::Work {
             const auto ore_offer=geology?prospecting::local_ore_offer(w,*geology,research,sites,c,sanctuary):
                 prospecting::LocalOreOffer{};
             const bool ore_ready=ore_offer.task!=prospecting::LocalOreTask::none;
+            const auto material=local_material_offer(w,c);
+            const bool material_ready=material.task!=MaterialTask::none;
             // Preserve the existing single-opportunity fallback order.
             // Competing real local offers share the career dice owner.
-            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(mine_ready)+unsigned(ore_ready)>1){
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(mine_ready)+unsigned(ore_ready)+unsigned(material_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
-                const std::array<career::LocalWorkOffer,7> offers{{
+                const std::array<career::LocalWorkOffer,8> offers{{
                     {farm_pressure,50,factor,farm_ready},
                     {store_pressure,50,factor,store_ready},
                     {herd_pressure,50,factor,herd_ready},
                     {build_pressure,50,factor,build_ready},
                     {prospect_pressure,50,factor,prospect_ready},
                     {mine_pressure,50,factor,mine_ready},
-                    {ore_offer.pressure,50,factor,ore_ready}}};
+                    {ore_offer.pressure,50,factor,ore_ready},
+                    {material.pressure,50,factor,material_ready}}};
+
                 const auto chosen_role=career::choose_local_work(offers,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
@@ -231,6 +287,7 @@ struct Work : multi_field::Work {
                 if(chosen_role==4)return prospecting::work(w,*geology,research,sites,c,sanctuary);
                 if(chosen_role==5)return prospecting::mine(w,*geology,research,sites,c,sanctuary);
                 if(chosen_role==6)return prospecting::local_ore_work(w,*geology,research,sites,c,sanctuary);
+                if(chosen_role==7)return claim_material(w,c,material);
             }
         }
         if(housing_offer)return construction::claim_project(sites,c,project);
@@ -319,27 +376,9 @@ struct Work : multi_field::Work {
             return true;
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        // Reserve only; commit after higher-priority economy owners.
-        // The reservation cannot consume a paid action or preempt food.
-        const auto tile=unsigned(c.y)*width+c.x;
-        std::uint64_t worker=0,recipient=0;
-        if(clothing_workers.room(tile)&&
-           clothing::runtime::reserve(wild.raw_hides,w,research,c,sanctuary,clothing_requests,worker,recipient,
-                multi_field::material_market(w,research,sites,farms,c))&&
-           clothing_workers.add(tile,worker,recipient))return true;
-        if(handoff_workers.room(tile)&&clothing::runtime::eligible(w,research,c,sanctuary)&&
-           material_handoff::plan(wild.raw_hides,w,c,sanctuary).kind!=material_handoff::Kind::none&&
-           handoff_workers.add(tile,c.id))return true;
-        worker=0;
-        if(material_workers.room(tile)&&
-           hides::runtime::reserve_or_seek(wild.raw_hides,w,research,c,sanctuary,worker)){
-            if(!worker)return true; // Actual movement, never paid labor.
-            if(material_workers.add(tile,worker))return true;
-        }
-        worker=0;
-        if(cordage_workers.room(tile)&&
-           cordage::runtime::reserve(wild,w,research,c,sanctuary,worker)&&
-           cordage_workers.add(tile,worker))return true;
+        // A real local assembly, transfer or input shortage may claim an
+        // otherwise free worker; the paid transaction still commits later.
+        if(claim_material(w,c,local_material_offer(w,c)))return true;
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         if(geology&&prospecting::work(w,*geology,research,sites,c,sanctuary))return true;
@@ -784,11 +823,12 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     if(wild.raw_hides.fault)return false;
     // Retain deterministic category order; workers within each category
     // follow stable reservation order. Re-resolve IDs after ordinary deaths.
+    material_demand::Index current_material_demand{};
     for(unsigned i=0;i<policy.material_workers.count&&work_accident::available();++i){
         const auto& claim=policy.material_workers.entries[i];
         const auto slot=live_slot(w,claim.actor);
         if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
-            (void)hides::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary);
+            (void)hides::runtime::commit(wild.raw_hides,w,research,w.descendants[slot-2],sanctuary,current_material_demand);
     }
     for(unsigned i=0;i<policy.clothing_workers.count&&work_accident::available();++i){
         const auto& claim=policy.clothing_workers.entries[i];
@@ -801,7 +841,7 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
         const auto& claim=policy.cordage_workers.entries[i];
         const auto slot=live_slot(w,claim.actor);
         if(slot>=2&&slot<live_capacity&&construction::location(w.descendants[slot-2])==claim.tile)
-            (void)cordage::runtime::commit(wild,w,research,w.descendants[slot-2],sanctuary);
+            (void)cordage::runtime::commit(wild,w,research,w.descendants[slot-2],sanctuary,current_material_demand);
     }
     for(unsigned i=0;i<policy.handoff_workers.count&&work_accident::available();++i){
         const auto& claim=policy.handoff_workers.entries[i];

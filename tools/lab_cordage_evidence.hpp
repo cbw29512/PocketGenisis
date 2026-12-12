@@ -21,7 +21,7 @@ public:
         produced_(s.produced),work_(prefix+".cordage-work.csv"),stocks_(prefix+".cordage.csv"){
         if(cordage::runtime::sink)throw std::runtime_error("duplicate cordage observer");
         for(auto* out:{&work_,&stocks_})out->exceptions(std::ios::badbit|std::ios::failbit);
-        work_<<"tick,actor_id,community_id,tile,biomass_before,biomass_after,produced_total\n";
+        work_<<"tick,actor_id,community_id,tile,biomass_before,biomass_after,produced_total,demand_required,demand_supplied\n";
         stocks_<<"tick,stock,locations,produced_total,consumed_total\n";
         cordage::runtime::context=this;cordage::runtime::sink=collect;
     }
@@ -34,9 +34,9 @@ public:
         for(unsigned i=0;i<count_;++i){
             const auto& r=pending_[i];
             if(r.tick!=tick||r.actor<3||!r.community||r.tile>=std::size_t(width)*height||
-               !r.before||r.before-1!=r.after||r.produced!=produced_+i+1)
+               !r.before||r.before-1!=r.after||r.produced!=produced_+i+1||r.required>descendant_capacity||r.supplied>=r.required)
                 throw std::runtime_error("invalid cordage receipt");
-            work_<<r.tick<<','<<r.actor<<','<<r.community<<','<<r.tile<<','<<r.before<<','<<r.after<<','<<r.produced<<'\n';
+            work_<<r.tick<<','<<r.actor<<','<<r.community<<','<<r.tile<<','<<r.before<<','<<r.after<<','<<r.produced<<','<<r.required<<','<<r.supplied<<'\n';
         }
         produced_=s.produced;count_=0;
     }

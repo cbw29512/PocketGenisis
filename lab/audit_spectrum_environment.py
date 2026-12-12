@@ -1,5 +1,6 @@
 """Independent environmental impact audit over actual stock and building receipts."""
 import csv
+from contextlib import ExitStack
 from audit_spectrum_prefix import footprint_tiles, impact_percent
 
 FIELDS = ["tick", "building_id", "slot", "tile", "before", "after",
@@ -68,20 +69,36 @@ def segment(path, prefix, start, end, impacts, stock_rows, eden, width, height, 
         advance(end)
         if event is not None or rows:
             raise ValueError("Unmatched environmental evidence")
-    # Actual rooted ledger also independently balances the destruction.
+    # Actual rooted ledger independently balances both destruction and
+    # conversion into binding stock. Never treat manufactured cordage as a
+    # disaster debit or accept an unsupported balancing adjustment.
     first = last = None
-    with (path / f"{prefix}.forage.csv").open(newline="", encoding="utf-8") as stream:
-        for row in csv.DictReader(stream):
+    initial_stock = None
+    with ExitStack() as files:
+        stream=files.enter_context((path / f"{prefix}.forage.csv").open(newline="", encoding="utf-8"))
+        reader=csv.DictReader(stream)
+        binding=None
+        if "cordage" in (reader.fieldnames or ()):
+            other=files.enter_context((path / f"{prefix}.cordage.csv").open(newline="", encoding="utf-8"))
+            binding=iter(csv.DictReader(other))
+        for row in reader:
             tick, initial, stock, grown, eaten, cleared = (int(row[k]) for k in
                 ("tick", "initial", "stock", "grown", "eaten", "cleared"))
             cordage = int(row.get("cordage", "0"))
             if min(initial, stock, grown, eaten, cleared, cordage) < 0 or initial+grown != stock+eaten+cleared+cordage:
                 raise ValueError("Invalid rooted forage conservation")
-            if last is not None and (tick <= last[0] or cleared < last[1]):
+            if binding is not None:
+                actual=next(binding,None)
+                if actual is None or int(actual["tick"])!=tick or int(actual["produced_total"])!=cordage:
+                    raise ValueError("Rooted forage cordage debit does not match produced stock")
+            if initial_stock is None:initial_stock=initial
+            if initial!=initial_stock or (last is not None and (tick <= last[0] or cleared < last[1] or cordage < last[2])):
                 raise ValueError("Rooted forage history regressed")
-            last = (tick, cleared)
+            last = (tick, cleared, cordage)
             if first is None:
                 first = last
+        if binding is not None and next(binding,None) is not None:
+            raise ValueError("Unaligned rooted forage and cordage snapshots")
     if first is None or first[0] != start or last[0] != end or forage > last[1]-first[1]:
         raise ValueError("Impact forage missing from cumulative stock ledger")
     return forage, damage

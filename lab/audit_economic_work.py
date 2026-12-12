@@ -197,7 +197,10 @@ def audit(root, through):
     handoff_version = info.get("material_handoff_version")
     if handoff_version not in (None, "1", "2") or (handoff_version and info.get("clothing_work_version") not in ("2", "3", "4")):
         raise ValueError("Unsupported material handoff evidence")
-    locations = MaterialLocations(handoff_version) if handoff_version else None
+    demand = info.get("material_demand_version")
+    if demand not in (None,"1") or (demand and handoff_version!="2"):
+        raise ValueError("Unsupported material demand policy")
+    locations = MaterialLocations(handoff_version, demand=="1") if handoff_version else None
     material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
     manure_paid = info.get("manure_paid_work_version")
     if (manure_paid not in (None, "1", "2") or

@@ -17,7 +17,7 @@ for source in tests/*_test.cpp; do
         extra=(-fwrapv -ffp-contract=off)
     fi
     # The teaching writer uses the same terrain initialization as other lab fixtures.
-    if [[ "$name" == lab_teaching_writer_test || "$name" == lab_full_fat_runtime_journal_test || "$name" == lab_disease_history_writer_test || "$name" == lab_planet_endowment_test || "$name" == lab_prospecting_runtime_test || "$name" == lab_mining_runtime_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
+    if [[ "$name" == lab_teaching_writer_test || "$name" == lab_full_fat_runtime_journal_test || "$name" == lab_disease_history_writer_test || "$name" == lab_planet_endowment_test || "$name" == lab_prospecting_runtime_test || "$name" == lab_mining_runtime_test || "$name" == lab_material_demand_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
     if [[ "$name" == terrain_surface_test || "$name" == land_movement_test ]]; then extra+=(-DPG_PHYSICAL_SURFACE_PROBE); fi
     if [[ "$name" == local_conflict_runtime_test ]]; then
         extra=(-O2 -fwrapv -ffp-contract=off
@@ -57,6 +57,10 @@ for source in tests/*_test.cpp; do
         mkdir "$build_dir/ore-haul-evidence"
         "$build_dir/$name" "$build_dir/ore-haul-evidence" haul
         python3 lab/check_mining_runtime.py "$build_dir/ore-haul-evidence" haul
+    elif [[ "$name" == lab_material_demand_test ]]; then
+        mkdir "$build_dir/material-demand-evidence"
+        "$build_dir/$name" "$build_dir/material-demand-evidence"
+        python3 lab/check_material_demand.py "$build_dir/material-demand-evidence"
     elif [[ "$name" == lab_prospecting_runtime_test ]]; then
         mkdir "$build_dir/prospecting-evidence"
         "$build_dir/$name" "$build_dir/prospecting-evidence"

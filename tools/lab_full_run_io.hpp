@@ -233,6 +233,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"planet_endowment_version="<<terrain_resources::planet_endowment_version<<"\n"
        <<"ordinary_technology_modifier_version="<<probability::ordinary_runtime_version<<"\n"
        <<"material_batch_version="<<material_work::batch_version<<"\n"
+       <<"material_demand_version="<<material_demand::version<<"\n"
        <<"material_handoff_version="<<material_handoff::version<<"\n"
        <<"material_capacity_version=1\n"
        <<"raw_hide_slots="<<hides::slots<<"\n"
@@ -274,6 +275,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
        field(m,"raw_hide_slots")!=hides::slots||
        field(m,"material_location_slots")!=hides::prepared_slots)
         throw std::runtime_error("material capacity mismatch");
+    if(field(m,"material_demand_version")!=material_demand::version)
+        throw std::runtime_error("material demand policy mismatch");
     if(field(m,"material_batch_version")!=material_work::batch_version)
         throw std::runtime_error("material batch policy mismatch");
     if(field(m,"clothing_work_version")!=clothing::version)

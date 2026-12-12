@@ -40,10 +40,11 @@ def handoffs(folder, prefix, version="1"):
 
 class MaterialLocations:
     """Retain only current stock per physical tile across segments."""
-    def __init__(self, version="1"):
+    def __init__(self, version="1", demand=False):
         if version not in ("1", "2"):
             raise ValueError("Unsupported material location version")
         self.version = version
+        self.demand = demand
         self.stock = {}
         self.transfers = 0
 
@@ -79,10 +80,28 @@ class MaterialLocations:
         self.change(dest, int(k == 0), int(k == 1))
         self.transfers += 1
 
+    def production(self, tile, kind, required, supplied):
+        # Independent stock replay in the same physical cardinal neighborhood;
+        # no duplicate reservation can claim a shortage already supplied.
+        near = [tile]
+        if tile%100: near.append(tile-1)
+        if tile%100<99: near.append(tile+1)
+        if tile>=100: near.append(tile-100)
+        if tile<5900: near.append(tile+100)
+        actual = sum(self.stock.get(t, (0, 0))[kind] for t in near)
+        if not 0 <= supplied < required <= 4096 or actual != supplied:
+            raise ValueError("Local material shortage does not reconcile to actual stock")
+        self.change(tile, int(kind==0), int(kind==1))
+
     def segment(self, folder, prefix, start, end, equipment=False):
         def events(name, order):
-            for row in rows(folder / f"{prefix}.{name}.csv", ("tick", "tile")):
-                yield uint(row["tick"], "work tick"), order, uint(row["tile"], "tile", 5999)
+            fields=("tick", "tile")
+            if self.demand and order in (0,2):fields+=("demand_required","demand_supplied")
+            for row in rows(folder / f"{prefix}.{name}.csv", fields):
+                tile=uint(row["tile"], "tile", 5999)
+                value=(tile,uint(row["demand_required"],"required",4096),
+                       uint(row["demand_supplied"],"supplied",4096)) if self.demand and order in (0,2) else tile
+                yield uint(row["tick"], "work tick"), order, value
 
         sources = (events("material-work", 0), events("clothing-work", 1),
                    events("cordage-work", 2),
@@ -100,11 +119,13 @@ class MaterialLocations:
                 if kind < 5 and tick <= start:
                     raise ValueError("Material work outside segment")
                 if kind == 0:
-                    self.change(value, 1, 0)
+                    if self.demand:self.production(value[0],0,value[1],value[2])
+                    else:self.change(value, 1, 0)
                 elif kind == 1:
                     self.change(value, -1, -1)
                 elif kind == 2:
-                    self.change(value, 0, 1)
+                    if self.demand:self.production(value[0],1,value[1],value[2])
+                    else:self.change(value, 0, 1)
                 elif kind == 3:
                     self.transfer(value)
                 elif kind == 4:
