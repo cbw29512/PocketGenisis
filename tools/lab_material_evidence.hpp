@@ -28,7 +28,7 @@ public:
         :converted_(origin.converted),tick_(tick),out_(prefix+".material-work.csv"){
         if(hides::runtime::sink)throw std::runtime_error("material observer already installed");
         out_.exceptions(std::ios::badbit|std::ios::failbit);
-        out_<<"tick,actor_id,community_id,tile,water_before,water_after,stone_before,stone_after,converted_total\n";
+        out_<<"tick,actor_id,community_id,tile,water_before,water_after,stone_before,stone_after,converted_total,demand_required,demand_supplied\n";
         hides::runtime::context=this;hides::runtime::sink=collect;
     }
     ProcessingEvidence(const ProcessingEvidence&)=delete;
@@ -43,11 +43,11 @@ public:
             if(r.actor<3||!r.community||r.tick!=tick||r.converted!=converted_+i+1||
                r.tile>=std::size_t(width)*height||!r.water_before||
                r.water_before-1!=r.water_after||!r.stone_before||
-               r.stone_before-1!=r.stone_after)
+               r.stone_before-1!=r.stone_after||r.required>descendant_capacity||r.supplied>=r.required)
                 throw std::runtime_error("invalid material work receipt");
             out_<<r.tick<<','<<r.actor<<','<<r.community<<','<<r.tile<<','
                 <<r.water_before<<','<<r.water_after<<','<<r.stone_before<<','
-                <<r.stone_after<<','<<r.converted<<'\n';
+                <<r.stone_after<<','<<r.converted<<','<<r.required<<','<<r.supplied<<'\n';
         }
         converted_=stock.converted;tick_=tick;count_=0;
     }
