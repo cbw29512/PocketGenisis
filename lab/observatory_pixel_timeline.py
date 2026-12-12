@@ -9,6 +9,7 @@ from audit_food_barter import AUTHORITY, FIELDS, exchange
 from audit_material_tools import FIELDS as TOOL_FIELDS, tool_transaction
 from audit_polity_membership import MEMBERSHIP, membership_frames
 from observatory_evidence import rows, uint, pixel_id
+from observatory_teaching import teaching_stream
 
 # Each entry uses the actual writer's attribution fields. No periodic
 # samples, unsuccessful research dice or routine work counters are added.
@@ -131,7 +132,7 @@ def committed_barter(row):
     return bool(exchange(row, *deltas))
 
 
-def stream(path, source, start, end, target, lower, upper):
+def stream(path, source, start, end, target, lower, upper, unified=False):
     links = SOURCES[source]
     extra = {
         "pixels": ("event", "birth_tick"),
@@ -153,6 +154,8 @@ def stream(path, source, start, end, target, lower, upper):
     }.get(source, ())
     # Ordinal is the immutable source-row position, not a new causal event ID.
     required = ("actor_id",) if source == "farm-work" else links
+    if source == "events" and unified:
+        extra += ("event_kind", "technology")
     last_trade = None
     for ordinal, row in enumerate(rows(path, ("tick", *required, *extra)), 1):
         tick = uint(row["tick"], "tick")
@@ -167,6 +170,9 @@ def stream(path, source, start, end, target, lower, upper):
             if tick <= start or tick == last_trade:
                 raise ValueError("Duplicate or replayed barter event")
             last_trade = tick
+        # Unified teaching uses the paired owner receipt, not a second announcement.
+        if unified and source == "events" and uint(row["event_kind"], "research event kind", 7) == 5:
+            continue
         if not lower <= tick <= upper:
             continue
         matched = [link for link in links if row.get(link) and pixel_id(row[link]) == target]
@@ -219,7 +225,7 @@ def polity_stream(folder, prefix, start, end, target, lower, upper, life, carry)
     carry[:] = [value]
 
 
-def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit, life):
+def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit, life, unified=False):
     """Merge sorted streams per segment; memory O(number of sources + page)."""
     coverage = {source: 0 for source in SOURCES}
     total, records = 0, []
@@ -237,8 +243,10 @@ def timeline_page(segments, prefix, target, start_tick, end_tick, offset, limit,
             if source == "polity-membership":
                 streams.append(polity_stream(folder, prefix, start, end, target,
                                             start_tick, end_tick, life, polity_carry))
+            elif source == "research-rolls" and unified:
+                streams.append(teaching_stream(folder, prefix, start, end, target, start_tick, end_tick))
             else:
-                streams.append(stream(path, source, start, end, target, start_tick, end_tick))
+                streams.append(stream(path, source, start, end, target, start_tick, end_tick, unified))
         if streams:
             present_segments += 1
         # Ties use source name and row position for stable pagination, not

@@ -69,7 +69,7 @@ def render_history(result, *, navigation=None):
         source = text(record.get("source_table", result["table"]))
         parts.append('<details><summary>' + text(record["row"]["tick"]) + " · " + source + " · " +
                      text(", ".join(record["matched_as"])) + '</summary><dl>')
-        for key in ("event_ref", "receipt_ref"):
+        for key in ("event_ref", "receipt_ref", "evidence_refs"):
             if key in record:
                 parts.append(f'<dt>{text(key)}</dt><dd>{text(record[key])}</dd>')
         for key, value in record["row"].items():

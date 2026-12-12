@@ -67,3 +67,21 @@ ordinary live simulation produces all those sources.
 | Social exchange | Validated farm barter receipts | Shared barter identity wired here; production and long-run coverage |
 | Other conflict or world events | Current owner receipts and linked outcomes | Canonical owner identity and complete attribution remain with their respective owners |
 | Personality changes | Recorded before/after traits with source reference | Complete linkage to mandatory event owners |
+
+### Shared teaching identity
+
+The unified research writer emits both the actual teaching receipt and a
+general announcement. Qualification now requires both streams. Each
+successful teaching receipt must match exactly one announcement by tick,
+learner and technology, with a different named teacher and no research roll
+or research labor. The chronicle gives both participants the same
+world-scoped `teaching:<tick>:<learner>:<technology>` identity and includes
+both source locators, without showing the announcement as a second event.
+Other same-tick discoveries remain distinct. Legacy runs lacking the
+unified receipt contract retain their previous evidence scope.
+
+The reader tests cover authenticated retired-Pixel pages and separate
+learner/teacher roles. A controlled C++ fixture also executes the existing
+teaching owner and dual CSV writer and verifies the exact emitted records
+through the shared reader. Neither is a claim that every other learning or
+discovery family is qualified, or that a natural long run produced teaching.
