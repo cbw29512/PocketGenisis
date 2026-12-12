@@ -11,27 +11,35 @@ STOCK = ("tick", "kind", "tile", "remaining", "crafted", "used")
 DURABILITY = 8
 
 
+def tool_transaction(row):
+    """Validate one paid implement transaction using the writer's rules."""
+    tick, actor, community, tile = (uint(row[k], k, U64) for k in FIELDS[:4])
+    kind = row["kind"]
+    a, b, old, new = (uint(row[k], k, 65535) for k in FIELDS[5:])
+    if (not tick or actor < 3 or not community or tile >= 6000 or
+            kind not in ("craft", "use", "repair") or
+            (kind == "craft" and (not a or b != a-1 or old or new != DURABILITY)) or
+            (kind == "repair" and (not a or b != a-1 or old != 1 or new != DURABILITY)) or
+            (kind == "use" and (a != b or not 1 <= old <= DURABILITY or new != old-1))):
+        raise ValueError("Invalid local implement receipt")
+    return tick, actor, tile, kind, old, new, community
+
+
 def tool_receipts(folder, prefix, version="3"):
     if version not in ("3", "4"):
         raise ValueError("Unsupported implement work version")
-    kinds = ("craft", "use", "repair") if version == "4" else ("craft", "use")
     previous = 0
     seen = set()
     for row in rows(folder / f"{prefix}.material-tools.csv", FIELDS):
-        tick, actor, community, tile = (uint(row[k], k, U64) for k in FIELDS[:4])
-        kind = row["kind"]
-        a, b, old, new = (uint(row[k], k, 65535) for k in FIELDS[5:])
+        receipt = tool_transaction(row)
+        tick, actor, _, kind, *_ = receipt
         if tick != previous:
             seen.clear()
-        if (not tick or tick < previous or actor < 3 or not community or tile >= 6000 or
-                actor in seen or kind not in kinds or
-                (kind == "craft" and (not a or b != a-1 or old or new != DURABILITY)) or
-                (kind == "repair" and (not a or b != a-1 or old != 1 or new != DURABILITY)) or
-                (kind == "use" and (a != b or not 1 <= old <= DURABILITY or new != old-1))):
+        if actor in seen or (kind == "repair" and version != "4"):
             raise ValueError("Invalid local implement receipt")
         previous = tick
         seen.add(actor)
-        yield tick, actor, tile, kind, old, new, community
+        yield receipt
 
 
 class MaterialTools:

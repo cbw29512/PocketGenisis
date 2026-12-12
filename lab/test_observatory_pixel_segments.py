@@ -289,6 +289,23 @@ class SegmentedPixelTest(unittest.TestCase):
         gear = [r for r in result["records"] if r["source_table"] == "equipment-production"]
         self.assertEqual([r["row"]["asset_id"] for r in gear], ["1"])
 
+    def test_paid_implement_craft_and_repair_are_lifetime_milestones(self):
+        from audit_material_tools import FIELDS
+        self.write(self.first / "seed-1.material-tools.csv", FIELDS,
+                   [(20, 3, 1, 42, "craft", 2, 1, 0, 8),
+                    (30, 3, 1, 42, "use", 1, 1, 8, 7),
+                    (40, 4, 1, 52, "repair", 1, 0, 1, 8)])
+        second = self.second / "seed-1.material-tools.csv"
+        self.write(second, FIELDS, [(120, 3, 1, 42, "repair", 1, 0, 1, 8)])
+        result = query(self.root, 200, 3, "timeline")
+        work = [r for r in result["records"] if r["source_table"] == "material-tools"]
+        self.assertEqual([(r["row"]["tick"], r["row"]["kind"], r["matched_as"]) for r in work],
+                         [("20", "craft", ["actor_id"]), ("120", "repair", ["actor_id"])])
+        self.assertEqual(result["source_coverage"]["material-tools"]["segments_missing"], 0)
+        self.write(second, FIELDS, [(120, 3, 1, 42, "repair", 1, 1, 1, 8)])
+        with self.assertRaisesRegex(ValueError, "Invalid local implement receipt"):
+            query(self.root, 200, 3, "timeline")
+
     def test_retirement_and_support_milestones_exclude_window_changes(self):
         self.write(self.first / "seed-1.career-support.csv",
                    ("tick", "pixel_id", "storekeeper_id", "event"),
@@ -598,6 +615,7 @@ class SegmentedPixelTest(unittest.TestCase):
         from uuid import UUID
         from observatory_authenticated_history import capture, verify_page
         from observatory_pixel_timeline import SOURCES
+        from audit_material_tools import FIELDS as TOOL_FIELDS
         from observatory_segment_prefix import UNIFIED_REQUIRED
         archive, _, _ = self.retired_fixture()
         # The unified producer declares all required streams even in a
@@ -610,6 +628,7 @@ class SegmentedPixelTest(unittest.TestCase):
             "disaster": ("protected",),
             "farm-work": (),
             "material-handoffs": ("destination", "goal"),
+            "material-tools": tuple(k for k in TOOL_FIELDS if k not in ("tick", "actor_id")),
         }
         for start, end, folder in ((0, 100, self.first), (100, 200, self.second)):
             for source in UNIFIED_REQUIRED.intersection(SOURCES):
