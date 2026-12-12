@@ -3,6 +3,7 @@
 #include "identity_manifest.hpp"
 #include "fat_file_io.hpp"
 #include <limits>
+#include <optional>
 
 namespace genesis::storage::lab_full_device {
 // A distinct identified full-profile format. It cannot be mistaken for the
@@ -11,11 +12,27 @@ namespace archive=lab_full_archive_checkpoint;
 inline constexpr std::uint32_t magic=0x44464750; // PGFD
 inline constexpr std::uint16_t version=1;
 inline constexpr std::size_t footer=4+2+8+identity_manifest::size+4;
-inline constexpr std::size_t limit=lab_full_checkpoint::limit+footer;
+inline constexpr std::uint16_t journal_version=2;
+inline constexpr std::size_t journal_footer=footer+16;
+inline constexpr std::size_t limit=lab_full_checkpoint::limit+journal_footer;
+// Integrity fingerprint, not a cryptographic signature. Runtime slots
+// commit the ordered actual receipt bytes rather than just their end tick.
+inline constexpr std::uint64_t journal_origin=14695981039346656037ULL;
+struct JournalPrefix {
+    std::uint64_t count{},fingerprint{journal_origin};
+    bool operator==(const JournalPrefix& other) const noexcept{
+        return count==other.count&&fingerprint==other.fingerprint;
+    }
+    bool operator!=(const JournalPrefix& other) const noexcept{return !(*this==other);}
+};
+inline bool valid_journal(const JournalPrefix& prefix,std::uint64_t tick) noexcept{
+    return tick?prefix.count>0&&prefix.count<=tick:prefix==JournalPrefix{};
+}
 struct Candidate {
     archive::Header header{};
     std::uint64_t generation{};
     std::uint32_t wire_crc{};
+    std::optional<JournalPrefix> journal;
     int slot{-1};
     bool missing{},valid{};
 };
@@ -23,11 +40,17 @@ inline void require_disposable(const world_identity::Identity& id) {
     if(!world_identity::valid(id)||id.official)
         throw std::runtime_error("full-profile device qualification requires disposable identity");
 }
-inline void wrap(Bytes& payload,const world_identity::Identity& id,std::uint64_t generation){
+inline void wrap(Bytes& payload,const world_identity::Identity& id,std::uint64_t generation,
+                 const std::optional<JournalPrefix>& journal={}){
     require_disposable(id);
     if(!generation)throw std::runtime_error("invalid full device generation");
-    (void)archive::inspect(payload);
-    Writer tail;tail.field(magic);tail.field(version);tail.field(generation);
+    const auto header=archive::inspect(payload);
+    Writer tail;
+    if(journal){
+        if(!valid_journal(*journal,header.context.tick))throw std::runtime_error("invalid journal prefix");
+        tail.field(journal->count);tail.field(journal->fingerprint);
+    }
+    tail.field(magic);tail.field(journal?journal_version:version);tail.field(generation);
     const auto manifest=identity_manifest::encode(id);
     tail.bytes.insert(tail.bytes.end(),manifest.begin(),manifest.end());
     payload.insert(payload.end(),tail.bytes.begin(),tail.bytes.end());
@@ -36,7 +59,7 @@ inline void wrap(Bytes& payload,const world_identity::Identity& id,std::uint64_t
 }
 // A torn or truncated slot can be degraded to the other slot. A structurally
 // intact foreign identity, format or profile cannot be silently ignored.
-inline Candidate unwrap(FatFileRead& stored,const world_identity::Identity& expected,int slot) {
+inline Candidate unwrap(FatFileRead& stored,const world_identity::Identity& expected,int slot,bool require_journal=false) {
     Candidate out{};out.slot=slot;out.missing=stored.missing;
     auto& bytes=stored.bytes;
     if(stored.missing||bytes.size()<footer||bytes.size()>limit)return out;
@@ -46,14 +69,24 @@ inline Candidate unwrap(FatFileRead& stored,const world_identity::Identity& expe
     const auto start=bytes.size()-footer;Reader in{bytes,start,end};
     std::uint32_t m{};std::uint16_t v{};
     in.field(m);in.field(v);in.field(out.generation);
-    if(m!=magic||v!=version||!out.generation)
+    if(m!=magic||v!=(require_journal?journal_version:version)||!out.generation)
         throw std::runtime_error("full device slot format requires explicit migration");
     Bytes manifest(bytes.begin()+in.pos,bytes.begin()+end);
     const auto identity=identity_manifest::decode(manifest);
     if(!identity.valid||!world_identity::equal(expected,identity.identity))
         throw std::runtime_error("full device slot identity conflict");
-    bytes.resize(start);
-    out.header=archive::inspect(bytes);out.valid=true;return out;
+    auto payload_end=start;
+    if(require_journal){
+        if(start<16)throw std::runtime_error("truncated journal commitment");
+        payload_end-=16;Reader prefix{bytes,payload_end,start};
+        JournalPrefix committed;prefix.field(committed.count);prefix.field(committed.fingerprint);
+        out.journal=committed;
+    }
+    bytes.resize(payload_end);
+    out.header=archive::inspect(bytes);
+    if(out.journal&&!valid_journal(*out.journal,out.header.context.tick))
+        throw std::runtime_error("invalid slot journal commitment");
+    out.valid=true;return out;
 }
 class FatSlots {
     std::string directory_;
@@ -107,10 +140,10 @@ inline bool retirement(const archive::Header& a,const archive::Header& b) noexce
     return delta==b.history.count-a.history.count;
 }
 struct Selection {Candidate newest{},older{};bool both_absent{},degraded{};};
-template<class IO> Selection scan(IO& io,const world_identity::Identity& expected) {
+template<class IO> Selection scan(IO& io,const world_identity::Identity& expected,bool require_journal=false) {
     io.require_identity(expected);
     Candidate slots[2];
-    for(int i=0;i<2;++i){auto raw=io.read(i);slots[i]=unwrap(raw,expected,i);}
+    for(int i=0;i<2;++i){auto raw=io.read(i);slots[i]=unwrap(raw,expected,i,require_journal);}
     Selection out{};
     out.both_absent=slots[0].missing&&slots[1].missing;
     if(slots[0].valid&&slots[1].valid){
@@ -122,6 +155,12 @@ template<class IO> Selection scan(IO& io,const world_identity::Identity& expecte
            a.history.next_id>b.history.next_id||
            (a.context.tick==b.context.tick&&!retirement(a,b)))
             throw std::runtime_error("conflicting full device slot generations");
+        if(require_journal){
+            const auto& p=*out.older.journal;const auto& q=*out.newest.journal;
+            if(a.context.tick==b.context.tick?p!=q:
+                p.count==UINT64_MAX||q.count!=p.count+1)
+                throw std::runtime_error("conflicting journal generations");
+        }
     }else if(slots[0].valid||slots[1].valid){
         out.newest=slots[slots[0].valid?0:1];out.degraded=true;
     }
@@ -139,19 +178,20 @@ template<class Index> struct Loaded {
     std::uint64_t generation{};
     int slot{-1};
     bool degraded{};
+    std::optional<JournalPrefix> journal;
 };
 // Factory opens/rebuilds the actual immutable archive prefix for the chosen
 // header (not a directory listing or fabricated empty index).
 template<class IO,class Factory> auto load(IO& io,const world_identity::Identity& id,
-                  std::uint64_t requested_seed,std::uint64_t cadence,const Factory& history_factory){
-    const auto selection=scan(io,id);const auto& newest=selection.newest;
+                  std::uint64_t requested_seed,std::uint64_t cadence,const Factory& history_factory,bool require_journal=false){
+    const auto selection=scan(io,id,require_journal);const auto& newest=selection.newest;
     if(!newest.valid)throw std::runtime_error("no valid full device checkpoint; explicit recovery required");
     if(newest.header.history.requested_seed!=requested_seed||newest.header.context.cadence!=cadence)
         throw std::runtime_error("full device requested seed or cadence mismatch");
     auto raw=io.read(newest.slot);
-    const auto checked=unwrap(raw,id,newest.slot);
+    const auto checked=unwrap(raw,id,newest.slot,require_journal);
     if(!checked.valid||checked.generation!=newest.generation||
-       checked.wire_crc!=newest.wire_crc||checked.header.context.tick!=newest.header.context.tick||
+       checked.wire_crc!=newest.wire_crc||checked.journal!=newest.journal||checked.header.context.tick!=newest.header.context.tick||
        checked.header.history.fingerprint!=newest.header.history.fingerprint)
         throw std::runtime_error("full device selected slot changed");
     auto index=history_factory(checked.header);
@@ -160,27 +200,36 @@ template<class IO,class Factory> auto load(IO& io,const world_identity::Identity
     auto snapshot=archive::decode(raw.bytes,index);
     io.require_identity(id);
     return Loaded<decltype(index)>{std::move(snapshot),std::move(index),newest.generation,
-                                  newest.slot,selection.degraded};
+                                  newest.slot,selection.degraded,newest.journal};
 }
 struct Saved {std::uint64_t generation{};int slot{-1};};
 template<class IO,class Index> Saved save(IO& io,const world_identity::Identity& id,
-        const integrated::State& state,Index& index,bool explicit_create=false){
-    const auto selection=scan(io,id);const auto& prior=selection.newest;
+        const integrated::State& state,Index& index,bool explicit_create=false,
+        const std::optional<JournalPrefix>& journal={}){
+    const auto selection=scan(io,id,journal.has_value());const auto& prior=selection.newest;
     if(!prior.valid&&(!explicit_create||!selection.both_absent||state.world.tick||index.count()))
         throw std::runtime_error("refusing implicit full device creation or overwrite");
     if(prior.valid&&explicit_create)throw std::runtime_error("full device world already exists");
-    auto bytes=archive::encode(state,index,footer);const auto current=archive::inspect(bytes);
+    auto bytes=archive::encode(state,index,journal?journal_footer:footer);const auto current=archive::inspect(bytes);
+    if(journal&&!valid_journal(*journal,current.context.tick))
+        throw std::runtime_error("invalid save journal prefix");
     if(prior.valid){
         const auto& older=prior.header;
         if(!same_world(older,current)||older.context.tick>current.context.tick||
            older.history.count>current.history.count||older.history.next_id>current.history.next_id)
             throw std::runtime_error("full device save conflicts with existing world");
+        if(journal){
+            const auto& p=*prior.journal;
+            if(older.context.tick==current.context.tick?p!=*journal:
+               p.count==UINT64_MAX||journal->count!=p.count+1)
+                throw std::runtime_error("refusing inconsistent journal advancement");
+        }
         require_prefix(older,index);
         if(selection.older.valid)require_prefix(selection.older.header,index);
         if(older.context.tick==current.context.tick&&!retirement(older,current)){
             auto stored=io.read(prior.slot);
-            const auto checked=unwrap(stored,id,prior.slot);
-            if(checked.valid&&checked.generation==prior.generation&&checked.wire_crc==prior.wire_crc&&stored.bytes==bytes)
+            const auto checked=unwrap(stored,id,prior.slot,journal.has_value());
+            if(checked.valid&&checked.generation==prior.generation&&checked.wire_crc==prior.wire_crc&&checked.journal==journal&&stored.bytes==bytes)
                 return {prior.generation,prior.slot}; // exact repeat; no wear or generation increment
             throw std::runtime_error("different full device state at same tick");
         }
@@ -188,7 +237,7 @@ template<class IO,class Index> Saved save(IO& io,const world_identity::Identity&
     }
     const auto generation=prior.valid?prior.generation+1:1;
     const int slot=prior.valid?1-prior.slot:0;
-    wrap(bytes,id,generation);io.require_identity(id);
+    wrap(bytes,id,generation,journal);io.require_identity(id);
     io.publish(slot,bytes);io.require_identity(id);
     return {generation,slot};
 }
