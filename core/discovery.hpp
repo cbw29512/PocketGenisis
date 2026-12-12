@@ -751,7 +751,9 @@ inline Event teach(const World& w,State& s,
     return {};
 }
 constexpr probability::BasisPoints retained_research_complexity(Tech tech,unsigned level) noexcept {
-#if defined(PG_LAB_STORAGE_PRESERVATION_EXPERIMENT) || defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+#if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
+    (void)tech;return -probability::operating_level(level).counterweight;
+#elif defined(PG_LAB_STORAGE_PRESERVATION_EXPERIMENT)
     if(tech==food_storage)return -probability::ordinary_level_v2(level).counterweight;
 #else
     (void)tech;

@@ -199,7 +199,7 @@ struct Citizen {
     struct PendingWaterExposure {
         std::uint64_t tick{},burden{};
         std::uint16_t tile_plus_one{},water_before{};
-        std::uint8_t prevention_faces{};
+        std::uint16_t prevention_faces{};
     } pending_water{};
 #endif
 };

@@ -8,7 +8,7 @@
 namespace genesis::storage::lab_full_history {
 inline constexpr std::uint32_t magic=0x484c4750; // PGLH
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr std::uint16_t version=3;
+inline constexpr std::uint16_t version=4;
 #else
 inline constexpr std::uint16_t version=1;
 #endif

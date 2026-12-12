@@ -15,7 +15,7 @@ constexpr std::uint64_t improved_fresh_life(unsigned level) noexcept {
     return fresh_life+fresh_life*probability::ordinary_level_v2(level).benefit/probability::full;
 }
 // Food Storage uses the approved +100 bp per retained level in the
-// unified profile. Other technologies keep their existing policies.
+// unified profile; all ordinary technologies share the same scale.
 inline constexpr unsigned unified_preservation_version=2;
 constexpr std::uint64_t unified_fresh_life(unsigned level) noexcept {
     return improved_fresh_life(level);

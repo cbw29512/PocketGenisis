@@ -16,9 +16,12 @@ DRAW_FIELDS = ("roll_kind", "pixel_id", "water_tile", "organic_burden",
 
 class PollutionReplay:
     """Map-sized state, independent of lifetime population and event counts."""
-    def __init__(self, tile_count, version="1"):
+    def __init__(self, tile_count, version="1", prevention_per_level=10):
         self.tile_count = tile_count
         self.version = version
+        if prevention_per_level not in (10, 100):
+            raise ValueError("Unsupported treatment modifier")
+        self.prevention_per_level = prevention_per_level
         self.carried = {}
         self.pending = {}
         self.prevention = {}
@@ -160,7 +163,7 @@ class PollutionReplay:
                     if recipient in self.pending and self.pending[recipient][-1] == tick:
                         if recipient in self.prevention or not level:
                             raise ValueError("Invalid duplicate exposure treatment")
-                        self.prevention[recipient] = 10*level
+                        self.prevention[recipient] = self.prevention_per_level*level
                 elif order == 1:
                     actor = uint(row["pixel_id"], "drink recipient", U64)
                     observed = tuple(uint(row[k], k, U64) for k in DRAW_FIELDS[2:])
@@ -168,7 +171,7 @@ class PollutionReplay:
                         source = uint(row["water_source_tick"], "source tick", U64)
                         if (self.pending.pop(actor, None) != (*observed, source) or tick % 60 or
                                 not 0 <= tick-source < 60 or
-                                self.prevention.pop(actor, 0) != uint(row["prevention_faces"], "prevention", 50)):
+                                self.prevention.pop(actor, 0) != uint(row["prevention_faces"], "prevention", 5*self.prevention_per_level)):
                             raise ValueError("Disease draw lacks matching actual contaminated drink or treatment")
                     elif drinks.pop(actor, None) != observed:
                         raise ValueError("Disease draw lacks matching actual contaminated drink")

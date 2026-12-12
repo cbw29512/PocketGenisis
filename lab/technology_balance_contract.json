@@ -4,8 +4,8 @@
   "policy": {
     "ordinary": {
       "max_level": 5,
-      "benefit_bp_per_level": 10,
-      "research_complexity_bp_per_level": 5,
+      "benefit_bp_per_level": 100,
+      "research_complexity_bp_per_level": 50,
       "aggregation": "sum before quantization; apply only to existing eligible stochastic mechanics",
       "physical_cost": "actual operating transaction; no automatic global penalty or arbitrary probability roll"
     },
@@ -33,7 +33,7 @@
       "requires": [],
       "activation_evidence": "Repeated safe consumption and observed outcomes",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -58,7 +58,7 @@
       "requires": [],
       "activation_evidence": "Actual successful local water collection across conditions",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -83,7 +83,7 @@
       "requires": [],
       "activation_evidence": "Manufacture and use cutting flakes from available stone",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -106,7 +106,7 @@
       "requires": [],
       "activation_evidence": "Sustain a hearth using real fuel and ignition",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -129,7 +129,7 @@
       "requires": [],
       "activation_evidence": "One learner reproduces an observed task",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -154,7 +154,7 @@
       ],
       "activation_evidence": "Construct a local shelter with measured protection",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -177,7 +177,7 @@
       ],
       "activation_evidence": "Consume fuel and cook actual food",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -205,7 +205,7 @@
       ],
       "activation_evidence": "Apply observed treatment and track recovery",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -228,7 +228,7 @@
       ],
       "activation_evidence": "Collect and process actual colored material",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -249,7 +249,7 @@
       "requires": [],
       "activation_evidence": "Observe and follow actual animal signs",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -272,7 +272,7 @@
       ],
       "activation_evidence": "Process fibers into durable binding",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -296,7 +296,7 @@
       ],
       "activation_evidence": "Attach a worked head to a handle",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -320,7 +320,7 @@
       ],
       "activation_evidence": "Coordinate actual hunters against prey",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -349,7 +349,7 @@
       ],
       "activation_evidence": "Manufacture hook and catch available fish",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -376,7 +376,7 @@
       ],
       "activation_evidence": "Use woven equipment in an existing fish habitat",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -404,7 +404,7 @@
       ],
       "activation_evidence": "Set and service a trap with local prey",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -431,7 +431,7 @@
       ],
       "activation_evidence": "Process actual animal hides",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -455,7 +455,7 @@
       ],
       "activation_evidence": "Join materials with a manufactured needle",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -478,7 +478,7 @@
       ],
       "activation_evidence": "Wear garments that alter actual thermal exposure",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -501,7 +501,7 @@
       ],
       "activation_evidence": "Preserve food subject to humidity and spoilage",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -529,7 +529,7 @@
       ],
       "activation_evidence": "Use fuel and time to preserve food",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -556,7 +556,7 @@
       ],
       "activation_evidence": "Deposit and retrieve real food with storage losses",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -585,7 +585,7 @@
       ],
       "activation_evidence": "Move limited inventory through real travel",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -606,7 +606,7 @@
       "requires": [],
       "activation_evidence": "Retain observations spanning actual seasons",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -630,7 +630,7 @@
       ],
       "activation_evidence": "Complete viable resource-following routes",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -653,7 +653,7 @@
       ],
       "activation_evidence": "Transmit remembered narratives locally",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -676,7 +676,7 @@
       ],
       "activation_evidence": "Create durable cultural artifacts",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -699,7 +699,7 @@
       ],
       "activation_evidence": "Produce and transmit musical practices",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -722,7 +722,7 @@
       ],
       "activation_evidence": "Transfer real goods between consenting holders",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -745,7 +745,7 @@
       ],
       "activation_evidence": "Traverse suitable water with a crafted flotation device",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -769,7 +769,7 @@
       ],
       "activation_evidence": "Transport actual passengers and cargo",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -793,7 +793,7 @@
       ],
       "activation_evidence": "Use a manufactured tool and track actual hunting outcomes",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -821,7 +821,7 @@
       ],
       "activation_evidence": "Treat collected water in a suitable heat-safe vessel",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -844,7 +844,7 @@
       ],
       "activation_evidence": "Form and fire suitable clay into a container",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -867,7 +867,7 @@
       ],
       "activation_evidence": "Reduce measured contact with waste",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -890,7 +890,7 @@
       ],
       "activation_evidence": "Record and communicate observed routes",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -914,7 +914,7 @@
       ],
       "activation_evidence": "Observe viable seed and plant reproduction",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -938,7 +938,7 @@
       ],
       "activation_evidence": "Plant actual seeds and observe growth through a season",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -962,7 +962,7 @@
       ],
       "activation_evidence": "Retain viable harvested seed across growing cycles",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -985,7 +985,7 @@
       ],
       "activation_evidence": "Measure inherited crop changes across generations",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1008,7 +1008,7 @@
       ],
       "activation_evidence": "Demonstrate recurring net edible harvest and retained seed",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1036,7 +1036,7 @@
       ],
       "activation_evidence": "Manage actual living animals with food and shelter",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1059,7 +1059,7 @@
       ],
       "activation_evidence": "Maintain viable breeding population under care",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1086,7 +1086,7 @@
       ],
       "activation_evidence": "Observe yield differences in actual soil",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1109,7 +1109,7 @@
       ],
       "activation_evidence": "Apply real organic matter and measure fertility",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1135,7 +1135,7 @@
       ],
       "activation_evidence": "Move real water into fields under flow constraints",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1163,7 +1163,7 @@
       ],
       "activation_evidence": "Compare actual crop cycles and fertility",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1187,7 +1187,7 @@
       ],
       "activation_evidence": "Build capacity-limited stores and measure spoilage",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1215,7 +1215,7 @@
       ],
       "activation_evidence": "Extract available groundwater without creating water",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1243,7 +1243,7 @@
       ],
       "activation_evidence": "Assemble load-bearing stone structures",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1267,7 +1267,7 @@
       ],
       "activation_evidence": "Route actual runoff and waste",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1290,7 +1290,7 @@
       ],
       "activation_evidence": "Convert fibers into fabric with labor",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1313,7 +1313,7 @@
       ],
       "activation_evidence": "Maintain actual connected travel segments",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1336,7 +1336,7 @@
       ],
       "activation_evidence": "Record and reconcile real inventories",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1359,7 +1359,7 @@
       ],
       "activation_evidence": "Track exchange and obligations",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1383,7 +1383,7 @@
       ],
       "activation_evidence": "Encode and retrieve durable information",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1406,7 +1406,7 @@
       ],
       "activation_evidence": "Provide actual instruction to limited learners",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1431,7 +1431,7 @@
       ],
       "activation_evidence": "Store and retrieve physical records",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1458,7 +1458,7 @@
       ],
       "activation_evidence": "Match real supply and demand with delivery",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1482,7 +1482,7 @@
       ],
       "activation_evidence": "Coordinate paid labor and resources",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1506,7 +1506,7 @@
       ],
       "activation_evidence": "Connect separated routes with maintained structures",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1530,7 +1530,7 @@
       ],
       "activation_evidence": "Use wind to move actual cargo",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1554,7 +1554,7 @@
       ],
       "activation_evidence": "Provide capacity-limited vessel services",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1579,7 +1579,7 @@
       ],
       "activation_evidence": "Maintain visible local navigation signals",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1602,7 +1602,7 @@
       ],
       "activation_evidence": "Identify finite mineral deposits through sampling",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1626,7 +1626,7 @@
       ],
       "activation_evidence": "Extract actual finite deposits using labor and tools",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1651,7 +1651,7 @@
       ],
       "activation_evidence": "Convert wood and heat into fuel",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1675,7 +1675,7 @@
       ],
       "activation_evidence": "Maintain controlled heat and process material",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1699,7 +1699,7 @@
       ],
       "activation_evidence": "Shape available native copper",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1724,7 +1724,7 @@
       ],
       "activation_evidence": "Reduce compatible ores into usable metal with waste",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1747,7 +1747,7 @@
       ],
       "activation_evidence": "Produce actual compatible copper alloy inputs",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1770,7 +1770,7 @@
       ],
       "activation_evidence": "Produce workable iron with suitable ore and heat",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1794,7 +1794,7 @@
       ],
       "activation_evidence": "Control carbon and material properties",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1818,7 +1818,7 @@
       ],
       "activation_evidence": "Shape metal into usable tools",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1842,7 +1842,7 @@
       ],
       "activation_evidence": "Maintain staffed processing capacity",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1865,7 +1865,7 @@
       ],
       "activation_evidence": "Build working rolling components",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1889,7 +1889,7 @@
       ],
       "activation_evidence": "Move physical cargo with load and travel costs",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1912,7 +1912,7 @@
       ],
       "activation_evidence": "Staff a structure providing actual line-of-sight",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1935,7 +1935,7 @@
       ],
       "activation_evidence": "Measure land and manufactured objects",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1959,7 +1959,7 @@
       ],
       "activation_evidence": "Record repeated celestial observations",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -1983,7 +1983,7 @@
       ],
       "activation_evidence": "Use observations to navigate actual journeys",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2007,7 +2007,7 @@
       ],
       "activation_evidence": "Record treatment and illness outcomes",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2032,7 +2032,7 @@
       ],
       "activation_evidence": "Deliver finite clean water across connected infrastructure",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2060,7 +2060,7 @@
       ],
       "activation_evidence": "Convert flowing water into mechanical work",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2085,7 +2085,7 @@
       ],
       "activation_evidence": "Convert available wind into mechanical work",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2109,7 +2109,7 @@
       ],
       "activation_evidence": "Reproduce physical records with consumable materials",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2133,7 +2133,7 @@
       ],
       "activation_evidence": "Repeat measured comparisons and preserve failures",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2162,7 +2162,7 @@
       ],
       "activation_evidence": "Manufacture and test optical components",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2186,7 +2186,7 @@
       ],
       "activation_evidence": "Measure forces and motion in working devices",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2211,7 +2211,7 @@
       ],
       "activation_evidence": "Manufacture parts meeting measured tolerances",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2235,7 +2235,7 @@
       ],
       "activation_evidence": "Convert heat and water into mechanical work",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2259,7 +2259,7 @@
       ],
       "activation_evidence": "Refine actual available fuel with losses",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2283,7 +2283,7 @@
       ],
       "activation_evidence": "Demonstrate controlled material conversions",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2307,7 +2307,7 @@
       ],
       "activation_evidence": "Operate staffed machinery with inputs and maintenance",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2332,7 +2332,7 @@
       ],
       "activation_evidence": "Move real cargo on connected maintained rails",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2357,7 +2357,7 @@
       ],
       "activation_evidence": "Distinguish observed infectious transmission",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2381,7 +2381,7 @@
       ],
       "activation_evidence": "Measure contamination reduction",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2405,7 +2405,7 @@
       ],
       "activation_evidence": "Demonstrate disease-specific immunity with actual doses",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2431,7 +2431,7 @@
       ],
       "activation_evidence": "Treat real waste streams with capacity limits",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2455,7 +2455,7 @@
       ],
       "activation_evidence": "Demonstrate measurable electrical effects",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2479,7 +2479,7 @@
       ],
       "activation_evidence": "Convert mechanical energy into electricity",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2503,7 +2503,7 @@
       ],
       "activation_evidence": "Deliver energy with load and losses",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2527,7 +2527,7 @@
       ],
       "activation_evidence": "Store and discharge finite chemical energy",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2551,7 +2551,7 @@
       ],
       "activation_evidence": "Convert fuel to controlled mechanical work",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2575,7 +2575,7 @@
       ],
       "activation_evidence": "Transport actual cargo using fuel",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2600,7 +2600,7 @@
       ],
       "activation_evidence": "Demonstrate controlled atmospheric flight",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2624,7 +2624,7 @@
       ],
       "activation_evidence": "Send and receive actual signals",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2648,7 +2648,7 @@
       ],
       "activation_evidence": "Test specific treatments with finite supplies",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2674,7 +2674,7 @@
       ],
       "activation_evidence": "Use energy to maintain cold storage",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2701,7 +2701,7 @@
       ],
       "activation_evidence": "Manufacture and test electronic components",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2725,7 +2725,7 @@
       ],
       "activation_evidence": "Execute verified computations on actual equipment",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2749,7 +2749,7 @@
       ],
       "activation_evidence": "Transfer real information between connected systems",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2773,7 +2773,7 @@
       ],
       "activation_evidence": "Control actual equipment with sensors and energy",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2797,7 +2797,7 @@
       ],
       "activation_evidence": "Test materials under specified loads and temperatures",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2821,7 +2821,7 @@
       ],
       "activation_evidence": "Generate measurable local power from renewable inputs",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2846,7 +2846,7 @@
       ],
       "activation_evidence": "Demonstrate controlled biological processes",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2871,7 +2871,7 @@
       ],
       "activation_evidence": "Predict and validate celestial trajectories",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2896,7 +2896,7 @@
       ],
       "activation_evidence": "Demonstrate qualified propulsion hardware in simulation",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2921,7 +2921,7 @@
       ],
       "activation_evidence": "Demonstrate measured navigation and control",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2945,7 +2945,7 @@
       ],
       "activation_evidence": "Demonstrate material performance under mission conditions",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2970,7 +2970,7 @@
       ],
       "activation_evidence": "Build and operate mission infrastructure",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -2995,7 +2995,7 @@
       ],
       "activation_evidence": "Record actual uncrewed orbital mission",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3020,7 +3020,7 @@
       ],
       "activation_evidence": "Maintain bounded oxygen water and waste services",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3044,7 +3044,7 @@
       ],
       "activation_evidence": "Demonstrate repeatable mission and safe recovery capability",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3068,7 +3068,7 @@
       ],
       "activation_evidence": "Admit and record actual mortal crew departure under mission rules",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3093,7 +3093,7 @@
       ],
       "activation_evidence": "Record actual eligible uncrewed departure and received evidence",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3117,7 +3117,7 @@
       ],
       "activation_evidence": "Measure standing biomass, sustainable harvest and regrowth",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3143,7 +3143,7 @@
       ],
       "activation_evidence": "Raise trees using land, water, seed and labor",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3167,7 +3167,7 @@
       ],
       "activation_evidence": "Process harvested wood into lumber with recorded waste",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3191,7 +3191,7 @@
       ],
       "activation_evidence": "Build a staffed mine on a confirmed deposit using real materials",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3215,7 +3215,7 @@
       ],
       "activation_evidence": "Move extracted stock into a reachable inventory without duplication",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3239,7 +3239,7 @@
       ],
       "activation_evidence": "Confirm actual hidden hydrocarbon deposits without creating reserves",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3263,7 +3263,7 @@
       ],
       "activation_evidence": "Extract finite petroleum using staffed wells, equipment, labor and energy",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3287,7 +3287,7 @@
       ],
       "activation_evidence": "Extract and contain finite gas with leakage and operating costs",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3312,7 +3312,7 @@
       ],
       "activation_evidence": "Refine delivered petroleum with heat, waste and conversion losses",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3337,7 +3337,7 @@
       ],
       "activation_evidence": "Process delivered uranium ore with tracked waste and energy",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3361,7 +3361,7 @@
       ],
       "activation_evidence": "Recover delivered lithium ore with water, energy and material losses",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3385,7 +3385,7 @@
       ],
       "activation_evidence": "Separate delivered rare-earth ores with energy and waste treatment",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3410,7 +3410,7 @@
       ],
       "activation_evidence": "Recover materials from recorded waste with finite recovery yields",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3434,7 +3434,7 @@
       ],
       "activation_evidence": "Measure actual local pollutant exposure",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3459,7 +3459,7 @@
       ],
       "activation_evidence": "Generate electricity from finite fuel with cooling, waste and maintenance",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3484,7 +3484,7 @@
       ],
       "activation_evidence": "Generate electricity from sunlight and maintained equipment",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3508,7 +3508,7 @@
       ],
       "activation_evidence": "Recirculate cooling water with measured makeup demand and pump energy",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3532,7 +3532,7 @@
       ],
       "activation_evidence": "Reject heat to air at climate-dependent energy and maintenance cost",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3557,7 +3557,7 @@
       ],
       "activation_evidence": "Operate computing infrastructure with actual power, cooling and hardware",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3581,7 +3581,7 @@
       ],
       "activation_evidence": "Perform physical tasks with maintained equipment, power and local access",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3628,7 +3628,7 @@
       ],
       "activation_evidence": "Record actual completed military training by an enlisted Pixel",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3653,7 +3653,7 @@
       ],
       "activation_evidence": "Reconcile issued and consumed rations with actual inventory",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3676,7 +3676,7 @@
       ],
       "activation_evidence": "Record actual manufactured and maintained equipment assigned to eligible personnel",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3700,7 +3700,7 @@
       ],
       "activation_evidence": "Record actual wearable protection and condition",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3725,7 +3725,7 @@
       ],
       "activation_evidence": "Record actual usable manufactured armor and its costs",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3749,7 +3749,7 @@
       ],
       "activation_evidence": "Verify living suitable mounts and riders assigned once, with actual paid upkeep",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3774,7 +3774,7 @@
       ],
       "activation_evidence": "Record actual manufactured and supplied equipment, not merely knowledge",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3799,7 +3799,7 @@
       ],
       "activation_evidence": "Verify a real available crew and supported equipment assignment",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {
@@ -3824,7 +3824,7 @@
       ],
       "activation_evidence": "Verify serviceable assigned vehicles, qualified personnel and paid upkeep",
       "max_level": 5,
-      "level_rule": "ordinary_10bp_5bp",
+      "level_rule": "ordinary_100bp_50bp",
       "status": "design_unqualified",
       "measurements": {
         "benefit": {

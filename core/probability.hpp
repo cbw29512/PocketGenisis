@@ -24,6 +24,21 @@ constexpr TechnologyModifier ordinary_level(unsigned level) noexcept {
     return level <= 5 ? TechnologyModifier{BasisPoints(level*10), BasisPoints(level*5)}
                       : TechnologyModifier{};
 }
+// One authoritative level policy for the unified engine. Legacy comparison
+// profiles retain their exact historical coefficients for replay.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned ordinary_runtime_version=2;
+constexpr TechnologyModifier operating_level(unsigned level) noexcept {return ordinary_level_v2(level);}
+#else
+inline constexpr unsigned ordinary_runtime_version=1;
+constexpr TechnologyModifier operating_level(unsigned level) noexcept {return ordinary_level(level);}
+#endif
+// Preserve both outcomes on an eligible uncertain disease draw. Existing
+// baseline zero/certainty remains untouched; no extra roll or free treatment.
+constexpr unsigned prevention_adjusted(unsigned baseline,unsigned reduction) noexcept {
+    if(!baseline||baseline>=full)return baseline;
+    return reduction>=baseline?1u:baseline-reduction;
+}
 // Shared signed adjustment: clamp once, preserving fractions until the die boundary.
 // Inputs may be accumulated in wide arithmetic; even INT64 extrema are safe.
 constexpr BasisPoints adjusted_chance(BasisPoints baseline,std::int64_t delta) noexcept {

@@ -18,7 +18,7 @@ LOG = logging.getLogger(__name__)
 # Independent readers already own these actual transactions. Never infer
 # a benefit from discovery or an aggregate population change alone.
 def require_profile(info, revision):
-    required = {"source_revision": revision, "work_accident_version": "4", "predator_runtime_version": "2",
+    required = {"source_revision": revision, "ordinary_technology_modifier_version": "2", "water_treatment_version": "2", "work_accident_version": "4", "predator_runtime_version": "2",
                 "conflict_runtime_version": "5", "conflict_observation_version": "2",
                 "construction_tool_audit_version": "1", "spectrum_impact_version": "8", "spectrum_rate_policy_version": "9",
                 "disaster_personality_version": "1", "unified_preservation_version": "2",

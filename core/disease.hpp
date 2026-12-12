@@ -151,7 +151,11 @@ inline bool observed_disease_roll(World& w,unsigned chance,DiseaseRollKind kind,
     // disease opportunity, forced recovery or artificial infection.
     const auto modified=modifier_percent==100?chance:
         static_cast<unsigned>(std::min<std::uint64_t>(10000,std::uint64_t(chance)*modifier_percent/100));
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    const auto effective=probability::prevention_adjusted(modified,prevention_faces);
+#else
     const auto effective=modified-std::min(modified,prevention_faces);
+#endif
     unsigned roll{};
     const bool success=disease_roll(w,effective,&roll);
 #ifdef PG_LAB_DISEASE_EVIDENCE
