@@ -36,6 +36,7 @@ TABLES = {
     "portable-food-deliveries": ("recipient_id", "actor_id"),
     "animal-tracking": ("recipient_id", "actor_id"),
     "cooperative-hunting": ("actor_id", "helper_id"),
+    "seasonal-observations": ("actor_id",),
     "pollution": ("actor_id", "provider_id"),
     # Census frames are recorded memberships, not inferred continuous affiliation.
     "residence": ("pixel_id",),

@@ -42,6 +42,8 @@ template<class IO,class S> inline void fields(IO& io,S& s){
         io.field(f.drying_ready);io.field(f.dried);io.field(f.drying_fuel);io.field(f.drying_failed);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         io.field(f.drying_expiry);
+        for(auto& n:f.seasonal.observed)io.field(n);
+        for(auto& n:f.seasonal.food)io.field(n);
 #endif
     }
     io.field(s.cooked.meals);io.field(s.cooked.wood);io.field(s.cooked.relief);

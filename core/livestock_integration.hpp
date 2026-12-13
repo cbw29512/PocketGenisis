@@ -59,6 +59,7 @@
 #include "forager.hpp"
 #include "animal_tracking.hpp"
 #include "cooperative_hunting.hpp"
+#include "seasonal_observation.hpp"
 #endif
 
 namespace genesis::livestock {
@@ -100,6 +101,7 @@ struct Work : multi_field::Work {
     mutable std::bitset<descendant_capacity> teaching_choices{};
     mutable unsigned knowledge_count{};
     mutable cooperative_hunting::Claims hunting_workers{};
+    mutable std::array<std::uint64_t,construction::store_count> seasonal_workers{};
     bool claim_knowledge(const Citizen& c,bool teaching) const noexcept {
         if(knowledge_count>=knowledge_choices.size())return false;
         knowledge_choices[knowledge_count]=c.id;teaching_choices[knowledge_count]=teaching;
@@ -318,14 +320,16 @@ struct Work : multi_field::Work {
             const bool track_ready=track.recipient!=0;
             const auto hunting=cooperative_hunting::offer(w,research,sites,reserve,farms,wild,c,sanctuary);
             const bool hunting_ready=hunting.pressure!=0;
+            const auto observation=seasonal_observation::offer(w,research,sites,reserve,c,sanctuary,seasonal_workers);
+            const bool observation_ready=observation.pressure!=0;
             // Preserve the existing single-opportunity fallback order.
             // Competing real local offers share the career dice owner.
-            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)+unsigned(soil_ready)+unsigned(teaching_ready)+unsigned(water_ready)+unsigned(waste_ready)+unsigned(forage_ready)+unsigned(track_ready)+unsigned(hunting_ready)>1){
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)+unsigned(soil_ready)+unsigned(teaching_ready)+unsigned(water_ready)+unsigned(waste_ready)+unsigned(forage_ready)+unsigned(track_ready)+unsigned(hunting_ready)+unsigned(observation_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
-                const std::array<career::LocalWorkOffer,16> offers{{
+                const std::array<career::LocalWorkOffer,17> offers{{
                     {farm_pressure,50,factor,farm_ready},
-                    {store_pressure,50,factor,store_ready},
+                    {store_pressure,50,store_ready?seasonal_observation::planning_factor(w,research,sites.sites[construction::store_slot(store)],storage::local_state(reserve,store),c,factor):factor,store_ready},
                     {herd_pressure,50,factor,herd_ready},
                     {build_pressure,50,factor,build_ready},
                     {prospect_pressure,50,factor,prospect_ready},
@@ -339,7 +343,8 @@ struct Work : multi_field::Work {
                     {waste.pressure,50,technology_effects::local_work_factor(factor,waste.level),waste_ready},
                     {forage.pressure,50,technology_effects::local_work_factor(factor,forage.level),forage_ready},
                     {track.pressure,50,factor,track_ready},
-                    {hunting.pressure,50,technology_effects::local_work_factor(factor,hunting.level),hunting_ready}}};
+                    {hunting.pressure,50,technology_effects::local_work_factor(factor,hunting.level),hunting_ready},
+                    {observation.pressure,50,personality_policy::factor(personality_policy::Intent::research,c.personality),observation_ready}}};
                 const auto chosen_role=career::choose_local_work(offers,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
@@ -358,6 +363,7 @@ struct Work : multi_field::Work {
                 if(chosen_role==13)return forager::work(w,research,sites,reserve,wild,c,sanctuary);
                 if(chosen_role==14)return animal_tracking::work(w,research,sites,reserve,wild,c,sanctuary);
                 if(chosen_role==15)return hunting_workers.add(c.id);
+                if(chosen_role==16){seasonal_workers[observation.store]=c.id;return true;}
             }
             if(research_ready||teaching_ready)return claim_knowledge(c,teaching_ready);
             if(water_ready)return water_finder::work(w,research,c,sanctuary);
@@ -365,6 +371,7 @@ struct Work : multi_field::Work {
             if(forage_ready)return forager::work(w,research,sites,reserve,wild,c,sanctuary);
             if(track_ready)return animal_tracking::work(w,research,sites,reserve,wild,c,sanctuary);
             if(hunting_ready)return hunting_workers.add(c.id);
+            if(observation_ready){seasonal_workers[observation.store]=c.id;return true;}
         }
         if(housing_offer)return construction::claim_project(sites,c,project);
         if(store<construction::store_count)return claim_store(c,store);
@@ -607,6 +614,12 @@ inline bool step_with_renewal(World& w,discovery::State& research,construction::
     for(auto id:policy.field_workers)projects.reserve(w,id);
     for(unsigned i=0;i<policy.hunting_workers.count;++i)projects.reserve(w,policy.hunting_workers.ids[i]);
     cooperative_hunting::commit(w,research,sites,reserve,farms,wild,ecology,policy.hunting_workers,sanctuary);
+    for(unsigned i=0;i<policy.seasonal_workers.size();++i){
+        const auto id=policy.seasonal_workers[i];
+        projects.reserve(w,id);
+        const auto at=live_slot(w,id);
+        if(at>=2&&at<live_capacity)(void)seasonal_observation::work(w,research,sites,reserve,w.descendants[at-2],i,sanctuary);
+    }
 #endif
     #ifdef PG_GARDEN_SANCTUARY_PROBE
     re=discovery::advance(w,research,cadence,sanctuary);

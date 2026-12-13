@@ -213,7 +213,7 @@ inline bool valid_with_population(const State& s,const PopulationValidator& popu
 #endif
     const auto tick=s.world.tick;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    if(!military::admission::valid_custody(s.world,s.military_equipment)||
+    if(!storage::valid_seasonal(s.world,s.reserve,s.sites)||!military::admission::valid_custody(s.world,s.military_equipment)||
        s.military_equipment.manufactured!=s.wild.raw_hides.equipment_made)return false;
 #endif
 #ifdef PG_LAB_RAW_HIDE_EXPERIMENT

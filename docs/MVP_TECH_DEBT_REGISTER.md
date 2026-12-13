@@ -180,3 +180,6 @@ Paid qualified trackers record a real prey observation on their occupied wild ti
 
 ### D09 executable cooperative hunting and Hunter occupation
 Two independently selected qualified adult workers complete one actual locally needed fictional harvest through the same finite animal-removal and meat/hide owners as ordinary survival. A real generic local implement consumes durability; preparation is a distinct single paid material action, never a claimed hunt. Separate labor and physical receipt replay distinguishes actual output from later consumed meals. This is runtime wiring, not D09 qualification or a new real-world mechanism.
+
+### D09 executable seasonal observation and Seasonal observer
+Qualified observers record actual local edible stock at a completed reachable food store serving real residents, once per local season per year. Real elapsed autumn/winter observations inform the existing shared D100 store refill choice, using +1% relative weighting per retained level only when an actual earlier winter measured less stock. No future stock lookup, automatic supply, or changed reserve capacity. Store-local memory persists and is independently replayed. Runtime connection, not D09 closure.

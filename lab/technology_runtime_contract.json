@@ -465,6 +465,22 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "seasonal_observation",
+      "name": "Seasonal observation",
+      "catalog_id": "seasonal_observation",
+      "requires": [],
+      "activation": "Qualified local observer at a completed reachable store serving real residents makes one actual local food stock observation per season and year",
+      "metric": "Persisted observations spanning seasons, +1% relative prewinter refill labor selection per retained level when actual observed winter stock was lower than autumn; normal capacity and shortage still govern",
+      "counterweight": "Actual paid labor and elapsed seasons, no future-stock information, no added food or guaranteed recruitment; shared research counterweight",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

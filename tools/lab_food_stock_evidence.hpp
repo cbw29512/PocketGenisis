@@ -8,10 +8,18 @@ inline constexpr unsigned food_stock_evidence_version=2;
 inline void food_stock_header(std::ostream& out){
     out<<"tick,store_index,building_local_id,tile,stored_food,food_deposited,"
          "food_withdrawn,food_spoiled,care_withdrawals,reserve_target,"
-         "reserve_refilling,drying_pending,dried_food,drying_fuel,drying_failed\n";
+         "reserve_refilling,drying_pending,dried_food,drying_fuel,drying_failed";
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(unsigned i=0;i<4;++i)out<<",season_"<<i<<"_tick,season_"<<i<<"_food";
+#endif
+    out<<'\n';
 }
 inline void food_stock_snapshot(std::ostream& out,const integrated::State& s){
-    if(!storage::valid_sites(s.reserve,s.sites))
+    if(!storage::valid_sites(s.reserve,s.sites)
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+       ||!storage::valid_seasonal(s.world,s.reserve,s.sites)
+#endif
+       )
         throw std::runtime_error("invalid local reserve before snapshot");
     for(unsigned i=0;i<construction::store_count;++i){
         const auto& site=s.sites.sites[construction::store_slot(i)];
@@ -27,7 +35,11 @@ inline void food_stock_snapshot(std::ostream& out,const integrated::State& s){
             <<(complete?site.tile:0)<<','<<stock.balance<<','<<stock.deposited<<','
             <<stock.withdrawn<<','<<stock.spoiled<<','<<stock.assisted<<','
             <<stock.target<<','<<stock.refilling<<','<<storage::pending(stock)<<','
-            <<stock.dried<<','<<stock.drying_fuel<<','<<stock.drying_failed<<'\n';
+            <<stock.dried<<','<<stock.drying_fuel<<','<<stock.drying_failed;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        for(unsigned n=0;n<4;++n)out<<','<<stock.seasonal.observed[n]<<','<<stock.seasonal.food[n];
+#endif
+        out<<'\n';
     }
 }
 }
