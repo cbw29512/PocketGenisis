@@ -13,7 +13,7 @@ enum class Role : std::uint16_t { shelter_maintainer=1, builder=2, researcher=3,
     ,wound_caregiver=9
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    ,material_processor=10,prospector=11,teacher=13,water_finder=14,waste_handler=15,forager=16,animal_tracker=17
+    ,material_processor=10,prospector=11,teacher=13,water_finder=14,waste_handler=15,forager=16,animal_tracker=17,hunter=18
 #endif
 };
 
@@ -31,6 +31,7 @@ inline personality_policy::Intent intent(Role role) noexcept {
     case Role::waste_handler:return personality_policy::Intent::work;
     case Role::forager:return personality_policy::Intent::work;
     case Role::animal_tracker:return personality_policy::Intent::work;
+    case Role::hunter:return personality_policy::Intent::work;
 #endif
     case Role::builder:return personality_policy::Intent::work;
     case Role::researcher:return personality_policy::Intent::research;
@@ -92,6 +93,30 @@ inline bool admit_paid_task(Role role,Citizen& worker,std::uint64_t tick,Commit&
     return admit_project(role,worker,tick,commit);
 #endif
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// The actual pair owner preflights both exclusive paid action books and
+// hazard receipt capacity before invoking a single physical commit.
+template<class Commit>
+inline bool admit_paid_pair(Role role,Citizen& first,Citizen& second,std::uint64_t tick,Commit&& commit) noexcept {
+    static_assert(noexcept(commit()),"paid pair commit must be noexcept");
+    if(first.id==second.id||first.action!=Action::idle||second.action!=Action::idle)return false;
+    auto a=first.career_time,b=second.career_time;
+    if(!work_time::credit(a,unsigned(role),tick)||!work_time::credit(b,unsigned(role),tick))return false;
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+    if(!work_accident::prepare(2))return false;
+#endif
+    return admit_project(role,first,tick,[&]() noexcept {
+        return admit_project(role,second,tick,[&]() noexcept {
+            if(!commit())return false;
+            first.career_time=a;second.career_time=b;
+#ifdef PG_LAB_WORK_ACCIDENT_EXPERIMENT
+            work_accident::record(first,tick,unsigned(role));work_accident::record(second,tick,unsigned(role));
+#endif
+            return true;
+        });
+    });
+}
+#endif
 template<class Commit>
 inline bool admit_shelter_maintainer(const Citizen& worker,std::uint64_t tick,
                                     Commit&& commit,Opportunity opportunity=Opportunity::operational) noexcept {

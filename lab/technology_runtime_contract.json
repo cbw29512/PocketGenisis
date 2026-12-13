@@ -446,6 +446,25 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "cooperative_hunting",
+      "name": "Cooperative hunting",
+      "catalog_id": "cooperative_hunting",
+      "requires": [
+        "animal_tracking",
+        "oral_teaching"
+      ],
+      "activation": "Two independently available qualified workers select the same locally needed fictional food production opportunity; actual generic local implement stock and real prey required",
+      "metric": "One actual animal becomes its existing conserved meat and hide stock without a premature meal; two paid labor receipts; +1% relative D100 work weighting per retained level",
+      "counterweight": "Single separate paid material-tool preparation, actual local implement wear, finite prey and two actual workers; shared research counterweight; no added weapon mechanic",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }
