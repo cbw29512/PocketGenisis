@@ -28,6 +28,9 @@ struct LocalState {
 #endif
 #ifdef PG_FOOD_DRYING_PROBE
     std::uint64_t drying_ready{},dried{},drying_fuel{},drying_failed{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::uint64_t drying_expiry{}; // set once at paid admission, not completion
+#endif
 #endif
 };
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -64,6 +67,11 @@ inline bool valid_local(const LocalState& s) noexcept {
 #ifdef PG_FOOD_DRYING_PROBE
     if(s.dried>s.drying_fuel||s.drying_failed>s.drying_fuel-s.dried||
        s.drying_fuel-s.dried-s.drying_failed!=pending(s))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.drying_ready){
+        if(s.drying_expiry<=s.drying_ready||!batches::valid_dried_life(s.drying_expiry-s.drying_ready))return false;
+    }else if(s.drying_expiry)return false;
+#endif
 #endif
     return
 #ifdef PG_RESERVE_GOAL_PROBE
@@ -150,7 +158,12 @@ inline void advance_local_batches(std::uint64_t tick,LocalState& s) noexcept {
     s.balance-=lost;s.spoiled+=lost;
 #ifdef PG_FOOD_DRYING_PROBE
     if(s.drying_ready&&tick>=s.drying_ready){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        const auto deadline=s.drying_expiry;
+        s.drying_expiry=0;
+#else
         const auto deadline=s.drying_ready+batches::dried_life;
+#endif
         s.drying_ready=0;
         if(batches::add(s.lots,deadline)){++s.balance;++s.dried;}
         else {++s.spoiled;++s.drying_failed;}

@@ -19,10 +19,10 @@ LOG = logging.getLogger(__name__)
 # Independent readers already own these actual transactions. Never infer
 # a benefit from discovery or an aggregate population change alone.
 def require_profile(info, revision):
-    required = {"source_revision": revision, "prospecting_evidence_version": "1", "material_demand_version": "1", "service_demand_version": "1", "research_demand_version": "1", "soil_demand_version": "1", "manure_paid_work_version": "3", "planet_endowment_version": "1", "ordinary_technology_modifier_version": "2", "water_treatment_version": "2", "work_accident_version": "4", "predator_runtime_version": "2",
+    required = {"source_revision": revision, "prospecting_evidence_version": "1", "material_demand_version": "1", "service_demand_version": "1", "research_demand_version": "1", "soil_demand_version": "1", "field_logistics_demand_version": "1", "manure_paid_work_version": "3", "planet_endowment_version": "1", "ordinary_technology_modifier_version": "2", "water_treatment_version": "2", "work_accident_version": "4", "predator_runtime_version": "2",
                 "conflict_runtime_version": "5", "conflict_observation_version": "2",
                 "construction_tool_audit_version": "1", "spectrum_impact_version": "8", "spectrum_rate_policy_version": "9",
-                "disaster_personality_version": "1", "unified_preservation_version": "2",
+                "disaster_personality_version": "1", "unified_preservation_version": "3",
                 "pollution_ledger_evidence_version": "3", "disease_episode_version": "3",
                 "guardianship_evidence_version": "1", "residence_evidence_version": "1"}
     if any(info.get(key) != value for key, value in required.items()):

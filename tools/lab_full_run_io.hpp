@@ -237,6 +237,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"service_demand_version="<<injury::medical::service_demand_version<<"\n"
        <<"research_demand_version="<<discovery::demand_version<<"\n"
        <<"soil_demand_version="<<manure::demand_version<<"\n"
+       <<"field_logistics_demand_version="<<agriculture::logistics_demand_version<<"\n"
        <<"material_handoff_version="<<material_handoff::version<<"\n"
        <<"material_capacity_version=1\n"
        <<"raw_hide_slots="<<hides::slots<<"\n"
@@ -278,6 +279,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
        field(m,"raw_hide_slots")!=hides::slots||
        field(m,"material_location_slots")!=hides::prepared_slots)
         throw std::runtime_error("material capacity mismatch");
+    if(field(m,"field_logistics_demand_version")!=agriculture::logistics_demand_version)
+        throw std::runtime_error("field logistics demand policy mismatch");
     if(field(m,"soil_demand_version")!=manure::demand_version)
         throw std::runtime_error("soil demand policy mismatch");
     if(field(m,"research_demand_version")!=discovery::demand_version)

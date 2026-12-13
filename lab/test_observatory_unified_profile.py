@@ -42,7 +42,7 @@ class UnifiedProfileTest(unittest.TestCase):
             for segment in (world / "segments").glob("*.segment"):
                 self.assertGreater(verify_regions(segment / "seed-1.years.csv", segment / "seed-1.regions.csv"), 0)
             self.assertEqual(info["work_accident_version"], "4")
-            self.assertEqual(info["unified_preservation_version"], "2")
+            self.assertEqual(info["unified_preservation_version"], "3")
             with self.assertRaisesRegex(ValueError, "exact source identity mismatch"):
                 require_profile(dict(info, unified_preservation_version="1"), revision)
             # Unsupported work policy still fails closed, before any history is read.

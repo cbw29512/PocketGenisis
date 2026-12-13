@@ -34,6 +34,10 @@ inline bool seek_work(const World& w,const discovery::State& knowledge,
         }
     }
     if(priority==4) return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    return move_toward(w,c,target%width,target/width);
+#else
     move_toward(w,c,target%width,target/width);return true;
+#endif
 }
 }

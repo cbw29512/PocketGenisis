@@ -66,6 +66,11 @@ class FoodWorkEvidence {
             if(!storage::batches::room_in_time(r.tick,duration)||r.fresh_expiry!=r.tick+duration)
                 throw std::runtime_error("invalid paid food preservation deadline");
         }else if(r.fresh_expiry)throw std::runtime_error("non-deposit fresh deadline");
+        if(r.task==T::start_drying){
+            const auto duration=storage::batches::drying_time+storage::batches::unified_dried_life(r.level);
+            if(!storage::batches::room_in_time(r.tick,duration)||r.dried_expiry!=r.tick+duration)
+                throw std::runtime_error("invalid paid drying deadline");
+        }else if(r.dried_expiry)throw std::runtime_error("non-drying dried deadline");
         if(!r.workplace_building||r.workplace_building>r.tick||
            !local(r.source_tile,r.workplace_tile))
             throw std::runtime_error("invalid food workplace identity");
@@ -97,7 +102,7 @@ public:
         for(const char* label:{"before","after"})
             for(const char* field:{"food","balance","pending","fuel","hunger"})out_<<','<<field<<'_'<<label;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        out_<<",workplace_building_id,reserve_building_id,reserve_tile,fresh_expiry";
+        out_<<",workplace_building_id,reserve_building_id,reserve_tile,fresh_expiry,dried_expiry";
 #endif
         out_<<'\n';
         food_work::context=this;food_work::sink=collect;
@@ -129,7 +134,7 @@ public:
                 <<','<<r.source_tile<<','<<r.workplace_tile<<','<<r.role<<','<<validate(r);
             stocks(r.before);stocks(r.after);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-            out_<<','<<r.workplace_building<<','<<r.reserve_building<<','<<r.reserve_tile<<','<<r.fresh_expiry;
+            out_<<','<<r.workplace_building<<','<<r.reserve_building<<','<<r.reserve_tile<<','<<r.fresh_expiry<<','<<r.dried_expiry;
 #endif
             out_<<'\n';
         }

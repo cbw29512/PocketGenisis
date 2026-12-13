@@ -225,9 +225,9 @@ def audit(root, through):
         material_previous["garments_made"] = 0
         cordage_previous["consumed_total"] = 0
     preservation = info.get("unified_preservation_version")
-    if preservation not in (None, "1", "2"):
+    if preservation not in (None, "1", "2", "3"):
         raise ValueError("Unsupported food preservation policy")
-    preservation_bp = {"1": 10, "2": 100}.get(preservation, 0)
+    preservation_bp = {"1": 10, "2": 100, "3": 100}.get(preservation, 0)
     site_version = info.get("food_site_evidence_version")
     if site_version not in (None, "1"):
         raise ValueError("Unsupported food site evidence policy")
@@ -279,6 +279,8 @@ def audit(root, through):
                 required += SITE_FIELDS
             if preservation and table == "food-work":
                 required += ("fresh_expiry",)
+                if preservation == "3":
+                    required += ("dried_expiry",)
             for row in rows(folder / f"{prefix}.{table}.csv", required):
                 if not start <= uint(row["tick"], "tick") <= end:
                     raise ValueError("Work receipt outside segment")
@@ -290,6 +292,12 @@ def audit(root, through):
                                 if row["task"] == "deposit" else 0)
                     if deadline != expected:
                         raise ValueError("Actual fresh deadline disagrees with retained level")
+                    if preservation == "3":
+                        dried = uint(row["dried_expiry"], "dried expiry", (1 << 64)-1)
+                        expected_dried = (int(row["tick"]) + 60 + 3600 + 36*level
+                                          if row["task"] == "start_drying" else 0)
+                        if dried != expected_dried:
+                            raise ValueError("Actual dried deadline disagrees with retained level")
                 if food_sites and table == "food-work":
                     food_sites.verify(row)
                 totals.update(delta)

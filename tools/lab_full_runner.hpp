@@ -116,8 +116,14 @@ template<class HistoryIndex> inline SegmentResult run_segment(integrated::Simula
     phase_profile::Timing phases;
     while(sim.state().world.tick<segment_end) {
         std::array<storage::batches::Ledger,construction::store_count> lots_before{};
-        for(unsigned i=0;i<construction::store_count;++i)
-            lots_before[i]=storage::local_state(sim.state().reserve,i).lots;
+        std::array<std::uint64_t,construction::store_count> drying_before{};
+        for(unsigned i=0;i<construction::store_count;++i){
+            const auto& stock=storage::local_state(sim.state().reserve,i);
+            lots_before[i]=stock.lots;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+            drying_before[i]=stock.drying_expiry;
+#endif
+        }
         timing.begin();
         phases.begin();
         if(!sim.step_with_population(cadence,trusted_tick))
@@ -139,7 +145,7 @@ template<class HistoryIndex> inline SegmentResult run_segment(integrated::Simula
 #endif
         timing.evidence();const auto& state=sim.state();
         for(unsigned i=0;i<construction::store_count;++i)
-            food[i].account(lots_before[i],storage::local_state(state.reserve,i).lots,state.world.tick);
+            food[i].account(lots_before[i],storage::local_state(state.reserve,i).lots,state.world.tick,drying_before[i]);
         const auto active=discovery::active_experiments(state.knowledge);
         active_sum+=active;active_max=std::max<std::uint64_t>(active_max,active);
         peak=std::max(peak,state.world.descendant_count+2);
