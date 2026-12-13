@@ -7,7 +7,7 @@
 namespace genesis::storage::lab_research_state {
 inline constexpr std::uint32_t magic=0x53524750; // PGRS
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
-inline constexpr std::uint16_t version=12,rules=12;
+inline constexpr std::uint16_t version=13,rules=13;
 #elif defined(PG_LAB_SPARSE_RESEARCH_EXPERIMENT)
 inline constexpr std::uint16_t version=6,rules=6;
 #elif defined(PG_LAB_WORD_KNOWLEDGE_EXPERIMENT)
@@ -18,7 +18,7 @@ inline constexpr std::uint16_t version=3,rules=3;
 inline constexpr std::size_t annual_bytes=51;
 inline constexpr std::size_t fixed_bytes=203+sizeof(discovery::TechId)+3*discovery::mask_wire_bytes+std::size_t(discovery::tech_count)*16
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +8*8
+    +8*8+3
 #endif
     ;
 inline constexpr std::size_t experiment_bytes=21+sizeof(discovery::TechId);
@@ -62,6 +62,7 @@ inline bool valid(const World& w,const discovery::State& s,std::uint64_t cadence
        s.known[0]||s.known[1]||s.job.owner||
        !discovery::records_valid(w,s)||!discovery::founder_archive_valid(s)) return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.teaching_interval<57||s.teaching_interval>60||s.teaching_credit>=probability::full)return false;
     if(s.community_count&&s.next_community&&
        s.next_community<=s.communities[s.community_count-1].id)return false;
 #else

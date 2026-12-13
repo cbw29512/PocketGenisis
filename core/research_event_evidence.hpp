@@ -16,6 +16,9 @@ struct ResearchReceipt {
     unsigned level_before{},level_after{};
     std::uint64_t teacher_id{};
     std::uint32_t eligible_population{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    unsigned teacher_level{},teaching_credit_before{},teaching_credit_after{},teaching_interval{};
+#endif
 };
 using ResearchSink=void(*)(void*,const ResearchReceipt&) noexcept;
 inline ResearchSink research_sink=nullptr;

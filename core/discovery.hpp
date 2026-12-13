@@ -56,7 +56,7 @@ enum Tech : TechId { fire,stone_tools,shelter,cooking,food_storage,
     water_boiling,
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    hide_processing,cordage,sewing,clothing,protective_armor,hafting,military_equipment,ore_recognition,
+    hide_processing,cordage,sewing,clothing,protective_armor,hafting,military_equipment,ore_recognition,oral_teaching,
 #endif
     tech_count };
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
@@ -123,6 +123,7 @@ inline constexpr std::array<Rule,tech_count> rules{{
     ,{"Hafting",tech_bit(stone_tools)|tech_bit(cordage),1,0,1,35}
     ,{"Military equipment production",tech_bit(hafting),1,0,1,35}
     ,{"Ore recognition",tech_bit(stone_tools),1,0,1,35}
+    ,{"Oral instruction",0,0,0,1,35}
 #endif
 }};
 inline constexpr unsigned work_required=30;
@@ -194,6 +195,10 @@ struct State {
     std::array<Record,tech_count> first{};
     Experiment job{};
     std::uint64_t attempts{},successes{},failures{},abandoned{},last_opportunity{},last_teaching{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    std::uint16_t teaching_credit{};
+    std::uint8_t teaching_interval{60};
+#endif
 };
 #ifdef PG_D1000_RESEARCH_PROBE
 // Only the real research/teaching transaction owner creates a record.
@@ -671,18 +676,60 @@ inline bool records_valid(const World& w,const State& s) noexcept {
     }
     return true;
 }
-inline Event teach(const World& w,State& s,
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned teaching_work_version=1,base_teaching_interval=60;
+inline bool teaching_due(const State& s,std::uint64_t tick) noexcept {
+    return s.teaching_interval>=57&&s.teaching_interval<=60&&s.teaching_credit<probability::full&&
+           tick>=s.last_teaching&&tick-s.last_teaching>=s.teaching_interval;
+}
+inline unsigned teaching_level(const State& s,const Citizen& c,std::uint64_t tick) noexcept {
+    if(!career::work_time::can_credit(c.career_time,unsigned(career::registry::Role::teacher),tick))return 0;
+    const auto* h=holder_at(s,c.id);
+    if(!h||!(h->known&tech_bit(oral_teaching))||h->community>=s.community_count)return 0;
+    const auto level=s.communities[h->community].annual[oral_teaching].level;
+    return level<=5?level:0;
+}
+inline void mark_teaching_opportunity(State& s,std::uint64_t tick) noexcept {
+    s.last_teaching=tick;s.teaching_interval=base_teaching_interval;
+}
+inline unsigned new_teaching_pressure(const World& w,const State& s,const Citizen& teacher,
+                const founder_policy::Sanctuary* sanctuary) noexcept {
+    if(w.tick==UINT64_MAX||s.teachings==UINT64_MAX||!teaching_due(s,w.tick+1)||!teaching_level(s,teacher,w.tick+1)||
+       !founder_policy::may_work(teacher,w.tick)||!available(teacher)||is_researcher(s,teacher.id)||
+       inside_sanctuary(teacher,sanctuary)||!land_walkable(w,teacher.x,teacher.y))return 0;
+    const auto* source=holder_at(s,teacher.id);
+    for(std::size_t i=0;i<w.descendant_count;++i){
+        const auto& learner=w.descendants[i];
+        if(learner.id==teacher.id||learner.x!=teacher.x||learner.y!=teacher.y||
+           !founder_policy::may_work(learner,w.tick)||!available(learner)||is_researcher(s,learner.id)||
+           !civilian_work_available(learner,w.tick+1)||inside_sanctuary(learner,sanctuary))continue;
+        const auto* held=holder_at(s,learner.id);
+        const Mask known=held?held->known:0;
+        for(unsigned k=0;k<tech_count;++k)
+            if((source->known&tech_bit(static_cast<Tech>(k)))&&eligible(known,static_cast<Tech>(k)))
+                return career::scale;
+    }
+    return 0;
+}
+#endif
+inline Event teach(World& w,State& s,
                    const founder_policy::Sanctuary* sanctuary=nullptr) noexcept {
     // One local Founder-archive teaching opportunity precedes mortal-to-mortal
     // teaching. The archive is not a holder and grants no global unlock.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(s.teachings==UINT64_MAX||!teaching_due(s,w.tick))return {};
+    const auto wait=[&]() noexcept {mark_teaching_opportunity(s,w.tick);};
+#else
     if(w.tick-s.last_teaching<60) return {};
+    const auto wait=[&]() noexcept {s.last_teaching=w.tick;};
+#endif
 #ifdef PG_GARDEN_SANCTUARY_PROBE
     for(std::size_t i=0;i<w.descendant_count;++i) {
         const auto& learner_c=w.descendants[i];
         if(!founder_policy::may_work(learner_c,w.tick)||!available(learner_c)||
            inside_sanctuary(learner_c,sanctuary)||is_researcher(s,learner_c.id)
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-           ||project_labor::blocked(w,learner_c.id)
+           ||project_labor::blocked(w,learner_c.id)||project_labor::prefers(w,learner_c.id,false)
 #endif
            )continue;
         // Select an actual nearby archive custodian, not a fixed Founder ID.
@@ -713,7 +760,7 @@ inline Event teach(const World& w,State& s,
             annual.level=1;
             if(annual.historical_max<1)annual.historical_max=1;
             learner->known=static_cast<Mask>(learner->known|bit);
-            s.last_teaching=w.tick;++s.teachings;
+            wait();++s.teachings;
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
             ResearchReceipt receipt{};
             receipt.tick=w.tick;receipt.actor=learner_c.id;
@@ -729,7 +776,7 @@ inline Event teach(const World& w,State& s,
         }
     }
 #endif
-    if(w.descendant_count<2) {s.last_teaching=w.tick;return {};}
+    if(w.descendant_count<2) {wait();return {};}
     // A scan that finds nobody waits the same gap; it draws no random number.
     struct Node {std::uint16_t citizen,tile;};
     std::array<Node,descendant_capacity> nodes;
@@ -739,15 +786,18 @@ inline Event teach(const World& w,State& s,
         if(!founder_policy::may_work(c,w.tick)||!available(c)||
            inside_sanctuary(c,sanctuary)||is_researcher(s,c.id)
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-           ||project_labor::blocked(w,c.id)
+           ||project_labor::blocked(w,c.id)||project_labor::prefers(w,c.id,false)
 #endif
            ) continue;
         const auto tile=std::size_t(c.y)*width+c.x;
         if(tile>=std::size_t(width)*height) continue;
         nodes[count++]={static_cast<std::uint16_t>(i),static_cast<std::uint16_t>(tile)};
     }
-    if(count<2) { s.last_teaching=w.tick;return {}; }
+    if(count<2) { wait();return {}; }
     std::sort(nodes.begin(),nodes.begin()+count,[](const Node& a,const Node& b){return a.tile<b.tile;});
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(unsigned pass=0;pass<2;++pass)
+#endif
     for(std::uint32_t start=0;start<count;) {
         std::uint32_t end=start+1;
         while(end<count&&nodes[end].tile==nodes[start].tile) ++end;
@@ -759,6 +809,10 @@ inline Event teach(const World& w,State& s,
                     const auto teacher_at=holder_index(s,teacher_c.id);
                     if(teacher_at>=s.holder_count||s.holders[teacher_at].id!=teacher_c.id||
                        !s.holders[teacher_at].known||s.holders[teacher_at].community==no_community) continue;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                    const auto paid_level=teaching_level(s,teacher_c,w.tick);
+                    if(bool(paid_level)!=(pass==0)||!land_walkable(w,teacher_c.x,teacher_c.y))continue;
+#endif
                     const auto teacher_known=s.holders[teacher_at].known;
                     const auto teacher_community=s.holders[teacher_at].community;
                     for(unsigned k=0;k<tech_count;++k) {
@@ -767,28 +821,61 @@ inline Event teach(const World& w,State& s,
                         const auto learner_before=holder_at(s,learner_c.id);
                         const Mask learner_known=learner_before?learner_before->known:0;
                         if(!eligible(learner_known,tech)) continue;
-                        if(!insert_holder(s,learner_c.id)) continue;
-                        const auto learner_at=holder_index(s,learner_c.id);
-                        if(learner_at>=s.holder_count||s.holders[learner_at].id!=learner_c.id) continue;
-                        auto& learner=s.holders[learner_at];
-                        if(learner.community==no_community) learner.community=teacher_community;
-                        if(learner.community>=s.community_count) continue;
-                        auto* reserved=reserve_annual(s,learner.community,k);
-                        if(!reserved)return {};
-                        auto& annual=*reserved;
-                        // Basic retained knowledge only. Attempts and the teacher's
-                        // higher level are not copied.
-                        if(annual.level<1) annual.level=1;
-                        if(annual.historical_max<annual.level) annual.historical_max=annual.level;
-                        learner.known=static_cast<Mask>(learner.known|tech_bit(tech));
-                        s.last_teaching=w.tick;++s.teachings;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                        const auto credit_before=s.teaching_credit;
+#endif
+                        std::uint16_t taught_community=no_community;
+                        const auto transfer=[&]() noexcept {
+                            if(!insert_holder(s,learner_c.id))return false;
+                            const auto learner_at=holder_index(s,learner_c.id);
+                            if(learner_at>=s.holder_count||s.holders[learner_at].id!=learner_c.id)return false;
+                            auto& learner=s.holders[learner_at];
+                            if(learner.community==no_community)learner.community=teacher_community;
+                            if(learner.community>=s.community_count)return false;
+                            auto* reserved=reserve_annual(s,learner.community,k);
+                            if(!reserved)return false;
+                            auto& annual=*reserved;
+                            if(annual.level<1)annual.level=1;
+                            if(annual.historical_max<annual.level)annual.historical_max=annual.level;
+                            learner.known=static_cast<Mask>(learner.known|tech_bit(tech));
+                            taught_community=learner.community;
+                            wait();++s.teachings;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                            if(paid_level){
+                                const auto saved=probability::fractional_benefit(base_teaching_interval,paid_level,s.teaching_credit);
+                                s.teaching_credit=static_cast<std::uint16_t>(saved.remainder);
+                                s.teaching_interval=static_cast<std::uint8_t>(base_teaching_interval-saved.extra);
+                            }
+#endif
+                            return true;
+                        };
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                        const bool complete=paid_level?
+                            career::registry::admit_paid_task(career::registry::Role::teacher,teacher_c,w.tick,transfer):transfer();
+#else
+                        const bool complete=transfer();
+#endif
+                        if(!complete){
+#ifdef PG_LAB_SPARSE_RESEARCH_EXPERIMENT
+                            if(s.research_storage_fault)return {};
+#endif
+                            continue;
+                        }
 #ifdef PG_LAB_TECHNOLOGY_EVIDENCE
                         ResearchReceipt receipt{};
                         receipt.tick=w.tick;receipt.actor=learner_c.id;
-                        receipt.community=evidence_community(s,learner.community);
+                        receipt.community=evidence_community(s,taught_community);
                         receipt.kind=EventKind::taught;receipt.tech=static_cast<TechId>(k);
                         receipt.teacher_id=teacher_c.id;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+                        if(paid_level){
+                            receipt.teacher_level=paid_level;receipt.teaching_credit_before=credit_before;
+                            receipt.teaching_credit_after=s.teaching_credit;receipt.teaching_interval=s.teaching_interval;
+                        }
+#endif
                         observe_research(receipt);
+#else
+                        (void)taught_community;
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
                         project_labor::used(w,teacher_c.id);project_labor::used(w,learner_c.id);
@@ -799,7 +886,7 @@ inline Event teach(const World& w,State& s,
             }
         start=end;
     }
-    s.last_teaching=w.tick;
+    wait();
     return {};
 }
 constexpr probability::BasisPoints retained_research_complexity(Tech tech,unsigned level) noexcept {
@@ -998,7 +1085,7 @@ inline Event advance(World& w,State& s,std::uint64_t cadence=normal_cadence,
            inside_sanctuary(c,sanctuary)||is_researcher(s,c.id)||
            c.id==s.excluded_worker
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-           ||project_labor::blocked(w,c.id)
+           ||project_labor::blocked(w,c.id)||project_labor::prefers(w,c.id,true)
 #endif
            ) continue;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
