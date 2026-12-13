@@ -5,6 +5,7 @@
 #include "../core/wildlife.hpp"
 #include "../core/cooperative_hunting.hpp"
 #include "../core/seasonal_observation.hpp"
+#include "../core/migration_routes.hpp"
 #endif
 #include <fstream>
 #include <memory>
@@ -36,6 +37,14 @@ class FoodWorkEvidence {
     std::array<seasonal_observation::Receipt,construction::store_count> seasons_{};
     unsigned season_count_{};
     EvidenceFile seasons_out_;
+    std::unique_ptr<migration_routes::Receipt[]> routes_=std::make_unique<migration_routes::Receipt[]>(capacity);
+    std::size_t route_count_{};
+    EvidenceFile routes_out_;
+    static void collect_route(void* context,const migration_routes::Receipt& r) noexcept {
+        auto& self=*static_cast<FoodWorkEvidence*>(context);
+        if(self.route_count_>=capacity){self.overflow_=true;return;}
+        self.routes_[self.route_count_++]=r;
+    }
     static void collect_season(void* context,const seasonal_observation::Receipt& r) noexcept {
         auto& self=*static_cast<FoodWorkEvidence*>(context);
         if(self.season_count_>=self.seasons_.size()){self.overflow_=true;return;}
@@ -141,7 +150,7 @@ class FoodWorkEvidence {
 public:
     explicit FoodWorkEvidence(const std::string& prefix):out_(prefix+".food-work.csv")
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        ,withdrawals_out_(prefix+".food-withdrawals.csv"),deliveries_out_(prefix+".portable-food-deliveries.csv"),tracks_out_(prefix+".animal-tracking.csv"),hunts_out_(prefix+".cooperative-hunting.csv"),seasons_out_(prefix+".seasonal-observations.csv")
+        ,withdrawals_out_(prefix+".food-withdrawals.csv"),deliveries_out_(prefix+".portable-food-deliveries.csv"),tracks_out_(prefix+".animal-tracking.csv"),hunts_out_(prefix+".cooperative-hunting.csv"),seasons_out_(prefix+".seasonal-observations.csv"),routes_out_(prefix+".migration-routes.csv")
 #endif
         {
         if(food_work::sink)throw std::runtime_error("food work observer already installed");
@@ -175,6 +184,10 @@ public:
         seasons_out_.exceptions(std::ios::badbit|std::ios::failbit);
         seasons_out_<<"tick,actor_id,community_id,building_local_id,previous_tick,store_index,tile,season,retained_level,food,previous_food\n";
         seasonal_observation::context=this;seasonal_observation::sink=collect_season;
+        if(migration_routes::sink)throw std::runtime_error("duplicate route writer");
+        routes_out_.exceptions(std::ios::badbit|std::ios::failbit);
+        routes_out_<<"tick,actor_id,recipient_id,community_id,guide_tile,recipient_tile,destination_tile,retained_level,water,need\n";
+        migration_routes::context=this;migration_routes::sink=collect_route;
 #endif
     }
     FoodWorkEvidence(const FoodWorkEvidence&)=delete;
@@ -186,6 +199,7 @@ public:
         food_work::tracking_context=nullptr;food_work::tracking_sink=nullptr;
         cooperative_hunting::context=nullptr;cooperative_hunting::sink=nullptr;
         seasonal_observation::context=nullptr;seasonal_observation::sink=nullptr;
+        migration_routes::context=nullptr;migration_routes::sink=nullptr;
 #endif
     }
     void drain(){
@@ -273,11 +287,22 @@ public:
                 <<','<<r.store<<','<<r.tile<<','<<r.season<<','<<r.level<<','<<r.food<<','<<r.previous_food<<'\n';
         }
         season_count_=0;
+        for(std::size_t i=0;i<route_count_;++i){
+            const auto& r=routes_[i];
+            if(!r.tick||r.actor<3||r.recipient<3||r.actor==r.recipient||!r.community||
+               !local(r.guide_tile,r.recipient_tile)||r.destination>=std::size_t(width)*height||
+               r.destination==r.guide_tile||local(r.recipient_tile,r.destination)||!r.level||r.level>5||
+               r.water>1||r.need<12||r.need>100)
+                throw std::runtime_error("invalid actual paid route guidance");
+            routes_out_<<r.tick<<','<<r.actor<<','<<r.recipient<<','<<r.community<<','<<r.guide_tile
+                <<','<<r.recipient_tile<<','<<r.destination<<','<<r.level<<','<<r.water<<','<<r.need<<'\n';
+        }
+        route_count_=0;
 #endif
     }
     void flush(){drain();out_.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        withdrawals_out_.flush();deliveries_out_.flush();tracks_out_.flush();hunts_out_.flush();seasons_out_.flush();
+        withdrawals_out_.flush();deliveries_out_.flush();tracks_out_.flush();hunts_out_.flush();seasons_out_.flush();routes_out_.flush();
 #endif
     }
 };

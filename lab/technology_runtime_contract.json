@@ -481,6 +481,25 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "migration_routes",
+      "name": "Seasonal migration",
+      "catalog_id": "migration_routes",
+      "requires": [
+        "seasonal_observation",
+        "water_sources"
+      ],
+      "activation": "A qualified local Route scout shares an existing remembered source with a nearby Pixel facing actual shortage without a remembered route",
+      "metric": "Existing recall and movement owner can use the shared route; +1% relative paid work weighting per retained level",
+      "counterweight": "Actual paid labor, possible stale observations, ordinary travel and consumption costs; shared research counterweight",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }
