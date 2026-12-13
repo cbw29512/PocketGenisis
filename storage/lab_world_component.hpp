@@ -14,7 +14,7 @@ inline constexpr std::uint32_t magic=0x424c4750; // PGLB
 #if defined(PG_LAB_MVP_WIRING_EXPERIMENT)
 // Unified biology appends actual Teacher paid-time counter; reject older
 // layouts rather than silently shifting persistent Citizen/death fields.
-inline constexpr std::uint16_t version=35;
+inline constexpr std::uint16_t version=36;
 #elif defined(PG_LAB_GENESIS_ORIGIN_EXPERIMENT)
 inline constexpr std::uint16_t version=7;
 #elif defined(PG_LAB_PERSONALITY_DEVELOPMENT_EXPERIMENT)

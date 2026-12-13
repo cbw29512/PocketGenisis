@@ -414,6 +414,22 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "food_identification",
+      "name": "Edible food identification",
+      "catalog_id": "food_identification",
+      "requires": [],
+      "activation": "Actual personally retained food identification and a nearby hungry resident lacking vegetation, meat or usable reserve; paid collection of one finite edible unit into bounded recipient custody",
+      "metric": "Conserved actual paid portable food transfers and expiry, +1% relative work-choice weight per level",
+      "counterweight": "Actual source depletion and work action; shared ordinary research counterweight; no automatic food or consumption",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }
