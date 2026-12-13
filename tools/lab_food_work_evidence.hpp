@@ -3,6 +3,7 @@
 #include "../core/cooking.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "../core/wildlife.hpp"
+#include "../core/cooperative_hunting.hpp"
 #endif
 #include <fstream>
 #include <memory>
@@ -28,6 +29,14 @@ class FoodWorkEvidence {
     std::unique_ptr<food_work::Track[]> tracks_=std::make_unique<food_work::Track[]>(capacity);
     std::size_t track_count_{};
     EvidenceFile tracks_out_;
+    std::unique_ptr<cooperative_hunting::Receipt[]> hunts_=std::make_unique<cooperative_hunting::Receipt[]>(capacity);
+    std::size_t hunt_count_{};
+    EvidenceFile hunts_out_;
+    static void collect_hunt(void* context,const cooperative_hunting::Receipt& r) noexcept {
+        auto& self=*static_cast<FoodWorkEvidence*>(context);
+        if(self.hunt_count_>=capacity){self.overflow_=true;return;}
+        self.hunts_[self.hunt_count_++]=r;
+    }
     static void collect_track(void* context,const food_work::Track& r) noexcept {
         auto& self=*static_cast<FoodWorkEvidence*>(context);
         if(self.track_count_>=capacity){self.overflow_=true;return;}
@@ -123,7 +132,7 @@ class FoodWorkEvidence {
 public:
     explicit FoodWorkEvidence(const std::string& prefix):out_(prefix+".food-work.csv")
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        ,withdrawals_out_(prefix+".food-withdrawals.csv"),deliveries_out_(prefix+".portable-food-deliveries.csv"),tracks_out_(prefix+".animal-tracking.csv")
+        ,withdrawals_out_(prefix+".food-withdrawals.csv"),deliveries_out_(prefix+".portable-food-deliveries.csv"),tracks_out_(prefix+".animal-tracking.csv"),hunts_out_(prefix+".cooperative-hunting.csv")
 #endif
         {
         if(food_work::sink)throw std::runtime_error("food work observer already installed");
@@ -149,6 +158,10 @@ public:
         tracks_out_.exceptions(std::ios::badbit|std::ios::failbit);
         tracks_out_<<"tick,actor_id,recipient_id,community_id,before_expiry,expiry,source_tile,recipient_tile,retained_level,species,count,before_tile_plus_one\n";
         food_work::tracking_context=this;food_work::tracking_sink=collect_track;
+        if(cooperative_hunting::sink)throw std::runtime_error("duplicate cooperative hunt observer");
+        hunts_out_.exceptions(std::ios::badbit|std::ios::failbit);
+        hunts_out_<<"tick,actor_id,helper_id,community_id,helper_community_id,tile,retained_level,helper_level,species,animals_before,animals_after,meat_before,meat_after,tool_before,tool_after,stone_before,stone_after,kind\n";
+        cooperative_hunting::context=this;cooperative_hunting::sink=collect_hunt;
 #endif
     }
     FoodWorkEvidence(const FoodWorkEvidence&)=delete;
@@ -158,6 +171,7 @@ public:
         food_work::withdrawal_context=nullptr;food_work::withdrawal_sink=nullptr;
         food_work::delivery_context=nullptr;food_work::delivery_sink=nullptr;
         food_work::tracking_context=nullptr;food_work::tracking_sink=nullptr;
+        cooperative_hunting::context=nullptr;cooperative_hunting::sink=nullptr;
 #endif
     }
     void drain(){
@@ -216,11 +230,28 @@ public:
                 <<','<<r.source_tile<<','<<r.recipient_tile<<','<<r.level<<','<<r.species<<','<<r.count<<','<<r.before_tile_plus_one<<'\n';
         }
         track_count_=0;
+        for(std::size_t i=0;i<hunt_count_;++i){
+            const auto& r=hunts_[i];using K=cooperative_hunting::Kind;
+            if(!r.tick||r.actor<3||!r.community||r.tile>=std::size_t(width)*height||!r.level||r.level>5||
+               (r.kind==K::prepare? (r.helper||r.helper_community||r.helper_level||r.species!=wildlife::species_count||
+                   r.animals_before||r.animals_after||r.meat_before||r.meat_after||r.tool_before||
+                   r.tool_after!=construction::tools::durability||!r.stone_before||r.stone_after!=r.stone_before-1):
+                (r.kind!=K::harvest||r.helper<3||r.actor==r.helper||!r.helper_community||!r.helper_level||r.helper_level>5||
+                 r.species>=unsigned(wildlife::wolf)||!r.animals_before||r.animals_after!=r.animals_before-1||r.meat_before||
+                 r.meat_after!=wildlife::yield[r.species]||!r.tool_before||r.tool_before>construction::tools::durability||
+                 r.tool_after!=r.tool_before-1||r.stone_before!=r.stone_after)))
+                throw std::runtime_error("invalid paid cooperative harvest receipt");
+            hunts_out_<<r.tick<<','<<r.actor<<','<<r.helper<<','<<r.community<<','<<r.helper_community
+                <<','<<r.tile<<','<<r.level<<','<<r.helper_level<<','<<r.species<<','<<r.animals_before<<','<<r.animals_after
+                <<','<<r.meat_before<<','<<r.meat_after<<','<<r.tool_before<<','<<r.tool_after<<','<<r.stone_before
+                <<','<<r.stone_after<<','<<unsigned(r.kind)<<'\n';
+        }
+        hunt_count_=0;
 #endif
     }
     void flush(){drain();out_.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        withdrawals_out_.flush();deliveries_out_.flush();tracks_out_.flush();
+        withdrawals_out_.flush();deliveries_out_.flush();tracks_out_.flush();hunts_out_.flush();
 #endif
     }
 };

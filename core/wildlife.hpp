@@ -242,9 +242,44 @@ inline void pulse_species(WildlifeTile& tile,Tile& resources,bool breeding,
 inline void pulse(WildlifeTile& tile,Tile& resources,bool breeding,Totals& out) noexcept {
     pulse_species(tile,resources,breeding,breeding,out);
 }
-// One shared meat transaction for old benchmark hunting and the new food
-// policy. Consume existing meat before taking another living prey animal.
-// Optional receipt is cleared on every call: a stored meal is not a kill.
+// One authoritative animal removal and finite meat output. A paid
+// production action does not record a meal; ordinary survival separately
+// consumes existing meat after the same physical harvest.
+inline bool harvest_prey(WildlifeTile& tile,Totals& out
+#ifdef PG_LAB_HARVEST_EVIDENCE
+                     ,harvest::Receipt* receipt=nullptr
+#endif
+                     ) noexcept {
+#ifdef PG_LAB_HARVEST_EVIDENCE
+    if(receipt)*receipt={};
+#endif
+    for(std::size_t k=0;k<wolf;++k) {
+        if(!tile.count[k]||unsigned(tile.meat)+yield[k]>meat_limit) continue;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(out.meat_created>UINT64_MAX-yield[k]||out.hunted==UINT64_MAX||out.deaths==UINT64_MAX||
+           out.by_species[k].hunted==UINT64_MAX)return false;
+#endif
+#ifdef PG_WILDLIFE_CONDITION_PROBE
+        condition::remove(tile,k,1);
+#else
+        --tile.count[k];
+#endif
+        tile.meat+=yield[k];out.meat_created+=yield[k];++out.hunted;++out.deaths;
+#ifdef PG_LAB_HARVEST_EVIDENCE
+        if(receipt){
+            receipt->species=static_cast<Species>(k);
+            receipt->animals_before=unsigned(tile.count[k])+1;
+            receipt->animals_after=tile.count[k];receipt->meat_added=yield[k];
+        }
+#endif
+#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
+        ++out.by_species[k].hunted;
+#endif
+        return true;
+    }
+    return false;
+}
+// Consume stored meat before trying a new hunt; preserve ordinary survival.
 inline bool take_meat(WildlifeTile& tile,Totals& out,bool allow_hunt
 #ifdef PG_LAB_HARVEST_EVIDENCE
                      ,harvest::Receipt* receipt=nullptr
@@ -253,28 +288,11 @@ inline bool take_meat(WildlifeTile& tile,Totals& out,bool allow_hunt
 #ifdef PG_LAB_HARVEST_EVIDENCE
     if(receipt)*receipt={};
 #endif
-    if(!tile.meat&&allow_hunt) {
-        for(std::size_t k=0;k<wolf;++k) {
-            if(!tile.count[k]||unsigned(tile.meat)+yield[k]>meat_limit) continue;
-#ifdef PG_WILDLIFE_CONDITION_PROBE
-            condition::remove(tile,k,1);
-#else
-            --tile.count[k];
-#endif
-            tile.meat+=yield[k];out.meat_created+=yield[k];++out.hunted;++out.deaths;
+    if(!tile.meat&&allow_hunt)(void)harvest_prey(tile,out
 #ifdef PG_LAB_HARVEST_EVIDENCE
-            if(receipt){
-                receipt->species=static_cast<Species>(k);
-                receipt->animals_before=unsigned(tile.count[k])+1;
-                receipt->animals_after=tile.count[k];receipt->meat_added=yield[k];
-            }
+                                              ,receipt
 #endif
-#ifdef PG_WILDLIFE_CAUSE_EVIDENCE
-            ++out.by_species[k].hunted;
-#endif
-            break;
-        }
-    }
+                                              );
     if(!tile.meat) return false;
     --tile.meat;++out.meals;return true;
 }

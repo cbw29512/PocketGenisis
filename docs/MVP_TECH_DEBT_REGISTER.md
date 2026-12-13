@@ -177,3 +177,6 @@ Water and food collection share the local shortage, eligibility and paid work ow
 
 ### D09 executable animal tracking and Animal tracker
 Paid qualified trackers record a real prey observation on their occupied wild tile and inform an adjacent hungry adult lacking other local edible stock. The bounded remembered prey destination lasts 100+1 tick per level and can direct ordinary search only after local search fails, without checking remote current stock. No animal is created, moved or killed by the observation. Arrival or expiry clears it; actual hunt remains indispensable. This is an executable link, not D09 qualification.
+
+### D09 executable cooperative hunting and Hunter occupation
+Two independently selected qualified adult workers complete one actual locally needed fictional harvest through the same finite animal-removal and meat/hide owners as ordinary survival. A real generic local implement consumes durability; preparation is a distinct single paid material action, never a claimed hunt. Separate labor and physical receipt replay distinguishes actual output from later consumed meals. This is runtime wiring, not D09 qualification or a new real-world mechanism.

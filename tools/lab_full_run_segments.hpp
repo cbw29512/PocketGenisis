@@ -110,7 +110,7 @@ template<class Verify> inline Ledger reconcile_segments_checked(const fs::path& 
         // look like an empty event history. Each file must include its header.
         const auto prefix="seed-"+std::to_string(seed);
         for(const auto* suffix:{".world-events.csv",".falls.csv",".impact-stock.csv",".impact-shelters.csv",".forage.csv",".disaster.csv",".career-positions.csv",".career-support.csv",
-                ".farm-work.csv",".livestock-work.csv",".enclosure-stocks.csv",".food-work.csv",".food-stocks.csv",".food-withdrawals.csv",".portable-food-deliveries.csv",".animal-tracking.csv",
+                ".farm-work.csv",".livestock-work.csv",".enclosure-stocks.csv",".food-work.csv",".food-stocks.csv",".food-withdrawals.csv",".portable-food-deliveries.csv",".animal-tracking.csv",".cooperative-hunting.csv",
                 ".technology-tool-work.csv",".buildings.csv",".building-samples.csv",".building-counts.csv",
                 ".pixels.csv",".disease.csv",".disease-rolls.csv",".pollution.csv",".services.csv",".food-council.csv",".polity-membership.csv",
                 ".animal-harvests.csv",".materials.csv",".material-work.csv",

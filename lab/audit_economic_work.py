@@ -257,7 +257,7 @@ def audit(root, through):
             material_market.segment(folder, prefix, start, end)
         if implements:
             old_crafted, old_repairs = implements.crafted, implements.repairs
-            implements.segment(folder, prefix, start, end, equipment)
+            implements.segment(folder, prefix, start, end, equipment, info.get("cooperative_hunting_version")=="1")
             crafts = implements.crafted-old_crafted
             repairs = implements.repairs-old_repairs
             activity["material-work/tool-craft"] += crafts

@@ -63,7 +63,7 @@ class MaterialTools:
             self.repairs += 1
             self.restored += new-old
 
-    def segment(self, folder, prefix, start, end, equipment=False):
+    def segment(self, folder, prefix, start, end, equipment=False, hunting=False):
         def garments():
             previous = 0
             for row in rows(folder / f"{prefix}.clothing-work.csv",
@@ -74,7 +74,9 @@ class MaterialTools:
                 previous = record[0]
                 yield record[0], 1, record[1:]
 
-        sources = (((r[0], 0, r) for r in tool_receipts(folder, prefix, self.version)), garments(),
+        from audit_cooperative_hunting import tool_rows
+        sources = (((r[0], -1, r) for r in tool_rows(folder,prefix)) if hunting else iter(()),
+                   ((r[0], 0, r) for r in tool_receipts(folder, prefix, self.version)), garments(),
                    ((r[0], 2, r) for r in equipment_receipts(folder, prefix, equipment)) if equipment else iter(()),
                    ((uint(r["tick"], "tick", U64), 3, r)
                     for r in rows(folder / f"{prefix}.material-tool-stocks.csv", self.fields)))
@@ -89,7 +91,11 @@ class MaterialTools:
             for _, kind, record in group:
                 if kind < 3 and tick <= start:
                     raise ValueError("Implement work at segment origin")
-                if kind == 0:
+                if kind == -1:
+                    # Actual paired harvest occurs before later material
+                    # assembly. Preparation and use are distinct receipts.
+                    self.apply(record)
+                elif kind == 0:
                     self.apply(record)
                     if record[3] == "use":
                         used.add((record[1], record[2], record[6]))

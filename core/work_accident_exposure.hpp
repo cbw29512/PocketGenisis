@@ -45,15 +45,18 @@ inline bool available() noexcept {
 #endif
 }
 // Preflight allocation before any resource debit.
-inline bool prepare() noexcept {
-    if(!available())return false;
+inline bool prepare(unsigned count=1) noexcept {
+    if(!count||!available())return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     auto& work=active->work;
-    if(work.size()==work.capacity()){
+    if(count>descendant_capacity-work.size())return false;
+    if(work.size()+count>work.capacity()){
         try{work.reserve(std::min<std::size_t>(descendant_capacity,
-                       std::max<std::size_t>(8,work.capacity()*2)));}
+                       std::max<std::size_t>(work.size()+count,std::max<std::size_t>(8,work.capacity()*2))));}
         catch(...){active->fault=true;return false;}
     }
+#else
+    if(count!=1)return false;
 #endif
     return true;
 }
