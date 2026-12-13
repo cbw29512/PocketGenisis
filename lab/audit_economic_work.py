@@ -201,6 +201,8 @@ def audit(root, through):
     if demand not in (None,"1") or (demand and handoff_version!="2"):
         raise ValueError("Unsupported material demand policy")
     locations = MaterialLocations(handoff_version, demand=="1") if handoff_version else None
+    baskets=info.get("carrying_version")=="1"
+    basket_total=0
     material_previous = dict.fromkeys(MATERIAL_FIELDS, 0)
     manure_paid = info.get("manure_paid_work_version")
     if (manure_paid not in (None, "1", "2", "3") or
@@ -266,7 +268,7 @@ def audit(root, through):
         if enclosures:
             enclosures.segment(folder, prefix, start, end)
         if locations:
-            locations.segment(folder, prefix, start, end, equipment)
+            locations.segment(folder, prefix, start, end, equipment, baskets)
         if tools:
             tools.segment(folder, prefix, start, end)
         if food_sites:
@@ -391,16 +393,19 @@ def audit(root, through):
             old_consumed = cordage_previous.get("consumed_total", 0)
             old = cordage_previous["produced_total"]
             cordage_previous = cordage_boundary(folder, prefix, start, end, cordage_previous, clothing, multiple,
-                                                 location_slots, equipment)
+                                                 location_slots, equipment, baskets)
             n = cordage_previous["produced_total"]-old
             activity["material-work/cordage"] += n
             role_counts["10"] += n
             if clothing:
                 equipment_total = material_previous.get("equipment_made", 0)
-                if cordage_previous["consumed_total"] != material_previous["garments_made"] + equipment_total:
+                from audit_carrying import assemblies
+                new_baskets=sum(1 for _ in assemblies(folder,prefix)) if baskets else 0
+                basket_total+=new_baskets
+                if cordage_previous["consumed_total"] != material_previous["garments_made"] + equipment_total+basket_total:
                     raise ValueError("Assembly input inventories disagree")
                 manufactured = equipment_total-old_equipment
-                made = cordage_previous["consumed_total"]-old_consumed-manufactured
+                made = cordage_previous["consumed_total"]-old_consumed-manufactured-new_baskets
                 if made < 0 or manufactured < 0:
                     raise ValueError("Assembly output regressed")
                 activity["material-work/clothing"] += made

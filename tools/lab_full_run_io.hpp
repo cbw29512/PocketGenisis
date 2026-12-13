@@ -257,6 +257,7 @@ inline std::string run_meta(std::uint64_t seed,std::uint64_t accepted,std::uint6
        <<"portable_food_delivery_version="<<food_work::portable_delivery_version<<"\n"
        <<"animal_tracking_version="<<food_work::animal_tracking_version<<"\n"
        <<"cooperative_hunting_version="<<cooperative_hunting::version<<"\n"
+       <<"carrying_version="<<carrying::version<<"\n"
        <<"migration_routes_version="<<migration_routes::version<<"\n"
        <<"seasonal_observation_version="<<seasonal_observation::version<<"\n"
        <<"food_store_count="<<construction::store_count<<"\n"
@@ -331,6 +332,8 @@ inline void verify_run_meta(const fs::path& path,std::uint64_t seed,std::uint64_
         throw std::runtime_error("cooking effect policy mismatch");
     if(field(m,"unified_preservation_version")!=storage::batches::unified_preservation_version)
         throw std::runtime_error("food preservation policy mismatch");
+    if(field(m,"carrying_version")!=carrying::version)
+        throw std::runtime_error("carrying policy mismatch");
     if(field(m,"migration_routes_version")!=migration_routes::version)
         throw std::runtime_error("migration routes policy mismatch");
     if(field(m,"seasonal_observation_version")!=seasonal_observation::version)

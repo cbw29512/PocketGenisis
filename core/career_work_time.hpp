@@ -7,9 +7,9 @@ namespace genesis::career::work_time {
 // Paid action ticks are not FTE years, XP or permanent employment.
 inline constexpr unsigned first_role=4,last_role=8;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr unsigned version=20;
+inline constexpr unsigned version=21;
 // Append stable teacher ID without shifting existing paid counters. ID 12 is not yet an active role.
-inline constexpr std::array<unsigned,19> roles{{4,5,6,7,8,9,10,2,3,1,11,13,14,15,16,17,18,19,20}};
+inline constexpr std::array<unsigned,20> roles{{4,5,6,7,8,9,10,2,3,1,11,13,14,15,16,17,18,19,20,21}};
 #else
 inline constexpr unsigned version=1;
 inline constexpr std::array<unsigned,5> roles{{4,5,6,7,8}};

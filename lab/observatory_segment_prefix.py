@@ -43,6 +43,8 @@ PROFILE_REQUIRED = {
     "cooperative-hunting": "cooperative_hunting_version",
     "seasonal-observations": "seasonal_observation_version",
     "migration-routes": "migration_routes_version",
+    "carrying-work": "carrying_version",
+    "carrying-stocks": "carrying_version",
     "prospecting": "prospecting_evidence_version",
     "prospecting-state": "prospecting_evidence_version",
     "disease": "disease_episode_version",

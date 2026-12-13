@@ -93,7 +93,7 @@ class MaterialLocations:
             raise ValueError("Local material shortage does not reconcile to actual stock")
         self.change(tile, int(kind==0), int(kind==1))
 
-    def segment(self, folder, prefix, start, end, equipment=False):
+    def segment(self, folder, prefix, start, end, equipment=False, baskets=False):
         def events(name, order):
             fields=("tick", "tile")
             if self.demand and order in (0,2):fields+=("demand_required","demand_supplied")
@@ -103,7 +103,9 @@ class MaterialLocations:
                        uint(row["demand_supplied"],"supplied",4096)) if self.demand and order in (0,2) else tile
                 yield uint(row["tick"], "work tick"), order, value
 
-        sources = (events("material-work", 0), events("clothing-work", 1),
+        from audit_carrying import assemblies
+        sources = (((r[0], -1, r) for r in assemblies(folder,prefix)) if baskets else iter(()),
+                   events("material-work", 0), events("clothing-work", 1),
                    events("cordage-work", 2),
                    ((r[0], 3, r) for r in handoffs(folder, prefix, self.version)),
                    ((r[0], 4, r) for r in equipment_receipts(folder, prefix, equipment)) if equipment else iter(()),
@@ -118,7 +120,12 @@ class MaterialLocations:
             for _, kind, value in group:
                 if kind < 5 and tick <= start:
                     raise ValueError("Material work outside segment")
-                if kind == 0:
+                if kind == -1:
+                    _,tile,binding,_=value
+                    if self.stock.get(tile,(0,0))[1]!=binding:
+                        raise ValueError("Basket binding source does not reconcile")
+                    self.change(tile,0,-1)
+                elif kind == 0:
                     if self.demand:self.production(value[0],0,value[1],value[2])
                     else:self.change(value, 1, 0)
                 elif kind == 1:

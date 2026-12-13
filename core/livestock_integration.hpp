@@ -61,6 +61,7 @@
 #include "cooperative_hunting.hpp"
 #include "seasonal_observation.hpp"
 #include "migration_routes.hpp"
+#include "carrying_runtime.hpp"
 #endif
 
 namespace genesis::livestock {
@@ -326,12 +327,14 @@ struct Work : multi_field::Work {
             const bool observation_ready=observation.pressure!=0;
             const auto route=migration_routes::offer(w,research,sites,reserve,wild,c,sanctuary,route_fish);
             const bool route_ready=route.recipient!=0;
+            const auto cargo=carrying::offer(w,research,sites,reserve,wild,c,sanctuary);
+            const bool cargo_ready=cargo.kind!=carrying::Kind::none;
             // Preserve the existing single-opportunity fallback order.
             // Competing real local offers share the career dice owner.
-            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)+unsigned(soil_ready)+unsigned(teaching_ready)+unsigned(water_ready)+unsigned(waste_ready)+unsigned(forage_ready)+unsigned(track_ready)+unsigned(hunting_ready)+unsigned(observation_ready)+unsigned(route_ready)>1){
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)+unsigned(soil_ready)+unsigned(teaching_ready)+unsigned(water_ready)+unsigned(waste_ready)+unsigned(forage_ready)+unsigned(track_ready)+unsigned(hunting_ready)+unsigned(observation_ready)+unsigned(route_ready)+unsigned(cargo_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
-                const std::array<career::LocalWorkOffer,18> offers{{
+                const std::array<career::LocalWorkOffer,19> offers{{
                     {farm_pressure,50,factor,farm_ready},
                     {store_pressure,50,store_ready?seasonal_observation::planning_factor(w,research,sites.sites[construction::store_slot(store)],storage::local_state(reserve,store),c,factor):factor,store_ready},
                     {herd_pressure,50,factor,herd_ready},
@@ -349,7 +352,8 @@ struct Work : multi_field::Work {
                     {track.pressure,50,factor,track_ready},
                     {hunting.pressure,50,technology_effects::local_work_factor(factor,hunting.level),hunting_ready},
                     {observation.pressure,50,personality_policy::factor(personality_policy::Intent::research,c.personality),observation_ready},
-                    {route.pressure,50,technology_effects::local_work_factor(factor,route.level),route_ready}}};
+                    {route.pressure,50,technology_effects::local_work_factor(factor,route.level),route_ready},
+                    {cargo.pressure,50,technology_effects::local_work_factor(factor,cargo.level),cargo_ready}}};
                 const auto chosen_role=career::choose_local_work(offers,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
@@ -368,6 +372,7 @@ struct Work : multi_field::Work {
                 if(chosen_role==13)return forager::work(w,research,sites,reserve,wild,c,sanctuary);
                 if(chosen_role==14)return animal_tracking::work(w,research,sites,reserve,wild,c,sanctuary);
                 if(chosen_role==15)return hunting_workers.add(c.id);
+                if(chosen_role==18)return carrying::work(w,research,sites,reserve,wild,c,sanctuary);
                 if(chosen_role==17)return migration_routes::work(w,research,sites,reserve,wild,c,sanctuary,route_fish);
                 if(chosen_role==16){seasonal_workers[observation.store]=c.id;return true;}
             }
@@ -377,6 +382,7 @@ struct Work : multi_field::Work {
             if(forage_ready)return forager::work(w,research,sites,reserve,wild,c,sanctuary);
             if(track_ready)return animal_tracking::work(w,research,sites,reserve,wild,c,sanctuary);
             if(hunting_ready)return hunting_workers.add(c.id);
+            if(cargo_ready)return carrying::work(w,research,sites,reserve,wild,c,sanctuary);
             if(route_ready)return migration_routes::work(w,research,sites,reserve,wild,c,sanctuary,route_fish);
             if(observation_ready){seasonal_workers[observation.store]=c.id;return true;}
         }

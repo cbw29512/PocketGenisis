@@ -500,6 +500,24 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "carrying",
+      "name": "Carrying baskets and slings",
+      "catalog_id": "carrying",
+      "requires": [
+        "cordage"
+      ],
+      "activation": "Qualified Carrier makes a durable local basket from finite binding and timber then physically moves two portions to a nearby underserved recipient",
+      "metric": "Actual conserved deliveries use real basket wear and existing portable custody, +1% relative paid work weighting per retained level",
+      "counterweight": "Separate paid assembly, real binding and timber debit, empty return labor, finite basket wear and shared research counterweight",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

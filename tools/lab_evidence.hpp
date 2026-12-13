@@ -21,6 +21,9 @@
 #include "lab_career_position_evidence.hpp"
 #include "lab_livestock_work_evidence.hpp"
 #include "lab_food_work_evidence.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "lab_carrying_evidence.hpp"
+#endif
 #endif
 #ifdef PG_LAB_FARM_WORK_EVIDENCE
 #include "lab_farm_work_evidence.hpp"
@@ -127,6 +130,9 @@ class Evidence {
     CareerPositionEvidence career_positions_;
     LivestockWorkEvidence livestock_work_;
     FoodWorkEvidence food_work_;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    CarryingEvidence carrying_;
+#endif
 #endif
     identity::Registry local_names_;
     identity::Registry& names_;
@@ -301,6 +307,9 @@ public:
         building_evidence_(prefix,s),
 #ifdef PG_LAB_CAREER_EVIDENCE
         career_positions_(prefix),livestock_work_(prefix),food_work_(prefix),
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        carrying_(prefix,s.wild.raw_hides.baskets),
+#endif
 #endif
         local_names_(s.world.seed),
         names_(lifetime_names?*lifetime_names:local_names_),lifetime_completed_(lifetime_completed),
@@ -653,6 +662,9 @@ public:
         building_evidence_.step(sim);
 #ifdef PG_LAB_CAREER_EVIDENCE
         career_positions_.drain();livestock_work_.drain();food_work_.drain();
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        carrying_.drain(s.wild.raw_hides.baskets,w.tick);
+#endif
 #endif
     }
     void snapshot(const integrated::State& s){
@@ -669,6 +681,9 @@ public:
         building_evidence_.snapshot(s);
 #ifdef PG_LAB_CAREER_EVIDENCE
         career_positions_.flush();livestock_work_.flush();food_work_.flush();
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        carrying_.snapshot(s.wild.raw_hides.baskets,s.world.tick);
+#endif
 #endif
         regional_.sample(s);
         ecology_.sample(s);

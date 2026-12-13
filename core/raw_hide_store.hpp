@@ -2,6 +2,7 @@
 #include "wildlife_breeding.hpp"
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "cordage_store.hpp"
+#include "carrying_assets.hpp"
 #include "material_tools.hpp"
 #endif
 #include <array>
@@ -38,6 +39,7 @@ struct Store {
     std::uint64_t converted{},water_used{},stone_used{},work_used{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     cordage::Store bindings{};
+    carrying::Assets baskets{};
     std::uint64_t garments_made{},equipment_made{};
     // Separate use attribution for physical shared tools. Military training
     // is not a garment and cannot silently debit the clothing work ledger.
@@ -48,7 +50,7 @@ struct Store {
 inline constexpr std::size_t wire_size=slots*(8+2+2)+2+3*8+1+
     prepared_slots*(2+2)+2+4*8
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +cordage::wire_size+32+material_tools::wire_size
+    +cordage::wire_size+carrying::wire_size+32+material_tools::wire_size
 #endif
     ;
 inline std::uint64_t balance(const Store& s) noexcept {
@@ -67,7 +69,8 @@ inline bool valid(const Store& s,std::uint64_t tick) noexcept {
        s.military_practice_uses>UINT64_MAX-assembled||
        s.cooperative_hunt_uses>UINT64_MAX-assembled-s.military_practice_uses||
        s.tools.used!=assembled+s.military_practice_uses+s.cooperative_hunt_uses||
-       !cordage::valid(s.bindings)||s.bindings.consumed!=assembled)return false;
+       !cordage::valid(s.bindings)||!carrying::valid(s.baskets)||
+       s.baskets.made>UINT64_MAX-assembled||s.bindings.consumed!=assembled+s.baskets.made)return false;
 #endif
     if(s.fault||s.count>slots||s.spoiled>s.produced||
        s.discarded>s.produced-s.spoiled)return false;

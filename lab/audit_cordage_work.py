@@ -21,7 +21,7 @@ def receipts(folder, prefix, multiple=False):
 
 
 def boundary(folder, prefix, start, end, previous, clothing_version=None, multiple=False,
-             location_slots=64, equipment=False):
+             location_slots=64, equipment=False, baskets=False):
     source = iter(receipts(folder, prefix, multiple))
     work = next(source, None)
     produced = previous["produced_total"]
@@ -34,6 +34,9 @@ def boundary(folder, prefix, start, end, previous, clothing_version=None, multip
     output = iter(equipment_receipts(folder, prefix, equipment)) if equipment else iter(())
     # Both outputs share conserved input stock, but not output IDs.
     gear = next(output, None)
+    from audit_carrying import assemblies
+    assembly=iter(assemblies(folder,prefix)) if baskets else iter(())
+    basket=next(assembly,None)
     consumed = previous.get("consumed_total", 0)
     last = None
     final = previous
@@ -60,11 +63,15 @@ def boundary(folder, prefix, start, end, previous, clothing_version=None, multip
                 raise ValueError("Equipment work outside committed segment")
             consumed += 1
             gear = next(output, None)
+        while basket is not None and basket[0]<=tick:
+            if basket[0]<=start:
+                raise ValueError("Basket assembly outside segment")
+            consumed+=1;basket=next(assembly,None)
         if consumed != observed.get("consumed_total", 0):
             raise ValueError("Cordage consumption mismatch")
         if produced != observed["produced_total"]:
             raise ValueError("Cordage receipt count mismatch")
         last, final = tick, observed
-    if last != end or work is not None or garment_work is not None or gear is not None:
+    if last != end or work is not None or garment_work is not None or gear is not None or basket is not None:
         raise ValueError("Incomplete cordage segment")
     return final

@@ -83,14 +83,18 @@ inline void expire(World& w,Citizen& c) noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 // Authoritative one-portion debit, shared by ordinary gathering and paid
 // delivery. Never refresh an old batch or overfill a recipient.
-inline bool collect_food_portion(World& w,Citizen& recipient,unsigned source) noexcept {
-    if(source>=w.tiles.size()||!valid(recipient)||!recipient.health||
+inline bool collect_food_portions(World& w,Citizen& recipient,unsigned source,unsigned portions) noexcept {
+    if(source>=w.tiles.size()||!valid(recipient)||!recipient.health||!portions||
        recipient.carried.food>=food_capacity(recipient,w.tick)||
-       w.tiles[source].food<=local_surplus||
-       w.tick>UINT64_MAX-perish_ticks||w.supplies.gathered_food==UINT64_MAX)return false;
-    --w.tiles[source].food;++recipient.carried.food;++w.supplies.gathered_food;
+       portions>food_capacity(recipient,w.tick)-recipient.carried.food||
+       w.tiles[source].food<=local_surplus||portions>w.tiles[source].food-local_surplus||
+       w.tick>UINT64_MAX-perish_ticks||w.supplies.gathered_food>UINT64_MAX-portions)return false;
+    w.tiles[source].food-=portions;recipient.carried.food+=portions;w.supplies.gathered_food+=portions;
     if(!recipient.carried.food_until)recipient.carried.food_until=w.tick+perish_ticks;
     return true;
+}
+inline bool collect_food_portion(World& w,Citizen& recipient,unsigned source) noexcept {
+    return collect_food_portions(w,recipient,source,1);
 }
 #endif
 inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
