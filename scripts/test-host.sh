@@ -17,7 +17,7 @@ for source in tests/*_test.cpp; do
         extra=(-fwrapv -ffp-contract=off)
     fi
     # The teaching writer uses the same terrain initialization as other lab fixtures.
-    if [[ "$name" == lab_teaching_writer_test || "$name" == lab_full_fat_runtime_journal_test || "$name" == lab_disease_history_writer_test || "$name" == lab_planet_endowment_test || "$name" == lab_prospecting_runtime_test || "$name" == lab_material_demand_test || "$name" == lab_service_demand_test || "$name" == lab_oral_teaching_test || "$name" == lab_cooking_levels_test || "$name" == lab_wound_levels_test || "$name" == lab_field_logistics_test || "$name" == lab_drying_demand_test || "$name" == lab_soil_demand_test || "$name" == lab_research_demand_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
+    if [[ "$name" == lab_teaching_writer_test || "$name" == lab_full_fat_runtime_journal_test || "$name" == lab_disease_history_writer_test || "$name" == lab_planet_endowment_test || "$name" == lab_prospecting_runtime_test || "$name" == lab_material_demand_test || "$name" == lab_service_demand_test || "$name" == lab_water_finder_test || "$name" == lab_oral_teaching_test || "$name" == lab_cooking_levels_test || "$name" == lab_wound_levels_test || "$name" == lab_field_logistics_test || "$name" == lab_drying_demand_test || "$name" == lab_soil_demand_test || "$name" == lab_research_demand_test ]]; then extra=(-fwrapv -ffp-contract=off); fi
     if [[ "$name" == terrain_surface_test || "$name" == land_movement_test ]]; then extra+=(-DPG_PHYSICAL_SURFACE_PROBE); fi
     if [[ "$name" == local_conflict_runtime_test ]]; then
         extra=(-O2 -fwrapv -ffp-contract=off
@@ -50,6 +50,10 @@ for source in tests/*_test.cpp; do
             -DPG_CONFLICT_ESCALATION_FACES=500 -DPG_CONFLICT_MAX_DAMAGE=100 \
             -Icore tools/lab_full_fat_engine.cpp -o "$build_dir/lab-full-fat-engine"
         python3 lab/check_full_fat_engine_cli.py "$build_dir/lab-full-fat-engine" "$build_dir/observer-full-fat-history"
+    elif [[ "$name" == lab_water_finder_test ]]; then
+        mkdir "$build_dir/water-finder-evidence"
+        "$build_dir/$name" "$build_dir/water-finder-evidence"
+        python3 lab/check_water_finder.py "$build_dir/water-finder-evidence"
     elif [[ "$name" == lab_oral_teaching_test ]]; then
         mkdir "$build_dir/oral-teaching-evidence"
         "$build_dir/$name" "$build_dir/oral-teaching-evidence"

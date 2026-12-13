@@ -75,14 +75,15 @@ inline bool late_collection(const World& w) noexcept {
     return active&&active->world==&w&&active->tick==w.tick&&w.tick&&w.tick%interval==0;
 }
 inline bool gather_water(const World& w,Citizen& c,unsigned tile,unsigned stock,
-                         bool late=false) noexcept {
+                         bool late=false, std::uint64_t collector=0,unsigned level=0) noexcept {
     if(!(late?late_collection(w):collecting(w))||!stock||tile>=w.tiles.size()||c.carried.water||
-       c.carried.water_source_plus_one||c.carried.water_source_burden)return false;
+       c.carried.water_source_plus_one||c.carried.water_source_burden||
+       (collector?(collector<3||collector==c.id||c.id<3||late||level<1||level>5):level!=0))return false;
     const auto& waste=*active->waste;
     const auto burden=waste.burden[tile];
     c.carried.water_source_plus_one=static_cast<std::uint16_t>(tile+1);
     c.carried.water_source_burden=burden;
-    pollution::observe(waste,{pollution::Event::gather,tile,burden,burden,c.id,stock,stock-1,c.id});
+    pollution::observe(waste,{pollution::Event::gather,tile,burden,burden,c.id,stock,stock-1,collector?collector:c.id,false,level});
     return true;
 }
 inline bool consume_carried(World& w,const Citizen& recipient,Citizen& provider) noexcept {

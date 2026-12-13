@@ -14,7 +14,11 @@ struct Ledger {
 };
 // Optional host evidence hook. One sequence follows the actual owner,
 // including draws before late recovery or new organic deposits.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned evidence_version=4;
+#else
 inline constexpr unsigned evidence_version=3;
+#endif
 enum class Event : unsigned { deposit=1,recovery=2,drink=3,gather=4,carried_drink=5 };
 struct Receipt {
     Event event{};
@@ -23,6 +27,9 @@ struct Receipt {
     unsigned water_before{},water_after{};
     std::uint64_t provider{};
     bool selected{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    unsigned water_finder_level{};
+#endif
 };
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink evidence_sink=nullptr;

@@ -55,12 +55,13 @@ class PollutionReplay:
                 yield tick, order, row
 
         boundary = []
-        provenance = self.version in ("2", "3")
-        continuous = self.version == "3"
+        provenance = self.version in ("2", "3", "4")
+        continuous = self.version in ("3", "4")
         totals = TOTALS + (("portable_gathered_water", "portable_consumed_water",
                            "portable_water") if provenance else ())
         sources = [stream("pollution", FIELDS + (("provider_id",) if provenance else ()) +
-                          (("exposure_selected",) if continuous else ()), 0),
+                          (("exposure_selected",) if continuous else ()) +
+                          (("water_finder_level",) if self.version == "4" else ()), 0),
                    stream("disease-rolls", DRAW_FIELDS +
                           (("water_source_tick", "prevention_faces") if continuous else ()), 1),
                    stream("services", totals, 2)]
@@ -110,8 +111,11 @@ class PollutionReplay:
                     selected = uint(row["exposure_selected"], "selected", 1) if continuous else 0
                     if continuous and selected and event not in (3, 5):
                         raise ValueError("Non-drink selected for exposure")
+                    level = uint(row["water_finder_level"], "water finder level", 5) if self.version == "4" else 0
+                    if level and (event != 4 or min(actor, provider) < 3 or actor == provider or water_after < 12):
+                        raise ValueError("Invalid paid source collection")
                     if provenance and event == 4:
-                        if (actor < 1 or provider != actor or actor in self.carried or
+                        if (actor < 1 or (provider != actor and not level) or actor in self.carried or
                                 before != after or not 1 <= water_before <= 65535 or water_after != water_before-1):
                             raise ValueError("Invalid carried water collection")
                         self.carried[actor] = (tile, before)

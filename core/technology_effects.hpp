@@ -24,6 +24,14 @@ inline Retained retained(const discovery::State& state,const Citizen& actor,
     return {community.id,level};
 }
 #endif
+// Shared relative D100 labor weight: scale the existing personality
+// factor, never create eligibility or remove other positive candidates.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned local_work_factor(unsigned base,unsigned level) noexcept {
+    return std::min<unsigned>(decision_probability::maximum_factor,
+        base*(probability::full+probability::operating_level(level).benefit)/probability::full);
+}
+#endif
 enum class Die : unsigned { d100=100,d1000=1000 };
 // Pure calculation for a future, already-eligible success check. It never
 // selects a mechanic, draws RNG or assumes that a deterministic action rolls.

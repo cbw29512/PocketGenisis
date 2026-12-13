@@ -58,7 +58,8 @@ int main(int argc,char** argv){
             for(;;++stream){Rng r{stream};r.bounded(1000,die);if(die==0)break;}
             w.streams[research].state=stream;
             const auto options=d::research_options(w,k,actor,w.tick+1);
-            check(options.count==1&&options.topics[d::oral_teaching].available,"actual new technology research offer");
+            check(options.count>=1&&options.topics[d::oral_teaching].available,"actual new technology research offer");
+            for(w.seed=1;d::select_topic(options,w,actor,w.tick+1)!=d::oral_teaching;++w.seed){}
             ++w.tick;
             {project_labor::Scope projects;
             check(d::advance(w,k).kind==d::EventKind::started&&stock.food==0&&k.experiment_count==1,
@@ -181,7 +182,7 @@ int main(int argc,char** argv){
             // Controlled death-record codec fixture from the actual paid teacher.
             // This proves durable role identity, not a new mortality event.
             namespace history=storage::lab_full_history;
-            static_assert(history::record_bytes==526&&history::version==6);
+            static_assert(history::record_bytes==534&&history::version==7);
             auto citizen=w.descendants[0];citizen.parent1=1;citizen.parent2=2;
             citizen.health=0;citizen.thirst=100;
             const history::Segment segment{123,w.seed,0,{{citizen,w.tick+1,DeathCause::dehydration}}};

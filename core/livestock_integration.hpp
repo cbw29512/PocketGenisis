@@ -54,6 +54,7 @@
 
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "prospecting_runtime.hpp"
+#include "water_finder.hpp"
 #endif
 
 namespace genesis::livestock {
@@ -298,12 +299,14 @@ struct Work : multi_field::Work {
             const bool research_ready=research_pressure!=0;
             const auto teaching_pressure=discovery::new_teaching_pressure(w,research,c,sanctuary);
             const bool teaching_ready=teaching_pressure!=0;
+            const auto water=water_finder::offer(w,research,c,sanctuary);
+            const bool water_ready=water.recipient!=0;
             // Preserve the existing single-opportunity fallback order.
             // Competing real local offers share the career dice owner.
-            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)+unsigned(soil_ready)+unsigned(teaching_ready)>1){
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)+unsigned(soil_ready)+unsigned(teaching_ready)+unsigned(water_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
-                const std::array<career::LocalWorkOffer,11> offers{{
+                const std::array<career::LocalWorkOffer,12> offers{{
                     {farm_pressure,50,factor,farm_ready},
                     {store_pressure,50,factor,store_ready},
                     {herd_pressure,50,factor,herd_ready},
@@ -314,7 +317,8 @@ struct Work : multi_field::Work {
                     {repair.pressure,50,personality_policy::factor(personality_policy::Intent::maintain,c.personality),repair_ready},
                     {research_pressure,50,personality_policy::factor(personality_policy::Intent::research,c.personality),research_ready},
                     {soil.pressure,50,factor,soil_ready},
-                    {teaching_pressure,50,personality_policy::factor(personality_policy::Intent::research,c.personality),teaching_ready}}};
+                    {teaching_pressure,50,personality_policy::factor(personality_policy::Intent::research,c.personality),teaching_ready},
+                    {water.pressure,50,technology_effects::local_work_factor(factor,water.level),water_ready}}};
                 const auto chosen_role=career::choose_local_work(offers,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
@@ -328,8 +332,10 @@ struct Work : multi_field::Work {
                 if(chosen_role==8)return claim_knowledge(c,false);
                 if(chosen_role==9)return claim_soil(w,c,soil);
                 if(chosen_role==10)return claim_knowledge(c,true);
+                if(chosen_role==11)return water_finder::work(w,research,c,sanctuary);
             }
             if(research_ready||teaching_ready)return claim_knowledge(c,teaching_ready);
+            if(water_ready)return water_finder::work(w,research,c,sanctuary);
         }
         if(housing_offer)return construction::claim_project(sites,c,project);
         if(store<construction::store_count)return claim_store(c,store);

@@ -56,7 +56,7 @@ enum Tech : TechId { fire,stone_tools,shelter,cooking,food_storage,
     water_boiling,
 #endif
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    hide_processing,cordage,sewing,clothing,protective_armor,hafting,military_equipment,ore_recognition,oral_teaching,
+    hide_processing,cordage,sewing,clothing,protective_armor,hafting,military_equipment,ore_recognition,oral_teaching,water_sources,
 #endif
     tech_count };
 #ifdef PG_LAB_WORD_KNOWLEDGE_EXPERIMENT
@@ -124,6 +124,7 @@ inline constexpr std::array<Rule,tech_count> rules{{
     ,{"Military equipment production",tech_bit(hafting),1,0,1,35}
     ,{"Ore recognition",tech_bit(stone_tools),1,0,1,35}
     ,{"Oral instruction",0,0,0,1,35}
+    ,{"Water source recognition",0,0,0,1,35}
 #endif
 }};
 inline constexpr unsigned work_required=30;

@@ -380,6 +380,22 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "water_sources",
+      "name": "Water source recognition",
+      "catalog_id": "water_sources",
+      "requires": [],
+      "activation": "Actual retained personal knowledge and a thirsty adjacent recipient with no accessible water; paid collection into existing vessel from a finite surplus source",
+      "metric": "Collected water custody and paid water finder actions; +1% relative work-choice weight per retained level",
+      "counterweight": "Real source depletion and paid action; shared ordinary research level counterweight; no new water",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }
