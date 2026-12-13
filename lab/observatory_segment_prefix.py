@@ -41,6 +41,7 @@ PROFILE_REQUIRED = {
     "portable-food-deliveries": "portable_food_delivery_version",
     "animal-tracking": "animal_tracking_version",
     "cooperative-hunting": "cooperative_hunting_version",
+    "seasonal-observations": "seasonal_observation_version",
     "prospecting": "prospecting_evidence_version",
     "prospecting-state": "prospecting_evidence_version",
     "disease": "disease_episode_version",

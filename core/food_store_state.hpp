@@ -3,6 +3,7 @@
 #include <type_traits>
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 #include "farm_distribution.hpp"
+#include "season_calendar.hpp"
 #endif
 #ifdef PG_FOOD_BATCH_PROBE
 #include "food_batch_ledger.hpp"
@@ -16,6 +17,12 @@
 
 namespace genesis::storage {
 inline constexpr unsigned capacity=rules::capacity,local_surplus=rules::local_surplus;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+struct SeasonalBook {
+    std::array<std::uint64_t,4> observed{};
+    std::array<std::uint16_t,4> food{};
+};
+#endif
 struct LocalState {
     unsigned balance{};
 #ifdef PG_RESERVE_GOAL_PROBE
@@ -30,6 +37,7 @@ struct LocalState {
     std::uint64_t drying_ready{},dried{},drying_fuel{},drying_failed{};
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     std::uint64_t drying_expiry{}; // set once at paid admission, not completion
+    SeasonalBook seasonal{};
 #endif
 #endif
 };
@@ -68,6 +76,7 @@ inline bool valid_local(const LocalState& s) noexcept {
     if(s.dried>s.drying_fuel||s.drying_failed>s.drying_fuel-s.dried||
        s.drying_fuel-s.dried-s.drying_failed!=pending(s))return false;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    for(unsigned i=0;i<4;++i)if(!s.seasonal.observed[i]&&s.seasonal.food[i])return false;
     if(s.drying_ready){
         if(s.drying_expiry<=s.drying_ready||!batches::valid_dried_life(s.drying_expiry-s.drying_ready))return false;
     }else if(s.drying_expiry)return false;
@@ -104,6 +113,21 @@ inline bool valid_sites(const State& s,const construction::State& sites) noexcep
     }
     return true;
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline bool valid_seasonal(const World& w,const State& reserve,const construction::State& sites) noexcept {
+    for(unsigned i=0;i<construction::store_count;++i){
+        const auto& site=sites.sites[construction::store_slot(i)];
+        const auto& book=local_state(reserve,i).seasonal;
+        for(unsigned season=0;season<4;++season){
+            const auto tick=book.observed[season];
+            if(!tick){if(book.food[season])return false;continue;}
+            if(site.stage!=construction::Stage::complete||!site.finished||tick<site.finished||tick>w.tick||
+               site.tile>=w.tiles.size()||calendar::simulation_season(tick,site.tile/width,height)!=season)return false;
+        }
+    }
+    return true;
+}
+#endif
 inline unsigned total_pending(const State& s) noexcept {
     unsigned n=0;for(unsigned i=0;i<construction::store_count;++i)n+=pending(local_state(s,i));return n;
 }

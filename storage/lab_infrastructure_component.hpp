@@ -7,7 +7,7 @@
 namespace genesis::storage::lab_infrastructure {
 inline constexpr std::uint32_t magic=0x46494750; // PGIF
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr std::uint16_t version=7,rules=8;
+inline constexpr std::uint16_t version=8,rules=9;
 #else
 inline constexpr std::uint16_t version=1,rules=1;
 #endif
@@ -16,7 +16,7 @@ inline constexpr std::size_t size=30+4+
     construction::site_count*(54+60+8+40+24*housing::beds_per_hut)+
     2*17+10+construction::store_count*(9+32+4+8*batches::slots+32
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-    +8
+    +48
 #endif
     )+24+8+16+16
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
@@ -26,6 +26,9 @@ inline constexpr std::size_t size=30+4+
 template<class S> inline bool local_valid(const S& s,const World& w,
                                           const discovery::State& knowledge) noexcept {
     if(!storage::valid_sites(s.reserve,s.sites)||!cooking::valid(s.cooked)||!settlement::valid(s.home))return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!storage::valid_seasonal(w,s.reserve,s.sites))return false;
+#endif
     for(unsigned i=0;i<construction::store_count;++i){
     const auto& f=storage::local_state(s.reserve,i);
     if(f.withdrawn>f.deposited||f.spoiled>f.deposited-f.withdrawn||
