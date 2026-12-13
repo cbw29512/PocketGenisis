@@ -19,13 +19,14 @@ from audit_portable_delivery import audit as deliveries
 from audit_animal_tracking import audit as tracking
 from audit_cooperative_hunting import audit as hunting
 from audit_seasonal_observation import audit as seasonal
+from audit_migration_routes import audit as routes
 from observatory_live_checkpoint import committed_checkpoint
 
 LOG = logging.getLogger(__name__)
 # Independent readers already own these actual transactions. Never infer
 # a benefit from discovery or an aggregate population change alone.
 def require_profile(info, revision):
-    required = {"source_revision": revision, "prospecting_evidence_version": "1", "material_demand_version": "1", "service_demand_version": "1", "recovery_runtime_version": "4", "research_demand_version": "1", "teaching_work_version": "1", "career_work_time_version": "19", "seasonal_observation_version": "1", "cooperative_hunting_version": "1", "animal_tracking_version": "1", "portable_food_delivery_version": "1", "soil_demand_version": "1", "field_logistics_demand_version": "1", "manure_paid_work_version": "3", "planet_endowment_version": "1", "ordinary_technology_modifier_version": "2", "water_treatment_version": "2", "work_accident_version": "4", "predator_runtime_version": "2",
+    required = {"source_revision": revision, "prospecting_evidence_version": "1", "material_demand_version": "1", "service_demand_version": "1", "recovery_runtime_version": "4", "research_demand_version": "1", "teaching_work_version": "1", "career_work_time_version": "20", "migration_routes_version": "1", "seasonal_observation_version": "1", "cooperative_hunting_version": "1", "animal_tracking_version": "1", "portable_food_delivery_version": "1", "soil_demand_version": "1", "field_logistics_demand_version": "1", "manure_paid_work_version": "3", "planet_endowment_version": "1", "ordinary_technology_modifier_version": "2", "water_treatment_version": "2", "work_accident_version": "4", "predator_runtime_version": "2",
                 "conflict_runtime_version": "5", "conflict_observation_version": "2",
                 "construction_tool_audit_version": "1", "spectrum_impact_version": "8", "spectrum_rate_policy_version": "9",
                 "disaster_personality_version": "1", "unified_preservation_version": "3", "cooking_effect_version": "1",
@@ -74,7 +75,7 @@ def run(root, through, revision):
                "portable_deliveries": deliveries(segments, info),
                "animal_tracking": tracking(segments, info),
                "cooperative_hunting": hunting(segments, info),
-               "seasonal_observation": seasonal(segments, info)}
+               "seasonal_observation": seasonal(segments, info), "migration_routes": routes(segments, info)}
     for name in ("demographic", "positions", "career_time", "economy"):
         report = reports[name]
         if report.get("checkpoint_tick") != through or report.get("source_revision") != revision:
@@ -85,6 +86,8 @@ def run(root, through, revision):
         raise ValueError("Tracker work and actual observations disagree")
     if reports["career_time"]["paid_ticks"].get("18", 0) != reports["cooperative_hunting"]["paid_actions"]:
         raise ValueError("Hunter work and actual harvest actions disagree")
+    if reports["career_time"]["paid_ticks"].get("20", 0) != reports["migration_routes"]["paid_guidance"]:
+        raise ValueError("Route guidance paid work mismatch")
     if reports["career_time"]["paid_ticks"].get("19", 0) != reports["seasonal_observation"]["paid_observations"]:
         raise ValueError("Seasonal observer work differs from actual observations")
     people = reports["demographic"]
