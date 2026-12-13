@@ -364,6 +364,22 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "oral_teaching",
+      "name": "Oral instruction",
+      "catalog_id": "oral_teaching",
+      "requires": [],
+      "activation": "Actual local licensed teacher and available eligible learner transfer one retained lesson through the existing teaching owner",
+      "metric": "Completed paid teacher actions and deterministic fractional lesson interval reduction",
+      "counterweight": "Actual teacher and learner time; shared research costs and level counterweight; no automatic knowledge",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

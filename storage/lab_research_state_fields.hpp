@@ -163,6 +163,9 @@ template<class IO,class S> inline void fields(IO& io,S& s){
     io.field(s.abandoned_labor);io.field(s.attempts);io.field(s.successes);
     io.field(s.failures);io.field(s.abandoned);
     io.field(s.last_opportunity);io.field(s.last_teaching);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(s.teaching_credit);io.field(s.teaching_interval);
+#endif
     for(auto& mask:s.known)mask_fields(io,mask);
     for(auto& first:s.first){io.field(first.tick);io.field(first.founder);}
     count(io,s.community_count);count(io,s.holder_count);count(io,s.experiment_count);

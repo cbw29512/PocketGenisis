@@ -5,8 +5,12 @@
 namespace genesis::project_labor {
 // Late economic phase: ordinary mortality is complete, and late hazards
 // have not compacted the population. No persistent second labor owner.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned version=2;
+#else
 inline constexpr unsigned version=1;
-struct Claims {std::bitset<live_capacity> reserved,used;};
+#endif
+struct Claims {std::bitset<live_capacity> reserved,used,research_intent,teaching_intent;};
 inline Claims* active=nullptr;
 class Scope {
     Claims claims_{};
@@ -16,12 +20,21 @@ public:
     Scope(const Scope&)=delete;
     Scope& operator=(const Scope&)=delete;
     ~Scope(){active=prior_;}
+    void prefer(const World& w,std::uint64_t id,bool teaching) noexcept {
+        const auto slot=live_slot(w,id);
+        if(slot<live_capacity)(teaching?claims_.teaching_intent:claims_.research_intent).set(slot);
+    }
     void reserve(const World& w,std::uint64_t id) noexcept {
         if(!id)return;
         const auto slot=live_slot(w,id);
         if(slot<live_capacity)claims_.reserved.set(slot);
     }
 };
+inline bool prefers(const World& w,std::uint64_t id,bool teaching) noexcept {
+    const auto slot=live_slot(w,id);
+    return active&&slot<live_capacity&&
+        (teaching?active->teaching_intent:active->research_intent)[slot];
+}
 inline bool blocked(const World& w,std::uint64_t id) noexcept {
     const auto slot=live_slot(w,id);
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
