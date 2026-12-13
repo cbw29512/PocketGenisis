@@ -15,6 +15,11 @@ inline void observe(const World& w,Citizen& c) noexcept {
     };
     update(c.remembered.food,stock.food);
     update(c.remembered.water,stock.water);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(c.remembered.prey&&(c.remembered.prey==key||w.tick>=c.remembered.prey_until)){
+        c.remembered.prey=0;c.remembered.prey_until=0;
+    }
+#endif
 }
 inline ResourceTarget recall(const Citizen& c,bool water) noexcept {
     const auto key=water?c.remembered.water:c.remembered.food;

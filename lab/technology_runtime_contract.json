@@ -414,6 +414,38 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "food_identification",
+      "name": "Edible food identification",
+      "catalog_id": "food_identification",
+      "requires": [],
+      "activation": "Actual personally retained food identification and a nearby hungry resident lacking vegetation, meat or usable reserve; paid collection of one finite edible unit into bounded recipient custody",
+      "metric": "Conserved actual paid portable food transfers and expiry, +1% relative work-choice weight per level",
+      "counterweight": "Actual source depletion and work action; shared ordinary research counterweight; no automatic food or consumption",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "animal_tracking",
+      "name": "Animal tracking",
+      "catalog_id": "animal_tracking",
+      "requires": [],
+      "activation": "A qualified local tracker on actual prey-bearing wild land shares one observed location with an adjacent hungry adult who has no available local food or active track",
+      "metric": "Actual paid observations and a bounded remembered prey destination used by ordinary food-seeking only when local search fails; lifetime 100+1% per retained level",
+      "counterweight": "Paid work and real subsequent travel; observations can become stale and confer no prey or automatic hunt; shared research counterweight",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

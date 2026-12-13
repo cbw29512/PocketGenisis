@@ -10,7 +10,7 @@ FIELDS = ("tick", "pixel_id", "support_site", "retired_since", "role_id",
 
 
 class SupportEvidence:
-    def __init__(self, independent=False, sustained=False, withdrawals=False, windows=False, prospector=False, teacher=False, water_finder=False, waste_handler=False):
+    def __init__(self, independent=False, sustained=False, withdrawals=False, windows=False, prospector=False, teacher=False, water_finder=False, waste_handler=False, forager=False, animal_tracker=False):
         self.sites = FoodSites()
         self.independent = independent
         self.sustained = sustained
@@ -22,6 +22,8 @@ class SupportEvidence:
         self.teacher = teacher
         self.water_finder = water_finder
         self.waste_handler = waste_handler
+        self.forager = forager
+        self.animal_tracker = animal_tracker
         self.active_windows = {}
         self.positions = {}
 
@@ -70,7 +72,7 @@ class SupportEvidence:
                 if not building or building[0] != "Food store" or building[2] > since:
                     raise ValueError("Retirement support has no completed physical store")
                 if kind != "reentry":
-                    roles = (*range(1,12 if self.prospector else 11), *((13,) if self.teacher else ()), *((14,) if self.water_finder else ()), *((15,) if self.waste_handler else ())) if kind == "retired-independent" else (4, 6, 7)
+                    roles = (*range(1,12 if self.prospector else 11), *((13,) if self.teacher else ()), *((14,) if self.water_finder else ()), *((15,) if self.waste_handler else ()), *((16,) if self.forager else ()), *((17,) if self.animal_tracker else ())) if kind == "retired-independent" else (4, 6, 7)
                     if (since != tick or role not in roles or
                             not 0 < target <= balance <= 64 or not 0 < water <= 65535 or
                             not 0 < chance <= 10000):

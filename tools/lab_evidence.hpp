@@ -256,7 +256,7 @@ class Evidence {
         out<<','<<c.carried.water_source_plus_one<<','<<c.carried.water_source_burden
             <<','<<c.pending_water.tick<<','<<c.pending_water.burden
             <<','<<c.pending_water.tile_plus_one<<','<<c.pending_water.water_before
-            <<','<<unsigned(c.pending_water.prevention_faces);
+            <<','<<unsigned(c.pending_water.prevention_faces)<<','<<c.remembered.prey<<','<<c.remembered.prey_until;
 #endif
 #endif
         #ifdef PG_SKILLS_PROBE
@@ -425,7 +425,7 @@ public:
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         people_<<",carried_food,carried_water,carried_food_expiry";
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        people_<<",carried_water_source_plus_one,carried_water_source_burden,pending_water_tick,pending_water_burden,pending_water_tile_plus_one,pending_water_before,pending_water_prevention";
+        people_<<",carried_water_source_plus_one,carried_water_source_burden,pending_water_tick,pending_water_burden,pending_water_tile_plus_one,pending_water_before,pending_water_prevention,remembered_prey_tile_plus_one,remembered_prey_expiry";
 #endif
 #endif
 #ifdef PG_SKILLS_PROBE
@@ -453,7 +453,7 @@ public:
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         services_<<",portable_food,portable_water,portable_gathered_food,portable_gathered_water,portable_consumed_food,portable_consumed_water,portable_shared_food,portable_shared_water,portable_spoiled_food,portable_dead_food,portable_dead_water";
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        services_<<",portable_community_ration_food";
+        services_<<",portable_community_ration_food,portable_external_dead_food";
 #endif
 #endif
 #ifdef PG_RESERVE_GOAL_PROBE
@@ -698,7 +698,13 @@ public:
                  <<','<<p.consumed_food<<','<<p.consumed_water<<','<<p.shared_food<<','<<p.shared_water
                  <<','<<p.spoiled_food<<','<<h.dead_food<<','<<h.dead_water;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        services_<<','<<p.community_ration_food;
+        services_<<','<<p.community_ration_food
+#ifdef PG_LAB_EXTERNAL_SUPPLY_ACCOUNTING
+            <<','<<p.external_dead_food
+#else
+            <<",0"
+#endif
+            ;
 #endif
 #endif
 #ifdef PG_RESERVE_GOAL_PROBE

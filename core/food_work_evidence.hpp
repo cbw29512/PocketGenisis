@@ -30,6 +30,24 @@ inline void record(const Receipt& r) noexcept {if(sink)sink(context,r);}
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
 // One actual reserve meal, including dependent care. Its effective tick
 // is the next clock value because survival precedes advance_clock().
+inline constexpr unsigned portable_delivery_version=1;
+struct Delivery {
+    std::uint64_t tick{},actor{},recipient{},community{},expiry{},gathered_total{};
+    unsigned source_tile{},recipient_tile{},level{},food_before{},food_after{};
+};
+using DeliverySink=void(*)(void*,const Delivery&) noexcept;
+inline DeliverySink delivery_sink=nullptr;
+inline void* delivery_context=nullptr;
+inline void record(const Delivery& r) noexcept {if(delivery_sink)delivery_sink(delivery_context,r);}
+inline constexpr unsigned animal_tracking_version=1;
+struct Track {
+    std::uint64_t tick{},actor{},recipient{},community{},before_expiry{},expiry{};
+    unsigned source_tile{},recipient_tile{},level{},species{},count{},before_tile_plus_one{};
+};
+using TrackSink=void(*)(void*,const Track&) noexcept;
+inline TrackSink tracking_sink=nullptr;
+inline void* tracking_context=nullptr;
+inline void record(const Track& r) noexcept {if(tracking_sink)tracking_sink(tracking_context,r);}
 struct Withdrawal {
     std::uint64_t tick{},store{},recipient{},provider{},total{};
     unsigned store_tile{},source_tile{},recipient_tile{},before{},after{};

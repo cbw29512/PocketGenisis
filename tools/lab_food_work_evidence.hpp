@@ -1,6 +1,9 @@
 #pragma once
 #include "lab_evidence_file.hpp"
 #include "../core/cooking.hpp"
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+#include "../core/wildlife.hpp"
+#endif
 #include <fstream>
 #include <memory>
 #include <stdexcept>
@@ -19,6 +22,22 @@ class FoodWorkEvidence {
     std::unique_ptr<food_work::Withdrawal[]> withdrawals_=std::make_unique<food_work::Withdrawal[]>(capacity);
     std::size_t withdrawals_count_{};
     EvidenceFile withdrawals_out_;
+    std::unique_ptr<food_work::Delivery[]> deliveries_=std::make_unique<food_work::Delivery[]>(capacity);
+    std::size_t delivery_count_{};
+    EvidenceFile deliveries_out_;
+    std::unique_ptr<food_work::Track[]> tracks_=std::make_unique<food_work::Track[]>(capacity);
+    std::size_t track_count_{};
+    EvidenceFile tracks_out_;
+    static void collect_track(void* context,const food_work::Track& r) noexcept {
+        auto& self=*static_cast<FoodWorkEvidence*>(context);
+        if(self.track_count_>=capacity){self.overflow_=true;return;}
+        self.tracks_[self.track_count_++]=r;
+    }
+    static void collect_delivery(void* context,const food_work::Delivery& r) noexcept {
+        auto& self=*static_cast<FoodWorkEvidence*>(context);
+        if(self.delivery_count_>=capacity){self.overflow_=true;return;}
+        self.deliveries_[self.delivery_count_++]=r;
+    }
     static void collect_withdrawal(void* context,const food_work::Withdrawal& r) noexcept {
         auto& self=*static_cast<FoodWorkEvidence*>(context);
         if(self.withdrawals_count_>=capacity){self.overflow_=true;return;}
@@ -104,7 +123,7 @@ class FoodWorkEvidence {
 public:
     explicit FoodWorkEvidence(const std::string& prefix):out_(prefix+".food-work.csv")
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        ,withdrawals_out_(prefix+".food-withdrawals.csv")
+        ,withdrawals_out_(prefix+".food-withdrawals.csv"),deliveries_out_(prefix+".portable-food-deliveries.csv"),tracks_out_(prefix+".animal-tracking.csv")
 #endif
         {
         if(food_work::sink)throw std::runtime_error("food work observer already installed");
@@ -122,6 +141,14 @@ public:
         withdrawals_out_.exceptions(std::ios::badbit|std::ios::failbit);
         withdrawals_out_<<"tick,store_id,recipient_id,provider_id,withdrawn_total,store_tile,source_tile,recipient_tile,balance_before,balance_after,ration_expiry\n";
         food_work::withdrawal_context=this;food_work::withdrawal_sink=collect_withdrawal;
+        if(food_work::delivery_sink)throw std::runtime_error("duplicate delivery observer");
+        deliveries_out_.exceptions(std::ios::badbit|std::ios::failbit);
+        deliveries_out_<<"tick,actor_id,recipient_id,community_id,expiry,gathered_total,source_tile,recipient_tile,retained_level,food_before,food_after\n";
+        food_work::delivery_context=this;food_work::delivery_sink=collect_delivery;
+        if(food_work::tracking_sink)throw std::runtime_error("duplicate tracking observer");
+        tracks_out_.exceptions(std::ios::badbit|std::ios::failbit);
+        tracks_out_<<"tick,actor_id,recipient_id,community_id,before_expiry,expiry,source_tile,recipient_tile,retained_level,species,count,before_tile_plus_one\n";
+        food_work::tracking_context=this;food_work::tracking_sink=collect_track;
 #endif
     }
     FoodWorkEvidence(const FoodWorkEvidence&)=delete;
@@ -129,6 +156,8 @@ public:
     ~FoodWorkEvidence(){food_work::context=nullptr;food_work::sink=nullptr;
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
         food_work::withdrawal_context=nullptr;food_work::withdrawal_sink=nullptr;
+        food_work::delivery_context=nullptr;food_work::delivery_sink=nullptr;
+        food_work::tracking_context=nullptr;food_work::tracking_sink=nullptr;
 #endif
     }
     void drain(){
@@ -163,11 +192,35 @@ public:
                 <<','<<r.store_tile<<','<<r.source_tile<<','<<r.recipient_tile<<','<<r.before<<','<<r.after<<','<<r.ration_expiry<<'\n';
         }
         withdrawals_count_=0;
+        for(std::size_t i=0;i<delivery_count_;++i){
+            const auto& r=deliveries_[i];
+            if(!r.tick||r.actor<3||r.recipient<3||r.actor==r.recipient||!r.community||r.level<1||r.level>5||
+               !r.gathered_total||r.food_before<=portable::local_surplus||r.food_after!=r.food_before-1||
+               r.tick>UINT64_MAX-(portable::perish_ticks-1)||r.expiry!=r.tick+portable::perish_ticks-1||
+               r.source_tile==r.recipient_tile||!local(r.source_tile,r.recipient_tile))
+                throw std::runtime_error("invalid paid portable food delivery");
+            deliveries_out_<<r.tick<<','<<r.actor<<','<<r.recipient<<','<<r.community<<','<<r.expiry<<','<<r.gathered_total
+                <<','<<r.source_tile<<','<<r.recipient_tile<<','<<r.level<<','<<r.food_before<<','<<r.food_after<<'\n';
+        }
+        delivery_count_=0;
+        for(std::size_t i=0;i<track_count_;++i){
+            const auto& r=tracks_[i];
+            if(!r.tick||r.actor<3||r.recipient<3||r.actor==r.recipient||!r.community||
+               r.level<1||r.level>5||r.species>=unsigned(wildlife::wolf)||!r.count||r.count>wildlife::group_limit||
+               r.tick>UINT64_MAX-tracking_max_ticks||r.expiry!=r.tick+tracking_base_ticks+r.level||
+               bool(r.before_expiry)!=bool(r.before_tile_plus_one)||r.before_expiry>=r.tick||
+               r.before_tile_plus_one>std::size_t(width)*height||
+               r.source_tile==r.recipient_tile||!local(r.source_tile,r.recipient_tile))
+                throw std::runtime_error("invalid actual paid animal tracking receipt");
+            tracks_out_<<r.tick<<','<<r.actor<<','<<r.recipient<<','<<r.community<<','<<r.before_expiry<<','<<r.expiry
+                <<','<<r.source_tile<<','<<r.recipient_tile<<','<<r.level<<','<<r.species<<','<<r.count<<','<<r.before_tile_plus_one<<'\n';
+        }
+        track_count_=0;
 #endif
     }
     void flush(){drain();out_.flush();
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        withdrawals_out_.flush();
+        withdrawals_out_.flush();deliveries_out_.flush();tracks_out_.flush();
 #endif
     }
 };

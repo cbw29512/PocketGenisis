@@ -78,7 +78,13 @@ struct DiseaseState {
 #ifdef PG_RESOURCE_MEMORY_PROBE
 // One remembered observed natural source per resource, zero = unknown.
 // Tile index + 1 avoids a sentinel collision with tile zero.
-struct ResourceMemory {std::uint16_t food{},water{};};
+struct ResourceMemory {std::uint16_t food{},water{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // A real reported prey location can become stale. Separate from
+    // ordinary vegetation memory; no global current-stock knowledge.
+    std::uint16_t prey{};std::uint64_t prey_until{};
+#endif
+};
 #endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
 inline constexpr unsigned carried_food_capacity=2,carried_water_capacity=1;
@@ -370,6 +376,15 @@ inline bool valid_military_service(const Citizen& c,std::uint64_t observed) noex
 inline bool civilian_work_available(const Citizen& c,std::uint64_t tick) noexcept {
     return c.military_service.status!=military::service::Status::active&&
         (!c.military_service.last_action||c.military_service.last_action<tick);
+}
+#endif
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr std::uint64_t tracking_base_ticks=100,tracking_max_ticks=105;
+inline bool valid_tracking_memory(const Citizen& c,std::uint64_t observed) noexcept {
+    const auto& m=c.remembered;
+    return bool(m.prey)==bool(m.prey_until)&&m.prey<=std::size_t(width)*height&&
+        (!m.prey||(c.id>=3&&m.prey_until>c.birth_tick&&
+        (m.prey_until<=observed||m.prey_until-observed<=tracking_max_ticks)));
 }
 #endif
 #ifdef PG_LAB_CAREER_TIME_EXPERIMENT

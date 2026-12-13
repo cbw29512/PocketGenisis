@@ -9,7 +9,7 @@ inline bool valid_death_outcome(const DeathRecord& d) noexcept {
     if(!valid_death_event(d.cause,d.event_kind,d.event_id))return false;
     const auto& service=c.military_service;
     if(!valid_clothing(c,d.death_tick)||!valid_military_service(c,d.death_tick)||
-       !pollution_exposure::valid_at(c,d.death_tick)||
+       !pollution_exposure::valid_at(c,d.death_tick)||!valid_tracking_memory(c,d.death_tick)||
        !military::service::runtime_admitted(service)||
        service.status==military::service::Status::active||
        (service.status==military::service::Status::deceased&&service.ended!=d.death_tick))return false;

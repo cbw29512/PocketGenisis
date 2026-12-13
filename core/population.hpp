@@ -68,6 +68,9 @@ inline bool valid_agent(const Citizen& c) noexcept {
 #endif
 #ifdef PG_RESOURCE_MEMORY_PROBE
     if(c.remembered.food>std::size_t(width)*height||c.remembered.water>std::size_t(width)*height)return false;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!valid_tracking_memory(c,UINT64_MAX))return false;
+#endif
 #endif
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
     if(!portable::valid(c))return false;

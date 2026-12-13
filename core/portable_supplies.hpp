@@ -80,6 +80,19 @@ inline void expire(World& w,Citizen& c) noexcept {
         c.carried.food=0;c.carried.food_until=0;
     }
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Authoritative one-portion debit, shared by ordinary gathering and paid
+// delivery. Never refresh an old batch or overfill a recipient.
+inline bool collect_food_portion(World& w,Citizen& recipient,unsigned source) noexcept {
+    if(source>=w.tiles.size()||!valid(recipient)||!recipient.health||
+       recipient.carried.food>=food_capacity(recipient,w.tick)||
+       w.tiles[source].food<=local_surplus||
+       w.tick>UINT64_MAX-perish_ticks||w.supplies.gathered_food==UINT64_MAX)return false;
+    --w.tiles[source].food;++recipient.carried.food;++w.supplies.gathered_food;
+    if(!recipient.carried.food_until)recipient.carried.food_until=w.tick+perish_ticks;
+    return true;
+}
+#endif
 inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
     if(!valid(c)||c.action!=Action::idle||c.health<50||c.hunger>=12||c.thirst>=12||
        life_stage(c,w.tick)<LifeStage::adolescent||c.x>=width||c.y>=height)return false;
@@ -103,9 +116,13 @@ inline bool gather(World& w,Citizen& c,bool allow_food=true) noexcept {
              c.carried.food<food_capacity(c,w.tick)&&t.food>local_surplus&&
              w.tick<=std::numeric_limits<std::uint64_t>::max()-perish_ticks&&
              w.supplies.gathered_food<std::numeric_limits<std::uint64_t>::max()){
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+        if(!collect_food_portion(w,c,unsigned(c.y)*width+c.x))return false;
+#else
         --t.food;++c.carried.food;++w.supplies.gathered_food;
         // Adding new food must not extend the older batch's shelf life.
         if(!c.carried.food_until)c.carried.food_until=w.tick+perish_ticks;
+#endif
 #if defined(PG_SKILLS_PROBE) && !defined(PG_PORTABLE_USE_FIRST_PROBE)
         // The bonus is real additional harvesting, never invented stock.
         if(skills::yield_bonus(c.skills,skills::Id::gathering)&&

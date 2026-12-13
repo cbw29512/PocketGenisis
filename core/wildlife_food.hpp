@@ -86,10 +86,21 @@ inline bool preferred_food(World& w,Citizen& recipient,const Citizen& provider,
 // ADL extension for survival.hpp. Search only the original Manhattan
 // neighborhood; movement and consumption are distinct actual actions.
 inline ResourceTarget seek_food(const World& w,const Citizen& c,const MealPolicy& policy) noexcept {
-    return find_local_resource(w,c.x,c.y,[&](std::size_t i,const Tile& t) noexcept {
+    const auto local=find_local_resource(w,c.x,c.y,[&](std::size_t i,const Tile& t) noexcept {
         return t.food>0||policy.wild.tiles[i].meat>0||
                (hunter(c,w.tick)&&((policy.fish&&freshwater::available_from_shore(w,*policy.fish,i))||
                                    (!policy.wild.developed[i]&&prey_available(policy.wild.tiles[i]))));
     },awareness_radius(c,w.tick));
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    // Only a remembered paid observation is a fallback. Do not peek at
+    // a remote tile's present animals; the track can have gone stale.
+    if(!local.found&&hunter(c,w.tick)&&c.remembered.prey&&
+       w.tick<c.remembered.prey_until){
+        const auto tile=unsigned(c.remembered.prey-1);
+        if(tile<w.tiles.size()&&tile!=std::size_t(c.y)*width+c.x)
+            return {int(tile%width),int(tile/width),true};
+    }
+#endif
+    return local;
 }
 }
