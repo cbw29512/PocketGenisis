@@ -86,7 +86,9 @@ inline constexpr std::uint64_t profile_identity() noexcept {
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     h=mix(h,manure::cargo_lifecycle_version);
     h=mix(h,manure::paid::version);
-    h=mix(h,pollution_exposure::version);
+    h=mix(h,pollution_exposure::version);h=mix(h,pollution::evidence_version);
+    h=mix(h,water_finder::version);h=mix(h,waste_handler::version);
+    h=mix(h,pollution::disposal_capacity);
     h=mix(h,disease_episode_version);h=mix(h,disease_magnitude::domain);
     // Scheduling policy affects deterministic continuation even when the
     // saved wire layout is unchanged. Bind it to standalone checkpoints,

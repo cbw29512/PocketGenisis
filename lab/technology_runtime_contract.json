@@ -380,6 +380,40 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "water_sources",
+      "name": "Water source recognition",
+      "catalog_id": "water_sources",
+      "requires": [],
+      "activation": "Actual retained personal knowledge and a thirsty adjacent recipient with no accessible water; paid collection into existing vessel from a finite surplus source",
+      "metric": "Collected water custody and paid water finder actions; +1% relative work-choice weight per retained level",
+      "counterweight": "Real source depletion and paid action; shared ordinary research level counterweight; no new water",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
+    },
+    {
+      "id": "waste_separation",
+      "name": "Waste separation",
+      "catalog_id": "waste_separation",
+      "requires": [
+        "water_sources"
+      ],
+      "activation": "Actual paid relocation of one waste unit away from a water-bearing local tile into adjacent dry unused bounded disposal land",
+      "metric": "Conserved source and destination organic burden; +1% relative work-choice weight per level",
+      "counterweight": "Paid action and finite dry disposal land; shared research level counterweight; waste remains physical",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

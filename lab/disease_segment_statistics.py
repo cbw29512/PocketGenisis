@@ -18,9 +18,10 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     if polluted != (info.get("pollution_exposure_version") in ("1", "2", "3")):
         raise ValueError("Pollution exposure policy identity mismatch")
     ledger_version = info.get("pollution_ledger_evidence_version")
-    if ledger_version not in (None, "1", "2", "3") or (ledger_version and not polluted) or (
-            ledger_version in ("2", "3") and ledger_version != info.get("pollution_exposure_version")) or (
-            info.get("pollution_exposure_version") in ("2", "3") and ledger_version != info.get("pollution_exposure_version")):
+    if ledger_version not in (None, "1", "2", "3", "4", "5") or (ledger_version and not polluted) or (
+            ledger_version in ("2", "3", "4", "5") and (("3" if ledger_version in ("4", "5") else ledger_version) != info.get("pollution_exposure_version"))) or (
+            info.get("pollution_exposure_version") in ("2", "3") and
+            ("3" if ledger_version in ("4", "5") else ledger_version) != info.get("pollution_exposure_version")):
         raise ValueError("Unsupported spatial pollution evidence")
     treatment_version = info.get("water_treatment_version")
     if treated != (treatment_version in ("1", "2")) or (treatment_version == "2" and
@@ -30,10 +31,10 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
     spatial = None
     if ledger_version:
         from audit_pollution import PollutionReplay
-        spatial = PollutionReplay(int(info["map_width"])*int(info["map_height"]), ledger_version, prevention_per_level)
+        spatial = PollutionReplay(int(info["map_width"])*int(info["map_height"]), ledger_version, prevention_per_level, int(info["map_width"]))
     kinds = KINDS + (("pollution_exposure",) if polluted else ())
     pollution_fields = ("water_tile", "organic_burden", "water_before", "water_after", "resistance")
-    continuous = ledger_version == "3"
+    continuous = ledger_version in ("3", "4", "5")
     if continuous:
         pollution_fields += ("water_source_tick",)
     polluted_draws = set()
@@ -263,6 +264,6 @@ def summarize(segments, prefix, disease_deaths, info=None, expected_fatalities=N
                     contaminated_drinks=spatial.drinks, matched_draws=spatial.draws,
                     polluted_tiles=len(spatial.burden),
                     **(dict(carried_water_gathered=spatial.gathered, carried_water_consumed=spatial.consumed)
-                       if spatial.version in ("2", "3") else {}))} if spatial else {}),
+                       if spatial.version in ("2", "3", "4", "5") else {}))} if spatial else {}),
                 **({"water_treatment": {k: prevention[k] for k in ("paid_drinks", "fuel_units",
                     "exposures_modified", "winning_faces_removed")}} if treated else {}))

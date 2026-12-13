@@ -16,9 +16,12 @@ DRAW_FIELDS = ("roll_kind", "pixel_id", "water_tile", "organic_burden",
 
 class PollutionReplay:
     """Map-sized state, independent of lifetime population and event counts."""
-    def __init__(self, tile_count, version="1", prevention_per_level=10):
+    def __init__(self, tile_count, version="1", prevention_per_level=10, map_width=None):
         self.tile_count = tile_count
         self.version = version
+        if version == "5" and (not map_width or tile_count % map_width):
+            raise ValueError("Waste replay requires actual map geometry")
+        self.map_width = map_width
         if prevention_per_level not in (10, 100):
             raise ValueError("Unsupported treatment modifier")
         self.prevention_per_level = prevention_per_level
@@ -55,12 +58,15 @@ class PollutionReplay:
                 yield tick, order, row
 
         boundary = []
-        provenance = self.version in ("2", "3")
-        continuous = self.version == "3"
+        provenance = self.version in ("2", "3", "4", "5")
+        continuous = self.version in ("3", "4", "5")
         totals = TOTALS + (("portable_gathered_water", "portable_consumed_water",
                            "portable_water") if provenance else ())
         sources = [stream("pollution", FIELDS + (("provider_id",) if provenance else ()) +
-                          (("exposure_selected",) if continuous else ()), 0),
+                          (("exposure_selected",) if continuous else ()) +
+                          (("water_finder_level",) if self.version in ("4", "5") else ()) +
+                          (("destination_plus_one", "waste_handler_level", "destination_before",
+                            "destination_after") if self.version == "5" else ()), 0),
                    stream("disease-rolls", DRAW_FIELDS +
                           (("water_source_tick", "prevention_faces") if continuous else ()), 1),
                    stream("services", totals, 2)]
@@ -110,8 +116,31 @@ class PollutionReplay:
                     selected = uint(row["exposure_selected"], "selected", 1) if continuous else 0
                     if continuous and selected and event not in (3, 5):
                         raise ValueError("Non-drink selected for exposure")
+                    level = uint(row["water_finder_level"], "water finder level", 5) if self.version in ("4", "5") else 0
+                    if level and (event != 4 or min(actor, provider) < 3 or actor == provider or water_after < 12):
+                        raise ValueError("Invalid paid source collection")
+                    if self.version == "5":
+                        destination, waste_level, old, new = (uint(row[k], k, U64) for k in
+                            ("destination_plus_one", "waste_handler_level", "destination_before", "destination_after"))
+                        if event == 6:
+                            target = destination-1
+                            if (actor < 3 or provider or water_before or water_after or level or
+                                    not 1 <= waste_level <= 5 or not 0 <= target < self.tile_count or
+                                    abs(tile % self.map_width - target % self.map_width) +
+                                    abs(tile // self.map_width - target // self.map_width) != 1 or
+                                    not before or after != before-1 or old != self.burden.get(target, 0) or
+                                    old >= 32 or new != old+1):
+                                raise ValueError("Waste transfer fails conserved spatial replay")
+                            if after:
+                                self.burden[tile] = after
+                            else:
+                                self.burden.pop(tile, None)
+                            self.burden[target] = new
+                            continue
+                        if any((destination, waste_level, old, new)):
+                            raise ValueError("Non-waste receipt asserts disposal stock")
                     if provenance and event == 4:
-                        if (actor < 1 or provider != actor or actor in self.carried or
+                        if (actor < 1 or (provider != actor and not level) or actor in self.carried or
                                 before != after or not 1 <= water_before <= 65535 or water_after != water_before-1):
                             raise ValueError("Invalid carried water collection")
                         self.carried[actor] = (tile, before)

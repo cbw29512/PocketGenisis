@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 
 namespace genesis::pollution {
 // Abstract organic waste units, not a chemical concentration. Spatial
@@ -14,8 +15,12 @@ struct Ledger {
 };
 // Optional host evidence hook. One sequence follows the actual owner,
 // including draws before late recovery or new organic deposits.
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned evidence_version=5;
+#else
 inline constexpr unsigned evidence_version=3;
-enum class Event : unsigned { deposit=1,recovery=2,drink=3,gather=4,carried_drink=5 };
+#endif
+enum class Event : unsigned { deposit=1,recovery=2,drink=3,gather=4,carried_drink=5,relocate=6 };
 struct Receipt {
     Event event{};
     unsigned tile{};
@@ -23,6 +28,11 @@ struct Receipt {
     unsigned water_before{},water_after{};
     std::uint64_t provider{};
     bool selected{};
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    unsigned water_finder_level{};
+    unsigned destination_plus_one{},waste_handler_level{};
+    std::uint64_t destination_before{},destination_after{};
+#endif
 };
 using Sink=void(*)(void*,const Receipt&) noexcept;
 inline Sink evidence_sink=nullptr;
@@ -48,6 +58,21 @@ inline void deposit_reserved(Ledger& s,std::size_t tile,std::uint64_t n) noexcep
     s.burden[tile]+=n;
     if(n)observe(s,{Event::deposit,unsigned(tile),before,s.burden[tile]});
 }
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+// Separated waste remains real spatial stock. One local paid action moves
+// one unit into bounded, non-water disposal land; no invented recovery.
+inline constexpr unsigned disposal_capacity=32;
+inline bool relocate(Ledger& s,unsigned from,unsigned to,std::uint64_t actor,unsigned level) noexcept {
+    if(from>=s.burden.size()||to>=s.burden.size()||from==to||actor<3||level<1||level>5||
+       !s.burden[from]||s.burden[to]>=disposal_capacity||
+       std::abs(int(from%width)-int(to%width))+std::abs(int(from/width)-int(to/width))!=1)return false;
+    const auto before=s.burden[from],destination=s.burden[to];
+    --s.burden[from];++s.burden[to];
+    observe(s,{Event::relocate,from,before,before-1,actor,0,0,0,false,0,
+               to+1,level,destination,destination+1});
+    return true;
+}
+#endif
 inline unsigned recover(Ledger& s,std::size_t tile,unsigned limit) noexcept {
     if(tile>=s.burden.size())return 0;
     const auto n=std::min<std::uint64_t>(s.burden[tile],limit);
