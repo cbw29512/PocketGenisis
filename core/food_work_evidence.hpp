@@ -39,6 +39,15 @@ using DeliverySink=void(*)(void*,const Delivery&) noexcept;
 inline DeliverySink delivery_sink=nullptr;
 inline void* delivery_context=nullptr;
 inline void record(const Delivery& r) noexcept {if(delivery_sink)delivery_sink(delivery_context,r);}
+inline constexpr unsigned animal_tracking_version=1;
+struct Track {
+    std::uint64_t tick{},actor{},recipient{},community{},before_expiry{},expiry{};
+    unsigned source_tile{},recipient_tile{},level{},species{},count{},before_tile_plus_one{};
+};
+using TrackSink=void(*)(void*,const Track&) noexcept;
+inline TrackSink tracking_sink=nullptr;
+inline void* tracking_context=nullptr;
+inline void record(const Track& r) noexcept {if(tracking_sink)tracking_sink(tracking_context,r);}
 struct Withdrawal {
     std::uint64_t tick{},store{},recipient{},provider{},total{};
     unsigned store_tile{},source_tile{},recipient_tile{},before{},after{};

@@ -256,7 +256,7 @@ class Evidence {
         out<<','<<c.carried.water_source_plus_one<<','<<c.carried.water_source_burden
             <<','<<c.pending_water.tick<<','<<c.pending_water.burden
             <<','<<c.pending_water.tile_plus_one<<','<<c.pending_water.water_before
-            <<','<<unsigned(c.pending_water.prevention_faces);
+            <<','<<unsigned(c.pending_water.prevention_faces)<<','<<c.remembered.prey<<','<<c.remembered.prey_until;
 #endif
 #endif
         #ifdef PG_SKILLS_PROBE
@@ -425,7 +425,7 @@ public:
 #ifdef PG_PORTABLE_SUPPLIES_PROBE
         people_<<",carried_food,carried_water,carried_food_expiry";
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-        people_<<",carried_water_source_plus_one,carried_water_source_burden,pending_water_tick,pending_water_burden,pending_water_tile_plus_one,pending_water_before,pending_water_prevention";
+        people_<<",carried_water_source_plus_one,carried_water_source_burden,pending_water_tick,pending_water_burden,pending_water_tile_plus_one,pending_water_before,pending_water_prevention,remembered_prey_tile_plus_one,remembered_prey_expiry";
 #endif
 #endif
 #ifdef PG_SKILLS_PROBE

@@ -174,3 +174,6 @@ Real retained waste separation knowledge opens demand-selected paid relocation o
 
 ### D09 executable edible food identification and Forager
 Water and food collection share the local shortage, eligibility and paid work owner. Foragers fill real adjacent hungry recipients’ bounded empty portable food supply using finite edible tile stock with the existing expiry and supply accounting. Local vegetation, meat or usable reserves suppress demand. No ordinary survival restriction or invented food. This is a runtime link, not D09 qualification.
+
+### D09 executable animal tracking and Animal tracker
+Paid qualified trackers record a real prey observation on their occupied wild tile and inform an adjacent hungry adult lacking other local edible stock. The bounded remembered prey destination lasts 100+1 tick per level and can direct ordinary search only after local search fails, without checking remote current stock. No animal is created, moved or killed by the observation. Arrival or expiry clears it; actual hunt remains indispensable. This is an executable link, not D09 qualification.

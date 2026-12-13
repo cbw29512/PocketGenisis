@@ -57,6 +57,7 @@
 #include "water_finder.hpp"
 #include "waste_handler.hpp"
 #include "forager.hpp"
+#include "animal_tracking.hpp"
 #endif
 
 namespace genesis::livestock {
@@ -311,12 +312,14 @@ struct Work : multi_field::Work {
             const bool waste_ready=waste.destination_plus_one!=0;
             const auto forage=forager::offer(w,research,sites,reserve,wild,c,sanctuary);
             const bool forage_ready=forage.recipient!=0;
+            const auto track=animal_tracking::offer(w,research,sites,reserve,wild,c,sanctuary);
+            const bool track_ready=track.recipient!=0;
             // Preserve the existing single-opportunity fallback order.
             // Competing real local offers share the career dice owner.
-            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)+unsigned(soil_ready)+unsigned(teaching_ready)+unsigned(water_ready)+unsigned(waste_ready)+unsigned(forage_ready)>1){
+            if(unsigned(farm_ready)+unsigned(store_ready)+unsigned(herd_ready)+unsigned(build_ready)+unsigned(prospect_ready)+unsigned(material_ready)+unsigned(medical_ready)+unsigned(repair_ready)+unsigned(research_ready)+unsigned(soil_ready)+unsigned(teaching_ready)+unsigned(water_ready)+unsigned(waste_ready)+unsigned(forage_ready)+unsigned(track_ready)>1){
                 const auto factor=personality_policy::factor(
                     personality_policy::Intent::work,c.personality);
-                const std::array<career::LocalWorkOffer,14> offers{{
+                const std::array<career::LocalWorkOffer,15> offers{{
                     {farm_pressure,50,factor,farm_ready},
                     {store_pressure,50,factor,store_ready},
                     {herd_pressure,50,factor,herd_ready},
@@ -330,7 +333,8 @@ struct Work : multi_field::Work {
                     {teaching_pressure,50,personality_policy::factor(personality_policy::Intent::research,c.personality),teaching_ready},
                     {water.pressure,50,technology_effects::local_work_factor(factor,water.level),water_ready},
                     {waste.pressure,50,technology_effects::local_work_factor(factor,waste.level),waste_ready},
-                    {forage.pressure,50,technology_effects::local_work_factor(factor,forage.level),forage_ready}}};
+                    {forage.pressure,50,technology_effects::local_work_factor(factor,forage.level),forage_ready},
+                    {track.pressure,50,factor,track_ready}}};
                 const auto chosen_role=career::choose_local_work(offers,w.seed,c.id,w.tick+1,
                     UINT64_C(0x464f4f4443415245));
                 if(chosen_role==0)return claim_field(c,field,false);
@@ -347,11 +351,13 @@ struct Work : multi_field::Work {
                 if(chosen_role==11)return water_finder::work(w,research,c,sanctuary);
                 if(chosen_role==12)return waste_handler::work(w,research,sites,animals.organic.pollution,c,sanctuary);
                 if(chosen_role==13)return forager::work(w,research,sites,reserve,wild,c,sanctuary);
+                if(chosen_role==14)return animal_tracking::work(w,research,sites,reserve,wild,c,sanctuary);
             }
             if(research_ready||teaching_ready)return claim_knowledge(c,teaching_ready);
             if(water_ready)return water_finder::work(w,research,c,sanctuary);
             if(waste_ready)return waste_handler::work(w,research,sites,animals.organic.pollution,c,sanctuary);
             if(forage_ready)return forager::work(w,research,sites,reserve,wild,c,sanctuary);
+            if(track_ready)return animal_tracking::work(w,research,sites,reserve,wild,c,sanctuary);
         }
         if(housing_offer)return construction::claim_project(sites,c,project);
         if(store<construction::store_count)return claim_store(c,store);

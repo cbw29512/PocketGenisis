@@ -16,13 +16,14 @@ from audit_prospecting import audit as prospecting
 from audit_recovery import audit as recovery
 from audit_teaching_work import audit as teaching
 from audit_portable_delivery import audit as deliveries
+from audit_animal_tracking import audit as tracking
 from observatory_live_checkpoint import committed_checkpoint
 
 LOG = logging.getLogger(__name__)
 # Independent readers already own these actual transactions. Never infer
 # a benefit from discovery or an aggregate population change alone.
 def require_profile(info, revision):
-    required = {"source_revision": revision, "prospecting_evidence_version": "1", "material_demand_version": "1", "service_demand_version": "1", "recovery_runtime_version": "4", "research_demand_version": "1", "teaching_work_version": "1", "career_work_time_version": "16", "portable_food_delivery_version": "1", "soil_demand_version": "1", "field_logistics_demand_version": "1", "manure_paid_work_version": "3", "planet_endowment_version": "1", "ordinary_technology_modifier_version": "2", "water_treatment_version": "2", "work_accident_version": "4", "predator_runtime_version": "2",
+    required = {"source_revision": revision, "prospecting_evidence_version": "1", "material_demand_version": "1", "service_demand_version": "1", "recovery_runtime_version": "4", "research_demand_version": "1", "teaching_work_version": "1", "career_work_time_version": "17", "animal_tracking_version": "1", "portable_food_delivery_version": "1", "soil_demand_version": "1", "field_logistics_demand_version": "1", "manure_paid_work_version": "3", "planet_endowment_version": "1", "ordinary_technology_modifier_version": "2", "water_treatment_version": "2", "work_accident_version": "4", "predator_runtime_version": "2",
                 "conflict_runtime_version": "5", "conflict_observation_version": "2",
                 "construction_tool_audit_version": "1", "spectrum_impact_version": "8", "spectrum_rate_policy_version": "9",
                 "disaster_personality_version": "1", "unified_preservation_version": "3", "cooking_effect_version": "1",
@@ -68,13 +69,16 @@ def run(root, through, revision):
                "prospecting": prospecting(segments, info),
                "recovery": recovery(segments, info, f"seed-{info['requested_seed']}"),
                "teaching": teaching(segments, info),
-               "portable_deliveries": deliveries(segments, info)}
+               "portable_deliveries": deliveries(segments, info),
+               "animal_tracking": tracking(segments, info)}
     for name in ("demographic", "positions", "career_time", "economy"):
         report = reports[name]
         if report.get("checkpoint_tick") != through or report.get("source_revision") != revision:
             raise ValueError(f"Foreign audit result: {name}")
     if reports["career_time"]["paid_ticks"].get("16", 0) != reports["portable_deliveries"]["paid_deliveries"]:
         raise ValueError("Forager work and actual portable delivery counts disagree")
+    if reports["career_time"]["paid_ticks"].get("17", 0) != reports["animal_tracking"]["paid_observations"]:
+        raise ValueError("Tracker work and actual observations disagree")
     people = reports["demographic"]
     if (reports["career_time"]["living_mortals"] != people["living"] - 2
             or people["living"] != checkpoint["living_mortals"] + 2

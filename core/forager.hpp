@@ -6,18 +6,22 @@
 namespace genesis::forager {
 inline constexpr unsigned version=1;
 using Offer=local_supply::Offer;
+inline bool food_shortage(const World& w,const construction::State& sites,
+        const storage::State& stores,const wildlife::Wildlife& wild,const Citizen& c) noexcept {
+    const auto tile=construction::location(c);
+    if(tile>=w.tiles.size()||w.tiles[tile].food||wild.tiles[tile].meat)return false;
+    for(unsigned i=0;i<construction::store_count;++i)
+        if(!storage::allow_portable_food_at(w,c,sites.sites[construction::store_slot(i)],
+                                           storage::local_state(stores,i)))return false;
+    return true;
+}
 inline Offer offer(const World& w,const discovery::State& knowledge,const construction::State& sites,
         const storage::State& stores,const wildlife::Wildlife& wild,const Citizen& worker,
         const founder_policy::Sanctuary* sanctuary) noexcept {
     if(w.tick>UINT64_MAX-portable::perish_ticks||w.supplies.gathered_food==UINT64_MAX)return {};
     return local_supply::offer(w,knowledge,worker,sanctuary,discovery::food_identification,
         career::registry::Role::forager,false,[&](const Citizen& c) noexcept {
-            const auto tile=unsigned(c.y)*width+c.x;
-            if(w.tiles[tile].food||wild.tiles[tile].meat||!portable::food_capacity(c,w.tick))return false;
-            for(unsigned i=0;i<construction::store_count;++i)
-                if(!storage::allow_portable_food_at(w,c,sites.sites[construction::store_slot(i)],
-                                                   storage::local_state(stores,i)))return false;
-            return true;
+            return portable::food_capacity(c,w.tick)&&food_shortage(w,sites,stores,wild,c);
         });
 }
 inline bool work(World& w,const discovery::State& knowledge,const construction::State& sites,
