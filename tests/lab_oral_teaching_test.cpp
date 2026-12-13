@@ -182,7 +182,7 @@ int main(int argc,char** argv){
             // Controlled death-record codec fixture from the actual paid teacher.
             // This proves durable role identity, not a new mortality event.
             namespace history=storage::lab_full_history;
-            static_assert(history::record_bytes==534&&history::version==7);
+            static_assert(history::record_bytes==542&&history::version==8);
             auto citizen=w.descendants[0];citizen.parent1=1;citizen.parent2=2;
             citizen.health=0;citizen.thirst=100;
             const history::Segment segment{123,w.seed,0,{{citizen,w.tick+1,DeathCause::dehydration}}};

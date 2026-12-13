@@ -53,15 +53,15 @@ def tracked_roles(info):
         return ROLES_TRACKED
     if version == "2" and info.get("material_work_version") in ("1", "2", "3"):
         return (*ROLES_TRACKED, 10)
-    if (version in ("3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14") and info.get("material_work_version") == "3" and
-            info.get("recovery_runtime_version") in (("3", "4") if version in ("12", "13", "14") else ("3",))):
-        if version in ("13", "14"):
+    if (version in ("3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15") and info.get("material_work_version") == "3" and
+            info.get("recovery_runtime_version") in (("3", "4") if version in ("12", "13", "14", "15") else ("3",))):
+        if version in ("13", "14", "15"):
             if info.get("teaching_work_version") != "1":
                 raise ValueError("Missing paid teaching policy")
-            if version == "14":
-                if info.get("pollution_ledger_evidence_version") != "4":
+            if version in ("14", "15"):
+                if info.get("pollution_ledger_evidence_version") != ("5" if version == "15" else "4"):
                     raise ValueError("Missing paid water finder policy")
-                return (*ROLES_TRACKED, 9, 10, 2, 3, 1, 11, 13, 14)
+                return (*ROLES_TRACKED, 9, 10, 2, 3, 1, 11, 13, 14, *((15,) if version == "15" else ()))
             return (*ROLES_TRACKED, 9, 10, 2, 3, 1, 11, 13)
         if version == "12":
             return (*ROLES_TRACKED, 9, 10, 2, 3, 1, 11)
@@ -141,6 +141,9 @@ def shelter_rows(folder, prefix):
 def paid_work_rows(info, folder, prefix):
     sources = [work_rows(folder, prefix, table) for table in ROLES]
     roles = tracked_roles(info)
+    if 15 in roles:
+        from audit_waste_handler import paid_rows
+        sources.append(paid_rows(folder, prefix))
     if 14 in roles:
         from audit_water_finder import paid_rows
         sources.append(paid_rows(folder, prefix))
@@ -232,14 +235,14 @@ def audit(root, through):
     counters = tuple(f"career_role_{role}_paid_ticks" for role in tracked)
     ranks = tuple(f"career_role_{role}_paid_rank" for role in tracked)
     role_index = {role: index for index, role in enumerate(tracked)}
-    persistent_occupation = info.get("career_work_time_version") in ("4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
-    last_role = info.get("career_work_time_version") in ("5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
-    displacement = info.get("career_work_time_version") in ("6", "7", "8", "9", "10", "11", "12", "13", "14")
-    retirement = info.get("career_work_time_version") in ("7", "8", "9", "10", "11", "12", "13", "14")
+    persistent_occupation = info.get("career_work_time_version") in ("4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15")
+    last_role = info.get("career_work_time_version") in ("5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15")
+    displacement = info.get("career_work_time_version") in ("6", "7", "8", "9", "10", "11", "12", "13", "14", "15")
+    retirement = info.get("career_work_time_version") in ("7", "8", "9", "10", "11", "12", "13", "14", "15")
     supports = SupportEvidence(info.get("workplace_review_version") in ("5", "6", "7"),
                                info.get("workplace_review_version") in ("6", "7"),
                                info.get("food_stock_evidence_version") == "2",
-                               info.get("workplace_review_version") == "7", 11 in tracked, 13 in tracked, 14 in tracked) if retirement else None
+                               info.get("workplace_review_version") == "7", 11 in tracked, 13 in tracked, 14 in tracked, 15 in tracked) if retirement else None
     retired_jobs = {}
     last_roles = {i: 0 for i in (1, 2)} if last_role else {}
     occupations = {i: (0, 0) for i in (1, 2)} if persistent_occupation else {}
@@ -283,7 +286,7 @@ def audit(root, through):
         stocks = ((uint(r["tick"], "stock tick"), 5, r) for r in rows(
             folder / f"{prefix}.services.csv", ("tick", "manure_carried"))) if spatial_drops else iter(())
         appointments = occupation_appointments(
-            folder, prefix, displacement, info.get("career_work_time_version") in ("11", "12", "13", "14")
+            folder, prefix, displacement, info.get("career_work_time_version") in ("11", "12", "13", "14", "15")
         ) if persistent_occupation else iter(())
         support_actions = supports.segment(folder, prefix, start, end) if retirement else iter(())
         for tick, group in itertools.groupby(heapq.merge(events, tasks, clothes, loads, drops, stocks, appointments, support_actions, key=lambda r: r[0]),

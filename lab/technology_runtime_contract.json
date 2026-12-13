@@ -396,6 +396,24 @@
         "loss_recovery_test": null,
         "matched_seed_evidence": null
       }
+    },
+    {
+      "id": "waste_separation",
+      "name": "Waste separation",
+      "catalog_id": "waste_separation",
+      "requires": [
+        "water_sources"
+      ],
+      "activation": "Actual paid relocation of one waste unit away from a water-bearing local tile into adjacent dry unused bounded disposal land",
+      "metric": "Conserved source and destination organic burden; +1% relative work-choice weight per level",
+      "counterweight": "Paid action and finite dry disposal land; shared research level counterweight; waste remains physical",
+      "status": "unqualified",
+      "benefit_status": "unwired",
+      "qualification": {
+        "operational_test": null,
+        "loss_recovery_test": null,
+        "matched_seed_evidence": null
+      }
     }
   ]
 }

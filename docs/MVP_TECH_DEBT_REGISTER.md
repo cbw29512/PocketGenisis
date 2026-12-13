@@ -168,3 +168,6 @@ Oral instruction is appended as an actual researchable primitive catalog entry (
 
 ### D09 executable water source recognition and Water finder
 Retained personal water recognition permits demand-selected paid collection into a thirsty adjacent Pixel’s existing vessel from actual surplus potable stock. Source and recipient custody, contamination, and labor are recorded by the existing pollution ledger, and level 1–5 shifts relative work-choice weight by +1% per level. Ordinary drinking remains unchanged. This adds a runtime link, not full D09 qualification.
+
+### D09 executable waste separation and Waste handler
+Real retained waste separation knowledge opens demand-selected paid relocation of organic waste away from water-bearing land, into adjacent accessible dry vacant land with bounded stock. Both source and destination persist in the existing ledger; no waste is destroyed or magically recovered. Refilled or settled land may become exposed later. This is runtime wiring, not D09 qualification.

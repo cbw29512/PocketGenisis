@@ -30,7 +30,7 @@ if [r for start, end, folder in segments for r in paid_rows(folder, "seed-47")] 
     raise RuntimeError("Actual full engine paid water finder work missing across restart")
 if career_audit(engine, 2)["paid_ticks"]["14"] != 2:
     raise RuntimeError("Actual paid role credit does not reconcile")
-replay = PollutionReplay(int(info["map_width"])*int(info["map_height"]), info["pollution_ledger_evidence_version"], 100)
+replay = PollutionReplay(int(info["map_width"])*int(info["map_height"]), info["pollution_ledger_evidence_version"], 100, int(info["map_width"]))
 for start, end, folder in segments:
     replay.segment(folder, "seed-47", start, end)
 if replay.consumed != 2:
