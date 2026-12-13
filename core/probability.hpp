@@ -33,6 +33,15 @@ constexpr TechnologyModifier operating_level(unsigned level) noexcept {return or
 inline constexpr unsigned ordinary_runtime_version=1;
 constexpr TechnologyModifier operating_level(unsigned level) noexcept {return ordinary_level(level);}
 #endif
+// Deterministic fractional benefit for small integer physical effects.
+// One owner carries only the remainder; no random draw or rounded-up
+// free output. Call only for actual paid, usable base production.
+struct FractionalBenefit {unsigned extra{},remainder{};};
+constexpr FractionalBenefit fractional_benefit(unsigned base,unsigned level,unsigned remainder) noexcept {
+    if(level>5||remainder>=unsigned(full))return {};
+    const auto accumulated=std::uint64_t(base)*ordinary_level_v2(level).benefit+remainder;
+    return {static_cast<unsigned>(accumulated/full),static_cast<unsigned>(accumulated%full)};
+}
 // Preserve both outcomes on an eligible uncertain disease draw. Existing
 // baseline zero/certainty remains untouched; no extra roll or free treatment.
 constexpr unsigned prevention_adjusted(unsigned baseline,unsigned reduction) noexcept {

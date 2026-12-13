@@ -5,11 +5,17 @@
 #include "injury_episode_transaction.hpp"
 #include "injury_runtime_ledger.hpp"
 #include "population.hpp"
+#include "probability.hpp"
 #include <algorithm>
 #include <vector>
 
 namespace genesis::injury::runtime {
-inline constexpr unsigned version=3,rule=1,first_aid_rule=2;
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+inline constexpr unsigned version=4;
+#else
+inline constexpr unsigned version=3;
+#endif
+inline constexpr unsigned rule=1,first_aid_rule=2;
 inline constexpr unsigned treatment_wood=1;
 // Provisional natural recovery row from the design discussion, not a
 // calibrated historical rate. No medical capability is credited yet.
@@ -30,6 +36,20 @@ inline constexpr RecoveryRow first_aid_row=[]() constexpr {
         row[i]={(std::uint64_t(aid_days[i])*ticks_per_year+364)/365,aid_faces[i]};
     return row;
 }();
+// Record the paid retained level once. The existing D1000 roll remains
+// uncertain, even when an already high first-aid threshold reaches its cap.
+inline constexpr RecoveryPolicy first_aid_policy(unsigned severity,unsigned level) noexcept {
+    auto policy=recovery_policy(first_aid_row,severity);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    if(!level||level>5||!valid_recovery_policy(policy))return {};
+    policy.winning_faces=probability::research_threshold(probability::adjusted_chance(
+        static_cast<probability::BasisPoints>(policy.winning_faces*10),
+        probability::operating_level(level).benefit));
+#else
+    if(level!=1)return {};
+#endif
+    return policy;
+}
 // Allocate episode storage only on actual injury; retain identity until death.
 struct Registry {std::vector<Ledger> patients;bool service_fault{};};
 enum class Kind : std::uint8_t {admitted=1,assessed=2,death_closed=3,treated=4};
@@ -56,9 +76,9 @@ inline bool valid(const Registry& r,const World& w) noexcept {
         for(std::size_t i=0;i<l.active.size();++i){
             const auto& e=l.active[i];
             const bool aided=e.rule==first_aid_rule;
-            const auto policy=recovery_policy(aided?first_aid_row:natural_row,e.severity);
+            const auto policy=aided?first_aid_policy(e.severity,e.care_level):recovery_policy(natural_row,e.severity);
             const auto begun=aided?e.treatment_tick:e.start;
-            if((!aided&&e.rule!=rule)||e.care_level!=unsigned(aided)||
+            if((!aided&&(e.rule!=rule||e.care_level))||!valid_recovery_policy(policy)||
                e.assessed_tick>w.tick||e.treatment_tick>w.tick||
                (aided?(!e.provider||e.provider>=w.next_citizen_id||!e.treatment_tick):
                        (e.provider||e.treatment_tick))||

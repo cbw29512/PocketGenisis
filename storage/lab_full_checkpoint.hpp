@@ -107,6 +107,7 @@ inline constexpr std::uint64_t profile_identity() noexcept {
     h=mix(h,military::command::band_minimum);h=mix(h,military::command::review_interval);
     h=mix(h,military::guard::warrior_actions);h=mix(h,military::guard::veteran_actions);
     h=mix(h,batches::unified_preservation_version);
+    h=mix(h,cooking::effect_version);
     h=mix(h,spectrum_disaster::personality_version);
     h=mix(h,spectrum_disaster::survivor_significance);
     h=mix(h,military::service::grade_count);

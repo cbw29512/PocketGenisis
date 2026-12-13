@@ -45,6 +45,9 @@ template<class IO,class S> inline void fields(IO& io,S& s){
 #endif
     }
     io.field(s.cooked.meals);io.field(s.cooked.wood);io.field(s.cooked.relief);
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    io.field(s.cooked.extra_relief);io.field(s.cooked.benefit_credit);
+#endif
     io.field(s.sheltered.extra_recovery);
     for(auto& c:s.shelter_conditions){
         io.field(c.remaining);io.field(c.completion);io.field(c.last_wear);

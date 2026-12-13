@@ -85,6 +85,35 @@ class EconomicWorkAuditTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "deadline disagrees"):
             audit(self.root, 200)
 
+    def test_fractional_cooking_replays_across_segments(self):
+        info = self.root / "run.meta"
+        info.write_text(info.read_text()+"unified_preservation_version=3\ncooking_effect_version=1\n")
+        self.fields["food-work"] += ("fresh_expiry", "dried_expiry",
+                                     "cooking_credit_before", "cooking_credit_after")
+        def meal(tick, before, after, relief):
+            return dict(self.deposit, tick=tick, role_id=0, task="cook", recipient_id=3,
+                        retained_level=5, food_before=0, food_after=0,
+                        balance_before=0, balance_after=0, fuel_before=2, fuel_after=1,
+                        hunger_before=12, hunger_after=12-relief, fresh_expiry=0, dried_expiry=0,
+                        cooking_credit_before=before, cooking_credit_after=after)
+        first = [meal(40, 0, 3000, 6), meal(60, 3000, 6000, 6)]
+        second = [meal(140, 6000, 9000, 6), meal(160, 9000, 2000, 7)]
+        def values(tick, meals):
+            return [tick, *[meals if k in ("meals", "cooking_wood") else 0 for k in METRICS]]
+        for i, records in enumerate((first, second)):
+            self.write(i, "food-work", records)
+            self.fixture.write(i, "years", ("tick", *METRICS),
+                               [values(i*100, i*2), values((i+1)*100, (i+1)*2)])
+        result = audit(self.root, 200)
+        self.assertEqual(result["reconciled_engine_totals"]["meals"], 4)
+        self.assertEqual(result["paid_cooking_effect"], {"extra_relief": 1, "fractional_credit": 2000})
+        for forged in (dict(second[1], cooking_credit_before=8000),
+                       dict(second[1], cooking_credit_after=1000),
+                       dict(second[1], hunger_after=6)):
+            self.write(1, "food-work", [second[0], forged])
+            with self.assertRaisesRegex(ValueError, "fractional benefit"):
+                audit(self.root, 200)
+
     def test_versioned_food_sites(self):
         with (self.root / "run.meta").open("a") as stream:
             stream.write("food_site_evidence_version=1\n")

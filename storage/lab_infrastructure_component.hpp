@@ -7,7 +7,7 @@
 namespace genesis::storage::lab_infrastructure {
 inline constexpr std::uint32_t magic=0x46494750; // PGIF
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
-inline constexpr std::uint16_t version=6,rules=7;
+inline constexpr std::uint16_t version=7,rules=8;
 #else
 inline constexpr std::uint16_t version=1,rules=1;
 #endif
@@ -18,7 +18,11 @@ inline constexpr std::size_t size=30+4+
 #ifdef PG_LAB_MVP_WIRING_EXPERIMENT
     +8
 #endif
-    )+24+8+16+16;
+    )+24+8+16+16
+#ifdef PG_LAB_MVP_WIRING_EXPERIMENT
+    +10
+#endif
+    ;
 template<class S> inline bool local_valid(const S& s,const World& w,
                                           const discovery::State& knowledge) noexcept {
     if(!storage::valid_sites(s.reserve,s.sites)||!cooking::valid(s.cooked)||!settlement::valid(s.home))return false;

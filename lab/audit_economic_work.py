@@ -46,7 +46,7 @@ ROLES = {
 }
 
 
-def transaction(table, row):
+def transaction(table, row, cooking_effect=False):
     task = row["task"]
     actor = int(pixel_id(row["actor_id"]))
     role = uint(row["role_id"], "role")
@@ -99,7 +99,7 @@ def transaction(table, row):
     else:
         recipient = int(pixel_id(row["recipient_id"]))
         if task == "cook":
-            valid = (bool(recipient) and d["fuel"] == -1 and -6 <= d["hunger"] <= -1 and
+            valid = (bool(recipient) and d["fuel"] == -1 and -(7 if cooking_effect else 6) <= d["hunger"] <= -1 and
                      only_changes("fuel", "hunger"))
             totals.update(meals=1, cooking_wood=1)
         elif task == "deposit":
@@ -228,6 +228,10 @@ def audit(root, through):
     if preservation not in (None, "1", "2", "3"):
         raise ValueError("Unsupported food preservation policy")
     preservation_bp = {"1": 10, "2": 100, "3": 100}.get(preservation, 0)
+    cooking_effect = info.get("cooking_effect_version")
+    if cooking_effect not in (None, "1") or (cooking_effect and preservation != "3"):
+        raise ValueError("Unsupported cooking benefit policy")
+    cooking_credit = cooking_extra = 0
     site_version = info.get("food_site_evidence_version")
     if site_version not in (None, "1"):
         raise ValueError("Unsupported food site evidence policy")
@@ -277,6 +281,8 @@ def audit(root, through):
             required += ("recipient_id",) if table == "food-work" else ()
             if food_sites and table == "food-work":
                 required += SITE_FIELDS
+            if cooking_effect and table == "food-work":
+                required += ("cooking_credit_before", "cooking_credit_after")
             if preservation and table == "food-work":
                 required += ("fresh_expiry",)
                 if preservation == "3":
@@ -284,7 +290,22 @@ def audit(root, through):
             for row in rows(folder / f"{prefix}.{table}.csv", required):
                 if not start <= uint(row["tick"], "tick") <= end:
                     raise ValueError("Work receipt outside segment")
-                _, role, delta = transaction(table, row)
+                _, role, delta = transaction(table, row, cooking_effect=bool(cooking_effect))
+                if cooking_effect and table == "food-work":
+                    a = uint(row["cooking_credit_before"], "cooking credit", 9999)
+                    b = uint(row["cooking_credit_after"], "cooking credit", 9999)
+                    if row["task"] == "cook":
+                        hunger = uint(row["hunger_before"], "hunger", 255)
+                        level = uint(row["retained_level"], "level", 5)
+                        earned = 600*level if hunger > 6 else 0
+                        extra, expected = divmod(cooking_credit + earned, 10000)
+                        relief = min(hunger, 6+extra)
+                        if a != cooking_credit or b != expected or hunger-int(row["hunger_after"]) != relief:
+                            raise ValueError("Actual cooking fractional benefit disagrees with paid level or carry")
+                        cooking_credit = b
+                        cooking_extra += extra
+                    elif a or b:
+                        raise ValueError("Non-cooking transaction invented fractional benefit")
                 if preservation and table == "food-work":
                     deadline = uint(row["fresh_expiry"], "fresh expiry", (1 << 64)-1)
                     level = uint(row["retained_level"], "retained level", 5)
@@ -391,6 +412,8 @@ def audit(root, through):
                 scope="completed_tasks_not_employment_or_experience_years",
                 tasks=dict(activity), registered_role_tasks=dict(role_counts),
                 reconciled_engine_totals=previous,
+                **({"paid_cooking_effect": {"extra_relief": cooking_extra,
+                                           "fractional_credit": cooking_credit}} if cooking_effect else {}),
                 **({"material_handoffs": locations.transfers} if locations else {}),
                 **({"construction_tools": dict(tools.totals)} if tools else {}),
                 **({"food_council": council_previous} if council_version else {}),

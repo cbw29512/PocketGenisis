@@ -71,14 +71,19 @@ static std::unique_ptr<integrated::State> fixture(std::uint64_t seed,Evidence& e
     check(infrastructure::initialize(condition,hut)&&infrastructure::damage(condition,hut,20),"actual hut damage");
     return s;
 }
-static void paid_medical(integrated::State& s,Evidence& evidence){
+static void paid_medical(integrated::State& s,Evidence& evidence,unsigned level=1){
     auto& w=s.world;auto& worker=w.descendants[0];auto& patient=w.descendants[1];
     const auto tile=construction::location(worker);
     const auto wood=w.tiles[tile].wood;
+    auto* learned=discovery::reserve_annual(s.knowledge,0,discovery::wound_care);
+    check(learned!=nullptr,"actual retained wound care");
+    learned->level=learned->historical_max=level;
     work_accident::Capture hazard;
     const auto planned=med::offer(s.wounds,w,s.knowledge,worker,nullptr);
     check(planned.patient==patient.id&&planned.pressure==4000&&planned.released_permanent==30&&
-          patient.permanent_wound_points==40&&w.tiles[tile].wood==wood,"read-only medical demand from paid-eligible wounds");
+          patient.permanent_wound_points==40&&w.tiles[tile].wood==wood&&
+          planned.next.care_level==level&&planned.next.winning_faces==std::min(999u,300u+10*level),
+          "read-only medical demand from paid-eligible wounds");
     const auto before=evidence.rows.size();
     check(med::treat(s.wounds,w,s.knowledge,worker,nullptr)&&
           patient.health==60&&patient.permanent_wound_points==10&&w.tiles[tile].wood==wood-1&&
@@ -99,6 +104,10 @@ static void paid_medical(integrated::State& s,Evidence& evidence){
     patient=restored;s.wounds=storage::injury_registry::decode(bytes,w);
     check(storage::injury_registry::encode(s.wounds,w)==bytes,"actual injury registry checkpoint roundtrip");
     const auto healed=s.wounds.patients.front().active.front();
+    check(healed.care_level==level&&healed.winning_faces==std::min(999u,300u+10*level),
+          "paid level and bounded chance survive checkpoint");
+    learned->level=0;
+    check(wounds::valid(s.wounds,w),"knowledge loss cannot alter a funded treatment");
     w.tick=healed.due;
     check(wounds::finish(s.wounds,w)&&patient.health==90&&patient.permanent_wound_points==10&&
           wounds::valid(s.wounds,w),"subsequent actual assessment heals only the treated wound");
@@ -184,6 +193,26 @@ int main(){
                   "urgent medical need is preserved over discretionary repair");
         }
         paid_medical(*s,evidence);
+        for(unsigned level=2;level<=5;++level){
+            auto candidate=fixture(47,evidence);
+            paid_medical(*candidate,evidence,level);
+        }
+        for(unsigned severity=1;severity<=10;++severity)
+            for(unsigned level=1;level<=5;++level){
+                const auto base=injury::recovery_policy(wounds::first_aid_row,severity);
+                const auto actual=wounds::first_aid_policy(severity,level);
+                check(actual.winning_faces==std::min(999u,base.winning_faces+10*level)&&
+                      actual.winning_faces>0&&actual.winning_faces<1000&&
+                      actual.duration_ticks==base.duration_ticks,
+                      "all actual D1000 levels preserve both outcomes");
+            }
+        const auto saturated=wounds::first_aid_policy(1,5);
+        const auto opportunity=injury::recovery_opportunity(99,1,saturated.duration_ticks,saturated);
+        const auto failed=injury::resolve_recovery(opportunity,999);
+        const auto success=injury::resolve_recovery(opportunity,998);
+        check(failed.valid&&!failed.success&&failed.health_after==99&&
+              success.valid&&success.success&&success.health_after==100,
+              "highest treatment level cannot guarantee even a minor wound recovers");
         std::cout<<"PASS actual medical and repair demand, shared scheduler, failed wound retry and paid integrity\n";
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

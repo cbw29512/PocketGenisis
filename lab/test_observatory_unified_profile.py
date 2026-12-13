@@ -8,6 +8,7 @@ from audit_economic_work import audit
 from audit_personality_prefix import meta
 from audit_unified_qualification import require_profile
 from audit_prospecting import audit as audit_prospecting
+from audit_recovery import audit as audit_recovery
 from observatory_segment_prefix import committed_prefix
 from check_regional_statistics import verify as verify_regions
 
@@ -39,6 +40,7 @@ class UnifiedProfileTest(unittest.TestCase):
             self.assertEqual(info["planet_endowment_version"], "1")
             _, spans = committed_prefix(world, 6)
             self.assertEqual(audit_prospecting(spans, info)["paid_surveys"], 0)
+            self.assertEqual(audit_recovery(spans, info, "seed-1")["active_episodes"], 0)
             for segment in (world / "segments").glob("*.segment"):
                 self.assertGreater(verify_regions(segment / "seed-1.years.csv", segment / "seed-1.regions.csv"), 0)
             self.assertEqual(info["work_accident_version"], "4")

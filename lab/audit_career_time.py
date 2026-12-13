@@ -54,7 +54,7 @@ def tracked_roles(info):
     if version == "2" and info.get("material_work_version") in ("1", "2", "3"):
         return (*ROLES_TRACKED, 10)
     if (version in ("3", "4", "5", "6", "7", "8", "9", "10", "11", "12") and info.get("material_work_version") == "3" and
-            info.get("recovery_runtime_version") == "3"):
+            info.get("recovery_runtime_version") in (("3", "4") if version == "12" else ("3",))):
         if version == "12":
             return (*ROLES_TRACKED, 9, 10, 2, 3, 1, 11)
         if version in ("10", "11"):
@@ -73,7 +73,7 @@ def material_rows(folder, prefix):
         yield uint(row["tick"], "tick"), actor, 10
 
 
-def care_rows(folder, prefix):
+def care_rows(folder, prefix, version="3"):
     # The existing treatment receipt is authoritative. Do not count injury
     # admission, assessment, recovery or death closure as caregiver labor.
     fields = ("tick", "kind", "pixel_id", "provider_id", "treatment_tick",
@@ -85,7 +85,7 @@ def care_rows(folder, prefix):
         tick, patient, provider, paid_at = (uint(row[k], k, MAX_U64) for k in
             ("tick", "pixel_id", "provider_id", "treatment_tick"))
         if (tick < previous or paid_at != tick or patient < 3 or provider < 3 or
-                provider == patient or row["rule"] != "2" or row["care_level"] != "1" or
+                provider == patient or row["rule"] != "2" or row["care_level"] not in (("1", "2", "3", "4", "5") if version == "4" else ("1",)) or
                 row["wood_paid"] != "1"):
             raise ValueError("Invalid paid wound care receipt")
         previous = tick
@@ -145,7 +145,7 @@ def paid_work_rows(info, folder, prefix):
     if 10 in roles:
         sources.append(material_rows(folder, prefix))
     if 9 in roles:
-        sources.append(care_rows(folder, prefix))
+        sources.append(care_rows(folder, prefix, info.get("recovery_runtime_version", "3")))
     version = info.get("manure_paid_work_version")
     if version not in (None, "1", "2", "3") or (version in ("2", "3") and info.get("work_accident_version") not in ("3", "4")):
         raise ValueError("Unsupported manure work policy")
